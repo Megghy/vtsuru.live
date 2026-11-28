@@ -2,9 +2,9 @@
 node_modules
 /dist
 .yarn
-bun.lockb
 .serena/
 .*/
+!.githooks/
 target/
 
 # Large WASM files (loaded from CDN at runtime)

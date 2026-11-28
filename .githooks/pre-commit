@@ -1,0 +1,44 @@
+#!/bin/sh
+set -eu
+
+STAGED=$(git diff --cached --name-only --diff-filter=ACMRD)
+
+if printf '%s\n' "$STAGED" | grep -Eq '^(package\.json|bun\.lockb|patches/)'; then
+  UNSTAGED_PKG=$(git status --porcelain -- package.json bun.lockb patches | grep -E '^(.M|.D|\?\?)' || true)
+  if [ -n "$UNSTAGED_PKG" ]; then
+    echo "[pre-commit] 检测到 package.json / bun.lockb / patches 存在未暂存修改，请先暂存或还原后再提交：" >&2
+    printf '%s\n' "$UNSTAGED_PKG" >&2
+    exit 1
+  fi
+
+  if ! bun install --frozen-lockfile --dry-run >/dev/null 2>&1; then
+    echo "[pre-commit] 检测到 bun.lockb 与 package.json 不同步，正在执行 bun install --lockfile-only ..."
+    bun install --lockfile-only
+    bun install --frozen-lockfile --dry-run >/dev/null
+    git add -- bun.lockb
+    echo "[pre-commit] 已自动更新并暂存 bun.lockb"
+  fi
+fi
+
+if ! printf '%s\n' "$STAGED" | grep -Eq '^(openapi\.json|orval\.config\.ts|scripts/gen-api\.mjs|src/api/generated/)'; then
+  exit 0
+fi
+
+UNSTAGED_SPEC=$(git diff --name-only -- openapi.json orval.config.ts scripts/gen-api.mjs)
+if [ -n "$UNSTAGED_SPEC" ]; then
+  echo "[pre-commit] 检测到 OpenAPI 相关文件存在未暂存修改，请先暂存或还原后再提交：" >&2
+  printf '%s\n' "$UNSTAGED_SPEC" >&2
+  exit 1
+fi
+
+echo "[pre-commit] 检测到 OpenAPI 变更，正在同步生成 src/api/generated ..."
+bun run api:gen
+
+UNSTAGED_GEN=$(git status --porcelain -- src/api/generated | grep -E '^(.M|.D|\?\?)' || true)
+if [ -n "$UNSTAGED_GEN" ]; then
+  git add -A -- src/api/generated
+  echo "[pre-commit] 已自动暂存更新后的 src/api/generated"
+fi
+
+echo "[pre-commit] 正在执行类型检查 (bun run typecheck) ..."
+bun run typecheck
