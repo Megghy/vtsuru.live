@@ -1,13 +1,15 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
-import { VideoFrom, VideoStatus } from '@/api/generated/model'
+import { type VideoCollectInfo, VideoFrom, VideoStatus } from '@/api/generated/model'
 import VideoItemCard from '@/apps/manage/components/VideoItemCard.vue'
 
 describe('VideoItemCard.vue', () => {
-  const mockVideoInfo = {
+  const mockVideoInfo: VideoCollectInfo = {
     bvid: 'BV1xx411c7mD',
     status: VideoStatus.Pending,
+    watched: false,
+    page: 1,
     senders: [
       {
         sendAt: 1700000000000,
