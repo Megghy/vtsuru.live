@@ -66,6 +66,7 @@ export type ExtendedGoodsSetting = TempRequestGoodsSetting & {
 
 export type ResponsePointGoodModel = ResponseBasePointGoodsModel & {
   grantOnly?: boolean
+  categoryId?: number | null
 } & Partial<
     Pick<
       ResponsePointGoodsModel,
@@ -76,6 +77,7 @@ export type ResponsePointGoodModel = ResponseBasePointGoodsModel & {
   }
 
 export type UploadPointGoodsModel = Omit<RequestPointGoodsModel, 'setting'> & {
+  categoryId?: number | null
   maxSubItemSelections?: number | null
   setting: ExtendedGoodsSetting
 }

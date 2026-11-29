@@ -7,18 +7,24 @@ import { vtsuruMutator } from '../../orval-mutator'
  * OpenAPI spec version: v1
  */
 import type {
+  ClaimGrantRequest,
+  GetApiPointCategoriesParams,
   GetApiPointCheckEligibilityParams,
   GetApiPointGetDuplicateGuardDetailParams,
   GetApiPointGetGoodsParams,
   GetApiPointGetUserHistoriesParams,
   GetApiPointGetUserOrdersParams,
   GetApiPointGetUsersParams,
+  GetApiPointGrantsParams,
   GetApiPointHistoriesParams,
   GetApiPointScanDuplicateGuardsParams,
   GetApiPointServiceOrderOwnerParams,
   GetApiPointServiceOrderUserParams,
   GetApiPointUserGetPointParams,
+  GetApiPointUserGrantsParams,
   GetApiPointUserOrderAttachmentParams,
+  GrantIdRequest,
+  ManualGrantRequest,
   PaginationResponseOfListOfResponsePointUserModel,
   PostApiPointDeleteGoodsParams,
   PostApiPointDeleteUserParams,
@@ -26,11 +32,15 @@ import type {
   PostApiPointUserDeleteAddressParams,
   RequestApplyPointGuardDuplicateFixModel,
   RequestBatchUpdateExpressModel,
+  RequestBatchUpdateGoodsCategoryModel,
   RequestBatchUpdateOrderStatusModel,
   RequestBuyBatchModel,
   RequestBuyPointGoodsModel,
   RequestConsumeUserPointModel,
+  RequestDeleteGoodsCategoryModel,
   RequestPointGoodsModel,
+  RequestReorderGoodsCategoriesModel,
+  RequestSaveGoodsCategoryModel,
   RequestSeasonResetModel,
   RequestSetOrderStatusModel,
   RequestTestPointModel,
@@ -41,17 +51,26 @@ import type {
   ResponseResultOfBoolean,
   ResponseResultOfDecimal,
   ResponseResultOfGivePointResult,
+  ResponseResultOfGrantRuleResponseModel,
   ResponseResultOfInt32,
   ResponseResultOfInt32Array,
+  ResponseResultOfListOfGrantRuleResponseModel,
+  ResponseResultOfListOfOwnerGrantRecordModel,
   ResponseResultOfListOfResponseBasePointGoodsModel,
+  ResponseResultOfListOfResponseGoodsCategoryModel,
   ResponseResultOfListOfResponsePointHistoryModel,
   ResponseResultOfListOfResponsePointOrder2UserModel,
   ResponseResultOfListOfResponsePointUserModel,
+  ResponseResultOfListOfUserGrantRecordModel,
+  ResponseResultOfOwnerGrantListResponse,
+  ResponseResultOfOwnerGrantRecordModel,
   ResponseResultOfPointConsumeResult,
   ResponseResultOfPointGuardDuplicateApplyResult,
   ResponseResultOfResponseAllPointsModelArray,
   ResponseResultOfResponseBatchUpdateExpressResult,
+  ResponseResultOfResponseDeleteGoodsCategoryResult,
   ResponseResultOfResponseGlobalPointHistoriesResult,
+  ResponseResultOfResponseGoodsCategoryModel,
   ResponseResultOfResponsePointGoodsEligibilityModel,
   ResponseResultOfResponsePointGoodsModel,
   ResponseResultOfResponsePointGuardDuplicateDetailModel,
@@ -65,11 +84,14 @@ import type {
   ResponseResultOfResponseTestPointModel,
   ResponseResultOfShippingAddressInfo,
   ResponseResultOfString,
+  RuleIdRequest,
+  SaveGrantRuleRequest,
   ServiceOwnerUpdateRequest,
   ServiceUserUpdateRequest,
   SettingPoint,
   ShippingAddressInfo,
   TempRequestDelUserModel,
+  ToggleGrantRuleRequest,
 } from '../model'
 
 export const getPostApiPointApplyDuplicateGuardsFixUrl = () => {
@@ -159,6 +181,36 @@ export const postApiPointBatchUpdateExpress = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(requestBatchUpdateExpressModel),
+  })
+}
+
+export const getPostApiPointBatchUpdateGoodsCategoryUrl = () => {
+  return `/api/point/batch-update-goods-category`
+}
+
+export const postApiPointBatchUpdateGoodsCategory = async (
+  requestBatchUpdateGoodsCategoryModel?: RequestBatchUpdateGoodsCategoryModel,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfInt32> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfInt32>(getPostApiPointBatchUpdateGoodsCategoryUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(requestBatchUpdateGoodsCategoryModel),
   })
 }
 
@@ -252,6 +304,120 @@ export const postApiPointBuy = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(requestBuyPointGoodsModel),
+  })
+}
+
+export const getGetApiPointCategoriesUrl = (params?: GetApiPointCategoriesParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0 ? `/api/point/categories?${stringifiedParams}` : `/api/point/categories`
+}
+
+export const getApiPointCategories = async (
+  params?: GetApiPointCategoriesParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfListOfResponseGoodsCategoryModel> => {
+  return vtsuruMutator<ResponseResultOfListOfResponseGoodsCategoryModel>(getGetApiPointCategoriesUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiPointCategoriesUrl = () => {
+  return `/api/point/categories`
+}
+
+export const postApiPointCategories = async (
+  requestSaveGoodsCategoryModel?: RequestSaveGoodsCategoryModel,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseGoodsCategoryModel> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponseGoodsCategoryModel>(getPostApiPointCategoriesUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(requestSaveGoodsCategoryModel),
+  })
+}
+
+export const getPostApiPointCategoriesDeleteUrl = () => {
+  return `/api/point/categories/delete`
+}
+
+export const postApiPointCategoriesDelete = async (
+  requestDeleteGoodsCategoryModel?: RequestDeleteGoodsCategoryModel,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseDeleteGoodsCategoryResult> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponseDeleteGoodsCategoryResult>(getPostApiPointCategoriesDeleteUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(requestDeleteGoodsCategoryModel),
+  })
+}
+
+export const getPostApiPointCategoriesReorderUrl = () => {
+  return `/api/point/categories/reorder`
+}
+
+export const postApiPointCategoriesReorder = async (
+  requestReorderGoodsCategoriesModel?: RequestReorderGoodsCategoriesModel,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfListOfResponseGoodsCategoryModel> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfListOfResponseGoodsCategoryModel>(getPostApiPointCategoriesReorderUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(requestReorderGoodsCategoriesModel),
   })
 }
 
@@ -576,6 +742,223 @@ export const postApiPointGivePoint = async (
   return vtsuruMutator<ResponseResultOfGivePointResult>(getPostApiPointGivePointUrl(params), {
     ...options,
     method: 'POST',
+  })
+}
+
+export const getGetApiPointGrantRulesUrl = () => {
+  return `/api/point/grant-rules`
+}
+
+export const getApiPointGrantRules = async (
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfListOfGrantRuleResponseModel> => {
+  return vtsuruMutator<ResponseResultOfListOfGrantRuleResponseModel>(getGetApiPointGrantRulesUrl(), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiPointGrantRulesUrl = () => {
+  return `/api/point/grant-rules`
+}
+
+export const postApiPointGrantRules = async (
+  saveGrantRuleRequest?: SaveGrantRuleRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfGrantRuleResponseModel> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfGrantRuleResponseModel>(getPostApiPointGrantRulesUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(saveGrantRuleRequest),
+  })
+}
+
+export const getPostApiPointGrantRulesDeleteUrl = () => {
+  return `/api/point/grant-rules/delete`
+}
+
+export const postApiPointGrantRulesDelete = async (
+  ruleIdRequest?: RuleIdRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfBoolean> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfBoolean>(getPostApiPointGrantRulesDeleteUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(ruleIdRequest),
+  })
+}
+
+export const getPostApiPointGrantRulesToggleUrl = () => {
+  return `/api/point/grant-rules/toggle`
+}
+
+export const postApiPointGrantRulesToggle = async (
+  toggleGrantRuleRequest?: ToggleGrantRuleRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfBoolean> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfBoolean>(getPostApiPointGrantRulesToggleUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(toggleGrantRuleRequest),
+  })
+}
+
+export const getGetApiPointGrantsUrl = (params?: GetApiPointGrantsParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0 ? `/api/point/grants?${stringifiedParams}` : `/api/point/grants`
+}
+
+export const getApiPointGrants = async (
+  params?: GetApiPointGrantsParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfOwnerGrantListResponse> => {
+  return vtsuruMutator<ResponseResultOfOwnerGrantListResponse>(getGetApiPointGrantsUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiPointGrantsManualUrl = () => {
+  return `/api/point/grants/manual`
+}
+
+export const postApiPointGrantsManual = async (
+  manualGrantRequest?: ManualGrantRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfListOfOwnerGrantRecordModel> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfListOfOwnerGrantRecordModel>(getPostApiPointGrantsManualUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(manualGrantRequest),
+  })
+}
+
+export const getPostApiPointGrantsRetryUrl = () => {
+  return `/api/point/grants/retry`
+}
+
+export const postApiPointGrantsRetry = async (
+  grantIdRequest?: GrantIdRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfOwnerGrantRecordModel> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfOwnerGrantRecordModel>(getPostApiPointGrantsRetryUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(grantIdRequest),
+  })
+}
+
+export const getPostApiPointGrantsRevokeUrl = () => {
+  return `/api/point/grants/revoke`
+}
+
+export const postApiPointGrantsRevoke = async (
+  grantIdRequest?: GrantIdRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfOwnerGrantRecordModel> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfOwnerGrantRecordModel>(getPostApiPointGrantsRevokeUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(grantIdRequest),
   })
 }
 
@@ -1092,6 +1475,73 @@ export const getApiPointUserGetPoint = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfDecimal> => {
   return vtsuruMutator<ResponseResultOfDecimal>(getGetApiPointUserGetPointUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getGetApiPointUserGrantsUrl = (params?: GetApiPointUserGrantsParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0 ? `/api/point/user/grants?${stringifiedParams}` : `/api/point/user/grants`
+}
+
+export const getApiPointUserGrants = async (
+  params?: GetApiPointUserGrantsParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfListOfUserGrantRecordModel> => {
+  return vtsuruMutator<ResponseResultOfListOfUserGrantRecordModel>(getGetApiPointUserGrantsUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiPointUserGrantsClaimUrl = () => {
+  return `/api/point/user/grants/claim`
+}
+
+export const postApiPointUserGrantsClaim = async (
+  claimGrantRequest?: ClaimGrantRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponsePointOrder2UserModel> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponsePointOrder2UserModel>(getPostApiPointUserGrantsClaimUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(claimGrantRequest),
+  })
+}
+
+export const getGetApiPointUserGrantsCountUrl = () => {
+  return `/api/point/user/grants/count`
+}
+
+export const getApiPointUserGrantsCount = async (
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfInt32> => {
+  return vtsuruMutator<ResponseResultOfInt32>(getGetApiPointUserGrantsCountUrl(), {
     ...options,
     method: 'GET',
   })

@@ -25,6 +25,8 @@ export interface RequestPointGoodsModel {
   count?: number | null
   price: number
   /** @nullable */
+  categoryId?: number | null
+  /** @nullable */
   tags?: string[] | null
   cover?: APIFileModel
   status: GoodsStatus

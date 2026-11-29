@@ -5,6 +5,13 @@ import { toast } from 'vue-sonner'
 import type { ResponsePointGoodModel } from '@/api/client-types'
 import { GoodsTypes, type VirtualAttachmentModel } from '@/api/generated/model'
 import { postApiPointUpdateGoods } from '@/api/generated/point/point'
+import {
+  buildGoodsCategoryMap,
+  buildGoodsCategoryTree,
+  flattenCategorySelectOptions,
+  getCategoryPathLabel,
+  type GoodsCategoryModel,
+} from '@/api/point-categories'
 import PointGoodsItem from '@/shared/components/points/PointGoodsItem.vue'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/shared/ui/accordion'
 import { Badge } from '@/shared/ui/badge'
@@ -15,6 +22,7 @@ import { FormField } from '@/shared/ui/form-field'
 import { ImageUpload, type UploadImageItem } from '@/shared/ui/image-upload'
 import { Input } from '@/shared/ui/input'
 import { NumberField } from '@/shared/ui/number-field'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Tag } from '@/shared/ui/tag'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 
@@ -35,10 +43,12 @@ const props = defineProps<{
   editingGoods?: ResponsePointGoodModel
   duplicateFrom?: ResponsePointGoodModel
   existTags: string[]
+  categories: GoodsCategoryModel[]
 }>()
 
 const emit = defineEmits<{
   saved: [goods: ResponsePointGoodModel]
+  'open-category-manager': []
 }>()
 
 const open = defineModel<boolean>('open', { required: true })
@@ -61,6 +71,22 @@ const highlightedFieldId = ref<string | null>(null)
 
 const isEditMode = computed(() => Boolean(currentGoodsModel.value.goods.id))
 const previewGoods = computed(() => buildPreviewGoods(currentGoodsModel.value))
+
+const categoryTree = computed(() => buildGoodsCategoryTree(props.categories))
+const categoryMap = computed(() => buildGoodsCategoryMap(props.categories))
+const categorySelectOptions = computed(() => flattenCategorySelectOptions(categoryTree.value))
+const previewCategoryLabel = computed(() =>
+  getCategoryPathLabel(currentGoodsModel.value.goods.categoryId, categoryMap.value),
+)
+const selectedCategoryValue = computed<string>({
+  get() {
+    const cid = currentGoodsModel.value.goods.categoryId
+    return cid && categoryMap.value.has(cid) ? String(cid) : '__none__'
+  },
+  set(val) {
+    currentGoodsModel.value.goods.categoryId = val === '__none__' ? null : Number(val)
+  },
+})
 
 const availableQuickTags = computed(() => {
   const current = new Set(currentGoodsModel.value.goods.tags ?? [])
@@ -258,21 +284,54 @@ async function updateGoods() {
                 </FormField>
               </div>
 
-              <FormField label="礼物类型">
-                <ToggleGroup
-                  type="single"
-                  :model-value="String(currentGoodsModel.goods.type)"
-                  @update:model-value="onGoodsTypeChange"
-                >
-                  <ToggleGroupItem
-                    v-for="opt in goodsTypeOptions"
-                    :key="opt.value"
-                    :value="String(opt.value)"
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                <FormField label="礼物类型">
+                  <ToggleGroup
+                    type="single"
+                    :model-value="String(currentGoodsModel.goods.type)"
+                    @update:model-value="onGoodsTypeChange"
                   >
-                    {{ opt.label }}
-                  </ToggleGroupItem>
-                </ToggleGroup>
-              </FormField>
+                    <ToggleGroupItem
+                      v-for="opt in goodsTypeOptions"
+                      :key="opt.value"
+                      :value="String(opt.value)"
+                    >
+                      {{ opt.label }}
+                    </ToggleGroupItem>
+                  </ToggleGroup>
+                </FormField>
+
+                <FormField label="所属分类">
+                  <div class="flex items-center gap-2">
+                    <Select v-model="selectedCategoryValue">
+                      <SelectTrigger class="w-full">
+                        <SelectValue placeholder="未分类">
+                          {{ previewCategoryLabel || '未分类' }}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__none__">未分类</SelectItem>
+                        <SelectItem
+                          v-for="opt in categorySelectOptions"
+                          :key="opt.value"
+                          :value="opt.value"
+                          :class="opt.isChild ? 'pl-6 text-muted-foreground' : 'font-medium'"
+                        >
+                          {{ opt.isChild ? `└ ${opt.displayLabel}` : opt.displayLabel }}
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      class="shrink-0"
+                      @click="emit('open-category-manager')"
+                    >
+                      管理
+                    </Button>
+                  </div>
+                </FormField>
+              </div>
 
               <FormField
                 label="礼物描述"
@@ -286,8 +345,8 @@ async function updateGoods() {
 
               <div class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-3.5 items-start">
                 <FormField
-                  label="分类标签"
-                  extra="可用于前台礼物筛选与分组展示"
+                  label="属性标签"
+                  extra="用于前台辅助筛选（如限时、返场、自印）"
                 >
                   <div class="space-y-2">
                     <div class="flex items-center gap-2">
@@ -471,6 +530,7 @@ async function updateGoods() {
             <PointGoodsItem
               :goods="previewGoods"
               :is-manage="true"
+              :category-label="previewCategoryLabel"
             />
             <p class="text-[11px] text-muted-foreground leading-relaxed m-0">
               实际展示将根据观众认证状态、在舰等级与已兑换次数动态计算是否免费或限购。

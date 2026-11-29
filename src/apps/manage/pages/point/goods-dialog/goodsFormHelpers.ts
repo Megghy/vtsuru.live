@@ -57,6 +57,7 @@ export function createDefaultGoodsModel(): GoodsModel {
       maxBuyCount: 1,
       count: undefined,
       isPinned: false,
+      categoryId: null,
       tags: [],
       virtualKeys: [],
       keySelectionMode: VirtualKeySelectionMode.None,
@@ -99,6 +100,7 @@ export function initGoodsDraft(item?: ResponsePointGoodModel, duplicateMode = fa
   copied.content = copied.content ?? ''
   copied.description = copied.description ?? ''
   copied.count = copied.count ?? undefined
+  copied.categoryId = item.categoryId ?? null
   copied.saleStartTime = item.saleStartTime ?? undefined
   copied.saleEndTime = item.saleEndTime ?? undefined
   copied.discountPrice = item.discountPrice ?? undefined
@@ -335,6 +337,7 @@ export async function buildGoodsSubmitPayload(params: {
   const g = JSON.parse(JSON.stringify(model.goods)) as UploadPointGoodsModel
   g.name = g.name?.trim()
   g.description = g.description?.trim() ? g.description.trim() : undefined
+  g.categoryId = g.categoryId && g.categoryId > 0 ? g.categoryId : null
   g.cover = coverFile
   g.maxSubItemSelections = g.maxSubItemSelections || undefined
 
@@ -445,6 +448,7 @@ export function buildPreviewGoods(model: GoodsModel): ResponsePointGoodModel {
     saleStartTime: g.saleStartTime ?? null,
     saleEndTime: g.saleEndTime ?? null,
     salePhase,
+    categoryId: g.categoryId ?? null,
     tags: g.tags ?? [],
     images: [],
     status: g.status,

@@ -36,6 +36,8 @@ export interface ResponseBasePointGoodsModel {
   discountEndTime?: number | null
   isOnDiscount: boolean
   salePhase: GoodsSalePhase
+  /** @nullable */
+  categoryId?: number | null
   tags: string[]
   images: number[]
   status: GoodsStatus
@@ -49,6 +51,7 @@ export interface ResponseBasePointGoodsModel {
   canFreeBuy: boolean
   hasGuardFreePrivilege: boolean
   allowGuardLevel: GuardLevel
+  grantOnly: boolean
   cover?: APIFileModel
   purchasedCount: number
   soldCount: number

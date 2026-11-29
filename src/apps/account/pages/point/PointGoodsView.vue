@@ -1,22 +1,36 @@
 <script setup lang="ts">
 import ArrowSync24Regular from '@vicons/fluent/es/ArrowSync24Regular'
 import Cart24Regular from '@vicons/fluent/es/Cart24Regular'
-import Filter24Regular from '@vicons/fluent/es/Filter24Regular'
 import Person24Regular from '@vicons/fluent/es/Person24Regular'
 import Search24Regular from '@vicons/fluent/es/Search24Regular'
 import Trophy24Regular from '@vicons/fluent/es/Trophy24Regular'
 import { useDebounceFn } from '@vueuse/core'
+import { ChevronRight, Crown, Folder, RotateCcw } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import type { ResponsePointGoodModel } from '@/api/client-types'
 import { getApiCheckinRanking } from '@/api/generated/check-in/check-in'
 import {
   FunctionTypes,
+  GoodsTypes,
   type ResponsePointOrder2UserModel,
   type ResponseUserCheckInModel,
   type ResponseUserInfo,
 } from '@/api/generated/model'
+import {
+  buildGoodsCategoryMap,
+  buildGoodsCategoryTree,
+  CATEGORY_FILTER_ALL,
+  CATEGORY_FILTER_UNCATEGORIZED,
+  computeCategoryCounts,
+  fetchGoodsCategories,
+  getCategoryPathLabel,
+  type GoodsCategoryModel,
+  matchesGoodsCategoryFilter,
+} from '@/api/point-categories'
 import PointCartSheet from '@/shared/components/points/PointCartSheet.vue'
+import PointGoodsCategoryNav from '@/shared/components/points/PointGoodsCategoryNav.vue'
 import PointGoodsExchangeDialog from '@/shared/components/points/PointGoodsExchangeDialog.vue'
 import PointGoodsItem from '@/shared/components/points/PointGoodsItem.vue'
 import PointOrderSuccessDialog from '@/shared/components/points/PointOrderSuccessDialog.vue'
@@ -39,14 +53,17 @@ const props = defineProps<{
   userInfo: ResponseUserInfo
 }>()
 
+const route = useRoute()
+const router = useRouter()
 const useAuth = useBiliAuth()
 const isLoading = ref(false)
 const biliAuth = computed(() => useAuth.biliAuth)
 
 // --- 响应式状态 ---
-const goods = ref<ResponsePointGoodModel[]>([]) // 礼物列表
-const currentPoint = ref<number>(-1) // 当前用户积分
-const currentGoods = ref<ResponsePointGoodModel>() // 兑换弹窗选中的礼物
+const goods = ref<ResponsePointGoodModel[]>([])
+const categories = ref<GoodsCategoryModel[]>([])
+const currentPoint = ref<number>(-1)
+const currentGoods = ref<ResponsePointGoodModel>()
 const showBuyModal = ref(false)
 const showCart = ref(false)
 const successOrders = ref<ResponsePointOrder2UserModel[]>([])
@@ -79,28 +96,69 @@ async function openCheckInRanking() {
 const { count: cartCount } = usePointCart(props.userInfo.id)
 
 // 筛选相关状态
-const selectedTag = ref<string>() // 选中的标签
-const onlyCanBuy = ref(false) // 只显示可兑换
-const onlyGuardFree = ref(false) // 只看舰长免费福利
-const ignoreGuard = ref(false) // 忽略舰长限制
-const sortOrder = ref<string>('default') // 排序方式
-const searchKeyword = ref('') // 搜索关键词
-const debouncedSearchKeyword = ref('') // 防抖后的搜索关键词
+const initialCategoryQuery = typeof route.query.category === 'string' && route.query.category.trim()
+  ? route.query.category.trim()
+  : CATEGORY_FILTER_ALL
+const selectedCategory = ref<string>(initialCategoryQuery)
+const selectedType = ref<string>('all')
+const selectedTag = ref<string>()
+const onlyCanBuy = ref(false)
+const onlyGuardFree = ref(false)
+const ignoreGuard = ref(false)
+const sortOrder = ref<string>('default')
+const searchKeyword = ref('')
+const debouncedSearchKeyword = ref('')
 
-// 防抖搜索
 const updateSearch = useDebounceFn((value: string) => {
   debouncedSearchKeyword.value = value
-}, 300)
+}, 250)
 
 watch(searchKeyword, (newVal) => {
   updateSearch(newVal)
 })
 
-// --- 计算属性 ---
+watch(selectedCategory, (val) => {
+  const nextQuery = { ...route.query }
+  if (!val || val === CATEGORY_FILTER_ALL) {
+    delete nextQuery.category
+  } else {
+    nextQuery.category = val
+  }
+  void router.replace({ query: nextQuery })
+})
+
+// --- 分类树与统计 ---
+const categoryTree = computed(() => buildGoodsCategoryTree(categories.value))
+const categoryMap = computed(() => buildGoodsCategoryMap(categories.value))
+const hasCategories = computed(() => categoryTree.value.length > 0)
+const categoryCounts = computed(() => computeCategoryCounts(goods.value, categoryTree.value))
+
+function getGoodsCategoryLabel(categoryId: number | null | undefined): string {
+  return getCategoryPathLabel(categoryId, categoryMap.value)
+}
+
+// 分类面包屑（当前选中的分类路径）
+const activeCategoryBreadcrumb = computed<Array<{ label: string; value: string }>>(() => {
+  if (selectedCategory.value === CATEGORY_FILTER_ALL) return []
+  if (selectedCategory.value === CATEGORY_FILTER_UNCATEGORIZED) {
+    return [{ label: '其他 / 未分类', value: CATEGORY_FILTER_UNCATEGORIZED }]
+  }
+  const cat = categoryMap.value.get(Number(selectedCategory.value))
+  if (!cat) return []
+  if (cat.parentId) {
+    const parent = categoryMap.value.get(cat.parentId)
+    if (parent) {
+      return [
+        { label: parent.name, value: String(parent.id) },
+        { label: cat.name, value: String(cat.id) },
+      ]
+    }
+  }
+  return [{ label: cat.name, value: String(cat.id) }]
+})
 
 async function refreshCurrentPoint() {
-  if (!useAuth.isAuthed) return
-  if (!biliAuth.value.id) return
+  if (!useAuth.isAuthed || !biliAuth.value.id) return
   try {
     const p = await useAuth.GetSpecificPoint(props.userInfo.id)
     currentPoint.value = p ?? -1
@@ -109,7 +167,6 @@ async function refreshCurrentPoint() {
   }
 }
 
-// 格式化积分显示，保留两位小数
 const formattedCurrentPoint = computed(() => {
   if (currentPoint.value < 0) return currentPoint.value
   return Number(currentPoint.value.toFixed(2))
@@ -130,29 +187,61 @@ const currentRoomGuardLabel = computed(() => {
   }
 })
 
-// 礼物标签列表
-const tags = computed(() => {
-  return Array.from(new Set(goods.value.flatMap((g) => g.tags)))
+// 仅统计当前分类范围内的商品（便于标签筛选跟随分类收敛）
+const categoryScopedGoods = computed(() =>
+  goods.value.filter((item) => matchesGoodsCategoryFilter(item.categoryId, selectedCategory.value, categoryTree.value)),
+)
+
+const availableTypes = computed(() => {
+  const set = new Set(goods.value.map((g) => g.type))
+  return [
+    { value: String(GoodsTypes.Physical), label: '实物', visible: set.has(GoodsTypes.Physical) },
+    { value: String(GoodsTypes.Virtual), label: '虚拟', visible: set.has(GoodsTypes.Virtual) },
+    { value: String(GoodsTypes.Service), label: '服务', visible: set.has(GoodsTypes.Service) },
+  ].filter((t) => t.visible)
 })
 
-// 经过筛选和排序后的礼物列表
+const tags = computed(() => {
+  const source = hasCategories.value ? categoryScopedGoods.value : goods.value
+  return Array.from(new Set(source.flatMap((g) => g.tags ?? []).filter(Boolean)))
+})
+
+// 切换分类后如果当前选中标签在新分类下已不存在，自动清除避免误筛空
+watch(tags, (nextTags) => {
+  if (selectedTag.value && !nextTags.includes(selectedTag.value)) {
+    selectedTag.value = undefined
+  }
+})
+
+const hasActiveFilters = computed(
+  () =>
+    selectedCategory.value !== CATEGORY_FILTER_ALL ||
+    selectedType.value !== 'all' ||
+    Boolean(selectedTag.value) ||
+    Boolean(searchKeyword.value.trim()) ||
+    onlyCanBuy.value ||
+    onlyGuardFree.value ||
+    ignoreGuard.value ||
+    sortOrder.value !== 'default',
+)
+
 const selectedItems = computed(() => {
-  const filteredItems = goods.value
-    // 标签筛选
-    .filter((item) => !selectedTag.value || item.tags.includes(selectedTag.value))
-    // 可兑换筛选 (只显示 getTooltip 返回 '开始兑换' 的礼物)
+  const kw = debouncedSearchKeyword.value.trim().toLowerCase()
+  const filteredItems = categoryScopedGoods.value
+    .filter((item) => selectedType.value === 'all' || String(item.type) === selectedType.value)
+    .filter((item) => !selectedTag.value || (item.tags ?? []).includes(selectedTag.value))
     .filter((item) => !onlyCanBuy.value || getTooltip(item) === '开始兑换')
-    // 舰长免费福利筛选
     .filter((item) => !onlyGuardFree.value || item.hasGuardFreePrivilege || item.canFreeBuy)
-    // 等级筛选：开启后只保留不属于任何等级专属的商品
     .filter((item) => !ignoreGuard.value || (item.allowGuardLevel ?? item.setting?.allowGuardLevel ?? 0) <= 0)
-    // 关键词搜索 (匹配名称或描述)
-    .filter(
-      (item) =>
-        !debouncedSearchKeyword.value ||
-        item.name.toLowerCase().includes(debouncedSearchKeyword.value.toLowerCase()) ||
-        (item.description && item.description.toLowerCase().includes(debouncedSearchKeyword.value.toLowerCase())),
-    )
+    .filter((item) => {
+      if (!kw) return true
+      return (
+        item.name.toLowerCase().includes(kw) ||
+        Boolean(item.description && item.description.toLowerCase().includes(kw)) ||
+        (item.tags ?? []).some((t) => t.toLowerCase().includes(kw)) ||
+        getGoodsCategoryLabel(item.categoryId).toLowerCase().includes(kw)
+      )
+    })
 
   const compare = (() => {
     switch (sortOrder.value) {
@@ -162,10 +251,6 @@ const selectedItems = computed(() => {
         return (a: ResponsePointGoodModel, b: ResponsePointGoodModel) => b.price - a.price
       case 'name_asc':
         return (a: ResponsePointGoodModel, b: ResponsePointGoodModel) => a.name.localeCompare(b.name)
-      case 'name_desc':
-        return (a: ResponsePointGoodModel, b: ResponsePointGoodModel) => b.name.localeCompare(a.name)
-      case 'type':
-        return (a: ResponsePointGoodModel, b: ResponsePointGoodModel) => a.type - b.type
       case 'recent':
         return (a: ResponsePointGoodModel, b: ResponsePointGoodModel) => b.createAt - a.createAt
       default:
@@ -182,7 +267,145 @@ const selectedItems = computed(() => {
     .map(({ item }) => item)
 })
 
-// 获取礼物兑换按钮的提示文本
+interface GoodsCategorySection {
+  key: string
+  title: string
+  targetCategory?: string
+  items: ResponsePointGoodModel[]
+  showSubCategoryBadge: boolean
+}
+
+// 仅在「默认排序 + 无搜索词 +（全部视图 或 含二级子类的一级大类）」且存在 ≥2 个非空分组时自动分段
+const groupedSections = computed<GoodsCategorySection[] | null>(() => {
+  if (!hasCategories.value || sortOrder.value !== 'default' || debouncedSearchKeyword.value.trim()) {
+    return null
+  }
+
+  const items = selectedItems.value
+  if (items.length === 0) return null
+
+  // 场景 1：全部礼物 -> 按一级分类分段
+  if (selectedCategory.value === CATEGORY_FILTER_ALL) {
+    const childToRootId = new Map<number, number>()
+    const rootBuckets = new Map<number, ResponsePointGoodModel[]>()
+    for (const root of categoryTree.value) {
+      rootBuckets.set(root.id, [])
+      for (const child of root.children) {
+        childToRootId.set(child.id, root.id)
+      }
+    }
+
+    const uncategorizedItems: ResponsePointGoodModel[] = []
+    for (const item of items) {
+      const cid = item.categoryId
+      if (cid != null && rootBuckets.has(cid)) {
+        rootBuckets.get(cid)!.push(item)
+      } else if (cid != null && childToRootId.has(cid)) {
+        rootBuckets.get(childToRootId.get(cid)!)!.push(item)
+      } else {
+        uncategorizedItems.push(item)
+      }
+    }
+
+    const sections: GoodsCategorySection[] = []
+    for (const root of categoryTree.value) {
+      const bucket = rootBuckets.get(root.id)
+      if (bucket && bucket.length > 0) {
+        sections.push({
+          key: `root-${root.id}`,
+          title: root.name,
+          targetCategory: String(root.id),
+          items: bucket,
+          showSubCategoryBadge: true,
+        })
+      }
+    }
+    if (uncategorizedItems.length > 0) {
+      sections.push({
+        key: 'uncategorized',
+        title: '其他 / 未分类',
+        targetCategory: CATEGORY_FILTER_UNCATEGORIZED,
+        items: uncategorizedItems,
+        showSubCategoryBadge: false,
+      })
+    }
+
+    return sections.length >= 2 ? sections : null
+  }
+
+  // 场景 2：选中包含二级子分类的一级大类 -> 按二级子分类分段
+  const selectedRoot = categoryTree.value.find(
+    (r) => String(r.id) === selectedCategory.value && r.children.length > 0,
+  )
+  if (!selectedRoot) return null
+
+  const childBuckets = new Map<number, ResponsePointGoodModel[]>()
+  for (const child of selectedRoot.children) {
+    childBuckets.set(child.id, [])
+  }
+  const directItems: ResponsePointGoodModel[] = []
+  for (const item of items) {
+    if (item.categoryId != null && childBuckets.has(item.categoryId)) {
+      childBuckets.get(item.categoryId)!.push(item)
+    } else {
+      directItems.push(item)
+    }
+  }
+
+  const sections: GoodsCategorySection[] = []
+  for (const child of selectedRoot.children) {
+    const bucket = childBuckets.get(child.id)
+    if (bucket && bucket.length > 0) {
+      sections.push({
+        key: `child-${child.id}`,
+        title: child.name,
+        targetCategory: String(child.id),
+        items: bucket,
+        showSubCategoryBadge: false,
+      })
+    }
+  }
+  if (directItems.length > 0) {
+    sections.push({
+      key: `direct-${selectedRoot.id}`,
+      title: `其他${selectedRoot.name}`,
+      items: directItems,
+      showSubCategoryBadge: false,
+    })
+  }
+
+  return sections.length >= 2 ? sections : null
+})
+
+interface GoodsDisplaySection extends GoodsCategorySection {
+  showHeader: boolean
+}
+
+const displaySections = computed<GoodsDisplaySection[]>(() => {
+  if (groupedSections.value) {
+    return groupedSections.value.map((s) => ({ ...s, showHeader: true }))
+  }
+  return [
+    {
+      key: 'flat',
+      title: '',
+      items: selectedItems.value,
+      showSubCategoryBadge: false,
+      showHeader: false,
+    },
+  ]
+})
+
+function getCardCategoryBadge(item: ResponsePointGoodModel, section: GoodsDisplaySection): string {
+  if (section.showHeader) {
+    if (!section.showSubCategoryBadge || !item.categoryId) return ''
+    const cat = categoryMap.value.get(item.categoryId)
+    // 一级分段内仅展示二级子类名，避免重复显示一级标题
+    return cat?.parentId ? cat.name : ''
+  }
+  return selectedCategory.value === CATEGORY_FILTER_ALL ? getGoodsCategoryLabel(item.categoryId) : ''
+}
+
 function getTooltip(item: ResponsePointGoodModel): string {
   if (!item.canPurchase && item.cannotPurchaseReason) {
     return item.cannotPurchaseReason
@@ -225,8 +448,11 @@ function gotoAuthPage() {
 }
 
 function clearFilters() {
+  selectedCategory.value = CATEGORY_FILTER_ALL
+  selectedType.value = 'all'
   selectedTag.value = undefined
   searchKeyword.value = ''
+  debouncedSearchKeyword.value = ''
   onlyCanBuy.value = false
   onlyGuardFree.value = false
   ignoreGuard.value = false
@@ -244,7 +470,24 @@ onMounted(async () => {
         await refreshCurrentPoint()
       }
     }
-    goods.value = await useAuth.GetGoods(props.userInfo.id)
+    const [goodsList, categoryList] = await Promise.all([
+      useAuth.GetGoods(props.userInfo.id),
+      fetchGoodsCategories(props.userInfo.id).catch((err) => {
+        console.warn('[PointGoodsView] 获取礼物分类失败', err)
+        return [] as GoodsCategoryModel[]
+      }),
+    ])
+    goods.value = goodsList
+    categories.value = categoryList
+
+    // 若 URL 携带了已失效的分类 ID，自动回退到全部
+    if (
+      selectedCategory.value !== CATEGORY_FILTER_ALL &&
+      selectedCategory.value !== CATEGORY_FILTER_UNCATEGORIZED &&
+      !categoryList.some((c) => String(c.id) === selectedCategory.value)
+    ) {
+      selectedCategory.value = CATEGORY_FILTER_ALL
+    }
   } catch (error) {
     console.error('Error loading initial data:', error)
     toast.error('加载数据时出错')
@@ -256,55 +499,41 @@ onMounted(async () => {
 
 <template>
   <div class="w-full min-w-0 space-y-4">
-    <!-- 未认证提示 -->
-    <div
-      v-if="!useAuth.isAuthed"
-      class="p-4 rounded-lg border border-amber-500/30 bg-amber-500/10 text-xs space-y-2"
-    >
-      <div class="font-semibold text-amber-600 dark:text-amber-400">需要认证</div>
-      <p class="text-foreground">你尚未进行 Bilibili 账号认证, 可先浏览礼物，认证后可查看积分并兑换礼物。</p>
-      <Button
-        size="xs"
-        @click="$router.push({ name: 'bili-auth', query: { redirect: $route.fullPath } })"
-      >
-        立即认证
-      </Button>
-    </div>
-
-    <!-- 用户信息与工具栏 -->
-    <Card
-      v-if="useAuth.isAuthed"
-      class="header-card"
-    >
-      <CardContent class="p-4 space-y-3 text-xs">
-        <!-- 用户简要信息 -->
-        <div class="user-status-bar flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-border/60">
-          <div class="flex items-center gap-3 flex-wrap">
-            <div class="flex items-center gap-1.5 font-medium">
+    <!-- 顶部账号状态栏（已认证显示积分与快捷入口；未认证保持单行紧凑引导） -->
+    <Card class="header-card bg-card/95 border-border/80">
+      <CardContent class="p-3.5 text-xs">
+        <div
+          v-if="useAuth.isAuthed"
+          class="user-status-bar flex flex-wrap items-center justify-between gap-3"
+        >
+          <div class="flex items-center gap-3 flex-wrap min-w-0">
+            <div class="flex items-center gap-1.5 font-medium min-w-0">
               <component
                 :is="Person24Regular"
-                class="size-4 text-primary"
+                class="size-4 text-primary shrink-0"
               />
-              <strong class="text-sm text-foreground">{{ biliAuth.name }}</strong>
+              <strong class="text-sm text-foreground truncate">{{ biliAuth.name }}</strong>
               <Badge
                 v-if="currentRoomGuardLevel > 0"
                 variant="secondary"
-                class="text-[10px] h-4.5 px-1.5 bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                size="xs"
+                class="gap-1 bg-amber-500/10 text-amber-600 dark:text-amber-400 border-0 shrink-0"
               >
-                ⚓ {{ currentRoomGuardLabel }}
+                <Crown class="size-2.5" />
+                {{ currentRoomGuardLabel }}
               </Badge>
             </div>
 
             <Separator
               orientation="vertical"
-              class="h-4"
+              class="h-4 hidden sm:block"
             />
 
             <div class="flex items-center gap-1 text-muted-foreground">
               <span>当前积分:</span>
               <strong
                 v-if="currentPoint >= 0"
-                class="text-primary font-mono text-sm"
+                class="text-primary font-mono tabular-nums text-sm"
               >
                 {{ formattedCurrentPoint }}
               </strong>
@@ -317,10 +546,51 @@ onMounted(async () => {
             </div>
           </div>
 
-          <div class="account-actions flex items-center gap-2">
+          <div class="account-actions flex items-center gap-1.5 flex-wrap">
+            <Button
+              v-if="isCheckInRankingEnabled"
+              variant="outline"
+              class="gap-1"
+              @click="openCheckInRanking"
+            >
+              <component
+                :is="Trophy24Regular"
+                class="size-3.5 text-amber-500"
+              />
+              签到榜
+            </Button>
+            <Button
+              variant="outline"
+              class="relative gap-1"
+              @click="showCart = true"
+            >
+              <component
+                :is="Cart24Regular"
+                class="size-3.5"
+              />
+              购物车
+              <Badge
+                v-if="cartCount"
+                size="xs"
+                class="absolute -top-1.5 -right-1.5 min-w-4 font-mono tabular-nums"
+              >
+                {{ cartCount }}
+              </Badge>
+            </Button>
+            <Button
+              variant="outline"
+              class="gap-1"
+              @click="refreshCurrentPoint"
+            >
+              <component
+                :is="ArrowSync24Regular"
+                class="size-3.5"
+              />
+              刷新积分
+            </Button>
             <Button
               variant="ghost"
-              class="flex items-center gap-1"
+              class="gap-1"
               @click="gotoAuthPage"
             >
               <component
@@ -331,7 +601,7 @@ onMounted(async () => {
             </Button>
             <Button
               variant="ghost"
-              class="flex items-center gap-1"
+              class="gap-1"
               @click="NavigateToNewTab('/bili-user/settings')"
             >
               <component
@@ -343,196 +613,328 @@ onMounted(async () => {
           </div>
         </div>
 
-        <!-- 筛选工具栏 -->
-        <div class="toolbar-section space-y-3 pt-1">
-          <!-- 标签分类 -->
-          <div
-            v-if="tags.length > 0"
-            class="flex items-center gap-2 flex-wrap"
-          >
-            <span class="text-muted-foreground text-[11px] shrink-0">分类:</span>
-            <ToggleGroup
-              type="single"
+        <div
+          v-else
+          class="flex flex-wrap items-center justify-between gap-2.5"
+        >
+          <div class="flex items-center gap-2 min-w-0">
+            <Badge
+              variant="secondary"
               size="xs"
-              :model-value="selectedTag"
-              @update:model-value="(v) => (selectedTag = (v as string) || undefined)"
+              class="bg-amber-500/15 text-amber-600 dark:text-amber-400 border-0 shrink-0"
             >
-              <ToggleGroupItem
-                v-for="tag in tags"
-                :key="tag"
-                :value="tag"
-                class="rounded-full px-2.5"
-              >
-                {{ tag }}
-              </ToggleGroupItem>
-            </ToggleGroup>
+              未认证
+            </Badge>
+            <span class="text-foreground">
+              当前可自由浏览与筛选礼物，完成 Bilibili 账号认证后即可查看积分并兑换。
+            </span>
           </div>
-
-          <!-- 搜索与排序 -->
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-2.5">
-              <div class="relative w-48">
-                <component
-                  :is="Search24Regular"
-                  class="size-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
-                />
-                <Input
-                  v-model="searchKeyword"
-                  placeholder="搜索礼物名称..."
-                  class="pl-8"
-                />
-              </div>
-
-              <Select v-model="sortOrder">
-                <SelectTrigger class="w-36">
-                  <SelectValue placeholder="排序方式" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="default">默认排序</SelectItem>
-                  <SelectItem value="price_asc">价格从低到高</SelectItem>
-                  <SelectItem value="price_desc">价格从高到低</SelectItem>
-                  <SelectItem value="name_asc">名称 A-Z</SelectItem>
-                  <SelectItem value="recent">最近上架</SelectItem>
-                </SelectContent>
-              </Select>
-
-              <div class="flex items-center gap-3 text-xs">
-                <label class="flex items-center gap-1.5 cursor-pointer">
-                  <Checkbox v-model:checked="onlyCanBuy" />
-                  <span>仅显示可兑换</span>
-                </label>
-                <label class="flex items-center gap-1.5 cursor-pointer">
-                  <Checkbox v-model:checked="onlyGuardFree" />
-                  <span>舰长免费福利</span>
-                </label>
-                <label class="flex items-center gap-1.5 cursor-pointer">
-                  <Checkbox v-model:checked="ignoreGuard" />
-                  <span>只看非等级专属</span>
-                </label>
-              </div>
-            </div>
-
-            <div class="toolbar-actions flex items-center gap-2">
-              <Button
-                v-if="isCheckInRankingEnabled"
-                variant="outline"
-                class="flex items-center gap-1"
-                @click="openCheckInRanking"
-              >
-                <component
-                  :is="Trophy24Regular"
-                  class="size-3.5 text-amber-500"
-                />
-                签到榜
-              </Button>
-              <Button
-                variant="outline"
-                class="relative flex items-center gap-1"
-                @click="showCart = true"
-              >
-                <component
-                  :is="Cart24Regular"
-                  class="size-3.5"
-                />
-                购物车
-                <Badge
-                  v-if="cartCount"
-                  size="xs"
-                  class="absolute -top-1.5 -right-1.5 min-w-4"
-                >
-                  {{ cartCount }}
-                </Badge>
-              </Button>
-              <Button
-                v-if="
-                  selectedTag || searchKeyword || onlyCanBuy || onlyGuardFree || ignoreGuard || sortOrder !== 'default'
-                "
-                variant="ghost"
-                class="flex items-center gap-1 text-muted-foreground"
-                @click="clearFilters"
-              >
-                <component
-                  :is="Filter24Regular"
-                  class="size-3.5"
-                />
-                重置筛选
-              </Button>
-              <Button
-                variant="outline"
-                class="flex items-center gap-1"
-                @click="refreshCurrentPoint"
-              >
-                <component
-                  :is="ArrowSync24Regular"
-                  class="size-3.5"
-                />
-                刷新积分
-              </Button>
-            </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <Button
+              v-if="isCheckInRankingEnabled"
+              variant="outline"
+              class="gap-1"
+              @click="openCheckInRanking"
+            >
+              <component
+                :is="Trophy24Regular"
+                class="size-3.5 text-amber-500"
+              />
+              签到榜
+            </Button>
+            <Button
+              @click="$router.push({ name: 'bili-auth', query: { redirect: $route.fullPath } })"
+            >
+              立即认证
+            </Button>
           </div>
         </div>
       </CardContent>
     </Card>
 
-    <!-- 礼物列表区域 -->
-    <div
-      v-if="isLoading"
-      class="py-16 flex justify-center"
-    >
-      <Spin />
-    </div>
-
-    <Empty
-      v-else-if="selectedItems.length === 0"
-      :description="goods.length === 0 ? '当前没有可兑换的礼物哦~' : '没有找到符合筛选条件的礼物'"
-      class="py-12"
+    <!-- 移动端 / 窄屏顶部横向两级分类 Tab（仅配置了分类时显示） -->
+    <PointGoodsCategoryNav
+      v-if="hasCategories"
+      v-model="selectedCategory"
+      :tree="categoryTree"
+      :counts="categoryCounts"
+      variant="tabs"
+      class="lg:hidden"
     />
 
-    <div
-      v-else
-      class="goods-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
-    >
-      <div
-        v-for="item in selectedItems"
-        :key="item.id"
+    <!-- 主体区域：PC 左侧分类导航 + 右侧筛选与礼物网格 -->
+    <div :class="hasCategories ? 'flex flex-col lg:flex-row lg:items-start gap-4 min-w-0' : 'min-w-0'">
+      <!-- PC 左侧粘性分类栏 -->
+      <aside
+        v-if="hasCategories"
+        class="hidden lg:block w-56 shrink-0 lg:sticky lg:top-4"
       >
-        <PointGoodsItem
-          :goods="item"
-          class="goods-item-card h-full flex flex-col justify-between"
-          :class="{ 'opacity-70': getTooltip(item) !== '开始兑换' }"
-        >
-          <template #footer>
-            <div class="space-y-2 pt-2">
-              <div
-                v-if="item.hasPurchased || !item.canPurchase"
-                class="flex items-center gap-1 flex-wrap"
-              >
-                <Badge
-                  v-if="item.hasPurchased"
-                  variant="secondary"
-                  size="xs"
+        <PointGoodsCategoryNav
+          v-model="selectedCategory"
+          :tree="categoryTree"
+          :counts="categoryCounts"
+          variant="sidebar"
+        />
+      </aside>
+
+      <!-- 右侧内容区 -->
+      <div class="flex-1 min-w-0 space-y-3.5">
+        <!-- 筛选与搜索工具栏（所有用户可用） -->
+        <Card class="bg-card/95 border-border/80">
+          <CardContent class="p-3.5 space-y-2.5 text-xs">
+            <!-- 当前分类面包屑（选中非全部时显示） -->
+            <div
+              v-if="activeCategoryBreadcrumb.length > 0"
+              class="flex-between gap-2 flex-wrap pb-2 border-b border-border/60"
+            >
+              <div class="flex items-center gap-1 text-xs min-w-0 flex-wrap">
+                <button
+                  type="button"
+                  class="text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                  @click="selectedCategory = CATEGORY_FILTER_ALL"
                 >
-                  {{ item.isAllowRebuy ? `已兑换 ${item.purchasedCount} 次` : '已兑换' }}
-                </Badge>
-                <Badge
-                  v-if="!item.canPurchase && item.cannotPurchaseReason"
-                  variant="destructive"
-                  size="xs"
+                  全部礼物
+                </button>
+                <template
+                  v-for="(crumb, idx) in activeCategoryBreadcrumb"
+                  :key="crumb.value"
                 >
-                  {{ item.cannotPurchaseReason }}
-                </Badge>
+                  <ChevronRight class="size-3 text-muted-foreground/70 shrink-0" />
+                  <button
+                    type="button"
+                    class="transition-colors cursor-pointer"
+                    :class="
+                      idx === activeCategoryBreadcrumb.length - 1
+                        ? 'font-semibold text-foreground'
+                        : 'text-muted-foreground hover:text-foreground'
+                    "
+                    @click="selectedCategory = crumb.value"
+                  >
+                    {{ crumb.label }}
+                  </button>
+                </template>
+              </div>
+              <span class="text-[11px] text-muted-foreground font-mono tabular-nums shrink-0">
+                共 {{ selectedItems.length }} 件
+              </span>
+            </div>
+
+            <!-- 搜索、类型与排序主行 -->
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
+              <div class="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+                <div class="relative w-full sm:w-52">
+                  <component
+                    :is="Search24Regular"
+                    class="size-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+                  />
+                  <Input
+                    v-model="searchKeyword"
+                    placeholder="搜索礼物名称、描述或标签..."
+                    class="pl-8 w-full"
+                  />
+                </div>
+
+                <!-- 实物 / 虚拟 / 服务类型筛选（超过 1 种类型时展示） -->
+                <div
+                  v-if="availableTypes.length > 1"
+                  class="max-w-full overflow-x-auto no-scrollbar"
+                >
+                  <ToggleGroup
+                    type="single"
+                    :model-value="selectedType"
+                    @update:model-value="(val) => (selectedType = (val as string) || 'all')"
+                  >
+                    <ToggleGroupItem value="all">全部类型</ToggleGroupItem>
+                    <ToggleGroupItem
+                      v-for="t in availableTypes"
+                      :key="t.value"
+                      :value="t.value"
+                    >
+                      {{ t.label }}
+                    </ToggleGroupItem>
+                  </ToggleGroup>
+                </div>
+
+                <Select v-model="sortOrder">
+                  <SelectTrigger class="w-full sm:w-36">
+                    <SelectValue placeholder="排序方式" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="default">默认排序</SelectItem>
+                    <SelectItem value="price_asc">价格从低到高</SelectItem>
+                    <SelectItem value="price_desc">价格从高到低</SelectItem>
+                    <SelectItem value="name_asc">名称 A-Z</SelectItem>
+                    <SelectItem value="recent">最近上架</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
 
-              <Button
-                class="w-full"
-                :variant="item.isPinned ? 'default' : 'secondary'"
-                @click="onBuyClick(item)"
-              >
-                {{ getTooltip(item) === '开始兑换' ? (item.isPinned ? '立即兑换' : '兑换') : '查看详情' }}
-              </Button>
+              <div class="flex items-center gap-3 flex-wrap">
+                <label
+                  v-if="useAuth.isAuthed"
+                  class="flex items-center gap-1.5 cursor-pointer select-none"
+                >
+                  <Checkbox v-model:checked="onlyCanBuy" />
+                  <span>仅看可兑换</span>
+                </label>
+                <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                  <Checkbox v-model:checked="onlyGuardFree" />
+                  <span>舰长免费福利</span>
+                </label>
+                <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                  <Checkbox v-model:checked="ignoreGuard" />
+                  <span>非等级专属</span>
+                </label>
+
+                <Button
+                  v-if="hasActiveFilters"
+                  variant="ghost"
+                  size="xs"
+                  class="gap-1 text-muted-foreground"
+                  @click="clearFilters"
+                >
+                  <RotateCcw class="size-3" />
+                  重置
+                </Button>
+              </div>
             </div>
-          </template>
-        </PointGoodsItem>
+
+            <!-- 辅助属性标签行 -->
+            <div
+              v-if="tags.length > 0"
+              class="flex items-center gap-2 flex-wrap pt-1.5 border-t border-border/50"
+            >
+              <span class="text-muted-foreground text-[11px] shrink-0">标签:</span>
+              <ToggleGroup
+                type="single"
+                size="xs"
+                :model-value="selectedTag"
+                class="flex-wrap"
+                @update:model-value="(v) => (selectedTag = (v as string) || undefined)"
+              >
+                <ToggleGroupItem
+                  v-for="tag in tags"
+                  :key="tag"
+                  :value="tag"
+                  class="rounded-full px-2.5"
+                >
+                  {{ tag }}
+                </ToggleGroupItem>
+              </ToggleGroup>
+            </div>
+          </CardContent>
+        </Card>
+
+        <!-- 礼物列表区域 -->
+        <div
+          v-if="isLoading"
+          class="py-16 flex justify-center"
+        >
+          <Spin />
+        </div>
+
+        <Empty
+          v-else-if="selectedItems.length === 0"
+          :description="goods.length === 0 ? '当前没有可兑换的礼物' : '没有找到符合筛选条件的礼物'"
+          class="py-12"
+        >
+          <Button
+            v-if="goods.length > 0 && hasActiveFilters"
+            variant="outline"
+            size="xs"
+            class="mt-3"
+            @click="clearFilters"
+          >
+            清空筛选条件
+          </Button>
+        </Empty>
+
+        <!-- 礼物列表（默认浏览态按分类分段；排序/搜索/具体子类时自动平铺） -->
+        <div
+          v-else
+          class="space-y-6"
+        >
+          <section
+            v-for="section in displaySections"
+            :key="section.key"
+            class="space-y-3"
+          >
+            <div
+              v-if="section.showHeader"
+              class="flex items-center gap-2.5"
+            >
+              <div class="flex items-center gap-1.5 min-w-0">
+                <Folder class="size-3.5 text-primary shrink-0" />
+                <h3 class="text-sm font-semibold text-foreground truncate m-0">
+                  {{ section.title }}
+                </h3>
+                <span class="text-[11px] font-mono tabular-nums text-muted-foreground shrink-0">
+                  {{ section.items.length }}
+                </span>
+              </div>
+              <Separator class="flex-1 opacity-60" />
+              <button
+                v-if="section.targetCategory"
+                type="button"
+                class="inline-flex items-center gap-0.5 text-[11px] text-muted-foreground hover:text-primary transition-colors shrink-0 cursor-pointer"
+                @click="selectedCategory = section.targetCategory"
+              >
+                <span>只看此分类</span>
+                <ChevronRight class="size-3" />
+              </button>
+            </div>
+
+            <div
+              class="goods-grid grid grid-cols-1 sm:grid-cols-2 gap-4"
+              :class="hasCategories ? 'xl:grid-cols-3 2xl:grid-cols-4' : 'lg:grid-cols-3 xl:grid-cols-4'"
+            >
+              <div
+                v-for="item in section.items"
+                :key="item.id"
+                class="min-w-0"
+              >
+                <PointGoodsItem
+                  :goods="item"
+                  :category-label="getCardCategoryBadge(item, section)"
+                  class="goods-item-card h-full flex flex-col justify-between"
+                  :class="{ 'opacity-75': useAuth.isAuthed && getTooltip(item) !== '开始兑换' }"
+                >
+                  <template #footer>
+                    <div class="space-y-2 pt-2">
+                      <div
+                        v-if="item.hasPurchased || !item.canPurchase"
+                        class="flex items-center gap-1 flex-wrap"
+                      >
+                        <Badge
+                          v-if="item.hasPurchased"
+                          variant="secondary"
+                          size="xs"
+                        >
+                          {{ item.isAllowRebuy ? `已兑换 ${item.purchasedCount} 次` : '已兑换' }}
+                        </Badge>
+                        <Badge
+                          v-if="!item.canPurchase && item.cannotPurchaseReason"
+                          variant="destructive"
+                          size="xs"
+                        >
+                          {{ item.cannotPurchaseReason }}
+                        </Badge>
+                      </div>
+
+                      <Button
+                        class="w-full"
+                        :variant="item.isPinned ? 'default' : 'secondary'"
+                        @click="onBuyClick(item)"
+                      >
+                        {{ getTooltip(item) === '开始兑换' ? (item.isPinned ? '立即兑换' : '兑换') : '查看详情' }}
+                      </Button>
+                    </div>
+                  </template>
+                </PointGoodsItem>
+              </div>
+            </div>
+          </section>
+        </div>
       </div>
     </div>
 

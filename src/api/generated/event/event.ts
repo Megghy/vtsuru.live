@@ -14,12 +14,16 @@ import type {
   PostApiEventUpdateParams,
   PostApiEventUpdateV2Params,
   PostApiEventUpdateV3Params,
+  ReconcileRequest,
   RequestEventModelV3,
   ResponseResultOfEventModel,
   ResponseResultOfListOfEventModel,
+  ResponseResultOfReconcileResponse,
   ResponseResultOfResponseEventModel,
   ResponseResultOfResponseEventModelV3,
   ResponseResultOfString,
+  ResponseResultOfSyncResponse,
+  SyncRequest,
 } from '../model'
 
 // https://stackoverflow.com/questions/49579094/typescript-conditional-types-filter-out-readonly-properties-pick-only-requir/49579497#49579497
@@ -120,6 +124,66 @@ export const postApiEventGuardManual = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(manualGuardEventRequest),
+  })
+}
+
+export const getPostApiEventGuardReconcileSyncUrl = () => {
+  return `/api/event/guard/reconcile-sync`
+}
+
+export const postApiEventGuardReconcileSync = async (
+  syncRequest?: SyncRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfSyncResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfSyncResponse>(getPostApiEventGuardReconcileSyncUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(syncRequest),
+  })
+}
+
+export const getPostApiEventGuardReconcileUrl = () => {
+  return `/api/event/guard/reconcile`
+}
+
+export const postApiEventGuardReconcile = async (
+  reconcileRequest?: ReconcileRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfReconcileResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfReconcileResponse>(getPostApiEventGuardReconcileUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(reconcileRequest),
   })
 }
 

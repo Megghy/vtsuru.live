@@ -11,7 +11,7 @@ import Pin16Regular from '@vicons/fluent/es/Pin16Regular'
 import Search24Regular from '@vicons/fluent/es/Search24Regular'
 import Table24Regular from '@vicons/fluent/es/Table24Regular'
 import { useRouteHash } from '@vueuse/router'
-import { KeyRound, MoreHorizontal } from 'lucide-vue-next'
+import { Folder, FolderTree, KeyRound, MoreHorizontal } from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
 
 import { useAccount } from '@/api/account'
@@ -28,6 +28,19 @@ import {
   postApiPointToggleGoodsPin,
   postApiPointUpdateGoodsStatus,
 } from '@/api/generated/point/point'
+import {
+  batchUpdateGoodsCategory,
+  buildGoodsCategoryMap,
+  buildGoodsCategoryTree,
+  CATEGORY_FILTER_ALL,
+  CATEGORY_FILTER_UNCATEGORIZED,
+  type DeleteGoodsCategoryResult,
+  fetchGoodsCategories,
+  flattenCategorySelectOptions,
+  getCategoryPathLabel,
+  type GoodsCategoryModel,
+  matchesGoodsCategoryFilter,
+} from '@/api/point-categories'
 import { fetchOwnerGrants } from '@/api/point-grants'
 import { fetchOwnerOrders } from '@/api/point-orders'
 import EventFetcherStatusCard from '@/apps/manage/components/event-fetcher/EventFetcherStatusCard.vue'
@@ -58,12 +71,14 @@ import { Spin } from '@/shared/ui/spin'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { copyToClipboard, useMessage } from '@/shared/utils'
 import { useBiliAuth } from '@/store/useBiliAuth'
 
 import { formatGoodsPriceText } from './goods-dialog/goodsFormHelpers'
 import PointCheckInOverview from './PointCheckInOverview.vue'
 import PointGlobalHistoryView from './PointGlobalHistoryView.vue'
+import PointGoodsCategoryManageSheet from './PointGoodsCategoryManageSheet.vue'
 import PointGoodsEditDialog from './PointGoodsEditDialog.vue'
 import PointGrantManage from './PointGrantManage.vue'
 import PointGuardDuplicateManage from './PointGuardDuplicateManage.vue'
@@ -119,19 +134,43 @@ const grantStatsBadge = ref({ unclaimed: 0, failed: 0 })
 
 // 商品数据与筛选
 const goods = ref<ResponsePointGoodModel[]>([])
+const categories = ref<GoodsCategoryModel[]>([])
+const showCategoryManageSheet = ref(false)
 const isLoadingGoods = ref(true)
 const goodsSearch = ref('')
 const goodsStatusFilter = ref<GoodsStatusFilter>('all')
+const goodsCategoryFilter = ref<string>(CATEGORY_FILTER_ALL)
 const goodsTypeFilter = ref<string>('all')
 const goodsTagFilter = ref<string>('all')
 const goodsViewMode = usePersistedStorage<GoodsViewMode>('Settings.Point.GoodsViewMode', 'grid')
 const selectedGoodsIds = ref<number[]>([])
 const isBatchGoodsLoading = ref(false)
+const batchCategoryTarget = ref<string>('__none__')
+
+const categoryTree = computed(() => buildGoodsCategoryTree(categories.value))
+const categoryMap = computed(() => buildGoodsCategoryMap(categories.value))
+const categorySelectOptions = computed(() => flattenCategorySelectOptions(categoryTree.value))
+
+function getGoodsCategoryLabel(categoryId: number | null | undefined) {
+  return getCategoryPathLabel(categoryId, categoryMap.value)
+}
+
+async function refreshCategories() {
+  try {
+    categories.value = await fetchGoodsCategories(accountInfo.value?.id)
+  } catch (err) {
+    console.warn('[PointManage] 获取礼物分类失败', err)
+  }
+}
 
 async function refreshGoods() {
   isLoadingGoods.value = true
   try {
-    goods.value = await biliAuth.GetGoods(accountInfo.value?.id, message)
+    const [goodsList] = await Promise.all([
+      biliAuth.GetGoods(accountInfo.value?.id, message),
+      refreshCategories(),
+    ])
+    goods.value = goodsList
     const validIds = new Set(goods.value.map((g) => g.id))
     selectedGoodsIds.value = selectedGoodsIds.value.filter((id) => validIds.has(id))
   } finally {
@@ -233,12 +272,14 @@ const filteredGoods = computed(() => {
       if (goodsStatusFilter.value === 'soldOut' && !isGoodsSoldOut(item)) return false
       if (goodsStatusFilter.value === 'lowKey' && !isGoodsVirtualKeyLowStock(item)) return false
       if (goodsTypeFilter.value !== 'all' && String(item.type) !== goodsTypeFilter.value) return false
+      if (!matchesGoodsCategoryFilter(item.categoryId, goodsCategoryFilter.value, categoryTree.value)) return false
       if (goodsTagFilter.value !== 'all' && !(item.tags ?? []).includes(goodsTagFilter.value)) return false
       if (kw) {
         const hitName = item.name?.toLowerCase().includes(kw)
         const hitDesc = item.description?.toLowerCase().includes(kw)
         const hitTag = (item.tags ?? []).some((t) => t.toLowerCase().includes(kw))
-        if (!hitName && !hitDesc && !hitTag) return false
+        const hitCategory = getGoodsCategoryLabel(item.categoryId).toLowerCase().includes(kw)
+        if (!hitName && !hitDesc && !hitTag && !hitCategory) return false
       }
       return true
     })
@@ -258,7 +299,10 @@ const shelfSections = computed(() => {
       items: onShelfGoods.value,
       isOffShelf: false,
       emptyText:
-        goodsSearch.value || goodsTypeFilter.value !== 'all' || goodsTagFilter.value !== 'all'
+        goodsSearch.value ||
+        goodsTypeFilter.value !== 'all' ||
+        goodsCategoryFilter.value !== CATEGORY_FILTER_ALL ||
+        goodsTagFilter.value !== 'all'
           ? '没有匹配的礼物'
           : '暂无在售礼物',
       emptyClass: 'py-10',
@@ -394,6 +438,45 @@ async function onDeleteClick(item: ResponsePointGoodModel) {
     }
   } catch (err) {
     message.error(`删除失败: ${err}`)
+  }
+}
+
+function handleCategoryDeleted(result: DeleteGoodsCategoryResult) {
+  const removedSet = new Set(result.deletedCategoryIds)
+  const fallback = result.fallbackCategoryId ?? null
+  for (const item of goods.value) {
+    if (item.categoryId != null && removedSet.has(item.categoryId)) {
+      item.categoryId = fallback
+    }
+  }
+  if (
+    goodsCategoryFilter.value !== CATEGORY_FILTER_ALL &&
+    goodsCategoryFilter.value !== CATEGORY_FILTER_UNCATEGORIZED &&
+    removedSet.has(Number(goodsCategoryFilter.value))
+  ) {
+    goodsCategoryFilter.value = CATEGORY_FILTER_ALL
+  }
+}
+
+async function handleBatchApplyCategory() {
+  if (!selectedGoodsIds.value.length) return
+  const targetCategoryId = batchCategoryTarget.value === '__none__' ? null : Number(batchCategoryTarget.value)
+  isBatchGoodsLoading.value = true
+  try {
+    await batchUpdateGoodsCategory(selectedGoodsIds.value, targetCategoryId)
+    const idSet = new Set(selectedGoodsIds.value)
+    for (const item of goods.value) {
+      if (idSet.has(item.id)) {
+        item.categoryId = targetCategoryId
+      }
+    }
+    const label = targetCategoryId ? getGoodsCategoryLabel(targetCategoryId) : '未分类'
+    message.success(`已将 ${selectedGoodsIds.value.length} 件礼物移至「${label}」`)
+    selectedGoodsIds.value = []
+  } catch (err) {
+    message.error(err instanceof Error ? err.message : '批量修改分类失败')
+  } finally {
+    isBatchGoodsLoading.value = false
   }
 }
 
@@ -539,7 +622,7 @@ async function batchDeleteGoods() {
         <!-- 礼物工具栏 -->
         <div class="p-3 rounded-lg border border-border/80 bg-card flex-between flex-wrap gap-2.5 text-xs">
           <div class="flex items-center gap-2 flex-wrap flex-1 min-w-0">
-            <div class="relative w-52 max-w-full">
+            <div class="relative w-44 max-w-full">
               <Search24Regular class="absolute left-2.5 top-2 size-3.5 text-muted-foreground" />
               <Input
                 v-model="goodsSearch"
@@ -573,6 +656,35 @@ async function batchDeleteGoods() {
                 </Badge>
               </ToggleGroupItem>
             </ToggleGroup>
+
+            <Select
+              v-if="categories.length > 0"
+              v-model="goodsCategoryFilter"
+            >
+              <SelectTrigger class="w-32">
+                <SelectValue placeholder="全部分类">
+                  {{
+                    goodsCategoryFilter === CATEGORY_FILTER_ALL
+                      ? '全部分类'
+                      : goodsCategoryFilter === CATEGORY_FILTER_UNCATEGORIZED
+                        ? '未分类'
+                        : getGoodsCategoryLabel(Number(goodsCategoryFilter)) || '全部分类'
+                  }}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem :value="CATEGORY_FILTER_ALL">全部分类</SelectItem>
+                <SelectItem :value="CATEGORY_FILTER_UNCATEGORIZED">未分类</SelectItem>
+                <SelectItem
+                  v-for="opt in categorySelectOptions"
+                  :key="opt.value"
+                  :value="opt.value"
+                  :class="opt.isChild ? 'pl-6 text-muted-foreground' : 'font-medium'"
+                >
+                  {{ opt.isChild ? `└ ${opt.displayLabel}` : opt.displayLabel }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
 
             <Select v-model="goodsTypeFilter">
               <SelectTrigger class="w-28">
@@ -612,19 +724,40 @@ async function batchDeleteGoods() {
               :model-value="goodsViewMode"
               @update:model-value="(val) => val && (goodsViewMode = val as GoodsViewMode)"
             >
-              <ToggleGroupItem
-                value="grid"
-                title="卡片视图"
-              >
-                <Grid24Regular class="size-3.5" />
-              </ToggleGroupItem>
-              <ToggleGroupItem
-                value="table"
-                title="表格视图"
-              >
-                <Table24Regular class="size-3.5" />
-              </ToggleGroupItem>
+              <SimpleTooltip content="卡片视图">
+                <ToggleGroupItem
+                  value="grid"
+                  aria-label="卡片视图"
+                >
+                  <Grid24Regular class="size-3.5" />
+                </ToggleGroupItem>
+              </SimpleTooltip>
+              <SimpleTooltip content="表格视图">
+                <ToggleGroupItem
+                  value="table"
+                  aria-label="表格视图"
+                >
+                  <Table24Regular class="size-3.5" />
+                </ToggleGroupItem>
+              </SimpleTooltip>
             </ToggleGroup>
+
+            <Button
+              variant="outline"
+              class="gap-1.5"
+              @click="showCategoryManageSheet = true"
+            >
+              <FolderTree class="size-3.5" />
+              <span>分类管理</span>
+              <Badge
+                v-if="categories.length > 0"
+                variant="secondary"
+                size="xs"
+                class="font-mono tabular-nums"
+              >
+                {{ categories.length }}
+              </Badge>
+            </Button>
 
             <Button
               variant="outline"
@@ -665,7 +798,43 @@ async function batchDeleteGoods() {
             </Button>
           </div>
 
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <div class="flex items-center gap-1.5">
+              <Select v-model="batchCategoryTarget">
+                <SelectTrigger class="w-36">
+                  <SelectValue placeholder="移至分类">
+                    {{
+                      batchCategoryTarget === '__none__'
+                        ? '未分类'
+                        : getGoodsCategoryLabel(Number(batchCategoryTarget)) || '未分类'
+                    }}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__">未分类</SelectItem>
+                  <SelectItem
+                    v-for="opt in categorySelectOptions"
+                    :key="opt.value"
+                    :value="opt.value"
+                    :class="opt.isChild ? 'pl-6 text-muted-foreground' : 'font-medium'"
+                  >
+                    {{ opt.isChild ? `└ ${opt.displayLabel}` : opt.displayLabel }}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+              <Button
+                variant="outline"
+                size="xs"
+                :loading="isBatchGoodsLoading"
+                @click="handleBatchApplyCategory"
+              >
+                批量改分类
+              </Button>
+            </div>
+            <Separator
+              orientation="vertical"
+              class="h-4 hidden sm:block"
+            />
             <Button
               variant="outline"
               size="xs"
@@ -722,6 +891,7 @@ async function batchDeleteGoods() {
                     />
                   </TableHead>
                   <TableHead>礼物</TableHead>
+                  <TableHead class="w-32">分类</TableHead>
                   <TableHead class="w-20">类型</TableHead>
                   <TableHead class="w-28">所需积分</TableHead>
                   <TableHead class="w-28">库存</TableHead>
@@ -791,6 +961,23 @@ async function batchDeleteGoods() {
                         </div>
                       </div>
                     </div>
+                  </TableCell>
+                  <TableCell>
+                    <Badge
+                      v-if="getGoodsCategoryLabel(item.categoryId)"
+                      variant="secondary"
+                      size="xs"
+                      class="gap-1 bg-primary/10 text-primary border-0 max-w-28"
+                    >
+                      <Folder class="size-2.5 shrink-0" />
+                      <span class="truncate">{{ getGoodsCategoryLabel(item.categoryId) }}</span>
+                    </Badge>
+                    <span
+                      v-else
+                      class="text-muted-foreground/60"
+                    >
+                      未分类
+                    </span>
                   </TableCell>
                   <TableCell>
                     <Badge
@@ -912,6 +1099,7 @@ async function batchDeleteGoods() {
                   :key="item.id"
                   :goods="item"
                   :is-manage="true"
+                  :category-label="getGoodsCategoryLabel(item.categoryId)"
                   :class="section.cardClass"
                 >
                   <template #footer>
@@ -936,26 +1124,32 @@ async function batchDeleteGoods() {
                           <Edit24Filled class="size-3 shrink-0" />
                           <span>修改礼物</span>
                         </Button>
-                        <Button
-                          :variant="item.isPinned ? 'default' : 'outline'"
-                          size="icon-xs"
-                          :title="item.isPinned ? '取消置顶' : '置顶显示'"
-                          @click="toggleGoodsPin(item)"
-                        >
-                          <component
-                            :is="item.isPinned ? Pin16Filled : Pin16Regular"
-                            class="size-3.5"
-                          />
-                        </Button>
+                        <SimpleTooltip :content="item.isPinned ? '取消置顶' : '置顶显示'">
+                          <Button
+                            :variant="item.isPinned ? 'default' : 'outline'"
+                            size="icon-xs"
+                            :aria-label="item.isPinned ? '取消置顶' : '置顶显示'"
+                            @click="toggleGoodsPin(item)"
+                          >
+                            <component
+                              :is="item.isPinned ? Pin16Filled : Pin16Regular"
+                              class="size-3.5"
+                            />
+                          </Button>
+                        </SimpleTooltip>
                         <DropdownMenu>
                           <DropdownMenuTrigger as-child>
-                            <Button
-                              variant="outline"
-                              size="icon-xs"
-                              title="更多操作"
-                            >
-                              <MoreHorizontal class="size-3.5" />
-                            </Button>
+                            <span class="inline-flex">
+                              <SimpleTooltip content="更多操作">
+                                <Button
+                                  variant="outline"
+                                  size="icon-xs"
+                                  aria-label="更多操作"
+                                >
+                                  <MoreHorizontal class="size-3.5" />
+                                </Button>
+                              </SimpleTooltip>
+                            </span>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent
                             align="end"
@@ -1068,7 +1262,17 @@ async function batchDeleteGoods() {
       :editing-goods="editingGoods"
       :duplicate-from="duplicateFromGoods"
       :exist-tags="existTags"
+      :categories="categories"
       @saved="handleGoodsSaved"
+      @open-category-manager="showCategoryManageSheet = true"
+    />
+
+    <!-- 礼物两级分类管理抽屉 -->
+    <PointGoodsCategoryManageSheet
+      v-model:open="showCategoryManageSheet"
+      v-model:categories="categories"
+      :goods="goods"
+      @deleted="handleCategoryDeleted"
     />
 
     <!-- 卡片操作菜单删除确认 -->

@@ -4,6 +4,7 @@ import {
   Clock,
   Crown,
   ExternalLink,
+  Folder,
   KeyRound,
   Layers,
   Lock,
@@ -31,6 +32,7 @@ const props = defineProps<{
   contentStyle?: string | undefined
   size?: 'small' | 'default'
   isManage?: boolean
+  categoryLabel?: string
 }>()
 
 const emptyCover = transformImageUrl(`${IMGUR_URL}None.png`, 'card')
@@ -379,6 +381,16 @@ const scheduleBadgeText = computed(() => {
 
       <!-- 精简元信息徽章行（前后台共用清晰图标语法，彻底告别 2x2 灰块与 emoji） -->
       <div class="tags-row flex items-center gap-1 flex-wrap pt-0.5">
+        <Badge
+          v-if="categoryLabel"
+          variant="secondary"
+          size="xs"
+          class="gap-1 bg-primary/10 text-primary border-0 max-w-full"
+        >
+          <Folder class="size-2.5 shrink-0" />
+          <span class="truncate">{{ categoryLabel }}</span>
+        </Badge>
+
         <Badge
           v-if="goods.hasGuardFreePrivilege || goods.canFreeBuy"
           variant="secondary"

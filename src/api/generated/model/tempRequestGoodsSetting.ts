@@ -18,4 +18,5 @@ export interface TempRequestGoodsSetting {
   allowGuardLevel?: GuardLevel
   /** @nullable */
   privateFileIds?: number[] | null
+  grantOnly: boolean
 }
