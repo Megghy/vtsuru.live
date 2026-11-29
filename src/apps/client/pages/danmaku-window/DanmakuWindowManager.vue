@@ -630,7 +630,7 @@ function toggleFilterType(val: string, checked: boolean) {
             <SettingRow
               variant="none"
               title="鼠标穿透 (点击忽略)"
-              description="开启后鼠标点击可直接穿透弹幕窗口操作底下的游戏"
+              description="开启后点击直接穿透到底层窗口；将鼠标移至浮窗右上角锁按钮可再次点击解锁，也可通过全局热键或系统托盘快速切换"
               class="py-1"
             >
               <Switch v-model:checked="danmakuWindow.danmakuWindowSetting.interactive" />

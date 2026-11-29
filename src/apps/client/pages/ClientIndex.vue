@@ -9,6 +9,7 @@ import {
   Gift,
   Keyboard,
   Loader2,
+  Lock,
   MessageSquare,
   Monitor,
   Play,
@@ -18,6 +19,7 @@ import {
   RotateCcw,
   SlidersHorizontal,
   Smile,
+  Unlock,
   XCircle,
 } from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
@@ -40,7 +42,7 @@ import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Popconfirm } from '@/shared/ui/popconfirm'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
+import { SimpleTooltip, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
 import { useFetcherRpcServer } from '@/store/useFetcherRpcServer'
 import { useWebFetcher } from '@/store/useWebFetcher'
 
@@ -504,17 +506,26 @@ function toggleGiftWindow() {
                 <MessageSquare class="size-4 text-primary" />
                 <span class="font-semibold text-xs text-foreground">弹幕机</span>
               </div>
-              <Badge
-                :variant="danmakuWindow.isDanmakuWindowOpen ? 'success' : 'secondary'"
-                size="xs"
-              >
-                {{ danmakuWindow.isDanmakuWindowOpen ? '运行中' : '未开启' }}
-              </Badge>
+              <div class="flex items-center gap-1">
+                <Badge
+                  v-if="danmakuWindow.danmakuWindowSetting.interactive"
+                  variant="warning"
+                  size="xs"
+                >
+                  已穿透
+                </Badge>
+                <Badge
+                  :variant="danmakuWindow.isDanmakuWindowOpen ? 'success' : 'secondary'"
+                  size="xs"
+                >
+                  {{ danmakuWindow.isDanmakuWindowOpen ? '运行中' : '未开启' }}
+                </Badge>
+              </div>
             </div>
 
             <div class="text-xs text-muted-foreground leading-normal flex-1">在桌面上显示弹幕机悬浮窗</div>
 
-            <div class="flex items-center gap-1.5 mt-1">
+            <div class="flex flex-wrap items-center gap-1.5 mt-1">
               <Button
                 size="xs"
                 variant="secondary"
@@ -527,6 +538,35 @@ function toggleGiftWindow() {
               >
                 {{ danmakuWindow.isDanmakuWindowOpen ? '关闭浮窗' : '开启浮窗' }}
               </Button>
+              <SimpleTooltip
+                :content="
+                  danmakuWindow.danmakuWindowSetting.interactive
+                    ? '当前已开启鼠标穿透，点击关闭穿透恢复交互'
+                    : '点击开启鼠标穿透（锁定浮窗防误触）'
+                "
+              >
+                <Button
+                  size="xs"
+                  :variant="danmakuWindow.danmakuWindowSetting.interactive ? 'secondary' : 'ghost'"
+                  class="gap-1"
+                  :class="
+                    danmakuWindow.danmakuWindowSetting.interactive
+                      ? 'text-amber-600 dark:text-amber-400'
+                      : 'text-muted-foreground'
+                  "
+                  @click="danmakuWindow.toggleInteractive()"
+                >
+                  <Lock
+                    v-if="danmakuWindow.danmakuWindowSetting.interactive"
+                    class="size-3"
+                  />
+                  <Unlock
+                    v-else
+                    class="size-3"
+                  />
+                  {{ danmakuWindow.danmakuWindowSetting.interactive ? '解锁穿透' : '鼠标穿透' }}
+                </Button>
+              </SimpleTooltip>
               <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger as-child>
@@ -562,17 +602,26 @@ function toggleGiftWindow() {
                 <Gift class="size-4 text-amber-500" />
                 <span class="font-semibold text-xs text-foreground">礼物与排行</span>
               </div>
-              <Badge
-                :variant="giftWindow.isGiftWindowOpen ? 'success' : 'secondary'"
-                size="xs"
-              >
-                {{ giftWindow.isGiftWindowOpen ? '运行中' : '未开启' }}
-              </Badge>
+              <div class="flex items-center gap-1">
+                <Badge
+                  v-if="giftWindow.settings.interactive"
+                  variant="warning"
+                  size="xs"
+                >
+                  已穿透
+                </Badge>
+                <Badge
+                  :variant="giftWindow.isGiftWindowOpen ? 'success' : 'secondary'"
+                  size="xs"
+                >
+                  {{ giftWindow.isGiftWindowOpen ? '运行中' : '未开启' }}
+                </Badge>
+              </div>
             </div>
 
             <div class="text-xs text-muted-foreground leading-normal flex-1">在桌面上显示礼物展示与舰队排行悬浮窗</div>
 
-            <div class="flex items-center gap-1.5 mt-1">
+            <div class="flex flex-wrap items-center gap-1.5 mt-1">
               <Button
                 size="xs"
                 variant="secondary"
@@ -585,6 +634,33 @@ function toggleGiftWindow() {
               >
                 {{ giftWindow.isGiftWindowOpen ? '关闭浮窗' : '开启浮窗' }}
               </Button>
+              <SimpleTooltip
+                :content="
+                  giftWindow.settings.interactive
+                    ? '当前已开启鼠标穿透，点击关闭穿透恢复交互'
+                    : '点击开启鼠标穿透（锁定浮窗防误触）'
+                "
+              >
+                <Button
+                  size="xs"
+                  :variant="giftWindow.settings.interactive ? 'secondary' : 'ghost'"
+                  class="gap-1"
+                  :class="
+                    giftWindow.settings.interactive ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground'
+                  "
+                  @click="giftWindow.toggleInteractive()"
+                >
+                  <Lock
+                    v-if="giftWindow.settings.interactive"
+                    class="size-3"
+                  />
+                  <Unlock
+                    v-else
+                    class="size-3"
+                  />
+                  {{ giftWindow.settings.interactive ? '解锁穿透' : '鼠标穿透' }}
+                </Button>
+              </SimpleTooltip>
               <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger as-child>

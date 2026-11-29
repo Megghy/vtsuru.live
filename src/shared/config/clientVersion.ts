@@ -221,6 +221,11 @@ export function clientSupportsToolManager(): boolean {
   return checkClientFeature('tool-manager').supported
 }
 
+/** 当前 client 是否支持浮窗鼠标穿透热区豁免（穿透态下仍可直接点击锁按钮解锁） */
+export function clientSupportsOverlayHotzone(): boolean {
+  return Boolean(clientCapabilities.value?.features.includes('overlay_click_through_hotzone'))
+}
+
 /** 拉取 Rust 0.1.14+ 原生能力清单 (旧壳无此命令时静默返回 null) */
 export async function initClientCapabilities(): Promise<ClientCapabilitiesSnapshot | null> {
   if (!isTauri()) return null

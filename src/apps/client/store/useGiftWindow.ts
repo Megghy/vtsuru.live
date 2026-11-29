@@ -1,5 +1,5 @@
 import { PhysicalPosition, PhysicalSize } from '@tauri-apps/api/dpi'
-import type { WebviewWindow } from '@tauri-apps/api/webviewWindow'
+import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { acceptHMRUpdate, defineStore } from 'pinia'
 import { onScopeDispose, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
@@ -16,7 +16,7 @@ import { usePersistedStorage } from '@/shared/storage/persist'
 import { postBroadcastMessage } from '@/shared/utils/broadcastChannel'
 import { useDanmakuClient } from '@/store/useDanmakuClient'
 
-import { DEFAULT_OVERLAY_POSITION, ensureOverlayWindow, normalizePaidYuan } from '../utils/overlayWindow'
+import { applyOverlayClickThrough, DEFAULT_OVERLAY_POSITION, ensureOverlayWindow, normalizePaidYuan } from '../utils/overlayWindow'
 import type {
   GiftEntry,
   GiftFilterType,
@@ -112,8 +112,25 @@ export const useGiftWindow = defineStore('giftWindow', () => {
 
   async function applyWindowSettings() {
     await giftWindow.value?.setAlwaysOnTop(settings.value.alwaysOnTop)
-    await giftWindow.value?.setIgnoreCursorEvents(settings.value.interactive)
+    await applyOverlayClickThrough(giftWindow.value, 'gift-window', settings.value.interactive)
     await giftWindow.value?.setContentProtected(settings.value.contentProtected ?? false)
+  }
+
+  function toggleInteractive() {
+    if (!isInited) init()
+    settings.value.interactive = !settings.value.interactive
+    return settings.value.interactive
+  }
+
+  async function reattachExistingWindow() {
+    if (giftWindow.value) return
+    const existing = await WebviewWindow.getByLabel('gift-window').catch(() => null)
+    if (!existing) return
+    if (!(await existing.isVisible().catch(() => false))) return
+    giftWindow.value = existing
+    isWindowOpened.value = true
+    await bindWindowEvents(existing)
+    await applyWindowSettings()
   }
 
   async function bindWindowEvents(win: WebviewWindow) {
@@ -156,9 +173,9 @@ export const useGiftWindow = defineStore('giftWindow', () => {
       if (!win) return
       giftWindow.value = win
       await bindWindowEvents(win)
-      await applyWindowSettings()
       void fetchOnlineGoldRank()
       await win.show()
+      await applyWindowSettings()
       isWindowOpened.value = true
       postBroadcastMessage(bc, { type: 'update-setting', data: s } satisfies GiftWindowBCData)
       sendGiftList()
@@ -510,6 +527,8 @@ export const useGiftWindow = defineStore('giftWindow', () => {
     if (isInited) return
     isInited = true
 
+    void reattachExistingWindow()
+
     bc = new BroadcastChannel(GIFT_WINDOW_BROADCAST_CHANNEL)
     bc.onmessage = (event: MessageEvent<GiftWindowBCData>) => {
       if (event.data.type === 'window-ready') {
@@ -589,6 +608,7 @@ export const useGiftWindow = defineStore('giftWindow', () => {
     currentLive,
     openWindow,
     closeWindow,
+    toggleInteractive,
     setSize,
     setPosition,
     updateWindowPosition,

@@ -25,7 +25,9 @@ export type ClientShortcutActionType =
   | 'vts_reset_physics'
   | 'vts_calibrate'
   | 'danmaku_window_toggle'
+  | 'danmaku_window_toggle_interactive'
   | 'gift_window_toggle'
+  | 'gift_window_toggle_interactive'
   | 'tts_skip_current'
   | 'tts_toggle_pause'
   | 'song_request_finish_and_next'
@@ -60,7 +62,9 @@ export const CLIENT_SHORTCUT_ACTION_META: Record<
   vts_reset_physics: { label: 'VTS：重置物理', group: 'VTS' },
   vts_calibrate: { label: 'VTS：校准追踪', group: 'VTS' },
   danmaku_window_toggle: { label: '浮窗：开关弹幕浮窗', group: '浮窗' },
+  danmaku_window_toggle_interactive: { label: '浮窗：切换弹幕窗鼠标穿透', group: '浮窗' },
   gift_window_toggle: { label: '浮窗：开关礼物排行浮窗', group: '浮窗' },
+  gift_window_toggle_interactive: { label: '浮窗：切换礼物窗鼠标穿透', group: '浮窗' },
   tts_skip_current: { label: '读弹幕：跳过当前播报', group: 'TTS' },
   tts_toggle_pause: { label: '读弹幕：暂停/恢复播报', group: 'TTS' },
   song_request_finish_and_next: { label: '点播：完成当前并切下一首', group: '点歌' },
@@ -180,9 +184,19 @@ export const useClientShortcuts = defineStore('clientShortcuts', () => {
         else danmakuWindow.openWindow()
         return
       }
+      case 'danmaku_window_toggle_interactive': {
+        const locked = danmakuWindow.toggleInteractive()
+        toast.info(locked ? '弹幕浮窗已开启鼠标穿透（锁定）' : '弹幕浮窗已关闭鼠标穿透（可交互）')
+        return
+      }
       case 'gift_window_toggle': {
         if (giftWindow.isGiftWindowOpen) giftWindow.closeWindow()
         else giftWindow.openWindow()
+        return
+      }
+      case 'gift_window_toggle_interactive': {
+        const locked = giftWindow.toggleInteractive()
+        toast.info(locked ? '礼物浮窗已开启鼠标穿透（锁定）' : '礼物浮窗已关闭鼠标穿透（可交互）')
         return
       }
       case 'tts_skip_current': {

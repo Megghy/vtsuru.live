@@ -4,9 +4,11 @@ import {
   Eye,
   Gift,
   LayoutDashboard,
+  Lock,
   MessageSquare,
   Plug,
   ThumbsUp,
+  Unlock,
   Users,
   Wallet,
 } from 'lucide-vue-next'
@@ -369,6 +371,39 @@ function toggleGiftWindow() {
           }}</TooltipContent>
         </Tooltip>
 
+        <SimpleTooltip
+          v-if="danmakuWindow.isDanmakuWindowOpen"
+          :content="
+            danmakuWindow.danmakuWindowSetting.interactive
+              ? '弹幕浮窗已开启鼠标穿透（点击解锁）'
+              : '点击开启弹幕浮窗鼠标穿透'
+          "
+        >
+          <Button
+            type="button"
+            size="icon-xs"
+            variant="outline"
+            :class="
+              danmakuWindow.danmakuWindowSetting.interactive
+                ? 'border-amber-500/50 bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                : 'text-muted-foreground'
+            "
+            :aria-label="
+              danmakuWindow.danmakuWindowSetting.interactive ? '关闭弹幕浮窗鼠标穿透' : '开启弹幕浮窗鼠标穿透'
+            "
+            @click="danmakuWindow.toggleInteractive()"
+          >
+            <Lock
+              v-if="danmakuWindow.danmakuWindowSetting.interactive"
+              class="size-3"
+            />
+            <Unlock
+              v-else
+              class="size-3"
+            />
+          </Button>
+        </SimpleTooltip>
+
         <Tooltip>
           <TooltipTrigger as-child>
             <Button
@@ -398,6 +433,37 @@ function toggleGiftWindow() {
             giftWindow.isGiftWindowOpen ? '礼物与排行浮窗运行中 (点击关闭)' : '礼物与排行浮窗已关闭 (点击打开)'
           }}</TooltipContent>
         </Tooltip>
+
+        <SimpleTooltip
+          v-if="giftWindow.isGiftWindowOpen"
+          :content="
+            giftWindow.settings.interactive
+              ? '礼物浮窗已开启鼠标穿透（点击解锁）'
+              : '点击开启礼物浮窗鼠标穿透'
+          "
+        >
+          <Button
+            type="button"
+            size="icon-xs"
+            variant="outline"
+            :class="
+              giftWindow.settings.interactive
+                ? 'border-amber-500/50 bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                : 'text-muted-foreground'
+            "
+            :aria-label="giftWindow.settings.interactive ? '关闭礼物浮窗鼠标穿透' : '开启礼物浮窗鼠标穿透'"
+            @click="giftWindow.toggleInteractive()"
+          >
+            <Lock
+              v-if="giftWindow.settings.interactive"
+              class="size-3"
+            />
+            <Unlock
+              v-else
+              class="size-3"
+            />
+          </Button>
+        </SimpleTooltip>
       </TooltipProvider>
     </div>
   </footer>

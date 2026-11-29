@@ -4,7 +4,6 @@ import { listen } from '@tauri-apps/api/event'
 import { Menu } from '@tauri-apps/api/menu'
 import type { TrayIconOptions } from '@tauri-apps/api/tray'
 import { TrayIcon } from '@tauri-apps/api/tray'
-import { getAllWebviewWindows } from '@tauri-apps/api/webviewWindow'
 import { getCurrentWindow, PhysicalSize } from '@tauri-apps/api/window'
 import { attachConsole, info, warn } from '@tauri-apps/plugin-log'
 import { isPermissionGranted, onAction, requestPermission } from '@tauri-apps/plugin-notification'
@@ -37,6 +36,7 @@ import { useBiliFunction } from '../store/useBiliFunction'
 import { useClientBackup } from '../store/useClientBackup'
 import { useClientShortcuts } from '../store/useClientShortcuts'
 import { useDanmakuWindow } from '../store/useDanmakuWindow'
+import { useGiftWindow } from '../store/useGiftWindow'
 import { useLiveRoutine } from '../store/useLiveRoutine'
 import { useManagedTools } from '../store/useManagedTools'
 import { usePngtuberDriver } from '../store/usePngtuberDriver'
@@ -59,7 +59,7 @@ export const isClientVersionOutdated = computed(() => {
 
 let tray: TrayIcon | undefined
 let updateCheckTimer: number | null = null
-let trayEventUnlisten: (() => void) | null = null
+let trayEventUnlistens: Array<() => void> = []
 let mainCloseUnlisten: (() => void) | null = null
 let closeExitEventUnlisten: (() => void) | null = null
 let isExitingClient = false
@@ -153,10 +153,22 @@ async function initSystemTray(appWindow: ReturnType<typeof getCurrentWindow>) {
     const existingNativeTray = await TrayIcon.getById(NATIVE_TRAY_ID).catch(() => null)
     if (existingNativeTray) {
       info('[tray] 检测到 Rust 原生托盘已就绪，跳过前端重复创建')
-      if (!trayEventUnlisten) {
-        trayEventUnlisten = await listen('tray://check-update', () => {
-          void checkUpdate(true)
-        })
+      if (trayEventUnlistens.length === 0) {
+        trayEventUnlistens = [
+          await listen('tray://check-update', () => {
+            void checkUpdate(true)
+          }),
+          await listen('tray://toggle-danmaku-click-through', () => {
+            const danmakuStore = useDanmakuWindow()
+            const locked = danmakuStore.toggleInteractive()
+            toast.info(locked ? '弹幕浮窗已开启鼠标穿透（锁定）' : '弹幕浮窗已关闭鼠标穿透（可交互）')
+          }),
+          await listen('tray://unlock-all-overlays', () => {
+            useDanmakuWindow().danmakuWindowSetting.interactive = false
+            useGiftWindow().settings.interactive = false
+            toast.info('已解除所有浮窗的鼠标穿透')
+          }),
+        ]
       }
       return
     }
@@ -186,6 +198,23 @@ async function initSystemTray(appWindow: ReturnType<typeof getCurrentWindow>) {
             const danmakuStore = useDanmakuWindow()
             if (danmakuStore.isDanmakuWindowOpen) danmakuStore.closeWindow()
             else danmakuStore.openWindow()
+          },
+        },
+        {
+          id: 'toggle-danmaku-click-through',
+          text: '切换弹幕窗鼠标穿透',
+          action: () => {
+            const locked = useDanmakuWindow().toggleInteractive()
+            toast.info(locked ? '弹幕浮窗已开启鼠标穿透（锁定）' : '弹幕浮窗已关闭鼠标穿透（可交互）')
+          },
+        },
+        {
+          id: 'unlock-all-overlays',
+          text: '解除所有浮窗穿透',
+          action: () => {
+            useDanmakuWindow().danmakuWindowSetting.interactive = false
+            useGiftWindow().settings.interactive = false
+            toast.info('已解除所有浮窗的鼠标穿透')
           },
         },
         {
@@ -462,24 +491,11 @@ export async function initAll(_isOnBoot?: boolean) {
 
   appWindow.setMinSize(new PhysicalSize(860, 580))
 
-  // 初始化浮窗 Store（不再依赖启动时预创建的常驻空 WebView，按需懒创建浮窗）
+  // 初始化浮窗 Store（不再依赖启动时预创建的常驻空 WebView，按需懒创建浮窗；若重载前已有可见浮窗则由 init 内部完整重连）
   void (async () => {
-    const windows = await getAllWebviewWindows().catch(() => [])
-    const danmakuStore = useDanmakuWindow()
-    danmakuStore.init()
+    useDanmakuWindow().init()
     await useLiveEmoji().ensureFresh()
-    const dw = windows.find((win) => win.label === 'danmaku-window')
-    if (dw && (await dw.isVisible().catch(() => false))) {
-      danmakuStore.isDanmakuWindowOpen = true
-    }
-
-    const { useGiftWindow } = await import('@/apps/client/store/useGiftWindow')
-    const giftStore = useGiftWindow()
-    giftStore.init()
-    const gw = windows.find((win) => win.label === 'gift-window')
-    if (gw && (await gw.isVisible().catch(() => false))) {
-      giftStore.isGiftWindowOpen = true
-    }
+    useGiftWindow().init()
   })()
 
   window.addEventListener('keydown', (event) => {
@@ -590,8 +606,8 @@ export function OnClientUnmounted() {
   if (!isTauri()) return
 
   stopUpdateCheck()
-  trayEventUnlisten?.()
-  trayEventUnlisten = null
+  for (const unlisten of trayEventUnlistens) unlisten()
+  trayEventUnlistens = []
   mainCloseUnlisten?.()
   mainCloseUnlisten = null
   closeExitEventUnlisten?.()

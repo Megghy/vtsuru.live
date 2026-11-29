@@ -3,10 +3,19 @@ import { PhysicalPosition, PhysicalSize } from '@tauri-apps/api/dpi'
 import type { WebviewOptions } from '@tauri-apps/api/webview'
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
 import type { WindowOptions } from '@tauri-apps/api/window'
+import { warn as tauriWarn } from '@tauri-apps/plugin-log'
 
 import { isTauri } from '@/shared/config'
+import { clientSupportsOverlayHotzone } from '@/shared/config/clientVersion'
 
 export const DEFAULT_OVERLAY_POSITION = { x: 100, y: 100 }
+
+export interface OverlayLogicalRect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
 
 /**
  * 与 vtsuru-fetcher-client 主窗口 tauri.conf.json 保持一致的默认 WebView2 启动参数；
@@ -55,6 +64,39 @@ export async function applyTransparentWindowBackground(win: {
     await win.setBackgroundColor([0, 0, 0, 0])
   } catch (error) {
     console.warn('[overlay-window] 透明背景未生效', error)
+  }
+}
+
+/**
+ * 统一设置浮窗鼠标穿透状态：
+ * 新版客户端走 Rust 热区管理器（支持锁按钮等局部豁免），旧版客户端自动回退为原生整窗 setIgnoreCursorEvents。
+ */
+export async function applyOverlayClickThrough(
+  win: WebviewWindow | undefined,
+  label: string,
+  enabled: boolean,
+): Promise<void> {
+  if (!win) return
+  if (clientSupportsOverlayHotzone()) {
+    try {
+      await invoke('set_overlay_click_through', { label, enabled })
+      return
+    } catch (err) {
+      void tauriWarn(`[overlay-window] set_overlay_click_through(${label}, ${enabled}) 失败，回退原生调用: ${err}`)
+    }
+  }
+  await win.setIgnoreCursorEvents(enabled)
+}
+
+/**
+ * 同步浮窗在穿透状态下豁免穿透的交互热区（相对窗口客户区的 CSS 逻辑像素）
+ */
+export async function syncOverlayInteractiveRects(label: string, rects: OverlayLogicalRect[]): Promise<void> {
+  if (!isTauri() || !clientSupportsOverlayHotzone()) return
+  try {
+    await invoke('set_overlay_interactive_rects', { label, rects })
+  } catch (err) {
+    void tauriWarn(`[overlay-window] set_overlay_interactive_rects(${label}) 失败: ${err}`)
   }
 }
 

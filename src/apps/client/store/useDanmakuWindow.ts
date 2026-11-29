@@ -1,21 +1,25 @@
 import { PhysicalPosition, PhysicalSize } from '@tauri-apps/api/dpi'
-import type { WebviewWindow } from '@tauri-apps/api/webviewWindow'
+import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { acceptHMRUpdate, defineStore } from 'pinia'
 import { onScopeDispose, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
 import type { EventModel } from '@/api/client-types'
 import { EventDataTypes, GuardLevel } from '@/api/generated/model'
+import { clientSupportsOverlayHotzone } from '@/shared/config/clientVersion'
 import { officialLiveStats } from '@/shared/services/officialLiveStats'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { postBroadcastMessage } from '@/shared/utils/broadcastChannel'
 import { useDanmakuClient } from '@/store/useDanmakuClient'
 
+import type { OverlayLogicalRect } from '../utils/overlayWindow'
 import {
+  applyOverlayClickThrough,
   applyTransparentWindowBackground,
   DEFAULT_OVERLAY_POSITION,
   ensureOverlayWindow,
   normalizePaidYuan,
+  syncOverlayInteractiveRects,
 } from '../utils/overlayWindow'
 
 export { applyTransparentWindowBackground }
@@ -78,6 +82,8 @@ export type DanmakuWindowBCData =
   | { type: 'test-danmaku'; data: EventModel }
   | { type: 'live-stats'; data: LiveStatsData }
   | { type: 'toggle-interactive' }
+  | { type: 'interactive-rects'; data: OverlayLogicalRect[] }
+  | { type: 'request-hotzone' }
 
 function generateTestDanmaku(): EventModel {
   const types = [
@@ -336,10 +342,34 @@ export const useDanmakuWindow = defineStore('danmakuWindow', () => {
     )
   }
 
+  let latestInteractiveRects: OverlayLogicalRect[] = []
+
   async function checkAndUseSetting(setting: DanmakuWindowSettings) {
     await danmakuWindow.value?.setAlwaysOnTop(setting.alwaysOnTop)
-    await danmakuWindow.value?.setIgnoreCursorEvents(setting.interactive)
+    await applyOverlayClickThrough(danmakuWindow.value, 'danmaku-window', setting.interactive)
     await danmakuWindow.value?.setContentProtected(setting.contentProtected ?? false)
+  }
+
+  function toggleInteractive() {
+    if (!isInited) init()
+    danmakuWindowSetting.value.interactive = !danmakuWindowSetting.value.interactive
+    return danmakuWindowSetting.value.interactive
+  }
+
+  async function reattachExistingWindow() {
+    if (danmakuWindow.value) return
+    const existing = await WebviewWindow.getByLabel('danmaku-window').catch(() => null)
+    if (!existing) return
+    if (!(await existing.isVisible().catch(() => false))) return
+    danmakuWindow.value = existing
+    isWindowOpened.value = true
+    await bindWindowEvents(existing)
+    await checkAndUseSetting(danmakuWindowSetting.value)
+    postBroadcastMessage(bc, {
+      type: 'update-setting',
+      data: danmakuWindowSetting.value,
+    } satisfies DanmakuWindowBCData)
+    postBroadcastMessage(bc, { type: 'request-hotzone' } satisfies DanmakuWindowBCData)
   }
 
   async function openWindow() {
@@ -360,8 +390,11 @@ export const useDanmakuWindow = defineStore('danmakuWindow', () => {
       if (!win) return
       danmakuWindow.value = win
       await bindWindowEvents(win)
-      await checkAndUseSetting(s)
       await win.show()
+      if (latestInteractiveRects.length > 0) {
+        await syncOverlayInteractiveRects('danmaku-window', latestInteractiveRects)
+      }
+      await checkAndUseSetting(s)
       isWindowOpened.value = true
       postBroadcastMessage(bc, { type: 'update-setting', data: s } satisfies DanmakuWindowBCData)
       syncLiveStats()
@@ -373,6 +406,8 @@ export const useDanmakuWindow = defineStore('danmakuWindow', () => {
   async function closeWindow() {
     isWindowOpened.value = false
     clearWindowListeners()
+    latestInteractiveRects = []
+    void syncOverlayInteractiveRects('danmaku-window', [])
     const win = danmakuWindow.value
     danmakuWindow.value = undefined
     if (win) {
@@ -402,6 +437,8 @@ export const useDanmakuWindow = defineStore('danmakuWindow', () => {
     if (isInited) return
     isInited = true
 
+    void reattachExistingWindow()
+
     bc = new BroadcastChannel(DANMAKU_WINDOW_BROADCAST_CHANNEL)
     bc.onmessage = (event: MessageEvent<DanmakuWindowBCData>) => {
       if (event.data.type === 'window-ready') {
@@ -414,7 +451,15 @@ export const useDanmakuWindow = defineStore('danmakuWindow', () => {
           data: { ...liveStats.value },
         } satisfies DanmakuWindowBCData)
       } else if (event.data.type === 'toggle-interactive') {
-        danmakuWindowSetting.value.interactive = !danmakuWindowSetting.value.interactive
+        const nextInteractive = toggleInteractive()
+        if (nextInteractive && !clientSupportsOverlayHotzone()) {
+          toast.info('弹幕窗已开启鼠标穿透', {
+            description: '当前客户端版本暂不支持直接点锁解锁，可在主界面底栏、系统托盘或全局热键中关闭穿透',
+          })
+        }
+      } else if (event.data.type === 'interactive-rects') {
+        latestInteractiveRects = event.data.data
+        void syncOverlayInteractiveRects('danmaku-window', latestInteractiveRects)
       }
     }
 
@@ -502,6 +547,7 @@ export const useDanmakuWindow = defineStore('danmakuWindow', () => {
     isDanmakuWindowOpen: isWindowOpened,
     openWindow,
     closeWindow,
+    toggleInteractive,
     init,
     liveStats,
     resetLiveStats,

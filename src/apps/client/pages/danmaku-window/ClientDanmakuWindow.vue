@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { Eye, Lock, ThumbsUp, Unlock, Users, Wallet } from 'lucide-vue-next'
 import { nanoid } from 'nanoid'
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 
 import type { EventModel } from '@/api/client-types'
 import { EventDataTypes } from '@/api/generated/model'
 import ClientDanmakuItem from '@/apps/client/components/danmaku/ClientDanmakuItem.vue'
 import type { DanmakuWindowBCData, DanmakuWindowSettings, LiveStatsData } from '@/apps/client/store/useDanmakuWindow'
 import { DANMAKU_WINDOW_BROADCAST_CHANNEL } from '@/apps/client/store/useDanmakuWindow'
+import type { OverlayLogicalRect } from '@/apps/client/utils/overlayWindow'
 import { resolveFontFamilyCss, useGoogleFont } from '@/apps/user-page/googleFonts'
 import { Button } from '@/shared/ui/button'
 import { Spin } from '@/shared/ui/spin'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { postBroadcastMessage } from '@/shared/utils/broadcastChannel'
 import { getDanmakuWindowFilterType, removeDeletedSuperChats } from '@/shared/utils/danmakuWindowEvents'
 
@@ -22,6 +24,10 @@ type TempDanmakuType = EventModel & {
 
 let bc: BroadcastChannel | undefined
 let checkInterval: ReturnType<typeof setInterval> | undefined
+let statusBarObserver: ResizeObserver | undefined
+let lastReportedHotzoneKey = ''
+const statusBarRef = ref<HTMLElement | null>(null)
+const lockBtnWrapperRef = ref<HTMLElement | null>(null)
 const setting = ref<DanmakuWindowSettings>()
 const danmakuList = ref<TempDanmakuType[]>([])
 const pendingDanmakuQueue = ref<TempDanmakuType[]>([]) // 新增：待处理弹幕队列
@@ -41,6 +47,37 @@ function toggleInteractive() {
   if (!bc) return
   postBroadcastMessage(bc, {
     type: 'toggle-interactive',
+  })
+}
+
+const HOTZONE_PADDING_PX = 4
+
+function reportInteractiveHotzone(force = false) {
+  if (!bc) return
+  const el = lockBtnWrapperRef.value
+  let rects: OverlayLogicalRect[] = []
+  if (el) {
+    const rect = el.getBoundingClientRect()
+    if (rect.width > 0 && rect.height > 0) {
+      const x = Math.max(0, Math.floor(rect.left - HOTZONE_PADDING_PX))
+      const y = Math.max(0, Math.floor(rect.top - HOTZONE_PADDING_PX))
+      const width = Math.ceil(rect.width + HOTZONE_PADDING_PX * 2)
+      const height = Math.ceil(rect.height + HOTZONE_PADDING_PX * 2)
+      rects = [{ x, y, width, height }]
+    }
+  }
+  const key = rects.map((r) => `${r.x},${r.y},${r.width},${r.height}`).join('|')
+  if (!force && key === lastReportedHotzoneKey) return
+  lastReportedHotzoneKey = key
+  postBroadcastMessage(bc, {
+    type: 'interactive-rects',
+    data: rects,
+  } satisfies DanmakuWindowBCData)
+}
+
+function scheduleHotzoneReport(force = false) {
+  void nextTick(() => {
+    requestAnimationFrame(() => reportInteractiveHotzone(force))
   })
 }
 
@@ -194,14 +231,19 @@ onMounted(() => {
       case 'update-setting':
         setting.value = data.data
         updateCssVariables()
+        scheduleHotzoneReport()
         console.log('[DanmakuWindow] 设置已更新:', data.data)
         break
       case 'live-stats': // 接收实时统计数据
         liveStats.value = { ...data.data }
+        scheduleHotzoneReport()
         break
       case 'clear-danmaku': // 处理清空弹幕
         danmakuList.value = []
         console.log('[DanmakuWindow] 弹幕已清空')
+        break
+      case 'request-hotzone':
+        scheduleHotzoneReport(true)
         break
     }
   }
@@ -209,12 +251,32 @@ onMounted(() => {
   // 初始化CSS变量
   updateCssVariables()
 
+  window.addEventListener('resize', onWindowResize)
+
   // 启动定时器，定期检查过期弹幕
   checkInterval = setInterval(checkAndRemoveExpiredDanmaku, 1000)
 })
 
+function onWindowResize() {
+  scheduleHotzoneReport()
+}
+
+watch(statusBarRef, (el) => {
+  statusBarObserver?.disconnect()
+  statusBarObserver = undefined
+  if (el && typeof ResizeObserver !== 'undefined') {
+    statusBarObserver = new ResizeObserver(() => scheduleHotzoneReport())
+    statusBarObserver.observe(el)
+  }
+  scheduleHotzoneReport(true)
+})
+
 onUnmounted(() => {
+  window.removeEventListener('resize', onWindowResize)
+  statusBarObserver?.disconnect()
+  statusBarObserver = undefined
   if (bc) {
+    postBroadcastMessage(bc, { type: 'interactive-rects', data: [] } satisfies DanmakuWindowBCData)
     bc.close()
     bc = undefined
   }
@@ -255,6 +317,7 @@ watch(
     <!-- 顶部实时数据状态栏 (类似哔哩哔哩弹幕机互动面板) -->
     <div
       v-if="setting.showStatusBar !== false && hasVisibleStats"
+      ref="statusBarRef"
       class="danmaku-status-bar"
     >
       <div class="danmaku-status-items">
@@ -304,23 +367,34 @@ watch(
       </div>
 
       <!-- Mini 穿透切换按钮 (锁定/解锁) -->
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        class="status-mini-btn"
-        :class="{ 'is-locked': setting.interactive }"
-        :aria-label="setting.interactive ? '鼠标穿透：已开启（点击关闭穿透）' : '鼠标穿透：已关闭（点击开启穿透）'"
-        @click="toggleInteractive"
+      <span
+        ref="lockBtnWrapperRef"
+        class="inline-flex shrink-0"
       >
-        <Lock
-          v-if="setting.interactive"
-          class="mini-btn-icon size-3.5"
-        />
-        <Unlock
-          v-else
-          class="mini-btn-icon size-3.5"
-        />
-      </Button>
+        <SimpleTooltip
+          :content="setting.interactive ? '鼠标穿透已开启（点击解锁）' : '点击开启鼠标穿透（锁定浮窗）'"
+          side="bottom"
+          align="end"
+        >
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            class="status-mini-btn"
+            :class="{ 'is-locked': setting.interactive }"
+            :aria-label="setting.interactive ? '鼠标穿透：已开启（点击关闭穿透）' : '鼠标穿透：已关闭（点击开启穿透）'"
+            @click="toggleInteractive"
+          >
+            <Lock
+              v-if="setting.interactive"
+              class="mini-btn-icon size-3.5"
+            />
+            <Unlock
+              v-else
+              class="mini-btn-icon size-3.5"
+            />
+          </Button>
+        </SimpleTooltip>
+      </span>
     </div>
 
     <div class="danmaku-list scrollbar-thin">
