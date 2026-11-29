@@ -43,6 +43,15 @@ vi.mock('@/api/point-orders', () => ({
   fetchOwnerOrders: vi.fn(async () => []),
 }))
 
+vi.mock('@/api/point-categories', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/point-categories')>()
+  return {
+    ...actual,
+    fetchGoodsCategories: vi.fn(async () => []),
+    batchUpdateGoodsCategory: vi.fn(async () => 0),
+  }
+})
+
 vi.mock('@/shared/storage/persist', () => ({
   usePersistedStorage: (_key: string, defaultVal: any) => ref(defaultVal === 'grid' ? 'table' : defaultVal),
 }))
@@ -103,10 +112,12 @@ const stubs = {
   PointSettings: true,
   PointCheckInOverview: true,
   PointGlobalHistoryView: true,
+  PointGoodsCategoryManageSheet: true,
   PointGoodsEditDialog: true,
   PointGuardDuplicateManage: true,
   PointTestPanel: true,
   PointUserManage: true,
+  SimpleTooltip: slotStub,
   Empty: true,
   Dialog: true,
   DropdownMenu: true,

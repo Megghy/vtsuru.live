@@ -165,12 +165,9 @@ async function refreshCategories() {
 
 async function refreshGoods() {
   isLoadingGoods.value = true
+  void refreshCategories()
   try {
-    const [goodsList] = await Promise.all([
-      biliAuth.GetGoods(accountInfo.value?.id, message),
-      refreshCategories(),
-    ])
-    goods.value = goodsList
+    goods.value = await biliAuth.GetGoods(accountInfo.value?.id, message)
     const validIds = new Set(goods.value.map((g) => g.id))
     selectedGoodsIds.value = selectedGoodsIds.value.filter((id) => validIds.has(id))
   } finally {
