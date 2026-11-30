@@ -15,6 +15,7 @@ import type {
   ThankSummaryItem,
 } from '@/apps/client/store/useGiftWindow'
 import { GIFT_WINDOW_BROADCAST_CHANNEL } from '@/apps/client/store/useGiftWindow'
+import { buildThankSummaryList, getGuardLevelLabel } from '@/apps/client/store/giftWindowUtils'
 import { formatYuanPrice } from '@/apps/client/utils/overlayWindow'
 import { resolveFontFamilyCss, useGoogleFont } from '@/apps/user-page/googleFonts'
 import { Spin } from '@/shared/ui/spin'
@@ -41,43 +42,9 @@ const hasContent = computed(
     onlineViewerList.value.length > 0,
 )
 
-const thankSummaryList = computed<ThankSummaryItem[]>(() => {
-  const ranked = rankList.value
-  const guards = onlineGuardList.value
-  const rankedIds = new Set(ranked.map((r) => r.id))
-
-  const items: ThankSummaryItem[] = ranked.map((r, idx) => ({
-    id: r.id,
-    uid: r.uid,
-    uname: r.uname,
-    uface: r.uface,
-    totalPaid: r.totalPaid,
-    guardLevel: r.guardLevel,
-    isOnline: r.isOnline,
-    lastActiveTime: r.lastActiveTime,
-    isTopRank: true,
-    rankIndex: idx + 1,
-    isGuardOnly: false,
-  }))
-
-  const extraGuards = guards.filter((g) => !rankedIds.has(g.id))
-  for (const g of extraGuards) {
-    items.push({
-      id: g.id,
-      uid: g.uid,
-      uname: g.uname,
-      uface: g.uface,
-      totalPaid: g.totalPaid,
-      guardLevel: g.guardLevel,
-      isOnline: true,
-      lastActiveTime: g.lastActiveTime,
-      isTopRank: false,
-      isGuardOnly: true,
-    })
-  }
-
-  return items
-})
+const thankSummaryList = computed<ThankSummaryItem[]>(() =>
+  buildThankSummaryList(rankList.value, onlineGuardList.value),
+)
 
 useGoogleFont(computed(() => setting.value?.fontFamily || undefined))
 
@@ -112,16 +79,7 @@ function getTimeDiff(time: number): string {
 }
 
 function getGuardLabel(level: GuardLevel): string {
-  switch (level) {
-    case GuardLevel.Zongdu:
-      return '总督'
-    case GuardLevel.Tidu:
-      return '提督'
-    case GuardLevel.Jianzhang:
-      return '舰长'
-    default:
-      return ''
-  }
+  return getGuardLevelLabel(level)
 }
 
 async function startResize() {

@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 
 import { GuardLevel } from '@/api/generated/model'
+import { GuidUtils } from '@/shared/utils'
 
+import { buildThankSections, formatThankCopyText, upsertUserActivity } from '../giftWindowUtils'
 import { useGiftWindow } from '../useGiftWindow'
 
 vi.mock('@tauri-apps/api/webviewWindow', () => ({
@@ -41,9 +43,10 @@ describe('useGiftWindow 礼物与高能榜 / 下播感谢', () => {
     setActivePinia(createPinia())
   })
 
-  it('默认配置项包含防 OBS 捕捉属性', () => {
+  it('默认配置项包含防 OBS 捕捉与自动去重属性', () => {
     const store = useGiftWindow()
     expect(store.settings.contentProtected).toBe(false)
+    expect(store.settings.dedupeThankList).toBe(true)
   })
 
   it('正确统计并计算打赏榜 Top 排名与金额', () => {
@@ -269,5 +272,171 @@ describe('useGiftWindow 礼物与高能榜 / 下播感谢', () => {
     const onlineGuards = store.getOnlineGuardList()
     expect(onlineGuards).toHaveLength(1)
     expect(onlineGuards[0].uname).toBe('活跃舰长')
+  })
+
+  it('跨源用户身份归一：OpenLive open_id 与高能榜数字 UID 合并为同一人且不重复', () => {
+    const store = useGiftWindow()
+    const now = Date.now()
+    const uid = 88888
+    const openId = 'open-live-star-001'
+
+    // 后端 OpenLive 排行榜记录（uid=0，仅 open_id）
+    store.rankMap.set(openId, {
+      id: openId,
+      uid: 0,
+      uname: '小星星',
+      uface: '',
+      totalPaid: 198,
+      score: 198,
+      guardLevel: GuardLevel.None,
+      isOnline: false,
+      lastActiveTime: 0,
+    })
+
+    // 弹幕事件写入 open_id + 高能榜旧格式纯数字 uid 同名写入
+    store.userActivityMap.set(openId, {
+      id: openId,
+      uid: 0,
+      uname: '小星星',
+      uface: '',
+      guardLevel: GuardLevel.Jianzhang,
+      lastActiveTime: now - 30_000,
+      lastAction: '送出礼物',
+    })
+    store.userActivityMap.set(String(uid), {
+      id: String(uid),
+      uid,
+      uname: '小星星',
+      uface: 'https://face.example/star.png',
+      guardLevel: GuardLevel.Jianzhang,
+      lastActiveTime: now,
+      lastAction: '在线黑听',
+    })
+
+    const ranked = store.getRankedList()
+    expect(ranked).toHaveLength(1)
+    expect(ranked[0].isOnline).toBe(true)
+    expect(ranked[0].guardLevel).toBe(GuardLevel.Jianzhang)
+
+    const guards = store.getOnlineGuardList()
+    expect(guards).toHaveLength(1)
+    expect(guards[0].uname).toBe('小星星')
+    expect(guards[0].lastAction).toBe('送出礼物')
+    expect(guards[0].rankIndex).toBe(1)
+
+    const viewers = store.getOnlineViewerList()
+    expect(viewers).toHaveLength(1)
+
+    const summary = store.getThankSummaryList()
+    expect(summary).toHaveLength(1)
+    expect(summary[0].isTopRank).toBe(true)
+  })
+
+  it('upsertUserActivity 合并直连 GUID 与 OpenLive open_id 且不误合不同非零 UID', () => {
+    const now = Date.now()
+    const map = new Map()
+
+    // 高能榜先写入 numToGuid(12345)，随后 OpenLive 弹幕写入 open_id
+    upsertUserActivity(map, {
+      id: GuidUtils.numToGuid(12345),
+      uid: 12345,
+      uname: '测试舰长',
+      uface: 'https://face.example/1.png',
+      guardLevel: GuardLevel.Jianzhang,
+      lastActiveTime: now - 5000,
+      lastAction: '在线黑听',
+    })
+    upsertUserActivity(map, {
+      id: 'open-id-12345',
+      uid: 0,
+      uname: '测试舰长',
+      uface: '',
+      guardLevel: GuardLevel.None,
+      lastActiveTime: now,
+      lastAction: '发弹幕',
+    })
+
+    expect(map.size).toBe(1)
+    const merged = map.get('open-id-12345')
+    expect(merged?.uid).toBe(12345)
+    expect(merged?.guardLevel).toBe(GuardLevel.Jianzhang)
+    expect(merged?.lastAction).toBe('发弹幕')
+
+    // 两个不同的非零 UID 即使同名也不会被误合并
+    upsertUserActivity(map, {
+      id: GuidUtils.numToGuid(99999),
+      uid: 99999,
+      uname: '测试舰长',
+      uface: '',
+      guardLevel: GuardLevel.None,
+      lastActiveTime: now,
+      lastAction: '点赞',
+    })
+    expect(map.size).toBe(2)
+  })
+
+  it('buildThankSections 与 formatThankCopyText 默认按 打赏榜 > 在场大航海 > 在场观众 去重', () => {
+    const store = useGiftWindow()
+    const now = Date.now()
+
+    store.rankMap.set('u_guard_paid', {
+      id: 'u_guard_paid',
+      uid: 5001,
+      uname: '打赏舰长',
+      uface: '',
+      totalPaid: 198,
+      score: 198,
+      guardLevel: GuardLevel.Jianzhang,
+      isOnline: true,
+      lastActiveTime: now,
+    })
+    store.userActivityMap.set('u_guard_paid', {
+      id: 'u_guard_paid',
+      uid: 5001,
+      uname: '打赏舰长',
+      uface: '',
+      guardLevel: GuardLevel.Jianzhang,
+      lastActiveTime: now,
+      lastAction: '开通大航海',
+    })
+    store.userActivityMap.set('u_guard_only', {
+      id: 'u_guard_only',
+      uid: 5002,
+      uname: '陪伴舰长',
+      uface: '',
+      guardLevel: GuardLevel.Tidu,
+      lastActiveTime: now,
+      lastAction: '发弹幕',
+    })
+    store.userActivityMap.set('u_viewer_only', {
+      id: 'u_viewer_only',
+      uid: 5003,
+      uname: '陪伴观众',
+      uface: '',
+      guardLevel: GuardLevel.None,
+      lastActiveTime: now,
+      lastAction: '点赞',
+    })
+
+    const ranked = store.getRankedList()
+    const guards = store.getOnlineGuardList()
+    const viewers = store.getOnlineViewerList()
+
+    const deduped = buildThankSections(ranked, guards, viewers, true)
+    expect(deduped.ranked.map((x) => x.uname)).toEqual(['打赏舰长'])
+    expect(deduped.guards.map((x) => x.uname)).toEqual(['陪伴舰长'])
+    expect(deduped.viewers.map((x) => x.uname)).toEqual(['陪伴观众'])
+
+    const dedupedText = formatThankCopyText(deduped, true)
+    expect(dedupedText.match(/打赏舰长/g)).toHaveLength(1)
+    expect(dedupedText.match(/陪伴舰长/g)).toHaveLength(1)
+    expect(dedupedText.match(/陪伴观众/g)).toHaveLength(1)
+
+    // 关闭去重时保留全量三段
+    const raw = buildThankSections(ranked, guards, viewers, false)
+    expect(raw.guards).toHaveLength(2)
+    expect(raw.viewers).toHaveLength(3)
+    const rawText = formatThankCopyText(raw, false)
+    expect(rawText.match(/打赏舰长/g)).toHaveLength(3)
   })
 })

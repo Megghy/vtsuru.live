@@ -785,6 +785,18 @@ function toggleFilterType(val: string, checked: boolean) {
                 />
               </FormField>
             </div>
+            <Separator />
+            <SettingRow
+              variant="none"
+              title="下播感谢自动去重"
+              description="默认开启。按 打赏榜 > 在场大航海 > 在场观众 顺序去重，隐藏已上榜舰长并确保复制文案每人仅出现一次。"
+              class="py-1"
+            >
+              <Switch
+                :checked="giftWindow.settings.dedupeThankList ?? true"
+                @update:checked="giftWindow.settings.dedupeThankList = $event"
+              />
+            </SettingRow>
           </CardContent>
         </Card>
       </TabsContent>

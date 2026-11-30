@@ -6,6 +6,7 @@ import {
   resolveLocalTrackUrl,
 } from '@/apps/client/utils/localMediaBridge'
 import { getCurrentAPIUrl, isTauri } from '@/shared/config/api'
+import { resolveNeteaseAudioOnDesktop } from '@/shared/music/localMusicBridge'
 import { isDesktopBridgeAvailable, refreshDesktopBridgeAvailability } from '@/shared/rpc/desktopBridge'
 
 export const SONG_PLATFORM_LABELS: Record<number, string> = {
@@ -139,6 +140,29 @@ export async function resolvePlayableAudio(
         resolvedPlatform: SongPlatform.Bilibili,
         resolvedSourceId: target.sourceId,
         corsSafe: true,
+      }
+    }
+  }
+
+  // 网易云桌面端优先使用用户本机登录的网易云凭据直解完整音频流（若为 30s 试听片段则自动回退后端跨源解锁）
+  if (target.platform === SongPlatform.Netease && desktop) {
+    const neteaseSongId =
+      target.id && target.id > 0
+        ? target.id
+        : target.sourceId && /^\d+$/.test(target.sourceId.trim())
+          ? Number(target.sourceId.trim())
+          : 0
+    if (neteaseSongId > 0) {
+      const desktopNetease = await resolveNeteaseAudioOnDesktop(neteaseSongId, {
+        requireCors: options.requireCors,
+      })
+      if (desktopNetease) {
+        return {
+          url: desktopNetease.url,
+          resolvedPlatform: SongPlatform.Netease,
+          resolvedSourceId: String(neteaseSongId),
+          corsSafe: desktopNetease.corsSafe,
+        }
       }
     }
   }

@@ -48,6 +48,12 @@ const ALLOWED_TAURI_COMMANDS = new Set([
   'host_get_authorized_dirs',
   'host_scan_authorized_dirs',
   'host_resolve_authorized_file_url',
+  'netease_get_status',
+  'netease_search',
+  'netease_playlist',
+  'netease_user_playlists',
+  'netease_resolve_audio',
+  'netease_lyric',
 ])
 
 const persistedMusicDirs = usePersistedStorage<string[]>(LEGACY_MUSIC_DIRS_KEY, [])
@@ -667,6 +673,166 @@ function unwrapBiliEnvelope<T>(resp: RpcHttpResponse): T {
   return envelope.data as T
 }
 
+function decodeHtmlEntities(input: string): string {
+  return input
+    .replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&nbsp;/g, ' ')
+    .trim()
+}
+
+function parseDurationTextToMs(raw?: string | number | null): number | null {
+  if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
+    return raw > 10_000 ? Math.round(raw) : Math.round(raw * 1000)
+  }
+  const text = typeof raw === 'string' ? raw.trim() : ''
+  if (!text) return null
+  const parts = text.split(':').map((p) => Number(p))
+  if (parts.some((n) => !Number.isFinite(n) || n < 0)) return null
+  if (parts.length === 2) return (parts[0] * 60 + parts[1]) * 1000
+  if (parts.length === 3) return (parts[0] * 3600 + parts[1] * 60 + parts[2]) * 1000
+  return null
+}
+
+function ensureHttpsUrl(raw?: string | null): string | null {
+  const s = raw?.trim()
+  if (!s) return null
+  if (s.startsWith('//')) return `https:${s}`
+  if (s.startsWith('http://')) return s.replace('http://', 'https://')
+  return s
+}
+
+async function searchBilibiliVideosLocal(keyword: string, limit = 10) {
+  const kw = keyword.trim()
+  if (!kw) return []
+  const safeLimit = Math.max(1, Math.min(20, Math.round(limit)))
+
+  const bvidMatch = kw.match(/BV[0-9A-Za-z]{10}/i)
+  if (bvidMatch) {
+    const bvid = bvidMatch[0]
+    const resp = await executeHostHttpRequest({
+      url: 'https://api.bilibili.com/x/web-interface/view',
+      query: { bvid },
+      authProfile: 'bili-main',
+      headers: {
+        Referer: `https://www.bilibili.com/video/${bvid}`,
+        Origin: 'https://www.bilibili.com',
+      },
+      responseType: 'json',
+    })
+    const data = unwrapBiliEnvelope<{
+      aid?: number
+      bvid?: string
+      cid?: number
+      title?: string
+      pic?: string
+      duration?: number
+      owner?: { name?: string }
+    }>(resp)
+    if (!data?.title) return []
+    const resolvedBvid = data.bvid || bvid
+    return [
+      {
+        id: data.aid ?? 0,
+        sourceId: data.cid && data.cid > 0 ? `${resolvedBvid}:${data.cid}` : resolvedBvid,
+        name: decodeHtmlEntities(data.title),
+        author: data.owner?.name ? [data.owner.name] : [],
+        cover: ensureHttpsUrl(data.pic),
+        durationMs: data.duration && data.duration > 0 ? data.duration * 1000 : null,
+        externalUrl: `https://www.bilibili.com/video/${resolvedBvid}`,
+        description: 'B站音频',
+      },
+    ]
+  }
+
+  const resp = await executeHostHttpRequest({
+    url: 'https://api.bilibili.com/x/web-interface/wbi/search/type',
+    query: {
+      search_type: 'video',
+      keyword: kw,
+      page: 1,
+      page_size: safeLimit,
+    },
+    authProfile: 'bili-main',
+    useWbi: true,
+    headers: {
+      Referer: 'https://search.bilibili.com/',
+      Origin: 'https://search.bilibili.com',
+    },
+    responseType: 'json',
+  })
+  const data = unwrapBiliEnvelope<{
+    result?: Array<{
+      aid?: number
+      bvid?: string
+      title?: string
+      author?: string
+      pic?: string
+      duration?: string
+    }>
+  }>(resp)
+  const items = Array.isArray(data?.result) ? data.result : []
+  const list = []
+  for (const item of items) {
+    const bvid = item.bvid?.trim()
+    const rawTitle = item.title?.trim()
+    if (!bvid || !rawTitle) continue
+    const cleanTitle = decodeHtmlEntities(rawTitle)
+    if (!cleanTitle) continue
+    list.push({
+      id: item.aid ?? 0,
+      sourceId: bvid,
+      name: cleanTitle,
+      author: item.author?.trim() ? [item.author.trim()] : [],
+      cover: ensureHttpsUrl(item.pic),
+      durationMs: parseDurationTextToMs(item.duration),
+      externalUrl: `https://www.bilibili.com/video/${bvid}`,
+      description: 'B站音频',
+    })
+    if (list.length >= safeLimit) break
+  }
+  return list
+}
+
+async function getBilibiliPagesLocal(bvid: string) {
+  const parsed = parseBiliSourceRef(bvid)
+  const cleanBvid = parsed?.bvid
+  if (!cleanBvid) return []
+  const resp = await executeHostHttpRequest({
+    url: 'https://api.bilibili.com/x/player/pagelist',
+    query: { bvid: cleanBvid },
+    headers: {
+      Referer: `https://www.bilibili.com/video/${cleanBvid}`,
+      'User-Agent': DEFAULT_UA,
+    },
+    responseType: 'json',
+  })
+  const arr = unwrapBiliEnvelope<Array<{ cid?: number; page?: number; part?: string; duration?: number }>>(resp)
+  if (!Array.isArray(arr)) return []
+  return arr
+    .filter((item) => typeof item.cid === 'number' && item.cid > 0)
+    .map((item) => ({
+      cid: item.cid as number,
+      page: item.page ?? 1,
+      part: item.part ?? `P${item.page ?? 1}`,
+      durationMs: (item.duration ?? 0) * 1000,
+    }))
+}
+
+async function assertNeteaseNativeSupport(): Promise<void> {
+  if (!isTauri()) {
+    throw new Error('本地网易云音乐能力仅在桌面客户端宿主可用')
+  }
+  const supported = await supportsHostFeature('netease_local_music')
+  if (!supported) {
+    throw new Error('当前桌面客户端版本暂不支持本地网易云凭据，请升级客户端')
+  }
+}
+
 export function ensureBuiltinActionsRegistered(): void {
   if (builtinsRegistered) return
   builtinsRegistered = true
@@ -760,6 +926,99 @@ export function ensureBuiltinActionsRegistered(): void {
   registerClientInternalAction<RpcFsResolveQuery>('fs.resolveUrl', {
     readOnly: true,
     handler: (payload) => executeHostFsResolveUrl(payload ?? {}),
+  })
+
+  registerClientInternalAction<{ refresh?: boolean }>('music.netease.status', {
+    readOnly: true,
+    handler: async (payload) => {
+      await assertNeteaseNativeSupport()
+      return invoke('netease_get_status', { refresh: payload?.refresh ?? false })
+    },
+  })
+
+  registerClientInternalAction<{ keyword: string; limit?: number }>('music.netease.search', {
+    readOnly: true,
+    handler: async (payload) => {
+      await assertNeteaseNativeSupport()
+      return invoke('netease_search', {
+        keyword: payload?.keyword ?? '',
+        limit: payload?.limit ?? 10,
+      })
+    },
+  })
+
+  registerClientInternalAction<{ playlistId: number; limit?: number }>('music.netease.playlist', {
+    readOnly: true,
+    handler: async (payload) => {
+      await assertNeteaseNativeSupport()
+      return invoke('netease_playlist', {
+        playlistId: Number(payload?.playlistId ?? 0),
+        limit: payload?.limit ?? 1000,
+      })
+    },
+  })
+
+  registerClientInternalAction('music.netease.userPlaylists', {
+    readOnly: true,
+    handler: async () => {
+      await assertNeteaseNativeSupport()
+      return invoke('netease_user_playlists')
+    },
+  })
+
+  registerClientInternalAction<{ songId: number; level?: string; proxy?: boolean }>('music.netease.resolve', {
+    readOnly: true,
+    handler: async (payload) => {
+      await assertNeteaseNativeSupport()
+      const resolved = await invoke<{
+        url: string
+        br: number
+        size: number
+        fileType?: string | null
+        level?: string | null
+        isTrial: boolean
+        trialStartMs?: number | null
+        trialEndMs?: number | null
+        headers?: Record<string, string>
+      }>('netease_resolve_audio', {
+        songId: Number(payload?.songId ?? 0),
+        level: payload?.level ?? 'exhigh',
+      })
+      let proxyUrl: string | null = null
+      if (!resolved.isTrial && payload?.proxy !== false && resolved.url) {
+        try {
+          const proxied = await executeHostStreamProxy({
+            url: resolved.url,
+            headers: resolved.headers,
+          })
+          proxyUrl = proxied.url
+        } catch {
+          // 代理失败时调用方仍可根据 requireCors 决定是否回退
+        }
+      }
+      return {
+        ...resolved,
+        proxyUrl,
+      }
+    },
+  })
+
+  registerClientInternalAction<{ songId: number }>('music.netease.lyric', {
+    readOnly: true,
+    handler: async (payload) => {
+      await assertNeteaseNativeSupport()
+      return invoke('netease_lyric', { songId: Number(payload?.songId ?? 0) })
+    },
+  })
+
+  registerClientInternalAction<{ keyword: string; limit?: number }>('music.bili.search', {
+    readOnly: true,
+    handler: (payload) => searchBilibiliVideosLocal(payload?.keyword ?? '', payload?.limit ?? 10),
+  })
+
+  registerClientInternalAction<{ bvid: string }>('music.bili.pages', {
+    readOnly: true,
+    handler: (payload) => getBilibiliPagesLocal(payload?.bvid ?? ''),
   })
 
   registerClientInternalAction<{ command: string; args?: Record<string, unknown> }>('tauri.invoke', {

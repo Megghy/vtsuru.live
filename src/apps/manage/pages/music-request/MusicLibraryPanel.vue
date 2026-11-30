@@ -9,7 +9,8 @@ import {
   postApiMusicRequestClear,
   postApiMusicRequestDelete,
 } from '@/api/generated/music-request/music-request'
-import { getApiSongListGet, getApiSongListGetNeteaseList } from '@/api/generated/song-list/song-list'
+import { getApiSongListGet } from '@/api/generated/song-list/song-list'
+import { getNeteasePlaylistWithLocalFirst } from '@/shared/music/localMusicBridge'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -200,13 +201,15 @@ async function loadNeteasePlaylist() {
   }
   isNeteaseLoading.value = true
   try {
-    const res = await getApiSongListGetNeteaseList({ id: Number(neteaseSongListId.value) })
-    if (res.code === 200 && res.data) {
-      neteaseSongs.value = res.data as unknown as ResponseSongModel[]
-      selectedNeteaseKeys.value = res.data
+    const res = await getNeteasePlaylistWithLocalFirst(Number(neteaseSongListId.value))
+    if (res.songs.length > 0) {
+      neteaseSongs.value = res.songs
+      selectedNeteaseKeys.value = res.songs
         .filter((s) => !originMusics.value.some((exist) => exist.from === SongPlatform.Netease && exist.id === s.id))
         .map((s) => s.key)
-      message.success(`成功解析 ${res.data.length} 首歌曲`)
+      message.success(
+        `成功解析 ${res.songs.length} 首歌曲${res.source === 'local' ? '（通过本机网易云凭据）' : ''}`,
+      )
     } else {
       message.error(res.message || '获取网易云歌单失败')
     }

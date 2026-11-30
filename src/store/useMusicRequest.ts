@@ -5,12 +5,12 @@ import { AddBiliBlackList, SaveSetting, useAccount } from '@/api/account'
 import type { EventModel } from '@/api/client-types'
 import { postApiLiveRequestPlaybackState } from '@/api/generated/live-request/live-request'
 import { type DanmakuUserInfo, type ResponseSongModel, type SettingMusicRequest, SongPlatform } from '@/api/generated/model'
-import { getApiMusicSearch } from '@/api/generated/music/music'
 import {
   getApiMusicRequestGet,
   postApiMusicRequestUpdateWaiting,
 } from '@/api/generated/music-request/music-request'
 import { onKaraokePlayStarted } from '@/shared/music/audioCoordinator'
+import { searchMusicWithLocalFirst } from '@/shared/music/localMusicBridge'
 import { resolvePlayableAudio } from '@/shared/music/resolvePlayableAudio'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { GuidUtils, message, showUndoToast } from '@/shared/utils'
@@ -935,12 +935,12 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
 
     searchInFlightCount.value++
     try {
-      const res = await getApiMusicSearch({
+      const res = await searchMusicWithLocalFirst({
         platform: MUSIC_PLATFORM_TO_ENUM[targetPlatform],
         keyword: normalized,
         limit,
       })
-      if (res.code === 200 && Array.isArray(res.data)) {
+      if (Array.isArray(res.data)) {
         return res.data.map(normalizeOnlineSong).filter((s) => isSongPlayable(s))
       }
     } catch (err) {

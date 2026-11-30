@@ -41,11 +41,20 @@ export interface MimoTtsRequest {
 }
 
 export async function synthesizeMimoTts(client: OpenAI, req: MimoTtsRequest): Promise<Blob> {
-  const response = await client.chat.completions.create({
-    model: req.model,
-    messages: req.messages as any,
-    audio: req.audio as any,
-  })
+  let response: Awaited<ReturnType<OpenAI['chat']['completions']['create']>>
+  try {
+    response = await client.chat.completions.create({
+      model: req.model,
+      messages: req.messages as any,
+      audio: req.audio as any,
+    })
+  } catch (error: any) {
+    const detail = error?.error?.param ?? error?.param
+    if (detail) {
+      throw new Error(`${error.message || 'MiMo TTS 请求失败'} (${detail})`, { cause: error })
+    }
+    throw error
+  }
 
   const audioData = (response as any).choices?.[0]?.message?.audio?.data
   if (!audioData) throw new Error('MiMo 响应中无音频数据')

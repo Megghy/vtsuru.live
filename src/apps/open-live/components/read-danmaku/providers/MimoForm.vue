@@ -11,7 +11,7 @@ import { useAccount } from '@/api/account'
 import { getApiTtsMimoVoicesCustom } from '@/api/generated/tts/tts'
 import { GetHeaders } from '@/api/query'
 import type { VoiceOption } from '@/apps/open-live/voice-providers'
-import { MimoVoiceProvider, type MimoCustomVoiceInfo } from '@/apps/open-live/voice-providers/mimo'
+import { DEFAULT_MIMO_VOICE, MimoVoiceProvider, type MimoCustomVoiceInfo } from '@/apps/open-live/voice-providers/mimo'
 import { deleteVoiceAudio } from '@/apps/open-live/voice-providers/mimo-voice-store'
 import { getTtsApiUrl } from '@/shared/config'
 import { Badge } from '@/shared/ui/badge'
@@ -101,8 +101,12 @@ async function deleteCustomVoice(id: number) {
     const data = await resp.json().catch(() => null)
     if (resp.ok && data?.code === 200) {
       customVoices.value = customVoices.value.filter((v) => v.id !== id)
+      const provider = speechService.getCurrentProvider()
+      if (provider instanceof MimoVoiceProvider) {
+        provider.setCustomVoices(customVoices.value as MimoCustomVoiceInfo[])
+      }
       if (settings.value.providers.mimo.mimoVoice === `custom:${id}`) {
-        settings.value.providers.mimo.mimoVoice = '冰糖'
+        settings.value.providers.mimo.mimoVoice = DEFAULT_MIMO_VOICE
       }
       await deleteVoiceAudio(id)
       toast.success('已删除')

@@ -37,11 +37,13 @@ export interface GiftWindowSettings {
   rankViewMode: RankViewMode
   showScrollbar: boolean
   onlineThresholdMinutes: number
+  dedupeThankList: boolean
   contentProtected?: boolean
 }
 
 export interface GiftEntry {
   id: string
+  userKey?: string
   uid: number
   uname: string
   uface: string
@@ -167,5 +169,6 @@ export const DEFAULT_GIFT_WINDOW_SETTINGS: GiftWindowSettings = {
   rankViewMode: 'thank_summary',
   showScrollbar: true,
   onlineThresholdMinutes: 20,
+  dedupeThankList: true,
   contentProtected: false,
 }

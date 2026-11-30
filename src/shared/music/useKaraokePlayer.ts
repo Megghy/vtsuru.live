@@ -12,7 +12,8 @@ import {
   type ResponseSongModel,
   SongPlatform,
 } from '@/api/generated/model'
-import { getApiMusicBilibiliPages, getApiMusicSearchInstrumental } from '@/api/generated/music/music'
+import { getApiMusicSearchInstrumental } from '@/api/generated/music/music'
+import { getBilibiliPagesWithLocalFirst } from '@/shared/music/localMusicBridge'
 import { postApiSongListAdd, postApiSongListUpdate } from '@/api/generated/song-list/song-list'
 import { postApiLiveRequestUpdateItem } from '@/api/songRequestExtras'
 import {
@@ -457,13 +458,13 @@ export const useKaraokePlayer = defineStore('karaokePlayer', () => {
     }
     loadingPagesBvid.value = cleanBvid
     try {
-      const res = await getApiMusicBilibiliPages({ bvid: cleanBvid })
-      if (res.code === 200 && res.data) {
+      const pages = await getBilibiliPagesWithLocalFirst(cleanBvid)
+      if (pages.length > 0) {
         bilibiliPagesMap.value = {
           ...bilibiliPagesMap.value,
-          [cleanBvid]: res.data,
+          [cleanBvid]: pages,
         }
-        return res.data
+        return pages
       }
       return []
     } finally {

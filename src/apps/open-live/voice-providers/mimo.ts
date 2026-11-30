@@ -3,10 +3,17 @@ import { cookie } from '@/api/auth'
 import { getTtsApiUrl } from '@/shared/config'
 
 import { createMimoClient, synthesizeMimoTts, type MimoTtsRequest } from './ai-client'
-import { ensureVoiceAudio } from './mimo-voice-store'
+import { ensureVoiceAudio, normalizeMimoAudioMime } from './mimo-voice-store'
 import type { ConfigSource, VoiceOption, VoiceProvider } from './types'
 
 export const DEFAULT_MIMO_VOICE = '冰糖'
+
+const INVALID_MIMO_VOICES = new Set(['', 'undefined', 'null', 'mimo_default', 'default_zh', 'default_en'])
+
+export function normalizeMimoVoice(voice?: string): string {
+  const trimmed = voice?.trim() ?? ''
+  return INVALID_MIMO_VOICES.has(trimmed) ? DEFAULT_MIMO_VOICE : trimmed
+}
 
 export interface MimoCustomVoiceInfo {
   id: number
@@ -89,8 +96,8 @@ export class MimoVoiceProvider implements VoiceProvider {
   }
 
   private async _directSynthesize(text: string, cfg: MimoProviderConfig): Promise<Blob> {
-    const client = createMimoClient(cfg.mimoApiKey)
-    const voice = cfg.mimoVoice ?? DEFAULT_MIMO_VOICE
+    const client = createMimoClient(cfg.mimoApiKey!)
+    const voice = normalizeMimoVoice(cfg.mimoVoice)
 
     let req: MimoTtsRequest
     if (voice.startsWith('custom:')) {
@@ -136,7 +143,8 @@ export class MimoVoiceProvider implements VoiceProvider {
     for (let i = 0; i < bytes.length; i += 8192) {
       binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
     }
-    const audioDataUrl = `data:${stored.mimeType};base64,${btoa(binary)}`
+    const mimeType = normalizeMimoAudioMime(stored.mimeType, voiceInfo.audioUrl)
+    const audioDataUrl = `data:${mimeType};base64,${btoa(binary)}`
 
     const messages: Array<{ role: string; content: string }> = []
     if (voiceInfo.directorNote) messages.push({ role: 'user', content: voiceInfo.directorNote })
@@ -153,7 +161,7 @@ export class MimoVoiceProvider implements VoiceProvider {
     const cfg = this.readConfig()
     if (cfg.mimoApiKey) return null
 
-    const voice = cfg.mimoVoice ?? DEFAULT_MIMO_VOICE
+    const voice = normalizeMimoVoice(cfg.mimoVoice)
 
     const token = ACCOUNT.value?.token || cookie.value?.cookie
 

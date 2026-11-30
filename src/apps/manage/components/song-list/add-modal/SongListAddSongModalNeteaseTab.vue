@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { Lock } from 'lucide-vue-next'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
 import type { ResponseSongModel } from '@/api/generated/model'
 import { SongPlatform } from '@/api/generated/model'
-import { getApiSongListGetNeteaseList } from '@/api/generated/song-list/song-list'
 import { addSongsToSongList } from '@/apps/manage/components/song-list/useSongListAddSongs'
+import type { NeteasePlaylistSummary } from '@/shared/music/localMusicBridge'
+import { getNeteasePlaylistWithLocalFirst, getNeteaseUserPlaylistsOnDesktop } from '@/shared/music/localMusicBridge'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Separator } from '@/shared/ui/separator'
 import { Tag } from '@/shared/ui/tag'
 import { Transfer, type TransferOption } from '@/shared/ui/transfer'
@@ -24,7 +27,22 @@ const emit = defineEmits<{
 const message = useMessage()
 
 const neteaseIdInput = ref<string>('')
+const myPlaylists = ref<NeteasePlaylistSummary[]>([])
 const neteaseSongs = ref<ResponseSongModel[]>([])
+
+onMounted(async () => {
+  const list = await getNeteaseUserPlaylistsOnDesktop()
+  if (list && list.length > 0) {
+    myPlaylists.value = list
+  }
+})
+
+function handleSelectMyPlaylist(val: unknown) {
+  const id = String(val ?? '').trim()
+  if (!id) return
+  neteaseIdInput.value = id
+  void getNeteaseSongList()
+}
 const neteaseSongsOptions = ref<TransferOption[]>([])
 const selectedNeteaseSongs = ref<string[]>([])
 /** 本会话已成功添加的网易云歌曲 Id，避免 props 未及时同步时重复提交 */
@@ -105,19 +123,17 @@ async function getNeteaseSongList() {
 
   emit('loadingChange', true)
   try {
-    const data = await getApiSongListGetNeteaseList({
-      id: neteaseSongListId.value,
-    })
-    if (data.code !== 200) {
-      message.error(`获取歌单失败: ${data.message}`)
+    const result = await getNeteasePlaylistWithLocalFirst(neteaseSongListId.value)
+    if (result.songs.length === 0) {
+      message.error(`获取歌单失败: ${result.message || '歌单为空或无访问权限'}`)
       return
     }
 
-    neteaseSongs.value = data.data
+    neteaseSongs.value = result.songs
     selectedNeteaseSongs.value = []
     updateNeteaseSongsOptions()
     message.success(
-      `成功获取歌曲信息，共 ${data.data.length} 条，已存在 ${neteaseSongsOptions.value.filter((s) => s.disabled).length} 首`,
+      `成功获取歌曲信息，共 ${result.songs.length} 条，已存在 ${neteaseSongsOptions.value.filter((s) => s.disabled).length} 首${result.source === 'local' ? '（本机网易云凭据）' : ''}`,
     )
   } catch (err) {
     message.error(`获取歌单失败: ${err}`)
@@ -204,6 +220,33 @@ async function addNeteaseSongs() {
       >
         获取歌单
       </Button>
+    </div>
+
+    <div
+      v-if="myPlaylists.length > 0"
+      class="flex items-center gap-2"
+    >
+      <Select @update:model-value="handleSelectMyPlaylist">
+        <SelectTrigger class="w-full">
+          <SelectValue placeholder="或直接选择本机已登录网易云账号的歌单（支持私密歌单）" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem
+            v-for="pl in myPlaylists"
+            :key="pl.id"
+            :value="String(pl.id)"
+          >
+            <div class="flex items-center gap-1.5">
+              <Lock
+                v-if="pl.privacy > 0"
+                class="size-3 text-muted-foreground"
+              />
+              <span>{{ pl.name }}</span>
+              <span class="text-muted-foreground">({{ pl.trackCount }} 首)</span>
+            </div>
+          </SelectItem>
+        </SelectContent>
+      </Select>
     </div>
 
     <template v-if="neteaseSongsOptions.length > 0">

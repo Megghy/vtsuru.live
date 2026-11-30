@@ -13,6 +13,7 @@ import { QueryBiliAPI } from '@/apps/client/data/utils'
 import { useBiliCookie } from '@/apps/client/store/useBiliCookie'
 import { isTauri } from '@/shared/config'
 import { usePersistedStorage } from '@/shared/storage/persist'
+import { GuidUtils } from '@/shared/utils'
 import { postBroadcastMessage } from '@/shared/utils/broadcastChannel'
 import { useDanmakuClient } from '@/store/useDanmakuClient'
 
@@ -37,8 +38,11 @@ import {
   buildRankedList,
   buildThankSummaryList,
   createMockGiftEvent,
+  extractUid,
+  findMatchingUserEntry,
   isUserOnlineByThreshold,
   sortGiftEntries,
+  upsertUserActivity,
 } from './giftWindowUtils'
 
 export type {
@@ -214,7 +218,22 @@ export const useGiftWindow = defineStore('giftWindow', () => {
   }
 
   function resolveUserId(data: EventModel): string {
-    return data.ouid || (data.uid > 0 ? String(data.uid) : '')
+    return data.ouid || (data.uid > 0 ? GuidUtils.numToGuid(data.uid) : '')
+  }
+
+  function syncRankWithActivity(act: UserActivityState) {
+    const matchedRank = findMatchingUserEntry(rankMap.value, act)
+    if (!matchedRank) return
+    const [, rankItem] = matchedRank
+    if (act.uid > 0 && !rankItem.uid) rankItem.uid = act.uid
+    if (act.uname) rankItem.uname = act.uname
+    if (act.uface) rankItem.uface = act.uface
+    if (act.guardLevel > 0) {
+      rankItem.guardLevel =
+        rankItem.guardLevel > 0 ? (Math.min(rankItem.guardLevel, act.guardLevel) as GuardLevel) : act.guardLevel
+    }
+    rankItem.lastActiveTime = Math.max(rankItem.lastActiveTime || 0, act.lastActiveTime)
+    rankItem.isOnline = isUserOnlineByThreshold(rankItem.lastActiveTime, settings.value.onlineThresholdMinutes)
   }
 
   function recordUserActivity(data: EventModel, actionName = '活跃') {
@@ -222,36 +241,26 @@ export const useGiftWindow = defineStore('giftWindow', () => {
     if (!id) return
 
     const now = data.time > 0 ? data.time : Date.now()
-    const existing = userActivityMap.value.get(id)
-    const guardLevel =
-      data.guard_level && data.guard_level > 0 ? data.guard_level : (existing?.guardLevel ?? GuardLevel.None)
-    if (guardLevel > 0 && data.uid) formerGuardsSet.value.add(data.uid)
+    const uid = extractUid(id, data.uid)
+    const guardLevel = data.guard_level && data.guard_level > 0 ? data.guard_level : GuardLevel.None
+    if (guardLevel > 0 && uid > 0) formerGuardsSet.value.add(uid)
 
-    const uid = data.uid || existing?.uid || 0
-    const wasGuard = (uid > 0 && formerGuardsSet.value.has(uid)) || existing?.isFormerGuard || false
-
-    userActivityMap.value.set(id, {
+    const merged = upsertUserActivity(userActivityMap.value, {
       id,
       uid,
-      uname: data.uname || existing?.uname || `用户${data.uid || id}`,
-      uface: data.uface || existing?.uface || '',
+      uname: data.uname || `用户${uid || id}`,
+      uface: data.uface || '',
       guardLevel,
-      isFormerGuard: guardLevel === GuardLevel.None && wasGuard,
-      medalName: data.fans_medal_name || existing?.medalName,
-      medalLevel: data.fans_medal_level || existing?.medalLevel,
-      score: existing?.score || 0,
+      isFormerGuard: guardLevel === GuardLevel.None && uid > 0 && formerGuardsSet.value.has(uid),
+      medalName: data.fans_medal_name || undefined,
+      medalLevel: data.fans_medal_level || undefined,
+      score: 0,
       lastActiveTime: now,
       lastAction: actionName,
     })
 
-    const rankItem = rankMap.value.get(id)
-    if (rankItem) {
-      if (data.uname) rankItem.uname = data.uname
-      if (data.uface) rankItem.uface = data.uface
-      if (guardLevel > 0) rankItem.guardLevel = guardLevel
-      rankItem.lastActiveTime = now
-      rankItem.isOnline = true
-    }
+    if (merged.guardLevel > 0 && merged.uid > 0) formerGuardsSet.value.add(merged.uid)
+    syncRankWithActivity(merged)
   }
 
   function onGiftEvent(data: EventModel) {
@@ -263,12 +272,17 @@ export const useGiftWindow = defineStore('giftWindow', () => {
     if (priceYuan < settings.value.minPrice) return
 
     const now = Date.now()
+    const userKey = resolveUserId(data)
     const mergeMs = settings.value.mergeWindowSeconds * 1000
     const existing =
       data.type === EventDataTypes.Gift
         ? giftList.value.find(
             (e) =>
-              e.uid === data.uid &&
+              (e.userKey && userKey
+                ? e.userKey === userKey
+                : data.uid > 0
+                  ? e.uid === data.uid
+                  : e.uname === data.uname) &&
               e.type === EventDataTypes.Gift &&
               e.giftName === data.msg &&
               now - e.lastUpdateTime < mergeMs,
@@ -284,7 +298,8 @@ export const useGiftWindow = defineStore('giftWindow', () => {
       }
     } else {
       giftList.value.unshift({
-        id: `${data.uid}_${data.msg}_${now}`,
+        id: `${userKey || data.uid}_${data.msg}_${now}`,
+        userKey,
         uid: data.uid,
         uname: data.uname,
         uface: data.uface,
@@ -312,15 +327,18 @@ export const useGiftWindow = defineStore('giftWindow', () => {
     if (!id) return
 
     const now = data.time > 0 ? data.time : Date.now()
-    const activity = userActivityMap.value.get(id)
+    const uid = extractUid(id, data.uid)
+    const identity = { id, uid, uname: data.uname }
+    const activity = findMatchingUserEntry(userActivityMap.value, identity)?.[1]
     const guardLevel =
       data.guard_level && data.guard_level > 0 ? data.guard_level : (activity?.guardLevel ?? GuardLevel.None)
 
-    let entry = rankMap.value.get(id)
+    const matchedRank = findMatchingUserEntry(rankMap.value, identity)
+    let entry = matchedRank?.[1]
     if (!entry) {
       entry = {
         id,
-        uid: data.uid,
+        uid: uid || activity?.uid || 0,
         uname: data.uname,
         uface: data.uface,
         totalPaid: 0,
@@ -331,9 +349,13 @@ export const useGiftWindow = defineStore('giftWindow', () => {
       }
       rankMap.value.set(id, entry)
     }
+    if (uid > 0 && !entry.uid) entry.uid = uid
     entry.uname = data.uname || entry.uname
     entry.uface = data.uface || entry.uface
-    if (guardLevel > 0) entry.guardLevel = guardLevel
+    if (guardLevel > 0) {
+      entry.guardLevel =
+        entry.guardLevel > 0 ? (Math.min(entry.guardLevel, guardLevel) as GuardLevel) : guardLevel
+    }
     entry.lastActiveTime = now
     entry.isOnline = true
 
@@ -413,29 +435,27 @@ export const useGiftWindow = defineStore('giftWindow', () => {
       if (json.code === 0 && json.data?.OnlineRankItem) {
         const now = Date.now()
         for (const item of json.data.OnlineRankItem) {
-          const id = String(item.uid)
-          const existing = userActivityMap.value.get(id)
-          const guardLevel =
-            item.guard_level > 0 ? (item.guard_level as GuardLevel) : (existing?.guardLevel ?? GuardLevel.None)
+          const id = GuidUtils.numToGuid(item.uid)
+          const guardLevel = item.guard_level > 0 ? (item.guard_level as GuardLevel) : GuardLevel.None
           if (guardLevel > 0) formerGuardsSet.value.add(item.uid)
 
-          const wasGuard =
-            formerGuardsSet.value.has(item.uid) || (item.medal_info?.guard_level ?? 0) > 0 || existing?.isFormerGuard || false
-
-          userActivityMap.value.set(id, {
+          const wasGuard = formerGuardsSet.value.has(item.uid) || (item.medal_info?.guard_level ?? 0) > 0
+          const merged = upsertUserActivity(userActivityMap.value, {
             id,
             uid: item.uid,
-            uname: item.name || existing?.uname || `用户${item.uid}`,
-            uface: item.face || existing?.uface || '',
+            uname: item.name || `用户${item.uid}`,
+            uface: item.face || '',
             guardLevel,
             isFormerGuard: guardLevel === GuardLevel.None && wasGuard,
-            medalName: item.medal_info?.medal_name || existing?.medalName,
-            medalLevel: item.medal_info?.medal_level || existing?.medalLevel,
-            score: item.score || existing?.score || 0,
-            lastActiveTime: Math.max(existing?.lastActiveTime || 0, now),
-            lastAction: existing?.lastAction || '在线黑听',
+            medalName: item.medal_info?.medal_name || undefined,
+            medalLevel: item.medal_info?.medal_level || undefined,
+            score: item.score || 0,
+            lastActiveTime: now,
+            lastAction: '在线黑听',
           })
+          syncRankWithActivity(merged)
         }
+        sendRankList()
         sendOnlineGuardList()
         sendOnlineViewerList()
       }
@@ -448,15 +468,16 @@ export const useGiftWindow = defineStore('giftWindow', () => {
     rankMap.value = new Map(
       entries.map((entry) => {
         const id = entry.ouId
-        const act = userActivityMap.value.get(id)
+        const uid = extractUid(id)
+        const act = findMatchingUserEntry(userActivityMap.value, { id, uid, uname: entry.uName })?.[1]
         const lastActive = act?.lastActiveTime || 0
         return [
           id,
           {
             id,
-            uid: 0,
+            uid: uid || act?.uid || 0,
             uname: entry.uName,
-            uface: entry.uFace ?? '',
+            uface: entry.uFace ?? act?.uface ?? '',
             totalPaid: entry.totalPaid,
             score: entry.totalPaid,
             guardLevel: act?.guardLevel ?? GuardLevel.None,

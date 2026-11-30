@@ -6,6 +6,7 @@ import type { ResponseSongModel, SongRequestOption } from '@/api/generated/model
 import { SongPlatform } from '@/api/generated/model'
 import { getApiSongListSearchNetease } from '@/api/generated/song-list/song-list'
 import { getApiSongListSearchNeteaseList } from '@/api/songRequestExtras'
+import { searchMusicWithLocalFirst } from '@/shared/music/localMusicBridge'
 import { addSongsToSongList } from '@/apps/manage/components/song-list/useSongListAddSongs'
 import SongTagChipInput from '@/components/song-list/SongTagChipInput.vue'
 import { Button } from '@/shared/ui/button'
@@ -54,6 +55,7 @@ function createEmptyModel(): ResponseSongModel {
     from: SongPlatform.Custom,
     createTime: 0,
     updateTime: 0,
+    lyricOffsetMs: 0,
     isPinned: false,
     isDisabled: false,
   }
@@ -106,6 +108,23 @@ async function handleMatchNetease() {
   isMatchingNetease.value = true
   neteaseCandidates.value = []
   try {
+    try {
+      const localFirst = await searchMusicWithLocalFirst({
+        platform: SongPlatform.Netease,
+        keyword,
+        limit: 8,
+      })
+      if (localFirst.source === 'local' && localFirst.data.length) {
+        if (localFirst.data.length === 1) {
+          applyNeteaseCandidate(localFirst.data[0])
+        } else {
+          neteaseCandidates.value = localFirst.data
+        }
+        return
+      }
+    } catch {
+      // 回退后端接口
+    }
     try {
       const listRes = await getApiSongListSearchNeteaseList({ keyword, limit: 8 })
       if (listRes.code === 200 && listRes.data?.length) {

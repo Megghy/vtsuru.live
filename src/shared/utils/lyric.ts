@@ -1,6 +1,7 @@
 import { SongPlatform } from '@/api/generated/model'
 import { getApiMusicLyric } from '@/api/generated/music/music'
 import { getApiSongListGetNeteaseLyric } from '@/api/generated/song-list/song-list'
+import { fetchNeteaseLyricOnDesktop } from '@/shared/music/localMusicBridge'
 
 const LRC_TIME_TAG_RE = /\[(\d{2,}):(\d{2})(?:\.(\d{1,3}))?\]/g
 const LRC_ONLY_TIME_TAGS_RE = /^(?:\[(\d{2,}):(\d{2})(?:\.(\d{1,3}))?\])+$/
@@ -218,6 +219,10 @@ export function parseSyncedLrcLines(
 export async function fetchNeteaseMergedLyric(songId: number): Promise<string> {
   if (!songId) return ''
   try {
+    const local = await fetchNeteaseLyricOnDesktop(songId)
+    if (local?.lrc) {
+      return local.tlyric ? mergeLyrics(local.lrc, local.tlyric) : local.lrc
+    }
     const res = await getApiSongListGetNeteaseLyric({ id: songId })
     if (res.code !== 200 || !res.data) return ''
     return res.data.tlyric ? mergeLyrics(res.data.lyric ?? '', res.data.tlyric) : (res.data.lyric ?? '')
@@ -232,6 +237,10 @@ export async function fetchNeteaseMergedLyric(songId: number): Promise<string> {
 export async function fetchNeteaseSyncedLyricLines(songId: number): Promise<SyncedLyricLine[]> {
   if (!songId) return []
   try {
+    const local = await fetchNeteaseLyricOnDesktop(songId)
+    if (local?.lrc) {
+      return parseSyncedLrcLines(local.lrc, local.tlyric ?? '', local.romalrc ?? '')
+    }
     const res = await getApiSongListGetNeteaseLyric({ id: songId })
     if (res.code !== 200 || !res.data?.lyric) return []
     return parseSyncedLrcLines(res.data.lyric, res.data.tlyric ?? '')
@@ -248,6 +257,30 @@ export interface UnifiedLyricResult {
 }
 
 const unifiedLyricCache = new Map<string, UnifiedLyricResult>()
+
+function buildUnifiedLyricResult(
+  rawLrc: string,
+  rawTlyric: string,
+  rawRomalrc: string,
+  source?: string | null,
+): UnifiedLyricResult {
+  const lines = parseSyncedLrcLines(rawLrc, rawTlyric, rawRomalrc)
+  return {
+    lines,
+    mergedLrc: rawTlyric ? mergeLyrics(rawLrc, rawTlyric) : rawLrc,
+    hasRomaji: lines.some((l) => Boolean(l.romaji)),
+    source: source ?? null,
+  }
+}
+
+function storeUnifiedLyricCache(cacheKey: string, result: UnifiedLyricResult): void {
+  if (result.lines.length === 0 && !result.mergedLrc) return
+  if (unifiedLyricCache.size > 200) {
+    const firstKey = unifiedLyricCache.keys().next().value
+    if (firstKey !== undefined) unifiedLyricCache.delete(firstKey)
+  }
+  unifiedLyricCache.set(cacheKey, result)
+}
 
 export async function fetchUnifiedSyncedLyric(params: {
   platform?: SongPlatform | number | null
@@ -269,6 +302,19 @@ export async function fetchUnifiedSyncedLyric(params: {
   if (cached) return cached
 
   try {
+    // 网易云歌曲优先用客户端本机凭据直连拉歌词（若缺日语罗马音由 localMusicBridge 调后端补齐）
+    if (params.platform === SongPlatform.Netease) {
+      const neteaseId = cleanId > 0 ? cleanId : /^\d+$/.test(cleanSourceId) ? Number(cleanSourceId) : 0
+      if (neteaseId > 0) {
+        const local = await fetchNeteaseLyricOnDesktop(neteaseId)
+        if (local?.lrc) {
+          const result = buildUnifiedLyricResult(local.lrc, local.tlyric ?? '', local.romalrc ?? '', local.source)
+          storeUnifiedLyricCache(cacheKey, result)
+          return result
+        }
+      }
+    }
+
     const res = await getApiMusicLyric({
       platform: params.platform !== null && params.platform !== undefined ? (params.platform as SongPlatform) : undefined,
       sourceId: cleanSourceId || undefined,
@@ -282,23 +328,13 @@ export async function fetchUnifiedSyncedLyric(params: {
       return { lines: [], mergedLrc: '', hasRomaji: false, source: null }
     }
 
-    const rawLrc = res.data.lrc
-    const rawTlyric = res.data.tlyric ?? ''
-    const rawRomalrc = res.data.romalrc ?? ''
-    const lines = parseSyncedLrcLines(rawLrc, rawTlyric, rawRomalrc)
-    const result: UnifiedLyricResult = {
-      lines,
-      mergedLrc: rawTlyric ? mergeLyrics(rawLrc, rawTlyric) : rawLrc,
-      hasRomaji: lines.some((l) => Boolean(l.romaji)),
-      source: res.data.source,
-    }
-    if (result.lines.length > 0 || result.mergedLrc) {
-      if (unifiedLyricCache.size > 200) {
-        const firstKey = unifiedLyricCache.keys().next().value
-        if (firstKey !== undefined) unifiedLyricCache.delete(firstKey)
-      }
-      unifiedLyricCache.set(cacheKey, result)
-    }
+    const result = buildUnifiedLyricResult(
+      res.data.lrc,
+      res.data.tlyric ?? '',
+      res.data.romalrc ?? '',
+      res.data.source,
+    )
+    storeUnifiedLyricCache(cacheKey, result)
     return result
   } catch {
     return { lines: [], mergedLrc: '', hasRomaji: false, source: null }

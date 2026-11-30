@@ -4,8 +4,8 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 
 import type { BilibiliPageItem, ResponseSongModel } from '@/api/generated/model'
 import { SongPlatform } from '@/api/generated/model'
-import { getApiMusicBilibiliPages, getApiMusicSearch } from '@/api/generated/music/music'
 import { addSongsToSongList } from '@/apps/manage/components/song-list/useSongListAddSongs'
+import { getBilibiliPagesWithLocalFirst, searchMusicWithLocalFirst } from '@/shared/music/localMusicBridge'
 import { resolvePlayableAudio } from '@/shared/music/resolvePlayableAudio'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -78,16 +78,12 @@ async function handleSearch() {
   expandedBvid.value = null
   emit('loadingChange', true)
   try {
-    const res = await getApiMusicSearch({
+    const res = await searchMusicWithLocalFirst({
       platform: SongPlatform.Bilibili,
       keyword: kw,
       limit: 12,
     })
-    if (res.code !== 200) {
-      message.error(res.message || 'B站搜索失败')
-      return
-    }
-    results.value = res.data ?? []
+    results.value = res.data
     if (results.value.length === 0) {
       message.warning('未找到匹配的 B 站视频音频')
     }
@@ -110,9 +106,9 @@ async function togglePages(song: ResponseSongModel) {
 
   loadingBvid.value = bvid
   try {
-    const res = await getApiMusicBilibiliPages({ bvid })
-    if (res.code === 200 && res.data?.length) {
-      pagesByBvid.value[bvid] = res.data
+    const pages = await getBilibiliPagesWithLocalFirst(bvid)
+    if (pages.length) {
+      pagesByBvid.value[bvid] = pages
     } else {
       message.info('未能读取该视频的分P列表')
     }

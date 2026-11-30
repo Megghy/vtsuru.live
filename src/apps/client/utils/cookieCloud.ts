@@ -43,16 +43,38 @@ export function normalizeBiliCookie(rawCookie?: string | null): string {
     .join('; ')
 }
 
-function extractBiliCookieString(exportData: CookieCloudExportData): string {
-  const biliCookies = exportData.cookie_data?.['bilibili.com']
-  if (!biliCookies || biliCookies.length === 0) {
-    throw new Error("在 CookieCloud 数据中未找到 'bilibili.com' 的 Cookie")
+function extractDomainCookieString(
+  exportData: CookieCloudExportData,
+  domainCandidates: string[],
+  displayDomain: string,
+): string {
+  const cookieMap = exportData.cookie_data ?? {}
+  const matchedCookies: CookieCloudCookie[] = []
+  const normalizedCandidates = domainCandidates.map((d) => d.toLowerCase())
+
+  for (const [key, list] of Object.entries(cookieMap)) {
+    const keyLower = key.toLowerCase()
+    if (
+      normalizedCandidates.some(
+        (target) => keyLower === target || keyLower === `.${target}` || keyLower.endsWith(`.${target}`),
+      )
+    ) {
+      if (Array.isArray(list)) {
+        matchedCookies.push(...list)
+      }
+    }
   }
+
+  if (matchedCookies.length === 0) {
+    throw new Error(`在 CookieCloud 数据中未找到 '${displayDomain}' 的 Cookie`)
+  }
+
   const pairs = new Map<string, { value: string; isRoot: boolean }>()
-  for (const c of biliCookies) {
+  for (const c of matchedCookies) {
     const name = c.name?.trim()
     if (!name || c.value == null) continue
-    const isRoot = c.domain?.toLowerCase() === '.bilibili.com'
+    const domainLower = c.domain?.toLowerCase() ?? ''
+    const isRoot = normalizedCandidates.some((target) => domainLower === `.${target}` || domainLower === target)
     const existing = pairs.get(name)
     if (!existing || isRoot || !existing.isRoot) {
       pairs.set(name, { value: c.value, isRoot })
@@ -61,10 +83,7 @@ function extractBiliCookieString(exportData: CookieCloudExportData): string {
   return Array.from(pairs, ([k, v]) => `${k}=${v.value}`).join('; ')
 }
 
-/**
- * 从 CookieCloud 拉取并解密 bilibili.com Cookie 字符串（单一实现，供主账号与多账号池共用）
- */
-export async function fetchBiliCookieFromCloud(config: CookieCloudConfig): Promise<string> {
+async function fetchCookieCloudExportData(config: CookieCloudConfig): Promise<CookieCloudExportData> {
   if (!config?.key || !config?.password) {
     throw new Error('CookieCloud 配置不完整 (缺少 Key 或 Password)')
   }
@@ -98,14 +117,29 @@ export async function fetchBiliCookieFromCloud(config: CookieCloudConfig): Promi
       error('[CookieCloud] AES 解密结果为空，可能是密码不匹配')
       throw new Error('CookieCloud 解密失败，请检查 Key 与 Password 是否匹配')
     }
-    const data = JSON.parse(decrypted) as CookieCloudExportData
-    return extractBiliCookieString(data)
+    return JSON.parse(decrypted) as CookieCloudExportData
   }
 
   if (json.cookie_data) {
     warn('[CookieCloud] 收到未加密的 Cookie 数据')
-    return extractBiliCookieString(json as CookieCloudExportData)
+    return json as CookieCloudExportData
   }
 
   throw new Error(json.message || '从 CookieCloud 获取 Cookie 失败，响应格式不正确')
+}
+
+/**
+ * 从 CookieCloud 拉取并解密 bilibili.com Cookie 字符串（单一实现，供主账号与多账号池共用）
+ */
+export async function fetchBiliCookieFromCloud(config: CookieCloudConfig): Promise<string> {
+  const data = await fetchCookieCloudExportData(config)
+  return extractDomainCookieString(data, ['bilibili.com'], 'bilibili.com')
+}
+
+/**
+ * 从 CookieCloud 拉取并解密网易云音乐（music.163.com）Cookie 字符串
+ */
+export async function fetchNeteaseCookieFromCloud(config: CookieCloudConfig): Promise<string> {
+  const data = await fetchCookieCloudExportData(config)
+  return extractDomainCookieString(data, ['music.163.com', '163.com'], 'music.163.com')
 }

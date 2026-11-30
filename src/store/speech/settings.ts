@@ -5,6 +5,7 @@ import {
   DEFAULT_MIMO_VOICE,
   DEFAULT_QWEN_VOICE,
 } from '@/apps/open-live/voice-providers'
+import { normalizeMimoVoice } from '@/apps/open-live/voice-providers/mimo'
 
 import type { EventTemplateConfig, SpeechProvidersMap, SpeechSettings, TemplateRule } from './types'
 
@@ -220,9 +221,7 @@ export function ensureProviderDefaults(settings: SpeechSettings) {
       provider[key] ??= structuredClone(value)
     }
   }
-  if (!settings.providers.mimo.mimoVoice || settings.providers.mimo.mimoVoice === 'mimo_default') {
-    settings.providers.mimo.mimoVoice = DEFAULT_MIMO_VOICE
-  }
+  settings.providers.mimo.mimoVoice = normalizeMimoVoice(settings.providers.mimo.mimoVoice)
 
   settings.enabledEvents ??= { ...DEFAULT_SETTINGS.enabledEvents }
   for (const key of Object.keys(DEFAULT_SETTINGS.enabledEvents) as Array<keyof SpeechSettings['enabledEvents']>) {

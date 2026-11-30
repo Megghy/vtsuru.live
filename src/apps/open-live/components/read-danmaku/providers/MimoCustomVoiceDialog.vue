@@ -6,7 +6,7 @@ import { useAccount } from '@/api/account'
 import { postApiTtsMimoVoicesCustom } from '@/api/generated/tts/tts'
 import { GetHeaders } from '@/api/query'
 import { createMimoClient, synthesizeMimoTts, type MimoTtsRequest } from '@/apps/open-live/voice-providers/ai-client'
-import { saveVoiceAudio } from '@/apps/open-live/voice-providers/mimo-voice-store'
+import { normalizeMimoAudioMime, saveVoiceAudio } from '@/apps/open-live/voice-providers/mimo-voice-store'
 import { useFilePicker } from '@/composables/useFilePicker'
 import { getTtsApiUrl } from '@/shared/config'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
@@ -151,7 +151,7 @@ async function previewDirect(apiKey: string): Promise<Blob> {
     for (let i = 0; i < bytes.length; i += 8192) {
       binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
     }
-    const mime = file.type || (file.name.endsWith('.wav') ? 'audio/wav' : 'audio/mpeg')
+    const mime = normalizeMimoAudioMime(file.type, file.name)
     const audioDataUrl = `data:${mime};base64,${btoa(binary)}`
     const messages: Array<{ role: string; content: string }> = []
     if (directorNote.value.trim()) messages.push({ role: 'user', content: directorNote.value })
@@ -194,7 +194,7 @@ async function save() {
         const file = audioFile.value
         await saveVoiceAudio(props.editVoice!.id, {
           blob: file,
-          mimeType: file.type || (file.name.endsWith('.wav') ? 'audio/wav' : 'audio/mpeg'),
+          mimeType: normalizeMimoAudioMime(file.type, file.name),
           name: name.value,
         })
       }
@@ -218,7 +218,7 @@ async function save() {
         const file = audioFile.value
         await saveVoiceAudio(voiceId, {
           blob: file,
-          mimeType: file.type || (file.name.endsWith('.wav') ? 'audio/wav' : 'audio/mpeg'),
+          mimeType: normalizeMimoAudioMime(file.type, file.name),
           name: name.value,
         })
       }
@@ -274,7 +274,11 @@ function reset() {
             size="xs"
             :model-value="type"
             class="w-fit"
-            @update:model-value="(val) => { if (val) type = val as any }"
+            @update:model-value="
+              (val) => {
+                if (val) type = val as any
+              }
+            "
           >
             <ToggleGroupItem value="clone">音频克隆</ToggleGroupItem>
             <ToggleGroupItem value="design">文字描述</ToggleGroupItem>
@@ -284,7 +288,11 @@ function reset() {
         <template v-if="type === 'clone'">
           <FormField
             :label="`参考音频${isEdit ? '（留空保持不变）' : ''}`"
-            :description="!isEdit ? '要求：清晰的单人语音，时长 5~30 秒为佳，避免背景音乐/噪声/混响。建议用手机录音 App 在安静环境下录一段正常语速的朗读。' : undefined"
+            :description="
+              !isEdit
+                ? '要求：清晰的单人语音，时长 5~30 秒为佳，避免背景音乐/噪声/混响。建议用手机录音 App 在安静环境下录一段正常语速的朗读。'
+                : undefined
+            "
           >
             <Button
               variant="outline"
@@ -332,9 +340,13 @@ function reset() {
           </div>
         </FormField>
       </div>
-        <Alert size="sm" variant="warning" v-if="!account">
-          <AlertDescription class="m-0"> 需要登录才能保存自定义音色 </AlertDescription>
-        </Alert>
+      <Alert
+        size="sm"
+        variant="warning"
+        v-if="!account"
+      >
+        <AlertDescription class="m-0"> 需要登录才能保存自定义音色 </AlertDescription>
+      </Alert>
 
       <DialogFooter class="gap-2">
         <Button
