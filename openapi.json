@@ -7311,6 +7311,103 @@
         ]
       }
     },
+    "/api/live-request/playback-state": {
+      "get": {
+        "tags": [
+          "LiveRequest"
+        ],
+        "operationId": "getApiLiveRequestPlaybackState",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfPlaybackSyncState"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfPlaybackSyncState"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfPlaybackSyncState"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "LiveRequest"
+        ],
+        "operationId": "postApiLiveRequestPlaybackState",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaybackSyncState"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaybackSyncState"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaybackSyncState"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfPlaybackSyncState"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfPlaybackSyncState"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfPlaybackSyncState"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
     "/api/live-request/priority-from-web": {
       "post": {
         "tags": [
@@ -8808,6 +8905,345 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResponseResultOfWitingListModel"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/music/bilibili-pages": {
+      "get": {
+        "tags": [
+          "Music"
+        ],
+        "operationId": "getApiMusicBilibiliPages",
+        "parameters": [
+          {
+            "name": "bvid",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfBilibiliPageItem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfBilibiliPageItem"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfBilibiliPageItem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/music/lyric": {
+      "get": {
+        "tags": [
+          "Music"
+        ],
+        "operationId": "getApiMusicLyric",
+        "parameters": [
+          {
+            "name": "platform",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SongPlatform"
+            }
+          },
+          {
+            "name": "sourceId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 0
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "artist",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "durationMs",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfMusicLyricResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfMusicLyricResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfMusicLyricResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/music/resolve": {
+      "get": {
+        "tags": [
+          "Music"
+        ],
+        "operationId": "getApiMusicResolve",
+        "parameters": [
+          {
+            "name": "platform",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SongPlatform"
+            }
+          },
+          {
+            "name": "sourceId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 0
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "artist",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "durationMs",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "allowFallback",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfMusicStreamResolveResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfMusicStreamResolveResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfMusicStreamResolveResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/music/search-instrumental": {
+      "get": {
+        "tags": [
+          "Music"
+        ],
+        "operationId": "getApiMusicSearchInstrumental",
+        "parameters": [
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "artist",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "maximum": 30,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 15
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfResponseSongModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfResponseSongModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfResponseSongModel"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/music/search": {
+      "get": {
+        "tags": [
+          "Music"
+        ],
+        "operationId": "getApiMusicSearch",
+        "parameters": [
+          {
+            "name": "platform",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SongPlatform"
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "maximum": 25,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfResponseSongModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfResponseSongModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfResponseSongModel"
                 }
               }
             }
@@ -23715,10 +24151,52 @@
             "type": "string",
             "nullable": true
           },
+          "keyShiftSemitones": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "instrumentalUrl": {
             "maxLength": 500,
             "minLength": 0,
             "type": "string",
+            "nullable": true
+          },
+          "sourceId": {
+            "maxLength": 120,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true
+          },
+          "durationMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "instrumentalPlatform": {
+            "$ref": "#/components/schemas/SongPlatform"
+          },
+          "instrumentalSourceId": {
+            "maxLength": 120,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true
+          },
+          "lyricSource": {
+            "maxLength": 50,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true
+          },
+          "lyricSourceId": {
+            "maxLength": 120,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true
+          },
+          "lyricOffsetMs": {
+            "type": "integer",
+            "format": "int32",
             "nullable": true
           }
         },
@@ -25431,6 +25909,33 @@
             "type": "string"
           },
           "duration": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BilibiliPageItem": {
+        "required": [
+          "cid",
+          "page",
+          "part",
+          "durationMs"
+        ],
+        "type": "object",
+        "properties": {
+          "cid": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "part": {
+            "type": "string"
+          },
+          "durationMs": {
             "type": "integer",
             "format": "int32"
           }
@@ -28697,6 +29202,71 @@
         },
         "additionalProperties": false
       },
+      "MusicLyricResult": {
+        "type": "object",
+        "properties": {
+          "lrc": {
+            "type": "string",
+            "nullable": true
+          },
+          "tlyric": {
+            "type": "string",
+            "nullable": true
+          },
+          "romalrc": {
+            "type": "string",
+            "nullable": true
+          },
+          "yrc": {
+            "type": "string",
+            "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "MusicStreamResolveResult": {
+        "required": [
+          "resolvedPlatform",
+          "requiresHeaders"
+        ],
+        "type": "object",
+        "properties": {
+          "playableUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "rawUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "proxyStreamUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "resolvedPlatform": {
+            "$ref": "#/components/schemas/SongPlatform"
+          },
+          "resolvedSourceId": {
+            "type": "string",
+            "nullable": true
+          },
+          "requiresHeaders": {
+            "type": "boolean"
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "MyUserPagesStateResponse": {
         "type": "object",
         "properties": {
@@ -30047,6 +30617,71 @@
         "properties": {
           "input": {
             "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PlaybackSyncState": {
+        "required": [
+          "source",
+          "title",
+          "positionMs",
+          "durationMs",
+          "isPlaying",
+          "lyricOffsetMs",
+          "keyShiftSemitones",
+          "syncedAtUnixMs"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "songId": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string"
+          },
+          "artist": {
+            "type": "string",
+            "nullable": true
+          },
+          "cover": {
+            "type": "string",
+            "nullable": true
+          },
+          "platform": {
+            "$ref": "#/components/schemas/SongPlatform"
+          },
+          "positionMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "durationMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "isPlaying": {
+            "type": "boolean"
+          },
+          "lyricOffsetMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "keyShiftSemitones": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "syncedAtUnixMs": {
+            "type": "integer",
+            "format": "int64"
           }
         },
         "additionalProperties": false
@@ -37193,6 +37828,32 @@
         "additionalProperties": false,
         "description": "统一响应信封：code / message / data"
       },
+      "ResponseResultOfListOfBilibiliPageItem": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BilibiliPageItem"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
       "ResponseResultOfListOfEventModel": {
         "required": [
           "code",
@@ -38307,6 +38968,50 @@
         "additionalProperties": false,
         "description": "统一响应信封：code / message / data"
       },
+      "ResponseResultOfMusicLyricResult": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/MusicLyricResult"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfMusicStreamResolveResult": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/MusicStreamResolveResult"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
       "ResponseResultOfMyUserPagesStateResponse": {
         "required": [
           "code",
@@ -38542,6 +39247,28 @@
           },
           "data": {
             "$ref": "#/components/schemas/OwnerGrantRecordModel"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfPlaybackSyncState": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PlaybackSyncState"
           }
         },
         "additionalProperties": false,
@@ -40944,7 +41671,8 @@
           "from",
           "author",
           "tags",
-          "aliases"
+          "aliases",
+          "lyricOffsetMs"
         ],
         "type": "object",
         "properties": {
@@ -40970,6 +41698,15 @@
           "id": {
             "type": "integer",
             "format": "int64"
+          },
+          "sourceId": {
+            "type": "string",
+            "nullable": true
+          },
+          "durationMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
           },
           "key": {
             "type": "string",
@@ -41039,9 +41776,33 @@
             "type": "string",
             "nullable": true
           },
+          "keyShiftSemitones": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "instrumentalUrl": {
             "type": "string",
             "nullable": true
+          },
+          "instrumentalPlatform": {
+            "$ref": "#/components/schemas/SongPlatform"
+          },
+          "instrumentalSourceId": {
+            "type": "string",
+            "nullable": true
+          },
+          "lyricSource": {
+            "type": "string",
+            "nullable": true
+          },
+          "lyricSourceId": {
+            "type": "string",
+            "nullable": true
+          },
+          "lyricOffsetMs": {
+            "type": "integer",
+            "format": "int32"
           },
           "requestCount": {
             "type": "integer",
@@ -42451,6 +43212,7 @@
           "blacklist",
           "hideWhenEmpty",
           "obsMaxDisplayCount",
+          "showIdlePlaybackInObs",
           "maxWaitingSize",
           "maxSongsPerUser",
           "preventDuplicateInQueue",
@@ -42514,6 +43276,9 @@
           "obsMaxDisplayCount": {
             "type": "integer",
             "format": "int32"
+          },
+          "showIdlePlaybackInObs": {
+            "type": "boolean"
           },
           "maxWaitingSize": {
             "type": "integer",
@@ -43490,7 +44255,11 @@
           0,
           1,
           2,
-          3
+          3,
+          4,
+          5,
+          6,
+          7
         ],
         "type": "integer",
         "format": "int32",
@@ -43498,7 +44267,11 @@
           "Custom",
           "Netease",
           "FiveSing",
-          "Kugou"
+          "Kugou",
+          "Bilibili",
+          "Kuwo",
+          "Migu",
+          "Local"
         ]
       },
       "SongRequestFrom": {
@@ -46060,6 +46833,9 @@
     },
     {
       "name": "MusicRequest"
+    },
+    {
+      "name": "Music"
     },
     {
       "name": "Notifaction"

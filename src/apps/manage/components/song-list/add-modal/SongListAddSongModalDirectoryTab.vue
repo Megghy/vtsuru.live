@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { FolderOpen } from 'lucide-vue-next'
-import { computed, ref } from 'vue'
+import { FolderOpen, HardDrive } from 'lucide-vue-next'
+import { computed, onMounted, ref } from 'vue'
 
 import type { ResponseSongModel } from '@/api/generated/model'
 import { SongPlatform } from '@/api/generated/model'
+import { pickAndAddLocalMusicDir, refreshLocalAudioIndex } from '@/apps/client/utils/localMediaBridge'
 import { addSongsToSongList } from '@/apps/manage/components/song-list/useSongListAddSongs'
+import { isDesktopBridgeAvailable, refreshDesktopBridgeAvailability } from '@/shared/rpc/desktopBridge'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
 import { Checkbox } from '@/shared/ui/checkbox'
@@ -38,10 +40,16 @@ const selectedFolderSongs = ref<string[]>([])
 const isScanningFolder = ref(false)
 const useFolderAsTag = ref(true)
 
+const isDesktop = isDesktopBridgeAvailable
+const scanMode = ref<'metadata' | 'local_link'>('metadata')
 const showBatchEdit = ref(false)
 const batchAuthorInput = ref('')
 const batchLanguageInput = ref('')
 const batchTagInput = ref('')
+
+onMounted(() => {
+  void refreshDesktopBridgeAvailability(false)
+})
 
 defineExpose({
   add: addFolderSongs,
@@ -140,19 +148,44 @@ function parseAudioFileName(fileName: string, filePath: string, folderTags: stri
     tags: useFolderAsTag.value ? folderTags.filter(Boolean) : [],
     aliases: [],
     from: SongPlatform.Custom,
+    lyricOffsetMs: 0,
     createTime: Date.now(),
     updateTime: Date.now(),
     // @ts-ignore
     _filePath: filePath,
-  } as ResponseSongModel
+  } as unknown as ResponseSongModel
+}
+
+function buildLocalLinkSong(entry: { relativePath: string; fileName: string }): ResponseSongModel | null {
+  const parts = entry.relativePath.replace(/\\/g, '/').split('/').filter(Boolean)
+  const folderTags = parts.slice(0, -1)
+  const parsed = parseAudioFileName(entry.fileName, entry.relativePath, folderTags)
+  if (!parsed) return null
+  return {
+    ...parsed,
+    from: SongPlatform.Local,
+    sourceId: entry.relativePath,
+  }
+}
+
+function getFolderSongKey(s: ResponseSongModel): string {
+  return s.sourceId || (s as any)._filePath || s.name
 }
 
 function updateFolderSongsOptions(newlyAddedSongs: ResponseSongModel[] = []) {
   folderSongsOptions.value = folderSongs.value.map((s) => ({
-    label: `${s.name} - ${s.author?.join('/') || '未知'}`,
-    value: `${s.name}_${(s as any)._filePath}`,
+    label: `${s.from === SongPlatform.Local ? '[本地直放] ' : ''}${s.name} - ${s.author?.join('/') || '未知'}`,
+    value: getFolderSongKey(s),
     disabled:
-      props.existingSongs.some((exist) => exist.name === s.name) || newlyAddedSongs.some((add) => add.name === s.name),
+      props.existingSongs.some(
+        (exist) =>
+          (s.sourceId && exist.from === SongPlatform.Local && exist.sourceId === s.sourceId) ||
+          (!s.sourceId && exist.name === s.name),
+      ) ||
+      newlyAddedSongs.some(
+        (add) =>
+          (s.sourceId && add.from === SongPlatform.Local && add.sourceId === s.sourceId) || add.name === s.name,
+      ),
   }))
 }
 
@@ -166,9 +199,7 @@ function batchEditFolderSongs(field: 'author' | 'language' | 'tags', rawInput: s
     return
   }
 
-  const selectedSongs = folderSongs.value.filter((s) =>
-    selectedFolderSongs.value.includes(`${s.name}_${(s as any)._filePath}`),
-  )
+  const selectedSongs = folderSongs.value.filter((s) => selectedFolderSongs.value.includes(getFolderSongKey(s)))
   if (!selectedSongs.length) {
     message.warning('请先在右侧勾选要设置的歌曲')
     return
@@ -198,11 +229,10 @@ async function addFolderSongs() {
 
   emit('loadingChange', true)
   try {
-    const songsToAdd = folderSongs.value.filter((s) =>
-      selectedFolderSongs.value.includes(`${s.name}_${(s as any)._filePath}`),
-    )
+    const songsToAdd = folderSongs.value.filter((s) => selectedFolderSongs.value.includes(getFolderSongKey(s)))
+    const platform = scanMode.value === 'local_link' ? SongPlatform.Local : SongPlatform.Custom
 
-    const result = await addSongsToSongList(songsToAdd, SongPlatform.Custom)
+    const result = await addSongsToSongList(songsToAdd, platform)
 
     if (result.code !== 200) {
       message.error(`添加失败: ${result.message}`)
@@ -220,6 +250,32 @@ async function addFolderSongs() {
   }
 }
 
+async function selectDesktopLocalLinkFolder() {
+  try {
+    isScanningFolder.value = true
+    scanMode.value = 'local_link'
+    folderSongs.value = []
+    await pickAndAddLocalMusicDir()
+    const entries = await refreshLocalAudioIndex()
+    if (!entries.length) {
+      message.warning('已授权目录中未扫描到音频文件')
+      return
+    }
+    const parsed: ResponseSongModel[] = []
+    for (const entry of entries) {
+      const song = buildLocalLinkSong(entry)
+      if (song) parsed.push(song)
+    }
+    folderSongs.value = parsed
+    updateFolderSongsOptions()
+    message.success(`已从本机直放目录识别 ${parsed.length} 首本地曲目`)
+  } catch (err: any) {
+    message.error(`扫描本地目录失败: ${err?.message || err}`)
+  } finally {
+    isScanningFolder.value = false
+  }
+}
+
 async function selectFolder() {
   try {
     if (!('showDirectoryPicker' in window)) {
@@ -228,6 +284,7 @@ async function selectFolder() {
     }
 
     isScanningFolder.value = true
+    scanMode.value = 'metadata'
     folderSongs.value = []
 
     // @ts-ignore
@@ -277,11 +334,22 @@ async function selectFolder() {
     <div class="flex flex-wrap items-center gap-3">
       <Button
         :disabled="isScanningFolder"
+        variant="outline"
         class="gap-1.5"
         @click="selectFolder"
       >
         <FolderOpen class="size-4" />
-        {{ isScanningFolder ? '正在扫描...' : '选择本地文件夹' }}
+        {{ isScanningFolder && scanMode === 'metadata' ? '正在扫描...' : '仅扫描歌名入库' }}
+      </Button>
+
+      <Button
+        v-if="isDesktop"
+        :disabled="isScanningFolder"
+        class="gap-1.5"
+        @click="selectDesktopLocalLinkFolder"
+      >
+        <HardDrive class="size-4" />
+        {{ isScanningFolder && scanMode === 'local_link' ? '正在扫描本机...' : '关联本机目录 (桌面直放)' }}
       </Button>
 
       <label class="flex items-center gap-1.5 cursor-pointer text-xs text-muted-foreground select-none">

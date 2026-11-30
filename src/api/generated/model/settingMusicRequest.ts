@@ -22,6 +22,7 @@ export interface SettingMusicRequest {
   obsTitle?: string | null
   hideWhenEmpty: boolean
   obsMaxDisplayCount: number
+  showIdlePlaybackInObs: boolean
   maxWaitingSize: number
   maxSongsPerUser: number
   preventDuplicateInQueue: boolean

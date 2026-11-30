@@ -19,6 +19,7 @@ import { useMessage } from '@/shared/utils'
 import {
   createDefaultMusicRequestSettings,
   type MusicRequestSettings,
+  normalizeMusicSearchPlatform,
   useMusicRequestProvider,
 } from '@/store/useMusicRequest'
 
@@ -35,6 +36,7 @@ type MusicRuleDraft = Pick<
   | 'obsTitle'
   | 'hideWhenEmpty'
   | 'obsMaxDisplayCount'
+  | 'showIdlePlaybackInObs'
   | 'platform'
   | 'autoFallbackPlatform'
   | 'orderMusicFirst'
@@ -63,7 +65,8 @@ function normalizeDraft(raw?: Partial<MusicRequestSettings> | null): MusicRuleDr
     obsTitle: (raw?.obsTitle ?? base.obsTitle) || '点歌机',
     hideWhenEmpty: raw?.hideWhenEmpty ?? base.hideWhenEmpty,
     obsMaxDisplayCount: raw?.obsMaxDisplayCount ?? base.obsMaxDisplayCount,
-    platform: raw?.platform === 'kugou' ? 'kugou' : 'netease',
+    showIdlePlaybackInObs: raw?.showIdlePlaybackInObs ?? base.showIdlePlaybackInObs,
+    platform: normalizeMusicSearchPlatform(raw?.platform, 'netease'),
     autoFallbackPlatform: raw?.autoFallbackPlatform ?? base.autoFallbackPlatform,
     orderMusicFirst: raw?.orderMusicFirst ?? base.orderMusicFirst,
     playMusicWhenFree: raw?.playMusicWhenFree ?? base.playMusicWhenFree,
@@ -232,8 +235,10 @@ onMounted(() => {
               type="single"
               size="xs"
             >
-              <ToggleGroupItem value="netease">网易云音乐</ToggleGroupItem>
-              <ToggleGroupItem value="kugou">酷狗音乐</ToggleGroupItem>
+              <ToggleGroupItem value="netease">网易云</ToggleGroupItem>
+              <ToggleGroupItem value="kugou">酷狗</ToggleGroupItem>
+              <ToggleGroupItem value="bilibili">B站</ToggleGroupItem>
+              <ToggleGroupItem value="fivesing">5sing</ToggleGroupItem>
             </ToggleGroup>
           </SettingRow>
 
@@ -241,8 +246,8 @@ onMounted(() => {
             v-model="draft.autoFallbackPlatform"
             type="switch"
             variant="none"
-            title="主平台无结果时自动回退另一平台"
-            description="优先使用主平台，无版权或搜不到时自动尝试备用平台"
+            title="主平台无结果时自动回退备用平台"
+            description="优先使用主平台，无版权或搜不到时自动按顺序尝试其他可用平台"
           />
 
           <Separator />
@@ -261,6 +266,14 @@ onMounted(() => {
             variant="none"
             title="空闲时自动播放闲置曲库"
             description="待播点歌播完后自动切回闲置曲库轮播"
+          />
+
+          <SettingRow
+            v-model="draft.showIdlePlaybackInObs"
+            type="switch"
+            variant="none"
+            title="闲置歌单轮播同步至 OBS"
+            description="开启后空闲播放本地/曲库BGM时也会在 OBS 挂件展示歌名与实时歌词"
           />
 
           <Separator />

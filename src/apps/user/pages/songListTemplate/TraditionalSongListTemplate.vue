@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, ExternalLink, Heart, Pin, Play } from 'lucide-vue-next'
-import { computed, ref, watch } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
 
 import type { ResponseSongModel } from '@/api/generated/model'
 import SongPlayer from '@/components/SongPlayer.vue'
@@ -24,7 +24,7 @@ import SongRandomDialog from './components/SongRandomDialog.vue'
 import SongRequestButton from './components/SongRequestButton.vue'
 import SongStatusBadge from './components/SongStatusBadge.vue'
 import SongTagChips from './components/SongTagChips.vue'
-import { Config, DefaultConfig, type TraditionalConfigType } from './traditionalSongListConfig'
+import { Config, DefaultConfig, SONG_LIST_BG_HOSTED_KEY, type TraditionalConfigType } from './traditionalSongListConfig'
 import { canRequestSong, getSongRequestTooltip } from './utils/songRequestUtils'
 import { useProgressiveList } from './utils/useProgressiveList'
 import { isNewSong, type SongListPublicSortKey, useSongListQueryState } from './utils/useSongListQueryState'
@@ -99,7 +99,12 @@ const { previewSong, isLrcLoading, playSong, closePlayer, isShared: isSharedPlay
 const randomDialogOpen = ref(false)
 const randomSong = ref<ResponseSongModel | null>(null)
 
+const isBackgroundHosted = inject(SONG_LIST_BG_HOSTED_KEY, false)
+
+const hasOwnBackground = computed(() => !isBackgroundHosted && Boolean(props.config?.backgroundFile?.length))
+
 const bgStyle = computed(() => {
+  if (!hasOwnBackground.value) return undefined
   const path = props.config?.backgroundFile?.[0]?.path
   if (!path) return undefined
   const url = transformImageUrl(path, '1920w_90q')
@@ -162,7 +167,7 @@ function requestSong(song: ResponseSongModel) {
 <template>
   <section
     class="traditional-song-list w-full"
-    :class="{ 'has-background': config?.backgroundFile?.length }"
+    :class="{ 'has-background': hasOwnBackground }"
     :style="bgStyle"
   >
     <div class="content-frame max-w-[var(--vtsuru-page-max-width,1180px)] mx-auto px-[clamp(12px,2vw,24px)] py-6 space-y-5">

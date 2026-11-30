@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { FunctionTypes } from '@/api/generated/model'
 import { Settings2, SlidersHorizontal } from 'lucide-vue-next'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, provide, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { DownloadConfig, useAccount } from '@/api/account'
@@ -30,6 +30,7 @@ import SongScrollTopButton from './songListTemplate/components/SongScrollTopButt
 import {
   Config as SharedSongListConfigSchema,
   DefaultConfig as SharedSongListDefaultConfig,
+  SONG_LIST_BG_HOSTED_KEY,
   type TraditionalConfigType,
 } from './songListTemplate/traditionalSongListConfig'
 import { provideSongPreviewPlayer } from './songListTemplate/utils/useSongPreviewPlayer'
@@ -97,9 +98,9 @@ const showQueueBar = computed(
       songsActive.value.length > 0),
 )
 
-// 非传统模板下复用主播配置的背景图与快捷外链
+// 全模板统一由外层 .song-list-surface 渲染歌单独立背景（覆盖顶部状态栏与队列条）
+provide(SONG_LIST_BG_HOSTED_KEY, true)
 const sharedBgStyle = computed(() => {
-  if (isTraditionalTemplate.value) return undefined
   const path = currentConfig.value?.backgroundFile?.[0]?.path
   if (!path) return undefined
   const url = transformImageUrl(path, '1920w_90q')

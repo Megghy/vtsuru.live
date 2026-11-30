@@ -17,6 +17,10 @@ export interface ResponseSongModel {
   /** @nullable */
   description?: string | null
   id: number
+  /** @nullable */
+  sourceId?: string | null
+  /** @nullable */
+  durationMs?: number | null
   key: string
   from: SongPlatform
   author: string[]
@@ -42,7 +46,17 @@ export interface ResponseSongModel {
   /** @nullable */
   keyShift?: string | null
   /** @nullable */
+  keyShiftSemitones?: number | null
+  /** @nullable */
   instrumentalUrl?: string | null
+  instrumentalPlatform?: SongPlatform
+  /** @nullable */
+  instrumentalSourceId?: string | null
+  /** @nullable */
+  lyricSource?: string | null
+  /** @nullable */
+  lyricSourceId?: string | null
+  lyricOffsetMs: number
   /** @nullable */
   requestCount?: number | null
   /** @nullable */

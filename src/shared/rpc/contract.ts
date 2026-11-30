@@ -246,6 +246,103 @@ export interface ServerFunctions {
 
   /** TTS 播报代理接口 */
   ttsSpeak: (text: string) => Promise<{ ok: boolean; message?: string }>
+
+  /** 查询宿主版本、API 等级、原生能力及当前前端注册的内部动作列表 */
+  getCapabilities: () => Promise<RpcCapabilitiesResult>
+
+  /** 通用防 SSRF HTTP 请求原语 (可选注入主站 Bilibili 凭据与 WBI/CSRF，Cookie 永不返回) */
+  httpRequest: (req: RpcHttpRequest) => Promise<RpcHttpResponse>
+
+  /** 创建本机 CORS + Range 流媒体代理 (支持任意外链或 B 站 DASH 音轨直解) */
+  createStreamProxy: (req: RpcStreamProxyRequest) => Promise<RpcStreamProxyResult>
+
+  /** 分作用域读取已授权本机目录列表 */
+  fsGetAuthorizedDirs: (scope?: string) => Promise<string[]>
+
+  /** 在桌面客户端弹出系统目录选择器并授权对应作用域 */
+  fsPickAndAuthorizeDir: (scope?: string) => Promise<string | null>
+
+  /** 从指定作用域移除已授权目录 */
+  fsRemoveAuthorizedDir: (dir: string, scope?: string) => Promise<string[]>
+
+  /** 扫描指定作用域下已授权目录的文件条目 */
+  fsScanAuthorizedDirs: (scope?: string, extensions?: string[]) => Promise<RpcLocalFileEntry[]>
+
+  /** 根据 fileId / relativePath / fingerprint / fileName 解析受 Token 保护的本地 HTTP 文件地址 */
+  fsResolveFileUrl: (query: RpcFsResolveQuery) => Promise<string | null>
+
+  /** 热更新内部动作总线: 直接分发执行前端注册的内部能力，无需为新增业务重新编译桌面壳 */
+  invokeInternal: <TResult = unknown>(action: string, payload?: unknown) => Promise<TResult>
+}
+
+export interface RpcCapabilitiesResult {
+  version: string
+  apiLevel: number
+  os: string
+  arch: string
+  features: string[]
+  internalActions: string[]
+}
+
+export interface RpcHttpRequest {
+  url: string
+  method?: string
+  headers?: Record<string, string>
+  query?: Record<string, string | number | boolean | null | undefined>
+  bodyText?: string
+  bodyBase64?: string
+  bodyJson?: unknown
+  bodyForm?: Record<string, string | number | boolean | null | undefined>
+  timeoutMs?: number
+  responseType?: 'text' | 'json' | 'base64'
+  authProfile?: 'none' | 'bili-main'
+  useWbi?: boolean
+  includeCsrf?: boolean
+}
+
+export interface RpcHttpResponse {
+  status: number
+  ok: boolean
+  finalUrl: string
+  headers: Record<string, string>
+  bodyText?: string
+  bodyBase64?: string
+  json?: unknown
+}
+
+export interface RpcStreamProxyRequest {
+  url?: string
+  headers?: Record<string, string>
+  contentTypeHint?: string
+  biliDash?: {
+    bvid?: string
+    aid?: number
+    cid?: number
+    qn?: number
+  }
+}
+
+export interface RpcStreamProxyResult {
+  url: string
+  expiresAt: number
+}
+
+export interface RpcLocalFileEntry {
+  fileId: string
+  dirRoot: string
+  relativePath: string
+  fileName: string
+  ext: string
+  size: number
+  fingerprint: string
+}
+
+export interface RpcFsResolveQuery {
+  scope?: string
+  fileId?: string
+  relativePath?: string
+  fingerprint?: string
+  fileName?: string
 }
 
 /**

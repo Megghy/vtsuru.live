@@ -2,11 +2,12 @@
 import CheckmarkCircle24Regular from '@vicons/fluent/es/CheckmarkCircle24Regular'
 import Desktop24Regular from '@vicons/fluent/es/Desktop24Regular'
 import History24Regular from '@vicons/fluent/es/History24Regular'
-import MusicNote224Regular from '@vicons/fluent/es/MusicNote224Regular'
 import Settings24Regular from '@vicons/fluent/es/Settings24Regular'
 import Video24Regular from '@vicons/fluent/es/Video24Regular'
+import { useStorage } from '@vueuse/core'
 import { format, isSameDay } from 'date-fns'
-import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref } from 'vue'
+import { Languages } from 'lucide-vue-next'
+import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue'
 
 import { useAccount } from '@/api/account'
 import type { AppStartData } from '@/api/generated/model'
@@ -26,12 +27,15 @@ import LiveConsolePageShell, {
 import LiveDashboardEntryCard from '@/apps/open-live/components/shared/LiveDashboardEntryCard.vue'
 import LiveSideCard from '@/apps/open-live/components/shared/LiveSideCard.vue'
 import ObsStagePreview from '@/apps/open-live/components/shared/ObsStagePreview.vue'
-import SongPlayer from '@/components/SongPlayer.vue'
+import KaraokeWorkbenchPanel from '@/shared/components/karaoke/KaraokeWorkbenchPanel.vue'
 import { useLiveRequest } from '@/composables/useLiveRequest'
 import { CURRENT_HOST } from '@/shared/config'
+import { useKaraokePlayer } from '@/shared/music/useKaraokePlayer'
 import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
 import { Badge } from '@/shared/ui/badge'
-import { Card, CardContent } from '@/shared/ui/card'
+import { Button } from '@/shared/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
+import { SettingRow } from '@/shared/ui/setting-row'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { normalizeTimestampMs } from '@/shared/utils/queue'
 import { useDanmakuClient } from '@/store/useDanmakuClient'
@@ -47,6 +51,15 @@ const client = await useDanmakuClient().initOpenlive()
 
 const activeMainTab = ref<'requests' | 'history' | 'preview' | 'settings'>('requests')
 const obsPreviewMode = ref<'live-request' | 'live-request-today' | 'live-request-lyric'>('live-request')
+const obsLyricShowRomaji = useStorage('vtsuru:obs:lyric-show-romaji', false)
+const obsLyricShowTranslation = useStorage('vtsuru:obs:lyric-show-translation', true)
+
+const lyricObsExtraParams = computed<Record<string, string>>(() => {
+  const params: Record<string, string> = {}
+  if (obsLyricShowRomaji.value) params.showRomaji = '1'
+  if (!obsLyricShowTranslation.value) params.showTranslation = '0'
+  return params
+})
 
 const obsUrl = computed(() =>
   buildObsSourceUrl({
@@ -74,7 +87,10 @@ const lyricObsUrl = computed(() =>
     host: CURRENT_HOST,
     credential: 'public-id',
     userId: accountInfo.value?.id,
-    params: { style: 'glass' },
+    params: {
+      style: 'glass',
+      ...lyricObsExtraParams.value,
+    },
   }),
 )
 
@@ -87,7 +103,7 @@ const headerLinks = computed<LiveConsoleHeaderLink[]>(() => [
   {
     label: '同步歌词 OBS 源',
     value: lyricObsUrl.value,
-    description: '展示正在演唱曲目的实时双语滚动歌词（网易云曲目自动匹配）',
+    description: '展示正在演唱曲目的实时双语滚动歌词（支持全平台自动匹配与伴奏进度同步）',
   },
   {
     label: '今日已唱 OBS 源',
@@ -97,6 +113,36 @@ const headerLinks = computed<LiveConsoleHeaderLink[]>(() => [
 ])
 
 const liveRequest = useLiveRequest()
+const karaoke = useKaraokePlayer()
+
+watch(
+  () => liveRequest.selectedSong,
+  (selected) => {
+    if (!selected) return
+    void karaoke.loadTargetSong({
+      songKey: selected.key ?? null,
+      songName: selected.name,
+      artist: selected.author?.join(' / ') ?? null,
+      cover: selected.cover ?? null,
+      song: selected,
+    })
+  },
+)
+
+watch(
+  () => liveRequest.unfilteredActiveSongs.find((s) => s.status === SongRequestStatus.Singing),
+  (singing) => {
+    if (!singing || karaoke.isPlaying || karaoke.targetSong) return
+    void karaoke.loadTargetSong({
+      requestId: singing.id,
+      songKey: singing.song?.key ?? null,
+      songName: singing.songName,
+      artist: singing.song?.author?.join(' / ') ?? null,
+      cover: singing.song?.cover ?? null,
+      song: singing.song ?? null,
+    })
+  },
+)
 
 // 订阅 SignalR 点播实时通道，收到变更立即同步当前活跃队列
 const { on: onLiveRequestRealtime } = useObsRealtimeSync({
@@ -165,23 +211,59 @@ onUnmounted(() => {
     :tabs="tabs"
   >
     <template #requests>
-      <LiveConsoleCockpit>
+      <LiveConsoleCockpit
+        ratio="7-5"
+        sticky-aside
+      >
         <template #main>
+          <div class="flex-between flex-wrap gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs">
+            <div class="flex items-center flex-wrap gap-1.5 min-w-0">
+              <span class="text-muted-foreground shrink-0">点播规则</span>
+              <Badge
+                variant="outline"
+                size="xs"
+              >
+                {{ ruleSummary?.orderPrefix || '点歌' }} ·
+                {{ ruleSummary?.onlyAllowSongList ? '仅限歌单' : '不限曲目' }}
+              </Badge>
+              <Badge
+                :variant="ruleSummary?.allowFromWeb ? 'success' : 'secondary'"
+                size="xs"
+              >
+                {{ ruleSummary?.allowFromWeb ? '网页点播已开' : '网页点播关闭' }}
+              </Badge>
+              <Badge
+                variant="secondary"
+                size="xs"
+                class="font-mono tabular-nums"
+              >
+                {{ ruleSummary?.enablePointRequest ? `${ruleSummary.pointRequestCost ?? 0} 积分` : '免费' }}
+                /
+                {{ ruleSummary?.allowPointPriority ? `${ruleSummary.pointPriorityCost ?? 0} 积分插队` : '未开启插队' }}
+              </Badge>
+            </div>
+            <Button
+              size="xs"
+              variant="ghost"
+              class="shrink-0"
+              @click="activeMainTab = 'settings'"
+            >
+              调整规则
+            </Button>
+          </div>
+
           <SongRequestList />
+
+          <LiveDashboardEntryCard
+            panel-id="song_request"
+            panel-name="点歌"
+            shortcut="Alt + 5"
+            description="在直播中控台可与弹幕、SC、礼物同屏查看待唱列表，直接切歌、快速加歌，桌面端还可同步写入 now_playing.txt。"
+          />
         </template>
 
         <template #aside>
-          <SongPlayer
-            v-if="liveRequest.selectedSong"
-            v-model:is-lrc-loading="liveRequest.isLrcLoading"
-            :song="liveRequest.selectedSong"
-          />
-          <Card v-else>
-            <CardContent class="p-3.5 flex items-center gap-2.5 text-xs text-muted-foreground">
-              <MusicNote224Regular class="size-4 shrink-0 text-primary" />
-              <span>点击列表中的「试听」图标即可在此播放伴奏与双语歌词。</span>
-            </CardContent>
-          </Card>
+          <KaraokeWorkbenchPanel />
 
           <LiveSideCard
             title="今日已唱"
@@ -193,10 +275,10 @@ onUnmounted(() => {
           >
             <div
               v-if="todayFinishedSongs.length > 0"
-              class="divide-y divide-border"
+              class="max-h-32 overflow-y-auto scrollbar-thin divide-y divide-border"
             >
               <div
-                v-for="item in todayFinishedSongs.slice(0, 8)"
+                v-for="item in todayFinishedSongs.slice(0, 6)"
                 :key="item.id"
                 class="flex-between gap-2 py-1.5 text-xs"
               >
@@ -211,54 +293,11 @@ onUnmounted(() => {
             </div>
             <div
               v-else
-              class="py-4 text-center text-xs text-muted-foreground"
+              class="py-2.5 text-center text-xs text-muted-foreground"
             >
               今日暂未完成演唱曲目
             </div>
           </LiveSideCard>
-
-          <LiveSideCard
-            title="点播规则概况"
-            action-label="调整规则"
-            @action="activeMainTab = 'settings'"
-          >
-            <div class="space-y-2 text-xs">
-              <div class="flex-between">
-                <span class="text-muted-foreground">触发前缀 / 范围</span>
-                <Badge
-                  variant="outline"
-                  size="xs"
-                >
-                  {{ ruleSummary?.orderPrefix || '点歌' }} ·
-                  {{ ruleSummary?.onlyAllowSongList ? '仅限歌单' : '不限曲目' }}
-                </Badge>
-              </div>
-              <div class="flex-between">
-                <span class="text-muted-foreground">网页歌单点播</span>
-                <Badge
-                  :variant="ruleSummary?.allowFromWeb ? 'success' : 'secondary'"
-                  size="xs"
-                >
-                  {{ ruleSummary?.allowFromWeb ? '允许' : '已关闭' }}
-                </Badge>
-              </div>
-              <div class="flex-between">
-                <span class="text-muted-foreground">积分点歌 / 插队</span>
-                <span class="font-mono text-foreground">
-                  {{ ruleSummary?.enablePointRequest ? `${ruleSummary.pointRequestCost ?? 0} 积分` : '免费' }}
-                  /
-                  {{ ruleSummary?.allowPointPriority ? `${ruleSummary.pointPriorityCost ?? 0} 积分插队` : '未开启' }}
-                </span>
-              </div>
-            </div>
-          </LiveSideCard>
-
-          <LiveDashboardEntryCard
-            panel-id="song_request"
-            panel-name="点歌"
-            shortcut="Alt + 5"
-            description="在直播中控台可与弹幕、SC、礼物同屏查看待唱列表，直接切歌、快速加歌，桌面端还可同步写入 now_playing.txt。"
-          />
         </template>
       </LiveConsoleCockpit>
     </template>
@@ -277,6 +316,7 @@ onUnmounted(() => {
               : 'obs/live-request-today'
         "
         :user-id="accountInfo?.id"
+        :extra-params="obsPreviewMode === 'live-request-lyric' ? lyricObsExtraParams : undefined"
         :title="
           obsPreviewMode === 'live-request'
             ? '当前点播 OBS 预览'
@@ -302,6 +342,33 @@ onUnmounted(() => {
           </ToggleGroup>
         </template>
 
+        <template #extra>
+          <Card v-if="obsPreviewMode === 'live-request-lyric'">
+            <CardHeader class="p-3.5">
+              <div class="flex items-center gap-2">
+                <Languages class="size-4 text-muted-foreground" />
+                <CardTitle class="text-xs font-semibold">歌词显示选项</CardTitle>
+              </div>
+            </CardHeader>
+            <CardContent class="space-y-3">
+              <SettingRow
+                v-model="obsLyricShowRomaji"
+                type="switch"
+                variant="none"
+                title="显示日语罗马音"
+                description="日语歌词在原文上方显示罗马音注音"
+              />
+              <SettingRow
+                v-model="obsLyricShowTranslation"
+                type="switch"
+                variant="none"
+                title="显示双语翻译"
+                description="在歌词原文下方显示中文翻译"
+              />
+            </CardContent>
+          </Card>
+        </template>
+
         <template #default="{ styleType, speedMultiplier }">
           <LiveRequestOBS
             v-if="obsPreviewMode === 'live-request'"
@@ -315,6 +382,8 @@ onUnmounted(() => {
             :id="accountInfo?.id"
             :key="`lr-lyric-${accountInfo?.id}-${styleType}`"
             :theme-style="styleType"
+            :show-romaji="obsLyricShowRomaji"
+            :show-translation="obsLyricShowTranslation"
           />
           <LiveRequestProcessedOBS
             v-else

@@ -1,4 +1,7 @@
 .song-list-surface {
+  width: 100%;
+  min-height: 100%;
+  flex: 1 0 auto;
   color: var(--card-foreground);
   font-family: var(--vtsuru-page-font-family, inherit);
 }
@@ -17,7 +20,7 @@
 .traditional-song-list.has-background {
   position: relative;
   isolation: isolate;
-  border-radius: var(--radius);
+  min-height: 100%;
   overflow: clip;
   background-image: none;
 }
@@ -26,7 +29,7 @@
 .traditional-song-list.has-background::before {
   content: '';
   position: absolute;
-  inset: -32px;
+  inset: -48px;
   z-index: -2;
   pointer-events: none;
   background-image: var(--song-list-bg-image);
@@ -49,6 +52,17 @@
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
   transition: background-color 180ms ease;
+}
+
+/* 公开展示页中将歌单背景固定铺满整屏（避免滚动漏底、短内容留白及超长列表模糊纹理过大；后台模板预览维持 absolute 裁切） */
+.page-root .song-list-surface.has-background::before {
+  position: fixed;
+  inset: -48px;
+}
+
+.page-root .song-list-surface.has-background::after {
+  position: fixed;
+  inset: 0;
 }
 
 .dark .song-list-surface.has-background::before,

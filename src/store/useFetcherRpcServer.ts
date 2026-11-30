@@ -10,6 +10,17 @@ import { useAccount } from '@/api/account'
 // 在 Tauri 客户端内启动: 把本地能力 (弹幕订阅、发送弹幕/私信、OBS 场景联动) 通过 birpc 暴露给外部网页。
 // server/health 的传输由 Rust rpc_server.rs 负责, 本 store 只提供 ServerFunctions 实现。
 import type { EventModel } from '@/api/client-types'
+import {
+  executeClientInternalAction,
+  executeHostCapabilities,
+  executeHostFsGetDirs,
+  executeHostFsPickAndAuthorizeDir,
+  executeHostFsRemoveAuthorizedDir,
+  executeHostFsResolveUrl,
+  executeHostFsScan,
+  executeHostHttpRequest,
+  executeHostStreamProxy,
+} from '@/apps/client/rpc/internalActionRegistry'
 import { useBiliFunction } from '@/apps/client/store/useBiliFunction'
 import { stageObsFilterAssetLocally } from '@/apps/client/utils/obsFilterAssetStager'
 import { useOBSStore } from '@/apps/client/store/useOBSStore'
@@ -376,6 +387,40 @@ export const useFetcherRpcServer = defineStore('FetcherRpcServer', () => {
         await useSpeechService().previewVoice(trimmed)
         return { ok: true }
       },
+
+      getCapabilities: async () => executeHostCapabilities(),
+
+      httpRequest: async (req) => {
+        requireWrite()
+        return executeHostHttpRequest(req)
+      },
+
+      createStreamProxy: async (req) => {
+        requireWrite()
+        return executeHostStreamProxy(req)
+      },
+
+      fsGetAuthorizedDirs: async (scope) => executeHostFsGetDirs(scope),
+
+      fsPickAndAuthorizeDir: async (scope) => {
+        requireWrite()
+        return executeHostFsPickAndAuthorizeDir(scope)
+      },
+
+      fsRemoveAuthorizedDir: async (dir, scope) => {
+        requireWrite()
+        return executeHostFsRemoveAuthorizedDir(dir, scope)
+      },
+
+      fsScanAuthorizedDirs: async (scope, extensions) => executeHostFsScan(scope, extensions),
+
+      fsResolveFileUrl: async (query) => executeHostFsResolveUrl(query),
+
+      invokeInternal: async (action, payload) =>
+        executeClientInternalAction(action, payload, {
+          origin: conn.origin,
+          writeAllowed: isWriteAllowed(conn.origin),
+        }),
     }
   }
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   ArrowUpToLine,
+  AudioLines,
   Check,
   Copy,
   ExternalLink,
@@ -26,7 +27,10 @@ import {
 } from '@/apps/client/utils/nowPlayingWriter'
 import { useObsRealtimeSync } from '@/apps/obs/composables/useObsRealtimeSync'
 import { useLiveRequest } from '@/composables/useLiveRequest'
+import type { SongRequestInfo } from '@/api/client-types'
 import { CURRENT_HOST, isTauri } from '@/shared/config'
+import KaraokeWorkbenchPanel from '@/shared/components/karaoke/KaraokeWorkbenchPanel.vue'
+import { useKaraokePlayer } from '@/shared/music/useKaraokePlayer'
 import { Badge } from '@/shared/ui/badge'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { Button } from '@/shared/ui/button'
@@ -41,12 +45,26 @@ defineProps<{ blurred?: boolean }>()
 
 const account = useAccount()
 const liveRequest = useLiveRequest()
+const karaoke = useKaraokePlayer()
 const nowPlayingSettings = useNowPlayingSettings()
 const isDesktop = isTauri()
 const resolvedNowPlayingPath = ref('')
 const quickSongName = ref('')
 const isAdding = ref(false)
 const isSwitching = ref(false)
+const showKaraokeWorkbench = ref(false)
+
+function loadItemIntoKaraoke(item: SongRequestInfo) {
+  showKaraokeWorkbench.value = true
+  void karaoke.loadTargetSong({
+    requestId: item.id,
+    songKey: item.song?.key ?? null,
+    songName: item.songName,
+    artist: item.song?.author?.join(' / ') ?? null,
+    cover: item.song?.cover ?? null,
+    song: item.song ?? null,
+  })
+}
 
 const singing = computed(() =>
   liveRequest.unfilteredActiveSongs.find((s) => s.status === SongRequestStatus.Singing),
@@ -188,6 +206,11 @@ onUnmounted(() => {
         {{ waiting.length }} 待唱
       </Badge>
       <IconAction
+        :icon="AudioLines"
+        :tip="showKaraokeWorkbench ? '收起伴奏演唱台' : '展开伴奏演唱台'"
+        @click="showKaraokeWorkbench = !showKaraokeWorkbench"
+      />
+      <IconAction
         :icon="RefreshCw"
         tip="刷新点歌队列"
         @click="liveRequest.updateActive()"
@@ -262,6 +285,16 @@ onUnmounted(() => {
                 <Check class="size-3.5" />
               </Button>
             </SimpleTooltip>
+            <SimpleTooltip content="载入伴奏演唱台">
+              <Button
+                size="icon-xs"
+                variant="outline"
+                aria-label="载入伴奏演唱台"
+                @click="loadItemIntoKaraoke(singing)"
+              >
+                <AudioLines class="size-3.5" />
+              </Button>
+            </SimpleTooltip>
             <SimpleTooltip content="退回待唱">
               <Button
                 size="icon-xs"
@@ -314,6 +347,12 @@ onUnmounted(() => {
           </Button>
         </div>
       </section>
+
+      <!-- 可折叠伴奏演唱台 -->
+      <KaraokeWorkbenchPanel
+        v-if="showKaraokeWorkbench"
+        compact
+      />
 
       <!-- 快速添加 -->
       <div class="flex items-center gap-1.5">
@@ -388,6 +427,17 @@ onUnmounted(() => {
             </div>
 
             <div class="flex items-center gap-0.5 shrink-0">
+              <SimpleTooltip content="载入伴奏演唱台">
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  class="text-muted-foreground hover:text-brand"
+                  aria-label="载入伴奏演唱台"
+                  @click="loadItemIntoKaraoke(item)"
+                >
+                  <AudioLines class="size-3" />
+                </Button>
+              </SimpleTooltip>
               <SimpleTooltip
                 v-if="songMetaOf(item.song).instrumentalUrl"
                 content="打开伴奏链接"

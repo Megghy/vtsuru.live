@@ -7,6 +7,12 @@ import { SongPlatform } from '@/api/generated/model'
 import { getApiSongListSearchNetease } from '@/api/generated/song-list/song-list'
 import { getApiSongListSearchNeteaseList } from '@/api/songRequestExtras'
 import SongTagChipInput from '@/components/song-list/SongTagChipInput.vue'
+import {
+  formatKeyShiftSemitones,
+  getSongPlatformLabel,
+  parseKeyShiftSemitones,
+} from '@/shared/music/resolvePlayableAudio'
+import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Checkbox } from '@/shared/ui/checkbox'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
@@ -49,9 +55,28 @@ function open(song: ResponseSongModel) {
   cloned.aliases = cloned.aliases ?? []
   cloned.isPinned = Boolean(cloned.isPinned)
   cloned.isDisabled = Boolean(cloned.isDisabled)
+  cloned.keyShiftSemitones = parseKeyShiftSemitones(cloned.keyShift, cloned.keyShiftSemitones)
+  cloned.lyricOffsetMs = cloned.lyricOffsetMs ?? 0
   model.value = cloned
   neteaseCandidates.value = []
   show.value = true
+}
+
+function adjustKeyShiftSemitones(delta: number) {
+  const cur = parseKeyShiftSemitones(model.value.keyShift, model.value.keyShiftSemitones)
+  const next = Math.max(-12, Math.min(12, cur + delta))
+  model.value.keyShiftSemitones = next
+  model.value.keyShift = formatKeyShiftSemitones(next)
+}
+
+function resetKeyShiftSemitones() {
+  model.value.keyShiftSemitones = 0
+  model.value.keyShift = '原调'
+}
+
+function clearBoundInstrumental() {
+  model.value.instrumentalPlatform = undefined
+  model.value.instrumentalSourceId = undefined
 }
 
 function applyNeteaseCandidate(matched: ResponseSongModel, forceOverwrite = false) {
@@ -303,18 +328,96 @@ defineExpose({ open, close, loading })
             </FormField>
 
             <FormField
-              v-model="model.keyShift"
-              type="text"
               label="常用升降调"
-              maxlength="50"
-              placeholder="如：原调 / 升2 / 降半音"
               class="min-w-0"
-            />
+            >
+              <div class="flex items-center gap-1.5">
+                <Input
+                  :model-value="model.keyShift ?? ''"
+                  maxlength="50"
+                  placeholder="如：原调 / +2 / -1"
+                  class="flex-1 min-w-0"
+                  @update:model-value="
+                    (v) => {
+                      const raw = String(v ?? '')
+                      model.keyShift = raw
+                      model.keyShiftSemitones = parseKeyShiftSemitones(raw, null)
+                    }
+                  "
+                />
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  @click="adjustKeyShiftSemitones(-1)"
+                >
+                  -1
+                </Button>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  @click="resetKeyShiftSemitones"
+                >
+                  原调
+                </Button>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  @click="adjustKeyShiftSemitones(1)"
+                >
+                  +1
+                </Button>
+              </div>
+            </FormField>
+
+            <FormField
+              label="歌词时间微调 (ms)"
+              class="min-w-0"
+            >
+              <NumberField
+                :model-value="model.lyricOffsetMs ?? 0"
+                :step="250"
+                :min="-30000"
+                :max="30000"
+                @update:model-value="(v) => (model.lyricOffsetMs = Number(v ?? 0))"
+              />
+            </FormField>
+
+            <FormField
+              v-if="model.instrumentalPlatform && model.instrumentalSourceId"
+              label="已关联伴奏音源"
+              class="sm:col-span-2 min-w-0"
+            >
+              <div class="flex items-center justify-between gap-2 rounded-md border border-border/60 bg-muted/30 px-2.5 py-1.5">
+                <div class="flex items-center gap-2 min-w-0">
+                  <Badge
+                    variant="secondary"
+                    size="xs"
+                  >
+                    {{ getSongPlatformLabel(model.instrumentalPlatform) }}
+                  </Badge>
+                  <span class="font-mono text-xs text-muted-foreground truncate">
+                    {{ model.instrumentalSourceId }}
+                  </span>
+                </div>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  @click="clearBoundInstrumental"
+                >
+                  <X class="size-3.5 mr-1" />
+                  清除关联
+                </Button>
+              </div>
+            </FormField>
 
             <FormField
               v-model="model.instrumentalUrl"
               type="text"
-              label="伴奏 / 乐谱链接"
+              label="伴奏 / 乐谱外链"
               maxlength="500"
               placeholder="可选，伴奏或歌词谱面外链"
               class="sm:col-span-2 min-w-0"

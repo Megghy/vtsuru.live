@@ -1,3 +1,5 @@
+import { SongPlatform } from '@/api/generated/model'
+import { getApiMusicLyric } from '@/api/generated/music/music'
 import { getApiSongListGetNeteaseLyric } from '@/api/generated/song-list/song-list'
 
 const LRC_TIME_TAG_RE = /\[(\d{2,}):(\d{2})(?:\.(\d{1,3}))?\]/g
@@ -136,16 +138,21 @@ export interface SyncedLyricLine {
   timeMs: number
   text: string
   translation?: string
+  romaji?: string
 }
 
-/**
- * 将网易云原版歌词与翻译歌词解析为按时间排序的结构化行列表，供 OBS 同步歌词挂件使用。
- */
-export function parseSyncedLrcLines(originalLyrics: string, translatedLyrics = ''): SyncedLyricLine[] {
-  const translatedByExact = new Map<number, string>()
-  const translatedByCenti = new Map<number, string>()
+interface LrcTrackLookup {
+  exact: Map<number, string>
+  centi: Map<number, string>
+}
 
-  for (const rawLine of translatedLyrics.split(/\r?\n/)) {
+function buildLrcTrackLookup(lrcText: string): LrcTrackLookup {
+  const exact = new Map<number, string>()
+  const centi = new Map<number, string>()
+
+  if (!lrcText) return { exact, centi }
+
+  for (const rawLine of lrcText.split(/\r?\n/)) {
     const line = rawLine.trim()
     if (!line) continue
     const tags = parseLrcTimeTags(line)
@@ -153,10 +160,33 @@ export function parseSyncedLrcLines(originalLyrics: string, translatedLyrics = '
     const text = line.replace(LRC_TIME_TAG_RE, '').trim()
     if (!text) continue
     for (const tag of tags) {
-      if (!translatedByExact.has(tag.timeMs)) translatedByExact.set(tag.timeMs, text)
-      if (!translatedByCenti.has(tag.centiMs)) translatedByCenti.set(tag.centiMs, text)
+      if (!exact.has(tag.timeMs)) exact.set(tag.timeMs, text)
+      if (!centi.has(tag.centiMs)) centi.set(tag.centiMs, text)
     }
   }
+
+  return { exact, centi }
+}
+
+function lookupLrcTrackText(lookup: LrcTrackLookup, tag: ParsedTimeTag): string | undefined {
+  return (
+    lookup.exact.get(tag.timeMs) ??
+    lookup.centi.get(tag.centiMs) ??
+    lookup.centi.get(tag.centiMs - 1) ??
+    lookup.centi.get(tag.centiMs + 1)
+  )
+}
+
+/**
+ * 将原版歌词、翻译歌词与罗马音歌词解析为按时间排序的结构化行列表，供卡拉OK与 OBS 同步歌词使用。
+ */
+export function parseSyncedLrcLines(
+  originalLyrics: string,
+  translatedLyrics = '',
+  romajiLyrics = '',
+): SyncedLyricLine[] {
+  const translationLookup = buildLrcTrackLookup(translatedLyrics)
+  const romajiLookup = buildLrcTrackLookup(romajiLyrics)
 
   const lines: SyncedLyricLine[] = []
   for (const rawLine of originalLyrics.split(/\r?\n/)) {
@@ -167,11 +197,14 @@ export function parseSyncedLrcLines(originalLyrics: string, translatedLyrics = '
     const text = line.replace(LRC_TIME_TAG_RE, '').trim()
     if (!text) continue
     for (const tag of tags) {
-      const translation = translatedByExact.get(tag.timeMs) ?? translatedByCenti.get(tag.centiMs)
+      const translation = lookupLrcTrackText(translationLookup, tag)
+      const rawRomaji = lookupLrcTrackText(romajiLookup, tag)
+      const romaji = rawRomaji && rawRomaji.toLowerCase() !== text.toLowerCase() ? rawRomaji : undefined
       lines.push({
         timeMs: tag.timeMs,
         text,
         translation,
+        romaji,
       })
     }
   }
@@ -204,5 +237,70 @@ export async function fetchNeteaseSyncedLyricLines(songId: number): Promise<Sync
     return parseSyncedLrcLines(res.data.lyric, res.data.tlyric ?? '')
   } catch {
     return []
+  }
+}
+
+export interface UnifiedLyricResult {
+  lines: SyncedLyricLine[]
+  mergedLrc: string
+  hasRomaji: boolean
+  source?: string | null
+}
+
+const unifiedLyricCache = new Map<string, UnifiedLyricResult>()
+
+export async function fetchUnifiedSyncedLyric(params: {
+  platform?: SongPlatform | number | null
+  sourceId?: string | null
+  id?: number | null
+  name?: string | null
+  artist?: string | null
+  durationMs?: number | null
+}): Promise<UnifiedLyricResult> {
+  const cleanName = params.name?.trim() ?? ''
+  const cleanSourceId = params.sourceId?.trim() ?? ''
+  const cleanId = params.id && params.id > 0 ? params.id : 0
+  if (!cleanName && !cleanSourceId && cleanId <= 0) {
+    return { lines: [], mergedLrc: '', hasRomaji: false, source: null }
+  }
+
+  const cacheKey = `${params.platform ?? ''}:${cleanSourceId || cleanId}:${cleanName}:${params.artist ?? ''}:${params.durationMs ?? 0}`
+  const cached = unifiedLyricCache.get(cacheKey)
+  if (cached) return cached
+
+  try {
+    const res = await getApiMusicLyric({
+      platform: params.platform !== null && params.platform !== undefined ? (params.platform as SongPlatform) : undefined,
+      sourceId: cleanSourceId || undefined,
+      id: cleanId > 0 ? cleanId : undefined,
+      name: cleanName || undefined,
+      artist: params.artist?.trim() || undefined,
+      durationMs: params.durationMs ?? undefined,
+    })
+
+    if (res.code !== 200 || !res.data?.lrc) {
+      return { lines: [], mergedLrc: '', hasRomaji: false, source: null }
+    }
+
+    const rawLrc = res.data.lrc
+    const rawTlyric = res.data.tlyric ?? ''
+    const rawRomalrc = res.data.romalrc ?? ''
+    const lines = parseSyncedLrcLines(rawLrc, rawTlyric, rawRomalrc)
+    const result: UnifiedLyricResult = {
+      lines,
+      mergedLrc: rawTlyric ? mergeLyrics(rawLrc, rawTlyric) : rawLrc,
+      hasRomaji: lines.some((l) => Boolean(l.romaji)),
+      source: res.data.source,
+    }
+    if (result.lines.length > 0 || result.mergedLrc) {
+      if (unifiedLyricCache.size > 200) {
+        const firstKey = unifiedLyricCache.keys().next().value
+        if (firstKey !== undefined) unifiedLyricCache.delete(firstKey)
+      }
+      unifiedLyricCache.set(cacheKey, result)
+    }
+    return result
+  } catch {
+    return { lines: [], mergedLrc: '', hasRomaji: false, source: null }
   }
 }

@@ -1,0 +1,229 @@
+import { computed, ref } from 'vue'
+
+import { isTauri } from '@/shared/config/api'
+import type { RpcClient, RpcHealth } from '@/shared/rpc/client'
+import { connectLocalFetcher, probeLocalFetcher } from '@/shared/rpc/client'
+import type {
+  RpcCapabilitiesResult,
+  RpcFsResolveQuery,
+  RpcHttpRequest,
+  RpcHttpResponse,
+  RpcLocalFileEntry,
+  RpcStreamProxyRequest,
+  RpcStreamProxyResult,
+} from '@/shared/rpc/contract'
+
+const PROBE_NEGATIVE_TTL_MS = 5000
+
+const rpcClientRef = ref<RpcClient | null>(null)
+export const desktopBridgeHealth = ref<RpcHealth | null>(null)
+export const desktopCapabilities = ref<RpcCapabilitiesResult | null>(null)
+export const desktopBridgeError = ref<string | null>(null)
+export const desktopBridgeProbing = ref(false)
+
+export const desktopBridgeSource = computed<'tauri' | 'rpc' | 'none'>(() => {
+  if (isTauri()) return 'tauri'
+  if (rpcClientRef.value) return 'rpc'
+  return 'none'
+})
+
+export const isDesktopBridgeAvailable = computed(() => desktopBridgeSource.value !== 'none')
+
+let lastFailedProbeAt = 0
+let inFlightProbe: Promise<boolean> | null = null
+
+function clearRpcConnection(errorMessage?: string | null) {
+  const current = rpcClientRef.value
+  rpcClientRef.value = null
+  if (current) {
+    try {
+      current.close()
+    } catch {
+      // ignore close errors
+    }
+  }
+  desktopBridgeHealth.value = null
+  desktopCapabilities.value = null
+  desktopBridgeError.value = errorMessage ?? null
+}
+
+async function getRegistry() {
+  return import('@/apps/client/rpc/internalActionRegistry')
+}
+
+export async function refreshDesktopBridgeAvailability(force = false): Promise<boolean> {
+  if (isTauri()) {
+    try {
+      const reg = await getRegistry()
+      desktopCapabilities.value = await reg.executeHostCapabilities()
+    } catch {
+      // keep available inside Tauri even if optional capability query failed
+    }
+    desktopBridgeError.value = null
+    return true
+  }
+
+  if (rpcClientRef.value) {
+    if (force && !desktopCapabilities.value) {
+      try {
+        desktopCapabilities.value = await rpcClientRef.value.rpc.getCapabilities()
+      } catch {
+        // pre-v3 remote shell bundle may not expose getCapabilities
+      }
+    }
+    return true
+  }
+
+  if (!force && lastFailedProbeAt > 0 && Date.now() - lastFailedProbeAt < PROBE_NEGATIVE_TTL_MS) {
+    return false
+  }
+
+  if (inFlightProbe) return inFlightProbe
+
+  inFlightProbe = (async () => {
+    desktopBridgeProbing.value = true
+    try {
+      let health: RpcHealth | null = null
+      try {
+        health = await probeLocalFetcher(force ? 1000 : 450)
+      } catch (err) {
+        lastFailedProbeAt = Date.now()
+        clearRpcConnection(err instanceof Error ? err.message : String(err))
+        return false
+      }
+      if (!health) {
+        lastFailedProbeAt = Date.now()
+        clearRpcConnection(null)
+        return false
+      }
+
+      const client = await connectLocalFetcher({}, () => {
+        rpcClientRef.value = null
+        desktopBridgeHealth.value = null
+        desktopCapabilities.value = null
+      })
+      rpcClientRef.value = client
+      desktopBridgeHealth.value = health
+      desktopBridgeError.value = null
+      lastFailedProbeAt = 0
+
+      try {
+        desktopCapabilities.value = await client.rpc.getCapabilities()
+      } catch {
+        desktopCapabilities.value = {
+          version: health.version,
+          apiLevel: health.apiLevel ?? 2,
+          os: 'unknown',
+          arch: 'unknown',
+          features: health.features ?? [],
+          internalActions: [],
+        }
+      }
+      return true
+    } catch (err) {
+      lastFailedProbeAt = Date.now()
+      clearRpcConnection(err instanceof Error ? err.message : String(err))
+      return false
+    } finally {
+      desktopBridgeProbing.value = false
+      inFlightProbe = null
+    }
+  })()
+
+  return inFlightProbe
+}
+
+async function ensureRpcClient(requireConnectedError = '未连接本地桌面客户端（vtsuru-fetcher-client）'): Promise<RpcClient> {
+  if (rpcClientRef.value) return rpcClientRef.value
+  const ok = await refreshDesktopBridgeAvailability(true)
+  if (!ok || !rpcClientRef.value) {
+    throw new Error(desktopBridgeError.value || requireConnectedError)
+  }
+  return rpcClientRef.value
+}
+
+export async function desktopHttpRequest(req: RpcHttpRequest): Promise<RpcHttpResponse> {
+  if (isTauri()) {
+    const reg = await getRegistry()
+    return reg.executeHostHttpRequest(req)
+  }
+  const client = await ensureRpcClient('httpRequest 需要桌面客户端在本地运行')
+  return client.rpc.httpRequest(req)
+}
+
+export async function desktopCreateStreamProxy(req: RpcStreamProxyRequest): Promise<RpcStreamProxyResult> {
+  if (isTauri()) {
+    const reg = await getRegistry()
+    return reg.executeHostStreamProxy(req)
+  }
+  const client = await ensureRpcClient('createStreamProxy 需要桌面客户端在本地运行')
+  return client.rpc.createStreamProxy(req)
+}
+
+export async function desktopInvokeInternal<TResult = unknown>(
+  action: string,
+  payload?: unknown,
+): Promise<TResult> {
+  if (isTauri()) {
+    const reg = await getRegistry()
+    return reg.executeClientInternalAction<TResult>(action, payload, {
+      origin: window.location.origin,
+      writeAllowed: true,
+    })
+  }
+  const client = await ensureRpcClient('invokeInternal 需要桌面客户端在本地运行')
+  return client.rpc.invokeInternal<TResult>(action, payload)
+}
+
+export async function desktopFsGetDirs(scope = 'music'): Promise<string[]> {
+  if (isTauri()) {
+    const reg = await getRegistry()
+    return reg.executeHostFsGetDirs(scope)
+  }
+  const ok = await refreshDesktopBridgeAvailability(false)
+  if (!ok || !rpcClientRef.value) return []
+  return rpcClientRef.value.rpc.fsGetAuthorizedDirs(scope)
+}
+
+export async function desktopFsPickDir(scope = 'music'): Promise<string | null> {
+  if (isTauri()) {
+    const reg = await getRegistry()
+    return reg.executeHostFsPickAndAuthorizeDir(scope)
+  }
+  const client = await ensureRpcClient('请在后台启动桌面客户端后再选择本机目录')
+  return client.rpc.fsPickAndAuthorizeDir(scope)
+}
+
+export async function desktopFsRemoveDir(dir: string, scope = 'music'): Promise<string[]> {
+  if (isTauri()) {
+    const reg = await getRegistry()
+    return reg.executeHostFsRemoveAuthorizedDir(dir, scope)
+  }
+  const client = await ensureRpcClient('未连接桌面客户端，无法移除目录')
+  return client.rpc.fsRemoveAuthorizedDir(dir, scope)
+}
+
+export async function desktopFsScan(scope = 'music', extensions?: string[]): Promise<RpcLocalFileEntry[]> {
+  if (isTauri()) {
+    const reg = await getRegistry()
+    return reg.executeHostFsScan(scope, extensions)
+  }
+  const ok = await refreshDesktopBridgeAvailability(false)
+  if (!ok || !rpcClientRef.value) return []
+  return rpcClientRef.value.rpc.fsScanAuthorizedDirs(scope, extensions)
+}
+
+export async function desktopFsResolveUrl(query: RpcFsResolveQuery): Promise<string | null> {
+  if (isTauri()) {
+    const reg = await getRegistry()
+    return reg.executeHostFsResolveUrl(query)
+  }
+  const ok = await refreshDesktopBridgeAvailability(false)
+  if (!ok || !rpcClientRef.value) return null
+  return rpcClientRef.value.rpc.fsResolveFileUrl(query)
+}
+
+export function disconnectDesktopBridge(): void {
+  lastFailedProbeAt = 0
+  clearRpcConnection(null)
+}

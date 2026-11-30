@@ -48,12 +48,32 @@ const filteredOriginMusics = computed(() => {
 })
 
 function isSongInLibrary(song: ResponseSongModel): boolean {
-  return originMusics.value.some((exist) => exist.from === song.from && exist.id === song.id && song.id > 0)
+  return originMusics.value.some((exist) => {
+    if (exist.from !== song.from) return false
+    if (exist.sourceId && song.sourceId) return exist.sourceId === song.sourceId
+    return exist.id === song.id && song.id > 0
+  })
 }
+
+const LIBRARY_PLATFORMS: Array<{ value: 'netease' | 'kugou' | 'bilibili' | 'fivesing'; label: string }> = [
+  { value: 'netease', label: '网易云' },
+  { value: 'kugou', label: '酷狗' },
+  { value: 'bilibili', label: 'B站' },
+  { value: 'fivesing', label: '5sing' },
+]
 
 // 搜索多候选加入闲置曲库
 const quickLibraryKeyword = ref('')
-const librarySearchPlatform = ref<'netease' | 'kugou'>(musicRequestStore.settings.platform || 'netease')
+const librarySearchPlatform = ref<'netease' | 'kugou' | 'bilibili' | 'fivesing'>(musicRequestStore.settings.platform || 'netease')
+
+function cycleLibrarySearchPlatform() {
+  const idx = LIBRARY_PLATFORMS.findIndex((p) => p.value === librarySearchPlatform.value)
+  librarySearchPlatform.value = LIBRARY_PLATFORMS[(idx + 1) % LIBRARY_PLATFORMS.length].value
+}
+
+function getLibraryPlatformLabel(p: string) {
+  return LIBRARY_PLATFORMS.find((item) => item.value === p)?.label ?? '网易云'
+}
 const libraryCandidates = ref<ResponseSongModel[]>([])
 const isSearchingLibrary = ref(false)
 const addingSongKey = ref<string | null>(null)
@@ -314,9 +334,9 @@ async function confirmImportNetease() {
             <Button
               variant="outline"
               class="shrink-0"
-              @click="librarySearchPlatform = librarySearchPlatform === 'netease' ? 'kugou' : 'netease'"
+              @click="cycleLibrarySearchPlatform"
             >
-              {{ librarySearchPlatform === 'netease' ? '网易云' : '酷狗' }}
+              {{ getLibraryPlatformLabel(librarySearchPlatform) }}
             </Button>
             <Input
               v-model="quickLibraryKeyword"

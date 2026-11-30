@@ -1,11 +1,14 @@
 import Dismiss12Regular from '@vicons/fluent/es/Dismiss12Regular'
-import { h, ref } from 'vue'
+import { type InjectionKey, h, ref } from 'vue'
 
 import type { ExtractConfigData } from '@/shared/types/VTsuruConfigTypes'
 import { defineTemplateConfig } from '@/shared/types/VTsuruConfigTypes'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
+
+/** 标记歌单外层容器（SongListView）已统一接管背景渲染，避免传统模板重复渲染背景层 */
+export const SONG_LIST_BG_HOSTED_KEY: InjectionKey<boolean> = Symbol('song-list-bg-hosted')
 
 /** 配置面板输入态：放在 render 外，避免每次重渲染丢失 */
 const pendingLink = ref({ name: '', url: '' })

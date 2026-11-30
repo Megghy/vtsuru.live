@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { useIntervalFn } from '@vueuse/core'
 import { Music2 } from 'lucide-vue-next'
-import { computed, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { useAccount } from '@/api/account'
+import { getApiLiveRequestPlaybackState } from '@/api/generated/live-request/live-request'
+import type { PlaybackSyncState } from '@/api/generated/model'
 import { SongPlatform } from '@/api/generated/model'
 import { useLiveRequestData } from '@/apps/obs/components/request/useLiveRequestData'
 import { useObsRealtimeSync } from '@/apps/obs/composables/useObsRealtimeSync'
 import { parsePositiveId } from '@/shared/obs/obsUrl'
-import { fetchNeteaseSyncedLyricLines, type SyncedLyricLine } from '@/shared/utils/lyric'
+import { fetchUnifiedSyncedLyric, type SyncedLyricLine } from '@/shared/utils/lyric'
 import { normalizeTimestampMs } from '@/shared/utils/queue'
 
 const props = withDefaults(
@@ -20,11 +22,13 @@ const props = withDefaults(
     themeStyle?: 'classic' | 'fresh' | 'minimal' | 'glass' | 'transparent'
     lines?: number
     showTranslation?: boolean
+    showRomaji?: boolean
   }>(),
   {
     active: true,
     visible: true,
     showTranslation: true,
+    showRomaji: false,
   },
 )
 
@@ -54,7 +58,14 @@ const visibleLines = computed(() => {
 
 const showTranslationResolved = computed(() => {
   if (route.query.showTranslation === 'false' || route.query.showTranslation === '0') return false
+  if (route.query.showTranslation === 'true' || route.query.showTranslation === '1') return true
   return props.showTranslation
+})
+
+const showRomajiResolved = computed(() => {
+  if (route.query.showRomaji === 'true' || route.query.showRomaji === '1') return true
+  if (route.query.showRomaji === 'false' || route.query.showRomaji === '0') return false
+  return props.showRomaji
 })
 
 const offsetMs = computed(() => {
@@ -66,17 +77,73 @@ const alignLeft = computed(() => route.query.align === 'left')
 
 const { singing, activeSongs: waiting, settings, update } = useLiveRequestData(currentId)
 
+const playbackSync = ref<PlaybackSyncState | null>(null)
+const playbackReceivedAtMs = ref(0)
+
+function applyPlaybackSync(payload?: PlaybackSyncState | null) {
+  if (!payload || payload.source !== 'karaoke') return
+  if (!payload.title && payload.durationMs <= 0 && !payload.isPlaying) {
+    playbackSync.value = null
+    return
+  }
+  playbackSync.value = payload
+  playbackReceivedAtMs.value = Date.now()
+}
+
+async function fetchInitialPlaybackState() {
+  const uid = Number(targetUserId.value || 0)
+  if (!uid) return
+  try {
+    const res = await getApiLiveRequestPlaybackState({ id: uid, source: 'karaoke' })
+    if (res.code === 200 && res.data) {
+      applyPlaybackSync(res.data)
+    }
+  } catch {
+    // ignore
+  }
+}
+
+async function handleSync() {
+  await Promise.all([update(), fetchInitialPlaybackState()])
+}
+
 const { on } = useObsRealtimeSync({
   topic: () => (targetUserId.value ? `obs:display:live-request:${targetUserId.value}` : ''),
   active: () => props.active,
   visible: () => props.visible,
-  onSync: update,
+  onSync: handleSync,
 })
 on('Changed', () => {
   void update()
 })
+on<PlaybackSyncState>('PlaybackState', (payload) => {
+  applyPlaybackSync(payload)
+})
 
-const lyricCache = new Map<number, SyncedLyricLine[]>()
+let syncBc: BroadcastChannel | null = null
+if (typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined') {
+  syncBc = new BroadcastChannel('vtsuru:playback-sync')
+  syncBc.onmessage = (evt: MessageEvent<PlaybackSyncState>) => {
+    if (evt.data?.source === 'karaoke') {
+      applyPlaybackSync(evt.data)
+    }
+  }
+}
+
+onUnmounted(() => {
+  syncBc?.close()
+  syncBc = null
+})
+
+watch(
+  targetUserId,
+  () => {
+    void fetchInitialPlaybackState()
+  },
+  { immediate: true },
+)
+
+const lyricCache = new Map<string, SyncedLyricLine[]>()
 const lyricLines = ref<SyncedLyricLine[]>([])
 const isLoadingLyric = ref(false)
 const nowMs = ref(Date.now())
@@ -89,34 +156,54 @@ useIntervalFn(
   { immediate: true },
 )
 
-const activeSongId = computed(() => {
-  const song = singing.value?.song
-  if (!song || !song.id || song.id <= 0) return 0
-  if (song.from !== SongPlatform.Netease) return 0
-  return song.id
+const activeLyricKey = computed(() => {
+  const cur = singing.value
+  if (!cur) return ''
+  const song = cur.song
+  const platform = song?.lyricSource ?? song?.from ?? SongPlatform.Custom
+  const sourceId = song?.lyricSourceId ?? song?.sourceId ?? (song?.id && song.id > 0 ? String(song.id) : '')
+  const artist = song?.author?.join(' / ') ?? ''
+  return `${platform}::${sourceId}::${cur.songName}::${artist}`
 })
 
+function resolveLyricPlatform(song?: { from?: SongPlatform; lyricSource?: string | null } | null): SongPlatform | undefined {
+  const src = song?.lyricSource?.trim().toLowerCase()
+  if (src === 'netease') return SongPlatform.Netease
+  if (src === 'kugou') return SongPlatform.Kugou
+  return song?.from
+}
+
 watch(
-  activeSongId,
-  async (songId) => {
-    if (!songId) {
+  activeLyricKey,
+  async (key) => {
+    if (!key) {
       lyricLines.value = []
       return
     }
-    const cached = lyricCache.get(songId)
+    const cached = lyricCache.get(key)
     if (cached) {
       lyricLines.value = cached
       return
     }
+    const cur = singing.value
+    if (!cur) return
+    const song = cur.song
     isLoadingLyric.value = true
     try {
-      const lines = await fetchNeteaseSyncedLyricLines(songId)
-      lyricCache.set(songId, lines)
-      if (activeSongId.value === songId) {
-        lyricLines.value = lines
+      const res = await fetchUnifiedSyncedLyric({
+        platform: resolveLyricPlatform(song),
+        sourceId: song?.lyricSourceId ?? song?.sourceId,
+        id: song?.id,
+        name: cur.songName,
+        artist: song?.author?.join(' '),
+        durationMs: song?.durationMs,
+      })
+      lyricCache.set(key, res.lines)
+      if (activeLyricKey.value === key) {
+        lyricLines.value = res.lines
       }
     } finally {
-      if (activeSongId.value === songId) {
+      if (activeLyricKey.value === key) {
         isLoadingLyric.value = false
       }
     }
@@ -129,9 +216,27 @@ const startSingMs = computed(() => {
   return normalizeTimestampMs(singing.value.startSingAt) || normalizeTimestampMs(singing.value.createAt)
 })
 
+const matchedPlaybackSync = computed(() => {
+  const cur = singing.value
+  const sync = playbackSync.value
+  if (!cur || !sync) return null
+  if (sync.durationMs <= 0 && sync.positionMs <= 0 && !sync.isPlaying) return null
+  if (sync.requestId && cur.id && sync.requestId === cur.id) return sync
+  if (sync.title && cur.songName && sync.title === cur.songName) return sync
+  return null
+})
+
 const elapsedMs = computed(() => {
-  if (!singing.value || !startSingMs.value) return 0
-  return Math.max(0, nowMs.value - startSingMs.value + offsetMs.value)
+  if (!singing.value) return 0
+  const songOffset = singing.value.song?.lyricOffsetMs ?? 0
+  const sync = matchedPlaybackSync.value
+  if (sync) {
+    const delta = sync.isPlaying ? Math.max(0, nowMs.value - playbackReceivedAtMs.value) : 0
+    const effectiveOffset = (sync.lyricOffsetMs || songOffset) + offsetMs.value
+    return Math.max(0, sync.positionMs + delta + effectiveOffset)
+  }
+  if (!startSingMs.value) return 0
+  return Math.max(0, nowMs.value - startSingMs.value + songOffset + offsetMs.value)
 })
 
 const activeLineIndex = computed(() => {
@@ -184,6 +289,7 @@ const containerThemeClass = computed(() => {
 })
 
 const mutedTextClass = computed(() => (styleType.value === 'fresh' ? 'text-zinc-500' : 'text-white/65'))
+const romajiTextClass = computed(() => (styleType.value === 'fresh' ? 'text-sky-700/85' : 'text-sky-300/90'))
 </script>
 
 <template>
@@ -245,6 +351,13 @@ const mutedTextClass = computed(() => (styleType.value === 'fresh' ? 'text-zinc-
                   : 'opacity-70 text-xs leading-snug'
             "
           >
+            <div
+              v-if="showRomajiResolved && line.romaji"
+              class="font-normal tracking-wide leading-tight mb-0.5 break-words"
+              :class="[line.isCurrent ? 'text-[11px]' : 'text-[10px]', romajiTextClass]"
+            >
+              {{ line.romaji }}
+            </div>
             <div class="break-words">{{ line.text }}</div>
             <div
               v-if="showTranslationResolved && line.translation"

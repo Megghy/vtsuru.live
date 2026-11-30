@@ -24,6 +24,7 @@ const props = withDefaults(
     recommendedSize?: string
     defaultStyle?: ObsStageStyleType
     styleType?: ObsStageStyleType
+    extraParams?: Record<string, string | undefined>
     copySuccessMessage?: string
   }>(),
   {
@@ -81,6 +82,13 @@ const obsUrl = computed(() => {
   }
   if (obsScrollSpeed.value !== 1.0) {
     params.speed = obsScrollSpeed.value.toString()
+  }
+  if (props.extraParams) {
+    for (const [key, value] of Object.entries(props.extraParams)) {
+      if (value !== undefined && value !== '') {
+        params[key] = value
+      }
+    }
   }
   return buildObsSourceUrl({
     path: props.obsPath,

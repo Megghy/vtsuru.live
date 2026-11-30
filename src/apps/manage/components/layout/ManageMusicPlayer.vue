@@ -4,6 +4,7 @@ import {
   Ban,
   ChevronDown,
   ChevronUp,
+  FileText,
   ListMusic,
   Loader2,
   Music2,
@@ -22,13 +23,14 @@ import {
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
 import { usePersistedStorage } from '@/shared/storage/persist'
+import { fetchUnifiedSyncedLyric, type SyncedLyricLine } from '@/shared/utils/lyric'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Empty } from '@/shared/ui/empty'
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import { Slider } from '@/shared/ui/slider'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
+import { SimpleTooltip, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
 import { formatAudioTime } from '@/store/musicRequestHelpers'
 import { useMusicRequestProvider } from '@/store/useMusicRequest'
 
@@ -46,6 +48,55 @@ const isPlayerMinimized = usePersistedStorage('Settings.MusicPlayer.Minimized', 
 const lastNonZeroVolume = ref(0.5)
 const isSeeking = ref(false)
 const seekPreviewTime = ref(0)
+const playerLyricLines = ref<SyncedLyricLine[]>([])
+let lyricLoadSeq = 0
+
+watch(
+  () => [
+    musicRequestStore.currentMusic.from,
+    musicRequestStore.currentMusic.sourceId,
+    musicRequestStore.currentMusic.id,
+    musicRequestStore.currentMusic.title,
+    musicRequestStore.currentMusic.artist,
+  ] as const,
+  async ([from, sourceId, id, title, artist]) => {
+    const seq = ++lyricLoadSeq
+    if (!title) {
+      playerLyricLines.value = []
+      return
+    }
+    const res = await fetchUnifiedSyncedLyric({
+      platform: from,
+      sourceId: sourceId ?? null,
+      id,
+      name: title,
+      artist,
+      durationMs: musicRequestStore.currentMusic.durationMs ?? null,
+    })
+    if (seq === lyricLoadSeq) {
+      playerLyricLines.value = res.lines
+    }
+  },
+  { immediate: true },
+)
+
+const activeLyricIndex = computed(() => {
+  const lines = playerLyricLines.value
+  if (lines.length === 0) return -1
+  const currentMs = Math.max(0, musicRequestStore.currentTime * 1000)
+  let idx = 0
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].timeMs <= currentMs) idx = i
+    else break
+  }
+  return idx
+})
+
+const currentLyricText = computed(() => {
+  const idx = activeLyricIndex.value
+  if (idx < 0) return ''
+  return playerLyricLines.value[idx]?.text ?? ''
+})
 
 const isPlayerVisible = computed(
   () =>
@@ -304,7 +355,7 @@ function handleLoadedMetadata() {
           class="flex items-center gap-3 flex-wrap md:flex-nowrap"
         >
           <!-- 左：封面 + 曲目信息 -->
-          <div class="flex items-center gap-2.5 min-w-0 w-full md:w-64 lg:w-72 shrink-0">
+          <div class="flex items-center gap-2.5 min-w-0 w-full md:w-52 lg:w-64 shrink-0">
             <div class="relative size-9 rounded-md border border-border bg-muted flex-center overflow-hidden shrink-0">
               <img
                 v-if="musicRequestStore.currentMusic.pic"
@@ -325,12 +376,11 @@ function handleLoadedMetadata() {
 
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-1.5 min-w-0">
-                <span
-                  class="font-medium text-xs text-foreground truncate"
-                  :title="musicRequestStore.currentMusic.title"
-                >
-                  {{ musicRequestStore.currentMusic.title || '点歌机待机中' }}
-                </span>
+                <SimpleTooltip :content="musicRequestStore.currentMusic.title || ''">
+                  <span class="font-medium text-xs text-foreground truncate">
+                    {{ musicRequestStore.currentMusic.title || '点歌机待机中' }}
+                  </span>
+                </SimpleTooltip>
                 <Badge
                   v-if="currentSourceBadge"
                   :variant="currentSourceBadge.variant"
@@ -342,6 +392,7 @@ function handleLoadedMetadata() {
               </div>
               <div class="text-[11px] text-muted-foreground truncate">
                 {{
+                  currentLyricText ||
                   musicRequestStore.currentMusic.artist ||
                   (musicRequestStore.originMusics.length > 0
                     ? `闲置曲库 ${musicRequestStore.originMusics.length} 首就绪`
@@ -494,16 +545,62 @@ function handleLoadedMetadata() {
                   class="size-3.5 text-muted-foreground"
                 />
               </Button>
-              <Slider
-                v-model="sliderVolume"
-                :max="100"
-                :step="1"
-                class="w-18"
-              />
+              <div class="w-16 shrink-0">
+                <Slider
+                  v-model="sliderVolume"
+                  :max="100"
+                  :step="1"
+                />
+              </div>
               <span class="text-[11px] font-mono tabular-nums text-muted-foreground w-7 text-right">
                 {{ volumePercent }}%
               </span>
             </div>
+
+            <Popover v-if="playerLyricLines.length > 0">
+              <PopoverTrigger as-child>
+                <span class="inline-flex">
+                  <SimpleTooltip content="查看完整歌词">
+                    <Button
+                      size="icon-xs"
+                      variant="ghost"
+                      aria-label="查看完整歌词"
+                    >
+                      <FileText class="size-3.5" />
+                    </Button>
+                  </SimpleTooltip>
+                </span>
+              </PopoverTrigger>
+              <PopoverContent
+                side="top"
+                align="end"
+                class="w-72 p-2.5"
+              >
+                <div class="text-xs font-semibold mb-2 truncate">
+                  {{ musicRequestStore.currentMusic.title }} · 歌词
+                </div>
+                <div class="max-h-60 overflow-y-auto scrollbar-thin space-y-1 text-center">
+                  <div
+                    v-for="(line, idx) in playerLyricLines"
+                    :key="`${idx}-${line.timeMs}`"
+                    class="rounded px-1.5 py-0.5 text-[11px]"
+                    :class="
+                      idx === activeLyricIndex
+                        ? 'bg-brand-soft text-foreground font-semibold'
+                        : 'text-muted-foreground'
+                    "
+                  >
+                    <div>{{ line.text }}</div>
+                    <div
+                      v-if="line.translation"
+                      class="text-[10px] opacity-80"
+                    >
+                      {{ line.translation }}
+                    </div>
+                  </div>
+                </div>
+              </PopoverContent>
+            </Popover>
 
             <Popover>
               <PopoverTrigger as-child>

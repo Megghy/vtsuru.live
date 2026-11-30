@@ -18,6 +18,8 @@ export const RPC_MIN_CLIENT_VERSION = '0.1.9'
 export const TRANSCRIPTION_MIN_CLIENT_VERSION = '0.1.11'
 // 托管工具探测 / OBS 配置读写 / 一键启停 / 端口探测 / 能力检查接口起始可用版本
 export const TOOL_MANAGER_MIN_CLIENT_VERSION = '0.1.14'
+// 通用防 SSRF HTTP / 流媒体代理 / 多作用域本地文件系统 / 扩展内部 RPC 起始版本
+export const UNIVERSAL_RPC_MIN_CLIENT_VERSION = '0.1.16'
 
 export interface ClientCapabilitiesSnapshot {
   version: string
@@ -77,6 +79,12 @@ export const CLIENT_FEATURES = {
     label: '本地端口连通性探测',
     description: '检测 OBS WebSocket / VTS API 等本地端口是否就绪',
     nativeFeature: 'port_probe',
+  },
+  'universal-rpc': {
+    minVersion: UNIVERSAL_RPC_MIN_CLIENT_VERSION,
+    label: '通用宿主网络与扩展 RPC',
+    description: '提供防 SSRF 通用 HTTP、流媒体 Range 代理、多作用域本地目录与热更新内部动作分发',
+    nativeFeature: 'universal_http',
   },
 } as const satisfies Record<string, ClientFeatureRequirement>
 

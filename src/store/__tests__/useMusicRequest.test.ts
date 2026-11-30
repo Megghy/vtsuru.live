@@ -11,10 +11,9 @@ const {
   mockAddBiliBlackList,
   mockSaveSetting,
   mockObsPublish,
-  mockSearchNetease,
-  mockSearchKugou,
-  mockSearchNeteaseList,
-  mockSearchKugouList,
+  mockMusicSearch,
+  mockMusicResolve,
+  mockPlaybackState,
   mockGetLibrary,
   mockUpdateWaiting,
   mockOnEvent,
@@ -25,10 +24,9 @@ const {
   mockAddBiliBlackList: vi.fn(async (_ouid: string, _name?: string) => ({ code: 200, data: true })),
   mockSaveSetting: vi.fn(async (_type: any, _data: any) => true),
   mockObsPublish: vi.fn(async () => {}),
-  mockSearchNetease: vi.fn(),
-  mockSearchKugou: vi.fn(),
-  mockSearchNeteaseList: vi.fn(),
-  mockSearchKugouList: vi.fn(),
+  mockMusicSearch: vi.fn(),
+  mockMusicResolve: vi.fn(async (_params?: unknown) => ({ code: 200, data: null as any })),
+  mockPlaybackState: vi.fn(async (_body?: unknown) => ({ code: 200, data: true })),
   mockGetLibrary: vi.fn(async () => ({ code: 200, data: [] })),
   mockUpdateWaiting: vi.fn(async (_body?: unknown) => ({ code: 200, data: true })),
   mockOnEvent: vi.fn(),
@@ -65,12 +63,18 @@ vi.mock('@/store/useDanmakuClient', () => ({
   }),
 }))
 
+vi.mock('@/api/generated/music/music', () => ({
+  getApiMusicSearch: (params?: { platform?: SongPlatform; keyword?: string; limit?: number }) =>
+    mockMusicSearch(params),
+  getApiMusicResolve: (params?: unknown) => mockMusicResolve(params),
+}))
+
+vi.mock('@/api/generated/live-request/live-request', () => ({
+  postApiLiveRequestPlaybackState: (body?: unknown) => mockPlaybackState(body),
+}))
+
 vi.mock('@/api/generated/music-request/music-request', () => ({
   getApiMusicRequestGet: () => mockGetLibrary(),
-  getApiMusicRequestSearchNetease: (params?: { keyword?: string }) => mockSearchNetease(params),
-  getApiMusicRequestSearchKugou: (params?: { keyword?: string }) => mockSearchKugou(params),
-  getApiMusicRequestSearchNeteaseList: (params?: { keyword?: string; limit?: number }) => mockSearchNeteaseList(params),
-  getApiMusicRequestSearchKugouList: (params?: { keyword?: string; limit?: number }) => mockSearchKugouList(params),
   postApiMusicRequestUpdateWaiting: (body?: unknown) => mockUpdateWaiting(body),
 }))
 
@@ -115,6 +119,7 @@ function createWaitItem(id: number, name: string, userName = '观众A', uid = 10
       url: `https://example.com/${id}.mp3`,
       tags: [],
       aliases: [],
+      lyricOffsetMs: 0,
       createTime: 0,
       updateTime: 0,
     },
@@ -243,36 +248,53 @@ describe('useMusicRequestProvider', () => {
     store.settings.autoFallbackPlatform = true
     store.attachAudioElement(createMockAudio(true))
 
-    mockSearchNetease.mockResolvedValueOnce({ code: 404, data: null })
-    mockSearchKugou.mockResolvedValueOnce({
-      code: 200,
-      data: {
-        id: 777,
-        key: '777',
-        name: '稻香',
-        author: ['周杰伦'],
-        from: SongPlatform.Kugou,
-        url: 'https://kugou.example/777.mp3',
-        tags: [],
-      },
+    mockMusicSearch.mockImplementation(async (params?: { platform?: SongPlatform }) => {
+      if (params?.platform === SongPlatform.Netease) {
+        return { code: 200, data: [] }
+      }
+      if (params?.platform === SongPlatform.Kugou) {
+        return {
+          code: 200,
+          data: [
+            {
+              id: 777,
+              key: '777',
+              name: '稻香',
+              author: ['周杰伦'],
+              from: SongPlatform.Kugou,
+              url: 'https://kugou.example/777.mp3',
+              tags: [],
+            },
+          ],
+        }
+      }
+      return { code: 200, data: [] }
     })
 
     // 1. 黑名单拦截
     await store.handleDanmaku(createDanmaku('点歌 违禁曲remix', { uname: '黑名单测试', uid: 3001 }))
-    expect(mockSearchNetease).not.toHaveBeenCalled()
+    expect(mockMusicSearch).not.toHaveBeenCalled()
     expect(mockObsPublish).toHaveBeenCalledWith(expect.objectContaining({ Type: 'failed', UserName: '黑名单测试' }))
 
     // 2. 网易云无结果时自动回退酷狗
     await store.handleDanmaku(createDanmaku('点歌 稻香', { uname: '小鱼干', uid: 3002, open_id: '' }))
-    expect(mockSearchNetease).toHaveBeenCalledWith({ keyword: '稻香' })
-    expect(mockSearchKugou).toHaveBeenCalledWith({ keyword: '稻香' })
+    expect(mockMusicSearch).toHaveBeenNthCalledWith(1, {
+      platform: SongPlatform.Netease,
+      keyword: '稻香',
+      limit: 5,
+    })
+    expect(mockMusicSearch).toHaveBeenNthCalledWith(2, {
+      platform: SongPlatform.Kugou,
+      keyword: '稻香',
+      limit: 5,
+    })
     expect(store.currentOriginMusic?.music.url).toBe('https://kugou.example/777.mp3')
     expect(store.cooldownNames['3002']).toBe('小鱼干')
 
     // 3. 冷却期内再次点歌应被拦截
-    mockSearchNetease.mockClear()
+    mockMusicSearch.mockClear()
     await store.handleDanmaku(createDanmaku('点歌 七里香', { uname: '小鱼干', uid: 3002, open_id: '' }))
-    expect(mockSearchNetease).not.toHaveBeenCalled()
+    expect(mockMusicSearch).not.toHaveBeenCalled()
 
     // 4. 开启粉丝牌门槛，未佩戴粉丝牌的非大航海观众应被拦截
     store.settings.requireFansMedal = true
@@ -280,7 +302,7 @@ describe('useMusicRequestProvider', () => {
     await store.handleDanmaku(
       createDanmaku('点歌 晴天', { uname: '路人', uid: 3005, fans_medal_wearing_status: false, fans_medal_level: 0 }),
     )
-    expect(mockSearchNetease).not.toHaveBeenCalled()
+    expect(mockMusicSearch).not.toHaveBeenCalled()
   })
 
   it('handleDanmaku 支持大航海免冷却自动置顶、取消点歌与切歌指令', async () => {
@@ -294,17 +316,19 @@ describe('useMusicRequestProvider', () => {
     store.playWaitingItemNow(createWaitItem(1, '当前播放', '点歌人A', 5001))
     store.addWaitingMusic(createWaitItem(2, '普通排队', '普通人', 5002), { queueOnly: true })
 
-    mockSearchNetease.mockResolvedValue({
+    mockMusicSearch.mockResolvedValue({
       code: 200,
-      data: {
-        id: 500,
-        key: '500',
-        name: '舰长曲目',
-        author: ['歌手'],
-        from: SongPlatform.Netease,
-        url: 'https://example.com/500.mp3',
-        tags: [],
-      },
+      data: [
+        {
+          id: 500,
+          key: '500',
+          name: '舰长曲目',
+          author: ['歌手'],
+          from: SongPlatform.Netease,
+          url: 'https://example.com/500.mp3',
+          tags: [],
+        },
+      ],
     })
 
     // 大航海点歌自动置顶到最前且不记冷却
@@ -325,17 +349,19 @@ describe('useMusicRequestProvider', () => {
   it('handleDanmaku 二次复核解析后的真实歌名与歌手，防止别名搜索绕过黑名单', async () => {
     const store = useMusicRequestProvider()
     store.settings.blacklist = ['某违禁歌手']
-    mockSearchNetease.mockResolvedValue({
+    mockMusicSearch.mockResolvedValue({
       code: 200,
-      data: {
-        id: 901,
-        key: '901',
-        name: '普通歌名',
-        author: ['某违禁歌手'],
-        from: SongPlatform.Netease,
-        url: 'https://example.com/901.mp3',
-        tags: [],
-      },
+      data: [
+        {
+          id: 901,
+          key: '901',
+          name: '普通歌名',
+          author: ['某违禁歌手'],
+          from: SongPlatform.Netease,
+          url: 'https://example.com/901.mp3',
+          tags: [],
+        },
+      ],
     })
 
     await store.handleDanmaku(createDanmaku('点歌 搜索别名', { uname: '观众B', uid: 3003 }))

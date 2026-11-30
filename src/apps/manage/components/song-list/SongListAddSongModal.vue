@@ -5,6 +5,7 @@ import { useRoute } from 'vue-router'
 
 import type { ResponseSongModel } from '@/api/generated/model'
 import { useAssistantStore } from '@/apps/assistant/store/useAssistantStore'
+import SongListAddSongModalBilibiliTab from '@/apps/manage/components/song-list/add-modal/SongListAddSongModalBilibiliTab.vue'
 import SongListAddSongModalCustomTab from '@/apps/manage/components/song-list/add-modal/SongListAddSongModalCustomTab.vue'
 import SongListAddSongModalDirectoryTab from '@/apps/manage/components/song-list/add-modal/SongListAddSongModalDirectoryTab.vue'
 import SongListAddSongModalFileTab from '@/apps/manage/components/song-list/add-modal/SongListAddSongModalFileTab.vue'
@@ -171,6 +172,7 @@ function openAssistant() {
                 <TabsTrigger value="text">文本批量粘贴</TabsTrigger>
                 <TabsTrigger value="netease">网易云歌单</TabsTrigger>
                 <TabsTrigger value="5sing">5sing 搜索</TabsTrigger>
+                <TabsTrigger value="bilibili">B站搜曲</TabsTrigger>
                 <TabsTrigger value="file">表格/CSV 导入</TabsTrigger>
                 <TabsTrigger value="directory">文件夹扫描</TabsTrigger>
               </TabsList>
@@ -222,6 +224,17 @@ function openAssistant() {
                 class="pt-3"
               >
                 <SongListAddSongModalFivesingTab
+                  :existing-songs="songs"
+                  @added="onAdded"
+                  @loading-change="onLoadingChange"
+                />
+              </TabsContent>
+
+              <TabsContent
+                value="bilibili"
+                class="pt-3"
+              >
+                <SongListAddSongModalBilibiliTab
                   :existing-songs="songs"
                   @added="onAdded"
                   @loading-change="onLoadingChange"

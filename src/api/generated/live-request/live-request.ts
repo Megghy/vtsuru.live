@@ -14,8 +14,10 @@ import type {
   GetApiLiveRequestGetParams,
   GetApiLiveRequestGetTodayParams,
   GetApiLiveRequestMyRequestsParams,
+  GetApiLiveRequestPlaybackStateParams,
   PaginationResponseOfListOfResponseMySongRequestModel,
   PaginationResponseOfListOfResponseSongRequestModel,
+  PlaybackSyncState,
   PostApiLiveRequestActiveParams,
   PostApiLiveRequestAddFromWebParams,
   PostApiLiveRequestAddParams,
@@ -32,6 +34,7 @@ import type {
   ResponseResultOfInt32,
   ResponseResultOfInt64Array,
   ResponseResultOfListOfResponseSongRequestModel,
+  ResponseResultOfPlaybackSyncState,
   ResponseResultOfResponseLiveRequestStatsModel,
   ResponseResultOfResponseSongRequestModel,
   ResponseResultOfResponseSongrequestResponseAndSettings,
@@ -495,6 +498,62 @@ export const postApiLiveRequestPin = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(toggleLiveRequestPinModel),
+  })
+}
+
+export const getGetApiLiveRequestPlaybackStateUrl = (params?: GetApiLiveRequestPlaybackStateParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/live-request/playback-state?${stringifiedParams}`
+    : `/api/live-request/playback-state`
+}
+
+export const getApiLiveRequestPlaybackState = async (
+  params?: GetApiLiveRequestPlaybackStateParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfPlaybackSyncState> => {
+  return vtsuruMutator<ResponseResultOfPlaybackSyncState>(getGetApiLiveRequestPlaybackStateUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiLiveRequestPlaybackStateUrl = () => {
+  return `/api/live-request/playback-state`
+}
+
+export const postApiLiveRequestPlaybackState = async (
+  playbackSyncState?: PlaybackSyncState,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfPlaybackSyncState> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfPlaybackSyncState>(getPostApiLiveRequestPlaybackStateUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(playbackSyncState),
   })
 }
 

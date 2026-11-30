@@ -555,7 +555,9 @@
  * 悬浮 Dock / OS 底栏模式底部安全留白与子页吸底条避让
  * ============================================================================ */
 .page-root[data-shell-mode='floating-dock'] .viewer-page-content:not(.viewer-page-content--edge),
-.page-root[data-shell-mode='os-desktop'] .viewer-page-content:not(.viewer-page-content--edge) {
+.page-root[data-shell-mode='os-desktop'] .viewer-page-content:not(.viewer-page-content--edge),
+.page-root[data-shell-mode='floating-dock'] .viewer-page-content--edge .song-list-surface,
+.page-root[data-shell-mode='os-desktop'] .viewer-page-content--edge .song-list-surface {
   padding-bottom: 96px;
 }
 

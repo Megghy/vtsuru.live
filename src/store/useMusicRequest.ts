@@ -3,15 +3,15 @@ import { computed, onScopeDispose, ref, watch } from 'vue'
 
 import { AddBiliBlackList, SaveSetting, useAccount } from '@/api/account'
 import type { EventModel } from '@/api/client-types'
-import type { DanmakuUserInfo, ResponseSongModel, SettingMusicRequest } from '@/api/generated/model'
+import { postApiLiveRequestPlaybackState } from '@/api/generated/live-request/live-request'
+import { type DanmakuUserInfo, type ResponseSongModel, type SettingMusicRequest, SongPlatform } from '@/api/generated/model'
+import { getApiMusicSearch } from '@/api/generated/music/music'
 import {
   getApiMusicRequestGet,
-  getApiMusicRequestSearchKugou,
-  getApiMusicRequestSearchKugouList,
-  getApiMusicRequestSearchNetease,
-  getApiMusicRequestSearchNeteaseList,
   postApiMusicRequestUpdateWaiting,
 } from '@/api/generated/music-request/music-request'
+import { onKaraokePlayStarted } from '@/shared/music/audioCoordinator'
+import { resolvePlayableAudio } from '@/shared/music/resolvePlayableAudio'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { GuidUtils, message, showUndoToast } from '@/shared/utils'
 import { useDanmakuClient } from '@/store/useDanmakuClient'
@@ -48,6 +48,23 @@ export interface MusicHistoryEntry {
   time: number
 }
 
+export type MusicSearchPlatform = 'netease' | 'kugou' | 'bilibili' | 'fivesing'
+
+const MUSIC_PLATFORM_TO_ENUM: Record<MusicSearchPlatform, SongPlatform> = {
+  netease: SongPlatform.Netease,
+  kugou: SongPlatform.Kugou,
+  bilibili: SongPlatform.Bilibili,
+  fivesing: SongPlatform.FiveSing,
+}
+
+export function normalizeMusicSearchPlatform(raw?: string | null, fallback: MusicSearchPlatform = 'netease'): MusicSearchPlatform {
+  const val = raw?.trim().toLowerCase()
+  if (val === 'netease' || val === 'kugou' || val === 'bilibili' || val === 'fivesing') {
+    return val
+  }
+  return fallback
+}
+
 export interface MusicRequestSettings {
   enabled: boolean
   playMusicWhenFree: boolean
@@ -59,11 +76,12 @@ export interface MusicRequestSettings {
   orderPrefix: string
   orderCooldown: number
   orderMusicFirst: boolean
-  platform: 'netease' | 'kugou'
+  platform: MusicSearchPlatform
   autoFallbackPlatform: boolean
   obsTitle: string
   hideWhenEmpty: boolean
   obsMaxDisplayCount: number
+  showIdlePlaybackInObs: boolean
   deviceId?: string
   maxWaitingSize: number
   maxSongsPerUser: number
@@ -97,6 +115,7 @@ export function createDefaultMusicRequestSettings(): MusicRequestSettings {
     obsTitle: '点歌机',
     hideWhenEmpty: false,
     obsMaxDisplayCount: 0,
+    showIdlePlaybackInObs: false,
     maxWaitingSize: 0,
     maxSongsPerUser: 0,
     preventDuplicateInQueue: true,
@@ -142,6 +161,7 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
   const isLoadingLibrary = ref(false)
   const currentMusic = ref<Music>(createEmptyMusic())
   const currentOriginMusic = ref<WaitMusicInfo>()
+  const currentLibrarySong = ref<ResponseSongModel>()
   const isPlayingOrderMusic = ref(false)
 
   // 原生音频播放态（由 ManageMusicPlayer 或其他播放器宿主绑定）
@@ -160,11 +180,19 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
   const inFlightUsers = new Set<string>()
   let snapshotTimer: ReturnType<typeof setTimeout> | null = null
   let playerSaveTimer: ReturnType<typeof setTimeout> | null = null
+  let playbackSyncTimer: ReturnType<typeof setTimeout> | null = null
   let snapshotSeq = 0
+  let playResolveSeq = 0
   let waitRequestSeq = 0
   let consecutiveErrorCount = 0
   let pendingPlayOnReady = false
   let pendingHistoryTrack: WaitMusicInfo | null = null
+
+  const stopCoordinatorWatch = onKaraokePlayStarted(() => {
+    if (isPlaying.value || (audioEl.value && !audioEl.value.paused)) {
+      pauseMusic()
+    }
+  })
 
   function ensureWaitRequestId(info: WaitMusicInfo): WaitMusicInfo {
     if (!info.requestId) {
@@ -217,6 +245,7 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
       obsTitle: (raw?.obsTitle ?? current.obsTitle ?? base.obsTitle) || '点歌机',
       hideWhenEmpty: raw?.hideWhenEmpty ?? current.hideWhenEmpty ?? base.hideWhenEmpty,
       obsMaxDisplayCount: Math.max(0, raw?.obsMaxDisplayCount ?? current.obsMaxDisplayCount ?? base.obsMaxDisplayCount),
+      showIdlePlaybackInObs: raw?.showIdlePlaybackInObs ?? current.showIdlePlaybackInObs ?? base.showIdlePlaybackInObs,
       maxWaitingSize: Math.max(0, raw?.maxWaitingSize ?? current.maxWaitingSize ?? base.maxWaitingSize),
       maxSongsPerUser: Math.max(0, raw?.maxSongsPerUser ?? current.maxSongsPerUser ?? base.maxSongsPerUser),
       preventDuplicateInQueue:
@@ -231,8 +260,7 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
       allowCancelCommand: raw?.allowCancelCommand ?? current.allowCancelCommand ?? base.allowCancelCommand,
       cancelPrefix: (raw?.cancelPrefix ?? current.cancelPrefix ?? base.cancelPrefix) || '取消点歌',
       repeat: (raw?.repeat as MusicRequestSettings['repeat']) || current.repeat || base.repeat,
-      platform:
-        raw?.platform === 'kugou' ? 'kugou' : raw?.platform === 'netease' ? 'netease' : current.platform || 'netease',
+      platform: normalizeMusicSearchPlatform(raw?.platform, normalizeMusicSearchPlatform(current.platform, 'netease')),
       volume: Math.min(1, Math.max(0, Number(raw?.volume ?? current.volume ?? base.volume))),
       blacklist: [...(raw?.blacklist ?? current.blacklist ?? [])],
     }
@@ -271,6 +299,7 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
       obsTitle: merged.obsTitle,
       hideWhenEmpty: merged.hideWhenEmpty,
       obsMaxDisplayCount: merged.obsMaxDisplayCount,
+      showIdlePlaybackInObs: merged.showIdlePlaybackInObs,
       maxWaitingSize: merged.maxWaitingSize ?? 0,
       maxSongsPerUser: merged.maxSongsPerUser ?? 0,
       preventDuplicateInQueue: merged.preventDuplicateInQueue ?? true,
@@ -341,6 +370,40 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
     schedulePlayerSettingsSave()
   }
 
+  /** 推送点歌机播放进度到 OBS NowPlayingDisplay */
+  function syncMusicPlaybackState(immediate = false) {
+    if (!isLoggedIn.value) return
+    const activeSong = currentOriginMusic.value?.music ?? (settings.value.showIdlePlaybackInObs ? currentLibrarySong.value : undefined)
+    if (!activeSong && !currentMusic.value.title) return
+
+    const send = () => {
+      void postApiLiveRequestPlaybackState({
+        source: 'music_request',
+        songId: activeSong?.sourceId ?? (activeSong?.id ? String(activeSong.id) : currentMusic.value.title),
+        title: activeSong?.name ?? currentMusic.value.title,
+        artist: activeSong?.author?.join(' / ') ?? currentMusic.value.artist ?? null,
+        cover: activeSong?.cover ?? currentMusic.value.pic ?? null,
+        platform: activeSong?.from ?? currentMusic.value.from,
+        positionMs: Math.max(0, Math.round(currentTime.value * 1000)),
+        durationMs: Math.max(0, Math.round((duration.value || (activeSong?.durationMs ? activeSong.durationMs / 1000 : 0)) * 1000)),
+        isPlaying: isPlaying.value,
+        lyricOffsetMs: activeSong?.lyricOffsetMs ?? 0,
+        keyShiftSemitones: 0,
+        syncedAtUnixMs: Date.now(),
+      }).catch(() => {})
+    }
+
+    if (playbackSyncTimer) {
+      clearTimeout(playbackSyncTimer)
+      playbackSyncTimer = null
+    }
+    if (immediate) {
+      send()
+    } else {
+      playbackSyncTimer = setTimeout(send, 180)
+    }
+  }
+
   /** 向后端 Redis & OBS 实时同步当前正在播放与待播列表 */
   function scheduleSnapshotSync() {
     if (!isLoggedIn.value) return
@@ -348,14 +411,21 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
     const seq = ++snapshotSeq
     snapshotTimer = setTimeout(() => {
       snapshotTimer = null
-      void postApiMusicRequestUpdateWaiting({
-        playing: currentOriginMusic.value
+      const playingItem = currentOriginMusic.value
+        ? {
+            from: currentOriginMusic.value.from,
+            music: currentOriginMusic.value.music,
+            isPinned: Boolean(currentOriginMusic.value.isPinned),
+          }
+        : settings.value.showIdlePlaybackInObs && currentLibrarySong.value
           ? {
-              from: currentOriginMusic.value.from,
-              music: currentOriginMusic.value.music,
-              isPinned: Boolean(currentOriginMusic.value.isPinned),
+              from: { uid: 0, name: '闲置轮播' } as DanmakuUserInfo,
+              music: currentLibrarySong.value,
+              isPinned: false,
             }
-          : undefined,
+          : undefined
+      void postApiMusicRequestUpdateWaiting({
+        playing: playingItem,
         waiting: waitingMusics.value.map((w) => ({
           from: w.from,
           music: w.music,
@@ -389,6 +459,7 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
   }
 
   onScopeDispose(() => {
+    stopCoordinatorWatch()
     if (snapshotTimer) {
       clearTimeout(snapshotTimer)
       snapshotTimer = null
@@ -397,11 +468,15 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
       clearTimeout(playerSaveTimer)
       playerSaveTimer = null
     }
+    if (playbackSyncTimer) {
+      clearTimeout(playbackSyncTimer)
+      playbackSyncTimer = null
+    }
     stopDanmakuListener()
   })
 
   watch(
-    [waitingMusics, currentOriginMusic],
+    [waitingMusics, currentOriginMusic, currentLibrarySong],
     () => {
       scheduleSnapshotSync()
     },
@@ -478,19 +553,58 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
     }
   }
 
-  /** 播放一首音频（内部通用） */
+  /** 播放一首音频（统一动态解析最新可播流并支持跨源解灰） */
   function playMusic(music: ResponseSongModel) {
     isPlayerDismissed.value = false
     const converted = songToMusic(music)
     currentMusic.value = converted
     currentTime.value = 0
     duration.value = 0
-    if (audioEl.value) {
-      pendingPlayOnReady = false
-      void triggerAudioPlay(audioEl.value)
-    } else {
-      pendingPlayOnReady = true
-    }
+
+    const seq = ++playResolveSeq
+    void (async () => {
+      try {
+        let playableUrl = converted.src
+        if (music.from !== SongPlatform.Custom || !playableUrl) {
+          const resolved = await resolvePlayableAudio(
+            {
+              platform: music.from,
+              sourceId: music.sourceId,
+              id: music.id,
+              name: music.name,
+              artist: music.author?.[0],
+              durationMs: music.durationMs,
+              url: music.url,
+            },
+            { requireCors: false, allowFallback: true },
+          )
+          if (seq !== playResolveSeq) return
+          if (resolved.url) {
+            playableUrl = resolved.url
+          }
+        }
+
+        if (seq !== playResolveSeq) return
+        if (!playableUrl) {
+          onMusicError()
+          return
+        }
+
+        currentMusic.value = { ...converted, src: playableUrl }
+        if (audioEl.value) {
+          pendingPlayOnReady = false
+          void triggerAudioPlay(audioEl.value)
+        } else {
+          pendingPlayOnReady = true
+        }
+        syncMusicPlaybackState(true)
+      } catch (err) {
+        console.warn('[MUSIC-REQUEST] 音频流解析异常', err)
+        if (seq === playResolveSeq && !converted.src) {
+          onMusicError()
+        }
+      }
+    })()
   }
 
   /** 试听/手动播放闲置曲库歌曲（同时重置观众点歌状态，避免 OBS 与主界面误显） */
@@ -498,6 +612,7 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
     pendingHistoryTrack = null
     isPlayingOrderMusic.value = false
     currentOriginMusic.value = undefined
+    currentLibrarySong.value = music
     playMusic(music)
   }
 
@@ -527,6 +642,7 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
 
   /** 停止当前播放并关闭底部播放器（保留曲库与待播队列） */
   function closePlayer() {
+    playResolveSeq++
     pendingPlayOnReady = false
     pendingHistoryTrack = null
     consecutiveErrorCount = 0
@@ -534,6 +650,7 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
     isBuffering.value = false
     isPlayingOrderMusic.value = false
     currentOriginMusic.value = undefined
+    currentLibrarySong.value = undefined
     currentMusic.value = createEmptyMusic()
     currentTime.value = 0
     duration.value = 0
@@ -545,6 +662,7 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
       audioEl.value.removeAttribute('src')
       audioEl.value.load()
     }
+    syncMusicPlaybackState(true)
   }
 
   function togglePlay() {
@@ -565,6 +683,7 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
     const clamped = Math.max(0, maxTime > 0 ? Math.min(seconds, maxTime) : seconds)
     audioEl.value.currentTime = clamped
     currentTime.value = clamped
+    syncMusicPlaybackState(true)
   }
 
   function playPrevious() {
@@ -589,6 +708,7 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
       waitingMusics.value.splice(index, 1)
     }
     const target = ensureWaitRequestId(info)
+    currentLibrarySong.value = undefined
     currentOriginMusic.value = target
     isPlayingOrderMusic.value = true
     pendingHistoryTrack = target
@@ -804,28 +924,44 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
     return cloned
   }
 
-  async function searchSinglePlatform(
+  async function searchOnlineCandidates(
     keyword: string,
-    targetPlatform: 'netease' | 'kugou',
-  ): Promise<ResponseSongModel | null> {
+    platform?: MusicSearchPlatform,
+    limit = 8,
+  ): Promise<ResponseSongModel[]> {
+    const targetPlatform = platform ?? settings.value.platform ?? 'netease'
+    const normalized = keyword.trim()
+    if (!normalized) return []
+
+    searchInFlightCount.value++
     try {
-      const res =
-        targetPlatform === 'kugou'
-          ? await getApiMusicRequestSearchKugou({ keyword })
-          : await getApiMusicRequestSearchNetease({ keyword })
-      if (res.code === 200 && res.data) {
-        const song = normalizeOnlineSong(res.data)
-        return isSongPlayable(song) ? song : null
+      const res = await getApiMusicSearch({
+        platform: MUSIC_PLATFORM_TO_ENUM[targetPlatform],
+        keyword: normalized,
+        limit,
+      })
+      if (res.code === 200 && Array.isArray(res.data)) {
+        return res.data.map(normalizeOnlineSong).filter((s) => isSongPlayable(s))
       }
     } catch (err) {
       console.error(`[MUSIC-REQUEST] 在线搜歌失败 (${targetPlatform})`, err)
+    } finally {
+      searchInFlightCount.value = Math.max(0, searchInFlightCount.value - 1)
     }
-    return null
+    return []
+  }
+
+  async function searchSinglePlatform(
+    keyword: string,
+    targetPlatform: MusicSearchPlatform,
+  ): Promise<ResponseSongModel | null> {
+    const list = await searchOnlineCandidates(keyword, targetPlatform, 5)
+    return list[0] ?? null
   }
 
   async function searchOnlineSong(
     keyword: string,
-    platform?: 'netease' | 'kugou',
+    platform?: MusicSearchPlatform,
     options?: { allowFallback?: boolean },
   ): Promise<ResponseSongModel | null> {
     const primaryPlatform = platform ?? settings.value.platform ?? 'netease'
@@ -839,41 +975,17 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
 
       const shouldFallback = options?.allowFallback ?? settings.value.autoFallbackPlatform
       if (shouldFallback) {
-        const fallbackPlatform = primaryPlatform === 'netease' ? 'kugou' : 'netease'
-        return await searchSinglePlatform(normalized, fallbackPlatform)
+        const order: MusicSearchPlatform[] = ['netease', 'kugou', 'bilibili', 'fivesing']
+        for (const fb of order) {
+          if (fb === primaryPlatform) continue
+          const hit = await searchSinglePlatform(normalized, fb)
+          if (hit) return hit
+        }
       }
       return null
     } finally {
       searchInFlightCount.value = Math.max(0, searchInFlightCount.value - 1)
     }
-  }
-
-  /** 多候选搜索（优先调新候选接口，旧后端 404 时优雅回退单曲接口） */
-  async function searchOnlineCandidates(
-    keyword: string,
-    platform?: 'netease' | 'kugou',
-    limit = 8,
-  ): Promise<ResponseSongModel[]> {
-    const targetPlatform = platform ?? settings.value.platform ?? 'netease'
-    const normalized = keyword.trim()
-    if (!normalized) return []
-
-    searchInFlightCount.value++
-    try {
-      const res =
-        targetPlatform === 'kugou'
-          ? await getApiMusicRequestSearchKugouList({ keyword: normalized, limit })
-          : await getApiMusicRequestSearchNeteaseList({ keyword: normalized, limit })
-      if (res.code === 200 && Array.isArray(res.data)) {
-        return res.data.map(normalizeOnlineSong).filter((s) => isSongPlayable(s))
-      }
-    } catch {
-      const single = await searchSinglePlatform(normalized, targetPlatform)
-      return single ? [single] : []
-    } finally {
-      searchInFlightCount.value = Math.max(0, searchInFlightCount.value - 1)
-    }
-    return []
   }
 
   function findSongInLibrary(keyword: string): ResponseSongModel | undefined {
@@ -1184,10 +1296,12 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
       pushHistory(pendingHistoryTrack, 'played')
       pendingHistoryTrack = null
     }
+    syncMusicPlaybackState(true)
   }
 
   function onMusicPause() {
     isPlaying.value = false
+    syncMusicPlaybackState(true)
   }
 
   function onTimeUpdate(time: number, dur: number) {
@@ -1203,6 +1317,7 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
 
     isPlayingOrderMusic.value = true
     currentOriginMusic.value = info
+    currentLibrarySong.value = undefined
     pendingHistoryTrack = info
     playMusic(info.music)
     message.success(`正在播放 [${info.from?.name || '观众'}] 点的 ${info.music.name}`)

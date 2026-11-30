@@ -87,11 +87,27 @@ function onRowDragEnd() {
   dragOverIndex.value = null
 }
 
+const PLATFORM_OPTIONS: Array<{ value: 'netease' | 'kugou' | 'bilibili' | 'fivesing'; label: string }> = [
+  { value: 'netease', label: '网易云' },
+  { value: 'kugou', label: '酷狗' },
+  { value: 'bilibili', label: 'B站' },
+  { value: 'fivesing', label: '5sing' },
+]
+
 // 快捷搜歌切播（多候选）
 const quickSearchKeyword = ref('')
-const quickPlatform = ref<'netease' | 'kugou'>(musicRequestStore.settings.platform || 'netease')
+const quickPlatform = ref<'netease' | 'kugou' | 'bilibili' | 'fivesing'>(musicRequestStore.settings.platform || 'netease')
 const quickCandidates = ref<ResponseSongModel[]>([])
 const hasSearchedQuick = ref(false)
+
+function cycleQuickPlatform() {
+  const idx = PLATFORM_OPTIONS.findIndex((p) => p.value === quickPlatform.value)
+  quickPlatform.value = PLATFORM_OPTIONS[(idx + 1) % PLATFORM_OPTIONS.length].value
+}
+
+function getQuickPlatformLabel(p: string) {
+  return PLATFORM_OPTIONS.find((item) => item.value === p)?.label ?? '网易云'
+}
 
 watch(
   () => musicRequestStore.settings.platform,
@@ -110,7 +126,7 @@ async function handleQuickSearch() {
   hasSearchedQuick.value = true
   const list = await musicRequestStore.searchOnlineCandidates(kw, quickPlatform.value, 8)
   if (list.length === 0) {
-    message.warning(`在${quickPlatform.value === 'netease' ? '网易云' : '酷狗'}未搜到可播曲目「${kw}」`)
+    message.warning(`在${getQuickPlatformLabel(quickPlatform.value)}未搜到可播曲目「${kw}」`)
     return
   }
   quickCandidates.value = list
@@ -333,9 +349,9 @@ function enqueueQuickSong(song: ResponseSongModel, playNow: boolean) {
           <Button
             size="xs"
             variant="outline"
-            @click="quickPlatform = quickPlatform === 'netease' ? 'kugou' : 'netease'"
+            @click="cycleQuickPlatform"
           >
-            {{ quickPlatform === 'netease' ? '网易云' : '酷狗' }}
+            {{ getQuickPlatformLabel(quickPlatform) }}
           </Button>
         </template>
 

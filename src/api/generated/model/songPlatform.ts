@@ -11,4 +11,8 @@ export enum SongPlatform {
   Netease = 1,
   FiveSing = 2,
   Kugou = 3,
+  Bilibili = 4,
+  Kuwo = 5,
+  Migu = 6,
+  Local = 7,
 }

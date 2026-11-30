@@ -72,10 +72,41 @@ export interface AddSongModel {
    * @nullable
    */
   keyShift?: string | null
+  /** @nullable */
+  keyShiftSemitones?: number | null
   /**
    * @minLength 0
    * @maxLength 500
    * @nullable
    */
   instrumentalUrl?: string | null
+  /**
+   * @minLength 0
+   * @maxLength 120
+   * @nullable
+   */
+  sourceId?: string | null
+  /** @nullable */
+  durationMs?: number | null
+  instrumentalPlatform?: SongPlatform
+  /**
+   * @minLength 0
+   * @maxLength 120
+   * @nullable
+   */
+  instrumentalSourceId?: string | null
+  /**
+   * @minLength 0
+   * @maxLength 50
+   * @nullable
+   */
+  lyricSource?: string | null
+  /**
+   * @minLength 0
+   * @maxLength 120
+   * @nullable
+   */
+  lyricSourceId?: string | null
+  /** @nullable */
+  lyricOffsetMs?: number | null
 }

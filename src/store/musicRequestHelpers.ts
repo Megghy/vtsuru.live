@@ -4,11 +4,14 @@ import { SongPlatform } from '@/api/generated/model'
 
 export interface Music {
   id: number
+  sourceId?: string | null
+  from?: SongPlatform
   title: string
   artist: string
   src: string
   pic: string
   lrc: string
+  durationMs?: number | null
 }
 
 export function normalizeSongMatchKey(raw?: string | null): string {
@@ -30,24 +33,35 @@ export function resolveSongPlaybackUrl(song: ResponseSongModel): string {
 
 export function isSongPlayable(song: ResponseSongModel | null | undefined): song is ResponseSongModel {
   if (!song || song.isDisabled) return false
-  return Boolean(resolveSongPlaybackUrl(song))
+  if (song.from !== SongPlatform.Custom) {
+    return Boolean(song.sourceId?.trim() || song.id > 0 || song.url?.trim())
+  }
+  return Boolean(song.url?.trim())
 }
 
 export function songToMusic(s: ResponseSongModel): Music {
   return {
     id: s.id,
+    sourceId: s.sourceId ?? (s.id > 0 ? String(s.id) : null),
+    from: s.from,
     title: s.name,
     artist: s.author?.join('/') ?? '',
     src: resolveSongPlaybackUrl(s),
     pic: s.cover ?? '',
     lrc: '',
+    durationMs: s.durationMs ?? null,
   }
 }
 
 export function isSameMusicSong(a?: ResponseSongModel, b?: ResponseSongModel): boolean {
   if (!a || !b) return false
-  if (a.id > 0 && b.id > 0 && a.from === b.from) {
-    return a.id === b.id
+  if (a.from === b.from) {
+    if (a.sourceId && b.sourceId) {
+      return a.sourceId === b.sourceId
+    }
+    if (a.id > 0 && b.id > 0) {
+      return a.id === b.id
+    }
   }
   return normalizeSongMatchKey(a.name) !== '' && normalizeSongMatchKey(a.name) === normalizeSongMatchKey(b.name)
 }

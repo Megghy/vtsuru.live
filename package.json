@@ -37,6 +37,7 @@
     "@rive-app/canvas": "^2.54.0",
     "@sentry/vue": "^11.8.0",
     "@shikijs/monaco": "^4.6.0",
+    "@soundtouchjs/audio-worklet": "^2.1.1",
     "@tauri-apps/api": "^2.12.4",
     "@tauri-apps/plugin-autostart": "^2.7.0",
     "@tauri-apps/plugin-dialog": "^2.8.3",

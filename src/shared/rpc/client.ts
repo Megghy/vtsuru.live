@@ -14,6 +14,8 @@ export interface RpcHealth {
   name: string
   version: string
   rpc: boolean
+  apiLevel?: number
+  features?: string[]
 }
 
 /** 探测本地是否安装并运行了 eventfetcher。超时或失败返回 null */

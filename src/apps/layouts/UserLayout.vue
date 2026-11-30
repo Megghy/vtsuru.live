@@ -976,7 +976,8 @@ function scrollToTop() {
             :class="[
               layoutContentBgClass,
               {
-                'viewer-page-content--edge': route.name === 'user-index' && currentUserPageMode === 'legacy',
+                'viewer-page-content--edge':
+                  (route.name === 'user-index' && currentUserPageMode === 'legacy') || route.name === 'user-songList',
               },
             ]"
             :style="layoutContentBgVars"
@@ -1381,16 +1382,22 @@ function scrollToTop() {
 
 .viewer-scroll {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
 }
 
 .viewer-page-content {
+  flex: 1 0 auto;
   min-height: 100%;
   padding: var(--vtsuru-content-padding);
 }
 
 .viewer-page-content--edge {
   padding: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .page-root--immersive .viewer-page-content {
