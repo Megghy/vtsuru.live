@@ -958,6 +958,526 @@
         }
       }
     },
+    "/api/account/settings/fan-profile": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "operationId": "postApiAccountSettingsFanProfile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setting_FanProfile"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setting_FanProfile"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setting_FanProfile"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/account/settings/index": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "operationId": "postApiAccountSettingsIndex",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setting_Index"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setting_Index"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setting_Index"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/account/settings/music-request": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "operationId": "postApiAccountSettingsMusicRequest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setting_MusicRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setting_MusicRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setting_MusicRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/account/settings/point": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "operationId": "postApiAccountSettingsPoint",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setting_Point"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setting_Point"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setting_Point"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/account/settings/question-box": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "operationId": "postApiAccountSettingsQuestionBox",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setting_QuestionBox"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setting_QuestionBox"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setting_QuestionBox"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/account/settings/question-display": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "operationId": "postApiAccountSettingsQuestionDisplay",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setting_QuestionDisplay"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setting_QuestionDisplay"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setting_QuestionDisplay"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/account/settings/queue": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "operationId": "postApiAccountSettingsQueue",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setting_Queue"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setting_Queue"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setting_Queue"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/account/settings/send-email": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "operationId": "postApiAccountSettingsSendEmail",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setting_SendEmail"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setting_SendEmail"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setting_SendEmail"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/account/settings/song-request": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "operationId": "postApiAccountSettingsSongRequest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setting_SongRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setting_SongRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setting_SongRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/account/settings/templates": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "operationId": "postApiAccountSettingsTemplates",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTemplateSettingsRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTemplateSettingsRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTemplateSettingsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
     "/api/account/update-consumption-setting": {
       "post": {
         "tags": [
@@ -1044,113 +1564,6 @@
                   "$ref": "#/components/schemas/FunctionTypes"
                 }
               }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResult"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResult"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResult"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          { }
-        ]
-      }
-    },
-    "/api/account/update-setting": {
-      "post": {
-        "tags": [
-          "Account"
-        ],
-        "operationId": "postApiAccountUpdateSetting",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UserSetting"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UserSetting"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/UserSetting"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResult"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResult"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResult"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          { }
-        ]
-      }
-    },
-    "/api/account/update-single-setting": {
-      "post": {
-        "tags": [
-          "Account"
-        ],
-        "operationId": "postApiAccountUpdateSingleSetting",
-        "parameters": [
-          {
-            "name": "name",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": { }
-            },
-            "text/json": {
-              "schema": { }
-            },
-            "application/*+json": {
-              "schema": { }
             }
           }
         },
@@ -3554,6 +3967,329 @@
         ]
       }
     },
+    "/api/fan-card/public/card": {
+      "get": {
+        "tags": [
+          "FanSelfProfile"
+        ],
+        "summary": "公开展示页：查看某观众在该主播公开页选择公开展示的名片（仅当观众本人开启 ShowCardPublicly 时返回，生日受 ShowBirthdayPublicly 控制）。",
+        "operationId": "getApiFanCardPublicCard",
+        "parameters": [
+          {
+            "name": "target",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ouid",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "uid",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfPublicFanCardResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfPublicFanCardResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfPublicFanCardResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fan-card/public/config": {
+      "get": {
+        "tags": [
+          "FanSelfProfile"
+        ],
+        "summary": "公开展示页：查询某主播是否开启接收粉丝名片及引导语（无需登录）。",
+        "operationId": "getApiFanCardPublicConfig",
+        "parameters": [
+          {
+            "name": "target",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfPublicStreamerFanCardConfigResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfPublicStreamerFanCardConfigResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfPublicStreamerFanCardConfigResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fan-card/viewer/overview": {
+      "get": {
+        "tags": [
+          "FanSelfProfile"
+        ],
+        "summary": "观众中心：获取我的默认名片模板、已投递名片列表及可投递主播列表。",
+        "operationId": "getApiFanCardViewerOverview",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfViewerFanCardOverviewResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfViewerFanCardOverviewResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfViewerFanCardOverviewResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/fan-card/viewer/streamer": {
+      "get": {
+        "tags": [
+          "FanSelfProfile"
+        ],
+        "summary": "观众侧：获取我在指定主播处的名片状态（若未投递则用模板预填）。",
+        "operationId": "getApiFanCardViewerStreamer",
+        "parameters": [
+          {
+            "name": "target",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfViewerStreamerSubmissionDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfViewerStreamerSubmissionDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfViewerStreamerSubmissionDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/fan-card/viewer/submit": {
+      "post": {
+        "tags": [
+          "FanSelfProfile"
+        ],
+        "summary": "观众侧：向指定主播递交或更新个人粉丝名片。",
+        "operationId": "postApiFanCardViewerSubmit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitFanSelfCardRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitFanSelfCardRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitFanSelfCardRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfViewerStreamerSubmissionDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfViewerStreamerSubmissionDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfViewerStreamerSubmissionDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/fan-card/viewer/template": {
+      "post": {
+        "tags": [
+          "FanSelfProfile"
+        ],
+        "summary": "观众中心：保存我的默认粉丝名片模板（可选同步更新已投递主播的名片）。",
+        "operationId": "postApiFanCardViewerTemplate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveViewerFanCardTemplateRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveViewerFanCardTemplateRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveViewerFanCardTemplateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfViewerFanCardTemplateDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfViewerFanCardTemplateDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfViewerFanCardTemplateDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/fan-card/viewer/withdraw": {
+      "post": {
+        "tags": [
+          "FanSelfProfile"
+        ],
+        "summary": "观众侧：撤回并删除已向指定主播递交的个人粉丝名片。",
+        "operationId": "postApiFanCardViewerWithdraw",
+        "parameters": [
+          {
+            "name": "streamerId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfBoolean"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfBoolean"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfBoolean"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
     "/api/fan-profile/ai/extract-live": {
       "post": {
         "tags": [
@@ -3658,6 +4394,58 @@
         ]
       }
     },
+    "/api/fan-profile/batch-update": {
+      "post": {
+        "tags": [
+          "FanProfile"
+        ],
+        "operationId": "postApiFanProfileBatchUpdate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchUpdateFansRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchUpdateFansRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchUpdateFansRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfInt32"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfInt32"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfInt32"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
     "/api/fan-profile/calendar-events": {
       "get": {
         "tags": [
@@ -3699,6 +4487,58 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResponseResultOfListOfFanCalendarEventItem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/fan-profile/card-settings": {
+      "post": {
+        "tags": [
+          "FanProfile"
+        ],
+        "operationId": "postApiFanProfileCardSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFanCardSettingsRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFanCardSettingsRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFanCardSettingsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfBoolean"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfBoolean"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfBoolean"
                 }
               }
             }
@@ -3962,6 +4802,58 @@
         ]
       }
     },
+    "/api/fan-profile/fact/batch-resolve": {
+      "post": {
+        "tags": [
+          "FanProfile"
+        ],
+        "operationId": "postApiFanProfileFactBatchResolve",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchResolveFactsRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchResolveFactsRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchResolveFactsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfInt32"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfInt32"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfInt32"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
     "/api/fan-profile/fact/resolve": {
       "post": {
         "tags": [
@@ -4090,6 +4982,13 @@
           },
           {
             "name": "tag",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "stage",
             "in": "query",
             "schema": {
               "type": "string"
@@ -4253,6 +5152,110 @@
         ]
       }
     },
+    "/api/fan-profile/memory/to-todo": {
+      "post": {
+        "tags": [
+          "FanProfile"
+        ],
+        "operationId": "postApiFanProfileMemoryToTodo",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConvertMemoryToTodoRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConvertMemoryToTodoRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConvertMemoryToTodoRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfFanTodoItem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfFanTodoItem"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfFanTodoItem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/fan-profile/memory/update": {
+      "post": {
+        "tags": [
+          "FanProfile"
+        ],
+        "operationId": "postApiFanProfileMemoryUpdate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFanMemoryRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFanMemoryRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFanMemoryRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfFanMemoryItem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfFanMemoryItem"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfFanMemoryItem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
     "/api/fan-profile/merge": {
       "post": {
         "tags": [
@@ -4295,6 +5298,39 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResponseResultOfFanDetailResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/fan-profile/pending-facts": {
+      "get": {
+        "tags": [
+          "FanProfile"
+        ],
+        "operationId": "getApiFanProfilePendingFacts",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfPendingFactInboxItem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfPendingFactInboxItem"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfPendingFactInboxItem"
                 }
               }
             }
@@ -4453,6 +5489,110 @@
         ]
       }
     },
+    "/api/fan-profile/song/delete": {
+      "post": {
+        "tags": [
+          "FanProfile"
+        ],
+        "operationId": "postApiFanProfileSongDelete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteFanExclusiveSongRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteFanExclusiveSongRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteFanExclusiveSongRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfBoolean"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfBoolean"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfBoolean"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/fan-profile/song/upsert": {
+      "post": {
+        "tags": [
+          "FanProfile"
+        ],
+        "operationId": "postApiFanProfileSongUpsert",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertFanExclusiveSongRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertFanExclusiveSongRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertFanExclusiveSongRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfFanExclusiveSongItem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfFanExclusiveSongItem"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfFanExclusiveSongItem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
     "/api/fan-profile/star": {
       "post": {
         "tags": [
@@ -4547,6 +5687,162 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResponseResultOfObject"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/fan-profile/todo/delete": {
+      "post": {
+        "tags": [
+          "FanProfile"
+        ],
+        "operationId": "postApiFanProfileTodoDelete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteFanTodoRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteFanTodoRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteFanTodoRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfBoolean"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfBoolean"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfBoolean"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/fan-profile/todo/toggle": {
+      "post": {
+        "tags": [
+          "FanProfile"
+        ],
+        "operationId": "postApiFanProfileTodoToggle",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToggleFanTodoRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToggleFanTodoRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToggleFanTodoRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfFanTodoItem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfFanTodoItem"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfFanTodoItem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/fan-profile/todo/upsert": {
+      "post": {
+        "tags": [
+          "FanProfile"
+        ],
+        "operationId": "postApiFanProfileTodoUpsert",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertFanTodoRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertFanTodoRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertFanTodoRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfFanTodoItem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfFanTodoItem"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfFanTodoItem"
                 }
               }
             }
@@ -7733,58 +9029,6 @@
         ]
       }
     },
-    "/api/live-request/update-setting": {
-      "post": {
-        "tags": [
-          "LiveRequest"
-        ],
-        "operationId": "postApiLiveRequestUpdateSetting",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Setting_SongRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Setting_SongRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/Setting_SongRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResult"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResult"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResult"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          { }
-        ]
-      }
-    },
     "/api/live/current": {
       "get": {
         "tags": [
@@ -9121,6 +10365,55 @@
         "security": [
           { }
         ]
+      }
+    },
+    "/api/music/romaji": {
+      "post": {
+        "tags": [
+          "Music"
+        ],
+        "operationId": "postApiMusicRomaji",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RomajiLyricRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RomajiLyricRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RomajiLyricRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfRomajiLyricResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfRomajiLyricResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfRomajiLyricResponse"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/music/search-instrumental": {
@@ -15330,58 +16623,6 @@
         ]
       }
     },
-    "/api/point/update-setting": {
-      "post": {
-        "tags": [
-          "Point"
-        ],
-        "operationId": "postApiPointUpdateSetting",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Setting_Point"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Setting_Point"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/Setting_Point"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResult"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResult"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResult"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          { }
-        ]
-      }
-    },
     "/api/point/user/delete-address": {
       "post": {
         "tags": [
@@ -15983,6 +17224,72 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/qa/blocked-senders": {
+      "get": {
+        "tags": [
+          "QA"
+        ],
+        "operationId": "getApiQaBlockedSenders",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseQABlockedSenders"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseQABlockedSenders"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseQABlockedSenders"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/qa/clear-blocked-senders": {
+      "post": {
+        "tags": [
+          "QA"
+        ],
+        "operationId": "postApiQaClearBlockedSenders",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseQABlockedSenders"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseQABlockedSenders"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseQABlockedSenders"
                 }
               }
             }
@@ -16766,48 +18073,39 @@
         ]
       }
     },
-    "/api/qa/update-setting": {
+    "/api/qa/unblock-bili-uid": {
       "post": {
         "tags": [
           "QA"
         ],
-        "operationId": "postApiQaUpdateSetting",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Setting_QuestionDisplay"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Setting_QuestionDisplay"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/Setting_QuestionDisplay"
-              }
+        "operationId": "postApiQaUnblockBiliUid",
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
             }
           }
-        },
+        ],
         "responses": {
           "200": {
             "description": "OK",
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResponseResult"
+                  "$ref": "#/components/schemas/ResponseResultOfResponseQABlockedSenders"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResponseResult"
+                  "$ref": "#/components/schemas/ResponseResultOfResponseQABlockedSenders"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResponseResult"
+                  "$ref": "#/components/schemas/ResponseResultOfResponseQABlockedSenders"
                 }
               }
             }
@@ -18219,58 +19517,6 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResponseResultOfResponseQueueModel"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          { }
-        ]
-      }
-    },
-    "/api/queue/update-setting": {
-      "post": {
-        "tags": [
-          "Queue"
-        ],
-        "operationId": "postApiQueueUpdateSetting",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Setting_Queue"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Setting_Queue"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/Setting_Queue"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResult"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResult"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResult"
                 }
               }
             }
@@ -21418,58 +22664,6 @@
             }
           }
         }
-      }
-    },
-    "/api/user-index/update-setting": {
-      "post": {
-        "tags": [
-          "UserIndex"
-        ],
-        "operationId": "postApiUserIndexUpdateSetting",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Setting_Index"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Setting_Index"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/Setting_Index"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResult"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResult"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseResult"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          { }
-        ]
       }
     },
     "/api/user-pages/clear-draft": {
@@ -25414,6 +26608,42 @@
         },
         "additionalProperties": false
       },
+      "BatchResolveFactEntry": {
+        "required": [
+          "canonicalOUId",
+          "factId"
+        ],
+        "type": "object",
+        "properties": {
+          "canonicalOUId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "factId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BatchResolveFactsRequest": {
+        "required": [
+          "items",
+          "accept"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BatchResolveFactEntry"
+            }
+          },
+          "accept": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
       "BatchUpdate": {
         "required": [
           "ids",
@@ -25453,6 +26683,44 @@
           },
           "value": {
             "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BatchUpdateFansRequest": {
+        "required": [
+          "canonicalOUIds"
+        ],
+        "type": "object",
+        "properties": {
+          "canonicalOUIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "isStarred": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "addTags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "removeTags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "relationStage": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -26097,6 +27365,33 @@
           "DanmakuStorage"
         ]
       },
+      "ConvertMemoryToTodoRequest": {
+        "required": [
+          "memoryId"
+        ],
+        "type": "object",
+        "properties": {
+          "ouId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "uId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "memoryId": {
+            "type": "string"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "CreateManualFanRequest": {
         "required": [
           "uId",
@@ -26119,6 +27414,10 @@
           "isStarred": {
             "type": "boolean"
           },
+          "relationStage": {
+            "type": "string",
+            "nullable": true
+          },
           "birthdayMonth": {
             "type": "integer",
             "format": "int32",
@@ -26134,6 +27433,14 @@
             "items": {
               "type": "string"
             },
+            "nullable": true
+          },
+          "likes": {
+            "type": "string",
+            "nullable": true
+          },
+          "taboos": {
+            "type": "string",
             "nullable": true
           },
           "note": {
@@ -26379,6 +27686,28 @@
         },
         "additionalProperties": false
       },
+      "DeleteFanExclusiveSongRequest": {
+        "required": [
+          "songId"
+        ],
+        "type": "object",
+        "properties": {
+          "ouId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "uId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "songId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "DeleteFanMemoryRequest": {
         "required": [
           "memoryId"
@@ -26396,6 +27725,28 @@
             "nullable": true
           },
           "memoryId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "DeleteFanTodoRequest": {
+        "required": [
+          "todoId"
+        ],
+        "type": "object",
+        "properties": {
+          "ouId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "uId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "todoId": {
             "type": "string"
           }
         },
@@ -26828,7 +28179,8 @@
           "id",
           "title",
           "date",
-          "repeatYearly"
+          "repeatYearly",
+          "remindDaysBefore"
         ],
         "type": "object",
         "properties": {
@@ -26844,6 +28196,10 @@
           },
           "repeatYearly": {
             "type": "boolean"
+          },
+          "remindDaysBefore": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -26907,6 +28263,10 @@
             "type": "integer",
             "format": "int32",
             "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -26927,7 +28287,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "birthday | nickname | tag | note | taboo | memory"
+            "description": "birthday | nickname | pronunciation | likes | tag | note | taboo | todo | memory"
           },
           "label": {
             "type": "string"
@@ -26946,6 +28306,22 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "FanCustomFieldItem": {
+        "required": [
+          "key",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
           }
         },
         "additionalProperties": false
@@ -27069,15 +28445,20 @@
           "aliasOUIds",
           "isAuthed",
           "isStarred",
+          "relationStage",
           "nickname",
           "pronunciation",
           "anniversaries",
           "tags",
+          "likes",
           "taboos",
           "note",
+          "customFields",
           "latestKnownName",
           "nameHistory",
+          "todos",
           "memories",
+          "exclusiveSongs",
           "milestones",
           "aiSummary",
           "aiStyle",
@@ -27130,6 +28511,9 @@
           "isStarred": {
             "type": "boolean"
           },
+          "relationStage": {
+            "type": "string"
+          },
           "nickname": {
             "type": "string"
           },
@@ -27144,6 +28528,10 @@
           "birthdayDay": {
             "type": "integer",
             "format": "int32",
+            "nullable": true
+          },
+          "birthdaySource": {
+            "type": "string",
             "nullable": true
           },
           "daysUntilBirthday": {
@@ -27168,11 +28556,20 @@
               "type": "string"
             }
           },
+          "likes": {
+            "type": "string"
+          },
           "taboos": {
             "type": "string"
           },
           "note": {
             "type": "string"
+          },
+          "customFields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FanCustomFieldItem"
+            }
           },
           "latestKnownName": {
             "type": "string"
@@ -27183,10 +28580,25 @@
               "type": "string"
             }
           },
+          "selfProfile": {
+            "$ref": "#/components/schemas/FanSelfProfileView"
+          },
+          "todos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FanTodoItem"
+            }
+          },
           "memories": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FanMemoryItem"
+            }
+          },
+          "exclusiveSongs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FanExclusiveSongItem"
             }
           },
           "milestones": {
@@ -27301,18 +28713,57 @@
         },
         "additionalProperties": false
       },
+      "FanExclusiveSongItem": {
+        "required": [
+          "id",
+          "songName",
+          "sceneTag",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "songName": {
+            "type": "string"
+          },
+          "artist": {
+            "type": "string",
+            "nullable": true
+          },
+          "sceneTag": {
+            "type": "string",
+            "description": "常点 | 代表曲 | 学唱中 | 进场"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
       "FanExportProfileItem": {
         "required": [
           "canonicalOUId",
           "isStarred",
+          "relationStage",
           "latestKnownName",
           "nickname",
           "pronunciation",
           "anniversaries",
           "tags",
+          "likes",
           "taboos",
           "note",
+          "customFields",
+          "todos",
           "memories",
+          "exclusiveSongs",
           "aiSummary",
           "aiStyle",
           "aiPersonaTags",
@@ -27332,6 +28783,9 @@
           },
           "isStarred": {
             "type": "boolean"
+          },
+          "relationStage": {
+            "type": "string"
           },
           "latestKnownName": {
             "type": "string"
@@ -27369,16 +28823,37 @@
               "type": "string"
             }
           },
+          "likes": {
+            "type": "string"
+          },
           "taboos": {
             "type": "string"
           },
           "note": {
             "type": "string"
           },
+          "customFields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FanCustomFieldItem"
+            }
+          },
+          "todos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FanTodoItem"
+            }
+          },
           "memories": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FanMemoryItem"
+            }
+          },
+          "exclusiveSongs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FanExclusiveSongItem"
             }
           },
           "aiSummary": {
@@ -27462,16 +28937,21 @@
         "required": [
           "canonicalOUId",
           "isStarred",
+          "relationStage",
           "displayName",
           "latestKnownName",
           "nickname",
           "pronunciation",
           "tags",
+          "likes",
+          "taboos",
           "notePreview",
           "aiSummary",
           "aiStyle",
           "memoryCount",
+          "openTodoCount",
           "pendingFactCount",
+          "hasSelfProfile",
           "liveCount",
           "danmakuCount",
           "interactCount",
@@ -27499,6 +28979,9 @@
           "isStarred": {
             "type": "boolean"
           },
+          "relationStage": {
+            "type": "string"
+          },
           "displayName": {
             "type": "string"
           },
@@ -27525,6 +29008,10 @@
             "format": "int32",
             "nullable": true
           },
+          "birthdaySource": {
+            "type": "string",
+            "nullable": true
+          },
           "daysUntilBirthday": {
             "type": "integer",
             "format": "int32",
@@ -27541,6 +29028,12 @@
               "type": "string"
             }
           },
+          "likes": {
+            "type": "string"
+          },
+          "taboos": {
+            "type": "string"
+          },
           "notePreview": {
             "type": "string"
           },
@@ -27554,9 +29047,16 @@
             "type": "integer",
             "format": "int32"
           },
+          "openTodoCount": {
+            "type": "integer",
+            "format": "int32"
+          },
           "pendingFactCount": {
             "type": "integer",
             "format": "int32"
+          },
+          "hasSelfProfile": {
+            "type": "boolean"
           },
           "liveCount": {
             "type": "integer",
@@ -27613,7 +29113,10 @@
           "stats",
           "total",
           "items",
-          "upcomingReminders"
+          "upcomingReminders",
+          "allTags",
+          "enableSelfCard",
+          "selfCardPrompt"
         ],
         "type": "object",
         "properties": {
@@ -27635,6 +29138,18 @@
             "items": {
               "$ref": "#/components/schemas/FanReminderItem"
             }
+          },
+          "allTags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FanTagCountItem"
+            }
+          },
+          "enableSelfCard": {
+            "type": "boolean"
+          },
+          "selfCardPrompt": {
+            "type": "string"
           }
         },
         "additionalProperties": false
@@ -27739,6 +29254,11 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -27819,6 +29339,8 @@
           "starredCount",
           "upcomingBirthdays",
           "pendingFactsCount",
+          "openTodosCount",
+          "selfSubmittedCount",
           "activeGuardsCount",
           "dormantOldFansCount"
         ],
@@ -27837,6 +29359,14 @@
             "format": "int32"
           },
           "pendingFactsCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "openTodosCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "selfSubmittedCount": {
             "type": "integer",
             "format": "int32"
           },
@@ -27890,17 +29420,22 @@
           "canonicalOUId",
           "aliasOUIds",
           "isStarred",
+          "relationStage",
           "nickname",
           "pronunciation",
           "anniversaries",
           "tags",
+          "likes",
           "taboos",
           "note",
           "latestKnownName",
           "aiSummary",
           "aiStyle",
           "memoryCount",
+          "openTodoCount",
+          "exclusiveSongsCount",
           "pendingFactCount",
+          "hasSelfProfile",
           "liveCount",
           "totalPrice",
           "guardLevel",
@@ -27931,6 +29466,9 @@
           "isStarred": {
             "type": "boolean"
           },
+          "relationStage": {
+            "type": "string"
+          },
           "nickname": {
             "type": "string"
           },
@@ -27945,6 +29483,11 @@
           "birthdayDay": {
             "type": "integer",
             "format": "int32",
+            "nullable": true
+          },
+          "birthdaySource": {
+            "type": "string",
+            "description": "manual | self",
             "nullable": true
           },
           "anniversaryDate": {
@@ -27963,6 +29506,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "likes": {
+            "type": "string"
           },
           "taboos": {
             "type": "string"
@@ -27983,9 +29529,20 @@
             "type": "integer",
             "format": "int32"
           },
+          "openTodoCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "exclusiveSongsCount": {
+            "type": "integer",
+            "format": "int32"
+          },
           "pendingFactCount": {
             "type": "integer",
             "format": "int32"
+          },
+          "hasSelfProfile": {
+            "type": "boolean"
           },
           "liveCount": {
             "type": "integer",
@@ -28049,6 +29606,7 @@
           "kind",
           "title",
           "daysUntil",
+          "remindDaysBefore",
           "month",
           "day",
           "dateLabel"
@@ -28089,6 +29647,10 @@
             "type": "integer",
             "format": "int32"
           },
+          "remindDaysBefore": {
+            "type": "integer",
+            "format": "int32"
+          },
           "month": {
             "type": "integer",
             "format": "int32"
@@ -28104,6 +29666,62 @@
             "type": "integer",
             "format": "int32",
             "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "description": "manual | self",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "FanSelfProfileView": {
+        "required": [
+          "preferredNickname",
+          "pronunciation",
+          "showBirthdayPublicly",
+          "showCardPublicly",
+          "likes",
+          "interactionPreference",
+          "bio",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "preferredNickname": {
+            "type": "string"
+          },
+          "pronunciation": {
+            "type": "string"
+          },
+          "birthdayMonth": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "birthdayDay": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "showBirthdayPublicly": {
+            "type": "boolean"
+          },
+          "showCardPublicly": {
+            "type": "boolean"
+          },
+          "likes": {
+            "type": "string"
+          },
+          "interactionPreference": {
+            "type": "string"
+          },
+          "bio": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "additionalProperties": false
@@ -28134,6 +29752,63 @@
           "price": {
             "type": "number",
             "format": "double",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "FanTagCountItem": {
+        "required": [
+          "tag",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "tag": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "FanTodoItem": {
+        "required": [
+          "id",
+          "content",
+          "done",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "doneAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "sourceLiveId": {
+            "type": "string",
+            "format": "uuid",
             "nullable": true
           },
           "createdAt": {
@@ -28387,10 +30062,6 @@
           "VideoCollect",
           "CheckInRanking"
         ]
-      },
-      "GeneralSettings": {
-        "type": "object",
-        "additionalProperties": false
       },
       "GiftPointType": {
         "enum": [
@@ -30621,6 +32292,45 @@
         },
         "additionalProperties": false
       },
+      "PendingFactInboxItem": {
+        "required": [
+          "profileId",
+          "canonicalOUId",
+          "displayName",
+          "latestKnownName",
+          "fact"
+        ],
+        "type": "object",
+        "properties": {
+          "profileId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "canonicalOUId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "uId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "latestKnownName": {
+            "type": "string"
+          },
+          "avatar": {
+            "type": "string",
+            "nullable": true
+          },
+          "fact": {
+            "$ref": "#/components/schemas/FanCandidateFact"
+          }
+        },
+        "additionalProperties": false
+      },
       "PlaybackSyncState": {
         "required": [
           "source",
@@ -30858,6 +32568,397 @@
         },
         "additionalProperties": false,
         "description": "单个预览项的编辑: Index 对齐 BuildPreview 下标, Values 为 字段Key -> 新值。"
+      },
+      "PublicFanCardResponse": {
+        "required": [
+          "canonicalOUId",
+          "displayName",
+          "preferredNickname",
+          "pronunciation",
+          "likes",
+          "interactionPreference",
+          "bio",
+          "isActiveGuard",
+          "guardLevel",
+          "accompanyDays",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "canonicalOUId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "avatar": {
+            "type": "string",
+            "nullable": true
+          },
+          "preferredNickname": {
+            "type": "string"
+          },
+          "pronunciation": {
+            "type": "string"
+          },
+          "birthdayMonth": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "birthdayDay": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "likes": {
+            "type": "string"
+          },
+          "interactionPreference": {
+            "type": "string"
+          },
+          "bio": {
+            "type": "string"
+          },
+          "isActiveGuard": {
+            "type": "boolean"
+          },
+          "guardLevel": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "accompanyDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PublicQueueSetting": {
+        "required": [
+          "keyword",
+          "sortType",
+          "teamSize",
+          "queueMaxSize",
+          "enableOnStreaming",
+          "allowAllDanmaku",
+          "allowFromWeb",
+          "needJianzhang",
+          "needTidu",
+          "needZongdu",
+          "allowGift",
+          "giftNames",
+          "allowSC",
+          "minSCPrice",
+          "enablePointJoin",
+          "pointJoinCost",
+          "allowPointPriority",
+          "pointPriorityKeyword",
+          "pointPriorityCost",
+          "leaveKeyword",
+          "showRequireInfo",
+          "showPayment",
+          "showFanMadelInfo",
+          "isReverse",
+          "hideWhenEmpty",
+          "showContent"
+        ],
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string"
+          },
+          "sortType": {
+            "$ref": "#/components/schemas/QueueSortType"
+          },
+          "teamSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "queueMaxSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "enableOnStreaming": {
+            "type": "boolean"
+          },
+          "allowAllDanmaku": {
+            "type": "boolean"
+          },
+          "allowFromWeb": {
+            "type": "boolean"
+          },
+          "needJianzhang": {
+            "type": "boolean"
+          },
+          "needTidu": {
+            "type": "boolean"
+          },
+          "needZongdu": {
+            "type": "boolean"
+          },
+          "fanMedalMinLevel": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "allowGift": {
+            "type": "boolean"
+          },
+          "giftNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "minGiftPrice": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "allowSC": {
+            "type": "boolean"
+          },
+          "minSCPrice": {
+            "type": "number",
+            "format": "double"
+          },
+          "enablePointJoin": {
+            "type": "boolean"
+          },
+          "pointJoinCost": {
+            "type": "number",
+            "format": "double"
+          },
+          "allowPointPriority": {
+            "type": "boolean"
+          },
+          "pointPriorityKeyword": {
+            "type": "string"
+          },
+          "pointPriorityCost": {
+            "type": "number",
+            "format": "double"
+          },
+          "leaveKeyword": {
+            "type": "string"
+          },
+          "showRequireInfo": {
+            "type": "boolean"
+          },
+          "showPayment": {
+            "type": "boolean"
+          },
+          "showFanMadelInfo": {
+            "type": "boolean"
+          },
+          "isReverse": {
+            "type": "boolean"
+          },
+          "hideWhenEmpty": {
+            "type": "boolean"
+          },
+          "showContent": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PublicSongRequestSetting": {
+        "required": [
+          "orderPrefix",
+          "sortType",
+          "isReverse",
+          "enableOnStreaming",
+          "onlyAllowSongList",
+          "queueMaxSize",
+          "allowAllDanmaku",
+          "allowFromWeb",
+          "allowAnonymousFromWeb",
+          "needWearFanMedal",
+          "fanMedalMinLevel",
+          "needJianzhang",
+          "needTidu",
+          "needZongdu",
+          "allowSC",
+          "allowGift",
+          "giftNames",
+          "giftFilterType",
+          "enableWebCooldown",
+          "webCooldownSecond",
+          "enablePointRequest",
+          "pointRequestCost",
+          "allowPointPriority",
+          "pointPriorityKeyword",
+          "pointPriorityCost",
+          "showRequireInfo",
+          "showUserName",
+          "showFanMadelInfo",
+          "showAuthor",
+          "showDescription",
+          "showPrice",
+          "hideWhenEmpty"
+        ],
+        "type": "object",
+        "properties": {
+          "orderPrefix": {
+            "type": "string"
+          },
+          "sortType": {
+            "$ref": "#/components/schemas/QueueSortType"
+          },
+          "isReverse": {
+            "type": "boolean"
+          },
+          "enableOnStreaming": {
+            "type": "boolean"
+          },
+          "onlyAllowSongList": {
+            "type": "boolean"
+          },
+          "queueMaxSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "allowAllDanmaku": {
+            "type": "boolean"
+          },
+          "allowFromWeb": {
+            "type": "boolean"
+          },
+          "allowAnonymousFromWeb": {
+            "type": "boolean"
+          },
+          "needWearFanMedal": {
+            "type": "boolean"
+          },
+          "fanMedalMinLevel": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "needJianzhang": {
+            "type": "boolean"
+          },
+          "needTidu": {
+            "type": "boolean"
+          },
+          "needZongdu": {
+            "type": "boolean"
+          },
+          "allowSC": {
+            "type": "boolean"
+          },
+          "scMinPrice": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "allowGift": {
+            "type": "boolean"
+          },
+          "giftNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "minGiftPrice": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "giftFilterType": {
+            "$ref": "#/components/schemas/QueueGiftFilterType"
+          },
+          "enableWebCooldown": {
+            "type": "boolean"
+          },
+          "webCooldownSecond": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "enablePointRequest": {
+            "type": "boolean"
+          },
+          "pointRequestCost": {
+            "type": "number",
+            "format": "double"
+          },
+          "allowPointPriority": {
+            "type": "boolean"
+          },
+          "pointPriorityKeyword": {
+            "type": "string"
+          },
+          "pointPriorityCost": {
+            "type": "number",
+            "format": "double"
+          },
+          "showRequireInfo": {
+            "type": "boolean"
+          },
+          "showUserName": {
+            "type": "boolean"
+          },
+          "showFanMadelInfo": {
+            "type": "boolean"
+          },
+          "obsTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "obsTitleToday": {
+            "type": "string",
+            "nullable": true
+          },
+          "showAuthor": {
+            "type": "boolean"
+          },
+          "showDescription": {
+            "type": "boolean"
+          },
+          "showPrice": {
+            "type": "boolean"
+          },
+          "hideWhenEmpty": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PublicStreamerFanCardConfigResponse": {
+        "required": [
+          "streamerId",
+          "streamerName",
+          "enableSelfCard",
+          "selfCardPrompt"
+        ],
+        "type": "object",
+        "properties": {
+          "streamerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "streamerName": {
+            "type": "string"
+          },
+          "streamerAvatar": {
+            "type": "string",
+            "nullable": true
+          },
+          "enableSelfCard": {
+            "type": "boolean"
+          },
+          "selfCardPrompt": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
       },
       "QAMessage": {
         "required": [
@@ -31231,6 +33332,9 @@
         ]
       },
       "QuickNoteRequest": {
+        "required": [
+          "asTodo"
+        ],
         "type": "object",
         "properties": {
           "ouId": {
@@ -31265,6 +33369,14 @@
               "type": "string"
             },
             "nullable": true
+          },
+          "quickEntry": {
+            "type": "string",
+            "description": "底部随手记单行内容（非空时写入记忆片段或待办）",
+            "nullable": true
+          },
+          "asTodo": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -33188,10 +35300,6 @@
           },
           "canRequestSong": {
             "type": "boolean"
-          },
-          "indexNotification": {
-            "type": "string",
-            "nullable": true
           },
           "liveReserve": {
             "$ref": "#/components/schemas/LiveReserveInfo"
@@ -36319,6 +38427,27 @@
         },
         "additionalProperties": false
       },
+      "ResponseQABlockedSenders": {
+        "required": [
+          "anonymousHashCount",
+          "blockedBiliUids"
+        ],
+        "type": "object",
+        "properties": {
+          "anonymousHashCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "blockedBiliUids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "ResponseQAInfo": {
         "required": [
           "id",
@@ -36683,7 +38812,7 @@
         "type": "object",
         "properties": {
           "setting": {
-            "$ref": "#/components/schemas/Setting_Queue"
+            "$ref": "#/components/schemas/PublicQueueSetting"
           },
           "queue": {
             "type": "array",
@@ -37245,6 +39374,28 @@
         "additionalProperties": false,
         "description": "统一响应信封：code / message / data"
       },
+      "ResponseResultOfFanExclusiveSongItem": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/FanExclusiveSongItem"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
       "ResponseResultOfFanExportResponse": {
         "required": [
           "code",
@@ -37328,6 +39479,28 @@
           },
           "data": {
             "$ref": "#/components/schemas/FanProfileDashboardItem"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfFanTodoItem": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/FanTodoItem"
           }
         },
         "additionalProperties": false,
@@ -38107,6 +40280,32 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/OwnerGrantRecordModel"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfListOfPendingFactInboxItem": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PendingFactInboxItem"
             },
             "nullable": true
           }
@@ -39340,6 +41539,50 @@
         "additionalProperties": false,
         "description": "统一响应信封：code / message / data"
       },
+      "ResponseResultOfPublicFanCardResponse": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PublicFanCardResponse"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfPublicStreamerFanCardConfigResponse": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PublicStreamerFanCardConfigResponse"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
       "ResponseResultOfQqBotBindCodeModel": {
         "required": [
           "code",
@@ -40508,6 +42751,28 @@
         "additionalProperties": false,
         "description": "统一响应信封：code / message / data"
       },
+      "ResponseResultOfResponseQABlockedSenders": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ResponseQABlockedSenders"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
       "ResponseResultOfResponseQAInfo": {
         "required": [
           "code",
@@ -41084,6 +43349,28 @@
         "additionalProperties": false,
         "description": "统一响应信封：code / message / data"
       },
+      "ResponseResultOfRomajiLyricResponse": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/RomajiLyricResponse"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
       "ResponseResultOfSetting_Point": {
         "required": [
           "code",
@@ -41344,6 +43631,72 @@
           },
           "data": {
             "$ref": "#/components/schemas/VideoData"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfViewerFanCardOverviewResponse": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ViewerFanCardOverviewResponse"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfViewerFanCardTemplateDto": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ViewerFanCardTemplateDto"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfViewerStreamerSubmissionDto": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ViewerStreamerSubmissionDto"
           }
         },
         "additionalProperties": false,
@@ -41914,7 +44267,7 @@
         "type": "object",
         "properties": {
           "setting": {
-            "$ref": "#/components/schemas/Setting_SongRequest"
+            "$ref": "#/components/schemas/PublicSongRequestSetting"
           },
           "songs": {
             "type": "array",
@@ -42306,7 +44659,8 @@
         "required": [
           "videos",
           "notification",
-          "links"
+          "links",
+          "linkOrder"
         ],
         "type": "object",
         "properties": {
@@ -42322,6 +44676,12 @@
           "links": {
             "type": "object",
             "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "linkOrder": {
+            "type": "array",
+            "items": {
               "type": "string"
             }
           }
@@ -42359,10 +44719,6 @@
           },
           "canRequestSong": {
             "type": "boolean"
-          },
-          "indexNotification": {
-            "type": "string",
-            "nullable": true
           },
           "streamerInfo": {
             "$ref": "#/components/schemas/StreamerBaseModel"
@@ -42679,6 +45035,26 @@
           "Failed"
         ]
       },
+      "RomajiLyricRequest": {
+        "type": "object",
+        "properties": {
+          "lrc": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "RomajiLyricResponse": {
+        "type": "object",
+        "properties": {
+          "romalrc": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "RuleIdRequest": {
         "required": [
           "id"
@@ -42729,6 +45105,10 @@
             "type": "boolean",
             "nullable": true
           },
+          "relationStage": {
+            "type": "string",
+            "nullable": true
+          },
           "nickname": {
             "type": "string",
             "nullable": true
@@ -42766,12 +45146,37 @@
             },
             "nullable": true
           },
+          "likes": {
+            "type": "string",
+            "nullable": true
+          },
           "taboos": {
             "type": "string",
             "nullable": true
           },
           "note": {
             "type": "string",
+            "nullable": true
+          },
+          "customFields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FanCustomFieldItem"
+            },
+            "nullable": true
+          },
+          "nameHistory": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "exclusiveSongs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FanExclusiveSongItem"
+            },
             "nullable": true
           }
         },
@@ -42840,6 +45245,56 @@
             "minLength": 0,
             "type": "string",
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "SaveViewerFanCardTemplateRequest": {
+        "required": [
+          "defaultShowBirthdayPublicly",
+          "defaultShowCardPublicly",
+          "syncExistingSubmissions"
+        ],
+        "type": "object",
+        "properties": {
+          "preferredNickname": {
+            "type": "string",
+            "nullable": true
+          },
+          "pronunciation": {
+            "type": "string",
+            "nullable": true
+          },
+          "birthdayMonth": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "birthdayDay": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "likes": {
+            "type": "string",
+            "nullable": true
+          },
+          "interactionPreference": {
+            "type": "string",
+            "nullable": true
+          },
+          "bio": {
+            "type": "string",
+            "nullable": true
+          },
+          "defaultShowBirthdayPublicly": {
+            "type": "boolean"
+          },
+          "defaultShowCardPublicly": {
+            "type": "boolean"
+          },
+          "syncExistingSubmissions": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -43160,6 +45615,22 @@
         },
         "additionalProperties": false
       },
+      "Setting_FanProfile": {
+        "required": [
+          "enableSelfCard",
+          "selfCardPrompt"
+        ],
+        "type": "object",
+        "properties": {
+          "enableSelfCard": {
+            "type": "boolean"
+          },
+          "selfCardPrompt": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "Setting_Index": {
         "required": [
           "videos",
@@ -43474,7 +45945,6 @@
           "reviewImages",
           "allowImageUpload",
           "showPublicReplies",
-          "publishByDefault",
           "allowFollowUp",
           "maxFollowUps",
           "pauseAccepting",
@@ -43512,10 +45982,6 @@
             "type": "boolean",
             "nullable": true
           },
-          "publishByDefault": {
-            "type": "boolean",
-            "readOnly": true
-          },
           "allowFollowUp": {
             "type": "boolean"
           },
@@ -43548,23 +46014,6 @@
           "maxMessageLength": {
             "type": "integer",
             "format": "int32"
-          },
-          "blockedSenderHashes": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "按匿名来源 IP 哈希拉黑的列表",
-            "nullable": true
-          },
-          "blockedBiliUids": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "int64"
-            },
-            "description": "按 B 站 UID 拉黑的提问者列表",
-            "nullable": true
           }
         },
         "additionalProperties": false
@@ -44631,6 +47080,61 @@
         },
         "additionalProperties": false
       },
+      "SubmitFanSelfCardRequest": {
+        "required": [
+          "streamerId",
+          "showBirthdayPublicly",
+          "showCardPublicly",
+          "saveAsTemplate"
+        ],
+        "type": "object",
+        "properties": {
+          "streamerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "preferredNickname": {
+            "type": "string",
+            "nullable": true
+          },
+          "pronunciation": {
+            "type": "string",
+            "nullable": true
+          },
+          "birthdayMonth": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "birthdayDay": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "showBirthdayPublicly": {
+            "type": "boolean"
+          },
+          "showCardPublicly": {
+            "type": "boolean"
+          },
+          "likes": {
+            "type": "string",
+            "nullable": true
+          },
+          "interactionPreference": {
+            "type": "string",
+            "nullable": true
+          },
+          "bio": {
+            "type": "string",
+            "nullable": true
+          },
+          "saveAsTemplate": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
       "SupportTicketAuthorType": {
         "enum": [
           0,
@@ -45335,6 +47839,32 @@
         },
         "additionalProperties": false
       },
+      "ToggleFanTodoRequest": {
+        "required": [
+          "todoId",
+          "done"
+        ],
+        "type": "object",
+        "properties": {
+          "ouId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "uId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "todoId": {
+            "type": "string"
+          },
+          "done": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
       "ToggleGrantRuleRequest": {
         "required": [
           "id",
@@ -45488,6 +48018,52 @@
           },
           "public": {
             "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "UpdateFanCardSettingsRequest": {
+        "required": [
+          "enableSelfCard",
+          "selfCardPrompt"
+        ],
+        "type": "object",
+        "properties": {
+          "enableSelfCard": {
+            "type": "boolean"
+          },
+          "selfCardPrompt": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "UpdateFanMemoryRequest": {
+        "required": [
+          "memoryId",
+          "content"
+        ],
+        "type": "object",
+        "properties": {
+          "ouId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "uId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "memoryId": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "context": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -45758,6 +48334,30 @@
         },
         "additionalProperties": false
       },
+      "UpdateTemplateSettingsRequest": {
+        "required": [
+          "updateSongListTemplate",
+          "updateScheduleTemplate"
+        ],
+        "type": "object",
+        "properties": {
+          "songListTemplate": {
+            "type": "string",
+            "nullable": true
+          },
+          "updateSongListTemplate": {
+            "type": "boolean"
+          },
+          "scheduleTemplate": {
+            "type": "string",
+            "nullable": true
+          },
+          "updateScheduleTemplate": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
       "UpdateUserPagesModel": {
         "required": [
           "json"
@@ -45766,6 +48366,87 @@
         "properties": {
           "json": {
             "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "UpsertFanExclusiveSongRequest": {
+        "required": [
+          "songName"
+        ],
+        "type": "object",
+        "properties": {
+          "ouId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "uId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "latestKnownName": {
+            "type": "string",
+            "nullable": true
+          },
+          "songId": {
+            "type": "string",
+            "nullable": true
+          },
+          "songName": {
+            "type": "string"
+          },
+          "artist": {
+            "type": "string",
+            "nullable": true
+          },
+          "sceneTag": {
+            "type": "string",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "UpsertFanTodoRequest": {
+        "required": [
+          "content"
+        ],
+        "type": "object",
+        "properties": {
+          "ouId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "uId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "latestKnownName": {
+            "type": "string",
+            "nullable": true
+          },
+          "todoId": {
+            "type": "string",
+            "nullable": true
+          },
+          "content": {
+            "type": "string"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "done": {
+            "type": "boolean",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -45937,8 +48618,8 @@
           "musicRequest",
           "point",
           "questionDisplay",
-          "general",
           "index",
+          "fanProfile",
           "enableFunctions",
           "syncBiliLiveReserveToSchedule"
         ],
@@ -45965,11 +48646,11 @@
           "questionDisplay": {
             "$ref": "#/components/schemas/Setting_QuestionDisplay"
           },
-          "general": {
-            "$ref": "#/components/schemas/GeneralSettings"
-          },
           "index": {
             "$ref": "#/components/schemas/Setting_Index"
+          },
+          "fanProfile": {
+            "$ref": "#/components/schemas/Setting_FanProfile"
           },
           "enableFunctions": {
             "type": "array",
@@ -45978,10 +48659,6 @@
             }
           },
           "songListTemplate": {
-            "type": "string",
-            "nullable": true
-          },
-          "indexTemplate": {
             "type": "string",
             "nullable": true
           },
@@ -46159,6 +48836,210 @@
           "Accepted",
           "Rejected"
         ]
+      },
+      "ViewerFanCardOverviewResponse": {
+        "required": [
+          "biliUserId",
+          "biliName",
+          "template",
+          "submissions",
+          "suggestedStreamers"
+        ],
+        "type": "object",
+        "properties": {
+          "biliUserId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "biliName": {
+            "type": "string"
+          },
+          "biliAvatar": {
+            "type": "string",
+            "nullable": true
+          },
+          "template": {
+            "$ref": "#/components/schemas/ViewerFanCardTemplateDto"
+          },
+          "submissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ViewerStreamerSubmissionDto"
+            }
+          },
+          "suggestedStreamers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ViewerSuggestedStreamerDto"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ViewerFanCardTemplateDto": {
+        "required": [
+          "preferredNickname",
+          "pronunciation",
+          "likes",
+          "interactionPreference",
+          "bio",
+          "defaultShowBirthdayPublicly",
+          "defaultShowCardPublicly"
+        ],
+        "type": "object",
+        "properties": {
+          "preferredNickname": {
+            "type": "string"
+          },
+          "pronunciation": {
+            "type": "string"
+          },
+          "birthdayMonth": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "birthdayDay": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "likes": {
+            "type": "string"
+          },
+          "interactionPreference": {
+            "type": "string"
+          },
+          "bio": {
+            "type": "string"
+          },
+          "defaultShowBirthdayPublicly": {
+            "type": "boolean"
+          },
+          "defaultShowCardPublicly": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ViewerStreamerSubmissionDto": {
+        "required": [
+          "streamerId",
+          "streamerName",
+          "enableSelfCard",
+          "selfCardPrompt",
+          "submitted",
+          "preferredNickname",
+          "pronunciation",
+          "showBirthdayPublicly",
+          "showCardPublicly",
+          "likes",
+          "interactionPreference",
+          "bio"
+        ],
+        "type": "object",
+        "properties": {
+          "streamerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "streamerName": {
+            "type": "string"
+          },
+          "streamerAvatar": {
+            "type": "string",
+            "nullable": true
+          },
+          "enableSelfCard": {
+            "type": "boolean"
+          },
+          "selfCardPrompt": {
+            "type": "string"
+          },
+          "submitted": {
+            "type": "boolean"
+          },
+          "preferredNickname": {
+            "type": "string"
+          },
+          "pronunciation": {
+            "type": "string"
+          },
+          "birthdayMonth": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "birthdayDay": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "showBirthdayPublicly": {
+            "type": "boolean"
+          },
+          "showCardPublicly": {
+            "type": "boolean"
+          },
+          "likes": {
+            "type": "string"
+          },
+          "interactionPreference": {
+            "type": "string"
+          },
+          "bio": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ViewerSuggestedStreamerDto": {
+        "required": [
+          "streamerId",
+          "streamerName",
+          "enableSelfCard",
+          "hasSubmitted",
+          "isActiveGuard",
+          "point"
+        ],
+        "type": "object",
+        "properties": {
+          "streamerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "streamerName": {
+            "type": "string"
+          },
+          "streamerAvatar": {
+            "type": "string",
+            "nullable": true
+          },
+          "enableSelfCard": {
+            "type": "boolean"
+          },
+          "hasSubmitted": {
+            "type": "boolean"
+          },
+          "isActiveGuard": {
+            "type": "boolean"
+          },
+          "point": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
       },
       "ViolationTypes": {
         "enum": [
@@ -46806,6 +49687,9 @@
     },
     {
       "name": "Event"
+    },
+    {
+      "name": "FanSelfProfile"
     },
     {
       "name": "FanProfile"

@@ -21,4 +21,10 @@ export interface QuickNoteRequest {
   note?: string | null
   /** @nullable */
   tags?: string[] | null
+  /**
+   * 底部随手记单行内容（非空时写入记忆片段或待办）
+   * @nullable
+   */
+  quickEntry?: string | null
+  asTodo: boolean
 }

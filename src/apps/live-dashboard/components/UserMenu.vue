@@ -12,8 +12,11 @@ import {
   Eye,
   EyeOff,
   Filter,
+  Heart,
   Image as ImageIcon,
+  ListTodo,
   Loader2,
+  Send,
   ShieldBan,
   Sparkles,
   Star,
@@ -23,11 +26,13 @@ import {
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
 import { useAccount } from '@/api/account'
+import { getRelationStageLabel } from '@/api/fanProfile'
 import { FunctionTypes } from '@/api/generated/model'
 import { useFanPrivacy } from '@/shared/composables/useFanPrivacy'
 import { isTauri } from '@/shared/config'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
+import { Checkbox } from '@/shared/ui/checkbox'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { Input } from '@/shared/ui/input'
 import { Textarea } from '@/shared/ui/textarea'
@@ -61,6 +66,9 @@ const cloudActivity = computed(() => (event.value ? dashboard.fans.resolveActivi
 
 const nicknameDraft = ref('')
 const noteDraft = ref('')
+const quickEntryInput = ref('')
+const quickAsTodo = ref(false)
+const submittingQuickEntry = ref(false)
 const summarizing = ref(false)
 const savingMemory = ref(false)
 const togglingStar = ref(false)
@@ -69,12 +77,34 @@ const birthdayRevealed = ref(false)
 watch(
   [userKey, cloudProfile],
   ([key, profile], [prevKey]) => {
-    if (key !== prevKey) birthdayRevealed.value = false
+    if (key !== prevKey) {
+      birthdayRevealed.value = false
+      quickEntryInput.value = ''
+    }
     nicknameDraft.value = profile?.nickname ?? ''
     noteDraft.value = profile?.note || (key ? (dashboard.notes.get(key)?.note ?? '') : '')
   },
   { immediate: true },
 )
+
+async function submitQuickEntry() {
+  const e = event.value
+  const text = quickEntryInput.value.trim()
+  if (!e || !text || submittingQuickEntry.value) return
+  submittingQuickEntry.value = true
+  try {
+    const saved = await dashboard.fans.quickSave(e, {
+      quickEntry: text,
+      asTodo: quickAsTodo.value,
+    })
+    if (saved) {
+      quickEntryInput.value = ''
+      message.success(quickAsTodo.value ? '已记为约定待办' : '已写入随手记片段')
+    }
+  } finally {
+    submittingQuickEntry.value = false
+  }
+}
 
 const fullProfileHref = computed(() => {
   const e = event.value
@@ -244,6 +274,13 @@ onUnmounted(() => {
             <span :class="cloudProfile?.nickname ? 'text-xs text-muted-foreground font-normal' : ''">
               {{ event.uname || '匿名用户' }}
             </span>
+            <Badge
+              v-if="getRelationStageLabel(cloudProfile?.relationStage)"
+              variant="secondary"
+              class="text-[10px] px-1.5 py-0 font-normal"
+            >
+              {{ getRelationStageLabel(cloudProfile?.relationStage) }}
+            </Badge>
             <EventBadges
               :event="event"
               show-medal
@@ -263,6 +300,12 @@ onUnmounted(() => {
               >
                 <Cake class="size-3" />
                 <span>{{ formatBirthday(cloudProfile.birthdayMonth, cloudProfile.birthdayDay, birthdayRevealed) }}</span>
+                <span
+                  v-if="cloudProfile.birthdaySource === 'self'"
+                  class="text-[10px] opacity-80"
+                >
+                  ·自填
+                </span>
                 <EyeOff
                   v-if="birthdayRevealed && !privacyMode"
                   class="size-2.5 opacity-70"
@@ -304,18 +347,39 @@ onUnmounted(() => {
         <span>
           消费 {{ privacyMode ? '¥••••' : formatPrice(Math.max(cloudProfile?.totalPrice ?? 0, cloudActivity?.totalPrice ?? 0)) }}
         </span>
-        <span v-if="cloudProfile?.memoryCount">记忆 {{ cloudProfile.memoryCount }} 条</span>
+        <span
+          v-if="cloudProfile?.openTodoCount"
+          class="text-amber-600 dark:text-amber-400 font-medium inline-flex items-center gap-0.5"
+        >
+          <ListTodo class="size-3" />
+          待办 {{ cloudProfile.openTodoCount }}
+        </span>
+        <span v-else-if="cloudProfile?.memoryCount">记忆 {{ cloudProfile.memoryCount }} 条</span>
       </div>
 
-      <!-- 忌讳 / 雷区提醒 -->
+      <!-- 置顶忌讳 / 喜好提醒 -->
       <div
-        v-if="cloudProfile?.taboos"
-        class="flex items-start gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-700 dark:text-amber-300"
+        v-if="cloudProfile?.taboos || cloudProfile?.likes"
+        class="space-y-1"
       >
-        <AlertTriangle class="size-3.5 shrink-0 mt-0.5" />
-        <span class="wrap-anywhere">
-          {{ maskSensitiveText(cloudProfile.taboos, '已开启防露屏遮罩（忌讳提醒已隐藏）') }}
-        </span>
+        <div
+          v-if="cloudProfile?.taboos"
+          class="flex items-start gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-700 dark:text-amber-300"
+        >
+          <AlertTriangle class="size-3.5 shrink-0 mt-0.5" />
+          <span class="wrap-anywhere">
+            {{ maskSensitiveText(cloudProfile.taboos, '已开启防露屏遮罩（注意事项已隐藏）') }}
+          </span>
+        </div>
+        <div
+          v-if="cloudProfile?.likes"
+          class="flex items-start gap-1.5 rounded-md border border-primary/25 bg-primary/5 px-2.5 py-1.5 text-xs text-foreground"
+        >
+          <Heart class="size-3.5 text-primary shrink-0 mt-0.5" />
+          <span class="wrap-anywhere">
+            {{ maskSensitiveText(cloudProfile.likes, '已开启防露屏遮罩（喜好提醒已隐藏）') }}
+          </span>
+        </div>
       </div>
 
       <!-- AI 速览卡片 -->
@@ -476,8 +540,41 @@ onUnmounted(() => {
         :event="event"
       />
 
-      <!-- 快捷称呼 + 云端备注 -->
+      <!-- 快捷随手记 / 记待办 + 称呼与云端备注 -->
       <div class="grid gap-1.5">
+        <div
+          v-if="event.ouid || event.uid > 0"
+          class="flex items-center gap-1.5"
+        >
+          <Input
+            v-model="quickEntryInput"
+            class="flex-1"
+            :placeholder="quickAsTodo ? '记一条约定待办，回车保存...' : '随手记一句印象，回车保存...'"
+            @keydown.enter.prevent="submitQuickEntry"
+          />
+          <label class="flex items-center gap-1 text-[11px] text-muted-foreground cursor-pointer select-none shrink-0">
+            <Checkbox
+              :model-value="quickAsTodo"
+              @update:model-value="quickAsTodo = Boolean($event)"
+            />
+            <span>待办</span>
+          </label>
+          <Button
+            size="icon-xs"
+            variant="secondary"
+            :disabled="!quickEntryInput.trim() || submittingQuickEntry"
+            @click="submitQuickEntry"
+          >
+            <Loader2
+              v-if="submittingQuickEntry"
+              class="size-3 animate-spin"
+            />
+            <Send
+              v-else
+              class="size-3"
+            />
+          </Button>
+        </div>
         <Input
           v-if="event.ouid || event.uid > 0"
           v-model="nicknameDraft"

@@ -65,7 +65,7 @@ async function loadExpiringGuards() {
     const res = await fetchAnchorGuardExpireList(roomId, 1, 30)
     expiringGuards.value = res.items
       .filter((item) => item.daysLeft >= 0 && item.daysLeft <= 3)
-      .sort((a, b) => a.daysLeft - b.daysLeft)
+      .toSorted((a, b) => a.daysLeft - b.daysLeft)
       .map((item) => ({
         uid: item.uid,
         uname: item.uname,

@@ -28,7 +28,7 @@ export function useIndexTemplateData(props: IndexTemplateProps) {
   const isLoading = ref(true)
   const showHeaderImage = ref(true)
   const showAvatarFrame = ref(true)
-  const indexInfo = ref<ResponseUserIndexModel>({ links: {}, videos: [], notification: '' })
+  const indexInfo = ref<ResponseUserIndexModel>({ links: {}, linkOrder: [], videos: [], notification: '' })
 
   const hasBiliBinding = computed(() => !!props.userInfo?.biliId)
   const avatar = computed(() => {
@@ -113,8 +113,11 @@ export function useIndexTemplateData(props: IndexTemplateProps) {
 
   const orderedLinks = computed<[string, string][]>(() => {
     const entries = Object.entries(indexInfo.value.links || {})
-    if (!isOwner.value) return entries
-    const order = accountInfo.value?.settings?.index?.linkOrder
+    const order = indexInfo.value.linkOrder?.length
+      ? indexInfo.value.linkOrder
+      : isOwner.value
+        ? accountInfo.value?.settings?.index?.linkOrder
+        : undefined
     if (!order?.length) return entries
     const map = new Map(entries)
     const ordered = order.filter((key) => map.has(key)).map((key) => [key, map.get(key)!] as [string, string])
@@ -135,7 +138,7 @@ export function useIndexTemplateData(props: IndexTemplateProps) {
     showHeaderImage.value = true
     showAvatarFrame.value = true
     if (!userName) {
-      indexInfo.value = { links: {}, videos: [], notification: '' }
+      indexInfo.value = { links: {}, linkOrder: [], videos: [], notification: '' }
       isLoading.value = false
       return
     }
@@ -144,7 +147,7 @@ export function useIndexTemplateData(props: IndexTemplateProps) {
       const data = await getApiUserIndexGet({ id: userName })
       if (seq !== loadSeq) return
       if (data.code === 200) indexInfo.value = data.data
-      else if (data.code === 404) indexInfo.value = { links: {}, videos: [], notification: '' }
+      else if (data.code === 404) indexInfo.value = { links: {}, linkOrder: [], videos: [], notification: '' }
       else toast.error(`无法获取主页数据: ${data.message}`)
     } catch (error) {
       if (seq === loadSeq) toast.error(`无法获取主页数据: ${error}`)

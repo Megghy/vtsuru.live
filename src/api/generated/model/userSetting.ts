@@ -6,7 +6,7 @@
  * OpenAPI spec version: v1
  */
 import type { FunctionTypes } from './functionTypes'
-import type { GeneralSettings } from './generalSettings'
+import type { SettingFanProfile } from './settingFanProfile'
 import type { SettingIndex } from './settingIndex'
 import type { SettingMusicRequest } from './settingMusicRequest'
 import type { SettingPoint } from './settingPoint'
@@ -24,13 +24,11 @@ export interface UserSetting {
   musicRequest: SettingMusicRequest
   point: SettingPoint
   questionDisplay: SettingQuestionDisplay
-  general: GeneralSettings
   index: SettingIndex
+  fanProfile: SettingFanProfile
   enableFunctions: FunctionTypes[]
   /** @nullable */
   songListTemplate?: string | null
-  /** @nullable */
-  indexTemplate?: string | null
   /** @nullable */
   scheduleTemplate?: string | null
   syncBiliLiveReserveToSchedule: boolean

@@ -2,7 +2,7 @@
 import { Ban, Send } from 'lucide-vue-next'
 import { computed } from 'vue'
 
-import type { ResponseSongModel, SettingSongRequest } from '@/api/generated/model'
+import type { PublicSongRequestSetting, ResponseSongModel } from '@/api/generated/model'
 import { Button } from '@/shared/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip'
 
@@ -11,7 +11,7 @@ import { getSongRequestTooltip } from '../utils/songRequestUtils'
 const props = withDefaults(
   defineProps<{
     song: ResponseSongModel
-    liveRequestSettings?: SettingSongRequest
+    liveRequestSettings?: PublicSongRequestSetting
     authState: { isLoggedIn: boolean; isBiliAuthed: boolean }
     loading?: boolean
     disabled?: boolean

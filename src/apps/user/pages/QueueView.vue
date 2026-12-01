@@ -7,7 +7,7 @@ import { Undo2 } from 'lucide-vue-next'
 import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import type { ResponseQueueModel, ResponseUserInfo, SettingQueue } from '@/api/generated/model'
+import type { PublicQueueSetting, ResponseQueueModel, ResponseUserInfo } from '@/api/generated/model'
 import { QueueFrom, QueueSortType, QueueStatus } from '@/api/generated/model'
 import {
   getApiQueueGetActiveAndSettings,
@@ -49,7 +49,7 @@ const userPoints = ref<number | null>(null)
 const isPageActive = ref(true)
 
 const queueList = ref<ResponseQueueModel[]>([])
-const settings = ref<SettingQueue | null>(null)
+const settings = ref<PublicQueueSetting | null>(null)
 
 const teamSize = computed(() => Math.max(1, Math.min(20, Math.round(settings.value?.teamSize ?? 1))))
 const isTeamMode = computed(() => teamSize.value > 1)

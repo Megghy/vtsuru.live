@@ -8,14 +8,17 @@ import Home from '@vicons/ionicons5/es/Home'
 import Moon from '@vicons/ionicons5/es/Moon'
 import Sunny from '@vicons/ionicons5/es/Sunny'
 import { useElementSize, useMediaQuery } from '@vueuse/core'
+import { IdCard } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useAccount } from '@/api/account'
 import { ThemeType } from '@/api/client-types'
+import { getPublicStreamerFanCardConfig, type PublicStreamerFanCardConfig } from '@/api/fanProfile'
 import { useFollowingStates } from '@/api/following'
 import type { ResponseUserInfo } from '@/api/generated/model'
 import { WORKSPACE_LABELS, useManageWorkspace } from '@/apps/manage/composables/useManageWorkspace'
+import FanCardSubmitDialog from '@/apps/user/components/FanCardSubmitDialog.vue'
 import {
   fetchBiliProfile,
   fetchPublicUserInfo,
@@ -95,6 +98,19 @@ const isLoading = computed(() => loadStatus.value === 'idle' || loadStatus.value
 
 // UI 控制状态
 const registerAndLoginModalVisiable = ref(false)
+const fanCardConfig = ref<PublicStreamerFanCardConfig | null>(null)
+const fanCardDialogOpen = ref(false)
+
+async function loadFanCardConfig(streamerId: number) {
+  try {
+    const res = await getPublicStreamerFanCardConfig(streamerId)
+    if (res.code === 200 && res.data) {
+      fanCardConfig.value = res.data
+    }
+  } catch {
+    fanCardConfig.value = null
+  }
+}
 
 async function openAudienceEntry() {
   registerAndLoginModalVisiable.value = false
@@ -517,7 +533,21 @@ async function loadPublicUser(userId: string | string[] | undefined, signal: Abo
   updateMenuOptions()
   loadStatus.value = 'ready'
   void requestBiliUserData(fetchedUserInfo, signal)
+  void loadFanCardConfig(fetchedUserInfo.id)
 }
+
+watch(
+  [() => route.query['fan-card'], () => loadStatus.value],
+  ([fanCardParam, status]) => {
+    if (fanCardParam === '1' && status === 'ready') {
+      fanCardDialogOpen.value = true
+      const nextQuery = { ...route.query }
+      delete nextQuery['fan-card']
+      void router.replace({ query: nextQuery })
+    }
+  },
+  { immediate: true },
+)
 
 watch(
   [() => route.params.id, () => route.query.draftPreview, () => reloadVersion.value],
@@ -627,6 +657,18 @@ function scrollToTop() {
 
         <div class="layout-header__right flex items-center gap-2">
           <!-- 主题切换开关 -->
+          <Button
+            v-if="fanCardConfig?.enableSelfCard && !isOwner"
+            variant="outline"
+            size="xs"
+            @click="fanCardDialogOpen = true"
+          >
+            <IdCard
+              class="size-3.5 text-primary"
+              :class="{ 'mr-1': isDesktop }"
+            />
+            <span v-if="isDesktop">粉丝名片</span>
+          </Button>
           <Button
             size="icon-xs"
             variant="ghost"
@@ -791,7 +833,7 @@ function scrollToTop() {
 
           <div
             v-if="userInfo && !siderCollapsed"
-            class="p-2 text-center"
+            class="p-2 text-center space-y-1.5"
           >
             <FollowButton
               :user-id="userInfo.id"
@@ -799,6 +841,16 @@ function scrollToTop() {
               :followers="follows.states.value[userInfo.id]?.followers"
               @changed="follows.refresh"
             />
+            <Button
+              v-if="fanCardConfig?.enableSelfCard && !isOwner"
+              variant="outline"
+              size="xs"
+              class="w-full"
+              @click="fanCardDialogOpen = true"
+            >
+              <IdCard class="size-3.5 mr-1 text-primary" />
+              递交粉丝名片
+            </Button>
             <div
               v-if="follows.error.value"
               class="text-[11px] text-destructive mt-1"
@@ -1062,6 +1114,14 @@ function scrollToTop() {
       </div>
     </DialogContent>
   </Dialog>
+
+  <FanCardSubmitDialog
+    v-model:open="fanCardDialogOpen"
+    :streamer-id="userInfo?.id"
+    :streamer-name="userInfo?.streamerInfo?.name || userInfo?.name"
+    :streamer-avatar="siderAvatarUrl"
+    :self-card-prompt="fanCardConfig?.selfCardPrompt"
+  />
 </template>
 
 <style lang="stylus" scoped>

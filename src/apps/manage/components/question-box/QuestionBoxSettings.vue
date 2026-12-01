@@ -1,10 +1,16 @@
 <script setup lang="ts">
 import { Check, Eye, EyeOff, Info, Loader2, Settings, ShieldBan, Trash2 } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-import { SaveAccountSettings, SaveSetting, useAccount } from '@/api/account'
-import { ViolationTypes } from '@/api/generated/model'
-import type { SaftyLevels } from '@/api/generated/model'
+import { PatchSetting, SaveSetting, useAccount } from '@/api/account'
+import { SaftyLevels, ViolationTypes } from '@/api/generated/model'
+import type { ResponseQABlockedSenders, SettingQuestionBox, SettingSendEmail } from '@/api/generated/model'
+import {
+  getApiQaBlockedSenders,
+  postApiQaClearBlockedSenders,
+  postApiQaUnblockBiliUid,
+} from '@/api/generated/qa/qa'
+import { useSettingDraft } from '@/shared/composables/useSettingDraft'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
@@ -22,12 +28,47 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shar
 import { useMessage } from '@/shared/utils'
 import { useQuestionBox } from '@/store/useQuestionBox'
 
+function normalizeQuestionBoxSetting(raw?: Partial<SettingQuestionBox> | null): SettingQuestionBox {
+  return {
+    allowUnregistedUser: raw?.allowUnregistedUser ?? true,
+    allowAnonymous: raw?.allowAnonymous ?? true,
+    saftyLevel: raw?.saftyLevel ?? SaftyLevels.Disabled,
+    reviewImages: raw?.reviewImages ?? true,
+    blockedTags: raw?.blockedTags ? [...raw.blockedTags] : null,
+    allowImageUpload: raw?.allowImageUpload ?? true,
+    showPublicReplies: raw?.showPublicReplies ?? true,
+    defaultPublic: raw?.defaultPublic ?? true,
+    allowFollowUp: raw?.allowFollowUp ?? false,
+    maxFollowUps: Math.max(1, Math.min(10, Number(raw?.maxFollowUps || 3))),
+    pauseAccepting: raw?.pauseAccepting ?? false,
+    pauseMessage: raw?.pauseMessage ?? null,
+    notice: raw?.notice ?? null,
+    blockedKeywords: raw?.blockedKeywords ? [...raw.blockedKeywords] : null,
+    cooldownSeconds: Math.max(5, Math.min(3600, Number(raw?.cooldownSeconds || 30))),
+    maxMessageLength: Math.max(50, Math.min(10000, Number(raw?.maxMessageLength || 10000))),
+  }
+}
+
 const accountInfo = useAccount()
 const useQB = useQuestionBox()
 const message = useMessage()
 
+const { draft, canEdit, saveDraft, resetDraft } = useSettingDraft<SettingQuestionBox>({
+  source: () => accountInfo.value?.settings?.questionBox,
+  normalize: normalizeQuestionBoxSetting,
+  canEdit: () => Boolean(accountInfo.value?.id),
+  onSave: (payload) => SaveSetting('QuestionBox', payload),
+})
+
 const addTagName = ref('')
 const saveState = ref<'idle' | 'saving' | 'saved'>('idle')
+const isSavingEmail = ref(false)
+const blockedSenders = ref<ResponseQABlockedSenders>({
+  anonymousHashCount: 0,
+  blockedBiliUids: [],
+})
+const isUpdatingBlocked = ref(false)
+
 let saveTimer: number | undefined
 let savedHintTimer: number | undefined
 
@@ -35,7 +76,7 @@ const sortedTags = computed(() => useQB.tags.toSorted((a, b) => b.createAt - a.c
 
 const blockedKeywordsText = ref('')
 watch(
-  () => accountInfo.value?.settings?.questionBox?.blockedKeywords,
+  () => draft.value.blockedKeywords,
   (list) => {
     const joined = (list ?? []).join('\n')
     if (joined !== blockedKeywordsText.value) {
@@ -53,10 +94,10 @@ const levels = [
 ]
 
 const selectedSaftyLevel = computed({
-  get: () => String(accountInfo.value?.settings?.questionBox?.saftyLevel ?? 0),
+  get: () => String(draft.value.saftyLevel ?? 0),
   set: (val: string) => {
-    if (!val || !accountInfo.value?.settings?.questionBox) return
-    accountInfo.value.settings.questionBox.saftyLevel = Number(val) as SaftyLevels
+    if (!val || !canEdit.value) return
+    draft.value.saftyLevel = Number(val) as SaftyLevels
     scheduleSaveQuestionBoxSettings()
   },
 })
@@ -86,7 +127,7 @@ const availableBlockTags: BlockTagOption[] = [
 ]
 
 function isTagBlocked(tagType: ViolationTypes): boolean {
-  const current = accountInfo.value?.settings?.questionBox?.blockedTags
+  const current = draft.value.blockedTags
   if (!current || current.length === 0) {
     return availableBlockTags.find((t) => t.type === tagType)?.defaultChecked ?? false
   }
@@ -94,58 +135,49 @@ function isTagBlocked(tagType: ViolationTypes): boolean {
 }
 
 function toggleBlockTag(tagType: ViolationTypes) {
-  if (!accountInfo.value?.settings?.questionBox) return
-  const qb = accountInfo.value.settings.questionBox
-  let current = qb.blockedTags
-    ? [...qb.blockedTags]
+  if (!canEdit.value) return
+  let current = draft.value.blockedTags
+    ? [...draft.value.blockedTags]
     : availableBlockTags.filter((t) => t.defaultChecked).map((t) => t.type)
   if (current.includes(tagType)) {
     current = current.filter((t) => t !== tagType)
   } else {
     current.push(tagType)
   }
-  qb.blockedTags = current
+  draft.value.blockedTags = current
   scheduleSaveQuestionBoxSettings()
 }
 
 function commitBlockedKeywords() {
-  if (!accountInfo.value?.settings?.questionBox) return
+  if (!canEdit.value) return
   const items = blockedKeywordsText.value
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean)
     .slice(0, 100)
-  accountInfo.value.settings.questionBox.blockedKeywords = items
-  scheduleSaveQuestionBoxSettings(100)
-}
-
-function removeBlockedBiliUid(uid: number) {
-  const qb = accountInfo.value?.settings?.questionBox
-  if (!qb?.blockedBiliUids) return
-  qb.blockedBiliUids = qb.blockedBiliUids.filter((id) => id !== uid)
-  scheduleSaveQuestionBoxSettings(100)
-}
-
-function clearBlockedSenderHashes() {
-  const qb = accountInfo.value?.settings?.questionBox
-  if (!qb) return
-  qb.blockedSenderHashes = []
+  draft.value.blockedKeywords = items
   scheduleSaveQuestionBoxSettings(100)
 }
 
 function scheduleSaveQuestionBoxSettings(delayMs = 350) {
+  if (!canEdit.value) return
   window.clearTimeout(saveTimer)
   saveState.value = 'saving'
   saveTimer = window.setTimeout(() => {
-    void saveQuestionBoxSettings()
+    void persistQuestionBoxDraft()
   }, delayMs)
 }
 
-async function saveQuestionBoxSettings() {
-  if (!accountInfo.value?.settings?.questionBox) return
+async function persistQuestionBoxDraft() {
+  if (!canEdit.value) return
   saveState.value = 'saving'
   try {
-    await SaveSetting('QuestionBox', accountInfo.value.settings.questionBox)
+    const ok = await saveDraft()
+    if (!ok) {
+      saveState.value = 'idle'
+      resetDraft()
+      return
+    }
     saveState.value = 'saved'
     window.clearTimeout(savedHintTimer)
     savedHintTimer = window.setTimeout(() => {
@@ -153,18 +185,69 @@ async function saveQuestionBoxSettings() {
     }, 2200)
   } catch (err) {
     saveState.value = 'idle'
+    resetDraft()
     message.error(`保存设置时出错: ${err instanceof Error ? err.message : String(err)}`)
   }
 }
 
-async function saveNotificationSetting() {
-  if (!accountInfo.value?.settings?.sendEmail) return
+async function updateNotificationFlag(key: keyof SettingSendEmail, checked: boolean) {
+  if (!accountInfo.value?.settings?.sendEmail || isSavingEmail.value) return
+  isSavingEmail.value = true
   try {
-    const response = await SaveAccountSettings()
-    if (response.code === 200) message.success('通知设置已保存')
-    else message.error(`修改通知设置失败: ${response.message}`)
+    await PatchSetting('SendEmail', { [key]: checked })
+    message.success('通知设置已保存')
   } catch (err) {
-    message.error(`修改通知设置失败: ${err}`)
+    message.error(`修改通知设置失败: ${err instanceof Error ? err.message : String(err)}`)
+  } finally {
+    isSavingEmail.value = false
+  }
+}
+
+async function fetchBlockedSenders() {
+  if (!accountInfo.value?.id) return
+  try {
+    const res = await getApiQaBlockedSenders()
+    if (res.code === 200 && res.data) {
+      blockedSenders.value = res.data
+    }
+  } catch (err) {
+    console.warn('[QuestionBoxSettings] 获取拉黑来源失败:', err)
+  }
+}
+
+async function removeBlockedBiliUid(uid: number) {
+  if (isUpdatingBlocked.value) return
+  isUpdatingBlocked.value = true
+  try {
+    const res = await postApiQaUnblockBiliUid({ uid })
+    if (res.code === 200 && res.data) {
+      blockedSenders.value = res.data
+      message.success(`已解除 UID ${uid} 的拉黑`)
+    } else {
+      message.error(res.message || '解除拉黑失败')
+    }
+  } catch (err) {
+    message.error(`解除拉黑失败: ${err instanceof Error ? err.message : String(err)}`)
+  } finally {
+    isUpdatingBlocked.value = false
+  }
+}
+
+async function clearBlockedSenderHashes() {
+  if (isUpdatingBlocked.value) return
+  isUpdatingBlocked.value = true
+  try {
+    const res = await postApiQaClearBlockedSenders()
+    if (res.code === 200 && res.data) {
+      blockedSenders.value = res.data
+      message.success('已清空匿名来源拉黑名单')
+    } else {
+      message.error(res.message || '清空失败')
+    }
+  } catch (err) {
+    message.error(`清空失败: ${err instanceof Error ? err.message : String(err)}`)
+  } finally {
+    isUpdatingBlocked.value = false
   }
 }
 
@@ -173,6 +256,10 @@ function addTag() {
   void useQB.addTag(addTagName.value.trim())
   addTagName.value = ''
 }
+
+onMounted(() => {
+  void fetchBlockedSenders()
+})
 
 onBeforeUnmount(() => {
   window.clearTimeout(saveTimer)
@@ -184,7 +271,7 @@ onBeforeUnmount(() => {
   <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-1">
     <!-- 左栏：收件状态、基础设定、内容审查、通知设置 -->
     <div class="space-y-4">
-      <Card v-if="accountInfo?.settings?.questionBox">
+      <Card v-if="canEdit">
         <CardHeader class="py-3 px-4 border-b flex flex-row items-center justify-between space-y-0">
           <div class="flex items-center gap-2">
             <CardTitle class="text-xs">收件状态与公告</CardTitle>
@@ -207,7 +294,7 @@ onBeforeUnmount(() => {
         </CardHeader>
         <CardContent class="p-4 space-y-3">
           <SettingRow
-            v-model="accountInfo.settings.questionBox.pauseAccepting"
+            v-model="draft.pauseAccepting"
             type="switch"
             variant="compact"
             title="暂停接收新提问"
@@ -216,15 +303,15 @@ onBeforeUnmount(() => {
           />
 
           <FormField
-            v-if="accountInfo.settings.questionBox.pauseAccepting"
+            v-if="draft.pauseAccepting"
             label="暂停收件提示语"
             description="展示给访问提问页的观众（留空使用默认文案）"
           >
             <Input
-              :model-value="accountInfo.settings.questionBox.pauseMessage ?? ''"
+              :model-value="draft.pauseMessage ?? ''"
               maxlength="200"
               placeholder="例如：近期闭关准备新歌回，下周重新开放提问箱~"
-              @update:model-value="accountInfo.settings.questionBox.pauseMessage = String($event)"
+              @update:model-value="draft.pauseMessage = String($event)"
               @blur="scheduleSaveQuestionBoxSettings(100)"
             />
           </FormField>
@@ -234,11 +321,11 @@ onBeforeUnmount(() => {
             description="固定展示在提问输入框上方，最多 500 字"
           >
             <Textarea
-              :model-value="accountInfo.settings.questionBox.notice ?? ''"
+              :model-value="draft.notice ?? ''"
               maxlength="500"
               :rows="3"
               placeholder="例如：欢迎投递杂谈话题、歌曲推荐，不接受节奏与引战内容"
-              @update:model-value="accountInfo.settings.questionBox.notice = String($event)"
+              @update:model-value="draft.notice = String($event)"
               @blur="scheduleSaveQuestionBoxSettings(100)"
             />
           </FormField>
@@ -250,15 +337,13 @@ onBeforeUnmount(() => {
               class="min-w-0"
             >
               <NumberField
-                :model-value="accountInfo.settings.questionBox.cooldownSeconds || 30"
+                :model-value="draft.cooldownSeconds || 30"
                 :min="5"
                 :max="3600"
                 @update:model-value="
                   (val) => {
-                    if (accountInfo?.settings?.questionBox) {
-                      accountInfo.settings.questionBox.cooldownSeconds = Number(val) || 30
-                      scheduleSaveQuestionBoxSettings()
-                    }
+                    draft.cooldownSeconds = Number(val) || 30
+                    scheduleSaveQuestionBoxSettings()
                   }
                 "
               />
@@ -269,16 +354,14 @@ onBeforeUnmount(() => {
               class="min-w-0"
             >
               <NumberField
-                :model-value="accountInfo.settings.questionBox.maxMessageLength || 10000"
+                :model-value="draft.maxMessageLength || 10000"
                 :min="50"
                 :max="10000"
                 :step="100"
                 @update:model-value="
                   (val) => {
-                    if (accountInfo?.settings?.questionBox) {
-                      accountInfo.settings.questionBox.maxMessageLength = Number(val) || 10000
-                      scheduleSaveQuestionBoxSettings()
-                    }
+                    draft.maxMessageLength = Number(val) || 10000
+                    scheduleSaveQuestionBoxSettings()
                   }
                 "
               />
@@ -287,27 +370,27 @@ onBeforeUnmount(() => {
         </CardContent>
       </Card>
 
-      <Card v-if="accountInfo?.settings?.questionBox">
+      <Card v-if="canEdit">
         <CardHeader class="py-3 px-4 border-b">
           <CardTitle class="text-xs">基础权限与展示</CardTitle>
         </CardHeader>
         <CardContent class="p-4 space-y-2">
           <SettingRow
-            v-model="accountInfo.settings.questionBox.allowUnregistedUser"
+            v-model="draft.allowUnregistedUser"
             type="switch"
             variant="compact"
             title="允许未注册/未登录用户提问"
             @change="scheduleSaveQuestionBoxSettings(100)"
           />
           <SettingRow
-            v-model="accountInfo.settings.questionBox.allowAnonymous"
+            v-model="draft.allowAnonymous"
             type="switch"
             variant="compact"
             title="允许已登录用户隐藏身份"
             @change="scheduleSaveQuestionBoxSettings(100)"
           />
           <SettingRow
-            v-model="accountInfo.settings.questionBox.allowImageUpload"
+            v-model="draft.allowImageUpload"
             type="switch"
             variant="compact"
             title="允许上传图片"
@@ -317,13 +400,11 @@ onBeforeUnmount(() => {
             type="switch"
             variant="compact"
             title="在提问页显示公开回复"
-            :model-value="accountInfo.settings.questionBox.showPublicReplies !== false"
+            :model-value="draft.showPublicReplies !== false"
             @change="
               (checked) => {
-                if (accountInfo?.settings?.questionBox) {
-                  accountInfo.settings.questionBox.showPublicReplies = Boolean(checked)
-                  scheduleSaveQuestionBoxSettings(100)
-                }
+                draft.showPublicReplies = Boolean(checked)
+                scheduleSaveQuestionBoxSettings(100)
               }
             "
           />
@@ -331,26 +412,24 @@ onBeforeUnmount(() => {
             type="switch"
             variant="compact"
             title="新提问默认公开展示"
-            :model-value="accountInfo.settings.questionBox.defaultPublic !== false"
+            :model-value="draft.defaultPublic !== false"
             @change="
               (checked) => {
-                if (accountInfo?.settings?.questionBox) {
-                  accountInfo.settings.questionBox.defaultPublic = Boolean(checked)
-                  scheduleSaveQuestionBoxSettings(100)
-                }
+                draft.defaultPublic = Boolean(checked)
+                scheduleSaveQuestionBoxSettings(100)
               }
             "
           />
           <SettingRow
-            v-model="accountInfo.settings.questionBox.allowFollowUp"
+            v-model="draft.allowFollowUp"
             type="switch"
             variant="compact"
             title="允许有身份的提问者在回复后追问"
             @change="scheduleSaveQuestionBoxSettings(100)"
           />
           <SettingRow
-            v-if="accountInfo.settings.questionBox.allowFollowUp"
-            v-model="accountInfo.settings.questionBox.maxFollowUps"
+            v-if="draft.allowFollowUp"
+            v-model="draft.maxFollowUps"
             type="number"
             variant="compact"
             title="每条提问最多追问次数"
@@ -361,7 +440,7 @@ onBeforeUnmount(() => {
         </CardContent>
       </Card>
 
-      <Card v-if="accountInfo?.settings?.questionBox">
+      <Card v-if="canEdit">
         <CardHeader class="py-3 px-4 border-b">
           <CardTitle class="text-xs">内容审查与屏蔽词</CardTitle>
         </CardHeader>
@@ -418,13 +497,11 @@ onBeforeUnmount(() => {
               variant="compact"
               title="审查提问附带的图片"
               description="多模态识别全部配图中的违规内容"
-              :model-value="accountInfo.settings.questionBox.reviewImages !== false"
+              :model-value="draft.reviewImages !== false"
               @change="
                 (checked) => {
-                  if (accountInfo?.settings?.questionBox) {
-                    accountInfo.settings.questionBox.reviewImages = Boolean(checked)
-                    scheduleSaveQuestionBoxSettings(100)
-                  }
+                  draft.reviewImages = Boolean(checked)
+                  scheduleSaveQuestionBoxSettings(100)
                 }
               "
             />
@@ -450,18 +527,20 @@ onBeforeUnmount(() => {
         </CardHeader>
         <CardContent class="p-4 space-y-2">
           <SettingRow
-            v-model="accountInfo.settings.sendEmail.recieveQA"
             type="switch"
             variant="compact"
             title="收到新提问时发送邮件通知"
-            @change="saveNotificationSetting"
+            :disabled="isSavingEmail"
+            :model-value="accountInfo.settings.sendEmail.recieveQA"
+            @change="(val) => updateNotificationFlag('recieveQA', Boolean(val))"
           />
           <SettingRow
-            v-model="accountInfo.settings.sendEmail.recieveQAReply"
             type="switch"
             variant="compact"
             title="我发送的提问收到回复时发送邮件通知"
-            @change="saveNotificationSetting"
+            :disabled="isSavingEmail"
+            :model-value="accountInfo.settings.sendEmail.recieveQAReply"
+            @change="(val) => updateNotificationFlag('recieveQAReply', Boolean(val))"
           />
         </CardContent>
       </Card>
@@ -568,24 +647,24 @@ onBeforeUnmount(() => {
         </CardContent>
       </Card>
 
-      <Card v-if="accountInfo?.settings?.questionBox">
+      <Card v-if="canEdit">
         <CardHeader class="py-3 px-4 border-b flex flex-row items-center justify-between space-y-0">
           <CardTitle class="text-xs">已拉黑的提问来源</CardTitle>
           <ShieldBan class="size-4 text-muted-foreground" />
         </CardHeader>
         <CardContent class="p-4 space-y-3 text-xs">
           <div class="flex-between">
-            <span class="text-muted-foreground">匿名来源哈希黑名单</span>
+            <span class="text-muted-foreground">匿名来源黑名单</span>
             <div class="flex items-center gap-2">
               <Badge
                 variant="secondary"
                 size="xs"
                 class="tabular-nums"
               >
-                {{ accountInfo.settings.questionBox.blockedSenderHashes?.length ?? 0 }} 条
+                {{ blockedSenders.anonymousHashCount }} 条
               </Badge>
               <Popconfirm
-                v-if="(accountInfo.settings.questionBox.blockedSenderHashes?.length ?? 0) > 0"
+                v-if="blockedSenders.anonymousHashCount > 0"
                 title="清空匿名黑名单？"
                 description="清空后之前被拉黑的匿名来源将恢复投稿权限。"
                 @confirm="clearBlockedSenderHashes"
@@ -593,6 +672,7 @@ onBeforeUnmount(() => {
                 <Button
                   size="xs"
                   variant="outline"
+                  :disabled="isUpdatingBlocked"
                 >
                   清空
                 </Button>
@@ -601,13 +681,13 @@ onBeforeUnmount(() => {
           </div>
 
           <div
-            v-if="accountInfo.settings.questionBox.blockedBiliUids?.length"
+            v-if="blockedSenders.blockedBiliUids.length"
             class="space-y-1.5 pt-2 border-t border-border/60"
           >
             <div class="text-[11px] text-muted-foreground">已拉黑的 B 站 UID</div>
             <div class="flex items-center gap-1.5 flex-wrap">
               <Badge
-                v-for="uid in accountInfo.settings.questionBox.blockedBiliUids"
+                v-for="uid in blockedSenders.blockedBiliUids"
                 :key="uid"
                 variant="outline"
                 class="gap-1 pr-1 tabular-nums"
@@ -616,7 +696,8 @@ onBeforeUnmount(() => {
                 <button
                   type="button"
                   aria-label="解除拉黑"
-                  class="hover:text-destructive"
+                  class="hover:text-destructive disabled:opacity-50"
+                  :disabled="isUpdatingBlocked"
                   @click="removeBlockedBiliUid(uid)"
                 >
                   ×

@@ -10,6 +10,7 @@ export type GetApiFanProfileListParams = {
   keyword?: string
   filter?: string
   tag?: string
+  stage?: string
   sort?: string
   page?: number
   pageSize?: number

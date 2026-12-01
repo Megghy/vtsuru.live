@@ -2,7 +2,7 @@
 import { Copy, Music, Send, Shuffle } from 'lucide-vue-next'
 import { computed } from 'vue'
 
-import type { ResponseSongModel, SettingSongRequest } from '@/api/generated/model'
+import type { PublicSongRequestSetting, ResponseSongModel } from '@/api/generated/model'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
@@ -16,7 +16,7 @@ const props = defineProps<{
   open: boolean
   song: ResponseSongModel | null
   isSelf?: boolean
-  liveRequestSettings?: SettingSongRequest
+  liveRequestSettings?: PublicSongRequestSetting
   canReroll?: boolean
 }>()
 

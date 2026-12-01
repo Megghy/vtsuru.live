@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 
-import { SaveAccountSettings, SaveEnableFunctions, useAccount } from '@/api/account'
-import { FunctionTypes } from '@/api/generated/model'
+import { PatchSetting, SetFunctionEnabled, useAccount } from '@/api/account'
+import { FunctionTypes, type SettingSendEmail } from '@/api/generated/model'
 import { useRouteQueryParam } from '@/composables/useRouteQueryParam'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Checkbox } from '@/shared/ui/checkbox'
 import { Separator } from '@/shared/ui/separator'
 import { SettingRow } from '@/shared/ui/setting-row'
-import { Switch } from '@/shared/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { useMessage } from '@/shared/utils'
 
@@ -40,52 +39,32 @@ const functionList: { type: FunctionTypes; label: string }[] = [
 ]
 
 function isFunctionEnabled(fn: FunctionTypes): boolean {
-  return accountInfo.value?.settings.enableFunctions.includes(fn) ?? false
+  return accountInfo.value?.settings?.enableFunctions?.includes(fn) ?? false
 }
 
 async function toggleFunction(fn: FunctionTypes, checked: boolean) {
-  if (!accountInfo.value) return
+  if (!accountInfo.value || isSaving.value) return
   isSaving.value = true
-  const list = accountInfo.value.settings.enableFunctions
-  if (checked) {
-    if (!list.includes(fn)) list.push(fn)
-  } else {
-    accountInfo.value.settings.enableFunctions = list.filter((f) => f !== fn)
-  }
-
   try {
-    const response = await SaveEnableFunctions(accountInfo.value.settings.enableFunctions)
-    if (response.code !== 200) {
+    const ok = await SetFunctionEnabled(fn, checked)
+    if (!ok) {
       message.error('修改失败')
-      // 回滚
-      if (checked) {
-        accountInfo.value.settings.enableFunctions = list.filter((f) => f !== fn)
-      } else if (!list.includes(fn)) {
-        list.push(fn)
-      }
     }
   } catch (err) {
-    message.error(`修改失败: ${err}`)
-    if (checked) {
-      accountInfo.value.settings.enableFunctions = list.filter((f) => f !== fn)
-    } else if (!list.includes(fn)) {
-      list.push(fn)
-    }
+    message.error(`修改失败: ${err instanceof Error ? err.message : String(err)}`)
   } finally {
     isSaving.value = false
   }
 }
 
-/** 保存账户设置 */
-async function SaveComboSetting() {
-  if (!accountInfo.value) return
+async function updateEmailFlag(key: keyof SettingSendEmail, checked: boolean) {
+  if (!accountInfo.value?.settings?.sendEmail || isSaving.value) return
   isSaving.value = true
   try {
-    const response = await SaveAccountSettings()
-    if (response.code === 200) message.success('已保存')
-    else message.error('修改失败')
+    await PatchSetting('SendEmail', { [key]: checked })
+    message.success('已保存')
   } catch (err) {
-    message.error(`修改失败: ${err}`)
+    message.error(`修改失败: ${err instanceof Error ? err.message : String(err)}`)
   } finally {
     isSaving.value = false
   }
@@ -135,7 +114,7 @@ async function SaveComboSetting() {
           <div class="space-y-2">
             <span class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">邮件通知</span>
             <div
-              v-if="accountInfo"
+              v-if="accountInfo?.settings?.sendEmail"
               class="flex flex-col gap-2"
             >
               <SettingRow
@@ -144,12 +123,7 @@ async function SaveComboSetting() {
                 variant="compact"
                 :disabled="isSaving"
                 :model-value="accountInfo.settings.sendEmail.recieveQA"
-                @change="
-                  (val) => {
-                    accountInfo.settings.sendEmail.recieveQA = val
-                    SaveComboSetting()
-                  }
-                "
+                @change="(val) => updateEmailFlag('recieveQA', Boolean(val))"
               />
 
               <SettingRow
@@ -158,12 +132,7 @@ async function SaveComboSetting() {
                 variant="compact"
                 :disabled="isSaving"
                 :model-value="accountInfo.settings.sendEmail.recieveQAReply"
-                @change="
-                  (val) => {
-                    accountInfo.settings.sendEmail.recieveQAReply = val
-                    SaveComboSetting()
-                  }
-                "
+                @change="(val) => updateEmailFlag('recieveQAReply', Boolean(val))"
               />
 
               <SettingRow
@@ -172,12 +141,7 @@ async function SaveComboSetting() {
                 variant="compact"
                 :disabled="isSaving"
                 :model-value="accountInfo.settings.sendEmail.receiveOrder"
-                @change="
-                  (val) => {
-                    accountInfo.settings.sendEmail.receiveOrder = val
-                    SaveComboSetting()
-                  }
-                "
+                @change="(val) => updateEmailFlag('receiveOrder', Boolean(val))"
               />
             </div>
           </div>

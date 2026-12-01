@@ -186,6 +186,10 @@ const routes: Array<RouteRecordRaw> = [
         redirect: (to) => ({ name: 'bili-user-forum', query: to.query, hash: to.hash }),
       },
       {
+        path: 'fan-card',
+        redirect: (to) => ({ name: 'bili-user-fan-card', query: to.query, hash: to.hash }),
+      },
+      {
         path: 'settings',
         redirect: (to) => ({ name: 'bili-user-settings', query: to.query, hash: to.hash }),
       },

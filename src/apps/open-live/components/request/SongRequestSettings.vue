@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { Plus, X } from 'lucide-vue-next'
-import { computed, onMounted, ref, watch } from 'vue'
+import { ref } from 'vue'
 import { toast } from 'vue-sonner'
 
 import { SaveSetting, useAccount } from '@/api/account'
 import { QueueGiftFilterType, QueueSortType, type SettingSongRequest } from '@/api/generated/model'
 import StickyDraftSaveBar from '@/apps/open-live/components/shared/StickyDraftSaveBar.vue'
 import { useLiveRequest } from '@/composables/useLiveRequest'
-import { useUnsavedChangesGuard } from '@/shared/composables/useUnsavedChangesGuard'
+import { useSettingDraft } from '@/shared/composables/useSettingDraft'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -89,9 +89,21 @@ function normalizeSetting(raw?: Partial<SettingSongRequest> | null): SettingSong
 const liveRequest = useLiveRequest()
 const accountInfo = useAccount()
 
-const draft = ref<SettingSongRequest>(createDefaultSongRequestSetting())
-const savedSnapshot = ref('')
-const isSaving = ref(false)
+const {
+  draft,
+  canEdit,
+  isDirty,
+  isSaving,
+  resetDraft: rawResetDraft,
+  saveDraft,
+} = useSettingDraft<SettingSongRequest>({
+  source: () => accountInfo.value?.settings?.songRequest,
+  normalize: normalizeSetting,
+  canEdit: () => liveRequest.configCanEdit,
+  guardMessage: '点播规则存在未保存的更改，离开后将会丢失，确定要离开吗？',
+  onSave: (payload) => SaveSetting('SongRequest', payload),
+})
+
 const newGiftName = ref('')
 const newBlacklistWord = ref('')
 
@@ -123,62 +135,18 @@ function removeBlacklistWord(word: string) {
   draft.value.songNameBlacklist = (draft.value.songNameBlacklist ?? []).filter((w) => w !== word)
 }
 
-const canEdit = computed(() => liveRequest.configCanEdit)
-
-function syncDraftFromSource(raw?: Partial<SettingSongRequest> | null) {
-  const normalized = normalizeSetting(raw)
-  draft.value = normalized
-  savedSnapshot.value = JSON.stringify(normalized)
-}
-
-const isDirty = computed(() => {
-  if (!canEdit.value || !savedSnapshot.value) return false
-  return JSON.stringify(draft.value) !== savedSnapshot.value
-})
-
-useUnsavedChangesGuard(() => isDirty.value, '点播规则存在未保存的更改，离开后将会丢失，确定要离开吗？')
-
-function initDraft() {
-  if (accountInfo.value?.settings?.songRequest) {
-    syncDraftFromSource(accountInfo.value.settings.songRequest)
-  } else {
-    syncDraftFromSource(undefined)
-  }
-}
-
-onMounted(() => {
-  initDraft()
-})
-
-watch(
-  [() => accountInfo.value?.id, () => accountInfo.value?.settings?.songRequest],
-  () => {
-    if (!isDirty.value) {
-      initDraft()
-    }
-  },
-  { deep: true },
-)
-
 function resetDraft() {
-  if (!savedSnapshot.value) return
-  syncDraftFromSource(JSON.parse(savedSnapshot.value) as SettingSongRequest)
+  rawResetDraft()
   toast.info('已还原未保存的更改')
 }
 
 async function saveSettings() {
   if (!accountInfo.value?.id) return
-  isSaving.value = true
   try {
-    const payload = normalizeSetting(draft.value)
-    await SaveSetting('SongRequest', payload)
-    accountInfo.value.settings.songRequest = payload
-    syncDraftFromSource(payload)
-    toast.success('点播规则已保存')
+    const ok = await saveDraft()
+    if (ok) toast.success('点播规则已保存')
   } catch (err) {
     toast.error(`保存失败: ${err instanceof Error ? err.message : String(err)}`)
-  } finally {
-    isSaving.value = false
   }
 }
 </script>

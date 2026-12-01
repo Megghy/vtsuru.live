@@ -11,6 +11,8 @@ export interface FanOverviewStats {
   starredCount: number
   upcomingBirthdays: number
   pendingFactsCount: number
+  openTodosCount: number
+  selfSubmittedCount: number
   activeGuardsCount: number
   dormantOldFansCount: number
 }

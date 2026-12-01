@@ -13,6 +13,7 @@ import {
   toggleFanStar,
 } from '@/api/fanProfile'
 import { EventDataTypes } from '@/api/generated/model'
+import { broadcastFanProfileSync, useFanProfileSyncListener } from '@/shared/composables/useFanProfileSync'
 
 import { dashboardDB } from '../core/db'
 import type { DashboardEvent } from '../core/types'
@@ -29,10 +30,14 @@ export interface FanLiveAlert {
 export interface FanInlineMeta {
   profile?: FanProfileDashboardItem
   isStarred: boolean
+  relationStage: string
   nickname: string
   pronunciation: string
   tags: string[]
+  likes: string
   taboos: string
+  openTodoCount: number
+  hasSelfProfile: boolean
   isBirthdayToday: boolean
   isAnniversaryToday: boolean
   anniversaryTitle: string
@@ -222,10 +227,14 @@ export function useFanProfiles() {
     return {
       profile,
       isStarred: !!profile?.isStarred,
+      relationStage: profile?.relationStage || '',
       nickname: profile?.nickname || '',
       pronunciation: profile?.pronunciation || '',
       tags: (profile?.tags ?? []).slice(0, 2),
+      likes: profile?.likes || '',
       taboos: profile?.taboos || '',
+      openTodoCount: profile?.openTodoCount ?? 0,
+      hasSelfProfile: !!profile?.hasSelfProfile,
       isBirthdayToday,
       isAnniversaryToday,
       anniversaryTitle,
@@ -236,6 +245,10 @@ export function useFanProfiles() {
         (profile.isStarred ||
           profile.nickname ||
           profile.note ||
+          profile.likes ||
+          profile.taboos ||
+          profile.openTodoCount > 0 ||
+          profile.hasSelfProfile ||
           profile.tags.length > 0 ||
           profile.aiSummary ||
           profile.birthdayMonth ||
@@ -308,7 +321,7 @@ export function useFanProfiles() {
 
   async function quickSave(
     event: Pick<DashboardEvent, 'uid' | 'ouid' | 'uname'>,
-    patch: { nickname?: string; note?: string; tags?: string[] },
+    patch: { nickname?: string; note?: string; tags?: string[]; quickEntry?: string; asTodo?: boolean },
   ) {
     const res = await saveQuickFanNote({
       oUId: event.ouid || undefined,
@@ -318,6 +331,7 @@ export function useFanProfiles() {
     })
     if (res.code === 200 && res.data) {
       indexProfile(res.data)
+      broadcastFanProfileSync('updated', res.data.canonicalOUId)
       return res.data
     }
     toast.error(res.message || '保存粉丝档案失败')
@@ -348,6 +362,7 @@ export function useFanProfiles() {
       const existing = resolveProfile(event)
       if (existing) existing.memoryCount++
       else void load()
+      broadcastFanProfileSync('updated', existing?.canonicalOUId)
       toast.success('已收藏为粉丝记忆片段')
       return true
     }
@@ -371,6 +386,7 @@ export function useFanProfiles() {
       } else {
         void load()
       }
+      broadcastFanProfileSync('updated', existing?.canonicalOUId)
       toast.success(next ? '已设为重点粉丝' : '已取消重点粉丝')
       return true
     }
@@ -393,20 +409,26 @@ export function useFanProfiles() {
           uId: d.uId,
           aliasOUIds: d.aliasOUIds,
           isStarred: d.isStarred,
+          relationStage: d.relationStage || '',
           nickname: d.nickname,
           pronunciation: d.pronunciation,
           birthdayMonth: d.birthdayMonth,
           birthdayDay: d.birthdayDay,
+          birthdaySource: d.birthdaySource,
           anniversaryDate: d.anniversaryDate,
           anniversaries: d.anniversaries ?? [],
           tags: d.tags,
+          likes: d.likes || '',
           taboos: d.taboos,
           note: d.note,
           latestKnownName: d.latestKnownName,
           aiSummary: d.aiSummary,
           aiStyle: d.aiStyle,
           memoryCount: d.memories.length,
+          openTodoCount: (d.todos ?? []).filter((t) => !t.done).length,
+          exclusiveSongsCount: (d.exclusiveSongs ?? []).length,
           pendingFactCount: d.pendingFacts.length,
+          hasSelfProfile: Boolean(d.selfProfile),
           liveCount: d.liveCount,
           totalPrice: d.totalPrice,
           lastActiveAt: d.lastActiveAt,
@@ -414,12 +436,19 @@ export function useFanProfiles() {
           isActiveGuard: d.guard?.isActive ?? false,
         })
       }
+      broadcastFanProfileSync('updated', d.canonicalOUId)
       toast.success('AI 粉丝画像已更新')
       return res.data
     }
     toast.error(res.message || 'AI 画像生成失败')
     return null
   }
+
+  useFanProfileSyncListener(() => {
+    if (loaded.value) {
+      void load()
+    }
+  })
 
   return reactive({
     loaded,

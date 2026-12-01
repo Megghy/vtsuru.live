@@ -11,7 +11,9 @@ import Warning24Regular from '@vicons/fluent/es/Warning24Regular'
 import { useDebounceFn } from '@vueuse/core'
 import { format } from 'date-fns'
 import { saveAs } from 'file-saver'
+import { UserRoundSearch } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 
 import { useAccount } from '@/api/account'
 import type { ResponsePointUserModel, SettingPoint } from '@/api/generated/model'
@@ -46,6 +48,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
 import { objectsToCSV, useMessage } from '@/shared/utils'
 
+import FanProfileDetailSheet from '@/apps/manage/pages/fan/FanProfileDetailSheet.vue'
+
 import PointUserDetailCard from './PointUserDetailCard.vue'
 
 type UserSortKey = 'updateAt_desc' | 'point_desc' | 'point_asc' | 'order_desc'
@@ -64,6 +68,18 @@ const emit = defineEmits<{
 
 const message = useMessage()
 const accountInfo = useAccount()
+const route = useRoute()
+
+const fanSheetOpen = ref(false)
+const fanSheetOuid = ref<string | undefined>()
+const fanSheetUid = ref<number | undefined>()
+
+function openFanSheet(user: ResponsePointUserModel) {
+  const info = user.info
+  fanSheetOuid.value = info?.openId && info.openId !== emptyOpenId ? info.openId : undefined
+  fanSheetUid.value = info?.userId && info.userId > 0 ? info.userId : undefined
+  fanSheetOpen.value = true
+}
 
 const settings = usePersistedStorage<PointUserSettings>('Settings.Point.Users', {
   onlyAuthed: false,
@@ -452,6 +468,18 @@ function exportData() {
   }
 }
 
+watch(
+  () => route.query.keyword,
+  (kw) => {
+    if (typeof kw === 'string' && kw.trim()) {
+      searchKeyword.value = kw.trim()
+      debouncedSearchKeyword.value = kw.trim()
+      pn.value = 1
+    }
+  },
+  { immediate: true },
+)
+
 onMounted(() => {
   void refresh()
 })
@@ -736,6 +764,14 @@ onMounted(() => {
                     <TableCell class="text-right pr-4">
                       <div class="inline-flex items-center gap-1">
                         <Button
+                          v-if="user.info.userId > 0 || (user.info.openId && user.info.openId !== emptyOpenId)"
+                          variant="ghost"
+                          size="xs"
+                          @click="openFanSheet(user)"
+                        >
+                          档案
+                        </Button>
+                        <Button
                           variant="ghost"
                           size="xs"
                           :disabled="!getPointUserTargetParams(user)"
@@ -828,10 +864,20 @@ onMounted(() => {
         side="right"
         class="w-full sm:max-w-3xl flex flex-col p-0 gap-0"
       >
-        <SheetHeader class="px-5 py-3.5 border-b border-border/70">
+        <SheetHeader class="px-5 py-3.5 border-b border-border/70 flex-row items-center justify-between gap-2 space-y-0">
           <SheetTitle class="text-sm font-semibold">
             用户详情 · {{ currentUser?.info?.name || '未知用户' }}
           </SheetTitle>
+          <Button
+            v-if="currentUser && (currentUser.info.userId > 0 || (currentUser.info.openId && currentUser.info.openId !== emptyOpenId))"
+            variant="outline"
+            size="xs"
+            class="mr-6"
+            @click="openFanSheet(currentUser)"
+          >
+            <UserRoundSearch class="size-3.5 mr-1" />
+            粉丝档案
+          </Button>
         </SheetHeader>
         <div class="flex-1 min-h-0 overflow-y-auto scrollbar-thin">
           <PointUserDetailCard
@@ -1054,5 +1100,11 @@ onMounted(() => {
         </DialogFooter>
       </DialogContent>
     </Dialog>
+
+    <FanProfileDetailSheet
+      v-model:open="fanSheetOpen"
+      :ouid="fanSheetOuid"
+      :uid="fanSheetUid"
+    />
   </div>
 </template>

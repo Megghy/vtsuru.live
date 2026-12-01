@@ -17,8 +17,6 @@ export interface ResponseUserInfo {
   /** @nullable */
   biliRoomId?: number | null
   canRequestSong: boolean
-  /** @nullable */
-  indexNotification?: string | null
   streamerInfo: StreamerBaseModel
   liveReserve?: LiveReserveInfo
   extra?: ResponseUserInfoExtra

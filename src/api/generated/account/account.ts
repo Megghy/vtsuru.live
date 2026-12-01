@@ -24,7 +24,6 @@ import type {
   PostApiAccountResetEmailParams,
   PostApiAccountResetPasswordParams,
   PostApiAccountUpdateConsumptionSettingParams,
-  PostApiAccountUpdateSingleSettingParams,
   PostApiAccountVerifyResetPasswordParams,
   PrepareAccountBiliAuthRequest,
   RegisterModel,
@@ -35,25 +34,17 @@ import type {
   ResponseResultOfResponseAccountInfo,
   ResponseResultOfString,
   ResponseResultOfTempResponseAloginModel,
-  UserSetting,
+  SettingFanProfile,
+  SettingIndex,
+  SettingMusicRequest,
+  SettingPoint,
+  SettingQuestionBox,
+  SettingQuestionDisplay,
+  SettingQueue,
+  SettingSendEmail,
+  SettingSongRequest,
+  UpdateTemplateSettingsRequest,
 } from '../model'
-
-// https://stackoverflow.com/questions/49579094/typescript-conditional-types-filter-out-readonly-properties-pick-only-requir/49579497#49579497
-type IfEquals<X, Y, A = X, B = never> = (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2 ? A : B
-
-type WritableKeys<T> = {
-  [P in keyof T]-?: IfEquals<{ [Q in P]: T[P] }, { -readonly [Q in P]: T[P] }, P>
-}[keyof T]
-
-type UnionToIntersection<U> = (U extends any ? (k: U) => void : never) extends (k: infer I) => void ? I : never
-type DistributeReadOnlyOverUnions<T> = T extends any ? NonReadonly<T> : never
-
-type Writable<T> = Pick<T, WritableKeys<T>>
-type NonReadonly<T> = [T] extends [UnionToIntersection<T>]
-  ? {
-      [P in keyof Writable<T>]: T[P] extends object ? NonReadonly<NonNullable<T[P]>> : T[P]
-    }
-  : DistributeReadOnlyOverUnions<T>
 
 export const getPostApiAccountBiliAuthCompleteUrl = () => {
   return `/api/account/bili-auth/complete`
@@ -578,6 +569,306 @@ export const postApiAccountSendVerifyEmail = async (
   })
 }
 
+export const getPostApiAccountSettingsFanProfileUrl = () => {
+  return `/api/account/settings/fan-profile`
+}
+
+export const postApiAccountSettingsFanProfile = async (
+  settingFanProfile?: SettingFanProfile,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResult> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResult>(getPostApiAccountSettingsFanProfileUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(settingFanProfile),
+  })
+}
+
+export const getPostApiAccountSettingsIndexUrl = () => {
+  return `/api/account/settings/index`
+}
+
+export const postApiAccountSettingsIndex = async (
+  settingIndex?: SettingIndex,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResult> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResult>(getPostApiAccountSettingsIndexUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(settingIndex),
+  })
+}
+
+export const getPostApiAccountSettingsMusicRequestUrl = () => {
+  return `/api/account/settings/music-request`
+}
+
+export const postApiAccountSettingsMusicRequest = async (
+  settingMusicRequest?: SettingMusicRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResult> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResult>(getPostApiAccountSettingsMusicRequestUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(settingMusicRequest),
+  })
+}
+
+export const getPostApiAccountSettingsPointUrl = () => {
+  return `/api/account/settings/point`
+}
+
+export const postApiAccountSettingsPoint = async (
+  settingPoint?: SettingPoint,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResult> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResult>(getPostApiAccountSettingsPointUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(settingPoint),
+  })
+}
+
+export const getPostApiAccountSettingsQuestionBoxUrl = () => {
+  return `/api/account/settings/question-box`
+}
+
+export const postApiAccountSettingsQuestionBox = async (
+  settingQuestionBox?: SettingQuestionBox,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResult> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResult>(getPostApiAccountSettingsQuestionBoxUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(settingQuestionBox),
+  })
+}
+
+export const getPostApiAccountSettingsQuestionDisplayUrl = () => {
+  return `/api/account/settings/question-display`
+}
+
+export const postApiAccountSettingsQuestionDisplay = async (
+  settingQuestionDisplay?: SettingQuestionDisplay,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResult> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResult>(getPostApiAccountSettingsQuestionDisplayUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(settingQuestionDisplay),
+  })
+}
+
+export const getPostApiAccountSettingsQueueUrl = () => {
+  return `/api/account/settings/queue`
+}
+
+export const postApiAccountSettingsQueue = async (
+  settingQueue?: SettingQueue,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResult> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResult>(getPostApiAccountSettingsQueueUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(settingQueue),
+  })
+}
+
+export const getPostApiAccountSettingsSendEmailUrl = () => {
+  return `/api/account/settings/send-email`
+}
+
+export const postApiAccountSettingsSendEmail = async (
+  settingSendEmail?: SettingSendEmail,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResult> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResult>(getPostApiAccountSettingsSendEmailUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(settingSendEmail),
+  })
+}
+
+export const getPostApiAccountSettingsSongRequestUrl = () => {
+  return `/api/account/settings/song-request`
+}
+
+export const postApiAccountSettingsSongRequest = async (
+  settingSongRequest?: SettingSongRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResult> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResult>(getPostApiAccountSettingsSongRequestUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(settingSongRequest),
+  })
+}
+
+export const getPostApiAccountSettingsTemplatesUrl = () => {
+  return `/api/account/settings/templates`
+}
+
+export const postApiAccountSettingsTemplates = async (
+  updateTemplateSettingsRequest?: UpdateTemplateSettingsRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResult> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResult>(getPostApiAccountSettingsTemplatesUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateTemplateSettingsRequest),
+  })
+}
+
 export const getPostApiAccountUpdateConsumptionSettingUrl = (params?: PostApiAccountUpdateConsumptionSettingParams) => {
   const normalizedParams = new URLSearchParams()
 
@@ -648,79 +939,6 @@ export const postApiAccountUpdateEnableFunctions = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(functionTypes),
-  })
-}
-
-export const getPostApiAccountUpdateSettingUrl = () => {
-  return `/api/account/update-setting`
-}
-
-export const postApiAccountUpdateSetting = async (
-  userSetting?: NonReadonly<UserSetting>,
-  options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<ResponseResult> => {
-  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
-  return vtsuruMutator<ResponseResult>(getPostApiAccountUpdateSettingUrl(), {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(userSetting),
-  })
-}
-
-export const getPostApiAccountUpdateSingleSettingUrl = (params?: PostApiAccountUpdateSingleSettingParams) => {
-  const normalizedParams = new URLSearchParams()
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value))
-    }
-  })
-
-  const stringifiedParams = normalizedParams.toString()
-
-  return stringifiedParams.length > 0
-    ? `/api/account/update-single-setting?${stringifiedParams}`
-    : `/api/account/update-single-setting`
-}
-
-export const postApiAccountUpdateSingleSetting = async (
-  postApiAccountUpdateSingleSettingBody?: unknown,
-  params?: PostApiAccountUpdateSingleSettingParams,
-  options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<ResponseResult> => {
-  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
-  return vtsuruMutator<ResponseResult>(getPostApiAccountUpdateSingleSettingUrl(params), {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(postApiAccountUpdateSingleSettingBody),
   })
 }
 

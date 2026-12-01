@@ -25,6 +25,7 @@ import type {
   PostApiQaReplyBody,
   PostApiQaSendBody,
   PostApiQaSetCurrentParams,
+  PostApiQaUnblockBiliUidParams,
   PostApiQaUpdateTagParams,
   PostApiQaUpdateTagVisibleParams,
   RequestBatchQAOperation,
@@ -33,12 +34,12 @@ import type {
   ResponseResultOfListOfResponseQAInfo,
   ResponseResultOfResponseBatchQAOperationResult,
   ResponseResultOfResponseCurrentQuestionAndSettingModel,
+  ResponseResultOfResponseQABlockedSenders,
   ResponseResultOfResponseQAInfo,
   ResponseResultOfResponseQAInfoToTarget,
   ResponseResultOfResponseQALikeResult,
   ResponseResultOfString,
   ResponseResultOfTempResponseRecievedQuestions,
-  SettingQuestionDisplay,
 } from '../model'
 
 export const getPostApiQaAddTagUrl = (params?: PostApiQaAddTagParams) => {
@@ -138,6 +139,32 @@ export const postApiQaBlacklistSender = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResult> => {
   return vtsuruMutator<ResponseResult>(getPostApiQaBlacklistSenderUrl(params), {
+    ...options,
+    method: 'POST',
+  })
+}
+
+export const getGetApiQaBlockedSendersUrl = () => {
+  return `/api/qa/blocked-senders`
+}
+
+export const getApiQaBlockedSenders = async (
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseQABlockedSenders> => {
+  return vtsuruMutator<ResponseResultOfResponseQABlockedSenders>(getGetApiQaBlockedSendersUrl(), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiQaClearBlockedSendersUrl = () => {
+  return `/api/qa/clear-blocked-senders`
+}
+
+export const postApiQaClearBlockedSenders = async (
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseQABlockedSenders> => {
+  return vtsuruMutator<ResponseResultOfResponseQABlockedSenders>(getPostApiQaClearBlockedSendersUrl(), {
     ...options,
     method: 'POST',
   })
@@ -538,33 +565,27 @@ export const postApiQaSetCurrent = async (
   })
 }
 
-export const getPostApiQaUpdateSettingUrl = () => {
-  return `/api/qa/update-setting`
+export const getPostApiQaUnblockBiliUidUrl = (params?: PostApiQaUnblockBiliUidParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0 ? `/api/qa/unblock-bili-uid?${stringifiedParams}` : `/api/qa/unblock-bili-uid`
 }
 
-export const postApiQaUpdateSetting = async (
-  settingQuestionDisplay?: SettingQuestionDisplay,
+export const postApiQaUnblockBiliUid = async (
+  params?: PostApiQaUnblockBiliUidParams,
   options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<ResponseResult> => {
-  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
-  return vtsuruMutator<ResponseResult>(getPostApiQaUpdateSettingUrl(), {
+): Promise<ResponseResultOfResponseQABlockedSenders> => {
+  return vtsuruMutator<ResponseResultOfResponseQABlockedSenders>(getPostApiQaUnblockBiliUidUrl(params), {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(settingQuestionDisplay),
   })
 }
 

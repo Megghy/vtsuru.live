@@ -5,10 +5,10 @@
  * 本站 API
  * OpenAPI spec version: v1
  */
+import type { PublicQueueSetting } from './publicQueueSetting'
 import type { ResponseQueueModel } from './responseQueueModel'
-import type { SettingQueue } from './settingQueue'
 
 export interface ResponseQueueResponseAndSettings {
-  setting: SettingQueue
+  setting: PublicQueueSetting
   queue: ResponseQueueModel[]
 }

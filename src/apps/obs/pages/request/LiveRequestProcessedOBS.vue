@@ -5,7 +5,7 @@ import { useRoute } from 'vue-router'
 import { useAccount } from '@/api/account'
 import type { SongRequestInfo } from '@/api/client-types'
 import { getApiLiveRequestGetToday } from '@/api/generated/live-request/live-request'
-import type { SettingSongRequest } from '@/api/generated/model'
+import type { PublicSongRequestSetting } from '@/api/generated/model'
 import { SongRequestFrom } from '@/api/generated/model'
 import ObsClassicPanel from '@/apps/obs/components/shared/ObsClassicPanel.vue'
 import type { ObsDisplayCurrent, ObsDisplayFooterTag, ObsDisplayItem } from '@/apps/obs/components/shared/obsDisplay'
@@ -68,7 +68,7 @@ const panelComponent = computed(() => {
 })
 
 const originSongs = ref<SongRequestInfo[]>([])
-const settings = ref<SettingSongRequest>({} as SettingSongRequest)
+const settings = ref<PublicSongRequestSetting>({} as PublicSongRequestSetting)
 
 const songs = computed(() =>
   sortByQueueType(originSongs.value, settings.value.sortType, Boolean(settings.value.isReverse), {
@@ -146,7 +146,7 @@ async function get() {
   } catch (err) {
     console.error(err)
   }
-  return { songs: [], setting: {} as SettingSongRequest }
+  return { songs: [], setting: {} as PublicSongRequestSetting }
 }
 
 let requestSeq = 0
@@ -159,7 +159,7 @@ async function update() {
     originSongs.value = (r.songs ?? []).toSorted(
       (a, b) => normalizeTimestampMs(b.createAt) - normalizeTimestampMs(a.createAt),
     )
-    settings.value = r.setting ?? ({} as SettingSongRequest)
+    settings.value = r.setting ?? ({} as PublicSongRequestSetting)
   }
 }
 

@@ -16,6 +16,8 @@ import type {
   ResponseResultOfListOfResponseSongModel,
   ResponseResultOfMusicLyricResult,
   ResponseResultOfMusicStreamResolveResult,
+  ResponseResultOfRomajiLyricResponse,
+  RomajiLyricRequest,
 } from '../model'
 
 export const getGetApiMusicBilibiliPagesUrl = (params: GetApiMusicBilibiliPagesParams) => {
@@ -87,6 +89,36 @@ export const getApiMusicResolve = async (
   return vtsuruMutator<ResponseResultOfMusicStreamResolveResult>(getGetApiMusicResolveUrl(params), {
     ...options,
     method: 'GET',
+  })
+}
+
+export const getPostApiMusicRomajiUrl = () => {
+  return `/api/music/romaji`
+}
+
+export const postApiMusicRomaji = async (
+  romajiLyricRequest?: RomajiLyricRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfRomajiLyricResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfRomajiLyricResponse>(getPostApiMusicRomajiUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(romajiLyricRequest),
   })
 }
 

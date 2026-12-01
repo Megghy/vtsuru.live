@@ -13,7 +13,7 @@ import { isSameDay } from 'date-fns'
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
-import { SaveSetting, useAccount } from '@/api/account'
+import { PatchSetting, useAccount } from '@/api/account'
 import type { SongRequestInfo } from '@/api/client-types'
 import { QueueSortType, type ResponseSongModel, SongRequestFrom, SongRequestStatus } from '@/api/generated/model'
 import { getApiSongListGet } from '@/api/generated/song-list/song-list'
@@ -174,14 +174,7 @@ const currentIsReverse = computed(() =>
   songRequest.configCanEdit ? Boolean(accountInfo.value?.settings?.songRequest?.isReverse) : songRequest.isReverse,
 )
 
-const sortType = computed({
-  get: () => accountInfo.value?.settings?.songRequest?.sortType ?? QueueSortType.TimeFirst,
-  set: (value) => {
-    const songRequestSettings = accountInfo.value?.settings?.songRequest
-    if (!songRequestSettings) return
-    songRequestSettings.sortType = value
-  },
-})
+const sortType = computed(() => accountInfo.value?.settings?.songRequest?.sortType ?? QueueSortType.TimeFirst)
 
 const sortOptions = [
   { label: '时间', value: QueueSortType.TimeFirst },
@@ -190,47 +183,34 @@ const sortOptions = [
   { label: '粉丝牌', value: QueueSortType.FansMedalFirst },
 ]
 
-async function updateSettings(): Promise<boolean> {
-  if (accountInfo.value?.id) {
-    songRequest.isLoading = true
-    try {
-      await SaveSetting('SongRequest', accountInfo.value.settings.songRequest)
-      toast.success('排序规则已保存')
-      return true
-    } catch (err) {
-      toast.error(`保存失败: ${err instanceof Error ? err.message : String(err)}`)
-      return false
-    } finally {
-      songRequest.isLoading = false
-    }
-  } else {
-    toast.success('排序已切换')
-    return true
-  }
-}
-
 async function handleSortTypeChange(val: unknown) {
   const settings = accountInfo.value?.settings?.songRequest
   if (!val || !settings || songRequest.isLoading) return
   const nextType = Number(val) as QueueSortType
-  const prevType = settings.sortType
-  if (prevType === nextType) return
-  settings.sortType = nextType
-  const ok = await updateSettings()
-  if (!ok) {
-    settings.sortType = prevType
+  if (settings.sortType === nextType) return
+  songRequest.isLoading = true
+  try {
+    await PatchSetting('SongRequest', { sortType: nextType })
+    toast.success('排序规则已保存')
+  } catch (err) {
+    toast.error(`保存失败: ${err instanceof Error ? err.message : String(err)}`)
+  } finally {
+    songRequest.isLoading = false
   }
 }
 
 async function handleReverseChange(value: boolean) {
   if (songRequest.configCanEdit) {
     const settings = accountInfo.value?.settings?.songRequest
-    if (!settings || songRequest.isLoading) return
-    const prevReverse = settings.isReverse
-    settings.isReverse = value
-    const ok = await updateSettings()
-    if (!ok) {
-      settings.isReverse = prevReverse
+    if (!settings || songRequest.isLoading || settings.isReverse === value) return
+    songRequest.isLoading = true
+    try {
+      await PatchSetting('SongRequest', { isReverse: value })
+      toast.success('排序规则已保存')
+    } catch (err) {
+      toast.error(`保存失败: ${err instanceof Error ? err.message : String(err)}`)
+    } finally {
+      songRequest.isLoading = false
     }
   } else {
     songRequest.isReverse = value

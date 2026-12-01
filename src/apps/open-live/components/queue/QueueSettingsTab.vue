@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
@@ -7,7 +7,7 @@ import type { SettingQueue } from '@/api/generated/model'
 import { KeywordMatchType, QueueGiftFilterType, QueueSortType } from '@/api/generated/model'
 import StickyDraftSaveBar from '@/apps/open-live/components/shared/StickyDraftSaveBar.vue'
 import { createDefaultQueueSetting, useQueue } from '@/composables/useQueue'
-import { useUnsavedChangesGuard } from '@/shared/composables/useUnsavedChangesGuard'
+import { useSettingDraft } from '@/shared/composables/useSettingDraft'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Checkbox } from '@/shared/ui/checkbox'
 import { FormField } from '@/shared/ui/form-field'
@@ -29,67 +29,54 @@ function normalizeQueueSetting(raw?: Partial<SettingQueue> | null): SettingQueue
   }
 }
 
-const draft = ref<SettingQueue>(createDefaultQueueSetting())
-const savedSnapshot = ref('')
+const {
+  draft,
+  canEdit,
+  isDirty,
+  resetDraft: rawResetDraft,
+  saveDraft,
+} = useSettingDraft<SettingQueue>({
+  source: () => (store.configCanEdit && accountInfo.value?.settings?.queue ? accountInfo.value.settings.queue : store.settings),
+  normalize: normalizeQueueSetting,
+  canEdit: () => store.configCanEdit,
+  guardMessage: '排队规则存在未保存的更改，离开后将会丢失，确定要离开吗？',
+  onSave: (payload) => store.saveSettings(payload),
+})
+
 const giftNamesInput = ref('')
 
-const canEdit = computed(() => store.configCanEdit)
-
-function syncDraftFromSource(raw?: Partial<SettingQueue> | null) {
-  const normalized = normalizeQueueSetting(raw)
-  draft.value = normalized
-  giftNamesInput.value = (normalized.giftNames ?? []).join(', ')
-  savedSnapshot.value = JSON.stringify(normalized)
-}
-
-watch(giftNamesInput, (val) => {
-  draft.value.giftNames = val
+function parseGiftNames(val: string) {
+  return val
     .split(/[,，\n]/)
     .map((s) => s.trim())
     .filter(Boolean)
-})
-
-const isDirty = computed(() => {
-  if (!canEdit.value || !savedSnapshot.value) return false
-  return JSON.stringify(draft.value) !== savedSnapshot.value
-})
-
-useUnsavedChangesGuard(() => isDirty.value, '排队规则存在未保存的更改，离开后将会丢失，确定要离开吗？')
-
-function initDraft() {
-  if (canEdit.value && accountInfo.value?.settings?.queue) {
-    syncDraftFromSource(accountInfo.value.settings.queue)
-  } else {
-    syncDraftFromSource(store.settings)
-  }
 }
 
-onMounted(() => {
-  initDraft()
-})
-
 watch(
-  [() => accountInfo.value?.id, () => store.settings],
-  () => {
-    if (!isDirty.value) {
-      initDraft()
+  () => draft.value.giftNames,
+  (names) => {
+    const nextList = names ?? []
+    if (JSON.stringify(parseGiftNames(giftNamesInput.value)) !== JSON.stringify(nextList)) {
+      giftNamesInput.value = nextList.join(', ')
     }
   },
-  { deep: true },
+  { immediate: true, deep: true },
 )
 
+watch(giftNamesInput, (val) => {
+  const parsed = parseGiftNames(val)
+  if (JSON.stringify(draft.value.giftNames ?? []) !== JSON.stringify(parsed)) {
+    draft.value.giftNames = parsed
+  }
+})
+
 function resetDraft() {
-  if (!savedSnapshot.value) return
-  syncDraftFromSource(JSON.parse(savedSnapshot.value) as SettingQueue)
+  rawResetDraft()
   toast.info('已还原未保存的更改')
 }
 
 async function saveAllSettings() {
-  const payload = normalizeQueueSetting(draft.value)
-  const ok = await store.saveSettings(payload)
-  if (ok) {
-    syncDraftFromSource(payload)
-  }
+  await saveDraft()
 }
 
 const sortOptions = [

@@ -20,9 +20,8 @@ import {
 import { computed, onBeforeUnmount, onMounted, ref, toRaw, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
-import { useAccount } from '@/api/account'
+import { SaveSetting, useAccount } from '@/api/account'
 import type { ResponseQAInfoToTarget, SettingQuestionDisplay } from '@/api/generated/model'
-import { postApiQaUpdateSetting } from '@/api/generated/qa/qa'
 import QuestionBoxReplyModal from '@/apps/manage/components/question-box/QuestionBoxReplyModal.vue'
 import QuestionDisplayQueue from '@/apps/web/components/question-display/QuestionDisplayQueue.vue'
 import QuestionDisplayStylePanel from '@/apps/web/components/question-display/QuestionDisplayStylePanel.vue'
@@ -363,12 +362,11 @@ async function saveSettings(options: { silent?: boolean } = {}) {
   saving.value = true
   saveError.value = false
   try {
-    const response = await postApiQaUpdateSetting(payload as any)
-    if (response.code !== 200) throw new Error(response.message)
+    const ok = await SaveSetting('QuestionDisplay', payload)
+    if (!ok) throw new Error('保存展示设置失败')
     lastSyncedSettingJson.value = payloadJson
     needsLegacySync.value = false
     initializedFromAccount.value = true
-    accountInfo.value.settings.questionDisplay = structuredClone(toRaw(payload))
     if (!options.silent) {
       toast.success('展示设置已保存并同步')
     }

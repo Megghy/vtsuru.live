@@ -19,9 +19,15 @@ export interface FanReminderItem {
   kind: string
   title: string
   daysUntil: number
+  remindDaysBefore: number
   month: number
   day: number
   dateLabel: string
   /** @nullable */
   years?: number | null
+  /**
+   * manual | self
+   * @nullable
+   */
+  source?: string | null
 }

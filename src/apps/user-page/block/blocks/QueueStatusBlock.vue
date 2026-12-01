@@ -4,7 +4,7 @@ import { useIntervalFn } from '@vueuse/core'
 import { computed, onMounted, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import type { ResponseQueueModel, ResponseUserInfo, SettingQueue } from '@/api/generated/model'
+import type { PublicQueueSetting, ResponseQueueModel, ResponseUserInfo } from '@/api/generated/model'
 import { FunctionTypes, QueueStatus } from '@/api/generated/model'
 import { getApiQueueGetActiveAndSettings } from '@/api/generated/queue/queue'
 import { getEnabledUserFunctions } from '@/apps/user-page/featureNavigation'
@@ -36,7 +36,7 @@ const showWaitingCount = computed(() => values.value.showWaitingCount !== false)
 const compact = computed(() => values.value.compact === true)
 const enabled = computed(() => getEnabledUserFunctions(props.userInfo).has(FunctionTypes.Queue))
 
-const query = useUserPageRuntimeQuery<{ list: ResponseQueueModel[]; setting: SettingQueue | null }>({
+const query = useUserPageRuntimeQuery<{ list: ResponseQueueModel[]; setting: PublicQueueSetting | null }>({
   key: () => `queue-status:${props.userInfo?.id ?? 0}`,
   ttlMs: 15_000,
   loader: async (signal) => {
@@ -44,7 +44,7 @@ const query = useUserPageRuntimeQuery<{ list: ResponseQueueModel[]; setting: Set
     if (res.code !== 200) throw new Error(res.message || '加载排队信息失败')
     return {
       list: (res.data?.queue ?? []) as ResponseQueueModel[],
-      setting: (res.data?.setting ?? null) as SettingQueue | null,
+      setting: (res.data?.setting ?? null) as PublicQueueSetting | null,
     }
   },
 })

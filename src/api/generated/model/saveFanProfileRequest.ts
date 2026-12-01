@@ -6,6 +6,8 @@
  * OpenAPI spec version: v1
  */
 import type { FanAnniversaryItem } from './fanAnniversaryItem'
+import type { FanCustomFieldItem } from './fanCustomFieldItem'
+import type { FanExclusiveSongItem } from './fanExclusiveSongItem'
 
 export interface SaveFanProfileRequest {
   /** @nullable */
@@ -16,6 +18,8 @@ export interface SaveFanProfileRequest {
   latestKnownName?: string | null
   /** @nullable */
   isStarred?: boolean | null
+  /** @nullable */
+  relationStage?: string | null
   /** @nullable */
   nickname?: string | null
   /** @nullable */
@@ -31,7 +35,15 @@ export interface SaveFanProfileRequest {
   /** @nullable */
   tags?: string[] | null
   /** @nullable */
+  likes?: string | null
+  /** @nullable */
   taboos?: string | null
   /** @nullable */
   note?: string | null
+  /** @nullable */
+  customFields?: FanCustomFieldItem[] | null
+  /** @nullable */
+  nameHistory?: string[] | null
+  /** @nullable */
+  exclusiveSongs?: FanExclusiveSongItem[] | null
 }

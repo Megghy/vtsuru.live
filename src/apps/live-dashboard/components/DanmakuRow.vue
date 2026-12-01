@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Cake, History, Star } from 'lucide-vue-next'
+import { Cake, History, ListTodo, Star } from 'lucide-vue-next'
 import { computed } from 'vue'
 
 import { EventDataTypes } from '@/api/generated/model'
@@ -92,6 +92,15 @@ const INTERACTION_TEXT: Partial<Record<EventDataTypes, string>> = {
           <span class="inline-flex items-center gap-0.5 rounded px-1 py-0.2 bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[0.75em] font-medium">
             <Cake class="size-3" />
             生日
+          </span>
+        </SimpleTooltip>
+        <SimpleTooltip
+          v-if="fanMeta.openTodoCount > 0 && !privacyMode"
+          :content="`有 ${fanMeta.openTodoCount} 项约定待办未完成`"
+        >
+          <span class="inline-flex items-center gap-0.5 rounded px-1 py-0.2 bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[0.75em] font-medium tabular-nums">
+            <ListTodo class="size-3" />
+            待办{{ fanMeta.openTodoCount }}
           </span>
         </SimpleTooltip>
         <SimpleTooltip

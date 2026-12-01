@@ -5,10 +5,10 @@
  * 本站 API
  * OpenAPI spec version: v1
  */
+import type { PublicSongRequestSetting } from './publicSongRequestSetting'
 import type { ResponseSongRequestModel } from './responseSongRequestModel'
-import type { SettingSongRequest } from './settingSongRequest'
 
 export interface ResponseSongrequestResponseAndSettings {
-  setting: SettingSongRequest
+  setting: PublicSongRequestSetting
   songs: ResponseSongRequestModel[]
 }

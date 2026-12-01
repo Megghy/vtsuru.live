@@ -3,7 +3,7 @@ import { ExternalLink, Maximize2, Settings2 } from 'lucide-vue-next'
 import { computed, ref, toRaw, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
-import { SaveSetting, useAccount } from '@/api/account'
+import { PatchSetting, useAccount } from '@/api/account'
 import { SYSTEM_CHINESE_FONT_OPTIONS } from '@/shared/questionDisplayPresets'
 import GoogleFontPicker from '@/shared/components/GoogleFontPicker.vue'
 import { Badge } from '@/shared/ui/badge'
@@ -72,9 +72,7 @@ async function saveMusicObsTitle() {
   if ((base.obsTitle ?? '') === trimmed) return
   savingBackend.value = true
   try {
-    const payload = { ...structuredClone(toRaw(base)), obsTitle: trimmed }
-    await SaveSetting('MusicRequest', payload)
-    account.value.settings.musicRequest = payload
+    await PatchSetting('MusicRequest', { obsTitle: trimmed })
     toast.success('点歌面板标题已同步')
   } catch (err) {
     toast.error(err instanceof Error ? err.message : '保存点歌标题失败')
@@ -99,13 +97,10 @@ watch(
 )
 
 async function patchSongRequestSetting(patch: Partial<NonNullable<typeof account.value.settings.songRequest>>) {
-  const base = account.value?.settings?.songRequest
-  if (!base) return
+  if (!account.value?.settings?.songRequest) return
   savingBackend.value = true
   try {
-    const payload = { ...structuredClone(toRaw(base)), ...patch }
-    await SaveSetting('SongRequest', payload)
-    account.value.settings.songRequest = payload
+    await PatchSetting('SongRequest', patch)
     toast.success('点播展示设置已同步')
   } catch (err) {
     toast.error(err instanceof Error ? err.message : '保存点播设置失败')
@@ -129,13 +124,10 @@ function saveSongRequestTitle() {
 
 // 3. 排队列表展示开关
 async function patchQueueSetting(patch: Partial<NonNullable<typeof account.value.settings.queue>>) {
-  const base = account.value?.settings?.queue
-  if (!base) return
+  if (!account.value?.settings?.queue) return
   savingBackend.value = true
   try {
-    const payload = { ...structuredClone(toRaw(base)), ...patch }
-    await SaveSetting('Queue', payload)
-    account.value.settings.queue = payload
+    await PatchSetting('Queue', patch)
     toast.success('排队展示设置已同步')
   } catch (err) {
     toast.error(err instanceof Error ? err.message : '保存排队设置失败')

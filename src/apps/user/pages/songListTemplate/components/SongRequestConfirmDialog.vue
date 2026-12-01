@@ -2,7 +2,7 @@
 import { Copy } from 'lucide-vue-next'
 import { computed } from 'vue'
 
-import type { ResponseSongModel, SettingSongRequest } from '@/api/generated/model'
+import type { PublicSongRequestSetting, ResponseSongModel } from '@/api/generated/model'
 import { Button } from '@/shared/ui/button'
 import { Checkbox } from '@/shared/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
@@ -10,7 +10,7 @@ import { copyToClipboard } from '@/shared/utils'
 
 const props = defineProps<{
   song: ResponseSongModel | null
-  settings?: SettingSongRequest
+  settings?: PublicSongRequestSetting
   basePointCost: number
   priorityPointCost: number
   totalPointCost: number

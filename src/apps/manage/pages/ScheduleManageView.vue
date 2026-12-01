@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { addWeeks, endOfWeek, endOfYear, format, isBefore, startOfWeek, startOfYear } from 'date-fns'
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import { useAccount } from '@/api/account'
 import type {
@@ -20,6 +21,7 @@ import {
 } from '@/api/generated/schedule/schedule'
 import ManagePageHeader from '@/apps/manage/components/ManagePageHeader.vue'
 import FanScheduleCalendarStrip from '@/apps/manage/components/FanScheduleCalendarStrip.vue'
+import TemplateManager from '@/apps/manage/pages/settings/TemplateManager.vue'
 import ScheduleView from '@/apps/user/pages/ScheduleView.vue'
 import BiliLiveReservePanel from '@/components/BiliLiveReservePanel.vue'
 import ScheduleList from '@/components/ScheduleList.vue'
@@ -37,7 +39,23 @@ import { useMessage } from '@/shared/utils'
 
 const weekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
 const currentYear = new Date().getFullYear()
+const currentRoute = useRoute()
+const routerInstance = useRouter()
 const showPosterExportModal = ref(false)
+const showTemplateModal = ref(false)
+
+watch(
+  () => currentRoute.query.openTemplate,
+  (val) => {
+    if (val === '1') {
+      showTemplateModal.value = true
+      const nextQuery = { ...currentRoute.query }
+      delete nextQuery.openTemplate
+      void routerInstance.replace({ query: nextQuery })
+    }
+  },
+  { immediate: true },
+)
 const yearOptions = [
   { label: currentYear.toString(), value: currentYear.toString() },
   { label: (currentYear + 1).toString(), value: (currentYear + 1).toString() },
@@ -821,7 +839,7 @@ onMounted(() => {
           <Button
             size="xs"
             variant="outline"
-            @click="$router.push({ name: 'manage-index', query: { tab: 'template', template: 'schedule' } })"
+            @click="showTemplateModal = true"
           >
             修改模板
           </Button>
@@ -1388,6 +1406,24 @@ onMounted(() => {
             批量添加
           </Button>
         </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    <Dialog v-model:open="showTemplateModal">
+      <DialogContent class="w-[calc(100%-2rem)] max-w-6xl h-[86dvh] flex flex-col p-4">
+        <DialogHeader class="shrink-0">
+          <DialogTitle class="text-base">日程表展示模板</DialogTitle>
+          <DialogDescription class="text-xs">
+            选择公开日程表的展示模板并调整外观参数，实时预览周程排版效果。
+          </DialogDescription>
+        </DialogHeader>
+        <div class="flex-1 min-h-0 overflow-hidden pt-1">
+          <TemplateManager
+            v-if="showTemplateModal"
+            fixed-page="schedule"
+            fill-height
+          />
+        </div>
       </DialogContent>
     </Dialog>
 

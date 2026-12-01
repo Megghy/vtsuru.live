@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   postApiAccountSelf: vi.fn(),
   postApiAccountRefreshToken: vi.fn(),
+  postApiAccountSettingsSendEmail: vi.fn(),
+  postApiAccountSettingsTemplates: vi.fn(),
+  postApiAccountUpdateEnableFunctions: vi.fn(),
 }))
 
 vi.mock('@/api/generated/account/account', () => ({
@@ -15,9 +18,17 @@ vi.mock('@/api/generated/account/account', () => ({
   postApiAccountBlackListDeleteBili: vi.fn(),
   postApiAccountLogin: vi.fn(),
   postApiAccountRegister: vi.fn(),
-  postApiAccountUpdateEnableFunctions: vi.fn(),
-  postApiAccountUpdateSetting: vi.fn(),
-  postApiAccountUpdateSingleSetting: vi.fn(),
+  postApiAccountSettingsFanProfile: vi.fn(),
+  postApiAccountSettingsIndex: vi.fn(),
+  postApiAccountSettingsMusicRequest: vi.fn(),
+  postApiAccountSettingsPoint: vi.fn(),
+  postApiAccountSettingsQuestionBox: vi.fn(),
+  postApiAccountSettingsQuestionDisplay: vi.fn(),
+  postApiAccountSettingsQueue: vi.fn(),
+  postApiAccountSettingsSendEmail: mocks.postApiAccountSettingsSendEmail,
+  postApiAccountSettingsSongRequest: vi.fn(),
+  postApiAccountSettingsTemplates: mocks.postApiAccountSettingsTemplates,
+  postApiAccountUpdateEnableFunctions: mocks.postApiAccountUpdateEnableFunctions,
 }))
 
 vi.mock('@/api/generated/config/config', () => ({
@@ -39,10 +50,12 @@ vi.mock('@/shared/utils', () => ({
   message: { error: vi.fn(), success: vi.fn() },
 }))
 
-import { ACCOUNT, GetSelfAccount, Self } from '../account'
+import { FunctionTypes } from '@/api/generated/model'
+
+import { ACCOUNT, GetSelfAccount, PatchSetting, SaveTemplateSettings, Self, SetFunctionEnabled } from '../account'
 import { cookie } from '../auth'
 
-describe('account Self and GetSelfAccount token flow', () => {
+describe('account Self, GetSelfAccount, and granular settings sync', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     cookie.value = undefined
@@ -63,11 +76,11 @@ describe('account Self and GetSelfAccount token flow', () => {
     })
   })
 
-  it('GetSelfAccount 成功时更新 ACCOUNT 并携带 token 刷新 cookie', async () => {
+  it('GetSelfAccount 成功时始终采用服务端最新 settings 并刷新 cookie', async () => {
     mocks.postApiAccountSelf.mockResolvedValue({
       code: 200,
       message: 'ok',
-      data: { id: 202, name: 'Bob', settings: {} },
+      data: { id: 202, name: 'Bob', settings: { enableFunctions: [FunctionTypes.Queue] } },
     })
     mocks.postApiAccountRefreshToken.mockResolvedValue({
       code: 200,
@@ -77,21 +90,15 @@ describe('account Self and GetSelfAccount token flow', () => {
 
     const res = await GetSelfAccount('bob-perm-token')
 
-    expect(res).toBeDefined()
     expect(res?.id).toBe(202)
-    expect(ACCOUNT.value.id).toBe(202)
-    expect(mocks.postApiAccountRefreshToken).toHaveBeenCalledWith({
-      headers: { Authorization: 'Bearer bob-perm-token' },
-    })
-
-    // 等待微任务更新 cookie
+    expect(ACCOUNT.value.settings.enableFunctions).toEqual([FunctionTypes.Queue])
     await vi.waitFor(() => {
       expect(cookie.value?.cookie).toBe('new-jwt-cookie-token')
     })
   })
 
   it('并发调用 GetSelfAccount 时按 token 去重为单次请求', async () => {
-    let resolveSelf!: (value: any) => void
+    let resolveSelf!: (value: unknown) => void
     mocks.postApiAccountSelf.mockReturnValueOnce(
       new Promise((resolve) => {
         resolveSelf = resolve
@@ -109,28 +116,44 @@ describe('account Self and GetSelfAccount token flow', () => {
     expect(r2?.id).toBe(303)
   })
 
-  it('显式拉取采用服务端最新 settings，轮询 preserveLocalSettings 保留本地编辑态', async () => {
-    cookie.value = { cookie: 'jwt', refreshDate: Date.now() }
+  it('PatchSetting 成功写回对应分区，失败时不污染全局 settings', async () => {
     ACCOUNT.value = {
       id: 404,
       name: 'Dave',
-      settings: { enableFunctions: ['Point'] },
+      settings: {
+        sendEmail: { recieveQA: true, recieveQAReply: true, receiveOrder: true },
+        enableFunctions: [],
+      },
     } as unknown as typeof ACCOUNT.value
 
-    mocks.postApiAccountSelf.mockResolvedValueOnce({
-      code: 200,
-      message: 'ok',
-      data: { id: 404, name: 'Dave', settings: { enableFunctions: ['SongRequest'] } },
-    })
-    await GetSelfAccount(undefined, { preserveLocalSettings: true })
-    expect(ACCOUNT.value.settings.enableFunctions).toEqual(['Point'])
+    mocks.postApiAccountSettingsSendEmail.mockResolvedValueOnce({ code: 500, message: 'server error', data: null })
+    await expect(PatchSetting('SendEmail', { recieveQA: false })).rejects.toThrow('server error')
+    expect(ACCOUNT.value.settings.sendEmail.recieveQA).toBe(true)
 
-    mocks.postApiAccountSelf.mockResolvedValueOnce({
-      code: 200,
-      message: 'ok',
-      data: { id: 404, name: 'Dave', settings: { enableFunctions: ['SongRequest'] } },
-    })
-    await GetSelfAccount()
-    expect(ACCOUNT.value.settings.enableFunctions).toEqual(['SongRequest'])
+    mocks.postApiAccountSettingsSendEmail.mockResolvedValueOnce({ code: 200, message: 'ok', data: null })
+    await PatchSetting('SendEmail', { recieveQA: false })
+    expect(ACCOUNT.value.settings.sendEmail.recieveQA).toBe(false)
+  })
+
+  it('SaveTemplateSettings 与 SetFunctionEnabled 仅在成功后同步状态', async () => {
+    ACCOUNT.value = {
+      id: 505,
+      name: 'Eve',
+      settings: {
+        songListTemplate: 'traditional',
+        scheduleTemplate: null,
+        enableFunctions: [FunctionTypes.SongList],
+      },
+    } as unknown as typeof ACCOUNT.value
+
+    mocks.postApiAccountSettingsTemplates.mockResolvedValueOnce({ code: 200, message: 'ok', data: null })
+    await SaveTemplateSettings({ songListTemplate: 'gallery' })
+    expect(ACCOUNT.value.settings.songListTemplate).toBe('gallery')
+    expect(ACCOUNT.value.settings.scheduleTemplate).toBeNull()
+
+    mocks.postApiAccountUpdateEnableFunctions.mockResolvedValueOnce({ code: 200, message: 'ok', data: null })
+    const ok = await SetFunctionEnabled(FunctionTypes.Point, true)
+    expect(ok).toBe(true)
+    expect(ACCOUNT.value.settings.enableFunctions).toEqual([FunctionTypes.SongList, FunctionTypes.Point])
   })
 })

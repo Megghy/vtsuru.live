@@ -10,7 +10,8 @@ const { getDetailMock, updateOrgSettingMock, guardShouldPromptRef, mockAccount }
 }))
 
 vi.mock('@/api/account', () => ({
-  SaveEnableFunctions: vi.fn(),
+  PatchSetting: vi.fn(),
+  SetFunctionEnabled: vi.fn(),
   SaveSetting: vi.fn(),
   useAccount: () => ref(mockAccount.value),
 }))

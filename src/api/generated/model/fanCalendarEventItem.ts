@@ -23,4 +23,6 @@ export interface FanCalendarEventItem {
   day: number
   /** @nullable */
   years?: number | null
+  /** @nullable */
+  source?: string | null
 }

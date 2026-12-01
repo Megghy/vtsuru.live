@@ -4,9 +4,9 @@ import { Save } from 'lucide-vue-next'
 import { computed, ref, toRaw, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
-import { useAccount } from '@/api/account'
+import { SaveSetting, useAccount } from '@/api/account'
 import type { ResponseQAInfo, SettingQuestionDisplay } from '@/api/generated/model'
-import { getApiQaGetCurrentAndSettings, postApiQaUpdateSetting } from '@/api/generated/qa/qa'
+import { getApiQaGetCurrentAndSettings } from '@/api/generated/qa/qa'
 import QuestionDisplayStylePanel from '@/apps/web/components/question-display/QuestionDisplayStylePanel.vue'
 import QuestionDisplayCard from '@/shared/components/QuestionDisplayCard.vue'
 import { normalizeQuestionDisplaySetting } from '@/shared/questionDisplay'
@@ -189,14 +189,11 @@ async function handleSave() {
   saving.value = true
   try {
     const payload = normalizeQuestionDisplaySetting(settingDraft.value)
-    const response = await postApiQaUpdateSetting(payload as any)
-    if (response.code !== 200) {
-      throw new Error(response.message || '保存提问箱设置失败')
+    const ok = await SaveSetting('QuestionDisplay', payload)
+    if (!ok) {
+      return
     }
     initialSnapshotJson.value = JSON.stringify(payload)
-    if (account.value?.settings) {
-      account.value.settings.questionDisplay = structuredClone(toRaw(payload))
-    }
     // 同步当前矩形图层的圆角值，确保场景画布与刚保存的提问箱样式一致
     if (props.layer && !hasCustomMask.value && props.layer.borderRadius !== payload.borderRadius) {
       store.updateLayer(props.layer.id, { borderRadius: payload.borderRadius ?? 0 })

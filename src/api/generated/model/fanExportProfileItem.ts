@@ -6,13 +6,17 @@
  * OpenAPI spec version: v1
  */
 import type { FanAnniversaryItem } from './fanAnniversaryItem'
+import type { FanCustomFieldItem } from './fanCustomFieldItem'
+import type { FanExclusiveSongItem } from './fanExclusiveSongItem'
 import type { FanMemoryItem } from './fanMemoryItem'
+import type { FanTodoItem } from './fanTodoItem'
 
 export interface FanExportProfileItem {
   canonicalOUId: string
   /** @nullable */
   uId?: number | null
   isStarred: boolean
+  relationStage: string
   latestKnownName: string
   nickname: string
   pronunciation: string
@@ -24,9 +28,13 @@ export interface FanExportProfileItem {
   anniversaryDate?: string | null
   anniversaries: FanAnniversaryItem[]
   tags: string[]
+  likes: string
   taboos: string
   note: string
+  customFields: FanCustomFieldItem[]
+  todos: FanTodoItem[]
   memories: FanMemoryItem[]
+  exclusiveSongs: FanExclusiveSongItem[]
   aiSummary: string
   aiStyle: string
   aiPersonaTags: string[]

@@ -7,7 +7,7 @@ import { RouterLink } from 'vue-router'
 import { DownloadConfig, useAccount } from '@/api/account'
 import type { SongRequestInfo } from '@/api/client-types'
 import { getApiLiveRequestGetActiveAndSettings } from '@/api/generated/live-request/live-request'
-import type { ResponseSongModel, ResponseUserInfo, SettingSongRequest } from '@/api/generated/model'
+import type { PublicSongRequestSetting, ResponseSongModel, ResponseUserInfo } from '@/api/generated/model'
 import { getApiSongListGet } from '@/api/generated/song-list/song-list'
 import DynamicForm from '@/apps/manage/components/DynamicForm.vue'
 import { useObsRealtimeSync } from '@/apps/obs/composables/useObsRealtimeSync'
@@ -58,11 +58,11 @@ const componentType = computed(() => {
 const currentData = ref<ResponseSongModel[]>([])
 const dynamicConfigRef = ref()
 const songsActive = ref<SongRequestInfo[]>([])
-const settings = ref<SettingSongRequest>({
+const settings = ref<PublicSongRequestSetting>({
   allowFromWeb: false,
   allowAnonymousFromWeb: false,
   orderPrefix: '',
-} as SettingSongRequest)
+} as PublicSongRequestSetting)
 
 const isDataLoading = ref(true)
 const isConfigLoading = ref(true)

@@ -37,8 +37,9 @@ const mockAccount = ref<any>({
 vi.mock('@/api/account', () => ({
   useAccount: () => mockAccount,
   AddBiliBlackList: (...args: any[]) => mocks.addBiliBlackList(...args),
+  PatchSetting: (...args: any[]) => mocks.saveSetting('Queue', ...args),
   SaveSetting: (...args: any[]) => mocks.saveSetting(...args),
-  SaveEnableFunctions: (...args: any[]) => mocks.saveEnableFunctions(...args),
+  SetFunctionEnabled: (...args: any[]) => mocks.saveEnableFunctions(...args),
 }))
 
 vi.mock('@/shared/storage/persist', () => ({

@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-vue-next'
-import { computed, inject, onMounted, ref } from 'vue'
+import { computed, inject, onMounted, ref, watch } from 'vue'
 
-import { SaveSetting, useAccount } from '@/api/account'
-import type { ResponseUserIndexModel, VideoData } from '@/api/generated/model'
+import { GetSelfAccount, PatchSetting, useAccount } from '@/api/account'
+import type { ResponseUserIndexModel, SettingIndex } from '@/api/generated/model'
 import {
   getApiUserIndexGet,
   postApiUserIndexAddVideo,
   postApiUserIndexDeleteVideo,
-  postApiUserIndexUpdateSetting,
 } from '@/api/generated/user-index/user-index'
 import {
   getSiteTemplate,
@@ -32,9 +31,37 @@ import { useMessage } from '@/shared/utils'
 
 import { UserPageEditorKey } from '../context'
 
+function normalizeIndexSetting(raw?: Partial<SettingIndex> | null): SettingIndex {
+  const links = { ...raw?.links }
+  const rawOrder = raw?.linkOrder ? [...raw.linkOrder] : []
+  const linkOrder = rawOrder.length > 0 ? rawOrder : Object.keys(links)
+  return {
+    allowDisplayInIndex: raw?.allowDisplayInIndex ?? true,
+    videos: [...(raw?.videos ?? [])],
+    notification: raw?.notification ?? '',
+    links,
+    linkOrder,
+  }
+}
+
 const accountInfo = useAccount()
 const editor = inject(UserPageEditorKey, null)
 const message = useMessage()
+
+const currentIndexSetting = computed<SettingIndex>(() =>
+  normalizeIndexSetting(accountInfo.value?.settings?.index),
+)
+
+const notificationDraft = ref('')
+watch(
+  () => accountInfo.value?.settings?.index?.notification,
+  (next, prev) => {
+    if (notificationDraft.value === (prev ?? '') || notificationDraft.value === '') {
+      notificationDraft.value = next ?? ''
+    }
+  },
+  { immediate: true },
+)
 
 const selectedIndexTemplateKey = computed<SiteTemplateId>({
   get: () => resolveSiteTemplateId(editor?.settings.value.siteTemplate),
@@ -78,7 +105,7 @@ async function loadIndexInfo() {
       return
     }
     if (data.code === 404) {
-      indexDisplayInfo.value = { notification: '', links: {}, videos: [] }
+      indexDisplayInfo.value = { notification: '', links: {}, linkOrder: [], videos: [] }
       return
     }
     throw new Error(data.message || `无法获取数据: ${data.code}`)
@@ -91,21 +118,26 @@ async function loadIndexInfo() {
   }
 }
 
-async function updateUserIndexSettings() {
+async function toggleAllowDisplayInIndex(checked: boolean) {
+  isLoading.value = true
   try {
-    await SaveSetting('Index', accountInfo.value.settings.index)
-    message.success('已保存')
+    const ok = await PatchSetting('Index', { allowDisplayInIndex: checked })
+    if (ok) message.success('已保存')
   } catch (e) {
     message.error(`保存失败: ${(e as Error).message || String(e)}`)
+  } finally {
+    isLoading.value = false
   }
 }
 
-async function updateIndexSettings() {
+async function saveNotification() {
   isLoading.value = true
   try {
-    const response = await postApiUserIndexUpdateSetting(accountInfo.value.settings.index)
-    if (response.code !== 200) throw new Error(response.message || `保存失败: ${response.code}`)
-    message.success('已保存')
+    const ok = await PatchSetting('Index', { notification: notificationDraft.value })
+    if (ok) {
+      message.success('已保存')
+      await loadIndexInfo()
+    }
   } catch (err) {
     message.error(`保存失败: ${(err as Error).message || String(err)}`)
   } finally {
@@ -134,7 +166,7 @@ async function addVideo() {
     if (indexDisplayInfo.value) {
       indexDisplayInfo.value.videos.push(response.data)
     }
-    accountInfo.value.settings.index.videos.push(response.data.id)
+    void GetSelfAccount()
     showAddVideoModal.value = false
     addVideoUrl.value = ''
   } catch (err) {
@@ -155,7 +187,7 @@ async function removeVideo(id: string) {
     if (indexDisplayInfo.value) {
       indexDisplayInfo.value.videos = indexDisplayInfo.value.videos.filter((v) => v.id !== id)
     }
-    accountInfo.value.settings.index.videos = accountInfo.value.settings.index.videos.filter((v) => v !== id)
+    void GetSelfAccount()
   } catch (err) {
     message.error((err as Error).message || String(err))
   } finally {
@@ -164,7 +196,7 @@ async function removeVideo(id: string) {
 }
 
 async function moveVideo(id: string, direction: 'up' | 'down') {
-  const videos = accountInfo.value.settings.index.videos
+  const videos = [...currentIndexSetting.value.videos]
   const currentIndex = videos.indexOf(id)
   if (currentIndex === -1) return
   if (direction === 'up' && currentIndex > 0) {
@@ -176,8 +208,11 @@ async function moveVideo(id: string, direction: 'up' | 'down') {
   }
   isLoading.value = true
   try {
-    await updateIndexSettings()
-    await loadIndexInfo()
+    const ok = await PatchSetting('Index', { videos })
+    if (ok) {
+      message.success('已保存')
+      await loadIndexInfo()
+    }
   } catch (err) {
     message.error((err as Error).message || String(err))
   } finally {
@@ -190,27 +225,26 @@ async function addLink() {
     message.error('请输入链接名称和地址')
     return
   }
+  let normalizedUrl = ''
   try {
     const validatedUrl = new URL(addLinkUrl.value)
-    addLinkUrl.value = validatedUrl.toString()
+    normalizedUrl = validatedUrl.toString()
   } catch {
     message.error('请输入正确的链接')
     return
   }
-  if (!accountInfo.value.settings.index.links) {
-    accountInfo.value.settings.index.links = {}
-  }
-  if (accountInfo.value.settings.index.links[addLinkName.value]) {
+  const links = { ...currentIndexSetting.value.links }
+  if (links[addLinkName.value]) {
     message.error('链接名称已存在')
     return
   }
-  accountInfo.value.settings.index.links[addLinkName.value] = addLinkUrl.value
-  if (!accountInfo.value.settings.index.linkOrder) {
-    accountInfo.value.settings.index.linkOrder = []
-  }
-  accountInfo.value.settings.index.linkOrder.push(addLinkName.value)
+  links[addLinkName.value] = normalizedUrl
+  const linkOrder = [...(currentIndexSetting.value.linkOrder ?? []), addLinkName.value]
+
+  isLoading.value = true
   try {
-    await updateIndexSettings()
+    const ok = await PatchSetting('Index', { links, linkOrder })
+    if (!ok) return
     await loadIndexInfo()
     message.success('添加成功')
     showAddLinkModal.value = false
@@ -219,21 +253,26 @@ async function addLink() {
     linkKey.value++
   } catch (err) {
     message.error((err as Error).message || String(err))
+  } finally {
+    isLoading.value = false
   }
 }
 
 async function removeLink(name: string) {
-  delete accountInfo.value.settings.index.links[name]
-  accountInfo.value.settings.index.linkOrder = (accountInfo.value.settings.index.linkOrder || []).filter(
-    (item) => item !== name,
-  )
+  const links = { ...currentIndexSetting.value.links }
+  delete links[name]
+  const linkOrder = (currentIndexSetting.value.linkOrder ?? []).filter((item) => item !== name)
+  isLoading.value = true
   try {
-    await updateIndexSettings()
+    const ok = await PatchSetting('Index', { links, linkOrder })
+    if (!ok) return
     await loadIndexInfo()
     message.success('删除成功')
     linkKey.value++
   } catch (err) {
     message.error((err as Error).message || String(err))
+  } finally {
+    isLoading.value = false
   }
 }
 
@@ -252,8 +291,8 @@ async function confirmEditLink(oldName: string) {
     cancelEditLink()
     return
   }
-  const links = accountInfo.value.settings.index.links || {}
-  const linkOrder = accountInfo.value.settings.index.linkOrder || []
+  const links = { ...currentIndexSetting.value.links }
+  const linkOrder = [...(currentIndexSetting.value.linkOrder ?? [])]
   if (links[newLinkName.value]) {
     message.error('新链接名称已存在')
     return
@@ -264,18 +303,23 @@ async function confirmEditLink(oldName: string) {
   if (index !== -1) {
     linkOrder[index] = newLinkName.value
   }
+  isLoading.value = true
   try {
-    await updateIndexSettings()
+    const ok = await PatchSetting('Index', { links, linkOrder })
+    if (!ok) return
+    await loadIndexInfo()
     message.success('改名成功')
     cancelEditLink()
     linkKey.value++
   } catch (err) {
     message.error((err as Error).message || String(err))
+  } finally {
+    isLoading.value = false
   }
 }
 
 async function moveLink(name: string, direction: 'up' | 'down') {
-  const linkOrder = accountInfo.value.settings.index.linkOrder || []
+  const linkOrder = [...(currentIndexSetting.value.linkOrder ?? [])]
   const currentIndex = linkOrder.indexOf(name)
   if (currentIndex === -1) return
   if (direction === 'up' && currentIndex > 0) {
@@ -285,18 +329,22 @@ async function moveLink(name: string, direction: 'up' | 'down') {
   } else {
     return
   }
-  accountInfo.value.settings.index.linkOrder = linkOrder
+  isLoading.value = true
   try {
-    await updateIndexSettings()
+    const ok = await PatchSetting('Index', { linkOrder })
+    if (!ok) return
+    await loadIndexInfo()
     linkKey.value++
   } catch (err) {
     message.error((err as Error).message || String(err))
+  } finally {
+    isLoading.value = false
   }
 }
 
 const orderedLinks = computed<[string, string][]>(() => {
   const links = indexDisplayInfo.value?.links || {}
-  const order = accountInfo.value.settings.index.linkOrder || []
+  const order = currentIndexSetting.value.linkOrder || []
   const ordered: [string, string][] = []
   order.forEach((key) => {
     if (links[key]) {
@@ -311,18 +359,6 @@ const orderedLinks = computed<[string, string][]>(() => {
   return ordered
 })
 
-accountInfo.value.settings.index ??= {
-  allowDisplayInIndex: true,
-  videos: [],
-  notification: '',
-  links: {},
-  linkOrder: [],
-}
-accountInfo.value.settings.index.videos ??= []
-accountInfo.value.settings.index.links ??= {}
-if (!accountInfo.value.settings.index.linkOrder || accountInfo.value.settings.index.linkOrder.length === 0) {
-  accountInfo.value.settings.index.linkOrder = Object.keys(accountInfo.value.settings.index.links || {})
-}
 onMounted(() => {
   void loadIndexInfo()
 })
@@ -380,9 +416,9 @@ onMounted(() => {
       <div class="text-xs font-semibold text-muted-foreground uppercase">常规</div>
       <label class="flex items-center gap-2 text-xs cursor-pointer select-none">
         <Checkbox
-          :checked="accountInfo.settings.index.allowDisplayInIndex"
+          :checked="currentIndexSetting.allowDisplayInIndex"
           :disabled="isLoading"
-          @update:checked="((accountInfo.settings.index.allowDisplayInIndex = $event), updateUserIndexSettings())"
+          @update:checked="(val) => toggleAllowDisplayInIndex(Boolean(val))"
         />
         允许显示在网站主页与直播列表
       </label>
@@ -392,14 +428,14 @@ onMounted(() => {
     <div class="flex flex-col gap-2 pt-2 border-t border-border">
       <div class="text-xs font-semibold text-muted-foreground uppercase">通知</div>
       <Textarea
-        v-model="accountInfo.settings.index.notification"
+        v-model="notificationDraft"
         placeholder="可选，向访问你主页的访客展示的置顶通知"
         rows="3"
       />
       <div class="flex justify-end">
         <Button
           :disabled="isLoading"
-          @click="updateIndexSettings"
+          @click="saveNotification"
         >
           保存
         </Button>
@@ -420,7 +456,7 @@ onMounted(() => {
       </div>
 
       <Empty
-        v-if="accountInfo.settings.index.videos.length === 0"
+        v-if="(indexDisplayInfo?.videos?.length ?? 0) === 0"
         description="暂无展示视频"
         class="py-4"
       />

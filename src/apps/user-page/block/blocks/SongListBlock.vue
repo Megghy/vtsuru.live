@@ -6,7 +6,7 @@ import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
 import type { SongRequestInfo } from '@/api/client-types'
-import type { ResponseSongModel, ResponseUserInfo, SettingSongRequest } from '@/api/generated/model'
+import type { PublicSongRequestSetting, ResponseSongModel, ResponseUserInfo } from '@/api/generated/model'
 import { FunctionTypes } from '@/api/generated/model'
 import { fetchPublicSongList, fetchPublicSongRequestState } from '@/apps/user-page/api'
 import { getEnabledUserFunctions } from '@/apps/user-page/featureNavigation'
@@ -62,7 +62,7 @@ const randomSong = ref<ResponseSongModel | null>(null)
 
 const query = useUserPageRuntimeQuery<{
   songs: ResponseSongModel[]
-  settings: SettingSongRequest
+  settings: PublicSongRequestSetting
   activeSongs: SongRequestInfo[]
 }>({
   key: () => `song-list-summary:${props.userInfo?.id ?? 0}`,

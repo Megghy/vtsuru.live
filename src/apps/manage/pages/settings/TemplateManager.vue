@@ -5,7 +5,7 @@ import PanelLeftExpand20Filled from '@vicons/fluent/es/PanelLeftExpand20Filled'
 import { useElementBounding, useWindowSize } from '@vueuse/core'
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 
-import { downloadConfigDirect, SaveAccountSettings, useAccount } from '@/api/account'
+import { downloadConfigDirect, SaveTemplateSettings, useAccount } from '@/api/account'
 import DynamicForm from '@/apps/manage/components/DynamicForm.vue'
 import { fetchUserPagesSettingsByUserId } from '@/apps/user-page/api'
 import { getUserPageThemeCssVars } from '@/apps/user-page/background'
@@ -20,7 +20,7 @@ import { CapabilityCategories, groupCapabilities } from '@/shared/config/templat
 import type { TemplateMapType } from '@/shared/config/templates'
 import { ScheduleTemplateMap, SongListTemplateMap } from '@/shared/config/templates'
 import type { ConfigItemDefinition } from '@/shared/types/VTsuruConfigTypes'
-import { Alert, AlertDescription } from '@/shared/ui/alert'
+import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Separator } from '@/shared/ui/separator'
@@ -31,6 +31,11 @@ import { isDarkMode, useMessage } from '@/shared/utils'
 
 import '@/apps/user/pages/songListTemplate/songListTheme.css'
 import { schedulePreviewData, songListPreviewData } from './templatePreviewData'
+
+const props = defineProps<{
+  fixedPage?: 'schedule' | 'songlist'
+  fillHeight?: boolean
+}>()
 
 interface TemplateOption {
   label: string
@@ -50,16 +55,17 @@ const userPageSettings = ref<UserPagesSettings | null>(null)
 
 const isSaving = ref(false)
 const isFormSaving = ref(false)
-
-// 左侧配置栏折叠状态
 const configCollapsed = ref(false)
 
-// 工作区固定占满视口剩余高度
+const shouldFillHeight = computed(() => props.fillHeight ?? Boolean(props.fixedPage))
+
+// 独立页面模式下工作区占满视口剩余高度
 const workspaceRef = ref<HTMLElement>()
 const { top: workspaceTop } = useElementBounding(workspaceRef, { windowScroll: false })
 const { height: windowHeight } = useWindowSize()
 const BOTTOM_GAP = 56
 const workspaceHeight = computed(() => {
+  if (shouldFillHeight.value) return undefined
   const height = windowHeight.value - workspaceTop.value - BOTTOM_GAP
   return height > 320 ? `${height}px` : '320px'
 })
@@ -127,19 +133,17 @@ const groups: Record<'schedule' | 'songlist', TemplateGroup> = {
   },
 }
 
-// 各分组当前选中的模板 key
 const selectedTemplateKey = ref<Record<'schedule' | 'songlist', string>>({
-  schedule: accountInfo.value?.settings.scheduleTemplate || 'default',
-  songlist: accountInfo.value?.settings.songListTemplate || 'traditional',
+  schedule: accountInfo.value?.settings?.scheduleTemplate || 'default',
+  songlist: accountInfo.value?.settings?.songListTemplate || 'traditional',
 })
 
 watch(
-  () => accountInfo.value?.settings,
-  (settings) => {
-    if (!settings) return
+  () => [accountInfo.value?.settings?.scheduleTemplate, accountInfo.value?.settings?.songListTemplate] as const,
+  ([scheduleTpl, songListTpl]) => {
     selectedTemplateKey.value = {
-      schedule: settings.scheduleTemplate || 'default',
-      songlist: settings.songListTemplate || 'traditional',
+      schedule: scheduleTpl || 'default',
+      songlist: songListTpl || 'traditional',
     }
   },
   { immediate: true },
@@ -150,23 +154,36 @@ const pageOptions = [
   { label: '歌单', value: 'songlist' },
 ]
 
-const selectedPage = useRouteQueryParam('template', 'songlist', { transform: String })
+const routePage = props.fixedPage ? ref(props.fixedPage) : useRouteQueryParam('template', 'songlist', { transform: String })
 
 watch(
-  selectedPage,
+  routePage,
   (v) => {
-    if (v !== 'schedule' && v !== 'songlist') selectedPage.value = 'songlist'
+    if (!props.fixedPage && v !== 'schedule' && v !== 'songlist') {
+      routePage.value = 'songlist'
+    }
   },
   { immediate: true },
 )
 
-const pageKey = computed<'schedule' | 'songlist'>(() => (selectedPage.value === 'schedule' ? 'schedule' : 'songlist'))
+const pageKey = computed<'schedule' | 'songlist'>(() =>
+  props.fixedPage ?? (routePage.value === 'schedule' ? 'schedule' : 'songlist'),
+)
 const group = computed(() => groups[pageKey.value])
 
 const selectedKey = computed({
   get: () => selectedTemplateKey.value[pageKey.value],
   set: (v) => (selectedTemplateKey.value[pageKey.value] = v),
 })
+
+const activeSavedKey = computed(() => {
+  if (pageKey.value === 'songlist') {
+    return accountInfo.value?.settings?.songListTemplate || 'traditional'
+  }
+  return accountInfo.value?.settings?.scheduleTemplate || 'default'
+})
+const isCurrentApplied = computed(() => selectedKey.value === activeSavedKey.value)
+
 const currentTemplate = computed(() => group.value.TemplateMap[selectedKey.value])
 const previewComponent = computed(() => currentTemplate.value?.component)
 const settingName = computed(() => currentTemplate.value?.settingName)
@@ -174,7 +191,6 @@ const capabilityGroups = computed(() => groupCapabilities(currentTemplate.value?
 const capabilityExpanded = ref(false)
 const capabilityCount = computed(() => currentTemplate.value?.capabilities?.length ?? 0)
 
-// 按能力筛选
 const capabilityFilter = ref<TemplateCapability[]>([])
 watch(pageKey, () => {
   capabilityFilter.value = []
@@ -249,16 +265,13 @@ async function setAsDisplayTemplate() {
   if (!accountInfo.value) return
   isSaving.value = true
   try {
-    if (pageKey.value === 'songlist') {
-      accountInfo.value.settings.songListTemplate = selectedKey.value
-    } else {
-      accountInfo.value.settings.scheduleTemplate = selectedKey.value === 'default' ? '' : selectedKey.value
-    }
-    const response = await SaveAccountSettings()
-    if (response.code === 200) {
+    const payload =
+      pageKey.value === 'songlist'
+        ? { songListTemplate: selectedKey.value }
+        : { scheduleTemplate: selectedKey.value === 'default' ? '' : selectedKey.value }
+    const ok = await SaveTemplateSettings(payload)
+    if (ok) {
       message.success('已设为展示模板')
-    } else {
-      message.error(response.message ? `保存失败: ${response.message}` : '保存失败')
     }
   } catch (err) {
     message.error(`保存失败: ${err}`)
@@ -272,20 +285,17 @@ async function setAsDisplayTemplate() {
   <Spin
     :show="isSaving"
     class="relative flex flex-col gap-3"
+    :class="{ 'h-full min-h-0 flex-1': shouldFillHeight }"
   >
-    <Alert
-      size="sm"
-      class="bg-primary/5 border-primary/20 text-primary"
-    >
-      <AlertDescription> 如果有合适的设计稿或者想法可以给我说然后做成模板捏 </AlertDescription>
-    </Alert>
-
-    <div class="flex flex-wrap items-center gap-3">
-      <div class="flex items-center gap-2">
+    <div class="flex flex-wrap items-center gap-3 shrink-0">
+      <div
+        v-if="!fixedPage"
+        class="flex items-center gap-2"
+      >
         <span class="text-xs text-muted-foreground">页面</span>
         <div class="w-28">
           <Select
-            v-model="selectedPage"
+            v-model="routePage"
             :disabled="isFormSaving"
           >
             <SelectTrigger>
@@ -306,7 +316,7 @@ async function setAsDisplayTemplate() {
 
       <div class="flex items-center gap-2">
         <span class="text-xs text-muted-foreground">模板</span>
-        <div class="min-w-[180px]">
+        <div class="min-w-[200px]">
           <Select
             v-model="selectedKey"
             :disabled="isFormSaving"
@@ -328,11 +338,19 @@ async function setAsDisplayTemplate() {
       </div>
 
       <Button
-        :disabled="isSaving"
+        :disabled="isSaving || isCurrentApplied"
         @click="setAsDisplayTemplate"
       >
-        设为展示模板
+        {{ isCurrentApplied ? '当前正在使用' : '设为展示模板' }}
       </Button>
+
+      <Badge
+        v-if="isCurrentApplied"
+        variant="secondary"
+        size="xs"
+      >
+        已生效
+      </Badge>
 
       <Button
         v-if="settingName"
@@ -350,7 +368,7 @@ async function setAsDisplayTemplate() {
     <!-- 当前模板能力标签 -->
     <div
       v-if="capabilityGroups.length"
-      class="py-2.5 px-3.5 rounded-lg bg-muted border border-border"
+      class="py-2 px-3 rounded-lg bg-muted border border-border shrink-0"
     >
       <Button
         variant="ghost"
@@ -359,7 +377,7 @@ async function setAsDisplayTemplate() {
       >
         <component
           :is="ChevronDown20Regular"
-          class="size-3.5 text-muted-foreground transition-transform"
+          class="size-3.5 text-muted-foreground transition-transform duration-150"
           :class="{ 'rotate-180': capabilityExpanded }"
         />
         <span class="text-xs font-semibold text-foreground">模板能力</span>
@@ -412,15 +430,16 @@ async function setAsDisplayTemplate() {
       </div>
     </div>
 
-    <Separator />
+    <Separator class="shrink-0" />
 
     <div
       ref="workspaceRef"
       class="flex gap-4 items-stretch overflow-hidden"
-      :style="{ height: workspaceHeight }"
+      :class="{ 'flex-1 min-h-0': shouldFillHeight }"
+      :style="workspaceHeight ? { height: workspaceHeight } : undefined"
     >
       <!-- 左: 配置表单 -->
-      <Transition name="config-slide">
+      <Transition name="fade">
         <div
           v-if="settingName && !configCollapsed"
           class="w-80 shrink-0 rounded-lg border border-border bg-card overflow-hidden"
@@ -449,7 +468,7 @@ async function setAsDisplayTemplate() {
           <div
             v-if="previewComponent"
             :key="selectedKey"
-            class="flex-1 overflow-y-auto relative bg-background text-foreground"
+            class="flex-1 overflow-y-auto scrollbar-thin relative bg-background text-foreground"
             :class="{
               'song-list-surface': pageKey === 'songlist',
               'schedule-template-surface': pageKey === 'schedule',
@@ -482,16 +501,6 @@ async function setAsDisplayTemplate() {
 </template>
 
 <style scoped>
-.config-slide-enter-active,
-.config-slide-leave-active {
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.config-slide-enter-from,
-.config-slide-leave-to {
-  width: 0;
-  opacity: 0;
-  margin-right: -16px;
-}
 .fade-enter-active,
 .fade-leave-active {
   transition: opacity 0.15s ease;

@@ -6,6 +6,6 @@
  * OpenAPI spec version: v1
  */
 
-export type PostApiAccountUpdateSingleSettingParams = {
-  name?: string
+export type PostApiQaUnblockBiliUidParams = {
+  uid?: number
 }

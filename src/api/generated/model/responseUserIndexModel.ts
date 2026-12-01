@@ -12,4 +12,5 @@ export interface ResponseUserIndexModel {
   videos: VideoData[]
   notification: string
   links: ResponseUserIndexModelLinks
+  linkOrder: string[]
 }

@@ -8,10 +8,14 @@
 import type { FanListItemResponse } from './fanListItemResponse'
 import type { FanOverviewStats } from './fanOverviewStats'
 import type { FanReminderItem } from './fanReminderItem'
+import type { FanTagCountItem } from './fanTagCountItem'
 
 export interface FanListResponse {
   stats: FanOverviewStats
   total: number
   items: FanListItemResponse[]
   upcomingReminders: FanReminderItem[]
+  allTags: FanTagCountItem[]
+  enableSelfCard: boolean
+  selfCardPrompt: string
 }

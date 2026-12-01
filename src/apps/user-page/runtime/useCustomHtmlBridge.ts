@@ -128,7 +128,7 @@ function contextFor(
       roomId: info.streamerInfo.roomId,
       faceUrl: info.faceUrl ?? '',
       title: info.streamerInfo.title,
-      bio: info.indexNotification ?? '',
+      bio: bili?.sign ?? '',
       isStreaming: Boolean(info.streamerInfo.isStreaming),
       enabledFeatures: USER_FEATURE_DEFINITIONS.filter((feature) =>
         getEnabledUserFunctions(info).has(feature.functionType!),

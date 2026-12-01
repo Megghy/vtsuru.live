@@ -6,6 +6,6 @@
  * OpenAPI spec version: v1
  */
 
-export interface GeneralSettings {
-  [key: string]: unknown
+export type GetApiFanCardViewerStreamerParams = {
+  target?: string
 }

@@ -7,7 +7,9 @@
  */
 import type { FanAnniversaryItem } from './fanAnniversaryItem'
 import type { FanCandidateFact } from './fanCandidateFact'
+import type { FanCustomFieldItem } from './fanCustomFieldItem'
 import type { FanDanmakuItem } from './fanDanmakuItem'
+import type { FanExclusiveSongItem } from './fanExclusiveSongItem'
 import type { FanGuardSummary } from './fanGuardSummary'
 import type { FanLiveHistoryItem } from './fanLiveHistoryItem'
 import type { FanMemoryItem } from './fanMemoryItem'
@@ -15,7 +17,9 @@ import type { FanMilestoneItem } from './fanMilestoneItem'
 import type { FanOrderItem } from './fanOrderItem'
 import type { FanPointSummary } from './fanPointSummary'
 import type { FanQAItem } from './fanQAItem'
+import type { FanSelfProfileView } from './fanSelfProfileView'
 import type { FanSongRequestItem } from './fanSongRequestItem'
+import type { FanTodoItem } from './fanTodoItem'
 
 export interface FanDetailResponse {
   /** @nullable */
@@ -28,6 +32,7 @@ export interface FanDetailResponse {
   avatar?: string | null
   isAuthed: boolean
   isStarred: boolean
+  relationStage: string
   nickname: string
   pronunciation: string
   /** @nullable */
@@ -35,16 +40,23 @@ export interface FanDetailResponse {
   /** @nullable */
   birthdayDay?: number | null
   /** @nullable */
+  birthdaySource?: string | null
+  /** @nullable */
   daysUntilBirthday?: number | null
   /** @nullable */
   anniversaryDate?: string | null
   anniversaries: FanAnniversaryItem[]
   tags: string[]
+  likes: string
   taboos: string
   note: string
+  customFields: FanCustomFieldItem[]
   latestKnownName: string
   nameHistory: string[]
+  selfProfile?: FanSelfProfileView
+  todos: FanTodoItem[]
   memories: FanMemoryItem[]
+  exclusiveSongs: FanExclusiveSongItem[]
   milestones: FanMilestoneItem[]
   aiSummary: string
   aiStyle: string

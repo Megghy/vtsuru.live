@@ -2,14 +2,14 @@ import { computed, ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
 
 import type { SongRequestInfo } from '@/api/client-types'
 import { getApiLiveRequestGetActiveAndSettings } from '@/api/generated/live-request/live-request'
-import type { SettingSongRequest } from '@/api/generated/model'
+import type { PublicSongRequestSetting } from '@/api/generated/model'
 import { SongRequestStatus } from '@/api/generated/model'
 import { parsePositiveId } from '@/shared/obs/obsUrl'
 import { normalizeTimestampMs, sortByQueueType } from '@/shared/utils/queue'
 
 export function useLiveRequestData(currentId: MaybeRefOrGetter<string | number | null | undefined>) {
   const originSongs = ref<SongRequestInfo[]>([])
-  const settings = ref<SettingSongRequest>({} as SettingSongRequest)
+  const settings = ref<PublicSongRequestSetting>({} as PublicSongRequestSetting)
   const key = ref(Date.now())
 
   // 计算属性
@@ -63,8 +63,8 @@ export function useLiveRequestData(currentId: MaybeRefOrGetter<string | number |
     }
     return {
       songs: [],
-      setting: {} as SettingSongRequest,
-    } as { songs: SongRequestInfo[]; setting: SettingSongRequest }
+      setting: {} as PublicSongRequestSetting,
+    } as { songs: SongRequestInfo[]; setting: PublicSongRequestSetting }
   }
 
   let requestSeq = 0
@@ -78,7 +78,7 @@ export function useLiveRequestData(currentId: MaybeRefOrGetter<string | number |
       originSongs.value = (r.songs ?? []).toSorted((a, b) => {
         return normalizeTimestampMs(b.createAt) - normalizeTimestampMs(a.createAt)
       })
-      settings.value = r.setting ?? ({} as SettingSongRequest)
+      settings.value = r.setting ?? ({} as PublicSongRequestSetting)
       if (isCountChange) {
         key.value = Date.now()
       }

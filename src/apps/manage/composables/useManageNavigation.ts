@@ -2,12 +2,9 @@ import Board24Regular from '@vicons/fluent/es/Board24Regular'
 import BookCoins20Filled from '@vicons/fluent/es/BookCoins20Filled'
 import Bot24Regular from '@vicons/fluent/es/Bot24Regular'
 import CalendarClock24Filled from '@vicons/fluent/es/CalendarClock24Filled'
-import History24Regular from '@vicons/fluent/es/History24Regular'
 import Live24Filled from '@vicons/fluent/es/Live24Filled'
 import Lottery24Filled from '@vicons/fluent/es/Lottery24Filled'
 import PeopleQueue24Filled from '@vicons/fluent/es/PeopleQueue24Filled'
-import Receipt24Regular from '@vicons/fluent/es/Receipt24Regular'
-import Settings24Regular from '@vicons/fluent/es/Settings24Regular'
 import StoreMicrosoft24Regular from '@vicons/fluent/es/StoreMicrosoft24Regular'
 import TabletSpeaker24Filled from '@vicons/fluent/es/TabletSpeaker24Filled'
 import VehicleShip24Filled from '@vicons/fluent/es/VehicleShip24Filled'
@@ -26,6 +23,7 @@ import {
   Clapperboard,
   Gift,
   History,
+  IdCard,
   ListMusic,
   MessageSquareHeart,
   Receipt,
@@ -185,6 +183,14 @@ const USER_WORKSPACE_ITEMS: ManageNavItem[] = [
     icon: ListMusic,
     to: { name: 'bili-user-requests' },
     group: 'user-activity',
+  },
+  {
+    key: 'bili-user-fan-card',
+    label: '我的粉丝名片',
+    description: '生日、称呼读音模板与投递管理',
+    icon: IdCard,
+    to: { name: 'bili-user-fan-card' },
+    group: 'user-account',
   },
   {
     key: 'bili-user-settings',

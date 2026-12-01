@@ -65,38 +65,12 @@ export function normalizeMusicSearchPlatform(raw?: string | null, fallback: Musi
   return fallback
 }
 
-export interface MusicRequestSettings {
-  enabled: boolean
-  playMusicWhenFree: boolean
+export type MusicRequestSettings = Omit<SettingMusicRequest, 'platform' | 'repeat' | 'obsTitle'> & {
   repeat: 'repeat-one' | 'repeat-all' | 'no-repeat'
-  listMaxHeight: string
-  shuffle: boolean
-  volume: number
-
-  orderPrefix: string
-  orderCooldown: number
-  orderMusicFirst: boolean
   platform: MusicSearchPlatform
-  autoFallbackPlatform: boolean
   obsTitle: string
-  hideWhenEmpty: boolean
-  obsMaxDisplayCount: number
-  showIdlePlaybackInObs: boolean
+  listMaxHeight: string
   deviceId?: string
-  maxWaitingSize: number
-  maxSongsPerUser: number
-  preventDuplicateInQueue: boolean
-  onlyAllowLibrary: boolean
-  requireFansMedal: boolean
-  minFansMedalLevel: number
-  guardIgnoreCooldown: boolean
-  guardAutoPin: boolean
-  allowSkipCommand: boolean
-  skipPrefix: string
-  allowCancelCommand: boolean
-  cancelPrefix: string
-
-  blacklist: string[]
 }
 
 export function createDefaultMusicRequestSettings(): MusicRequestSettings {
@@ -328,9 +302,6 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
     try {
       const payload = buildSettingPayload(merged)
       await SaveSetting('MusicRequest', payload)
-      if (accountInfo.value?.settings) {
-        accountInfo.value.settings.musicRequest = payload
-      }
       scheduleSnapshotSync()
       if (!options?.silent) message.success('点歌机设置已保存并同步到云端')
       return true

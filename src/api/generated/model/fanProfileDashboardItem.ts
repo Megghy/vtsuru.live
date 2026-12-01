@@ -14,23 +14,33 @@ export interface FanProfileDashboardItem {
   uId?: number | null
   aliasOUIds: string[]
   isStarred: boolean
+  relationStage: string
   nickname: string
   pronunciation: string
   /** @nullable */
   birthdayMonth?: number | null
   /** @nullable */
   birthdayDay?: number | null
+  /**
+   * manual | self
+   * @nullable
+   */
+  birthdaySource?: string | null
   /** @nullable */
   anniversaryDate?: string | null
   anniversaries: FanAnniversaryItem[]
   tags: string[]
+  likes: string
   taboos: string
   note: string
   latestKnownName: string
   aiSummary: string
   aiStyle: string
   memoryCount: number
+  openTodoCount: number
+  exclusiveSongsCount: number
   pendingFactCount: number
+  hasSelfProfile: boolean
   liveCount: number
   totalPrice: number
   /** @nullable */

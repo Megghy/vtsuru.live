@@ -71,6 +71,12 @@ const manageRoute: RouteRecordRaw = {
           meta: { title: '我的讨论区', workspace: 'user', pageWidth: 'lg', requiresBiliAuth: false },
         },
         {
+          path: 'fan-card',
+          name: 'bili-user-fan-card',
+          component: async () => import('@/apps/account/pages/viewer/ViewerFanCardView.vue'),
+          meta: { title: '我的粉丝名片', workspace: 'user', pageWidth: 'lg' },
+        },
+        {
           path: 'settings',
           name: 'bili-user-settings',
           component: async () => import('@/apps/account/pages/point/PointUserSettings.vue'),

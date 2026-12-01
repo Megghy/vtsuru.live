@@ -7,7 +7,7 @@ import { format, formatDistanceToNow } from 'date-fns'
 import { zhCN } from 'date-fns/locale'
 import { computed, onMounted, ref, watch } from 'vue'
 
-import { SaveEnableFunctions, useAccount } from '@/api/account'
+import { SetFunctionEnabled, useAccount } from '@/api/account'
 import { getApiCheckinAdminUsers } from '@/api/generated/check-in/check-in'
 import { FunctionTypes, type ResponseUserCheckInModel } from '@/api/generated/model'
 import { CURRENT_HOST } from '@/shared/config'
@@ -100,16 +100,11 @@ async function togglePublicRanking(enabled: boolean) {
   if (!accountInfo.value?.settings || isSavingPublic.value) return
   isSavingPublic.value = true
   try {
-    const current = accountInfo.value.settings.enableFunctions ?? []
-    const next = enabled
-      ? Array.from(new Set([...current, FunctionTypes.CheckInRanking]))
-      : current.filter((f) => f !== FunctionTypes.CheckInRanking)
-    const res = await SaveEnableFunctions(next)
-    if (res.code !== 200) {
-      toast.error(res.message || '更新失败')
+    const ok = await SetFunctionEnabled(FunctionTypes.CheckInRanking, enabled)
+    if (!ok) {
+      toast.error('更新失败')
       return
     }
-    accountInfo.value.settings.enableFunctions = next
     toast.success(enabled ? '已开启公开签到排行榜' : '已关闭公开签到排行榜')
   } catch (err) {
     toast.error(`更新失败: ${err instanceof Error ? err.message : String(err)}`)

@@ -1,35 +1,32 @@
 <script setup lang="ts">
-import Add24Filled from '@vicons/fluent/es/Add24Filled'
 import ArrowReset24Regular from '@vicons/fluent/es/ArrowReset24Regular'
-import Delete24Regular from '@vicons/fluent/es/Delete24Regular'
-import Info24Filled from '@vicons/fluent/es/Info24Filled'
 import Save24Regular from '@vicons/fluent/es/Save24Regular'
-import Search24Regular from '@vicons/fluent/es/Search24Regular'
 import { computed, onMounted, ref, watch } from 'vue'
 
-import { SaveEnableFunctions, SaveSetting, useAccount } from '@/api/account'
+import { PatchSetting, SaveSetting, SetFunctionEnabled, useAccount } from '@/api/account'
 import type { SettingPoint } from '@/api/generated/model'
 import { EventDataTypes, FunctionTypes, GiftPointType } from '@/api/generated/model'
 import { getApiOrgOrgIdPointsSettingsDetail, postApiOrgOrgIdPointsSettingsUpdate } from '@/api/generated/org/org'
 import { unwrapOk } from '@/api/query'
+import { useSettingDraft } from '@/shared/composables/useSettingDraft'
 import { useUnsavedChangesGuard } from '@/shared/composables/useUnsavedChangesGuard'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Checkbox } from '@/shared/ui/checkbox'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { Empty } from '@/shared/ui/empty'
 import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { NumberField } from '@/shared/ui/number-field'
-import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Separator } from '@/shared/ui/separator'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { Spin } from '@/shared/ui/spin'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
+import { TooltipProvider } from '@/shared/ui/tooltip'
 import { toast } from '@/shared/utils'
+
+import PointCustomGiftSection from './PointCustomGiftSection.vue'
 
 const props = defineProps<{
   orgId?: number
@@ -84,34 +81,48 @@ function normalizeSettingPoint(raw?: Partial<SettingPoint> | null): SettingPoint
 }
 
 const isInitialLoading = ref(false)
-const isSaving = ref(false)
-const draft = ref<SettingPoint>(createDefaultSettingPoint())
-const receiveOrderEmailDraft = ref(false)
-const savedSnapshot = ref('')
+const isSavingExtra = ref(false)
+const orgRemoteSetting = ref<Partial<SettingPoint> | null>(null)
 
-function buildSnapshot(point: SettingPoint, receiveOrderEmail: boolean) {
-  return JSON.stringify({ point, receiveOrderEmail })
-}
-
-function syncDraftFromSource(sourcePoint?: Partial<SettingPoint> | null, receiveOrderEmail?: boolean) {
-  const normalized = normalizeSettingPoint(sourcePoint)
-  const emailFlag = Boolean(receiveOrderEmail)
-  draft.value = normalized
-  receiveOrderEmailDraft.value = emailFlag
-  savedSnapshot.value = buildSnapshot(normalized, emailFlag)
-}
-
-const isDirty = computed(() => {
-  if (!savedSnapshot.value) return false
-  return buildSnapshot(draft.value, receiveOrderEmailDraft.value) !== savedSnapshot.value
+const {
+  draft,
+  canEdit,
+  isDirty: isPointDirty,
+  isSaving: isSavingPoint,
+  syncFromSource,
+  resetDraft: resetPointDraft,
+  saveDraft: savePointDraft,
+} = useSettingDraft<SettingPoint>({
+  source: () => (props.orgId ? orgRemoteSetting.value : accountInfo.value?.settings?.point),
+  normalize: normalizeSettingPoint,
+  canEdit: () => (props.orgId ? Boolean(props.streamerId) : Boolean(accountInfo.value?.settings)),
+  onSave: (payload) => SaveSetting('Point', payload),
 })
+
+const isSaving = computed(() => isSavingPoint.value || isSavingExtra.value)
+
+const receiveOrderEmailDraft = ref(false)
+const savedReceiveOrderEmail = ref(false)
+
+watch(
+  () => accountInfo.value?.settings?.sendEmail?.receiveOrder,
+  (next) => {
+    if (props.orgId) return
+    const normalized = Boolean(next)
+    if (receiveOrderEmailDraft.value === savedReceiveOrderEmail.value) {
+      receiveOrderEmailDraft.value = normalized
+    }
+    savedReceiveOrderEmail.value = normalized
+  },
+  { immediate: true },
+)
+
+const isEmailDirty = computed(
+  () => !props.orgId && canEdit.value && receiveOrderEmailDraft.value !== savedReceiveOrderEmail.value,
+)
+const isDirty = computed(() => canEdit.value && (isPointDirty.value || isEmailDirty.value))
 
 useUnsavedChangesGuard(() => isDirty.value, '积分规则有未保存的更改，离开后将会丢失，确定要离开吗？')
-
-const canEdit = computed(() => {
-  if (props.orgId) return Boolean(props.streamerId)
-  return Boolean(accountInfo.value?.settings)
-})
 
 let orgLoadSeq = 0
 
@@ -130,7 +141,8 @@ async function loadOrgSetting() {
       '加载积分规则失败',
     ) as SettingPoint
     if (seq !== orgLoadSeq) return
-    syncDraftFromSource(detail, false)
+    orgRemoteSetting.value = detail
+    syncFromSource(detail, true)
   } catch (err) {
     if (seq === orgLoadSeq) {
       toast.error(err instanceof Error ? err.message : `加载失败: ${err}`)
@@ -142,16 +154,9 @@ async function loadOrgSetting() {
   }
 }
 
-function initOwnerDraft() {
-  if (props.orgId || !accountInfo.value) return
-  syncDraftFromSource(accountInfo.value.settings.point, accountInfo.value.settings.sendEmail?.receiveOrder ?? false)
-}
-
 onMounted(() => {
   if (props.orgId) {
     void loadOrgSetting()
-  } else {
-    initOwnerDraft()
   }
 })
 
@@ -164,23 +169,12 @@ watch(
   },
 )
 
-watch(
-  () => accountInfo.value?.id,
-  () => {
-    if (!props.orgId && !isDirty.value) {
-      initOwnerDraft()
-    }
-  },
-)
-
 function resetDraft() {
-  if (!savedSnapshot.value) return
-  const parsed = JSON.parse(savedSnapshot.value) as { point: SettingPoint; receiveOrderEmail: boolean }
-  draft.value = normalizeSettingPoint(parsed.point)
-  receiveOrderEmailDraft.value = parsed.receiveOrderEmail
+  resetPointDraft()
+  receiveOrderEmailDraft.value = savedReceiveOrderEmail.value
 }
 
-async function saveAllSettings() {
+async function saveAllSettings(): Promise<boolean> {
   if (!canEdit.value) return false
   const payload = normalizeSettingPoint(draft.value)
 
@@ -189,7 +183,7 @@ async function saveAllSettings() {
       toast.warning('请先选择主播')
       return false
     }
-    isSaving.value = true
+    isSavingExtra.value = true
     try {
       unwrapOk(
         (await postApiOrgOrgIdPointsSettingsUpdate(props.orgId, payload as any, {
@@ -197,44 +191,37 @@ async function saveAllSettings() {
         })) as any,
         '保存失败',
       )
-      syncDraftFromSource(payload, false)
+      orgRemoteSetting.value = payload
+      syncFromSource(payload, true)
       toast.success('积分规则已保存')
       return true
     } catch (err) {
       toast.error(err instanceof Error ? err.message : `保存失败: ${err}`)
       return false
     } finally {
-      isSaving.value = false
+      isSavingExtra.value = false
     }
   }
 
   if (!accountInfo.value) return false
-  isSaving.value = true
+  isSavingExtra.value = true
   try {
-    const savedObj = JSON.parse(savedSnapshot.value || '{}') as { point?: SettingPoint; receiveOrderEmail?: boolean }
-    const pointChanged = JSON.stringify(payload) !== JSON.stringify(savedObj.point)
-    const emailChanged = receiveOrderEmailDraft.value !== savedObj.receiveOrderEmail
-
-    if (pointChanged) {
-      await SaveSetting('Point', payload)
-      accountInfo.value.settings.point = payload
+    if (isPointDirty.value) {
+      const ok = await savePointDraft()
+      if (!ok) return false
     }
-    if (emailChanged) {
-      const nextSendEmail = {
-        ...accountInfo.value.settings.sendEmail,
-        receiveOrder: receiveOrderEmailDraft.value,
-      }
-      await SaveSetting('SendEmail', nextSendEmail)
-      accountInfo.value.settings.sendEmail = nextSendEmail
+    if (isEmailDirty.value) {
+      const ok = await PatchSetting('SendEmail', { receiveOrder: receiveOrderEmailDraft.value })
+      if (!ok) return false
+      savedReceiveOrderEmail.value = receiveOrderEmailDraft.value
     }
-    syncDraftFromSource(payload, receiveOrderEmailDraft.value)
     toast.success('积分规则已保存')
     return true
   } catch (err) {
     toast.error(`保存失败: ${err instanceof Error ? err.message : String(err)}`)
     return false
   } finally {
-    isSaving.value = false
+    isSavingExtra.value = false
   }
 }
 
@@ -245,7 +232,6 @@ function toggleAllowType(type: EventDataTypes, checked: boolean) {
   draft.value.allowType = Array.from(set)
 }
 
-// 签到连续奖励预览 (与后端 PointSystem.Operations.cs CalculateCheckInPoints 对齐)
 function calcCheckInPoints(day: number) {
   const base = Number(draft.value.baseCheckInPoints ?? 0)
   if (!draft.value.enableConsecutiveBonus || day <= 1) return base
@@ -255,64 +241,12 @@ function calcCheckInPoints(day: number) {
   return base + bonus
 }
 
-// 自定义礼物列表检索与增删
-const giftSearchKeyword = ref('')
-const showAddGiftModal = ref(false)
-const addGiftModel = ref<{ name: string; point: number; nameError: string; pointError: string }>({
-  name: '',
-  point: 1,
-  nameError: '',
-  pointError: '',
-})
-
-const customGiftEntries = computed(() => {
-  const keyword = giftSearchKeyword.value.trim().toLowerCase()
-  const entries = Object.entries(draft.value.giftPercentMap ?? {})
-  if (!keyword) return entries
-  return entries.filter(([name]) => name.toLowerCase().includes(keyword))
-})
-
-async function addGift() {
-  addGiftModel.value.nameError = ''
-  addGiftModel.value.pointError = ''
-  const trimmedName = addGiftModel.value.name.trim()
-
-  if (!trimmedName) {
-    addGiftModel.value.nameError = '请输入礼物名称'
-    return
-  }
-  if (draft.value.giftPercentMap[trimmedName] !== undefined) {
-    addGiftModel.value.nameError = '此礼物名称已存在'
-    return
-  }
-  if (!addGiftModel.value.point || addGiftModel.value.point <= 0) {
-    addGiftModel.value.pointError = '积分必须大于 0'
-    return
-  }
-
-  draft.value.giftPercentMap[trimmedName] = addGiftModel.value.point
-  const ok = await saveAllSettings()
-  if (ok) {
-    addGiftModel.value = { name: '', point: 1, nameError: '', pointError: '' }
-    showAddGiftModal.value = false
-  } else {
-    delete draft.value.giftPercentMap[trimmedName]
-  }
+function setGiftPoint(name: string, point: number) {
+  draft.value.giftPercentMap[name] = point
 }
 
-async function deleteGift(name: string) {
-  const backup = draft.value.giftPercentMap[name]
+function removeGiftPoint(name: string) {
   delete draft.value.giftPercentMap[name]
-  const ok = await saveAllSettings()
-  if (!ok) {
-    draft.value.giftPercentMap[name] = backup
-  }
-}
-
-function handleAddGiftKeyDown(event: KeyboardEvent) {
-  if (event.key === 'Enter' && !isSaving.value) {
-    void addGift()
-  }
 }
 
 const isCheckInRankingPublic = computed(() =>
@@ -324,16 +258,11 @@ async function toggleCheckInRankingPublic(enabled: boolean) {
   if (!accountInfo.value?.settings || props.orgId || isSavingPublicRanking.value) return
   isSavingPublicRanking.value = true
   try {
-    const current = accountInfo.value.settings.enableFunctions ?? []
-    const next = enabled
-      ? Array.from(new Set([...current, FunctionTypes.CheckInRanking]))
-      : current.filter((f) => f !== FunctionTypes.CheckInRanking)
-    const res = await SaveEnableFunctions(next)
-    if (res.code !== 200) {
-      toast.error(res.message || '切换失败')
+    const ok = await SetFunctionEnabled(FunctionTypes.CheckInRanking, enabled)
+    if (!ok) {
+      toast.error('切换失败')
       return
     }
-    accountInfo.value.settings.enableFunctions = next
     toast.success(enabled ? '已开启公开签到排行榜' : '已关闭公开签到排行榜')
   } catch (err) {
     toast.error(`切换失败: ${err instanceof Error ? err.message : String(err)}`)
@@ -576,90 +505,15 @@ defineExpose({ isDirty })
 
               <Separator />
 
-              <!-- 自定义礼物列表 -->
-              <div class="space-y-2.5">
-                <div class="flex-between flex-wrap gap-2">
-                  <div class="flex items-center gap-1.5 font-medium text-foreground">
-                    <span>自定义礼物固定积分</span>
-                    <Badge
-                      v-if="Object.keys(draft.giftPercentMap).length > 0"
-                      variant="secondary"
-                      size="xs"
-                    >
-                      {{ Object.keys(draft.giftPercentMap).length }}
-                    </Badge>
-                  </div>
-
-                  <div class="flex items-center gap-2">
-                    <div
-                      v-if="Object.keys(draft.giftPercentMap).length > 5"
-                      class="relative w-44"
-                    >
-                      <Search24Regular class="absolute left-2.5 top-2 size-3.5 text-muted-foreground" />
-                      <Input
-                        v-model="giftSearchKeyword"
-                        placeholder="筛选礼物名称"
-                        class="pl-8"
-                      />
-                    </div>
-                    <Button
-                      variant="outline"
-                      :disabled="!canEdit"
-                      @click="showAddGiftModal = true"
-                    >
-                      <Add24Filled class="size-3.5 mr-1" />
-                      添加礼物
-                    </Button>
-                  </div>
-                </div>
-
-                <Empty
-                  v-if="customGiftEntries.length === 0"
-                  :description="giftSearchKeyword ? '没有匹配的自定义礼物' : '暂无自定义礼物'"
-                  class="py-5"
-                />
-
-                <div
-                  v-else
-                  class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"
-                >
-                  <SettingRow
-                    v-for="[giftName] in customGiftEntries"
-                    :key="giftName"
-                    :title="giftName"
-                    :description="`固定 ${draft.giftPercentMap[giftName]} 积分`"
-                    class="bg-background"
-                  >
-                    <div class="flex items-center gap-1.5 shrink-0">
-                      <NumberField
-                        :model-value="draft.giftPercentMap[giftName]"
-                        :disabled="!canEdit"
-                        :min="0"
-                        class="w-20"
-                        @update:model-value="(v) => (draft.giftPercentMap[giftName] = v ?? 0)"
-                      />
-                      <Popconfirm
-                        title="确定要删除这个礼物配置吗?"
-                        positive-text="删除"
-                        negative-text="取消"
-                        @positive-click="deleteGift(giftName)"
-                      >
-                        <template #trigger>
-                          <Button
-                            variant="ghost"
-                            size="icon-xs"
-                            class="text-destructive hover:bg-destructive/10"
-                            :disabled="!canEdit || isSaving"
-                          >
-                            <Delete24Regular class="size-3.5" />
-                          </Button>
-                        </template>
-                        确定要删除「{{ giftName }}」的积分配置吗?
-                      </Popconfirm>
-                    </div>
-                  </SettingRow>
-                </div>
-              </div>
+              <PointCustomGiftSection
+                :gift-percent-map="draft.giftPercentMap"
+                :can-edit="canEdit"
+                :is-saving="isSaving"
+                :on-save-all="saveAllSettings"
+                @update-point="setGiftPoint"
+                @set-gift="setGiftPoint"
+                @remove-gift="removeGiftPoint"
+              />
             </div>
           </CardContent>
         </Card>
@@ -1015,67 +869,6 @@ defineExpose({ isDirty })
           </Button>
         </div>
       </template>
-
-      <!-- 添加自定义礼物弹窗 -->
-      <Dialog v-model:open="showAddGiftModal">
-        <DialogContent class="sm:max-w-md p-4 space-y-3">
-          <DialogHeader class="pb-2 border-b border-border/60">
-            <DialogTitle class="text-sm flex items-center gap-1.5">
-              <span>添加自定义礼物</span>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <Info24Filled class="size-3.5 text-muted-foreground cursor-help" />
-                </TooltipTrigger>
-                <TooltipContent>此处填写的是收到该礼物时直接赠送的固定积分，而非比例。</TooltipContent>
-              </Tooltip>
-            </DialogTitle>
-          </DialogHeader>
-
-          <div class="space-y-3 text-xs">
-            <FormField
-              label="礼物名称"
-              required
-              :error="addGiftModel.nameError"
-            >
-              <Input
-                v-model="addGiftModel.name"
-                placeholder="请输入礼物名称（如：小花花）"
-                @keydown="handleAddGiftKeyDown"
-              />
-            </FormField>
-
-            <FormField
-              label="给予积分"
-              required
-              :error="addGiftModel.pointError"
-            >
-              <NumberField
-                v-model="addGiftModel.point"
-                placeholder="请输入积分数量"
-                :min="1"
-                class="w-full"
-                @keydown="handleAddGiftKeyDown"
-              />
-            </FormField>
-          </div>
-
-          <DialogFooter class="pt-2 border-t border-border/60">
-            <Button
-              variant="outline"
-              @click="showAddGiftModal = false"
-            >
-              取消
-            </Button>
-            <Button
-              :loading="isSaving"
-              :disabled="!addGiftModel.name || !addGiftModel.point || addGiftModel.point <= 0"
-              @click="addGift"
-            >
-              确定并保存
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   </TooltipProvider>
 </template>

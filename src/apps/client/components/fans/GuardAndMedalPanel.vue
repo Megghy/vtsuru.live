@@ -19,6 +19,7 @@ import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
 import { syncFanMedalsToProfiles } from '@/api/bili-extra'
+import { broadcastFanProfileSync } from '@/shared/composables/useFanProfileSync'
 import {
   type AnchorGuardMemberItem,
   type FansMedalMemberItem,
@@ -120,6 +121,7 @@ async function handleSyncMedalsToProfiles() {
         isLighted: m.isLighted,
       })),
     )
+    broadcastFanProfileSync('batch')
     toast.success(`已同步粉丝团至粉丝档案（新增 ${res.created} / 更新 ${res.updated}）`)
   } catch (err) {
     toast.error('同步至粉丝档案失败', { description: err instanceof Error ? err.message : String(err) })

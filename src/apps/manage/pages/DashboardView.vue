@@ -26,7 +26,6 @@ import EventFetcherStatusCard from '@/apps/manage/components/event-fetcher/Event
 import WorkspaceSwitch from '@/apps/manage/components/layout/WorkspaceSwitch.vue'
 import SettingPaymentView from '@/apps/manage/pages/settings/SettingPaymentView.vue'
 import SettingsManageView from '@/apps/manage/pages/settings/SettingsManageView.vue'
-import TemplateManager from '@/apps/manage/pages/settings/TemplateManager.vue'
 import CaptchaWidget from '@/apps/user/components/CaptchaWidget.vue'
 import { useRouteQueryParam } from '@/composables/useRouteQueryParam'
 import { refreshCaptcha, requestWithCaptchaRetry } from '@/shared/captcha'
@@ -67,10 +66,15 @@ const router = useRouter()
 const selectedTab = useRouteQueryParam('tab', 'info', { transform: String })
 
 watch(
-  () => [selectedTab.value, route.query.setting] as const,
-  ([tab, setting]) => {
+  () => [selectedTab.value, route.query.setting, route.query.template] as const,
+  ([tab, setting, tpl]) => {
     if (tab === 'setting' && setting === 'index') {
       void router.replace({ name: 'manage-userPageBuilder', query: { mode: 'legacy' } })
+      return
+    }
+    if (tab === 'template') {
+      const targetName = tpl === 'schedule' ? 'manage-schedule' : 'manage-songList'
+      void router.replace({ name: targetName, query: { openTemplate: '1' } })
     }
   },
   { immediate: true },
@@ -236,10 +240,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div
-    class="flex flex-col gap-3 w-full mx-auto transition-all"
-    :class="selectedTab === 'template' ? 'max-w-none' : 'max-w-4xl'"
-  >
+  <div class="flex flex-col gap-3 w-full max-w-4xl mx-auto">
     <!-- 身份码失效告警 -->
     <Alert
       v-if="accountInfo?.biliAuthCodeStatus === BiliAuthCodeStatusType.Inactive"
@@ -266,7 +267,6 @@ onUnmounted(() => {
       v-if="accountInfo"
       v-model="selectedTab"
       class="w-full"
-      :class="{ 'dashboard-view--wide': selectedTab === 'template' }"
     >
       <TabsList
         size="xs"
@@ -274,7 +274,6 @@ onUnmounted(() => {
       >
         <TabsTrigger value="info"> 个人信息 </TabsTrigger>
         <TabsTrigger value="setting"> 设置 </TabsTrigger>
-        <TabsTrigger value="template"> 模板 </TabsTrigger>
         <TabsTrigger
           v-if="isDev"
           value="billing"
@@ -625,14 +624,6 @@ onUnmounted(() => {
         class="mt-3"
       >
         <SettingsManageView />
-      </TabsContent>
-
-      <!-- 模板 Tab -->
-      <TabsContent
-        value="template"
-        class="mt-3"
-      >
-        <TemplateManager />
       </TabsContent>
 
       <!-- 增值 Tab (仅 dev) -->

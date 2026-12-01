@@ -1,16 +1,16 @@
 import type { SongRequestInfo } from '@/api/client-types'
 import type {
+  PublicSongRequestSetting,
   ResponseScheduleModel,
   ResponseSongModel,
   ResponseUserInfo,
-  SettingSongRequest,
 } from '@/api/generated/model'
 import type { BiliProfile } from '@/apps/user-page/types'
 
 export interface SongListConfigType {
   userInfo: ResponseUserInfo | undefined
   biliInfo: BiliProfile | undefined
-  liveRequestSettings?: SettingSongRequest
+  liveRequestSettings?: PublicSongRequestSetting
   liveRequestActive?: SongRequestInfo[]
   data: ResponseSongModel[] | undefined
   config?: Record<string, unknown>

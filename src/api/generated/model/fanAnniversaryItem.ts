@@ -11,4 +11,5 @@ export interface FanAnniversaryItem {
   title: string
   date: string
   repeatYearly: boolean
+  remindDaysBefore: number
 }

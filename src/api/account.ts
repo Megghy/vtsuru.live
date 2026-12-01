@@ -1,5 +1,5 @@
 import { isSameDay } from 'date-fns'
-import { computed, ref } from 'vue'
+import { computed, ref, toRaw } from 'vue'
 
 import {
   postApiAccountBiliAuthComplete,
@@ -11,9 +11,17 @@ import {
   postApiAccountRefreshToken,
   postApiAccountRegister,
   postApiAccountSelf,
+  postApiAccountSettingsFanProfile,
+  postApiAccountSettingsIndex,
+  postApiAccountSettingsMusicRequest,
+  postApiAccountSettingsPoint,
+  postApiAccountSettingsQuestionBox,
+  postApiAccountSettingsQuestionDisplay,
+  postApiAccountSettingsQueue,
+  postApiAccountSettingsSendEmail,
+  postApiAccountSettingsSongRequest,
+  postApiAccountSettingsTemplates,
   postApiAccountUpdateEnableFunctions,
-  postApiAccountUpdateSetting,
-  postApiAccountUpdateSingleSetting,
 } from '@/api/generated/account/account'
 import {
   getApiUserConfigGet,
@@ -21,7 +29,20 @@ import {
   getApiUserConfigGetUser,
   postApiUserConfigSet,
 } from '@/api/generated/config/config'
-import type { FunctionTypes } from '@/api/generated/model'
+import type {
+  FunctionTypes,
+  ResponseResult,
+  SettingFanProfile,
+  SettingIndex,
+  SettingMusicRequest,
+  SettingPoint,
+  SettingQuestionBox,
+  SettingQuestionDisplay,
+  SettingQueue,
+  SettingSendEmail,
+  SettingSongRequest,
+  UserSetting,
+} from '@/api/generated/model'
 import type { PrepareAccountBiliAuthResponse } from '@/api/generated/model/prepareAccountBiliAuthResponse'
 import type { ResponseAccountInfo } from '@/api/generated/model/responseAccountInfo'
 import type { TempResponseAloginModel } from '@/api/generated/model/tempResponseAloginModel'
@@ -62,10 +83,7 @@ const inFlightGetSelf = new Map<string, Promise<ResponseAccountInfo | undefined>
 let inFlightRefreshCookie: Promise<void> | undefined
 let isHandlingUnauthorized = false
 
-export async function GetSelfAccount(
-  token?: string,
-  options?: { preserveLocalSettings?: boolean },
-): Promise<ResponseAccountInfo | undefined> {
+export async function GetSelfAccount(token?: string): Promise<ResponseAccountInfo | undefined> {
   const flightKey = token ?? '__cookie__'
   const existing = inFlightGetSelf.get(flightKey)
   if (existing) return existing
@@ -74,9 +92,6 @@ export async function GetSelfAccount(
     if (cookie.value?.cookie || token) {
       const result = await Self(token)
       if (result.code == 200) {
-        if (options?.preserveLocalSettings && ACCOUNT.value.id === result.data.id && ACCOUNT.value.settings) {
-          result.data.settings = ACCOUNT.value.settings
-        }
         ACCOUNT.value = result.data
         isLoadingAccount.value = false
         if (!cookie.value?.cookie || !isSameDay(new Date(), cookie.value?.refreshDate ?? 0)) {
@@ -130,13 +145,13 @@ export function UpdateAccountLoop() {
       return
     }
     if (ACCOUNT.value && (typeof window === 'undefined' || window.location.pathname !== '/question-display')) {
-      // 防止在问题详情页及后台定时轮询时冲掉未保存的本地 settings 编辑态
-      void GetSelfAccount(undefined, { preserveLocalSettings: true }).catch((err) => {
+      void GetSelfAccount().catch((err) => {
         console.warn('[vtsuru] 定时刷新账户信息失败:', err)
       })
     }
   }, 60 * 1000)
 }
+
 function refreshCookie(token?: string) {
   if (inFlightRefreshCookie) return inFlightRefreshCookie
   inFlightRefreshCookie = postApiAccountRefreshToken(
@@ -179,58 +194,172 @@ const stopAuthSync = onAuthSync((event) => {
   }
 })
 import.meta.hot?.dispose(stopAuthSync)
-export async function SaveAccountSettings() {
-  return postApiAccountUpdateSetting(ACCOUNT.value?.settings)
+
+export interface AccountSettingSectionMap {
+  SendEmail: SettingSendEmail
+  QuestionBox: SettingQuestionBox
+  QuestionDisplay: SettingQuestionDisplay
+  SongRequest: SettingSongRequest
+  Queue: SettingQueue
+  MusicRequest: SettingMusicRequest
+  Point: SettingPoint
+  Index: SettingIndex
+  FanProfile: SettingFanProfile
 }
-export async function SaveEnableFunctions(functions: FunctionTypes[]) {
-  return postApiAccountUpdateEnableFunctions(functions)
+
+export type AccountSettingSection = keyof AccountSettingSectionMap
+
+type UserSettingKeyMap = {
+  SendEmail: 'sendEmail'
+  QuestionBox: 'questionBox'
+  QuestionDisplay: 'questionDisplay'
+  SongRequest: 'songRequest'
+  Queue: 'queue'
+  MusicRequest: 'musicRequest'
+  Point: 'point'
+  Index: 'index'
+  FanProfile: 'fanProfile'
 }
-export async function SaveSetting(
-  name:
-    | 'Queue'
-    | 'Point'
-    | 'Index'
-    | 'General'
-    | 'QuestionDisplay'
-    | 'SongRequest'
-    | 'MusicRequest'
-    | 'QuestionBox'
-    | 'SendEmail',
-  setting: unknown,
+
+const SECTION_PROPERTY_MAP: UserSettingKeyMap = {
+  SendEmail: 'sendEmail',
+  QuestionBox: 'questionBox',
+  QuestionDisplay: 'questionDisplay',
+  SongRequest: 'songRequest',
+  Queue: 'queue',
+  MusicRequest: 'musicRequest',
+  Point: 'point',
+  Index: 'index',
+  FanProfile: 'fanProfile',
+}
+
+const SECTION_SAVERS: {
+  [K in AccountSettingSection]: (payload: AccountSettingSectionMap[K]) => Promise<ResponseResult>
+} = {
+  SendEmail: postApiAccountSettingsSendEmail,
+  QuestionBox: postApiAccountSettingsQuestionBox,
+  QuestionDisplay: postApiAccountSettingsQuestionDisplay,
+  SongRequest: postApiAccountSettingsSongRequest,
+  Queue: postApiAccountSettingsQueue,
+  MusicRequest: postApiAccountSettingsMusicRequest,
+  Point: postApiAccountSettingsPoint,
+  Index: postApiAccountSettingsIndex,
+  FanProfile: postApiAccountSettingsFanProfile,
+}
+
+export function getAccountSettingKey<K extends AccountSettingSection>(name: K): UserSettingKeyMap[K] {
+  return SECTION_PROPERTY_MAP[name]
+}
+
+export async function SaveSetting<K extends AccountSettingSection>(
+  name: K,
+  setting: AccountSettingSectionMap[K],
 ): Promise<boolean> {
-  const result = await postApiAccountUpdateSingleSetting(setting, { name })
+  const payload = structuredClone(toRaw(setting))
+  const saver = SECTION_SAVERS[name]
+  const result = await saver(payload)
   if (result.code !== 200) {
     throw new Error(result.message || `保存失败 (${result.code})`)
   }
+  if (ACCOUNT.value?.settings) {
+    const propKey = SECTION_PROPERTY_MAP[name]
+    ;(ACCOUNT.value.settings as UserSetting)[propKey] = structuredClone(payload) as never
+  }
   return true
 }
-export async function UpdateFunctionEnable(func: FunctionTypes) {
-  if (ACCOUNT.value) {
-    const oldValue = JSON.parse(JSON.stringify(ACCOUNT.value.settings.enableFunctions))
-    const nextEnabled = !ACCOUNT.value.settings.enableFunctions.includes(func)
-    if (nextEnabled) {
-      ACCOUNT.value.settings.enableFunctions.push(func)
-    } else {
-      ACCOUNT.value.settings.enableFunctions = ACCOUNT.value.settings.enableFunctions.filter((f) => f != func)
+
+export async function PatchSetting<K extends AccountSettingSection>(
+  name: K,
+  patch: Partial<AccountSettingSectionMap[K]>,
+): Promise<AccountSettingSectionMap[K]> {
+  const propKey = SECTION_PROPERTY_MAP[name]
+  const current = ACCOUNT.value?.settings?.[propKey]
+  if (!current) {
+    throw new Error('账户设置尚未就绪')
+  }
+  const merged = {
+    ...structuredClone(toRaw(current)),
+    ...structuredClone(toRaw(patch)),
+  } as AccountSettingSectionMap[K]
+  await SaveSetting(name, merged)
+  return merged
+}
+
+export async function SaveTemplateSettings(patch: {
+  songListTemplate?: string | null
+  scheduleTemplate?: string | null
+}): Promise<boolean> {
+  const updateSongListTemplate = Object.hasOwn(patch, 'songListTemplate')
+  const updateScheduleTemplate = Object.hasOwn(patch, 'scheduleTemplate')
+  const result = await postApiAccountSettingsTemplates({
+    songListTemplate: patch.songListTemplate ?? null,
+    updateSongListTemplate,
+    scheduleTemplate: patch.scheduleTemplate ?? null,
+    updateScheduleTemplate,
+  })
+  if (result.code !== 200) {
+    throw new Error(result.message || `保存模板失败 (${result.code})`)
+  }
+  if (ACCOUNT.value?.settings) {
+    if (updateSongListTemplate) {
+      ACCOUNT.value.settings.songListTemplate = patch.songListTemplate || null
     }
-    try {
-      const data = await SaveEnableFunctions(ACCOUNT.value.settings.enableFunctions)
-      if (data.code == 200) {
-        message.success(`已${nextEnabled ? '启用' : '禁用'}`)
-      } else {
-        if (ACCOUNT.value) {
-          ACCOUNT.value.settings.enableFunctions = oldValue
-        }
-        message.error(`${nextEnabled ? '启用' : '禁用'}失败: ${data.message}`)
-      }
-    } catch (err) {
-      if (ACCOUNT.value) {
-        ACCOUNT.value.settings.enableFunctions = oldValue
-      }
-      message.error(`${nextEnabled ? '启用' : '禁用'}失败: ${err instanceof Error ? err.message : String(err)}`)
+    if (updateScheduleTemplate) {
+      ACCOUNT.value.settings.scheduleTemplate = patch.scheduleTemplate || null
     }
   }
+  return true
 }
+
+async function saveEnableFunctions(functions: FunctionTypes[]) {
+  const unique = Array.from(new Set(functions))
+  const res = await postApiAccountUpdateEnableFunctions(unique)
+  if (res.code === 200 && ACCOUNT.value?.settings) {
+    ACCOUNT.value.settings.enableFunctions = unique
+  }
+  return res
+}
+
+export async function SetFunctionEnabled(func: FunctionTypes, enabled: boolean): Promise<boolean> {
+  const current = ACCOUNT.value?.settings?.enableFunctions
+  if (!current) return false
+  const currentlyEnabled = current.includes(func)
+  if (currentlyEnabled === enabled) return true
+
+  const next = enabled ? Array.from(new Set([...current, func])) : current.filter((item) => item !== func)
+  try {
+    const res = await saveEnableFunctions(next)
+    if (res.code === 200) {
+      return true
+    }
+    console.error(`[vtsuru] 更新启用功能列表失败: ${res.message}`)
+    return false
+  } catch (err) {
+    console.error('[vtsuru] 更新启用功能列表异常:', err)
+    return false
+  }
+}
+
+export async function EnableFunction(func: FunctionTypes) {
+  return SetFunctionEnabled(func, true)
+}
+
+export async function DisableFunction(func: FunctionTypes) {
+  return SetFunctionEnabled(func, false)
+}
+
+export async function UpdateFunctionEnable(func: FunctionTypes) {
+  const current = ACCOUNT.value?.settings?.enableFunctions
+  if (!current) return
+  const nextEnabled = !current.includes(func)
+  const ok = await SetFunctionEnabled(func, nextEnabled)
+  if (ok) {
+    message.success(`已${nextEnabled ? '启用' : '禁用'}`)
+  } else {
+    message.error(`${nextEnabled ? '启用' : '禁用'}失败`)
+  }
+}
+
 export function useAccount() {
   return ACCOUNT
 }
@@ -365,53 +494,5 @@ export async function GetConfigHash(name: string) {
   } catch (err) {
     console.error(`获取配置文件hash失败: ${err}`)
     return null
-  }
-}
-export async function EnableFunction(func: FunctionTypes) {
-  if (ACCOUNT.value) {
-    if (ACCOUNT.value.settings.enableFunctions.includes(func)) {
-      return true
-    } else {
-      ACCOUNT.value.settings.enableFunctions.push(func)
-      if (await updateFunctionEnable()) {
-        return true
-      } else {
-        ACCOUNT.value.settings.enableFunctions.splice(ACCOUNT.value.settings.enableFunctions.indexOf(func), 1)
-        return false
-      }
-    }
-  }
-  return false
-}
-export async function DisableFunction(func: FunctionTypes) {
-  if (ACCOUNT.value) {
-    if (!ACCOUNT.value.settings.enableFunctions.includes(func)) {
-      return true
-    } else {
-      ACCOUNT.value.settings.enableFunctions.splice(ACCOUNT.value.settings.enableFunctions.indexOf(func), 1)
-      if (await updateFunctionEnable()) {
-        return true
-      } else {
-        ACCOUNT.value.settings.enableFunctions.push(func)
-        return false
-      }
-    }
-  }
-  return false
-}
-async function updateFunctionEnable(): Promise<boolean> {
-  if (!ACCOUNT.value?.settings?.enableFunctions) {
-    return false
-  }
-  try {
-    const data = await SaveEnableFunctions(ACCOUNT.value.settings.enableFunctions)
-    if (data.code == 200) {
-      return true
-    }
-    console.error(`[vtsuru] 更新启用功能列表失败: ${data.message}`)
-    return false
-  } catch (err) {
-    console.error('[vtsuru] 更新启用功能列表异常:', err)
-    return false
   }
 }

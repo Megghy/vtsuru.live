@@ -5,7 +5,7 @@ import { zhCN } from 'date-fns/locale'
 import { computed, onMounted, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
-import { SaveEnableFunctions, SaveSetting, useAccount } from '@/api/account'
+import { SetFunctionEnabled, SaveSetting, useAccount } from '@/api/account'
 import {
   getApiCheckinAdminUsers,
   postApiCheckinAdminReset,
@@ -15,6 +15,7 @@ import type { ResponseUserCheckInModel, SettingPoint } from '@/api/generated/mod
 import { FunctionTypes } from '@/api/generated/model'
 import { useAutoAction } from '@/apps/client/store/useAutoAction'
 import BiliUserSelector from '@/components/common/BiliUserSelector.vue'
+import { useSettingDraft } from '@/shared/composables/useSettingDraft'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -37,7 +38,6 @@ import { CHECKIN_PLACEHOLDERS } from '../placeholders'
 const autoActionStore = useAutoAction()
 const config = autoActionStore.checkInModule.checkInConfig
 const accountInfo = useAccount()
-const isLoading = ref(false)
 
 const customTestContext = ref({
   checkin: {
@@ -79,22 +79,36 @@ const defaultPointSetting: SettingPoint = {
   checkInOnlyOnStreaming: false,
 }
 
-const serverSetting = computed<SettingPoint>(() => accountInfo.value?.settings?.point ?? defaultPointSetting)
-const canEdit = computed(() => Boolean(accountInfo.value?.settings?.point))
+function normalizeCheckInPointSetting(raw?: Partial<SettingPoint> | null): SettingPoint {
+  return {
+    ...defaultPointSetting,
+    ...raw,
+    allowType: [...(raw?.allowType ?? defaultPointSetting.allowType ?? [])],
+    giftPercentMap: { ...defaultPointSetting.giftPercentMap, ...raw?.giftPercentMap },
+  }
+}
+
+const {
+  draft: serverSetting,
+  canEdit,
+  isSaving: isLoading,
+  saveDraft,
+} = useSettingDraft<SettingPoint>({
+  source: () => accountInfo.value?.settings?.point,
+  normalize: normalizeCheckInPointSetting,
+  canEdit: () => Boolean(accountInfo.value?.settings?.point),
+  onSave: (payload) => SaveSetting('Point', payload),
+})
 
 async function updateServerSettings(showSuccessToast = true) {
   if (!canEdit.value) return false
-  isLoading.value = true
-
   try {
-    await SaveSetting('Point', accountInfo.value.settings.point)
-    if (showSuccessToast) toast.success('云端签到规则已保存')
-    return true
+    const ok = await saveDraft()
+    if (ok && showSuccessToast) toast.success('云端签到规则已保存')
+    return ok
   } catch (err) {
     toast.error(`保存失败: ${err instanceof Error ? err.message : String(err)}`)
     console.error('保存签到设置失败:', err)
-  } finally {
-    isLoading.value = false
   }
   return false
 }
@@ -277,11 +291,11 @@ async function handleTestCheckIn() {
   }
 }
 
-function updateCheckInRanking(value: boolean) {
-  accountInfo.value.settings.enableFunctions = value
-    ? [...accountInfo.value.settings.enableFunctions, FunctionTypes.CheckInRanking]
-    : accountInfo.value.settings.enableFunctions.filter((f) => f !== FunctionTypes.CheckInRanking)
-  SaveEnableFunctions(accountInfo.value.settings.enableFunctions)
+async function updateCheckInRanking(value: boolean) {
+  const ok = await SetFunctionEnabled(FunctionTypes.CheckInRanking, value)
+  if (!ok) {
+    toast.error('更新排行展示开关失败')
+  }
 }
 
 function formatRelativeTime(ts: number) {

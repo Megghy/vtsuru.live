@@ -6,7 +6,7 @@ import {
   postApiLiveRequestAddFromWeb,
   postApiLiveRequestPriorityFromWeb,
 } from '@/api/generated/live-request/live-request'
-import type { ResponseSongModel, ResponseUserInfo, SettingSongRequest } from '@/api/generated/model'
+import type { PublicSongRequestSetting, ResponseSongModel, ResponseUserInfo } from '@/api/generated/model'
 import { SongRequestStatus } from '@/api/generated/model'
 import { postApiLiveRequestCancelFromWeb } from '@/api/songRequestExtras'
 import { copyToClipboard, useMessage } from '@/shared/utils'
@@ -17,7 +17,7 @@ import { canRequestSong } from './songRequestUtils'
 
 export interface UseSongRequestFlowOptions {
   userInfo: MaybeRefOrGetter<ResponseUserInfo | undefined>
-  settings: MaybeRefOrGetter<SettingSongRequest | undefined>
+  settings: MaybeRefOrGetter<PublicSongRequestSetting | undefined>
   songsActive?: MaybeRefOrGetter<SongRequestInfo[] | undefined>
   onActiveUpdated?: () => Promise<void> | void
 }

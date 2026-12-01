@@ -1,7 +1,7 @@
 import { computed, ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
 
 import type { ResponseQueueModel } from '@/api/client-types'
-import type { SettingQueue } from '@/api/generated/model'
+import type { PublicQueueSetting } from '@/api/generated/model'
 import { QueueStatus } from '@/api/generated/model'
 import { getApiQueueGetActiveAndSettings } from '@/api/generated/queue/queue'
 import { parsePositiveId } from '@/shared/obs/obsUrl'
@@ -9,7 +9,7 @@ import { normalizeTimestampMs, sortByQueueType } from '@/shared/utils/queue'
 
 export function useQueueData(currentId: MaybeRefOrGetter<string | number | null | undefined>) {
   const queue = ref<ResponseQueueModel[]>([])
-  const settings = ref<SettingQueue>({} as SettingQueue)
+  const settings = ref<PublicQueueSetting>({} as PublicQueueSetting)
 
   const teamSize = computed(() => {
     const raw = Number(settings.value.teamSize ?? 1)
@@ -139,7 +139,7 @@ export function useQueueData(currentId: MaybeRefOrGetter<string | number | null 
 
     return {
       queue: [],
-      setting: {} as SettingQueue,
+      setting: {} as PublicQueueSetting,
     }
   }
 
@@ -152,7 +152,7 @@ export function useQueueData(currentId: MaybeRefOrGetter<string | number | null 
     queue.value = (result.queue ?? []).toSorted(
       (a, b) => normalizeTimestampMs(b.createAt) - normalizeTimestampMs(a.createAt),
     )
-    settings.value = result.setting ?? ({} as SettingQueue)
+    settings.value = result.setting ?? ({} as PublicQueueSetting)
   }
 
   watch(

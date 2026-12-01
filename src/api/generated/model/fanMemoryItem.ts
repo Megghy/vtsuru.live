@@ -18,4 +18,6 @@ export interface FanMemoryItem {
   /** @nullable */
   sourceLiveId?: string | null
   createdAt: string
+  /** @nullable */
+  updatedAt?: string | null
 }

@@ -3,8 +3,8 @@ import { format } from 'date-fns'
 // @ts-ignore
 import { saveAs } from 'file-saver'
 import { Download, GitMerge, MoreHorizontal, Sparkles } from 'lucide-vue-next'
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import { useAccount } from '@/api/account'
 import type { AddSongModel, ResponseSongModel } from '@/api/generated/model'
@@ -18,6 +18,7 @@ import SongListAddSongModal from '@/apps/manage/components/song-list/SongListAdd
 import SongListBatchCompleteModal from '@/apps/manage/components/song-list/SongListBatchCompleteModal.vue'
 import SongListDuplicateModal from '@/apps/manage/components/song-list/SongListDuplicateModal.vue'
 import { addSongsToSongList } from '@/apps/manage/components/song-list/useSongListAddSongs'
+import TemplateManager from '@/apps/manage/pages/settings/TemplateManager.vue'
 import {
   buildSongListCsvTemplate,
   formatSongOptionsForCsv,
@@ -41,13 +42,28 @@ import { Skeleton } from '@/shared/ui/skeleton'
 import { objectsToCSV, useMessage } from '@/shared/utils'
 
 const message = useMessage()
+const route = useRoute()
 const router = useRouter()
 const accountInfo = useAccount()
 
 const isLoading = ref(true)
 const isImporting = ref(false)
 const showModal = ref(false)
+const showTemplateModal = ref(false)
 const showBatchCompleteModal = ref(false)
+
+watch(
+  () => route.query.openTemplate,
+  (val) => {
+    if (val === '1') {
+      showTemplateModal.value = true
+      const nextQuery = { ...route.query }
+      delete nextQuery.openTemplate
+      void router.replace({ query: nextQuery })
+    }
+  },
+  { immediate: true },
+)
 const showDuplicateModal = ref(false)
 const showBiliImportModal = ref(false)
 const pendingCsvSongs = ref<ResponseSongModel[] | null>(null)
@@ -148,7 +164,7 @@ function handleMoreAction(key: string) {
       showDuplicateModal.value = true
       break
     case 'template':
-      router.push({ name: 'manage-index', query: { tab: 'template', template: 'songlist' } })
+      showTemplateModal.value = true
       break
     case 'export':
       exportData()
@@ -336,6 +352,13 @@ onMounted(getSongs)
 
           <Button
             variant="outline"
+            @click="showTemplateModal = true"
+          >
+            展示模板
+          </Button>
+
+          <Button
+            variant="outline"
             :loading="isLoading || isImporting"
             @click="getSongs"
           >
@@ -403,6 +426,24 @@ onMounted(getSongs)
       description="解析公开收藏夹或合集中的翻唱/伴奏视频，将视频标题与链接批量导入为歌单曲目（自动跳过同名曲目）"
       @confirm="handleBiliCollectionImport"
     />
+
+    <Dialog v-model:open="showTemplateModal">
+      <DialogContent class="w-[calc(100%-2rem)] max-w-6xl h-[86dvh] flex flex-col p-4">
+        <DialogHeader class="shrink-0">
+          <DialogTitle class="text-base">歌单展示模板</DialogTitle>
+          <DialogDescription class="text-xs">
+            选择公开歌单页的展示模板并调整外观参数，实时预览当前曲库渲染效果。
+          </DialogDescription>
+        </DialogHeader>
+        <div class="flex-1 min-h-0 overflow-hidden pt-1">
+          <TemplateManager
+            v-if="showTemplateModal"
+            fixed-page="songlist"
+            fill-height
+          />
+        </div>
+      </DialogContent>
+    </Dialog>
 
     <!-- CSV 导入模式选择弹窗 -->
     <Dialog

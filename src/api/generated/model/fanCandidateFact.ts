@@ -8,7 +8,7 @@
 
 export interface FanCandidateFact {
   id: string
-  /** birthday | nickname | tag | note | taboo | memory */
+  /** birthday | nickname | pronunciation | likes | tag | note | taboo | todo | memory */
   kind: string
   label: string
   value: string

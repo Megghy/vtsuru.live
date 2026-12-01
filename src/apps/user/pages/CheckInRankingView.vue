@@ -5,10 +5,12 @@ import Search24Regular from '@vicons/fluent/es/Search24Regular'
 import Trophy24Filled from '@vicons/fluent/es/Trophy24Filled'
 import { format, formatDistanceToNow } from 'date-fns'
 import { zhCN } from 'date-fns/locale'
+import { IdCard } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 
 import { getApiCheckinKeyword, getApiCheckinRanking } from '@/api/generated/check-in/check-in'
 import type { ResponseUserCheckInModel, ResponseUserInfo } from '@/api/generated/model'
+import PublicFanCardDialog from '@/apps/user/components/PublicFanCardDialog.vue'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -31,6 +33,17 @@ const timeRange = ref('all')
 const userFilter = ref('')
 const checkInKeyword = ref('签到')
 const pagination = ref({ page: 1, pageSize: 10 })
+
+// 公开粉丝名片查看弹窗
+const publicCardOpen = ref(false)
+const selectedCardOuid = ref<string | undefined>()
+const selectedCardName = ref('')
+
+function openPublicCard(item: ResponseUserCheckInModel) {
+  selectedCardOuid.value = item.ouId
+  selectedCardName.value = item.name
+  publicCardOpen.value = true
+}
 
 const timeRangeOptions = [
   { label: '全部时间', value: 'all' },
@@ -265,7 +278,14 @@ onMounted(() => {
               </div>
 
               <div class="user-cell flex items-center gap-1.5 truncate">
-                <strong class="user-name text-foreground truncate">{{ item.name }}</strong>
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-1 min-w-0 text-left hover:text-primary transition-colors group"
+                  @click="openPublicCard(item)"
+                >
+                  <strong class="user-name text-foreground group-hover:text-primary truncate">{{ item.name }}</strong>
+                  <IdCard class="size-3.5 text-muted-foreground/60 group-hover:text-primary shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
+                </button>
                 <Badge
                   v-if="item.isAuthed"
                   variant="secondary"
@@ -336,10 +356,17 @@ onMounted(() => {
             class="size-4 text-primary"
           />
           <AlertDescription class="text-muted-foreground ml-2">
-            签到可获得积分，连续签到有额外奖励。发送“{{ checkInKeyword }}”即可参与签到。
+            签到可获得积分，连续签到有额外奖励。发送“{{ checkInKeyword }}”即可参与签到；点击用户名可查看其公开粉丝名片。
           </AlertDescription>
         </Alert>
       </CardContent>
     </Card>
+
+    <PublicFanCardDialog
+      v-model:open="publicCardOpen"
+      :target="userInfo?.id"
+      :ouid="selectedCardOuid"
+      :fallback-name="selectedCardName"
+    />
   </TooltipProvider>
 </template>

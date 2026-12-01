@@ -8,8 +8,13 @@ import { vtsuruMutator } from '../../orval-mutator'
  */
 import type {
   AddFanMemoryRequest,
+  BatchResolveFactsRequest,
+  BatchUpdateFansRequest,
+  ConvertMemoryToTodoRequest,
   CreateManualFanRequest,
+  DeleteFanExclusiveSongRequest,
   DeleteFanMemoryRequest,
+  DeleteFanTodoRequest,
   ExtractLiveFactsRequest,
   FanAiSummarizeRequest,
   GetApiFanProfileCalendarEventsParams,
@@ -25,18 +30,27 @@ import type {
   ResponseResultOfExtractLiveFactsResponse,
   ResponseResultOfFanDashboardIndexResponse,
   ResponseResultOfFanDetailResponse,
+  ResponseResultOfFanExclusiveSongItem,
   ResponseResultOfFanExportResponse,
   ResponseResultOfFanListResponse,
   ResponseResultOfFanMemoryItem,
   ResponseResultOfFanProfileDashboardItem,
+  ResponseResultOfFanTodoItem,
   ResponseResultOfImportLocalNotesResponse,
+  ResponseResultOfInt32,
   ResponseResultOfListOfFanCalendarEventItem,
   ResponseResultOfListOfFanDanmakuItem,
   ResponseResultOfListOfFanReminderItem,
+  ResponseResultOfListOfPendingFactInboxItem,
   ResponseResultOfObject,
   SaveFanProfileRequest,
   SyncFanMedalsRequest,
   ToggleFanStarRequest,
+  ToggleFanTodoRequest,
+  UpdateFanCardSettingsRequest,
+  UpdateFanMemoryRequest,
+  UpsertFanExclusiveSongRequest,
+  UpsertFanTodoRequest,
 } from '../model'
 
 export const getPostApiFanProfileAiExtractLiveUrl = () => {
@@ -99,6 +113,36 @@ export const postApiFanProfileAiSummarize = async (
   })
 }
 
+export const getPostApiFanProfileBatchUpdateUrl = () => {
+  return `/api/fan-profile/batch-update`
+}
+
+export const postApiFanProfileBatchUpdate = async (
+  batchUpdateFansRequest?: BatchUpdateFansRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfInt32> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfInt32>(getPostApiFanProfileBatchUpdateUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(batchUpdateFansRequest),
+  })
+}
+
 export const getGetApiFanProfileCalendarEventsUrl = (params?: GetApiFanProfileCalendarEventsParams) => {
   const normalizedParams = new URLSearchParams()
 
@@ -122,6 +166,36 @@ export const getApiFanProfileCalendarEvents = async (
   return vtsuruMutator<ResponseResultOfListOfFanCalendarEventItem>(getGetApiFanProfileCalendarEventsUrl(params), {
     ...options,
     method: 'GET',
+  })
+}
+
+export const getPostApiFanProfileCardSettingsUrl = () => {
+  return `/api/fan-profile/card-settings`
+}
+
+export const postApiFanProfileCardSettings = async (
+  updateFanCardSettingsRequest?: UpdateFanCardSettingsRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfBoolean> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfBoolean>(getPostApiFanProfileCardSettingsUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateFanCardSettingsRequest),
   })
 }
 
@@ -226,6 +300,36 @@ export const getApiFanProfileExport = async (
   return vtsuruMutator<ResponseResultOfFanExportResponse>(getGetApiFanProfileExportUrl(), {
     ...options,
     method: 'GET',
+  })
+}
+
+export const getPostApiFanProfileFactBatchResolveUrl = () => {
+  return `/api/fan-profile/fact/batch-resolve`
+}
+
+export const postApiFanProfileFactBatchResolve = async (
+  batchResolveFactsRequest?: BatchResolveFactsRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfInt32> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfInt32>(getPostApiFanProfileFactBatchResolveUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(batchResolveFactsRequest),
   })
 }
 
@@ -373,6 +477,66 @@ export const postApiFanProfileMemoryDelete = async (
   })
 }
 
+export const getPostApiFanProfileMemoryToTodoUrl = () => {
+  return `/api/fan-profile/memory/to-todo`
+}
+
+export const postApiFanProfileMemoryToTodo = async (
+  convertMemoryToTodoRequest?: ConvertMemoryToTodoRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfFanTodoItem> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfFanTodoItem>(getPostApiFanProfileMemoryToTodoUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(convertMemoryToTodoRequest),
+  })
+}
+
+export const getPostApiFanProfileMemoryUpdateUrl = () => {
+  return `/api/fan-profile/memory/update`
+}
+
+export const postApiFanProfileMemoryUpdate = async (
+  updateFanMemoryRequest?: UpdateFanMemoryRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfFanMemoryItem> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfFanMemoryItem>(getPostApiFanProfileMemoryUpdateUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateFanMemoryRequest),
+  })
+}
+
 export const getPostApiFanProfileMergeUrl = () => {
   return `/api/fan-profile/merge`
 }
@@ -400,6 +564,19 @@ export const postApiFanProfileMerge = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(mergeFanProfileRequest),
+  })
+}
+
+export const getGetApiFanProfilePendingFactsUrl = () => {
+  return `/api/fan-profile/pending-facts`
+}
+
+export const getApiFanProfilePendingFacts = async (
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfListOfPendingFactInboxItem> => {
+  return vtsuruMutator<ResponseResultOfListOfPendingFactInboxItem>(getGetApiFanProfilePendingFactsUrl(), {
+    ...options,
+    method: 'GET',
   })
 }
 
@@ -487,6 +664,66 @@ export const postApiFanProfileSave = async (
   })
 }
 
+export const getPostApiFanProfileSongDeleteUrl = () => {
+  return `/api/fan-profile/song/delete`
+}
+
+export const postApiFanProfileSongDelete = async (
+  deleteFanExclusiveSongRequest?: DeleteFanExclusiveSongRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfBoolean> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfBoolean>(getPostApiFanProfileSongDeleteUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(deleteFanExclusiveSongRequest),
+  })
+}
+
+export const getPostApiFanProfileSongUpsertUrl = () => {
+  return `/api/fan-profile/song/upsert`
+}
+
+export const postApiFanProfileSongUpsert = async (
+  upsertFanExclusiveSongRequest?: UpsertFanExclusiveSongRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfFanExclusiveSongItem> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfFanExclusiveSongItem>(getPostApiFanProfileSongUpsertUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(upsertFanExclusiveSongRequest),
+  })
+}
+
 export const getPostApiFanProfileStarUrl = () => {
   return `/api/fan-profile/star`
 }
@@ -544,5 +781,95 @@ export const postApiFanProfileSyncMedals = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(syncFanMedalsRequest),
+  })
+}
+
+export const getPostApiFanProfileTodoDeleteUrl = () => {
+  return `/api/fan-profile/todo/delete`
+}
+
+export const postApiFanProfileTodoDelete = async (
+  deleteFanTodoRequest?: DeleteFanTodoRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfBoolean> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfBoolean>(getPostApiFanProfileTodoDeleteUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(deleteFanTodoRequest),
+  })
+}
+
+export const getPostApiFanProfileTodoToggleUrl = () => {
+  return `/api/fan-profile/todo/toggle`
+}
+
+export const postApiFanProfileTodoToggle = async (
+  toggleFanTodoRequest?: ToggleFanTodoRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfFanTodoItem> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfFanTodoItem>(getPostApiFanProfileTodoToggleUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(toggleFanTodoRequest),
+  })
+}
+
+export const getPostApiFanProfileTodoUpsertUrl = () => {
+  return `/api/fan-profile/todo/upsert`
+}
+
+export const postApiFanProfileTodoUpsert = async (
+  upsertFanTodoRequest?: UpsertFanTodoRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfFanTodoItem> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfFanTodoItem>(getPostApiFanProfileTodoUpsertUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(upsertFanTodoRequest),
   })
 }

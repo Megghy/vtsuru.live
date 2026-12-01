@@ -1,4 +1,12 @@
-import type { ResponseSongModel, ResponseUserInfo, SettingSongRequest, SongRequestOption } from '@/api/generated/model'
+import type {
+  PublicSongRequestSetting,
+  ResponseSongModel,
+  ResponseUserInfo,
+  SettingSongRequest,
+  SongRequestOption,
+} from '@/api/generated/model'
+
+export type SongRequestPublicRuleSetting = PublicSongRequestSetting | SettingSongRequest
 import { normalizeTimestampMs } from '@/shared/utils/queue'
 
 interface SongRequestAuthState {
@@ -58,7 +66,7 @@ function formatRequirementSummary(options?: SongRequestOption): string {
 }
 
 function isAnonymousWebRequestBlocked(
-  liveRequestSettings: SettingSongRequest | undefined,
+  liveRequestSettings: SongRequestPublicRuleSetting | undefined,
   { isLoggedIn, isBiliAuthed }: SongRequestAuthState,
 ) {
   return (
@@ -68,7 +76,7 @@ function isAnonymousWebRequestBlocked(
 
 function getCopyOnlyReason(
   song: ResponseSongModel,
-  liveRequestSettings: SettingSongRequest | undefined,
+  liveRequestSettings: SongRequestPublicRuleSetting | undefined,
   authState: SongRequestAuthState,
 ) {
   if (hasScRequirement(song.options)) {
@@ -90,7 +98,7 @@ function getCopyOnlyReason(
  */
 export function getSongRequestTooltip(
   song: ResponseSongModel,
-  liveRequestSettings: SettingSongRequest | undefined,
+  liveRequestSettings: SongRequestPublicRuleSetting | undefined,
   authState: SongRequestAuthState,
 ): string {
   if (song.isDisabled) return TOOLTIP_REASONS.disabled
@@ -122,7 +130,7 @@ export function getSongRequestTooltip(
  */
 export function getSongRequestButtonType(
   song: ResponseSongModel,
-  liveRequestSettings: SettingSongRequest | undefined,
+  liveRequestSettings: SongRequestPublicRuleSetting | undefined,
   authState: SongRequestAuthState,
 ): 'warning' | 'info' {
   return getCopyOnlyReason(song, liveRequestSettings, authState) ? 'warning' : 'info'
@@ -151,7 +159,7 @@ function resolveNextRequestTimeMs(value?: Date | number | string): number | unde
 export function canRequestSong(
   song: ResponseSongModel,
   userInfo: ResponseUserInfo | undefined,
-  liveRequestSettings: SettingSongRequest | undefined,
+  liveRequestSettings: SongRequestPublicRuleSetting | undefined,
   isLoggedIn: boolean,
   isBiliAuthed: boolean,
   nextRequestTime?: Date | number | string,

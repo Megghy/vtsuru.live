@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
-import { AddBiliBlackList, SaveEnableFunctions, SaveSetting, useAccount } from '@/api/account'
+import { AddBiliBlackList, PatchSetting, SaveSetting, SetFunctionEnabled, useAccount } from '@/api/account'
 import type { EventModel, ResponseQueueModel } from '@/api/client-types'
 import type { DanmakuUserInfo, ResponseQueueStatsModel, SettingQueue } from '@/api/generated/model'
 import {
@@ -1173,28 +1173,20 @@ export const useQueue = defineStore('queue', () => {
   async function toggleFunction() {
     if (!isLoggedIn.value) return
     const isEnabling = !enabled.value
-    const old = [...accountInfo.value.settings.enableFunctions]
-
-    if (isEnabling) {
-      accountInfo.value.settings.enableFunctions.push(FunctionTypes.Queue)
-      if (!accountInfo.value.settings.queue.keyword) {
-        accountInfo.value.settings.queue.keyword = defaultKeyword.value
-        await saveSettings()
-      }
-    } else {
-      accountInfo.value.settings.enableFunctions = old.filter((f) => f !== FunctionTypes.Queue)
-    }
 
     try {
-      const data = await SaveEnableFunctions(accountInfo.value.settings.enableFunctions)
-      if (data.code === 200) {
+      if (isEnabling && !accountInfo.value.settings.queue.keyword) {
+        const keywordOk = await PatchSetting('Queue', { keyword: defaultKeyword.value })
+        if (!keywordOk) return
+        settings.value.keyword = defaultKeyword.value
+      }
+      const ok = await SetFunctionEnabled(FunctionTypes.Queue, isEnabling)
+      if (ok) {
         window.$message.success(`已${isEnabling ? '启用' : '禁用'}队列功能`)
       } else {
-        accountInfo.value.settings.enableFunctions = old
-        window.$message.error(`队列功能${isEnabling ? '启用' : '禁用'}失败: ${data.message}`)
+        window.$message.error(`队列功能${isEnabling ? '启用' : '禁用'}失败`)
       }
     } catch (err: any) {
-      accountInfo.value.settings.enableFunctions = old
       window.$message.error(`队列功能${isEnabling ? '启用' : '禁用'}失败: ${err.message || err}`)
     }
   }

@@ -83,7 +83,7 @@ const isFunctionEnabled = computed(() => {
         </p>
       </div>
 
-      <div class="flex items-center gap-2 flex-wrap w-full sm:w-auto sm:shrink-0">
+      <div class="flex items-center gap-2 flex-wrap w-full sm:w-auto max-w-full min-w-0">
         <slot name="action">
           <slot name="actions" />
         </slot>

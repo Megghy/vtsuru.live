@@ -14,11 +14,17 @@ export interface CreateManualFanRequest {
   nickname?: string | null
   isStarred: boolean
   /** @nullable */
+  relationStage?: string | null
+  /** @nullable */
   birthdayMonth?: number | null
   /** @nullable */
   birthdayDay?: number | null
   /** @nullable */
   tags?: string[] | null
+  /** @nullable */
+  likes?: string | null
+  /** @nullable */
+  taboos?: string | null
   /** @nullable */
   note?: string | null
 }

@@ -13,6 +13,7 @@ export interface FanListItemResponse {
   /** @nullable */
   uId?: number | null
   isStarred: boolean
+  relationStage: string
   displayName: string
   latestKnownName: string
   /** @nullable */
@@ -24,15 +25,21 @@ export interface FanListItemResponse {
   /** @nullable */
   birthdayDay?: number | null
   /** @nullable */
+  birthdaySource?: string | null
+  /** @nullable */
   daysUntilBirthday?: number | null
   /** @nullable */
   anniversaryDate?: string | null
   tags: string[]
+  likes: string
+  taboos: string
   notePreview: string
   aiSummary: string
   aiStyle: string
   memoryCount: number
+  openTodoCount: number
   pendingFactCount: number
+  hasSelfProfile: boolean
   liveCount: number
   danmakuCount: number
   interactCount: number

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { Check, Download, ExternalLink, RefreshCw, Search, Square, UserPlus, Users } from 'lucide-vue-next'
+import { Check, Download, ExternalLink, RefreshCw, Search, Square, UserPlus, UserRoundSearch, Users } from 'lucide-vue-next'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { computed, onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
 import { useBiliCookie } from '@/apps/client/store/useBiliCookie'
+import FanProfileDetailSheet from '@/apps/manage/pages/fan/FanProfileDetailSheet.vue'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
@@ -28,6 +29,13 @@ import {
 const accountStore = useAccount()
 const biliCookieStore = useBiliCookie()
 const activeMainTab = ref('followers')
+const fanSheetOpen = ref(false)
+const fanSheetUid = ref<number | undefined>()
+
+function openFanProfile(mid: number) {
+  fanSheetUid.value = mid
+  fanSheetOpen.value = true
+}
 
 const followers = ref<BiliFollowerItem[]>([])
 const totalFollowers = ref(0)
@@ -617,10 +625,24 @@ onMounted(async () => {
             <span>已在关注列表</span>
           </div>
 
+          <!-- 打开粉丝档案 -->
+          <SimpleTooltip content="查看或编辑粉丝档案">
+            <Button
+              variant="ghost"
+              size="icon"
+              class="text-muted-foreground hover:text-primary"
+              aria-label="查看或编辑粉丝档案"
+              @click="openFanProfile(item.mid)"
+            >
+              <UserRoundSearch class="size-3.5" />
+            </Button>
+          </SimpleTooltip>
+
           <!-- 打开空间主页 -->
           <SimpleTooltip content="在浏览器中查看个人主页">
             <Button
               variant="ghost"
+              size="icon"
               class="text-muted-foreground hover:text-foreground"
               aria-label="在浏览器中查看个人主页"
               @click="openSpace(item.mid)"
@@ -658,5 +680,10 @@ onMounted(async () => {
     </div>
       </TabsContent>
     </Tabs>
+
+    <FanProfileDetailSheet
+      v-model:open="fanSheetOpen"
+      :uid="fanSheetUid"
+    />
   </div>
 </template>
