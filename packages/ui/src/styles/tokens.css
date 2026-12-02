@@ -1,0 +1,33 @@
+:root {
+  --background: oklch(0.99 0.002 260);
+  --foreground: oklch(0.16 0.01 260);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.16 0.01 260);
+  --muted: oklch(0.95 0.005 260);
+  --muted-foreground: oklch(0.48 0.015 260);
+  --border: oklch(0.89 0.008 260);
+  --primary: oklch(0.57 0.19 258);
+  --primary-foreground: oklch(0.98 0.004 260);
+  --vtsuru-brand: oklch(0.62 0.2 258);
+  --radius: 0.5rem;
+}
+
+.dark {
+  --background: oklch(0.14 0.008 260);
+  --foreground: oklch(0.95 0.005 260);
+  --card: oklch(0.18 0.01 260);
+  --card-foreground: oklch(0.95 0.005 260);
+  --muted: oklch(0.24 0.01 260);
+  --muted-foreground: oklch(0.68 0.012 260);
+  --border: oklch(0.29 0.012 260);
+  --primary: oklch(0.66 0.18 258);
+  --primary-foreground: oklch(0.14 0.008 260);
+  --vtsuru-brand: oklch(0.68 0.19 258);
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  margin: 0;
+}

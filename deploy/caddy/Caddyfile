@@ -3,11 +3,37 @@
   root * /etc/caddy/html/
 
   # hashed 资源缺失必须 404，禁止回退成 index.html（否则 MIME 变成 text/html）
-  handle /assets/* {
+  @immutable_assets path /assets/* /obs/assets/* /_public/assets/* /client/assets/*
+  handle @immutable_assets {
     header Cache-Control "public, max-age=31536000, immutable"
     file_server
   }
 
+  # OBS 独立浏览器源宿主（精确边界，不误吞 /obs-store 等主站路由）
+  @obs_host path /obs /obs/*
+  handle @obs_host {
+    try_files {path} /obs/index.html
+    header Cache-Control "no-cache, no-store, must-revalidate"
+    file_server
+  }
+
+  # Tauri 桌面客户端专属宿主（精确边界）
+  @client_host path /client /client/*
+  handle @client_host {
+    try_files {path} /client/index.html
+    header Cache-Control "no-cache, no-store, must-revalidate"
+    file_server
+  }
+
+  # /@:id 公开展示页独立宿主（兼容 URL 编码的 /%40:id，静态资源位于 /_public/assets/*）
+  @public_page_host path /@* /%40* /_public /_public/*
+  handle @public_page_host {
+    try_files {path} /_public/index.html
+    header Cache-Control "no-cache, no-store, must-revalidate"
+    file_server
+  }
+
+  # 主站与主播工作台（apps/studio）
   handle {
     try_files {path} /index.html
     header Cache-Control "no-cache, no-store, must-revalidate"

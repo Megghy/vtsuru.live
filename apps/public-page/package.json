@@ -1,0 +1,18 @@
+{
+  "name": "@vtsuru/app-public-page",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bunx --bun vite --port 5202",
+    "build": "bunx --bun vite build"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.108.4",
+    "@vtsuru/api": "workspace:*",
+    "@vtsuru/platform": "workspace:*",
+    "@vtsuru/ui": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

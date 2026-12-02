@@ -1,0 +1,13 @@
+{
+  "name": "@vtsuru/scene-core",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "mutative": "^2.0.2"
+  }
+}

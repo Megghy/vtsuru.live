@@ -1,0 +1,19 @@
+{
+  "name": "@vtsuru/app-studio",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bunx --bun vite --port 5200",
+    "build": "bunx --bun vite build"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.108.4",
+    "@vtsuru/api": "workspace:*",
+    "@vtsuru/platform": "workspace:*",
+    "@vtsuru/ui": "workspace:*",
+    "jotai": "^3.1.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

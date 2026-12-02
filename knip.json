@@ -1,22 +1,17 @@
 {
-  "$schema": "https://unpkg.com/knip@5/schema.json",
-  "entry": ["scripts/*.mjs"],
-  "project": ["src/**/*.{ts,tsx,js,jsx,vue}", "scripts/*.mjs"],
-  "ignore": ["src/api/generated/**"],
-  "ignoreDependencies": [
-    "@playwright/test",
-    "@unocss/preset-wind3",
-    "dayjs",
-    "playwright",
-    "playwright-core",
-    "shadcn-vue"
-  ],
-  "rules": {
-    "exports": "off",
-    "types": "off",
-    "enumMembers": "off"
-  },
-  "paths": {
-    "@/*": ["./src/*"]
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignore": ["packages/event-fetcher/**"],
+  "ignoreDependencies": ["@tanstack/router-plugin", "orval"],
+  "workspaces": {
+    ".": {
+      "entry": ["tooling/*.ts", "e2e/**/*.spec.ts"]
+    },
+    "apps/*": {},
+    "packages/api": {},
+    "packages/danmaku": {},
+    "packages/platform": {},
+    "packages/scene-core": {},
+    "packages/shared": {},
+    "packages/ui": {}
   }
 }

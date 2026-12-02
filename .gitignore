@@ -1,41 +1,23 @@
 .DS_Store
 node_modules
 /dist
-.yarn
-.serena/
-.*/
-!.githooks/
-target/
+playwright-report/
+test-results/
+.playwright-mcp/
 
 # Large WASM files (loaded from CDN at runtime)
 public/models/ocr/*.wasm
 
-# local env files
+# Local env files
 .env.local
 .env.*.local
 
-# Log files
+# Logs & caches
 npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
+*.tsbuildinfo
+.eslintcache
 
-# Editor directories and files
+# Editor directories
 .idea
 .vscode
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
 *.sw?
-env.d.ts
-/.specstory
-/.cursor
-# SpecStory explanation file
-.specstory/.what-is-this.md
-*.tsbuildinfo
-
-/VTsuru/
-/docs
-# eslint cache
-.eslintcache
