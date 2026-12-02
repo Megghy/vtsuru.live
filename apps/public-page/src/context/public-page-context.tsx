@@ -1,0 +1,291 @@
+import { useLocation, useNavigate } from '@tanstack/react-router'
+import {
+  getPageBackgroundCssVars,
+  getSiteTemplate,
+  getUserPageThemeCssVars,
+  mergeThemeWithSiteTemplate,
+  resolvePageBackground,
+  resolvePageThemeIsDark,
+  resolveSiteTemplateId,
+  type ResolvedPageBackground,
+  type SiteShellMode,
+  type SiteTemplateId,
+  USER_FEATURE_DEFINITIONS,
+  type UserPageConfig,
+  type UserPagesSettings,
+  type UserPageThemeConfig,
+} from '@vtsuru/scene-core/user-page'
+import { createContext, type ReactNode, useContext, useState } from 'react'
+
+import { resolveFileUrl } from '../api/public-queries'
+import type { BiliProfile, PublicUserInfo } from '../api/types'
+
+export interface PublicSearchParams {
+  as?: string
+  draftPreview?: string
+  preview?: string
+  template?: string
+  mode?: string
+}
+
+export interface PublicNavItem {
+  key: string
+  label: string
+  path: string
+  iconName: string
+  isCustom?: boolean
+}
+
+export interface PublicPageContextValue {
+  routeId: string
+  routePrefix: string
+  searchParams: PublicSearchParams
+  userInfo: PublicUserInfo
+  biliInfo: BiliProfile | null
+  pagesSettings: UserPagesSettings
+  isDemoFallback: boolean
+  activeMenuKey: string
+  activeSlug: string | null
+  activePageConfig: UserPageConfig | null
+  templateId: SiteTemplateId
+  shellMode: SiteShellMode
+  isDark: boolean
+  themeLocked: boolean
+  toggleDark: () => void
+  mergedTheme: UserPageThemeConfig
+  themeCssVars: Record<string, string>
+  resolvedBg: ResolvedPageBackground | null
+  bgCssVars: Record<string, string>
+  navItems: PublicNavItem[]
+  buildPath: (subPath?: string) => string
+  navigateTo: (subPath?: string) => void
+}
+
+const PublicPageContext = createContext<PublicPageContextValue | null>(null)
+
+function getStoredManualDark(): boolean | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const stored = window.localStorage.getItem('vtsuru:public-theme')
+    if (stored === 'dark') return true
+    if (stored === 'light') return false
+  } catch {
+    // ignore storage errors
+  }
+  return null
+}
+
+function getSystemDarkPreference(): boolean {
+  if (typeof window === 'undefined') return false
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
+}
+
+function resolveRouteSlice(
+  pathname: string,
+  routePrefix: string,
+): { menuKey: string; slug: string | null } {
+  const cleanPath = pathname.replace(/^\/_public(?=\/|$)/, '')
+  const normalizedPrefix = routePrefix.replace(/\/+$/, '')
+  let rest = cleanPath
+  if (cleanPath.startsWith(normalizedPrefix)) {
+    rest = cleanPath.slice(normalizedPrefix.length)
+  }
+  const segment = rest.replace(/^\/+/, '').split('/')[0] ?? ''
+  if (!segment) return { menuKey: 'home', slug: null }
+  if (segment === 'point') return { menuKey: 'goods', slug: null }
+  const builtin = USER_FEATURE_DEFINITIONS.find((f) => f.pathSegment === segment)
+  if (builtin) return { menuKey: builtin.key, slug: null }
+  return { menuKey: `page:${segment}`, slug: segment }
+}
+
+const FEATURE_ICON_MAP: Record<string, string> = {
+  'song-list': 'music',
+  'question-box': 'message-circle-question',
+  schedule: 'calendar',
+  goods: 'gift',
+  'check-in': 'trophy',
+  queue: 'users',
+  'video-collect': 'video',
+  forum: 'messages-square',
+}
+
+export interface PublicPageProviderProps {
+  routeId: string
+  routePrefix: string
+  searchParams: PublicSearchParams
+  userInfo: PublicUserInfo
+  biliInfo: BiliProfile | null
+  pagesSettings: UserPagesSettings
+  isDemoFallback: boolean
+  children: ReactNode
+}
+
+export function PublicPageProvider({
+  routeId,
+  routePrefix,
+  searchParams,
+  userInfo,
+  biliInfo,
+  pagesSettings,
+  isDemoFallback,
+  children,
+}: PublicPageProviderProps) {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [manualDark, setManualDark] = useState<boolean | null>(getStoredManualDark)
+
+  const { menuKey: activeMenuKey, slug: activeSlug } = resolveRouteSlice(
+    location.pathname,
+    routePrefix,
+  )
+  const activePageConfig: UserPageConfig | null =
+    activeMenuKey === 'home'
+      ? (pagesSettings.home ?? { mode: 'legacy' })
+      : activeSlug
+        ? (pagesSettings.pages?.[activeSlug] ?? null)
+        : null
+
+  const templateId = resolveSiteTemplateId(searchParams.template ?? pagesSettings.siteTemplate)
+  const templateDef = getSiteTemplate(templateId)
+  const shellMode = templateDef.shellMode
+
+  const blockTheme = activePageConfig?.mode === 'block' ? activePageConfig.block?.theme : undefined
+  const mergedTheme = mergeThemeWithSiteTemplate(
+    templateId,
+    pagesSettings.theme,
+    activePageConfig?.theme,
+    blockTheme,
+  )
+
+  const explicitMode =
+    blockTheme?.pageThemeMode && blockTheme.pageThemeMode !== 'auto'
+      ? blockTheme.pageThemeMode
+      : activePageConfig?.theme?.pageThemeMode && activePageConfig.theme.pageThemeMode !== 'auto'
+        ? activePageConfig.theme.pageThemeMode
+        : pagesSettings.theme?.pageThemeMode && pagesSettings.theme.pageThemeMode !== 'auto'
+          ? pagesSettings.theme.pageThemeMode
+          : undefined
+
+  const templateDefaultDark =
+    templateDef.themeDefaults.pageThemeMode === 'dark'
+      ? true
+      : templateDef.themeDefaults.pageThemeMode === 'light'
+        ? false
+        : getSystemDarkPreference()
+
+  const preferredDark = manualDark ?? templateDefaultDark
+  const isDark = explicitMode ? resolvePageThemeIsDark(explicitMode, preferredDark) : preferredDark
+  const themeLocked = explicitMode !== undefined
+
+  const toggleDark = () => {
+    if (themeLocked) return
+    const next = !isDark
+    setManualDark(next)
+    try {
+      window.localStorage.setItem('vtsuru:public-theme', next ? 'dark' : 'light')
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  const resolvedBg = resolvePageBackground(
+    (activePageConfig?.mode === 'block' ? activePageConfig.block?.theme : undefined) ??
+      activePageConfig?.background ??
+      pagesSettings.background,
+    resolveFileUrl,
+  )
+
+  const canvasColor = resolvedBg?.type === 'color' ? resolvedBg.color : undefined
+  const themeCssVars = getUserPageThemeCssVars(mergedTheme, isDark, canvasColor)
+  const bgCssVars = resolvedBg ? getPageBackgroundCssVars(resolvedBg, isDark) : {}
+
+  const enabledFunctions = userInfo.enabledFunctions
+  const isFeatureEnabled = (functionId: number, showInDefaultNav: boolean) => {
+    if (Array.isArray(enabledFunctions)) {
+      return enabledFunctions.includes(functionId)
+    }
+    return showInDefaultNav || (functionId === 7 && Boolean(userInfo.hasForum))
+  }
+
+  const buildPath = (subPath?: string): string => {
+    const clean = (subPath ?? '').replace(/^\/+/, '')
+    return clean ? `${routePrefix}/${clean}` : routePrefix
+  }
+
+  const navItems: PublicNavItem[] = [
+    {
+      key: 'home',
+      label: pagesSettings.home?.title?.trim() || '主页',
+      path: buildPath(),
+      iconName: 'home',
+    },
+  ]
+
+  for (const def of USER_FEATURE_DEFINITIONS) {
+    if (isFeatureEnabled(def.functionId, def.showInDefaultNav)) {
+      navItems.push({
+        key: def.key,
+        label: def.label,
+        path: buildPath(def.pathSegment),
+        iconName: FEATURE_ICON_MAP[def.key] ?? 'sparkles',
+      })
+    }
+  }
+
+  const customPages = Object.entries(pagesSettings.pages ?? {})
+    .filter(([, cfg]) => cfg.navVisible !== false)
+    .sort(([, a], [, b]) => (a.navOrder ?? 0) - (b.navOrder ?? 0))
+
+  for (const [slug, cfg] of customPages) {
+    navItems.push({
+      key: `page:${slug}`,
+      label: cfg.title?.trim() || slug,
+      path: buildPath(slug),
+      iconName: cfg.navIcon || 'file-text',
+      isCustom: true,
+    })
+  }
+
+  const navigateTo = (subPath?: string) => {
+    const target = buildPath(subPath)
+    void navigate({
+      to: target,
+      search: (prev: Record<string, unknown>) => prev,
+    })
+  }
+
+  const value: PublicPageContextValue = {
+    routeId,
+    routePrefix,
+    searchParams,
+    userInfo,
+    biliInfo,
+    pagesSettings,
+    isDemoFallback,
+    activeMenuKey,
+    activeSlug,
+    activePageConfig,
+    templateId,
+    shellMode,
+    isDark,
+    themeLocked,
+    toggleDark,
+    mergedTheme,
+    themeCssVars,
+    resolvedBg,
+    bgCssVars,
+    navItems,
+    buildPath,
+    navigateTo,
+  }
+
+  return <PublicPageContext.Provider value={value}>{children}</PublicPageContext.Provider>
+}
+
+export function usePublicPage(): PublicPageContextValue {
+  const ctx = useContext(PublicPageContext)
+  if (!ctx) {
+    throw new Error('usePublicPage must be used inside PublicPageProvider')
+  }
+  return ctx
+}

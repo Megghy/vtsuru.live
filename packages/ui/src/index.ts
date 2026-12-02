@@ -1,5 +1,6 @@
 export { ColorPicker, type ColorPickerProps } from './color-picker'
 export { confirm, ConfirmHost, type ConfirmOptions } from './confirm'
+export { CopyButton, type CopyButtonProps } from './copy-button'
 export { Empty, Spin } from './feedback'
 export {
   FormField,
@@ -8,6 +9,14 @@ export {
   type SettingRowProps,
   type SettingRowVariant,
 } from './form-field'
+export { GoogleFontPicker, type GoogleFontPickerProps } from './google-font-picker'
+export {
+  ImageLightbox,
+  ZoomableImage,
+  type ImageLightboxProps,
+  type LightboxImageItem,
+  type ZoomableImageProps,
+} from './image-lightbox'
 export { cn } from './lib/utils'
 export { NumberField, type ControlSize, type NumberFieldProps } from './number-field'
 export { Popconfirm, type PopconfirmProps } from './popconfirm'
@@ -41,4 +50,13 @@ export * from './primitives/toggle'
 export * from './primitives/toggle-group'
 export * from './primitives/tooltip'
 export { SimpleTooltip, type SimpleTooltipProps } from './simple-tooltip'
+export {
+  OverlaySurface,
+  StatMetric,
+  SurfaceCard,
+  type OverlaySurfaceProps,
+  type OverlaySurfaceStyle,
+  type StatMetricProps,
+  type SurfaceCardProps,
+} from './surface-card'
 export { Toaster, toast } from 'sonner'

@@ -9,9 +9,19 @@
     file_server
   }
 
-  # OBS 独立浏览器源宿主（精确边界，不误吞 /obs-store 等主站路由）
-  @obs_host path /obs /obs/*
+  # OBS 独立浏览器源宿主：/obs/* 以及 /obs-store/<widget>（排除 /obs-store 首页与 *-manage 管理页）
+  @obs_host {
+    path /obs /obs/*
+  }
+  @obs_store_widget {
+    path_regexp ^/obs-store/(?!.*-manage/?$)[^/]+/?$
+  }
   handle @obs_host {
+    try_files {path} /obs/index.html
+    header Cache-Control "no-cache, no-store, must-revalidate"
+    file_server
+  }
+  handle @obs_store_widget {
     try_files {path} /obs/index.html
     header Cache-Control "no-cache, no-store, must-revalidate"
     file_server
@@ -25,8 +35,8 @@
     file_server
   }
 
-  # /@:id 公开展示页独立宿主（兼容 URL 编码的 /%40:id，静态资源位于 /_public/assets/*）
-  @public_page_host path /@* /%40* /_public /_public/*
+  # /@:id 与 /user/:id 公开展示页独立宿主（兼容 URL 编码 /%40:id，静态资源位于 /_public/assets/*）
+  @public_page_host path /@* /%40* /user/* /_public /_public/*
   handle @public_page_host {
     try_files {path} /_public/index.html
     header Cache-Control "no-cache, no-store, must-revalidate"

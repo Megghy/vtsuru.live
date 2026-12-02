@@ -16,6 +16,7 @@ const mimeTypes: Record<string, string> = {
   '.png': 'image/png',
   '.ico': 'image/x-icon',
   '.json': 'application/json; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
 }
 
 function resolveDistFile(pathname: string): { filePath: string; status: number } {
@@ -34,7 +35,11 @@ function resolveDistFile(pathname: string): { filePath: string; status: number }
     return { filePath: '', status: 404 }
   }
 
-  if (pathname === '/obs' || pathname.startsWith('/obs/')) {
+  if (
+    pathname === '/obs' ||
+    pathname.startsWith('/obs/') ||
+    /^\/obs-store\/(?!.*-manage\/?$)[^/]+\/?$/.test(pathname)
+  ) {
     return { filePath: path.join(distRoot, 'obs', 'index.html'), status: 200 }
   }
   if (pathname === '/client' || pathname.startsWith('/client/')) {
@@ -43,6 +48,7 @@ function resolveDistFile(pathname: string): { filePath: string; status: number }
   if (
     pathname.startsWith('/@') ||
     pathname.startsWith('/%40') ||
+    pathname.startsWith('/user/') ||
     pathname === '/_public' ||
     pathname.startsWith('/_public/')
   ) {
@@ -86,48 +92,120 @@ test.afterAll(async () => {
   await new Promise<void>((resolve) => server?.close(() => resolve()))
 })
 
-const hostCases = [
-  { route: '/', host: 'studio', buttonText: 'Counter: 0', afterClick: 'Counter: 1' },
-  { route: '/obs-store', host: 'studio', buttonText: 'Counter: 0', afterClick: 'Counter: 1' },
-  { route: '/obs/scene', host: 'obs', buttonText: 'Tick: 0', afterClick: 'Tick: 1' },
-  {
-    route: '/@demo',
-    host: 'public-page',
-    buttonText: 'Interactions: 0',
-    afterClick: 'Interactions: 1',
-  },
-  {
-    route: '/%40demo',
-    host: 'public-page',
-    buttonText: 'Interactions: 0',
-    afterClick: 'Interactions: 1',
-  },
-  { route: '/client', host: 'desktop', buttonText: 'Connect Fetcher', afterClick: 'Connected' },
-] as const
-
-for (const item of hostCases) {
-  test(`host ${item.host} mounts cleanly at ${item.route}`, async ({ page }) => {
-    const errors: string[] = []
-    page.on('pageerror', (err) => errors.push(err.message))
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        errors.push(msg.text())
+function trackRuntimeErrors(page: import('@playwright/test').Page): string[] {
+  const errors: string[] = []
+  page.on('pageerror', (err) => errors.push(err.message))
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') {
+      const text = msg.text()
+      // 忽略本地无真实后端/外网镜像时预期的网络请求失败日志
+      if (
+        /Failed to load resource|ERR_CONNECTION|ERR_NAME_NOT_RESOLVED|api\.vtsuru|font\.webcache/.test(
+          text,
+        )
+      ) {
+        return
       }
-    })
-
-    await page.goto(`${baseUrl}${item.route}`, { waitUntil: 'networkidle' })
-    await expect(page.locator(`main[data-host="${item.host}"]`)).toBeVisible()
-
-    const btn = page.getByRole('button', { name: item.buttonText })
-    await btn.click()
-    await expect(page.getByRole('button', { name: item.afterClick })).toBeVisible()
-
-    expect(errors).toEqual([])
+      errors.push(text)
+    }
   })
+  return errors
 }
 
-test('missing hashed asset returns 404 instead of index.html', async ({ request }) => {
-  test.skip(Boolean(process.env.E2E_BASE_URL), 'dist-only asset 404 check')
-  const res = await request.get(`${baseUrl}/_public/assets/nonexistent-hash.js`)
+test('studio & desktop route boundaries stay intact', async ({ page }) => {
+  const errors = trackRuntimeErrors(page)
+
+  for (const route of ['/', '/obs-store', '/obs-store/clock-manage']) {
+    await page.goto(`${baseUrl}${route}`, { waitUntil: 'domcontentloaded' })
+    await expect(page.locator('main[data-host="studio"]')).toBeVisible()
+  }
+
+  await page.goto(`${baseUrl}/client`, { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('main[data-host="desktop"]')).toBeVisible()
+
+  expect(errors).toEqual([])
+})
+
+test('apps/obs mounts transparent scene player, danmuji demo and legacy /obs-store widget', async ({
+  page,
+}) => {
+  const errors = trackRuntimeErrors(page)
+
+  await page.goto(`${baseUrl}/obs/scene?demo=1`, { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('main[data-host="obs"]')).toBeVisible()
+  const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+  expect(bg).toBe('rgba(0, 0, 0, 0)')
+
+  // 验证槽位过滤参数不报错
+  await page.goto(`${baseUrl}/obs/scene?demo=1&slot=global`, { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('main[data-host="obs"]')).toBeVisible()
+
+  // 弹幕机演示流
+  await page.goto(`${baseUrl}/obs/danmuji?demo=1`, { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('main[data-host="obs"]')).toBeVisible()
+
+  // 线上旧链接 /obs-store/clock 兼容路由到 apps/obs
+  await page.goto(`${baseUrl}/obs-store/clock`, { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('main[data-host="obs"]')).toBeVisible()
+
+  expect(errors).toEqual([])
+})
+
+test('apps/public-page mounts /@demo, /%40demo, /user/demo and 4 site shell templates', async ({
+  page,
+}) => {
+  const errors = trackRuntimeErrors(page)
+
+  await page.goto(`${baseUrl}/%40demo`, { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('main[data-host="public-page"]')).toBeVisible()
+  await expect(page).toHaveURL(/\/@demo/)
+
+  await page.goto(`${baseUrl}/user/demo`, { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('main[data-host="public-page"]')).toBeVisible()
+
+  for (const tpl of ['broadcast-hud', 'liquid-prism', 'acid-desktop', 'raw-brutalist']) {
+    await page.goto(`${baseUrl}/@demo?template=${tpl}`, { waitUntil: 'domcontentloaded' })
+    await expect(page.locator(`[data-site-template="${tpl}"]`)).toBeVisible()
+  }
+
+  // 验证内置子页路由
+  await page.goto(`${baseUrl}/@demo/song-list`, { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('main[data-host="public-page"]')).toBeVisible()
+
+  await page.goto(`${baseUrl}/@demo/schedule`, { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('main[data-host="public-page"]')).toBeVisible()
+
+  expect(errors).toEqual([])
+})
+
+test('apps/public-page has zero horizontal overflow at 360px mobile viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  for (const route of ['/@demo', '/@demo/song-list', '/@demo/schedule']) {
+    await page.goto(`${baseUrl}${route}`, { waitUntil: 'domcontentloaded' })
+    await expect(page.locator('main[data-host="public-page"]')).toBeVisible()
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    )
+    expect(overflow).toBeLessThanOrEqual(1)
+  }
+})
+
+test('apps/public-page renders isolated .tsx sandbox iframe in custom mode', async ({ page }) => {
+  const errors = trackRuntimeErrors(page)
+  await page.goto(`${baseUrl}/@demo?mode=custom`, { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('main[data-host="public-page"]')).toBeVisible()
+  const iframe = page.locator('iframe[sandbox*="allow-scripts"]').first()
+  await expect(iframe).toBeVisible({ timeout: 10_000 })
+  const frame = page.frameLocator('iframe[sandbox*="allow-scripts"]').first()
+  await expect(frame.getByText('TSX SANDBOX LIVE')).toBeVisible({ timeout: 10_000 })
+  expect(errors).toEqual([])
+})
+
+test('missing hashed asset returns 404 instead of HTML fallback', async ({ request }) => {
+  test.skip(
+    Boolean(process.env.E2E_BASE_URL),
+    'Static asset 404 check runs against built dist server',
+  )
+  const res = await request.get(`${baseUrl}/assets/does-not-exist.js`)
   expect(res.status()).toBe(404)
 })

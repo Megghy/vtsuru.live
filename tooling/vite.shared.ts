@@ -69,7 +69,7 @@ export function createAppViteConfig(options: AppViteOptions): UserConfig {
             groups: [
               {
                 name: 'framework-vendor',
-                test: /node_modules[\\/](react|react-dom|scheduler|@tanstack[\\/]react-router|@tanstack[\\/]react-query|jotai)[\\/]/,
+                test: /node_modules[\\/](react|react-dom|scheduler|@tanstack[\\/]react-router|@tanstack[\\/]react-query|jotai|@base-ui[\\/]react|sonner)[\\/]/,
                 priority: 30,
               },
               {

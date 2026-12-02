@@ -5,9 +5,16 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./obs-scene": "./src/obs-scene/index.ts",
+    "./user-page": "./src/user-page/index.ts"
   },
   "dependencies": {
+    "@vtsuru/shared": "workspace:*",
+    "culori": "^4.0.2",
     "mutative": "^2.0.2"
+  },
+  "devDependencies": {
+    "@types/culori": "^4.0.1"
   }
 }

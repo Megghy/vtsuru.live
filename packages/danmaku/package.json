@@ -3,8 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./election": "./src/election.ts",
+    "./blivechat": "./src/blivechat.ts",
+    "./engines": "./src/engines.ts"
   },
   "dependencies": {
     "@laplace.live/ws": "^8.0.1"

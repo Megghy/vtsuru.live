@@ -10,6 +10,7 @@ function publicPageDevRewrite(): Plugin {
         const url = req.url ?? ''
         if (
           url.startsWith('/%40') ||
+          url.startsWith('/user/') ||
           (url.startsWith('/@') &&
             !url.startsWith('/@vite') &&
             !url.startsWith('/@react-refresh') &&

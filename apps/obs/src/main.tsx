@@ -1,3 +1,6 @@
+import '@vtsuru/ui/styles.css'
+import 'virtual:uno.css'
+import './styles/obs.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 

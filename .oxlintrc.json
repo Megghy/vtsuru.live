@@ -88,8 +88,8 @@
           {
             "patterns": [
               {
-                "regex": "^(@tauri-apps/|monaco-editor($|/)|@xyflow/react($|/)|@tanstack/react-router($|/)|@vtsuru/ui($|/))",
-                "message": "apps/obs must stay ultra-lightweight and must not import router, workbench UI, or desktop dependencies"
+                "regex": "^(@tauri-apps/|monaco-editor($|/)|@xyflow/react($|/)|@tanstack/react-router($|/)|@vtsuru/ui$)",
+                "message": "apps/obs must stay ultra-lightweight: use @vtsuru/ui/lite (not full @vtsuru/ui), and never import router, workbench editors, or desktop dependencies"
               }
             ]
           }

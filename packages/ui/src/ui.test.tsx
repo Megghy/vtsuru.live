@@ -4,11 +4,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   Button,
   ConfirmHost,
+  CopyButton,
   confirm,
   FormField,
+  GoogleFontPicker,
   Input,
+  OverlaySurface,
   SettingRow,
   SimpleTooltip,
+  StatMetric,
+  SurfaceCard,
   Switch,
   Tabs,
   TabsContent,
@@ -105,5 +110,49 @@ describe('@vtsuru/ui core components', () => {
     )
     fireEvent.click(screen.getByRole('switch', { name: '自动重连' }))
     expect(onCheckedChange).toHaveBeenCalledTimes(1)
+  })
+
+  it('renders SurfaceCard, StatMetric, OverlaySurface, CopyButton and GoogleFontPicker', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    })
+    const onFontChange = vi.fn()
+
+    render(
+      <TooltipProvider>
+        <SurfaceCard>
+          <StatMetric
+            label="歌曲数"
+            value={128}
+            hint="本周新增 5"
+          />
+          <OverlaySurface overlayStyle="glass">透明叠加面板</OverlaySurface>
+          <CopyButton
+            text="点歌 晴天"
+            label="复制点歌"
+          />
+          <GoogleFontPicker
+            value=""
+            onChange={onFontChange}
+          />
+        </SurfaceCard>
+      </TooltipProvider>,
+    )
+
+    expect(screen.getByText('歌曲数')).toBeTruthy()
+    expect(screen.getByText('128')).toBeTruthy()
+    expect(screen.getByText('透明叠加面板')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: '复制点歌' }))
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith('点歌 晴天')
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: '跟随默认字体' }))
+    const option = await screen.findByRole('button', { name: 'Noto Sans SC' })
+    fireEvent.click(option)
+    expect(onFontChange).toHaveBeenCalledWith('Noto Sans SC')
   })
 })

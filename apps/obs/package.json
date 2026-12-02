@@ -8,7 +8,12 @@
     "build": "bunx --bun vite build"
   },
   "dependencies": {
+    "@vtsuru/api": "workspace:*",
+    "@vtsuru/danmaku": "workspace:*",
+    "@vtsuru/scene-core": "workspace:*",
     "@vtsuru/shared": "workspace:*",
+    "@vtsuru/ui": "workspace:*",
+    "lucide-react": "^1.85.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   }

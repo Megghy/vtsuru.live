@@ -9,10 +9,22 @@
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",
+    "@tanstack/react-router": "^1.170.46",
     "@vtsuru/api": "workspace:*",
     "@vtsuru/platform": "workspace:*",
+    "@vtsuru/scene-core": "workspace:*",
+    "@vtsuru/shared": "workspace:*",
     "@vtsuru/ui": "workspace:*",
+    "css-tree": "^3.2.1",
+    "dompurify": "^3.5.0",
+    "lucide-react": "^1.85.0",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "sucrase": "^3.35.1"
+  },
+  "devDependencies": {
+    "@types/css-tree": "^3.2.0",
+    "@types/qrcode": "^1.5.6"
   }
 }

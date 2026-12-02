@@ -8,11 +8,13 @@
   ],
   "exports": {
     ".": "./src/index.ts",
+    "./lite": "./src/lite.ts",
     "./uno.preset": "./src/uno.preset.ts",
     "./styles.css": "./src/styles/tokens.css"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "@vtsuru/shared": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.85.0",

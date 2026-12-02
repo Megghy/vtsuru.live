@@ -1,19 +1,28 @@
-import { usePlatform } from '@vtsuru/platform'
-import { Button } from '@vtsuru/ui'
-import { useState } from 'react'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { RouterProvider } from '@tanstack/react-router'
+import { createAppQueryClient } from '@vtsuru/api'
+import { createWebPlatformAdapter, PlatformProvider } from '@vtsuru/platform'
+import { ConfirmHost, Toaster, TooltipProvider } from '@vtsuru/ui'
+
+import { createPublicPageRouter } from './router'
+
+const queryClient = createAppQueryClient()
+const platform = createWebPlatformAdapter({ host: 'public-page' })
+const router = createPublicPageRouter()
 
 export function App() {
-  const platform = usePlatform()
-  const [likes, setLikes] = useState(0)
-
   return (
-    <main
-      data-host="public-page"
-      className="min-h-screen flex-center flex-col gap-3 p-6 bg-background text-foreground"
-    >
-      <h1 className="text-base font-semibold">VTsuru Public Page Host</h1>
-      <p className="text-xs text-muted-foreground">Runtime: {platform.runtime}</p>
-      <Button onClick={() => setLikes((value) => value + 1)}>Interactions: {likes}</Button>
-    </main>
+    <PlatformProvider adapter={platform}>
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <RouterProvider router={router} />
+          <Toaster
+            richColors
+            position="top-center"
+          />
+          <ConfirmHost />
+        </TooltipProvider>
+      </QueryClientProvider>
+    </PlatformProvider>
   )
 }

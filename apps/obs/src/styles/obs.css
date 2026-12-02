@@ -1,0 +1,150 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-family:
+    'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, -apple-system,
+    sans-serif;
+}
+
+::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes obs-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes obs-slide-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes obs-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes obs-toast-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes obs-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@keyframes obs-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes obs-vhs-glitch {
+  0%,
+  92%,
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.35;
+  }
+  94% {
+    transform: translate3d(-4px, 0, 0);
+    opacity: 0.85;
+  }
+  96% {
+    transform: translate3d(5px, 1px, 0);
+    opacity: 0.7;
+  }
+  98% {
+    transform: translate3d(-2px, -1px, 0);
+    opacity: 0.9;
+  }
+}
+
+.obs-anim-fade {
+  animation: obs-fade-in 200ms ease-out both;
+}
+
+.obs-anim-slide-up {
+  animation: obs-slide-up 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.obs-anim-scale {
+  animation: obs-scale-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.obs-anim-toast {
+  animation: obs-toast-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes obs-vfx-crt-scroll {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 0 40px;
+  }
+}
+
+@keyframes obs-vfx-leak-breathe {
+  0%,
+  100% {
+    opacity: 0.78;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.obs-vfx-crt {
+  animation: obs-vfx-crt-scroll var(--vfx-crt-duration, 6s) linear infinite;
+}
+
+.obs-vfx-leak {
+  animation: obs-vfx-leak-breathe var(--vfx-leak-duration, 10s) ease-in-out infinite;
+}
