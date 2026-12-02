@@ -21,6 +21,5 @@ export default createAppViteConfig({
   base: '/obs/',
   outDir: 'dist/obs',
   port: 5201,
-  enableUno: true,
   extraPlugins: [obsStoreWidgetDevPlugin],
 })

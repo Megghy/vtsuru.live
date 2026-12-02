@@ -4,13 +4,13 @@ import type { HTMLAttributes, ReactNode } from 'react'
 import { cn } from './lib/utils'
 
 const surfaceCardVariants = cva(
-  'min-w-0 rounded-[var(--radius)] border border-border bg-card text-card-foreground transition-colors',
+  'min-w-0 rounded-[var(--radius,6px)] border border-border bg-card text-card-foreground transition-[color,background-color,border-color,box-shadow] duration-150',
   {
     variants: {
       variant: {
-        default: 'shadow-[var(--ui-shadow,none)]',
-        muted: 'bg-muted/60',
-        glass: 'backdrop-blur-md bg-card/80 shadow-[var(--ui-shadow,none)]',
+        default: 'shadow-[var(--ui-shadow,var(--shadow-1))]',
+        muted: 'bg-muted/50 border-border/70',
+        glass: 'backdrop-blur-md bg-card/82 shadow-[var(--ui-shadow,var(--shadow-1))]',
         outline: 'bg-transparent',
         ghost: 'border-transparent bg-transparent shadow-none',
       },
@@ -21,7 +21,7 @@ const surfaceCardVariants = cva(
         lg: 'p-5',
       },
       interactive: {
-        true: 'hover:border-primary/40 hover:bg-accent/30',
+        true: 'hover:border-input-hover hover:bg-surface-hover/35',
         false: '',
       },
     },

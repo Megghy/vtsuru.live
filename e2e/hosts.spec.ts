@@ -135,7 +135,7 @@ test('apps/studio auth gate, manage pages, live-dashboard, obs-scene editor and 
   await page.goto(`${baseUrl}/manage`, { waitUntil: 'domcontentloaded' })
   await expect(page.getByRole('button', { name: '使用演示账号体验工作台' })).toBeVisible()
   await page.getByRole('button', { name: '使用演示账号体验工作台' }).click()
-  await expect(page.getByText('VTsuru Studio')).toBeVisible()
+  await expect(page.getByText('VTSURU CENTER')).toBeVisible()
 
   // 2. 遍历核心主播管理页、观众中心与组织页
   for (const route of [

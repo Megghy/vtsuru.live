@@ -5,5 +5,4 @@ export default createAppViteConfig({
   base: '/client/',
   outDir: 'dist/client',
   port: 5203,
-  enableUno: true,
 })

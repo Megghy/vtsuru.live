@@ -1,0 +1,348 @@
+interface SongRequestOption {
+  needJianzhang: boolean
+  needTidu: boolean
+  needZongdu: boolean
+  scMinPrice?: number | null
+  fanMedalMinLevel?: number | null
+}
+
+export interface SongModel {
+  key: string
+  id: number
+  name: string
+  translateName?: string | null
+  author: string[]
+  language: string[]
+  tags: string[]
+  description?: string | null
+  from: number
+  url?: string | null
+  externalUrl?: string | null
+  cover?: string | null
+  isPinned: boolean
+  isDisabled: boolean
+  sortOrder?: number | null
+  proficiency?: string | null
+  keyShift?: string | null
+  aliases: string[]
+  options?: SongRequestOption
+  requestCount?: number | null
+  finishCount?: number | null
+  createTime?: number
+  updateTime?: number
+}
+
+export interface SongFormValues {
+  name: string
+  translateName: string
+  authorText: string
+  language: string
+  tagsText: string
+  description: string
+  proficiency: string
+  scMinPrice: number
+  needJianzhang: boolean
+  needTidu: boolean
+  needZongdu: boolean
+  fanMedalMinLevel: number
+  isPinned: boolean
+  isDisabled: boolean
+  url: string
+}
+
+export const SONG_LANGUAGES = [
+  '中文',
+  '日语',
+  '英语',
+  '粤语',
+  '韩语',
+  '法语',
+  '纯音乐',
+  '其他',
+] as const
+
+export const PROFICIENCY_OPTIONS = ['未标注', '熟练', '拿手', '试唱', '清唱'] as const
+
+export const EMPTY_SONG_FORM: SongFormValues = {
+  name: '',
+  translateName: '',
+  authorText: '',
+  language: '中文',
+  tagsText: '',
+  description: '',
+  proficiency: '未标注',
+  scMinPrice: 0,
+  needJianzhang: false,
+  needTidu: false,
+  needZongdu: false,
+  fanMedalMinLevel: 0,
+  isPinned: false,
+  isDisabled: false,
+  url: '',
+}
+
+export function normalizeSongModel(raw: Partial<SongModel> & { name: string }): SongModel {
+  const key = raw.key || `song-${raw.id ?? Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+  return {
+    key,
+    id: raw.id ?? -1,
+    name: raw.name,
+    translateName: raw.translateName ?? null,
+    author: Array.isArray(raw.author) ? raw.author : [],
+    language: Array.isArray(raw.language) && raw.language.length > 0 ? raw.language : ['中文'],
+    tags: Array.isArray(raw.tags) ? raw.tags : [],
+    description: raw.description ?? null,
+    from: raw.from ?? 0,
+    url: raw.url ?? null,
+    externalUrl: raw.externalUrl ?? null,
+    cover: raw.cover ?? null,
+    isPinned: Boolean(raw.isPinned),
+    isDisabled: Boolean(raw.isDisabled),
+    sortOrder: raw.sortOrder ?? null,
+    proficiency: raw.proficiency ?? null,
+    keyShift: raw.keyShift ?? null,
+    aliases: Array.isArray(raw.aliases) ? raw.aliases : [],
+    options: raw.options
+      ? {
+          needJianzhang: Boolean(raw.options.needJianzhang),
+          needTidu: Boolean(raw.options.needTidu),
+          needZongdu: Boolean(raw.options.needZongdu),
+          scMinPrice: raw.options.scMinPrice ?? null,
+          fanMedalMinLevel: raw.options.fanMedalMinLevel ?? null,
+        }
+      : undefined,
+    requestCount: raw.requestCount ?? 0,
+    finishCount: raw.finishCount ?? 0,
+    createTime: raw.createTime ?? Date.now(),
+    updateTime: raw.updateTime ?? Date.now(),
+  }
+}
+
+export function songToUpdatePayload(song: SongModel) {
+  return {
+    key: song.key,
+    name: song.name,
+    translateName: song.translateName ?? undefined,
+    author: song.author,
+    language: song.language,
+    tags: song.tags,
+    description: song.description ?? undefined,
+    url: song.url ?? undefined,
+    externalUrl: song.externalUrl ?? undefined,
+    cover: song.cover ?? undefined,
+    isPinned: song.isPinned,
+    isDisabled: song.isDisabled,
+    sortOrder: song.sortOrder ?? undefined,
+    proficiency: song.proficiency ?? undefined,
+    keyShift: song.keyShift ?? undefined,
+    aliases: song.aliases,
+    options: song.options,
+  }
+}
+
+export function songToAddPayload(song: SongModel) {
+  return {
+    id: song.from === 0 ? -1 : song.id,
+    from: song.from,
+    name: song.name,
+    translateName: song.translateName ?? undefined,
+    author: song.author,
+    language: song.language,
+    tags: song.tags,
+    description: song.description ?? undefined,
+    url: song.url ?? undefined,
+    externalUrl: song.externalUrl ?? undefined,
+    cover: song.cover ?? undefined,
+    isPinned: song.isPinned,
+    isDisabled: song.isDisabled,
+    sortOrder: song.sortOrder ?? undefined,
+    proficiency: song.proficiency ?? undefined,
+    aliases: song.aliases,
+    options: song.options,
+  }
+}
+
+export const DEMO_SONGS: SongModel[] = [
+  normalizeSongModel({
+    key: 'demo-1',
+    id: 1472480890,
+    from: 1,
+    name: '群青',
+    author: ['YOASOBI'],
+    language: ['日语'],
+    tags: ['流行', '高燃'],
+    description: '原调演唱，副歌带和声',
+    proficiency: '拿手',
+    isPinned: true,
+    sortOrder: 0,
+    url: 'https://music.163.com/#/song?id=1472480890',
+    options: { needJianzhang: false, needTidu: false, needZongdu: false, scMinPrice: 30 },
+    requestCount: 42,
+    finishCount: 39,
+  }),
+  normalizeSongModel({
+    key: 'demo-2',
+    id: 1859245776,
+    from: 1,
+    name: 'Lemon',
+    author: ['米津玄师'],
+    language: ['日语'],
+    tags: ['日剧', '抒情'],
+    description: '降半调',
+    proficiency: '熟练',
+    isPinned: true,
+    sortOrder: 1,
+    url: 'https://music.163.com/#/song?id=1859245776',
+    options: { needJianzhang: true, needTidu: false, needZongdu: false, scMinPrice: 30 },
+    requestCount: 36,
+    finishCount: 34,
+  }),
+  normalizeSongModel({
+    key: 'demo-3',
+    id: -1,
+    from: 0,
+    name: '富士山下',
+    author: ['陈奕迅'],
+    language: ['粤语'],
+    tags: ['抒情', '经典'],
+    description: '',
+    proficiency: '熟练',
+    isPinned: false,
+    sortOrder: 2,
+    requestCount: 25,
+    finishCount: 24,
+  }),
+  normalizeSongModel({
+    key: 'demo-4',
+    id: -1,
+    from: 0,
+    name: '稻香',
+    author: ['周杰伦'],
+    language: ['中文'],
+    tags: ['轻快', '合唱'],
+    proficiency: '拿手',
+    isPinned: false,
+    sortOrder: 3,
+    requestCount: 19,
+    finishCount: 18,
+  }),
+  normalizeSongModel({
+    key: 'demo-5',
+    id: -1,
+    from: 0,
+    name: 'Fly Me to the Moon',
+    author: ['Frank Sinatra'],
+    language: ['英语'],
+    tags: ['爵士', '深夜'],
+    description: '钢琴伴奏版',
+    proficiency: '熟练',
+    isPinned: false,
+    sortOrder: 4,
+    options: {
+      needJianzhang: false,
+      needTidu: false,
+      needZongdu: false,
+      scMinPrice: 50,
+      fanMedalMinLevel: 10,
+    },
+    requestCount: 14,
+    finishCount: 12,
+  }),
+  normalizeSongModel({
+    key: 'demo-6',
+    id: -1,
+    from: 0,
+    name: '群青 (Live)',
+    author: ['YOASOBI'],
+    language: ['日语'],
+    tags: ['现场版'],
+    description: '演示用可合并重复条目',
+    proficiency: '试唱',
+    isPinned: false,
+    sortOrder: 5,
+    requestCount: 3,
+    finishCount: 2,
+  }),
+]
+
+export const DEMO_NETEASE_PREVIEW: SongModel[] = [
+  normalizeSongModel({
+    key: 'ne-1407551413',
+    id: 1407551413,
+    from: 1,
+    name: '夜に駆ける',
+    translateName: '奔向夜晚',
+    author: ['YOASOBI'],
+    language: ['日语'],
+    tags: ['J-Pop'],
+    url: 'https://music.163.com/#/song?id=1407551413',
+  }),
+  normalizeSongModel({
+    key: 'ne-186016',
+    id: 186016,
+    from: 1,
+    name: '晴天',
+    author: ['周杰伦'],
+    language: ['中文'],
+    tags: ['流行', '经典'],
+    url: 'https://music.163.com/#/song?id=186016',
+  }),
+  normalizeSongModel({
+    key: 'ne-496869422',
+    id: 496869422,
+    from: 1,
+    name: '打上花火',
+    author: ['DAOKO', '米津玄师'],
+    language: ['日语'],
+    tags: ['动漫'],
+    url: 'https://music.163.com/#/song?id=496869422',
+  }),
+  normalizeSongModel({
+    key: 'ne-2049512697',
+    id: 2049512697,
+    from: 1,
+    name: 'アイドル',
+    translateName: 'Idol',
+    author: ['YOASOBI'],
+    language: ['日语'],
+    tags: ['动漫', '高燃'],
+    url: 'https://music.163.com/#/song?id=2049512697',
+  }),
+  normalizeSongModel({
+    key: 'ne-1472480890',
+    id: 1472480890,
+    from: 1,
+    name: '群青',
+    author: ['YOASOBI'],
+    language: ['日语'],
+    tags: ['流行'],
+    url: 'https://music.163.com/#/song?id=1472480890',
+  }),
+]
+
+export const SONG_LIST_TEMPLATES = [
+  {
+    key: 'default',
+    name: '标准列表（默认）',
+    desc: '高密度表格视图，支持语种与标签快速筛选、一键复制点歌指令。',
+    badge: '推荐',
+  },
+  {
+    key: 'cards',
+    name: '唱片卡片墙',
+    desc: '展示封面图、SC 门槛与熟练度标签，适合曲目视觉丰富的歌势主播。',
+    badge: '视觉',
+  },
+  {
+    key: 'minimal',
+    name: '极简索引',
+    desc: '弱化装饰元素，按首字母与语种分组呈现，适合千首以上大曲库快速定位。',
+    badge: '大曲库',
+  },
+  {
+    key: 'broadcast',
+    name: '演播室看板',
+    desc: '配合深色舞台主题，高亮置顶主打曲与热门被点次数。',
+    badge: '舞台',
+  },
+] as const

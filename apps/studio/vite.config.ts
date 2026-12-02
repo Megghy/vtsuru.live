@@ -5,7 +5,6 @@ export default createAppViteConfig({
   base: '/',
   outDir: 'dist',
   port: 5200,
-  enableUno: true,
   copyPublicDir: true,
   proxy: {
     // 精确匹配 /obs、/obs/* 与 /obs-store/<widget>（排除 /obs-store 首页与 *-manage 控制台）

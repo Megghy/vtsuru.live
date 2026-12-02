@@ -63,3 +63,4 @@ export {
   type SurfaceCardProps,
 } from './surface-card'
 export { Toaster, toast } from 'sonner'
+export { VtsuruLogo, type VtsuruLogoProps } from './vtsuru-logo'

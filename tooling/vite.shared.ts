@@ -2,11 +2,9 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import babel from '@rolldown/plugin-babel'
+import tailwindcss from '@tailwindcss/vite'
 import react, { reactCompilerPreset } from '@vitejs/plugin-react'
-import UnoCSS from 'unocss/vite'
 import { defineConfig, type PluginOption, type ProxyOptions, type UserConfig } from 'vite'
-
-import { presetVtsuru } from '../packages/ui/src/uno.preset.ts'
 
 const toolingDir = path.dirname(fileURLToPath(import.meta.url))
 export const repoRoot = path.resolve(toolingDir, '..')
@@ -16,7 +14,6 @@ export interface AppViteOptions {
   base: string
   outDir: string
   port: number
-  enableUno?: boolean
   copyPublicDir?: boolean
   extraPlugins?: PluginOption[]
   proxy?: Record<string, string | ProxyOptions>
@@ -24,28 +21,12 @@ export interface AppViteOptions {
 
 export function createAppViteConfig(options: AppViteOptions): UserConfig {
   const plugins: PluginOption[] = [
+    tailwindcss(),
     react(),
     babel({
       presets: [reactCompilerPreset()],
     }),
   ]
-
-  if (options.enableUno !== false) {
-    plugins.push(
-      UnoCSS({
-        presets: [presetVtsuru()],
-        content: {
-          filesystem: [
-            path.resolve(repoRoot, 'packages/ui/src/**/*.{ts,tsx}'),
-            ...(options.host === 'studio' || options.host === 'desktop'
-              ? [path.resolve(repoRoot, 'packages/live-dashboard/src/**/*.{ts,tsx}')]
-              : []),
-            path.resolve(repoRoot, `apps/${options.host}/src/**/*.{ts,tsx}`),
-          ],
-        },
-      }),
-    )
-  }
 
   if (options.extraPlugins) {
     plugins.push(...options.extraPlugins)

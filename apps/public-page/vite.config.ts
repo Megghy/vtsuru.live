@@ -30,6 +30,5 @@ export default createAppViteConfig({
   base: '/_public/',
   outDir: 'dist/_public',
   port: 5202,
-  enableUno: true,
   extraPlugins: [publicPageDevRewrite()],
 })

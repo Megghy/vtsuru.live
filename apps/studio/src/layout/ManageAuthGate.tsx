@@ -1,5 +1,6 @@
 import { useNavigate } from '@tanstack/react-router'
 import {
+  Badge,
   Button,
   FormField,
   Input,
@@ -10,8 +11,9 @@ import {
   TabsList,
   TabsTrigger,
   toast,
+  VtsuruLogo,
 } from '@vtsuru/ui'
-import { LogIn, ShieldCheck, Sparkles, UserPlus } from 'lucide-react'
+import { LogIn, Sparkles, UserCheck, UserPlus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 
 import { loginWithPassword, registerAccount } from '../auth/account'
@@ -63,20 +65,31 @@ export function ManageAuthGate() {
   }
 
   return (
-    <div className="min-h-screen flex-center bg-background px-4 py-10">
-      <div className="w-full max-w-md space-y-4">
-        <div className="text-center space-y-1.5">
-          <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-foreground">
-            <ShieldCheck className="size-3.5 text-[var(--brand)]" />
-            <span>VTsuru 工作台</span>
+    <div
+      data-scope="manage"
+      className="relative min-h-screen flex-center bg-background px-4 py-10 overflow-hidden"
+    >
+      <div className="relative z-10 w-full max-w-md space-y-5">
+        <div className="flex flex-col items-center text-center space-y-2">
+          <div className="flex-center size-12 rounded-2xl bg-brand-soft ring-1 ring-brand/25 shadow-[var(--shadow-1)]">
+            <VtsuruLogo className="size-7" />
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-bold tracking-tight text-foreground">VTSURU CENTER</span>
+            <Badge
+              variant="brand"
+              size="xs"
+            >
+              工作台
+            </Badge>
           </div>
           <h1 className="text-lg font-semibold text-foreground">登录主播与观众工作台</h1>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-muted-foreground max-w-xs leading-relaxed">
             使用站内账号或 B 站弹幕快捷认证进入管理后台与互动中心
           </p>
         </div>
 
-        <SurfaceCard className="p-5">
+        <SurfaceCard className="p-5 sm:p-6 rounded-xl shadow-[var(--shadow-2)]">
           <Tabs
             value={tab}
             onValueChange={(v) => setTab(v as 'login' | 'register')}
@@ -188,6 +201,7 @@ export function ManageAuthGate() {
               className="w-full"
               onClick={() => void navigate({ to: '/bili-auth' })}
             >
+              <UserCheck className="size-3.5" />
               使用 B 站弹幕快捷认证
             </Button>
             <Button
@@ -198,7 +212,7 @@ export function ManageAuthGate() {
                 toast.info('已进入本地演示模式，所有配置更改仅保存在当前会话')
               }}
             >
-              <Sparkles className="size-3.5" />
+              <Sparkles className="size-3.5 text-brand" />
               使用演示账号体验工作台
             </Button>
           </div>

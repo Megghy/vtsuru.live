@@ -55,8 +55,8 @@ export type SettingRowVariant = 'card' | 'compact' | 'line' | 'none'
 
 const settingRowVariants: Record<SettingRowVariant, string> = {
   card: 'panel-surface px-3.5 py-2.5',
-  compact: 'rounded-md bg-inset px-3 py-2',
-  line: 'border-b border-border py-2.5 last:border-b-0',
+  compact: 'rounded-[var(--radius,6px)] border border-border/70 bg-muted/25 px-3 py-2',
+  line: 'border-b border-border/70 py-2.5 last:border-b-0',
   none: 'py-1',
 }
 

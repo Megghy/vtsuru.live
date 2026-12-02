@@ -2,7 +2,6 @@ import type { LucideIcon } from 'lucide-react'
 import {
   Activity,
   BarChart3,
-  BookOpen,
   Bot,
   Building2,
   CalendarClock,
@@ -225,13 +224,6 @@ export const USER_NAV_GROUPS: ManageNavGroup[] = [
     ],
   },
 ]
-
-export const FOOTER_LINKS = [
-  { to: '/download', label: '桌面客户端', icon: Radio },
-  { to: '/docs', label: '使用文档', icon: BookOpen },
-  { to: '/feedback', label: '问题反馈', icon: MessageSquareMore },
-  { to: '/about', label: '关于', icon: LayoutDashboard },
-] as const
 
 export function findNavTitleByPath(pathname: string): string {
   const all: ManageNavItem[] = [

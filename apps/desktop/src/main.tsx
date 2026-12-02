@@ -1,4 +1,3 @@
-import 'virtual:uno.css'
 import '@vtsuru/ui/styles.css'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { isTauri } from '@tauri-apps/api/core'

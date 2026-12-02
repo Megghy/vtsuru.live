@@ -9,7 +9,6 @@
   "exports": {
     ".": "./src/index.ts",
     "./lite": "./src/lite.ts",
-    "./uno.preset": "./src/uno.preset.ts",
     "./styles.css": "./src/styles/tokens.css"
   },
   "dependencies": {

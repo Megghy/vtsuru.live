@@ -1,0 +1,127 @@
+.home-dot-grid {
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--foreground) 12%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 28px 28px;
+  opacity: 0.72;
+}
+
+.dark .home-dot-grid {
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--foreground) 16%, transparent) 1px,
+    transparent 1px
+  );
+  opacity: 0.65;
+}
+
+.home-orb {
+  filter: blur(110px);
+  will-change: transform;
+}
+
+.dark .home-orb {
+  filter: blur(100px);
+}
+
+.home-orb-cyan {
+  background: radial-gradient(circle, rgba(35, 173, 229, 0.24) 0%, rgba(35, 173, 229, 0) 70%);
+}
+
+.home-orb-sakura {
+  background: radial-gradient(circle, rgba(244, 114, 182, 0.2) 0%, rgba(244, 114, 182, 0) 70%);
+}
+
+.home-orb-amber {
+  background: radial-gradient(circle, rgba(245, 158, 11, 0.14) 0%, rgba(245, 158, 11, 0) 70%);
+}
+
+.home-orb-cyan-low {
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.18) 0%, rgba(56, 189, 248, 0) 70%);
+}
+
+.dark .home-orb-cyan {
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.28) 0%, rgba(56, 189, 248, 0) 70%);
+}
+
+.dark .home-orb-sakura {
+  background: radial-gradient(circle, rgba(244, 114, 182, 0.22) 0%, rgba(244, 114, 182, 0) 70%);
+}
+
+.dark .home-orb-amber {
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.16) 0%, rgba(251, 191, 36, 0) 70%);
+}
+
+.dark .home-orb-cyan-low {
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.22) 0%, rgba(56, 189, 248, 0) 70%);
+}
+
+@keyframes home-mascot-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.home-mascot-float {
+  animation: home-mascot-bob 4.8s ease-in-out infinite;
+}
+
+.home-obs-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.home-wheel-disc {
+  background: conic-gradient(
+    #23ade5 0deg 90deg,
+    #f472b6 90deg 180deg,
+    #f59e0b 180deg 270deg,
+    #10b981 270deg 360deg
+  );
+}
+
+.home-bento-spotlight {
+  background: radial-gradient(
+    260px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(35, 173, 229, 0.12),
+    transparent 65%
+  );
+}
+
+.dark .home-bento-spotlight {
+  background: radial-gradient(
+    260px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(95, 195, 227, 0.2),
+    transparent 65%
+  );
+}
+
+.home-rooms-mask-left {
+  mask-image: linear-gradient(to right, transparent 0, #000 32px, #000 100%);
+}
+
+.home-rooms-mask-right {
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 32px), transparent 100%);
+}
+
+.home-rooms-mask-both {
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 32px,
+    #000 calc(100% - 32px),
+    transparent 100%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-mascot-float {
+    animation: none;
+  }
+}
