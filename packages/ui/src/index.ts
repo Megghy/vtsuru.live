@@ -1,6 +1,7 @@
 export { ColorPicker, type ColorPickerProps } from './color-picker'
 export { confirm, ConfirmHost, type ConfirmOptions } from './confirm'
 export { CopyButton, type CopyButtonProps } from './copy-button'
+export { DraftSaveBar, type DraftSaveBarProps } from './draft-save-bar'
 export { Empty, Spin } from './feedback'
 export {
   FormField,
@@ -19,6 +20,7 @@ export {
 } from './image-lightbox'
 export { cn } from './lib/utils'
 export { NumberField, type ControlSize, type NumberFieldProps } from './number-field'
+export { PageHeader, type PageHeaderProps } from './page-header'
 export { Popconfirm, type PopconfirmProps } from './popconfirm'
 export * from './primitives/accordion'
 export * from './primitives/alert'
@@ -50,6 +52,7 @@ export * from './primitives/toggle'
 export * from './primitives/toggle-group'
 export * from './primitives/tooltip'
 export { SimpleTooltip, type SimpleTooltipProps } from './simple-tooltip'
+export { StatusBadge, type StatusBadgeProps, type StatusTone } from './status-badge'
 export {
   OverlaySurface,
   StatMetric,

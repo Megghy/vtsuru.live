@@ -37,6 +37,9 @@ export function createAppViteConfig(options: AppViteOptions): UserConfig {
         content: {
           filesystem: [
             path.resolve(repoRoot, 'packages/ui/src/**/*.{ts,tsx}'),
+            ...(options.host === 'studio' || options.host === 'desktop'
+              ? [path.resolve(repoRoot, 'packages/live-dashboard/src/**/*.{ts,tsx}')]
+              : []),
             path.resolve(repoRoot, `apps/${options.host}/src/**/*.{ts,tsx}`),
           ],
         },
@@ -71,16 +74,6 @@ export function createAppViteConfig(options: AppViteOptions): UserConfig {
                 name: 'framework-vendor',
                 test: /node_modules[\\/](react|react-dom|scheduler|@tanstack[\\/]react-router|@tanstack[\\/]react-query|jotai|@base-ui[\\/]react|sonner)[\\/]/,
                 priority: 30,
-              },
-              {
-                name: 'monaco',
-                test: /node_modules[\\/]monaco-editor[\\/]/,
-                priority: 25,
-              },
-              {
-                name: 'heavy-media',
-                test: /node_modules[\\/](three|echarts|@ffmpeg|onnxruntime-web|libpag|@rive-app|lottie-web)[\\/]/,
-                priority: 20,
               },
             ],
           },

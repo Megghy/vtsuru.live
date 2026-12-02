@@ -1,3 +1,12 @@
+export {
+  buildObsFilterPayloads,
+  OBS_NATIVE_FILTER_DESCRIPTORS,
+  VTSURU_OBS_FILTER_PREFIX,
+  type BuiltObsFilterPayload,
+  type ObsNativeFilterConfig,
+  type ObsNativeFilterDescriptor,
+  type ObsNativeFilterKey,
+} from './filters'
 export { getMaskClipPath, normalizeMaskShape, type ObsLayerMaskShape } from './mask-shapes'
 export {
   buildSceneCompositionPlan,

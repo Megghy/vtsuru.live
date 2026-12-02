@@ -115,13 +115,67 @@ function trackRuntimeErrors(page: import('@playwright/test').Page): string[] {
 test('studio & desktop route boundaries stay intact', async ({ page }) => {
   const errors = trackRuntimeErrors(page)
 
-  for (const route of ['/', '/obs-store', '/obs-store/clock-manage']) {
+  for (const route of ['/', '/docs', '/live', '/obs-store', '/obs-store/clock-manage']) {
     await page.goto(`${baseUrl}${route}`, { waitUntil: 'domcontentloaded' })
     await expect(page.locator('main[data-host="studio"]')).toBeVisible()
   }
 
   await page.goto(`${baseUrl}/client`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="desktop"]')).toBeVisible()
+
+  expect(errors).toEqual([])
+})
+
+test('apps/studio auth gate, manage pages, live-dashboard, obs-scene editor and user-page builder work cleanly', async ({
+  page,
+}) => {
+  const errors = trackRuntimeErrors(page)
+
+  // 1. 未登录访问 /manage 时显示鉴权门禁，点击演示模式进入工作台
+  await page.goto(`${baseUrl}/manage`, { waitUntil: 'domcontentloaded' })
+  await expect(page.getByRole('button', { name: '使用演示账号体验工作台' })).toBeVisible()
+  await page.getByRole('button', { name: '使用演示账号体验工作台' }).click()
+  await expect(page.getByText('VTsuru Studio')).toBeVisible()
+
+  // 2. 遍历核心主播管理页、观众中心与组织页
+  for (const route of [
+    '/manage/song-list',
+    '/manage/live-request',
+    '/manage/danmuji',
+    '/manage/point',
+    '/manage/obs-store',
+    '/manage/user/points',
+    '/org',
+  ]) {
+    await page.goto(`${baseUrl}${route}`, { waitUntil: 'domcontentloaded' })
+    await expect(page.locator('main[data-host="studio"]')).toBeVisible()
+    await expect(page.locator('header h1').first()).toBeVisible()
+  }
+
+  // 3. 实时播控台（跨宿主包 @vtsuru/live-dashboard）
+  await page.goto(`${baseUrl}/live-dashboard`, { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('main[data-host="studio"]')).toBeVisible()
+  await expect(page.getByRole('button', { name: '启动演示流' })).toBeVisible()
+  await expect(page.getByText('Web 只读监控模式')).toBeVisible()
+  await page.getByRole('button', { name: '打点 (!mark)' }).click()
+
+  // 4. OBS 场景编辑器（Moveable + Pragmatic DnD + 多段槽位弹窗）
+  await page.goto(`${baseUrl}/manage/obs-scene-editor`, { waitUntil: 'domcontentloaded' })
+  const slotBtn = page.getByRole('button', { name: /OBS 槽位链接/ })
+  await expect(slotBtn).toBeVisible()
+  await slotBtn.click()
+  const slotDialog = page.getByRole('dialog', { name: 'OBS 浏览器源槽位地址' })
+  await expect(slotDialog).toBeVisible()
+  await expect(slotDialog.getByRole('textbox').first()).toHaveValue(/\/obs\/scene\?/)
+
+  // 5. 个人主页可视化构建器（7 套模板 + 45+ Block + Tiptap + Monaco TSX）
+  await page.goto(`${baseUrl}/manage/user-page-builder`, { waitUntil: 'domcontentloaded' })
+  const themeBtn = page.getByRole('button', { name: '模板与主题' })
+  await expect(themeBtn).toBeVisible()
+  await themeBtn.click()
+  await expect(
+    page.getByRole('tabpanel', { name: '整站模板 (7)' }).getByText('信号控制台'),
+  ).toBeVisible()
 
   expect(errors).toEqual([])
 })

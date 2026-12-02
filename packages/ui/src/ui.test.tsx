@@ -6,13 +6,16 @@ import {
   ConfirmHost,
   CopyButton,
   confirm,
+  DraftSaveBar,
   FormField,
   GoogleFontPicker,
   Input,
   OverlaySurface,
+  PageHeader,
   SettingRow,
   SimpleTooltip,
   StatMetric,
+  StatusBadge,
   SurfaceCard,
   Switch,
   Tabs,
@@ -154,5 +157,31 @@ describe('@vtsuru/ui core components', () => {
     const option = await screen.findByRole('button', { name: 'Noto Sans SC' })
     fireEvent.click(option)
     expect(onFontChange).toHaveBeenCalledWith('Noto Sans SC')
+  })
+
+  it('renders PageHeader, StatusBadge, and DraftSaveBar save/reset actions', () => {
+    const onSave = vi.fn()
+    const onReset = vi.fn()
+    render(
+      <div>
+        <PageHeader
+          title="点播配置"
+          description="管理直播间弹幕点播规则"
+          badge={<StatusBadge tone="success">已开启</StatusBadge>}
+        />
+        <DraftSaveBar
+          isDirty
+          onSave={onSave}
+          onReset={onReset}
+        />
+      </div>,
+    )
+
+    expect(screen.getByText('点播配置')).toBeTruthy()
+    expect(screen.getByText('已开启')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '撤销更改' }))
+    fireEvent.click(screen.getByRole('button', { name: '保存修改' }))
+    expect(onReset).toHaveBeenCalledTimes(1)
+    expect(onSave).toHaveBeenCalledTimes(1)
   })
 })

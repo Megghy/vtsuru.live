@@ -15,6 +15,10 @@ export {
 } from './telemetry-guards'
 export type {
   AsyncKeyValueStorage,
+  LiveBridgeCapabilities,
+  LivePlatformBridge,
+  LiveRoomStatsSnapshot,
+  ObsNativeFilterSyncPayload,
   PlatformAdapter,
   PlatformRuntime,
   TelemetryClient,

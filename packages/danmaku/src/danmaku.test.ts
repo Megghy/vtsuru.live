@@ -21,11 +21,11 @@ const mocks = vi.hoisted(() => {
       this.dispatchEvent(event)
     }
 
-    public override connect() {
+    public connect() {
       if (this.closed) return
     }
 
-    public override close() {
+    public close() {
       if (this.closed) return
       this.closed = true
       this.emit('close')
@@ -105,12 +105,13 @@ describe('danmaku socket', () => {
     session.onRaw(raw)
     const pending = session.start()
     const socket = mocks.KeepLiveWSMock.instances[0]
-    socket.emit('msg', { cmd: 'DANMU_MSG', info: [] })
-    socket.emit('live')
+    expect(socket).toBeDefined()
+    socket?.emit('msg', { cmd: 'DANMU_MSG', info: [] })
+    socket?.emit('live')
 
     await expect(pending).resolves.toEqual({ success: true, message: '' })
     expect(raw).toHaveBeenCalledWith('{"cmd":"DANMU_MSG","info":[]}')
-    expect(socket.closed).toBe(false)
+    expect(socket?.closed).toBe(false)
   })
 
   it('closes the socket when the handshake times out', async () => {
@@ -125,7 +126,7 @@ describe('danmaku socket', () => {
     const pending = session.start()
     await vi.advanceTimersByTimeAsync(30_000)
     await expect(pending).resolves.toEqual({ success: false, message: '连接超时' })
-    expect(mocks.KeepLiveWSMock.instances[0].closed).toBe(true)
+    expect(mocks.KeepLiveWSMock.instances[0]?.closed).toBe(true)
     vi.useRealTimers()
   })
 
@@ -140,6 +141,6 @@ describe('danmaku socket', () => {
     const pending = session.start(controller.signal)
     controller.abort()
     await expect(pending).resolves.toEqual({ success: false, message: '弹幕客户端启动已取消' })
-    expect(mocks.KeepLiveWSMock.instances[0].closed).toBe(true)
+    expect(mocks.KeepLiveWSMock.instances[0]?.closed).toBe(true)
   })
 })

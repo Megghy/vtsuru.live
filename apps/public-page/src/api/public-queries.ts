@@ -1,6 +1,7 @@
 import { queryOptions } from '@tanstack/react-query'
 import { type APIRoot, getDefaultApiClient, getDefaultApiEndpoints, unwrapOk } from '@vtsuru/api'
 import {
+  consumeDraftPreview,
   isValidSiteTemplateId,
   migrateUserPagesSettings,
   type UserPagesSettings,
@@ -47,8 +48,6 @@ import type {
   PublicVoteData,
 } from './types'
 
-const DRAFT_PREVIEW_PREFIX = 'vtsuru:user-page-draft-preview:'
-
 export function resolveFileUrl(input?: string | null): string {
   if (!input) return ''
   return getDefaultApiEndpoints().resolveFileUrl(input)
@@ -62,30 +61,8 @@ function parsePagesSettingsJson(raw: string): UserPagesSettings {
 }
 
 function readDraftPreview(token: string | undefined, userId: number): UserPagesSettings | null {
-  if (!token || !/^[0-9a-f-]{36}$/i.test(token) || typeof localStorage === 'undefined') {
-    return null
-  }
-  const key = `${DRAFT_PREVIEW_PREFIX}${token}`
-  const raw = localStorage.getItem(key)
-  if (!raw) return null
-  try {
-    const payload = JSON.parse(raw) as {
-      expiresAt?: number
-      userId?: number
-      settings?: unknown
-    }
-    if (
-      typeof payload.expiresAt === 'number' &&
-      payload.expiresAt >= Date.now() &&
-      payload.userId === userId &&
-      payload.settings
-    ) {
-      return migrateUserPagesSettings(payload.settings)
-    }
-  } catch {
-    return null
-  }
-  return null
+  if (!token) return null
+  return consumeDraftPreview(token, userId)
 }
 
 function shouldAllowDemoFallback(routeId: string, previewParam?: string): boolean {

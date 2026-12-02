@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  buildObsFilterPayloads,
   buildSceneCompositionPlan,
   resolveSlotRenderLayerIds,
+  VTSURU_OBS_FILTER_PREFIX,
   type ObsSceneDocument,
 } from './obs-scene'
 import {
+  consumeDraftPreview,
+  createDraftPreview,
   getUserPageThemeCssVars,
   mergeThemeWithSiteTemplate,
   migrateUserPagesSettings,
@@ -122,5 +126,34 @@ describe('packages/scene-core obs-scene & user-page', () => {
     })
     expect(migrated.version).toBe(2)
     expect(migrated.home?.custom?.tsxSource).toContain('export default')
+  })
+
+  it('builds idempotent [VTsuru] OBS native filter payloads and round-trips draft previews', () => {
+    const payloads = buildObsFilterPayloads({
+      color: {
+        enabled: true,
+        gamma: 0,
+        contrast: 0.1,
+        brightness: 0,
+        saturation: 0.2,
+        hueShift: 0,
+        opacity: 1,
+      },
+      sharpness: { enabled: false, sharpness: 0.15 },
+    })
+    expect(payloads).toHaveLength(2)
+    expect(payloads[0]?.name.startsWith(VTSURU_OBS_FILTER_PREFIX)).toBe(true)
+    expect(payloads[1]?.kind).toBe('sharpness_filter_v2')
+
+    const token = createDraftPreview(42, {
+      version: 2,
+      siteTemplate: 'broadcast-hud',
+      pages: {},
+    })
+    expect(token).toBeTruthy()
+    const consumed = consumeDraftPreview(token ?? '', 42)
+    expect(consumed?.siteTemplate).toBe('broadcast-hud')
+    // 一次性消费后不可再次读取
+    expect(consumeDraftPreview(token ?? '', 42)).toBeNull()
   })
 })

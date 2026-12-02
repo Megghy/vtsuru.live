@@ -1,0 +1,23 @@
+{
+  "name": "@vtsuru/live-dashboard",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@tanstack/react-virtual": "^3.13.23",
+    "@vtsuru/danmaku": "workspace:*",
+    "@vtsuru/platform": "workspace:*",
+    "@vtsuru/ui": "workspace:*",
+    "dayjs": "^1.11.20",
+    "dexie": "^4.4.7",
+    "lucide-react": "^1.85.0"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}

@@ -6,6 +6,7 @@
     "apps/*",
     "packages/api",
     "packages/danmaku",
+    "packages/live-dashboard",
     "packages/platform",
     "packages/scene-core",
     "packages/shared",
