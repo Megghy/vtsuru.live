@@ -11,6 +11,7 @@ import AnalyzeTrendChart from '@/apps/manage/components/analyze/AnalyzeTrendChar
 import type { ChartDayPoint, UnifiedSummary } from '@/apps/manage/components/analyze/types'
 import EventFetcherStatusCard from '@/apps/manage/components/event-fetcher/EventFetcherStatusCard.vue'
 import ManagePageHeader from '@/apps/manage/components/ManagePageHeader.vue'
+import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
 import {
   computeAreaStatsFromSessions,
   computeDayOfWeekStats,
@@ -268,6 +269,16 @@ onMounted(() => {
             v-model:end="customEndDate"
             @update:start="handleCustomDateApply"
             @update:end="handleCustomDateApply"
+          />
+
+          <AssistantTriggerButton
+            label="AI 解读数据"
+            tooltip="让 AI 助手分析当前周期的收益、弹幕、互动与粉丝波动原因"
+            entity-type="analyze"
+            :entity-id="activePreset"
+            :entity-label="`数据分析 (${activePreset})`"
+            :prompt="`帮我深度解读最近周期 (${activePreset}) 的直播收益、互动与粉丝增长趋势，找出亮点和改进建议`"
+            display-mode="dock"
           />
 
           <Button

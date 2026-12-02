@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { addWeeks, endOfWeek, endOfYear, format, isBefore, startOfWeek, startOfYear } from 'date-fns'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useAccount } from '@/api/account'
+import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
+import { onAssistantProposalExecuted } from '@/apps/assistant/events/assistantEvents'
 import type {
   ResponseBiliLiveReserveModel,
   ResponseScheduleDayModel,
@@ -803,9 +805,16 @@ function moveScheduleItem(index: number, direction: 'up' | 'down') {
   dayList[targetIndex] = temp
 }
 
+let offAssistantProposal: (() => void) | null = null
 onMounted(() => {
   void get()
   loadBiliReserve()
+  offAssistantProposal = onAssistantProposalExecuted('schedule', () => {
+    void get()
+  })
+})
+onUnmounted(() => {
+  offAssistantProposal?.()
 })
 </script>
 
@@ -822,6 +831,13 @@ onMounted(() => {
     >
       <template #action>
         <div class="flex items-center gap-2">
+          <AssistantTriggerButton
+            size="xs"
+            label="AI 排周表"
+            tooltip="口述或上传日程截图，让 AI 助手批量排班与改时间"
+            prompt="帮我看看这周和下周的直播日程，准备安排或调整一下排班"
+            display-mode="dock"
+          />
           <Button
             size="xs"
             variant="brand"

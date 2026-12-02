@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { Ban, CheckCircle2, ExternalLink, RefreshCw, Share2, Trash2 } from 'lucide-vue-next'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { useAccount } from '@/api/account'
+import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
+import { onAssistantProposalExecuted } from '@/apps/assistant/events/assistantEvents'
 import { FunctionTypes } from '@/api/generated/model'
 import type { ResponseQAInfoToTarget } from '@/api/generated/model'
 import router from '@/app/router'
@@ -75,12 +77,19 @@ watch(selectedTabItem, (tab) => {
   if (tab === '1' && useQB.sendQuestions.length === 0) void useQB.GetSendQAInfo()
 })
 
+let offAssistantProposal: (() => void) | null = null
 onMounted(async () => {
   await useQB.GetTags()
   await useQB.GetRecieveQAInfo()
   if (selectedTabItem.value === '1') {
     await useQB.GetSendQAInfo()
   }
+  offAssistantProposal = onAssistantProposalExecuted('qa', () => {
+    void useQB.GetRecieveQAInfo()
+  })
+})
+onUnmounted(() => {
+  offAssistantProposal?.()
 })
 </script>
 
@@ -99,6 +108,12 @@ onMounted(async () => {
       >
         <template #action>
           <div class="flex items-center gap-1.5 flex-wrap">
+            <AssistantTriggerButton
+              label="AI 整理/回复"
+              tooltip="让 AI 助手批量查看未回复提问、分类打标或起草回复"
+              prompt="帮我看看提问箱里还有哪些没回复的提问，按主题归类并给我起草回复建议"
+              display-mode="dock"
+            />
             <Button
               size="icon-sm"
               variant="outline"

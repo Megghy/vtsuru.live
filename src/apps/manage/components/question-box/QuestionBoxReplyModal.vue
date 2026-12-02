@@ -3,6 +3,7 @@ import { ImagePlus, X } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import QuestionThreadContext from '@/components/QuestionThreadContext.vue'
+import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { ImagePreview } from '@/shared/ui/image-preview'
@@ -204,6 +205,19 @@ onBeforeUnmount(revokePendingImages)
               >
                 {{ phrase }}
               </Button>
+              <AssistantTriggerButton
+                v-if="useQB.currentQuestion"
+                size="xs"
+                label="AI 起草回复"
+                tooltip="结合你的人设口吻为当前提问起草回复方案"
+                entity-type="qa"
+                :entity-id="String(useQB.currentQuestion.id)"
+                :entity-label="`提问 #${useQB.currentQuestion.id}`"
+                :extra="{ question: (useQB.currentQuestion.question?.message || '').slice(0, 120) }"
+                :prompt="`帮我按我的人设口吻为提问 #${useQB.currentQuestion.id} 起草一条回复`"
+                display-mode="dock"
+                @before-open="show = false"
+              />
             </div>
 
             <Textarea

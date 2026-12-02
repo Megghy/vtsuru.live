@@ -4,7 +4,6 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { isLoadingAccount, useAccount } from '@/api/account'
 import { BiliAuthCodeStatusType } from '@/api/generated/model'
-import AssistantModal from '@/apps/assistant/components/AssistantModal.vue'
 import ManageAuthGate from '@/apps/manage/components/layout/ManageAuthGate.vue'
 import ManageContentGate from '@/apps/manage/components/layout/ManageContentGate.vue'
 
@@ -104,8 +103,6 @@ onMounted(() => {
           <ManageMusicPlayer />
         </div>
       </div>
-
-      <AssistantModal />
     </div>
 
     <ManageAuthGate v-else />

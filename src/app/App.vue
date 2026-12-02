@@ -2,10 +2,12 @@
 import { computed, defineAsyncComponent, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 
+import { isLoggedIn } from '@/api/account'
 import AppDialogHost from '@/app/components/AppDialogHost.vue'
 import GlobalCommandPalette from '@/app/components/GlobalCommandPalette.vue'
 import GlobalLoadingBar from '@/app/components/GlobalLoadingBar.vue'
 import TempComponent from '@/app/components/TempComponent.vue'
+import { useAssistantStore } from '@/apps/assistant/store/useAssistantStore'
 import { applyThemeCssVars, buildSiteTokens, getThemeCssVars } from '@/shared/config/theme'
 import { provideThemeScope } from '@/shared/config/theme/scope'
 import { Toaster } from '@/shared/ui/sonner'
@@ -19,8 +21,10 @@ const UserLayout = defineAsyncComponent(() => import('@/apps/layouts/UserLayout.
 const ClientLayout = defineAsyncComponent(() => import('@/apps/layouts/ClientLayout.vue'))
 const OBSLayout = defineAsyncComponent(() => import('@/apps/layouts/OBSLayout.vue'))
 const OpenLiveLayout = defineAsyncComponent(() => import('@/apps/layouts/OpenLiveLayout.vue'))
+const AssistantModal = defineAsyncComponent(() => import('@/apps/assistant/components/AssistantModal.vue'))
 
 const route = useRoute()
+const assistantStore = useAssistantStore()
 
 const layout = computed(() => {
   if (route.path.startsWith('/user') || route.name === 'user' || route.path.startsWith('/@')) {
@@ -109,6 +113,7 @@ watchEffect(() => {
       </Suspense>
       <AppDialogHost />
       <GlobalCommandPalette :disabled="layout === 'obs'" />
+      <AssistantModal v-if="layout !== 'obs' && isLoggedIn && assistantStore.visible" />
       <Toaster
         richColors
         position="top-right"

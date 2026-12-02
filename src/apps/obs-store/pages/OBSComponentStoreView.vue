@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
 import ObsComponentCard from '@/apps/obs-store/components/store/ObsComponentCard.vue'
 import ObsComponentWorkbench from '@/apps/obs-store/components/store/ObsComponentWorkbench.vue'
 import ObsStoreHeader from '@/apps/obs-store/components/store/ObsStoreHeader.vue'
@@ -99,7 +100,17 @@ watch(
         class="flex-between gap-3 -mt-1 mb-3.5 text-xs text-muted-foreground max-sm:flex-col max-sm:items-start max-sm:gap-1"
       >
         <span class="text-foreground font-semibold">{{ components.length }} 个组件</span>
-        <span class="text-right max-sm:text-left">点击“配置与调试”进入控制台，OBS 源链接可直接复制</span>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-right max-sm:text-left">点击“配置与调试”进入控制台，OBS 源链接可直接复制</span>
+          <AssistantTriggerButton
+            label="AI 配转盘/盲盒/目标"
+            tooltip="让 AI 直接设计大转盘奖池、盲盒价格表或目标进度并写入云端配置"
+            prompt="请帮我设计并配置一个 OBS 互动组件（大转盘 wheel / 盲盒 mystery-box / 目标进度 goal），我的直播主题是："
+            entity-type="obs_store"
+            entity-label="OBS 组件商店"
+            display-mode="dock"
+          />
+        </div>
       </div>
 
       <div

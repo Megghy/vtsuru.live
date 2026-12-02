@@ -6,6 +6,7 @@ import ChevronDown12Regular from '@vicons/fluent/es/ChevronDown12Regular'
 import Copy16Regular from '@vicons/fluent/es/Copy16Regular'
 import Dismiss16Regular from '@vicons/fluent/es/Dismiss16Regular'
 import Edit16Regular from '@vicons/fluent/es/Edit16Regular'
+import { FileSpreadsheet } from 'lucide-vue-next'
 import { reactive } from 'vue'
 
 import { Button } from '@/shared/ui/button'
@@ -29,6 +30,7 @@ const emit = defineEmits<{
   (e: 'confirm', messageId: string, actionId: string): void
   (e: 'confirm-all', messageId: string): void
   (e: 'reject', messageId: string, actionId: string): void
+  (e: 'rollback', messageId: string, actionId: string): void
   (e: 'save', messageId: string, actionId: string, items: ProposalEditItem[]): void
   (e: 'schedule', messageId: string, actionId: string, scheduledTime: number): void
   (e: 'cancel-schedule', messageId: string, actionId: string): void
@@ -226,6 +228,20 @@ function formatTokens(value?: number): string {
           </span>
 
           <div
+            v-if="msg.attachmentNames?.length"
+            class="flex flex-wrap gap-1.5"
+          >
+            <span
+              v-for="name in msg.attachmentNames"
+              :key="name"
+              class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-background/70 border border-border/80 text-[11px] text-muted-foreground"
+            >
+              <FileSpreadsheet class="size-3 text-brand shrink-0" />
+              {{ name }}
+            </span>
+          </div>
+
+          <div
             v-if="isEditing(msg)"
             class="msg-editor flex flex-col gap-1.5 min-w-[min(360px,72vw)]"
           >
@@ -398,6 +414,7 @@ function formatTokens(value?: number): string {
             :action="action"
             @confirm="emit('confirm', msg.id, action.id)"
             @reject="emit('reject', msg.id, action.id)"
+            @rollback="emit('rollback', msg.id, action.id)"
             @save="(patch) => emit('save', msg.id, action.id, patch)"
             @schedule="(ts) => emit('schedule', msg.id, action.id, ts)"
             @cancel-schedule="emit('cancel-schedule', msg.id, action.id)"

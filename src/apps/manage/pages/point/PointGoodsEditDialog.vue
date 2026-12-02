@@ -13,6 +13,7 @@ import {
   type GoodsCategoryModel,
 } from '@/api/point-categories'
 import PointGoodsItem from '@/shared/components/points/PointGoodsItem.vue'
+import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/shared/ui/accordion'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -191,10 +192,19 @@ async function updateGoods() {
 <template>
   <Dialog v-model:open="open">
     <DialogContent class="max-w-5xl max-h-[92vh] flex flex-col p-0 overflow-hidden">
-      <DialogHeader class="px-5 py-3.5 border-b border-border/70">
+      <DialogHeader class="px-5 py-3.5 border-b border-border/70 flex flex-row items-center justify-between space-y-0 pr-12">
         <DialogTitle class="text-sm font-semibold">
           {{ isEditMode ? `修改礼物 · ${currentGoodsModel.goods.name || ''}` : '添加礼物' }}
         </DialogTitle>
+        <AssistantTriggerButton
+          v-if="!isEditMode"
+          size="xs"
+          label="AI 口述上架"
+          tooltip="直接口述想要的商品、定价与交付方式，让 AI 生成完整上架方案与文案"
+          prompt="帮我上架一个新的积分商城礼物，我来告诉你名称、所需积分、类型和说明"
+          display-mode="dock"
+          @before-open="open = false"
+        />
       </DialogHeader>
 
       <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4 scrollbar-thin">

@@ -70,7 +70,7 @@ function normalizePreviewItem(item: ApiAssistantPreviewItem): AssistantPreviewIt
   }
 }
 
-function toAssistantProposal(dto: AssistantProposalDto): AssistantProposal {
+function toAssistantProposal(dto: AssistantProposalDto & { targetRoute?: string | null; canRollback?: boolean }): AssistantProposal {
   return {
     ...dto,
     risk: normalizeRisk(dto.risk),
@@ -78,6 +78,8 @@ function toAssistantProposal(dto: AssistantProposalDto): AssistantProposal {
     preview: dto.preview.map(normalizePreviewItem),
     error: dto.error ?? undefined,
     scheduledTime: dto.scheduledTime ?? undefined,
+    targetRoute: dto.targetRoute ?? undefined,
+    canRollback: !!dto.canRollback,
   }
 }
 
@@ -175,10 +177,75 @@ export async function updateAction(proposalId: string, items: ProposalEditItem[]
   if (resp.code !== 200) throw new Error(resp.message || '保存失败')
   return toAssistantProposal(resp.data)
 }
+
+async function fetchAssistantJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const url = `${getApiBaseUrl()}assistant/${path}`
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (cookie.value?.cookie) headers.Authorization = `Bearer ${cookie.value.cookie}`
+  const resp = await fetch(url, { ...init, headers: { ...headers, ...(init?.headers as Record<string, string> | undefined) } })
+  if (!resp.ok) throw new Error(`请求失败 (${resp.status})`)
+  const json = (await resp.json()) as { code?: number; message?: string; data?: T }
+  if (json.code !== 200) throw new Error(json.message || '请求失败')
+  return json.data as T
+}
+
+/** 一键回滚已执行完成的提案 */
+export async function rollbackAction(proposalId: string): Promise<AssistantProposal> {
+  const data = await fetchAssistantJson<AssistantProposalDto & { targetRoute?: string | null; canRollback?: boolean }>(
+    `actions/${Number(proposalId)}/rollback`,
+    { method: 'POST' },
+  )
+  return toAssistantProposal(data)
+}
+
+/** 读取主播人设与表达风格偏好 */
+export async function getPersona(): Promise<AssistantPersona> {
+  return fetchAssistantJson<AssistantPersona>('persona', { method: 'GET' })
+}
+
+/** 保存主播人设与表达风格偏好 */
+export async function savePersona(persona: AssistantPersona): Promise<AssistantPersona> {
+  return fetchAssistantJson<AssistantPersona>('persona', {
+    method: 'POST',
+    body: JSON.stringify(persona),
+  })
+}
+
+/** 获取当前用户的 AI 助手每日对话配额 */
+export async function getQuota(): Promise<AssistantQuota> {
+  return fetchAssistantJson<AssistantQuota>('quota', { method: 'GET' })
+}
+
+export interface AssistantTextAttachment {
+  name: string
+  content: string
+  mimeType?: string
+}
+
+export interface AssistantPersona {
+  style: string
+  fanTitle: string
+  catchphrases: string
+  taboos: string
+  signature: string
+  customNotes: string
+}
+
+export interface AssistantQuota {
+  dailyMessageLimit: number
+  usedToday: number
+  remainingToday: number
+  resetsAt: number
+}
+
 export interface AssistantContext {
   routeName: string
   title: string
   path: string
+  entityType?: string
+  entityId?: string
+  entityLabel?: string
+  extra?: Record<string, string>
 }
 
 /** 预览项里一个可编辑字段, 与后端 EditableField 对应 */
@@ -219,6 +286,10 @@ export interface AssistantProposal {
   error?: string
   /** 定时执行的目标时间 (Unix 毫秒, UTC); 仅 status=scheduled 时有值 */
   scheduledTime?: number
+  /** 关联的管理后台路由路径 */
+  targetRoute?: string
+  /** 执行完成后是否支持一键回滚 */
+  canRollback?: boolean
 }
 
 /** 工具调用状态, 与后端 AssistantToolEventDto 对应 */
@@ -325,6 +396,7 @@ export async function streamMessage(
   editMessageId: number | undefined,
   handlers: StreamHandlers,
   signal?: AbortSignal,
+  attachments?: AssistantTextAttachment[],
 ): Promise<void> {
   const url = `${getApiBaseUrl()}assistant/message`
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
@@ -338,6 +410,7 @@ export async function streamMessage(
       context,
       conversationId: conversationId ?? undefined,
       images: images && images.length ? images : undefined,
+      attachments: attachments && attachments.length ? attachments : undefined,
       editMessageId,
     }),
     signal,

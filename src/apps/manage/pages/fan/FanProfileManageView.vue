@@ -24,7 +24,7 @@ import {
   Users,
   X,
 } from 'lucide-vue-next'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
@@ -40,6 +40,8 @@ import {
   getFanList,
   toggleFanStar,
 } from '@/api/fanProfile'
+import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
+import { onAssistantProposalExecuted } from '@/apps/assistant/events/assistantEvents'
 import ManagePageHeader from '@/apps/manage/components/ManagePageHeader.vue'
 import { useFanPrivacy } from '@/shared/composables/useFanPrivacy'
 import { broadcastFanProfileSync, useFanProfileSyncListener } from '@/shared/composables/useFanProfileSync'
@@ -332,14 +334,21 @@ watch(keyword, () => {
   }, 300)
 })
 
+let offAssistantProposal: (() => void) | null = null
 onMounted(async () => {
   await fetchList()
+  offAssistantProposal = onAssistantProposalExecuted('fan', () => {
+    void fetchList()
+  })
   const qOuid = typeof route.query.ouid === 'string' ? route.query.ouid : undefined
   const qUid = typeof route.query.uid === 'string' ? Number(route.query.uid) : undefined
   if (qOuid || (qUid && qUid > 0)) {
     openDetail(qOuid, qUid)
     void router.replace({ query: {} })
   }
+})
+onUnmounted(() => {
+  offAssistantProposal?.()
 })
 </script>
 
@@ -351,6 +360,20 @@ onMounted(async () => {
     >
       <template #action>
         <div class="flex flex-wrap items-center gap-1.5 max-w-full min-w-0">
+          <AssistantTriggerButton
+            label="AI 整理情报"
+            tooltip="让 AI 汇总待确认粉丝情报、管理约定待办或批量更新粉丝备注与标签"
+            :prompt="stats.pendingFactsCount > 0 ? `请帮我查看目前待确认的 ${stats.pendingFactsCount} 条粉丝情报，按置信度整理并提出采纳/忽略建议。` : '请帮我盘点粉丝档案里近期生日提醒、待办事项和重点粉丝动态。'"
+            entity-type="fan"
+            entity-label="粉丝档案"
+            :extra="{
+              pendingFactsCount: String(stats.pendingFactsCount),
+              openTodosCount: String(stats.openTodosCount),
+              upcomingBirthdays: String(stats.upcomingBirthdays),
+            }"
+            display-mode="dock"
+          />
+
           <Button
             :variant="privacyMode ? 'secondary' : 'outline'"
             @click="togglePrivacyMode"

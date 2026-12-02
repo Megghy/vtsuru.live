@@ -5,6 +5,7 @@ import { computed, inject, ref, watch } from 'vue'
 
 import { FileKind } from '@/api/generated/model'
 import type { APIFileModel } from '@/api/generated/model'
+import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
 import { compileCustomVueSfc } from '@/apps/user-page/block/customHtmlCompile'
 import { CUSTOM_HTML_MAX_ASSETS, CUSTOM_VUE_MAX_BYTES, utf8ByteLength } from '@/apps/user-page/block/customHtmlContract'
 import type { CustomHtmlProps } from '@/apps/user-page/block/customHtmlContract'
@@ -418,6 +419,16 @@ function confirmManualPaste() {
         <DialogTitle class="text-base"> 自定义 Vue </DialogTitle>
         <DialogDescription class="sr-only">使用 Vue 单文件组件编写自定义页面。</DialogDescription>
         <div class="flex items-center gap-2 pr-6">
+          <AssistantTriggerButton
+            label="AI 写代码"
+            tooltip="让 AI 按沙盒规范生成或优化自定义 Vue SFC 页面代码并写入草稿"
+            :prompt="`请先读取我当前主页草稿（pageKey: ${editor.currentKey.value}），帮我编写一份符合 window.vtsuru 沙盒规范的自定义 Vue SFC 页面代码：`"
+            entity-type="user_page"
+            :entity-id="editor.currentKey.value"
+            :entity-label="`自定义 Vue (${editor.currentKey.value})`"
+            :extra="{ scope: workspaceScope }"
+            display-mode="dock"
+          />
           <DropdownMenu>
             <DropdownMenuTrigger as-child><Button variant="outline">插入模板 / 片段</Button></DropdownMenuTrigger>
             <DropdownMenuContent>

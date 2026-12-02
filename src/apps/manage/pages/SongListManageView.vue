@@ -3,10 +3,12 @@ import { format } from 'date-fns'
 // @ts-ignore
 import { saveAs } from 'file-saver'
 import { Download, GitMerge, MoreHorizontal, Sparkles } from 'lucide-vue-next'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useAccount } from '@/api/account'
+import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
+import { onAssistantProposalExecuted } from '@/apps/assistant/events/assistantEvents'
 import type { AddSongModel, ResponseSongModel } from '@/api/generated/model'
 import { FunctionTypes, SongPlatform } from '@/api/generated/model'
 import { getApiSongListGet } from '@/api/generated/song-list/song-list'
@@ -330,7 +332,16 @@ async function handleBiliCollectionImport(items: BiliCollectionVideoItem[]) {
   }
 }
 
-onMounted(getSongs)
+let offAssistantProposal: (() => void) | null = null
+onMounted(() => {
+  void getSongs()
+  offAssistantProposal = onAssistantProposalExecuted('song', () => {
+    void getSongs()
+  })
+})
+onUnmounted(() => {
+  offAssistantProposal?.()
+})
 </script>
 
 <template>
@@ -343,6 +354,13 @@ onMounted(getSongs)
     >
       <template #action>
         <div class="flex items-center gap-2">
+          <AssistantTriggerButton
+            label="AI 整理/补全"
+            tooltip="让 AI 识别歌单截图、上传 CSV 批量加歌，或联网补全缺失的原唱/语种/标签"
+            prompt="帮我检查歌单里缺少原唱、语种或标签的歌曲并批量补全，也可以由我上传歌单文件或截图添加新歌"
+            display-mode="dock"
+          />
+
           <Button
             variant="default"
             @click="showModal = true"

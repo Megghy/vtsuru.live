@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 
 import { PatchSetting, SetFunctionEnabled, useAccount } from '@/api/account'
 import { FunctionTypes, type SettingSendEmail } from '@/api/generated/model'
+import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
 import { useRouteQueryParam } from '@/composables/useRouteQueryParam'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Checkbox } from '@/shared/ui/checkbox'
@@ -73,8 +74,17 @@ async function updateEmailFlag(key: keyof SettingSendEmail, checked: boolean) {
 
 <template>
   <Card>
-    <CardHeader class="p-3.5">
+    <CardHeader class="p-3.5 flex-row items-center justify-between gap-2 space-y-0">
       <CardTitle> 系统设置 </CardTitle>
+      <AssistantTriggerButton
+        label="AI 改设置"
+        tooltip="用自然语言一次批量调整功能开关、邮件通知、点播或积分规则"
+        prompt="请帮我查看当前系统与功能设置，我想用自然语言批量调整以下配置："
+        entity-type="setting"
+        entity-id="system"
+        entity-label="系统设置"
+        display-mode="dock"
+      />
     </CardHeader>
 
     <CardContent>

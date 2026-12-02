@@ -12,9 +12,10 @@ import Search24Regular from '@vicons/fluent/es/Search24Regular'
 import Table24Regular from '@vicons/fluent/es/Table24Regular'
 import { useRouteHash } from '@vueuse/router'
 import { Folder, FolderTree, KeyRound, MoreHorizontal } from 'lucide-vue-next'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 
 import { useAccount } from '@/api/account'
+import { onAssistantProposalExecuted } from '@/apps/assistant/events/assistantEvents'
 import type { ResponsePointGoodModel } from '@/api/client-types'
 import {
   FunctionTypes,
@@ -200,10 +201,18 @@ async function refreshGrantStatsBadge() {
   }
 }
 
+let offAssistantProposal: (() => void) | null = null
 onMounted(() => {
   void refreshGoods()
   void refreshOrderStatsBadge()
   void refreshGrantStatsBadge()
+  offAssistantProposal = onAssistantProposalExecuted('point', () => {
+    void refreshGoods()
+    void refreshOrderStatsBadge()
+  })
+})
+onUnmounted(() => {
+  offAssistantProposal?.()
 })
 
 function isGoodsSoldOut(item: ResponsePointGoodModel) {

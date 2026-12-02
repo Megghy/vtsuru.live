@@ -1,14 +1,18 @@
 import { defineStore } from 'pinia'
 import { computed, reactive, ref } from 'vue'
 
+import { GetSelfAccount } from '@/api/account'
 import { QueryRequestError } from '@/api/query'
 
 import type {
   AssistantContext,
   AssistantConversation,
   AssistantHistoryMessage,
+  AssistantPersona,
   AssistantPreviewItem,
   AssistantProposal,
+  AssistantQuota,
+  AssistantTextAttachment,
   AssistantTokenUsage,
   AssistantToolEvent,
   ProposalEditItem,
@@ -18,13 +22,18 @@ import {
   cancelScheduleAction,
   deleteConversation,
   getConversationMessages,
+  getPersona,
+  getQuota,
   listConversations,
   rejectAction,
   renameConversation,
+  rollbackAction,
+  savePersona,
   scheduleAction,
   streamMessage,
   updateAction,
 } from '../api/assistant'
+import { emitAssistantProposalExecuted, resolveProposalDomain } from '../events/assistantEvents'
 import type { MessageRole, MessageStatus } from '../schemas/assistant'
 
 let seq = 0
@@ -35,6 +44,21 @@ const serverMessageId = (id: string) => {
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null
 }
 
+const DISPLAY_MODE_KEY = 'vtsuru.assistant.displayMode'
+
+export type AssistantDisplayMode = 'dialog' | 'dock'
+
+export interface AssistantOpenOptions {
+  /** 预填到输入框的提示词 */
+  prompt?: string
+  /** 是否在打开后自动发送预填提示词 */
+  autoSend?: boolean
+  /** 是否强制新开一段对话 */
+  newChat?: boolean
+  /** 指定显示形态 (dialog 居中弹窗 / dock 右侧停靠侧栏) */
+  displayMode?: AssistantDisplayMode
+}
+
 /** 单条操作卡片 (审批卡片), proposal 即服务端提案 */
 export interface AssistantAction {
   id: string
@@ -43,7 +67,6 @@ export interface AssistantAction {
 
 /**
  * 答复前"工作过程"的有序片段: 思考文本与只读工具调用按到达时序交错。
- * reasoning 片段可累积 (连续思考并入同一段), tool 片段引用工具事件 (按 id 原地更新)。
  */
 export type AssistantProcessStep = { kind: 'reasoning'; text: string } | { kind: 'tool'; tool: AssistantToolEvent }
 
@@ -52,53 +75,116 @@ export interface AssistantMessage {
   id: string
   role: MessageRole
   text: string
-  /** 答复前的工作过程 (思考 + 工具调用), 按时序排列 */
   process: AssistantProcessStep[]
-  /** 思考是否结束 (用于 UI 自动收起思考文本) */
   reasoningDone?: boolean
-  /** 本轮 token 用量 */
   usage?: AssistantTokenUsage
   status: MessageStatus
   actions: AssistantAction[]
   error?: string
-  /** 该消息附带的图片 (base64 data URL); 用户消息回显用 */
   images?: string[]
-  /** 历史消息标注曾带图片 (不含图片数据) */
   hasImage?: boolean
-  /** 触发该回复的用户输入, 用于重试 */
+  /** 本条消息随附的文本/表格文件名列表 (用于用户消息回显) */
+  attachmentNames?: string[]
   sourcePrompt?: string
-  /** 触发该回复的图片, 用于重试 */
   sourceImages?: string[]
+  sourceAttachments?: AssistantTextAttachment[]
+}
+
+function readStoredDisplayMode(): AssistantDisplayMode {
+  try {
+    return localStorage.getItem(DISPLAY_MODE_KEY) === 'dock' ? 'dock' : 'dialog'
+  } catch {
+    return 'dialog'
+  }
 }
 
 export const useAssistantStore = defineStore('assistant', () => {
   const visible = ref(false)
+  const displayMode = ref<AssistantDisplayMode>(readStoredDisplayMode())
   const context = ref<AssistantContext>({ routeName: '', title: '', path: '' })
   const messages = ref<AssistantMessage[]>([])
   const sending = ref(false)
   let abort: AbortController | null = null
 
+  /** 页面情境引导传入的待消费预填提示词 */
+  const pendingPrompt = ref<string | null>(null)
+  const pendingAutoSend = ref(false)
+  const pendingPromptNonce = ref(0)
+
+  /** 输入框草稿态（跨 dock/dialog 模式切换持久化，避免切换形态丢失输入与附件） */
+  const draftText = ref('')
+  const draftImages = ref<string[]>([])
+  const draftAttachments = ref<AssistantTextAttachment[]>([])
+
   /** 左侧会话列表 */
   const conversations = ref<AssistantConversation[]>([])
-  /** 当前会话 Id, null 表示尚未创建 (新对话草稿) */
   const currentConversationId = ref<number | null>(null)
   const conversationsLoading = ref(false)
   const messagesLoading = ref(false)
-  /** 会话分页: 已加载页码与是否还有更多 */
   const CONV_PAGE_SIZE = 20
   const conversationsPage = ref(0)
   const conversationsHasMore = ref(true)
   const conversationsLoadingMore = ref(false)
+
+  /** 每日配额与主播人设偏好 */
+  const quota = ref<AssistantQuota | null>(null)
+  const persona = ref<AssistantPersona | null>(null)
+  const personaLoading = ref(false)
 
   const lastError = computed(() => {
     const last = messages.value[messages.value.length - 1]
     return last?.status === 'error' ? last : null
   })
 
-  function open(ctx: AssistantContext) {
-    context.value = ctx
+  function setDisplayMode(mode: AssistantDisplayMode) {
+    displayMode.value = mode
+    try {
+      localStorage.setItem(DISPLAY_MODE_KEY, mode)
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+
+  function toggleDisplayMode() {
+    setDisplayMode(displayMode.value === 'dock' ? 'dialog' : 'dock')
+  }
+
+  function clearEntityContext() {
+    context.value = {
+      routeName: context.value.routeName,
+      title: context.value.title,
+      path: context.value.path,
+    }
+  }
+
+  function open(ctx: AssistantContext, options?: AssistantOpenOptions) {
+    context.value = { ...ctx }
+    if (options?.displayMode) {
+      setDisplayMode(options.displayMode)
+    }
+    if (options?.newChat && !sending.value) {
+      newConversation()
+    }
+    if (options?.prompt) {
+      pendingPrompt.value = options.prompt
+      pendingAutoSend.value = !!options.autoSend
+      pendingPromptNonce.value++
+    }
     visible.value = true
     void loadConversations()
+    void loadQuota()
+    if (!persona.value) {
+      void loadPersona()
+    }
+  }
+
+  function consumePendingPrompt(): { prompt: string; autoSend: boolean } | null {
+    const p = pendingPrompt.value
+    if (!p) return null
+    const autoSend = pendingAutoSend.value
+    pendingPrompt.value = null
+    pendingAutoSend.value = false
+    return { prompt: p, autoSend }
   }
 
   function close() {
@@ -109,6 +195,31 @@ export const useAssistantStore = defineStore('assistant', () => {
     abort?.abort()
     abort = null
     sending.value = false
+  }
+
+  async function loadQuota() {
+    try {
+      quota.value = await getQuota()
+    } catch (e) {
+      console.warn('[assistant] 加载配额失败', e)
+    }
+  }
+
+  async function loadPersona() {
+    personaLoading.value = true
+    try {
+      persona.value = await getPersona()
+    } catch (e) {
+      console.warn('[assistant] 加载人设偏好失败', e)
+    } finally {
+      personaLoading.value = false
+    }
+  }
+
+  async function updatePersona(next: AssistantPersona): Promise<AssistantPersona> {
+    const saved = await savePersona(next)
+    persona.value = saved
+    return saved
   }
 
   /** 拉取会话列表 (首页, 重置分页) */
@@ -133,7 +244,6 @@ export const useAssistantStore = defineStore('assistant', () => {
     try {
       const next = conversationsPage.value + 1
       const list = await listConversations(next, CONV_PAGE_SIZE)
-      // 去重追加 (并发刷新时可能重叠)
       const existing = new Set(conversations.value.map((c) => c.id))
       conversations.value.push(...list.filter((c) => !existing.has(c.id)))
       conversationsPage.value = next
@@ -152,7 +262,6 @@ export const useAssistantStore = defineStore('assistant', () => {
       role: h.role,
       text: h.text,
       status: 'done',
-      // 后端片段结构与本地一致, 仅过滤掉缺字段的脏数据
       process: (h.process ?? []).filter(
         (s): s is AssistantProcessStep =>
           (s.kind === 'reasoning' && typeof s.text === 'string') || (s.kind === 'tool' && !!s.tool),
@@ -165,7 +274,6 @@ export const useAssistantStore = defineStore('assistant', () => {
     }))
   }
 
-  /** 切换到某个会话, 拉取其历史消息 */
   async function switchConversation(id: number) {
     if (id === currentConversationId.value || sending.value) return
     abortPending()
@@ -181,7 +289,6 @@ export const useAssistantStore = defineStore('assistant', () => {
     }
   }
 
-  /** 新建对话 (清空当前, 等首条消息发送时后端再建会话) */
   function newConversation() {
     if (sending.value) return
     abortPending()
@@ -189,14 +296,12 @@ export const useAssistantStore = defineStore('assistant', () => {
     messages.value = []
   }
 
-  /** 重命名会话 */
   async function renameConversationById(id: number, title: string) {
     await renameConversation(id, title)
     const target = conversations.value.find((c) => c.id === id)
     if (target) target.title = title
   }
 
-  /** 删除会话; 若删的是当前会话则回到新对话 */
   async function deleteConversationById(id: number) {
     await deleteConversation(id)
     conversations.value = conversations.value.filter((c) => c.id !== id)
@@ -207,7 +312,7 @@ export const useAssistantStore = defineStore('assistant', () => {
     assistantMsg: AssistantMessage,
     prompt: string,
     images?: string[],
-    options: { editMessageId?: number; sourceUserMsg?: AssistantMessage } = {},
+    options: { editMessageId?: number; sourceUserMsg?: AssistantMessage; attachments?: AssistantTextAttachment[] } = {},
   ) {
     assistantMsg.status = 'sending'
     assistantMsg.text = ''
@@ -229,13 +334,11 @@ export const useAssistantStore = defineStore('assistant', () => {
         options.editMessageId,
         {
           onReasoning: (d) => {
-            // 并入最后一个 reasoning 片段; 若末尾是工具调用则新开一段, 保留交错时序
             const last = assistantMsg.process[assistantMsg.process.length - 1]
             if (last?.kind === 'reasoning') last.text += d
             else assistantMsg.process.push({ kind: 'reasoning', text: d })
           },
           onText: (d) => {
-            // 首个正文增量到达 => 思考结束, UI 收起思考文本
             if (!assistantMsg.reasoningDone) assistantMsg.reasoningDone = true
             assistantMsg.text += d
           },
@@ -262,11 +365,11 @@ export const useAssistantStore = defineStore('assistant', () => {
           },
         },
         abort.signal,
+        options.attachments,
       )
-      // 兜底: 流正常结束但未收到 done 事件
       if (!gotDone) assistantMsg.status = 'done'
-      // 刷新列表: 新会话需补入, 已有会话需更新顺序/标题
       void loadConversations()
+      void loadQuota()
     } catch (e) {
       if (
         (e instanceof QueryRequestError && e.kind === 'aborted') ||
@@ -285,19 +388,23 @@ export const useAssistantStore = defineStore('assistant', () => {
     }
   }
 
-  async function send(prompt: string, images?: string[]) {
+  async function send(prompt: string, images?: string[], attachments?: AssistantTextAttachment[]) {
     const trimmed = prompt.trim()
     const imgs = images && images.length ? images : undefined
-    if ((!trimmed && !imgs) || sending.value) return
+    const atts = attachments && attachments.length ? attachments : undefined
+    if ((!trimmed && !imgs && !atts) || sending.value) return
+
+    const finalPrompt = trimmed || (atts ? `请分析我上传的文件：${atts.map((a) => a.name).join('、')}` : '')
 
     const userMsg: AssistantMessage = reactive({
       id: nextId(),
       role: 'user',
-      text: trimmed,
+      text: finalPrompt,
       status: 'done',
       process: [],
       actions: [],
       images: imgs,
+      attachmentNames: atts?.map((a) => a.name),
     })
     const assistantMsg: AssistantMessage = reactive({
       id: nextId(),
@@ -306,18 +413,18 @@ export const useAssistantStore = defineStore('assistant', () => {
       status: 'sending',
       process: [],
       actions: [],
-      sourcePrompt: trimmed,
+      sourcePrompt: finalPrompt,
       sourceImages: imgs,
+      sourceAttachments: atts,
     })
     messages.value.push(userMsg, assistantMsg)
-    await runReply(assistantMsg, trimmed, imgs, { sourceUserMsg: userMsg })
+    await runReply(assistantMsg, finalPrompt, imgs, { sourceUserMsg: userMsg, attachments: atts })
   }
 
-  /** 重试某条失败的 AI 消息 */
   async function retry(messageId: string) {
     const msg = messages.value.find((m) => m.id === messageId)
-    if (!msg || msg.role !== 'assistant' || (!msg.sourcePrompt && !msg.sourceImages?.length)) return
-    await runReply(msg, msg.sourcePrompt ?? '', msg.sourceImages)
+    if (!msg || msg.role !== 'assistant' || (!msg.sourcePrompt && !msg.sourceImages?.length && !msg.sourceAttachments?.length)) return
+    await runReply(msg, msg.sourcePrompt ?? '', msg.sourceImages, { attachments: msg.sourceAttachments })
   }
 
   async function rerun(messageId: string) {
@@ -366,13 +473,47 @@ export const useAssistantStore = defineStore('assistant', () => {
     return messages.value.find((m) => m.id === messageId)?.actions.find((a) => a.id === actionId)
   }
 
+  /** 对特殊提案做前端侧同步联动 (如自动操作本地规则落盘、账户设置刷新、人设刷新) */
+  async function handlePostProposalSideEffects(proposal: AssistantProposal, actionType: 'approved' | 'rolled_back') {
+    const domain = resolveProposalDomain(proposal.kind)
+
+    if (actionType === 'approved' && proposal.kind === 'client.auto_action.draft') {
+      const ruleJson = proposal.preview[0]?.note
+      if (ruleJson) {
+        try {
+          const rule = JSON.parse(ruleJson)
+          const { useAutoAction } = await import('@/apps/client/store/useAutoAction')
+          const autoActionStore = useAutoAction()
+          rule.id = `ai_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
+          autoActionStore.autoActions.push(rule)
+          autoActionStore.syncScheduledTimers?.()
+          window.$message?.success(`已导入本地自动操作规则「${rule.name || '未命名规则'}」`)
+        } catch (err) {
+          console.warn('[assistant] 导入自动操作规则失败', err)
+          window.$message?.error('写入本地自动操作规则失败，可复制规则 JSON 手动导入')
+        }
+      }
+    }
+
+    if (domain === 'setting') {
+      void GetSelfAccount()
+    }
+    if (domain === 'persona') {
+      void loadPersona()
+    }
+
+    emitAssistantProposalExecuted(proposal, actionType)
+  }
+
   const confirmingMessages = new Set<string>()
 
   async function executeProposal(action: AssistantAction): Promise<boolean> {
     action.proposal.status = 'running'
     action.proposal.error = undefined
     try {
-      action.proposal = await approveAction(action.proposal.id)
+      const result = await approveAction(action.proposal.id)
+      action.proposal = result
+      await handlePostProposalSideEffects(result, 'approved')
       return true
     } catch (e) {
       action.proposal.status = 'failed'
@@ -381,16 +522,15 @@ export const useAssistantStore = defineStore('assistant', () => {
     }
   }
 
-  /** 确认执行操作: 仅凭 proposalId 调后端 */
   async function confirmAction(messageId: string, actionId: string) {
     const action = findAction(messageId, actionId)
     if (!action) return
+    const isClientDraft = action.proposal.kind === 'client.auto_action.draft'
     const ok = await executeProposal(action)
-    if (ok) window.$message?.success('操作已执行')
-    else window.$message?.error(action.proposal.error)
+    if (ok && !isClientDraft) window.$message?.success('操作已执行')
+    else if (!ok) window.$message?.error(action.proposal.error)
   }
 
-  /** 按出现顺序执行本轮全部待确认提案; 单项失败不中断后续 */
   async function confirmAllActions(messageId: string) {
     if (confirmingMessages.has(messageId)) return
     const msg = messages.value.find((m) => m.id === messageId)
@@ -414,7 +554,6 @@ export const useAssistantStore = defineStore('assistant', () => {
     else window.$message?.warning(`已执行 ${ok} 项，${failed} 项失败`)
   }
 
-  /** 取消/拒绝操作 */
   async function rejectActionById(messageId: string, actionId: string) {
     const action = findAction(messageId, actionId)
     if (!action) return
@@ -425,14 +564,28 @@ export const useAssistantStore = defineStore('assistant', () => {
     }
   }
 
-  /** 保存编辑 (按预览下标改安全字段), 重新校验后回到待确认 */
+  async function rollbackActionById(messageId: string, actionId: string) {
+    const action = findAction(messageId, actionId)
+    if (!action) return
+    action.proposal.status = 'running'
+    try {
+      const rolled = await rollbackAction(action.proposal.id)
+      action.proposal = rolled
+      await handlePostProposalSideEffects(rolled, 'rolled_back')
+      window.$message?.success('已回滚到执行前状态')
+    } catch (e) {
+      action.proposal.status = 'completed'
+      const msg = e instanceof Error ? e.message : String(e)
+      window.$message?.error(msg)
+    }
+  }
+
   async function saveActionEdit(messageId: string, actionId: string, items: ProposalEditItem[]) {
     const action = findAction(messageId, actionId)
     if (!action) return
     action.proposal = await updateAction(action.proposal.id, items)
   }
 
-  /** 设定定时执行 (scheduledTime: Unix 毫秒) */
   async function scheduleActionById(messageId: string, actionId: string, scheduledTime: number) {
     const action = findAction(messageId, actionId)
     if (!action) return
@@ -445,7 +598,6 @@ export const useAssistantStore = defineStore('assistant', () => {
     }
   }
 
-  /** 取消定时执行, 回到待确认 */
   async function cancelScheduleById(messageId: string, actionId: string) {
     const action = findAction(messageId, actionId)
     if (!action) return
@@ -464,6 +616,7 @@ export const useAssistantStore = defineStore('assistant', () => {
 
   return {
     visible,
+    displayMode,
     context,
     messages,
     sending,
@@ -474,7 +627,20 @@ export const useAssistantStore = defineStore('assistant', () => {
     conversationsHasMore,
     conversationsLoadingMore,
     messagesLoading,
+    pendingPrompt,
+    pendingAutoSend,
+    pendingPromptNonce,
+    draftText,
+    draftImages,
+    draftAttachments,
+    quota,
+    persona,
+    personaLoading,
+    setDisplayMode,
+    toggleDisplayMode,
+    clearEntityContext,
     open,
+    consumePendingPrompt,
     close,
     send,
     retry,
@@ -484,6 +650,7 @@ export const useAssistantStore = defineStore('assistant', () => {
     confirmAction,
     confirmAllActions,
     rejectActionById,
+    rollbackActionById,
     saveActionEdit,
     scheduleActionById,
     cancelScheduleById,
@@ -494,6 +661,9 @@ export const useAssistantStore = defineStore('assistant', () => {
     newConversation,
     renameConversationById,
     deleteConversationById,
+    loadQuota,
+    loadPersona,
+    updatePersona,
   }
 })
 

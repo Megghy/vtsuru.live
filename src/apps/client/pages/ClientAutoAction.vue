@@ -38,6 +38,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
+import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
 import ActionHistoryViewer from '@/apps/client/components/autoaction/ActionHistoryViewer.vue'
 import ActionList from '@/apps/client/components/autoaction/ActionList.vue'
 import AutoActionEditor from '@/apps/client/components/autoaction/AutoActionEditor.vue'
@@ -461,6 +462,16 @@ async function handleFallbackChange(value: boolean) {
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
+
+          <AssistantTriggerButton
+            label="AI 生成规则"
+            tooltip="用一句话描述触发条件和执行动作，生成可直接导入本地的自动操作规则"
+            prompt="请帮我生成一条客户端自动操作规则，我想实现的效果是："
+            entity-type="auto_action"
+            :entity-id="currentMenuKey"
+            entity-label="自动操作规则"
+            display-mode="dock"
+          />
 
           <Button
             class="gap-1.5"

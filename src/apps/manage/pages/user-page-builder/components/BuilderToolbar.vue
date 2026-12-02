@@ -17,6 +17,7 @@ import {
 } from 'lucide-vue-next'
 import { computed, inject, ref } from 'vue'
 
+import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
 import { Button } from '@/shared/ui/button'
 import {
   DropdownMenu,
@@ -208,6 +209,17 @@ function handleMoreAction(key: string) {
       <AlertCircle class="size-3.5" />
       <span>{{ problemCount }} 个问题</span>
     </Button>
+
+    <AssistantTriggerButton
+      label="AI 装修"
+      tooltip="用自然语言为主页草稿增删展示块、定制全局 CSS 或生成自定义 Vue 页面代码（仅改草稿不自动发布）"
+      :prompt="`请先读取我当前的主页装修草稿（当前页面：${editor.currentKey.value}），我想按下面的风格/布局要求进行调整：`"
+      entity-type="user_page"
+      :entity-id="editor.currentKey.value"
+      :entity-label="`主页装修 (${editor.currentKey.value})`"
+      :extra="{ mode: editor.currentPage.value.mode }"
+      display-mode="dock"
+    />
 
     <Button
       :disabled="editor.isSaving.value"

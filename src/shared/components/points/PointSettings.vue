@@ -8,6 +8,7 @@ import type { SettingPoint } from '@/api/generated/model'
 import { EventDataTypes, FunctionTypes, GiftPointType } from '@/api/generated/model'
 import { getApiOrgOrgIdPointsSettingsDetail, postApiOrgOrgIdPointsSettingsUpdate } from '@/api/generated/org/org'
 import { unwrapOk } from '@/api/query'
+import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
 import { useSettingDraft } from '@/shared/composables/useSettingDraft'
 import { useUnsavedChangesGuard } from '@/shared/composables/useUnsavedChangesGuard'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
@@ -348,8 +349,18 @@ defineExpose({ isDirty })
 
         <!-- 通用与兑换限制 -->
         <Card>
-          <CardHeader class="p-3.5 pb-2">
+          <CardHeader class="p-3.5 pb-2 flex-row items-center justify-between gap-2 space-y-0">
             <CardTitle class="text-xs font-semibold">通用与兑换设置</CardTitle>
+            <AssistantTriggerButton
+              v-if="!orgId && canEdit"
+              label="AI 配积分规则"
+              tooltip="用自然语言配置签到积分、连签奖励、礼物/SC 积分倍率或赛季重置参数"
+              prompt="请先读取我当前的积分规则（point），我想按下面的需求批量修改："
+              entity-type="setting"
+              entity-id="point"
+              entity-label="积分规则"
+              display-mode="dock"
+            />
           </CardHeader>
           <CardContent class="p-3.5 pt-1 space-y-2">
             <SettingRow

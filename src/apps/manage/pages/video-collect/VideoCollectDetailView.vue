@@ -20,10 +20,12 @@ import {
   Trash2,
   X,
 } from 'lucide-vue-next'
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { batchImportVideoCollect, type BiliCollectionVideoItem } from '@/api/bili-extra'
+import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
+import { onAssistantProposalExecuted } from '@/apps/assistant/events/assistantEvents'
 import type { RequestVideoTable, ResponseVideoCollectDetail, VideoCollectInfo } from '@/api/generated/model'
 import { DuplicateVideoPolicy, VideoStatus } from '@/api/generated/model'
 import {
@@ -201,6 +203,15 @@ const selectAllCheckboxState = computed<boolean | 'indeterminate'>(() => {
 })
 
 void loadData()
+let offAssistantProposal: (() => void) | null = null
+onMounted(() => {
+  offAssistantProposal = onAssistantProposalExecuted('video_collect', () => {
+    void loadData()
+  })
+})
+onUnmounted(() => {
+  offAssistantProposal?.()
+})
 watch(
   () => route.params.id,
   () => void loadData(),
@@ -562,6 +573,21 @@ function openPreview(bvid: string, title: string, page = 1) {
         </div>
 
         <div class="flex items-center flex-wrap gap-1.5">
+          <AssistantTriggerButton
+            label="AI 审核投稿"
+            tooltip="让 AI 汇总待审投稿、按时长/分区筛选并批量通过或拒绝"
+            :prompt="`请帮我查看「${table.name}」（shortId: ${table.shortId}）当前的待审核视频投稿，按分区和时长整理并给出审核建议。`"
+            entity-type="video_collect"
+            :entity-id="table.shortId"
+            :entity-label="table.name"
+            :extra="{
+              pendingCount: String(pendingVideos.length),
+              acceptedCount: String(acceptedVideos.length),
+              rejectedCount: String(rejectedVideos.length),
+            }"
+            display-mode="dock"
+          />
+
           <Button
             variant="outline"
             :disabled="isBiliImporting"

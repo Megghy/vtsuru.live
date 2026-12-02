@@ -24,6 +24,7 @@ import LiveOverviewPanel from '@/apps/manage/components/live/LiveOverviewPanel.v
 import LiveReplayPanel from '@/apps/manage/components/live/LiveReplayPanel.vue'
 import LiveTranscriptPanel from '@/apps/manage/components/live/LiveTranscriptPanel.vue'
 import ManagePageHeader from '@/apps/manage/components/ManagePageHeader.vue'
+import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
 import { useRealtimeTopic } from '@/shared/realtime'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -186,6 +187,19 @@ onMounted(async () => {
     >
       <template #action>
         <div class="flex items-center gap-2">
+          <AssistantTriggerButton
+            v-if="liveInfo"
+            size="xs"
+            label="AI 复盘本场"
+            tooltip="结合本场弹幕、SC/礼物与语音转写，生成复盘总结与录播时间轴章节"
+            entity-type="live"
+            :entity-id="String(liveInfo.live.liveId)"
+            :entity-label="liveInfo.live.title || '本场直播'"
+            :extra="{ startAt: String(liveInfo.live.startAt || ''), tab: activeTab }"
+            :prompt="`帮我复盘这场直播「${liveInfo.live.title || ''}」（liveId=${liveInfo.live.liveId}），结合统计数据与语音转写总结话题并整理录播时间轴章节`"
+            display-mode="dock"
+          />
+
           <Button
             v-if="liveInfo && isLiveFinished && liveInfo.live.danmakusCount > 0"
             size="xs"

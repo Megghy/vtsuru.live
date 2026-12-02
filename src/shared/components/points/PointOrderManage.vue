@@ -7,9 +7,11 @@ import Filter24Regular from '@vicons/fluent/es/Filter24Regular'
 import Search24Regular from '@vicons/fluent/es/Search24Regular'
 import { format } from 'date-fns'
 import { saveAs } from 'file-saver'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
 import { useAccount } from '@/api/account'
+import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
+import { onAssistantProposalExecuted } from '@/apps/assistant/events/assistantEvents'
 import type { ResponsePointOrder2OwnerModel } from '@/api/generated/model'
 import { GoodsTypes, PointOrderStatus } from '@/api/generated/model'
 import { postApiPointDeleteOrders } from '@/api/generated/point/point'
@@ -385,8 +387,15 @@ async function refresh() {
   }
 }
 
+let offAssistantProposal: (() => void) | null = null
 onMounted(async () => {
   await refresh()
+  offAssistantProposal = onAssistantProposalExecuted('point', () => {
+    void refresh()
+  })
+})
+onUnmounted(() => {
+  offAssistantProposal?.()
 })
 </script>
 
@@ -487,6 +496,13 @@ onMounted(async () => {
         </div>
 
         <div class="flex items-center gap-2 flex-wrap">
+          <AssistantTriggerButton
+            v-if="!orgId"
+            label="AI 批量履约"
+            tooltip="粘贴发货表或上传 CSV，让 AI 批量填快递单号、流转订单或处理服务委托"
+            prompt="帮我查看待处理的积分兑换订单，或由我上传发货单表来批量填写快递单号和更新状态"
+            display-mode="dock"
+          />
           <Button
             variant="outline"
             :loading="isLoading"

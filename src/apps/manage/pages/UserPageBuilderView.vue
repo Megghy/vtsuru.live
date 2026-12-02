@@ -5,6 +5,7 @@ import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, p
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
 import { createDefaultCustomPageProps } from '@/apps/user-page/block/customHtmlContract'
+import { onAssistantProposalExecuted } from '@/apps/assistant/events/assistantEvents'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
@@ -35,6 +36,7 @@ let stopKeyboardShortcuts: (() => void) | null = null
 let stopColumnResizeMove: (() => void) | null = null
 let stopColumnResizeEnd: (() => void) | null = null
 let stopColumnResizeCancel: (() => void) | null = null
+let offAssistantProposal: (() => void) | null = null
 const route = useRoute()
 const router = useRouter()
 const dialog = useDialog()
@@ -357,6 +359,14 @@ onMounted(async () => {
   stopColumnResizeMove = useEventListener(window, 'pointermove', moveColumnResize)
   stopColumnResizeEnd = useEventListener(window, 'pointerup', finishColumnResize)
   stopColumnResizeCancel = useEventListener(window, 'pointercancel', finishColumnResize)
+  offAssistantProposal = onAssistantProposalExecuted('user_page', () => {
+    if (!editor.isDirty.value) {
+      void editor.init()
+      message.success('已同步 AI 更新的主页草稿')
+    } else {
+      message.info('AI 已更新服务端主页草稿；如要载入请先处理本地未保存修改后刷新页面')
+    }
+  })
 })
 
 onBeforeUnmount(() => {
@@ -367,6 +377,7 @@ onBeforeUnmount(() => {
   stopColumnResizeMove?.()
   stopColumnResizeEnd?.()
   stopColumnResizeCancel?.()
+  offAssistantProposal?.()
   editor.destroy()
 })
 

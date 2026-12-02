@@ -13,6 +13,7 @@ export const ACTION_STATUSES = [
   'completed',
   'failed',
   'rejected',
+  'rolled_back',
 ] as const
 export type ActionStatus = (typeof ACTION_STATUSES)[number]
 

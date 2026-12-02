@@ -4,10 +4,12 @@ import Checkmark24Regular from '@vicons/fluent/es/Checkmark24Regular'
 import Copy24Regular from '@vicons/fluent/es/Copy24Regular'
 import Open24Regular from '@vicons/fluent/es/Open24Regular'
 import { useClipboard } from '@vueuse/core'
-import { computed, defineAsyncComponent, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
+import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
+import { onAssistantProposalExecuted } from '@/apps/assistant/events/assistantEvents'
 import { getCategoryMeta } from '@/apps/obs-store/registry'
 import type { ObsComponentDefinition } from '@/apps/obs-store/registry'
 import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
@@ -68,6 +70,19 @@ const copied = ref(false)
 const isReady = computed(() => props.component.status === 'ready')
 const statusLabel = computed(() => (props.component.status === 'beta' ? '内测' : isReady.value ? '已就绪' : '规划中'))
 const categoryMeta = computed(() => getCategoryMeta(props.component.category))
+const AI_SUPPORTED_OBS_COMPONENTS = new Set(['wheel', 'mystery-box', 'goal'])
+const supportsAiConfig = computed(() => AI_SUPPORTED_OBS_COMPONENTS.has(props.component.id))
+const workbenchReloadKey = ref(0)
+
+let offAssistantProposal: (() => void) | null = null
+onMounted(() => {
+  offAssistantProposal = onAssistantProposalExecuted('obs_store', () => {
+    workbenchReloadKey.value += 1
+  })
+})
+onUnmounted(() => {
+  offAssistantProposal?.()
+})
 
 const absoluteObsUrl = computed(() => {
   if (!props.component.obsPath || typeof window === 'undefined') return ''
@@ -160,6 +175,17 @@ async function handleCopy() {
 
       <!-- 右侧：快捷工具与 OBS 链接操作 -->
       <div class="flex items-center gap-2 shrink-0">
+        <AssistantTriggerButton
+          v-if="supportsAiConfig"
+          label="AI 配组件"
+          tooltip="让 AI 读取当前组件配置，直接生成奖池、盲盒或目标进度方案并一键更新"
+          :prompt="`请先读取我当前的「${props.component.name}」（${props.component.id}）组件配置，我想按下面的主题和预算调整：`"
+          entity-type="obs_store"
+          :entity-id="props.component.id"
+          :entity-label="props.component.name"
+          display-mode="dock"
+        />
+
         <div
           v-if="props.component.defaultResolution"
           class="hidden xl:flex items-center gap-1.5 text-xs text-muted-foreground bg-muted/70 px-2 py-1 rounded"
@@ -248,6 +274,7 @@ async function handleCopy() {
         <component
           :is="activeComponentLoader"
           v-if="activeComponentLoader"
+          :key="`${props.component.id}-${workbenchReloadKey}`"
         />
         <div
           v-else-if="!isLoading"

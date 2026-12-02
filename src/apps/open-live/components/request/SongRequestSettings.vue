@@ -5,6 +5,7 @@ import { toast } from 'vue-sonner'
 
 import { SaveSetting, useAccount } from '@/api/account'
 import { QueueGiftFilterType, QueueSortType, type SettingSongRequest } from '@/api/generated/model'
+import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
 import StickyDraftSaveBar from '@/apps/open-live/components/shared/StickyDraftSaveBar.vue'
 import { useLiveRequest } from '@/composables/useLiveRequest'
 import { useSettingDraft } from '@/shared/composables/useSettingDraft'
@@ -167,8 +168,18 @@ async function saveSettings() {
 
     <!-- 点播指令与资格门槛 -->
     <Card>
-      <CardHeader class="p-3.5 pb-2">
+      <CardHeader class="p-3.5 pb-2 flex-row items-center justify-between gap-2 space-y-0">
         <CardTitle class="text-sm font-semibold">指令、队列上限与准入门槛</CardTitle>
+        <AssistantTriggerButton
+          v-if="canEdit"
+          label="AI 配点播规则"
+          tooltip="口述点播门槛、冷却时间、礼物或 SC 规则，由 AI 生成批量设置提案"
+          prompt="请先读取我当前的点播规则（song_request），我想按下面的要求批量调整："
+          entity-type="setting"
+          entity-id="song_request"
+          entity-label="点播规则"
+          display-mode="dock"
+        />
       </CardHeader>
       <CardContent class="p-3.5 pt-2 space-y-3">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">

@@ -13,7 +13,7 @@ import {
   Send,
   Star,
 } from 'lucide-vue-next'
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
 import {
@@ -23,6 +23,8 @@ import {
   saveQuickFanNote,
   toggleFanStar,
 } from '@/api/fanProfile'
+import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
+import { onAssistantProposalExecuted } from '@/apps/assistant/events/assistantEvents'
 import { useFanPrivacy } from '@/shared/composables/useFanPrivacy'
 import { broadcastFanProfileSync } from '@/shared/composables/useFanProfileSync'
 import { Badge } from '@/shared/ui/badge'
@@ -125,6 +127,19 @@ async function loadDetail() {
     loading.value = false
   }
 }
+
+let offAssistantProposal: (() => void) | null = null
+onMounted(() => {
+  offAssistantProposal = onAssistantProposalExecuted('fan', () => {
+    if (props.open) {
+      void loadDetail()
+      emit('updated')
+    }
+  })
+})
+onUnmounted(() => {
+  offAssistantProposal?.()
+})
 
 watch(
   () => [props.open, props.ouid, props.uid],
@@ -381,6 +396,19 @@ function guardName(level: number) {
                   />
                 </Button>
               </SimpleTooltip>
+
+              <AssistantTriggerButton
+                v-if="detail"
+                size="xs"
+                label="AI 写祝福/维护"
+                tooltip="基于该粉丝的历史记忆、共同梗、喜好与忌讳，写舰礼感谢信、生日祝福或更新档案待办"
+                entity-type="fan"
+                :entity-id="detail.canonicalOUId"
+                :entity-label="displayName"
+                :extra="detail.uId ? { uid: String(detail.uId) } : undefined"
+                :prompt="`结合粉丝「${displayName}」(OUId=${detail.canonicalOUId}) 的完整档案、共同梗与忌讳，帮我写一段走心的感谢信/生日祝福，或整理需要跟进的约定待办`"
+                display-mode="dock"
+              />
 
               <Button
                 variant="outline"

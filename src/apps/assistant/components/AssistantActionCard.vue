@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { ExternalLink, RotateCcw } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
@@ -13,17 +15,21 @@ import { toast } from '@/shared/utils'
 
 import type { ProposalEditItem } from '../api/assistant'
 import type { ActionStatus } from '../schemas/assistant'
-import type { AssistantAction } from '../store/useAssistantStore'
+import { type AssistantAction, useAssistantStore } from '../store/useAssistantStore'
 import AssistantActionRenderer from './AssistantActionRenderer.vue'
 
 const props = defineProps<{ action: AssistantAction }>()
 const emit = defineEmits<{
   (e: 'confirm'): void
   (e: 'reject'): void
+  (e: 'rollback'): void
   (e: 'save', items: ProposalEditItem[]): void
   (e: 'schedule', scheduledTime: number): void
   (e: 'cancel-schedule'): void
 }>()
+
+const router = useRouter()
+const store = useAssistantStore()
 
 const STATUS_META: Record<
   ActionStatus,
@@ -36,6 +42,7 @@ const STATUS_META: Record<
   completed: { label: '已完成', variant: 'default' },
   failed: { label: '失败', variant: 'destructive' },
   rejected: { label: '已取消', variant: 'outline' },
+  rolled_back: { label: '已回滚', variant: 'outline' },
 }
 
 const RISK_META: Record<string, { label: string; variant: 'default' | 'secondary' | 'destructive' }> = {
@@ -51,16 +58,23 @@ const isPending = computed(() => proposal.value.status === 'draft' || proposal.v
 const isRunning = computed(() => proposal.value.status === 'running')
 const isHighRisk = computed(() => proposal.value.risk === 'high')
 const isScheduled = computed(() => proposal.value.status === 'scheduled')
-/** 任一预览项含可编辑字段才允许修改 */
+const isCompleted = computed(() => proposal.value.status === 'completed')
+const isAutoActionDraft = computed(() => proposal.value.kind === 'client.auto_action.draft')
 const canEdit = computed(() => proposal.value.preview.some((it) => it.fields?.length))
+const canRollback = computed(() => isCompleted.value && !!proposal.value.canRollback)
+const hasTargetRoute = computed(() => !!proposal.value.targetRoute)
 
-/** 定时选择器: 弹层显隐与待选时间字符串 (默认 1 小时后) */
+const confirmLabel = computed(() => {
+  if (proposal.value.status === 'failed') return '重试'
+  if (isAutoActionDraft.value) return '导入本地规则'
+  return '确认执行'
+})
+
 const schedulePicker = ref(false)
 const scheduleDateTimeStr = ref('')
 
 function openSchedulePicker() {
   const d = new Date(Date.now() + 60 * 60 * 1000)
-  // 转换为 local ISO 字符串供 datetime-local 使用
   const pad = (n: number) => String(n).padStart(2, '0')
   scheduleDateTimeStr.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
   schedulePicker.value = true
@@ -87,7 +101,6 @@ const scheduledText = computed(() => {
 })
 
 function startEdit() {
-  // 为每个含可编辑字段的预览项建草稿: index 对齐下标, values 用字段当前值初始化
   editDraft.value = proposal.value.preview
     .map((it, index) => ({ it, index }))
     .filter(({ it }) => it.fields?.length)
@@ -106,6 +119,25 @@ function saveEdit() {
   emit('save', editDraft.value)
   editing.value = false
 }
+
+function goTargetRoute() {
+  const routePath = proposal.value.targetRoute
+  if (!routePath) return
+  if (store.displayMode === 'dialog') {
+    store.close()
+  }
+  void router.push(routePath)
+}
+
+const showFooter = computed(
+  () =>
+    editing.value ||
+    isScheduled.value ||
+    isPending.value ||
+    proposal.value.status === 'failed' ||
+    canRollback.value ||
+    (isCompleted.value && hasTargetRoute.value),
+)
 </script>
 
 <template>
@@ -122,10 +154,10 @@ function saveEdit() {
       </div>
 
       <Badge
-        :variant="STATUS_META[proposal.status].variant"
+        :variant="STATUS_META[proposal.status]?.variant || 'secondary'"
         size="xs"
       >
-        {{ STATUS_META[proposal.status].label }}
+        {{ STATUS_META[proposal.status]?.label || proposal.status }}
       </Badge>
     </CardHeader>
 
@@ -170,109 +202,146 @@ function saveEdit() {
         variant="warning"
         v-else-if="proposal.status === 'requires_confirmation' && isHighRisk && !editing"
       >
-        <AlertDescription>高风险操作, 请确认后执行</AlertDescription>
+        <AlertDescription>高风险操作，请确认后执行</AlertDescription>
       </Alert>
     </CardContent>
 
     <CardFooter
-      v-if="editing || isScheduled || isPending || proposal.status === 'failed'"
-      class="p-2.5 flex justify-end gap-1.5"
+      v-if="showFooter"
+      class="p-2.5 flex items-center justify-between gap-1.5"
     >
-      <template v-if="editing">
+      <div>
         <Button
-          variant="outline"
-          @click="cancelEdit"
+          v-if="hasTargetRoute && !editing"
+          variant="ghost"
+          size="xs"
+          class="gap-1 text-muted-foreground"
+          @click="goTargetRoute"
         >
-          放弃
+          <ExternalLink class="size-3.5" />
+          前往查看
         </Button>
-        <Button @click="saveEdit"> 保存 </Button>
-      </template>
+      </div>
 
-      <template v-else-if="isScheduled">
-        <Button
-          variant="outline"
-          @click="emit('cancel-schedule')"
-        >
-          取消定时
-        </Button>
-        <Button @click="emit('confirm')"> 立即执行 </Button>
-      </template>
+      <div class="flex items-center gap-1.5">
+        <template v-if="editing">
+          <Button
+            variant="outline"
+            @click="cancelEdit"
+          >
+            放弃
+          </Button>
+          <Button @click="saveEdit"> 保存 </Button>
+        </template>
 
-      <template v-else-if="isPending || proposal.status === 'failed'">
-        <Button
-          v-if="canEdit"
-          variant="outline"
-          @click="startEdit"
-        >
-          修改
-        </Button>
-        <Button
-          variant="outline"
-          @click="emit('reject')"
-        >
-          取消
-        </Button>
+        <template v-else-if="isScheduled">
+          <Button
+            variant="outline"
+            @click="emit('cancel-schedule')"
+          >
+            取消定时
+          </Button>
+          <Button @click="emit('confirm')"> 立即执行 </Button>
+        </template>
 
-        <Popover
-          :open="schedulePicker"
-          @update:open="schedulePicker = $event"
-        >
-          <PopoverTrigger as-child>
-            <Button
-              variant="outline"
-              @click="openSchedulePicker"
-            >
-              定时
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent class="w-64 space-y-2.5">
-            <span class="text-muted-foreground block text-[11px]">选择自动执行时间</span>
-            <Input
-              size="xs"
-              v-model="scheduleDateTimeStr"
-              type="datetime-local"
-              class="font-mono"
-            />
-            <div class="flex justify-end gap-1.5">
+        <template v-else-if="isCompleted && canRollback">
+          <Popconfirm
+            title="确认将本次操作回滚到执行前状态？"
+            positive-text="确认回滚"
+            negative-text="取消"
+            @positive-click="emit('rollback')"
+          >
+            <template #trigger>
               <Button
-                size="xs"
                 variant="outline"
-                @click="schedulePicker = false"
-              >
-                取消
-              </Button>
-              <Button
                 size="xs"
-                @click="confirmSchedule"
+                class="gap-1"
               >
-                确定
+                <RotateCcw class="size-3.5" />
+                撤销回滚
               </Button>
-            </div>
-          </PopoverContent>
-        </Popover>
+            </template>
+            确认将本次操作回滚到执行前状态？
+          </Popconfirm>
+        </template>
 
-        <Popconfirm
-          v-if="isHighRisk"
-          title="确认执行该高风险操作?"
-          positive-text="确认执行"
-          negative-text="取消"
-          @positive-click="emit('confirm')"
-        >
-          <template #trigger>
-            <Button variant="destructive">
-              {{ proposal.status === 'failed' ? '重试' : '确认执行' }}
-            </Button>
-          </template>
-          确认执行该高风险操作?
-        </Popconfirm>
+        <template v-else-if="isPending || proposal.status === 'failed'">
+          <Button
+            v-if="canEdit"
+            variant="outline"
+            @click="startEdit"
+          >
+            修改
+          </Button>
+          <Button
+            variant="outline"
+            @click="emit('reject')"
+          >
+            取消
+          </Button>
 
-        <Button
-          v-else
-          @click="emit('confirm')"
-        >
-          {{ proposal.status === 'failed' ? '重试' : '确认执行' }}
-        </Button>
-      </template>
+          <Popover
+            v-if="!isAutoActionDraft"
+            :open="schedulePicker"
+            @update:open="schedulePicker = $event"
+          >
+            <PopoverTrigger as-child>
+              <Button
+                variant="outline"
+                @click="openSchedulePicker"
+              >
+                定时
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent class="w-64 space-y-2.5">
+              <span class="text-muted-foreground block text-[11px]">选择自动执行时间</span>
+              <Input
+                size="xs"
+                v-model="scheduleDateTimeStr"
+                type="datetime-local"
+                class="font-mono"
+              />
+              <div class="flex justify-end gap-1.5">
+                <Button
+                  size="xs"
+                  variant="outline"
+                  @click="schedulePicker = false"
+                >
+                  取消
+                </Button>
+                <Button
+                  size="xs"
+                  @click="confirmSchedule"
+                >
+                  确定
+                </Button>
+              </div>
+            </PopoverContent>
+          </Popover>
+
+          <Popconfirm
+            v-if="isHighRisk"
+            title="确认执行该高风险操作?"
+            positive-text="确认执行"
+            negative-text="取消"
+            @positive-click="emit('confirm')"
+          >
+            <template #trigger>
+              <Button variant="destructive">
+                {{ confirmLabel }}
+              </Button>
+            </template>
+            确认执行该高风险操作?
+          </Popconfirm>
+
+          <Button
+            v-else
+            @click="emit('confirm')"
+          >
+            {{ confirmLabel }}
+          </Button>
+        </template>
+      </div>
     </CardFooter>
   </Card>
 </template>

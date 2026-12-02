@@ -1,13 +1,11 @@
 <script setup lang="ts">
-import Alert24Regular from '@vicons/fluent/es/Alert24Regular'
-import ArrowSync20Regular from '@vicons/fluent/es/ArrowSync20Regular'
-import Sparkle24Regular from '@vicons/fluent/es/Sparkle24Regular'
+import { AlertCircle, RefreshCw, Sparkles } from 'lucide-vue-next'
 import { nextTick, onMounted, ref, watch } from 'vue'
 
 import { Button } from '@/shared/ui/button'
 import { Spin } from '@/shared/ui/spin'
 
-import type { AssistantDigestItem } from '../api/assistant'
+import type { AssistantDigestItem, AssistantTextAttachment } from '../api/assistant'
 import { getDigest } from '../api/assistant'
 import { useAssistantStore } from '../store/useAssistantStore'
 import AssistantComposer from './AssistantComposer.vue'
@@ -17,7 +15,6 @@ const store = useAssistantStore()
 const scrollRef = ref<HTMLDivElement | null>(null)
 const composerRef = ref<InstanceType<typeof AssistantComposer> | null>(null)
 
-/** 主动建议提示 (后台待办概览), 仅在欢迎页拉取一次 */
 const digest = ref<AssistantDigestItem[]>([])
 async function loadDigest() {
   try {
@@ -27,7 +24,6 @@ async function loadDigest() {
   }
 }
 
-/** 预置操作池: 每条带分类标签, 用于按当前页面加权抽样 */
 interface Suggestion {
   text: string
   cat: string
@@ -37,54 +33,62 @@ const SUGGESTION_POOL: Suggestion[] = [
   { text: '帮我看看这周的直播日程', cat: 'schedule' },
   { text: '下周三晚上8点加一场杂谈', cat: 'schedule' },
   { text: '把这周末的直播都改到晚上9点', cat: 'schedule' },
-  { text: '看看这周的日程, 帮我补一场直播', cat: 'schedule' },
-  // 数据分析
+  { text: '把上周的日程顺延复制到下周', cat: 'schedule' },
+  // 数据分析 & 语音转写复盘
   { text: '最近30天的粉丝增长怎么样', cat: 'analyze' },
   { text: '分析一下最近7天的直播数据', cat: 'analyze' },
-  { text: '这个月收益和上个月比如何', cat: 'analyze' },
   { text: '复盘一下我最近一场直播', cat: 'analyze' },
+  { text: '根据最近一场语音转写，帮我生成录播时间轴章节', cat: 'analyze' },
   { text: '谁给我打赏最多', cat: 'analyze' },
   { text: '查一下最近几天大家发了什么弹幕', cat: 'analyze' },
+  // 粉丝档案
+  { text: '帮我看看近期有哪些粉丝过生日，顺便给我祝福灵感', cat: 'fan' },
+  { text: '帮我看看哪些粉丝有待确认的新情报，并整理采纳建议', cat: 'fan' },
+  { text: '查一下30天没来的沉睡老粉有哪些', cat: 'fan' },
   // 舰长 / 积分
   { text: '看看我的舰长情况', cat: 'point' },
   { text: '积分商城现在有哪些商品', cat: 'point' },
   { text: '有没有待处理的积分兑换订单', cat: 'point' },
-  { text: '有哪些待发货的积分订单', cat: 'point' },
-  { text: '看看观众的积分排行榜', cat: 'point' },
   { text: '帮我上架一个积分新商品', cat: 'point' },
   // 提问箱
   { text: '提问箱里还有哪些没回复的', cat: 'qa' },
-  { text: '帮我起草一条提问箱回复', cat: 'qa' },
+  { text: '帮我按我的人设口吻起草一条提问箱回复', cat: 'qa' },
   // 视频征集
   { text: '发起一个本周视频征集', cat: 'video' },
-  { text: '看看视频征集收到哪些投稿', cat: 'video' },
+  { text: '看看视频征集收到哪些投稿，帮我按时长和分区整理', cat: 'video' },
   { text: '关闭这周的视频征集', cat: 'video' },
   // 歌单
   { text: '我的歌单里有哪些日语歌', cat: 'song' },
   { text: '帮我往歌单里加几首歌', cat: 'song' },
+  { text: '检查我歌单里缺少原唱或语种的歌曲并帮我补全', cat: 'song' },
   // 上舰记录
   { text: '看看最近的上舰记录', cat: 'guard' },
   { text: '帮我补录一条舰长上舰', cat: 'guard' },
   // 点歌队列
   { text: '现在点歌队列有什么', cat: 'request' },
   { text: '今天唱了哪些歌', cat: 'request' },
-  // 展示页
-  { text: '我的主页上有哪些区块', cat: 'page' },
-  { text: '怎么把直播信息加到主页', cat: 'page' },
+  // 展示页装修
+  { text: '读取我的展示页草稿，给我排版优化建议', cat: 'page' },
+  { text: '帮我往主页草稿加一个直播状态和日程区块', cat: 'page' },
+  // OBS 组件
+  { text: '读取我的直播大转盘配置，帮我生成一套整活惩罚奖池', cat: 'obs' },
+  { text: '帮我配置一个耐久加钟目标进度条，舰长加30分钟', cat: 'obs' },
+  // 客户端自动操作
+  { text: '帮我生成一条自动操作规则：有人上提督时发感谢弹幕并语音播报', cat: 'auto_action' },
   // 设置
-  { text: '把签到基础积分调大一点', cat: 'setting' },
-  { text: '给点歌设置加个冷却时间', cat: 'setting' },
-  { text: '帮我开启直播抽奖功能', cat: 'setting' },
+  { text: '把签到基础积分调到20，顺便开启连续签到加成', cat: 'setting' },
+  { text: '给点歌设置加个冷却时间并限制仅粉丝牌可点歌', cat: 'setting' },
   // 联网
   { text: '帮我查一下这首歌的歌手资料', cat: 'web' },
 ]
 
-/** 路由名 (片段匹配) -> 偏好的建议分类。命中的分类会被优先展示 */
 const ROUTE_CATEGORY: Record<string, string> = {
   schedule: 'schedule',
   analyze: 'analyze',
+  history: 'analyze',
   liveDetail: 'analyze',
   live: 'analyze',
+  fans: 'fan',
   point: 'point',
   questionBox: 'qa',
   videoCollect: 'video',
@@ -93,22 +97,21 @@ const ROUTE_CATEGORY: Record<string, string> = {
   liveRequest: 'request',
   event: 'guard',
   userPageBuilder: 'page',
+  obsStore: 'obs',
+  obs: 'obs',
+  autoAction: 'auto_action',
 }
 
-/** 根据当前页面路由名找出偏好分类 (无匹配返回 null) */
 function preferredCategory(): string | null {
   const name = store.context.routeName ?? ''
   for (const key in ROUTE_CATEGORY) {
-    if (name.includes(key)) return ROUTE_CATEGORY[key]
+    if (name.toLowerCase().includes(key.toLowerCase())) return ROUTE_CATEGORY[key]
   }
   return null
 }
 
 const suggestions = ref<string[]>([])
 
-/**
- * 抽 4 条建议: 当前页面相关分类的建议优先 (最多占 2 条), 其余随机补足, 整体打散。
- */
 function rollSuggestions() {
   function shuffle<T>(arr: T[]): T[] {
     return [...arr].toSorted(() => Math.random() - 0.5)
@@ -125,14 +128,29 @@ function rollSuggestions() {
   suggestions.value = shuffle(picked).map((s) => s.text)
 }
 
+async function applyPendingPrompt() {
+  const pending = store.consumePendingPrompt()
+  if (!pending) return
+  await nextTick()
+  if (pending.autoSend && !store.sending) {
+    stick.value = true
+    void store.send(pending.prompt)
+  } else {
+    void composerRef.value?.fill(pending.prompt)
+  }
+}
+
 onMounted(() => {
   rollSuggestions()
   loadDigest()
+  void applyPendingPrompt()
 })
-// 切换页面 (上下文变化) 时重抽, 让建议跟随当前页面
-watch(() => store.context.routeName, rollSuggestions)
 
-/** 贴底跟随: 用户在底部附近时流式输出才自动滚动; 一旦上滚查看 (如审批卡片) 即脱离, 不再强拉 */
+watch(() => store.context.routeName, rollSuggestions)
+watch(() => store.pendingPromptNonce, () => {
+  void applyPendingPrompt()
+})
+
 const stick = ref(true)
 const STICK_THRESHOLD = 80
 
@@ -158,15 +176,13 @@ watch(
   scrollToBottom,
 )
 
-function onSend(text: string, images: string[]) {
-  // 用户主动发送, 重新贴底跟随本轮输出
+function onSend(text: string, images: string[], attachments: AssistantTextAttachment[]) {
   stick.value = true
-  store.send(text, images)
+  void store.send(text, images, attachments)
 }
 
-/** 点击预置操作: 仅填入输入框, 不直接发送 */
 function onPickSuggestion(text: string) {
-  composerRef.value?.fill(text)
+  void composerRef.value?.fill(text)
 }
 </script>
 
@@ -174,7 +190,7 @@ function onPickSuggestion(text: string) {
   <div class="flex flex-col h-full min-h-0">
     <div
       ref="scrollRef"
-      class="flex-1 min-h-0 overflow-y-auto"
+      class="flex-1 min-h-0 overflow-y-auto scrollbar-thin"
       @scroll="onScroll"
     >
       <AssistantMessageList
@@ -187,6 +203,7 @@ function onPickSuggestion(text: string) {
         @confirm="store.confirmAction"
         @confirm-all="store.confirmAllActions"
         @reject="store.rejectActionById"
+        @rollback="store.rollbackActionById"
         @save="store.saveActionEdit"
         @schedule="store.scheduleActionById"
         @cancel-schedule="store.cancelScheduleById"
@@ -199,19 +216,14 @@ function onPickSuggestion(text: string) {
       </div>
       <div
         v-else
-        class="flex flex-col items-center gap-2 pt-12 px-4 pb-6 text-center"
+        class="flex flex-col items-center gap-2 pt-10 px-4 pb-6 text-center"
       >
-        <div
-          class="flex-center size-12 rounded-xl bg-[var(--brand-soft,rgba(35,173,229,0.12))] text-[var(--brand,#23ade5)] mb-1"
-        >
-          <component
-            :is="Sparkle24Regular"
-            class="size-6 text-primary"
-          />
+        <div class="flex-center size-12 rounded-xl bg-brand-soft text-brand mb-1">
+          <Sparkles class="size-6" />
         </div>
-        <div class="text-base font-semibold text-foreground">有什么可以帮你的?</div>
-        <div class="text-[13px] text-muted-foreground max-w-[380px]">
-          用自然语言管理日程、查询数据, 或上传截图让我识别
+        <div class="text-base font-semibold text-foreground">有什么可以帮你的？</div>
+        <div class="text-xs text-muted-foreground max-w-[380px]">
+          用自然语言管理日程、审核投稿、维护粉丝档案、复盘转写，或上传截图与 CSV 表格处理批量任务
         </div>
         <div
           v-if="digest.length"
@@ -226,10 +238,7 @@ function onPickSuggestion(text: string) {
             :disabled="store.sending"
             @click="onPickSuggestion(d.prompt)"
           >
-            <component
-              :is="Alert24Regular"
-              class="size-3.5 text-amber-500 shrink-0"
-            />
+            <AlertCircle class="size-3.5 text-amber-500 shrink-0" />
             <span>{{ d.text }}</span>
           </Button>
         </div>
@@ -253,10 +262,7 @@ function onPickSuggestion(text: string) {
             aria-label="换一批"
             @click="rollSuggestions"
           >
-            <component
-              :is="ArrowSync20Regular"
-              class="size-3.5"
-            />
+            <RefreshCw class="size-3.5" />
             换一批
           </Button>
         </div>
