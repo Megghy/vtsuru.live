@@ -1,4 +1,18 @@
 export { PlatformProvider, usePlatform, type PlatformProviderProps } from './context'
+export {
+  createIndexedDbStorage,
+  createMemoryStorage,
+  readLocalPref,
+  removeLocalPref,
+  writeLocalPref,
+} from './storage'
+export { createTelemetryClient } from './telemetry'
+export {
+  BUGSINK_IGNORE_ERRORS,
+  canInitHyperDX,
+  isLocalhostRuntime,
+  shouldIgnoreErrorMessage,
+} from './telemetry-guards'
 export type {
   AsyncKeyValueStorage,
   PlatformAdapter,
@@ -6,4 +20,4 @@ export type {
   TelemetryClient,
   TelemetryConfig,
 } from './types'
-export { createMemoryStorage, createNoopTelemetryClient, createWebPlatformAdapter } from './web'
+export { createWebPlatformAdapter } from './web'

@@ -9,6 +9,7 @@
     "public/**",
     "dist/**",
     "openapi.json",
+    "packages/api/src/generated/**",
     "packages/event-fetcher/**",
     "packages/danmaku/**",
     "emails/**"

@@ -1,7 +1,11 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": ["packages/event-fetcher/**"],
-  "ignoreDependencies": ["@tanstack/router-plugin", "orval"],
+  "ignore": ["packages/event-fetcher/**", "packages/api/src/generated/**"],
+  "ignoreDependencies": [
+    "@tanstack/router-plugin",
+    "@testing-library/jest-dom",
+    "@testing-library/user-event"
+  ],
   "workspaces": {
     ".": {
       "entry": ["tooling/*.ts", "e2e/**/*.spec.ts"]

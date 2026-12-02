@@ -8,11 +8,14 @@ export interface TelemetryConfig {
   posthogHost?: string
   enableSessionReplay?: boolean
   enableAnalytics?: boolean
+  enableInDev?: boolean
 }
 
 export interface TelemetryClient {
+  init: () => Promise<void>
   captureException: (error: unknown, context?: Record<string, unknown>) => void
   captureEvent: (event: string, properties?: Record<string, unknown>) => void
+  trackPageView: (pathname: string, feature?: string) => void
   identify: (userId: string, traits?: Record<string, unknown>) => void
   reset: () => void
 }

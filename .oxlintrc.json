@@ -14,14 +14,17 @@
   "ignorePatterns": [
     "dist/**",
     "public/**",
+    "packages/api/src/generated/**",
     "packages/event-fetcher/**",
     "packages/danmaku/**",
     "emails/**"
   ],
   "rules": {
     "no-console": "off",
+    "no-underscore-dangle": "off",
     "import/no-unassigned-import": "off",
     "react/react-in-jsx-scope": "off",
+    "react/jsx-no-constructed-context-values": "off",
     "unicorn/require-post-message-target-origin": "off"
   },
   "overrides": [

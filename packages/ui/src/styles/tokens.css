@@ -1,33 +1,119 @@
 :root {
-  --background: oklch(0.99 0.002 260);
-  --foreground: oklch(0.16 0.01 260);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.16 0.01 260);
-  --muted: oklch(0.95 0.005 260);
-  --muted-foreground: oklch(0.48 0.015 260);
-  --border: oklch(0.89 0.008 260);
-  --primary: oklch(0.57 0.19 258);
-  --primary-foreground: oklch(0.98 0.004 260);
-  --vtsuru-brand: oklch(0.62 0.2 258);
-  --radius: 0.5rem;
+  /* Radius */
+  --radius-surface: 6px;
+  --radius-control: 4px;
+  --radius-sm: 2px;
+
+  /* Control heights (Single Source of Truth) */
+  --control-h-xs: 28px;
+  --control-h-sm: 32px;
+  --control-h-default: 36px;
+  --control-h-lg: 40px;
+
+  /* Light surfaces & text */
+  --background: #fafafa;
+  --foreground: #09090b;
+  --card: #ffffff;
+  --card-foreground: #09090b;
+  --popover: #ffffff;
+  --popover-foreground: #09090b;
+  --inset: #f4f4f5;
+  --muted: #f4f4f5;
+  --muted-foreground: #52525b;
+  --control: #ffffff;
+  --surface-hover: #e4e4e7;
+
+  /* Borders & ring */
+  --border: #d4d4d8;
+  --input: #d4d4d8;
+  --input-hover: #a1a1aa;
+  --ring: #a1a1aa;
+
+  /* Neutral primary (shadcn style) */
+  --primary: #18181b;
+  --primary-hover: #27272a;
+  --primary-foreground: #fafafa;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #18181b;
+  --accent: #f4f4f5;
+  --accent-foreground: #18181b;
+
+  /* VTsuru brand (sky-cyan #23ade5) */
+  --brand: #23ade5;
+  --brand-hover: #5fc3e3;
+  --brand-foreground: #ffffff;
+  --brand-soft: rgba(35, 173, 229, 0.1);
+  --brand-tint: rgba(35, 173, 229, 0.14);
+  --vtsuru-brand: #23ade5;
+
+  /* Semantic feedback */
+  --info: #2563eb;
+  --success: #16a34a;
+  --warning: #d97706;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+
+  /* Shadows */
+  --shadow-1: 0 1px 2px rgba(9, 9, 11, 0.06);
+  --shadow-2: 0 4px 12px rgba(9, 9, 11, 0.12);
+  --shadow-popover: 0 8px 30px rgba(9, 9, 11, 0.12);
 }
 
 .dark {
-  --background: oklch(0.14 0.008 260);
-  --foreground: oklch(0.95 0.005 260);
-  --card: oklch(0.18 0.01 260);
-  --card-foreground: oklch(0.95 0.005 260);
-  --muted: oklch(0.24 0.01 260);
-  --muted-foreground: oklch(0.68 0.012 260);
-  --border: oklch(0.29 0.012 260);
-  --primary: oklch(0.66 0.18 258);
-  --primary-foreground: oklch(0.14 0.008 260);
-  --vtsuru-brand: oklch(0.68 0.19 258);
+  --background: #18181b;
+  --foreground: #fafafa;
+  --card: #27272a;
+  --card-foreground: #fafafa;
+  --popover: #202024;
+  --popover-foreground: #fafafa;
+  --inset: #121215;
+  --muted: #323238;
+  --muted-foreground: #a1a1aa;
+  --control: #202024;
+  --surface-hover: #38383f;
+
+  --border: #3f3f46;
+  --input: #3f3f46;
+  --input-hover: #71717a;
+  --ring: #d4d4d8;
+
+  --primary: #e4e4e7;
+  --primary-hover: #f4f4f5;
+  --primary-foreground: #09090b;
+  --secondary: #323238;
+  --secondary-foreground: #fafafa;
+  --accent: #323238;
+  --accent-foreground: #fafafa;
+
+  --brand: #5fc3e3;
+  --brand-hover: #9ddaee;
+  --brand-foreground: #09090b;
+  --brand-soft: rgba(35, 173, 229, 0.14);
+  --brand-tint: rgba(35, 173, 229, 0.18);
+  --vtsuru-brand: #5fc3e3;
+
+  --info: #60a5fa;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --destructive: #f87171;
+  --destructive-foreground: #09090b;
+
+  --shadow-1: 0 0 0 1px rgba(250, 250, 250, 0.06), 0 1px 2px rgba(9, 9, 11, 0.6);
+  --shadow-2: 0 0 0 1px rgba(250, 250, 250, 0.06), 0 4px 12px rgba(9, 9, 11, 0.7);
+  --shadow-popover: 0 0 0 1px rgba(250, 250, 250, 0.06), 0 8px 30px rgba(9, 9, 11, 0.7);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  border-color: var(--border);
 }
 
 body {
   background-color: var(--background);
   color: var(--foreground);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   margin: 0;
+  -webkit-font-smoothing: antialiased;
 }

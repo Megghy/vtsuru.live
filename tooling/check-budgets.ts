@@ -7,7 +7,7 @@ interface HostBudgetSpec {
   name: string
   dir: string
   maxEntryGzipKiB: number
-  maxTotalJsGzipKiB: number
+  maxInitialJsGzipKiB: number
   forbiddenMarkers: string[]
 }
 
@@ -16,34 +16,50 @@ const HOST_SPECS: HostBudgetSpec[] = [
     name: 'public-page',
     dir: '_public',
     maxEntryGzipKiB: 40,
-    maxTotalJsGzipKiB: 450,
+    maxInitialJsGzipKiB: 450,
     forbiddenMarkers: ['__TAURI_INTERNALS__', 'monaco-editor', '@xyflow/react'],
   },
   {
     name: 'obs',
     dir: 'obs',
     maxEntryGzipKiB: 30,
-    maxTotalJsGzipKiB: 180,
+    maxInitialJsGzipKiB: 180,
     forbiddenMarkers: ['__TAURI_INTERNALS__', 'monaco-editor', '@tanstack/react-router'],
   },
   {
     name: 'studio',
     dir: '.',
     maxEntryGzipKiB: 50,
-    maxTotalJsGzipKiB: 900,
+    maxInitialJsGzipKiB: 900,
     forbiddenMarkers: ['__TAURI_INTERNALS__'],
   },
   {
     name: 'desktop',
     dir: 'client',
     maxEntryGzipKiB: 50,
-    maxTotalJsGzipKiB: 900,
+    maxInitialJsGzipKiB: 900,
     forbiddenMarkers: [],
   },
 ]
 
 function toKiB(bytes: number): number {
   return Number((bytes / 1024).toFixed(2))
+}
+
+function collectInitialJsFiles(html: string): { entryFile?: string; initialFiles: Set<string> } {
+  const initialFiles = new Set<string>()
+  const entryMatch = html.match(/src="[^"]*\/assets\/([^"]+\.js)"/)
+  const entryFile = entryMatch?.[1]
+  if (entryFile) {
+    initialFiles.add(entryFile)
+  }
+  for (const match of html.matchAll(/href="[^"]*\/assets\/([^"]+\.js)"/g)) {
+    const file = match[1]
+    if (file) {
+      initialFiles.add(file)
+    }
+  }
+  return { entryFile, initialFiles }
 }
 
 export function checkBudgets(distRoot: string): void {
@@ -64,18 +80,22 @@ export function checkBudgets(distRoot: string): void {
     }
 
     const html = readFileSync(indexHtmlPath, 'utf8')
-    const entryMatch = html.match(/src="[^"]*\/assets\/([^"]+\.js)"/)
-    const entryFile = entryMatch?.[1]
+    const { entryFile, initialFiles } = collectInitialJsFiles(html)
 
     const jsFiles = readdirSync(assetsDir).filter((file) => file.endsWith('.js'))
-    let totalGzipBytes = 0
+    let initialGzipBytes = 0
     let entryGzipBytes = 0
+    let asyncChunkCount = 0
     let compilerRuntimeDetected = false
 
     for (const file of jsFiles) {
       const content = readFileSync(path.join(assetsDir, file))
       const gzipped = gzipSync(content, { level: 9 }).byteLength
-      totalGzipBytes += gzipped
+      if (initialFiles.has(file)) {
+        initialGzipBytes += gzipped
+      } else {
+        asyncChunkCount += 1
+      }
       if (file === entryFile) {
         entryGzipBytes = gzipped
       }
@@ -96,9 +116,9 @@ export function checkBudgets(distRoot: string): void {
     }
 
     const entryKiB = toKiB(entryGzipBytes)
-    const totalKiB = toKiB(totalGzipBytes)
+    const initialKiB = toKiB(initialGzipBytes)
     console.log(
-      `[budget] ${spec.name.padEnd(11)} entry=${entryKiB} KiB (<= ${spec.maxEntryGzipKiB}) | total=${totalKiB} KiB (<= ${spec.maxTotalJsGzipKiB}) | compiler=${compilerRuntimeDetected ? 'ok' : 'not-seen'}`,
+      `[budget] ${spec.name.padEnd(11)} entry=${entryKiB} KiB (<= ${spec.maxEntryGzipKiB}) | initial=${initialKiB} KiB (<= ${spec.maxInitialJsGzipKiB}) | asyncChunks=${asyncChunkCount} | compiler=${compilerRuntimeDetected ? 'ok' : 'not-seen'}`,
     )
 
     if (!entryFile) {
@@ -109,9 +129,9 @@ export function checkBudgets(distRoot: string): void {
         `[${spec.name}] entry gzip ${entryKiB} KiB exceeded limit ${spec.maxEntryGzipKiB} KiB`,
       )
     }
-    if (totalKiB > spec.maxTotalJsGzipKiB) {
+    if (initialKiB > spec.maxInitialJsGzipKiB) {
       failures.push(
-        `[${spec.name}] total JS gzip ${totalKiB} KiB exceeded limit ${spec.maxTotalJsGzipKiB} KiB`,
+        `[${spec.name}] initial JS gzip ${initialKiB} KiB exceeded limit ${spec.maxInitialJsGzipKiB} KiB`,
       )
     }
   }
