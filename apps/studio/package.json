@@ -24,6 +24,7 @@
     "@vtsuru/scene-core": "workspace:*",
     "@vtsuru/shared": "workspace:*",
     "@vtsuru/ui": "workspace:*",
+    "css-tree": "^3.2.1",
     "dompurify": "^3.5.0",
     "easy-speech": "^2.4.0",
     "echarts": "^6.1.0",
@@ -35,9 +36,14 @@
     "mediabunny": "^1.66.5",
     "monaco-editor": "^0.52.2",
     "moveable": "^0.53.0",
+    "obs-websocket-js": "^5.0.8",
     "onnxruntime-web": "^1.31.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "sucrase": "^3.35.1",
     "worker-timers": "^8.0.36"
+  },
+  "devDependencies": {
+    "@types/css-tree": "^3.2.0"
   }
 }

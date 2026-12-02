@@ -1,381 +1,545 @@
 import { usePlatform } from '@vtsuru/platform'
-import {
-  Badge,
-  Button,
-  CopyButton,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-  Input,
-  Popover,
-  PopoverContent,
-  PopoverDescription,
-  PopoverHeader,
-  PopoverTitle,
-  PopoverTrigger,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  SettingRow,
-  SimpleTooltip,
-  StatMetric,
-  StatusBadge,
-  Switch,
-  TooltipProvider,
-  cn,
-  confirm,
-  toast,
-} from '@vtsuru/ui'
+import { TooltipProvider, cn, toast } from '@vtsuru/ui'
 import dayjs from 'dayjs'
-import {
-  Activity,
-  Bookmark,
-  CheckCheck,
-  Coins,
-  Download,
-  EyeOff,
-  FileJson,
-  FileSpreadsheet,
-  Gift,
-  HelpCircle,
-  Layers,
-  LayoutGrid,
-  MessageSquare,
-  MessageSquareHeart,
-  Pause,
-  Play,
-  Search,
-  SlidersHorizontal,
-  Trash2,
-  Users,
-  X,
-} from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { translateText, useLiveEmojis } from './api'
 import { BridgeBar } from './BridgeBar'
-import { DanmakuStreamPanel } from './DanmakuStreamPanel'
+import { CardGrid } from './cardGrid'
+import { DashboardToolbar, type HistoryRangeMode } from './DashboardToolbar'
+import { DashboardWorkspace, computeWorkspaceLayoutKey } from './DashboardWorkspace'
 import {
   clearPersistedEvents,
   deletePersistedMarker,
-  exportEventsToCsv,
-  exportEventsToJson,
   loadPersistedEvents,
   loadPersistedMarkers,
+  loadUserNotes,
   markEventHighlightedInDb,
   markEventReadInDb,
+  prunePersistedEvents,
+  queryPersistedEventsInRange,
   savePersistedEvents,
   savePersistedMarker,
-  triggerTextDownload,
+  saveUserNote,
 } from './db'
 import { createNextDemoEvent, createSeedDemoEvents } from './demoStream'
-import { PanelFrame } from './PanelFrame'
-import { RevenuePanel } from './RevenuePanel'
+import { ExportModal } from './ExportModal'
+import { FanAlertStrip, FanTodayReminderDialog } from './FanComponents'
+import { SaveImageModal, type SaveImageTarget } from './SaveImageModal'
 import {
   collapseRepeatedDanmaku,
   computeDanmakuPulse,
   createEventSearchPredicate,
   isQuestionMessage,
 } from './search'
-import { getToolPanelIcon, ToolPanelBody } from './ToolPanels'
+import { SettingsDrawer } from './SettingsDrawer'
+import { ShortcutsModal } from './ShortcutsModal'
 import {
   ALL_PANEL_IDS,
   DEFAULT_DASHBOARD_SETTINGS,
   LAYOUT_PRESETS,
-  PANEL_DEFINITIONS,
+  userKeyOf,
+  type DanmakuConnectionInfo,
   type DashboardEvent,
   type DashboardMarker,
   type DashboardSettings,
   type LayoutPresetId,
   type PanelId,
+  type SpeechControlActions,
+  type SpeechControlState,
+  type TranscriptEntry,
+  type UserNote,
 } from './types'
+import { useFanProfiles } from './useFanProfiles'
+import { UserMenu } from './UserMenu'
 
 export interface LiveDashboardViewProps {
   roomId?: number
   roomTitle?: string
   isLive?: boolean
   onlineCount?: number
+  accountId?: number
+  accountName?: string
+  biliAuthCode?: string | null
+  isDemoMode?: boolean
   initialEvents?: DashboardEvent[]
   externalEvents?: DashboardEvent[]
   defaultDemoRunning?: boolean
+  danmakuConnection?: DanmakuConnectionInfo
+  speech?: SpeechControlState
+  speechActions?: SpeechControlActions
+  transcripts?: readonly TranscriptEntry[]
+  onNavigateManage?: (path: string) => void
   className?: string
 }
 
-const DSL_EXAMPLES: ReadonlyArray<{ expr: string; label: string }> = [
-  { expr: 'type:sc,gift', label: 'SC 或礼物' },
-  { expr: 'price:>=100', label: '金额 >= 100' },
-  { expr: 'price:30..100', label: '金额 30~100' },
-  { expr: 'medal:星海', label: '按粉丝牌' },
-  { expr: '-type:enter', label: '排除进房' },
-]
+const SETTINGS_STORAGE_KEY = 'vtsuru:live-dashboard:settings:v2'
+
+function loadStoredSettings(): DashboardSettings {
+  if (typeof localStorage === 'undefined') return DEFAULT_DASHBOARD_SETTINGS
+  try {
+    const raw = localStorage.getItem(SETTINGS_STORAGE_KEY)
+    if (!raw) return DEFAULT_DASHBOARD_SETTINGS
+    const parsed = JSON.parse(raw) as Partial<DashboardSettings>
+    return {
+      ...DEFAULT_DASHBOARD_SETTINGS,
+      ...parsed,
+      activePanels: Array.isArray(parsed.activePanels)
+        ? parsed.activePanels.filter((id): id is PanelId => ALL_PANEL_IDS.includes(id))
+        : DEFAULT_DASHBOARD_SETTINGS.activePanels,
+      panelOrder: Array.isArray(parsed.panelOrder)
+        ? [
+            ...parsed.panelOrder.filter((id): id is PanelId => ALL_PANEL_IDS.includes(id)),
+            ...ALL_PANEL_IDS.filter((id) => !parsed.panelOrder?.includes(id)),
+          ]
+        : DEFAULT_DASHBOARD_SETTINGS.panelOrder,
+      panelSizesByPreset:
+        parsed.panelSizesByPreset && typeof parsed.panelSizesByPreset === 'object'
+          ? parsed.panelSizesByPreset
+          : {},
+      blockedUids: Array.isArray(parsed.blockedUids) ? parsed.blockedUids : [],
+    }
+  } catch {
+    return DEFAULT_DASHBOARD_SETTINGS
+  }
+}
+
+function isEditableElement(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  const tag = target.tagName
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable
+}
+
+function canTriggerDanmakuMark(
+  event: DashboardEvent,
+  role: DashboardSettings['danmakuMarkRole'],
+): boolean {
+  if (role === 'all') return true
+  if (role === 'guard') return Boolean(event.isAdmin) || (event.guardLevel ?? 0) > 0
+  return Boolean(event.isAdmin)
+}
 
 export function LiveDashboardView({
   roomId = 10001,
   roomTitle: initialRoomTitle = '晚间歌回与杂谈播控台',
   isLive = false,
   onlineCount: initialOnlineCount = 328,
+  accountId,
+  accountName,
+  biliAuthCode,
+  isDemoMode = false,
   initialEvents,
   externalEvents,
   defaultDemoRunning = false,
+  danmakuConnection,
+  speech,
+  speechActions,
+  transcripts,
+  onNavigateManage,
   className,
 }: LiveDashboardViewProps) {
   const platform = usePlatform()
   const bridge = platform.liveBridge
   const canBanUser = Boolean(bridge?.banRoomUser && bridge.getCapabilities().canManageRoom)
 
-  const [settings, setSettings] = useState<DashboardSettings>(DEFAULT_DASHBOARD_SETTINGS)
+  const [settings, setSettings] = useState<DashboardSettings>(loadStoredSettings)
   const [localEvents, setLocalEvents] = useState<DashboardEvent[]>(
-    () => initialEvents ?? createSeedDemoEvents(),
+    () => initialEvents ?? (isDemoMode || defaultDemoRunning ? createSeedDemoEvents() : []),
   )
+  const [dbEvents, setDbEvents] = useState<DashboardEvent[]>([])
   const [eventStateOverrides, setEventStateOverrides] = useState<
     Record<string, { read?: boolean; highlighted?: boolean }>
   >({})
-  const [clearedExternalIds, setClearedExternalIds] = useState<Record<string, true>>({})
   const [markers, setMarkers] = useState<DashboardMarker[]>([])
+  const [userNotesMap, setUserNotesMap] = useState<Map<string, UserNote>>(() => new Map())
+  const [translations, setTranslations] = useState<Map<string, string>>(() => new Map())
+  const [blockedUsersMap, setBlockedUsersMap] = useState<Map<number, string>>(() => new Map())
+
+  const [roomTitleOverride, setRoomTitleOverride] = useState<string | null>(null)
+  const roomTitle = roomTitleOverride ?? initialRoomTitle
   const [searchQuery, setSearchQuery] = useState('')
   const [demoRunning, setDemoRunning] = useState(defaultDemoRunning)
-  const [roomTitleOverride, setRoomTitleOverride] = useState<string | null>(null)
-  const [onlineCountDelta, setOnlineCountDelta] = useState(0)
+  const [, setDemoSeq] = useState(100)
+  const [nowMs, setNowMs] = useState(() => Date.now())
 
-  const [markDialogOpen, setMarkDialogOpen] = useState(false)
-  const [markLabelDraft, setMarkLabelDraft] = useState('')
-  const [markNoteDraft, setMarkNoteDraft] = useState('')
-  const [draggingPanel, setDraggingPanel] = useState<PanelId | null>(null)
-  const [dragOverPanel, setDragOverPanel] = useState<PanelId | null>(null)
+  const [historyRange, setHistoryRange] = useState<HistoryRangeMode>('session')
+  const [historyCustomStart, setHistoryCustomStart] = useState(() =>
+    dayjs().subtract(6, 'hour').format('YYYY-MM-DDTHH:mm'),
+  )
+  const [historyCustomEnd, setHistoryCustomEnd] = useState(() => dayjs().format('YYYY-MM-DDTHH:mm'))
+  const [historyLoadedEvents, setHistoryLoadedEvents] = useState<DashboardEvent[] | null>(null)
 
-  const demoTickRef = useRef(0)
+  const [markerDialogOpen, setMarkerDialogOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const [todayReminderOpen, setTodayReminderOpen] = useState(false)
+  const [privacyMode, setPrivacyMode] = useState(false)
+  const [activeUserEvent, setActiveUserEvent] = useState<DashboardEvent | null>(null)
+  const [saveImageTarget, setSaveImageTarget] = useState<SaveImageTarget | null>(null)
 
-  const roomTitle = roomTitleOverride ?? initialRoomTitle
-  const onlineCount = Math.max(0, initialOnlineCount + onlineCountDelta)
+  const [cardGrid] = useState(() => new CardGrid(settings.cardSize))
+  const [, setCardGridTick] = useState(0)
 
-  const events = useMemo(() => {
-    const merged: DashboardEvent[] = []
-    const seen = new Set<string>()
-    for (const item of localEvents) {
-      if (seen.has(item.id)) continue
-      seen.add(item.id)
-      const patch = eventStateOverrides[item.id]
-      merged.push(patch ? { ...item, ...patch } : item)
-    }
-    if (externalEvents) {
-      for (const item of externalEvents) {
-        if (seen.has(item.id) || clearedExternalIds[item.id]) continue
-        seen.add(item.id)
-        const patch = eventStateOverrides[item.id]
-        merged.push(patch ? { ...item, ...patch } : item)
-      }
-    }
-    return merged.slice(-2000)
-  }, [clearedExternalIds, eventStateOverrides, externalEvents, localEvents])
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  const persistedIdsRef = useRef<Set<string>>(new Set())
+  const processedTriggerIdsRef = useRef<Set<string>>(new Set())
+  const cardIngestedIdsRef = useRef<Set<string>>(new Set())
+  const reminderShownRef = useRef(false)
 
   useEffect(() => {
-    if (!externalEvents || externalEvents.length === 0 || !settings.persistToDb) return
-    void savePersistedEvents(externalEvents)
-  }, [externalEvents, settings.persistToDb])
+    try {
+      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings))
+    } catch {
+      // 忽略存储配额限制
+    }
+  }, [settings])
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 15_000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  const fanProfiles = useFanProfiles(isDemoMode)
+  const emojis = useLiveEmojis(roomId, isDemoMode)
+
+  useEffect(() => {
+    if (fanProfiles.todayReminders.length > 0 && !reminderShownRef.current) {
+      reminderShownRef.current = true
+      const today = new Date().toISOString().slice(0, 10)
+      const dismissed =
+        typeof localStorage !== 'undefined' &&
+        localStorage.getItem('vtsuru:fan:today-reminder-dismissed') === today
+      if (!dismissed) {
+        const timer = window.setTimeout(() => setTodayReminderOpen(true), 0)
+        return () => window.clearTimeout(timer)
+      }
+    }
+    return undefined
+  }, [fanProfiles.todayReminders.length])
 
   useEffect(() => {
     let active = true
-    const hydrate = async () => {
-      try {
-        const loadedMarkers = await loadPersistedMarkers()
-        if (active && loadedMarkers.length > 0) {
-          setMarkers(loadedMarkers)
-        }
-      } catch {
-        // 忽略无 IndexedDB 环境
-      }
-
-      if (!initialEvents) {
+    const timer = window.setTimeout(() => {
+      void (async () => {
         try {
-          const loadedEvents = await loadPersistedEvents(400)
-          if (active && loadedEvents.length > 0) {
-            setLocalEvents(loadedEvents)
+          await prunePersistedEvents(168)
+          const [loadedEvents, loadedMarkers, loadedNotes] = await Promise.all([
+            loadPersistedEvents(Math.min(2000, Math.max(300, settings.historyHours * 120))),
+            loadPersistedMarkers(),
+            loadUserNotes(),
+          ])
+          if (!active) return
+          const cutoff = Date.now() - settings.historyHours * 3_600_000
+          const scoped = loadedEvents.filter((ev) => ev.timestamp >= cutoff)
+          for (const ev of scoped) {
+            persistedIdsRef.current.add(ev.id)
           }
+          setDbEvents(scoped)
+          setMarkers(loadedMarkers)
+          setUserNotesMap(new Map(loadedNotes.map((n) => [n.userKey, n])))
         } catch {
-          // 忽略无 IndexedDB 环境
+          // IndexedDB 不可用时保持内存态
         }
-      }
-    }
-    void hydrate()
-
+      })()
+    }, 0)
     return () => {
       active = false
+      window.clearTimeout(timer)
     }
-  }, [initialEvents])
+  }, [settings.historyHours])
 
   useEffect(() => {
     if (!demoRunning) return
     const timer = window.setInterval(() => {
-      demoTickRef.current += 1
-      const nextEv = createNextDemoEvent(demoTickRef.current)
-      setLocalEvents((prev) => [...prev, nextEv].slice(-2000))
-      setOnlineCountDelta((prev) => prev + ((demoTickRef.current % 5) - 2))
-      if (settings.persistToDb) {
-        void savePersistedEvents([nextEv])
-      }
-    }, 1500)
-
+      setDemoSeq((seq) => {
+        const nextEvent = createNextDemoEvent(seq)
+        setLocalEvents((prev) => [...prev.slice(-1499), nextEvent])
+        return seq + 1
+      })
+    }, 2400)
     return () => window.clearInterval(timer)
-  }, [demoRunning, settings.persistToDb])
+  }, [demoRunning])
 
-  const blockedUidSet = useMemo(() => new Set(settings.blockedUids), [settings.blockedUids])
+  const allEvents = useMemo(() => {
+    const merged = new Map<string, DashboardEvent>()
+    const sourceList = historyLoadedEvents ?? [
+      ...dbEvents,
+      ...localEvents,
+      ...(externalEvents ?? []),
+    ]
+    for (const item of sourceList) {
+      const override = eventStateOverrides[item.id]
+      merged.set(item.id, override ? { ...item, ...override } : item)
+    }
+    return Array.from(merged.values()).toSorted((a, b) => a.timestamp - b.timestamp)
+  }, [dbEvents, eventStateOverrides, externalEvents, historyLoadedEvents, localEvents])
 
-  const searchPredicate = useMemo(() => createEventSearchPredicate(searchQuery), [searchQuery])
+  useEffect(() => {
+    if (!settings.persistToDb) return
+    const unpersisted: DashboardEvent[] = []
+    for (const ev of [...localEvents, ...(externalEvents ?? [])]) {
+      if (!persistedIdsRef.current.has(ev.id)) {
+        persistedIdsRef.current.add(ev.id)
+        unpersisted.push(ev)
+      }
+    }
+    if (unpersisted.length > 0) {
+      void savePersistedEvents(unpersisted).catch(() => {})
+    }
+  }, [externalEvents, localEvents, settings.persistToDb])
 
-  const streamEvents = useMemo(() => {
-    const filtered = events.filter((ev) => {
+  const handleQuickMark = useCallback(
+    (
+      label: string,
+      note?: string,
+      source: DashboardMarker['source'] = 'manual',
+      username?: string,
+    ) => {
+      const trimmed = label.trim()
+      if (!trimmed) return
+      const shouldSaveReplay = settings.autoSaveReplayOnMark && Boolean(bridge?.obsSaveReplayBuffer)
+      const marker: DashboardMarker = {
+        id: `mark-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        timestamp: Date.now(),
+        time: Date.now(),
+        label: trimmed,
+        note: note?.trim() || undefined,
+        source,
+        username,
+        replaySaved: shouldSaveReplay,
+      }
+      setMarkers((prev) => [marker, ...prev])
+      if (settings.persistToDb) {
+        void savePersistedMarker(marker).catch(() => {})
+      }
+      if (shouldSaveReplay) {
+        void bridge?.obsSaveReplayBuffer?.().catch(() => {})
+      }
+      toast.success(`已记录高光打点：${trimmed}`)
+    },
+    [bridge, settings.autoSaveReplayOnMark, settings.persistToDb],
+  )
+
+  useEffect(() => {
+    let addedCard = false
+    const prefix = settings.danmakuMarkPrefix.trim().toLowerCase()
+    for (const ev of allEvents) {
+      if (processedTriggerIdsRef.current.has(ev.id)) continue
+      processedTriggerIdsRef.current.add(ev.id)
+
+      fanProfiles.evaluateRealtimeTriggers(ev)
+
+      if (ev.type === 'danmaku' && !cardIngestedIdsRef.current.has(ev.id)) {
+        cardIngestedIdsRef.current.add(ev.id)
+        cardGrid.ingest(ev, {
+          autoHide: settings.cardAutoHide,
+          autoHideThreshold: settings.cardAutoHideThreshold,
+          autoHideSeconds: settings.cardAutoHideSeconds,
+        })
+        addedCard = true
+      }
+
+      if (
+        prefix &&
+        ev.type === 'danmaku' &&
+        ev.message &&
+        ev.message.trim().toLowerCase().startsWith(prefix) &&
+        canTriggerDanmakuMark(ev, settings.danmakuMarkRole)
+      ) {
+        const label = ev.message.trim().slice(prefix.length).trim() || `${ev.username} 打点`
+        const marker: DashboardMarker = {
+          id: `dm-mark-${ev.id}`,
+          timestamp: ev.timestamp,
+          time: ev.timestamp,
+          label,
+          note: `弹幕指令触发 · ${ev.username}`,
+          source: 'danmaku',
+          eventId: ev.id,
+          username: ev.username,
+        }
+        window.setTimeout(() => {
+          setMarkers((prev) => (prev.some((m) => m.id === marker.id) ? prev : [marker, ...prev]))
+          if (settings.persistToDb) {
+            void savePersistedMarker(marker).catch(() => {})
+          }
+          if (settings.autoSaveReplayOnMark) {
+            void bridge?.obsSaveReplayBuffer?.().catch(() => {})
+          }
+        }, 0)
+      }
+    }
+    if (addedCard) {
+      window.setTimeout(() => setCardGridTick((t) => t + 1), 0)
+    }
+  }, [
+    allEvents,
+    bridge,
+    cardGrid,
+    fanProfiles,
+    settings.autoSaveReplayOnMark,
+    settings.cardAutoHide,
+    settings.cardAutoHideSeconds,
+    settings.cardAutoHideThreshold,
+    settings.danmakuMarkPrefix,
+    settings.danmakuMarkRole,
+    settings.persistToDb,
+  ])
+
+  const blockedSet = useMemo(() => new Set(settings.blockedUids), [settings.blockedUids])
+
+  const unblockedEvents = useMemo(
+    () => allEvents.filter((ev) => !blockedSet.has(ev.uid)),
+    [allEvents, blockedSet],
+  )
+
+  const getUserNoteText = useCallback(
+    (ev: DashboardEvent) => userNotesMap.get(userKeyOf(ev))?.note ?? '',
+    [userNotesMap],
+  )
+
+  const searchPredicate = useMemo(
+    () => createEventSearchPredicate(searchQuery, getUserNoteText, nowMs),
+    [getUserNoteText, nowMs, searchQuery],
+  )
+
+  const danmakuEvents = useMemo(() => {
+    const filtered = unblockedEvents.filter((ev) => {
       if (ev.type === 'enter' || ev.type === 'follow' || ev.type === 'like') return false
-      if (blockedUidSet.has(ev.uid)) return false
+      if (settings.onlyQuestions && !isQuestionMessage(ev.message ?? '')) return false
       if (settings.hideRead && ev.read) return false
-      if (settings.onlyQuestions && !isQuestionMessage(ev.message)) return false
       return searchPredicate(ev)
     })
-
-    if (settings.collapseRepeats) {
-      return collapseRepeatedDanmaku(filtered)
-    }
-
-    return filtered.map((ev) => ({
-      ...ev,
-      repeatCount: 1,
-      latestTimestamp: ev.timestamp,
-      collapsedIds: [ev.id],
-    }))
+    return settings.collapseRepeats
+      ? collapseRepeatedDanmaku(filtered)
+      : filtered.map((ev) => ({
+          ...ev,
+          repeatCount: 1,
+          latestTimestamp: ev.timestamp,
+          collapsedIds: [ev.id],
+        }))
   }, [
-    blockedUidSet,
-    events,
     searchPredicate,
     settings.collapseRepeats,
     settings.hideRead,
     settings.onlyQuestions,
+    unblockedEvents,
   ])
 
   const interactionEvents = useMemo(
     () =>
-      events.filter(
-        (ev) =>
-          (ev.type === 'enter' || ev.type === 'follow' || ev.type === 'like') &&
-          !blockedUidSet.has(ev.uid),
-      ),
-    [blockedUidSet, events],
+      unblockedEvents
+        .filter((ev) => ev.type === 'enter' || ev.type === 'follow' || ev.type === 'like')
+        .filter(searchPredicate),
+    [searchPredicate, unblockedEvents],
   )
 
-  const pulse = useMemo(() => computeDanmakuPulse(events), [events])
+  const pulse = useMemo(
+    () => computeDanmakuPulse(unblockedEvents, { now: nowMs }),
+    [nowMs, unblockedEvents],
+  )
 
-  const revenueStats = useMemo(() => {
+  const stats = useMemo(() => {
     let scTotal = 0
     let giftTotal = 0
     let guardTotal = 0
-    for (const ev of events) {
-      const price = ev.price ?? 0
-      if (ev.type === 'sc') scTotal += price
-      else if (ev.type === 'gift') giftTotal += price
-      else if (ev.type === 'guard') guardTotal += price
+    let danmakuCount = 0
+    let unreadPaidCount = 0
+
+    for (const ev of unblockedEvents) {
+      if (ev.type === 'danmaku') danmakuCount += 1
+      if (ev.type === 'sc') {
+        scTotal += ev.price ?? 0
+        if (!ev.read) unreadPaidCount += 1
+      }
+      if (ev.type === 'gift') {
+        giftTotal += ev.price ?? 0
+        if (!ev.read && (ev.price ?? 0) > 0) unreadPaidCount += 1
+      }
+      if (ev.type === 'guard') {
+        guardTotal += ev.price ?? 0
+        if (!ev.read) unreadPaidCount += 1
+      }
     }
+
     return {
-      total: scTotal + giftTotal + guardTotal,
-      scTotal,
-      giftTotal,
-      guardTotal,
+      danmakuCount,
+      unreadPaidCount,
+      totalRevenue: Number((scTotal + giftTotal + guardTotal).toFixed(1)),
     }
-  }, [events])
+  }, [unblockedEvents])
 
-  const orderedActivePanels = useMemo(() => {
-    const activeSet = new Set(settings.activePanels)
-    const ordered = settings.panelOrder.filter((id) => activeSet.has(id))
-    for (const id of settings.activePanels) {
-      if (!ordered.includes(id)) ordered.push(id)
-    }
-    return ordered
-  }, [settings.activePanels, settings.panelOrder])
+  const updateSettings = useCallback(
+    (patch: Partial<DashboardSettings>) => {
+      if (patch.cardSize !== undefined) {
+        cardGrid.resize(patch.cardSize)
+        setCardGridTick((t) => t + 1)
+      }
+      setSettings((prev) => ({ ...prev, ...patch }))
+    },
+    [cardGrid],
+  )
 
-  const handleSelectLayoutPreset = (presetId: LayoutPresetId | null) => {
-    if (!presetId) return
+  const applyPreset = useCallback((presetId: LayoutPresetId) => {
     const preset = LAYOUT_PRESETS[presetId]
     setSettings((prev) => ({
       ...prev,
       layoutPreset: presetId,
+      columnsOverride: undefined,
       activePanels: [...preset.activePanels],
       panelOrder: [...preset.panelOrder],
     }))
-    toast.success(`已切换为「${preset.name}」布局`)
-  }
+    toast.success(`已切换布局预设：${preset.name}`)
+  }, [])
 
-  const handleTogglePanel = (panelId: PanelId, enabled: boolean) => {
+  const togglePanel = useCallback((panelId: PanelId) => {
     setSettings((prev) => {
-      const nextActive = enabled
-        ? Array.from(new Set([...prev.activePanels, panelId]))
-        : prev.activePanels.filter((id) => id !== panelId)
-      return { ...prev, activePanels: nextActive }
+      const exists = prev.activePanels.includes(panelId)
+      const nextActive = exists
+        ? prev.activePanels.filter((id) => id !== panelId)
+        : [...prev.activePanels, panelId]
+      return {
+        ...prev,
+        activePanels: nextActive.length > 0 ? nextActive : ['danmaku'],
+      }
     })
-  }
+  }, [])
 
-  const handleMovePanel = useCallback((panelId: PanelId, direction: -1 | 1) => {
+  const movePanel = useCallback((panelId: PanelId, delta: -1 | 1) => {
     setSettings((prev) => {
       const activeSet = new Set(prev.activePanels)
-      const visibleOrder = prev.panelOrder.filter((id) => activeSet.has(id))
-      const currentIdx = visibleOrder.indexOf(panelId)
-      const targetIdx = currentIdx + direction
-      if (currentIdx === -1 || targetIdx < 0 || targetIdx >= visibleOrder.length) return prev
+      const orderedActive = prev.panelOrder.filter((id) => activeSet.has(id))
+      const index = orderedActive.indexOf(panelId)
+      const targetIndex = index + delta
+      if (index < 0 || targetIndex < 0 || targetIndex >= orderedActive.length) return prev
 
-      const targetPanel = visibleOrder[targetIdx]
-      if (!targetPanel) return prev
+      const nextActiveOrder = [...orderedActive]
+      const temp = nextActiveOrder[index]!
+      nextActiveOrder[index] = nextActiveOrder[targetIndex]!
+      nextActiveOrder[targetIndex] = temp
 
-      const nextOrder = [...prev.panelOrder]
-      const idxA = nextOrder.indexOf(panelId)
-      const idxB = nextOrder.indexOf(targetPanel)
-      if (idxA === -1 || idxB === -1) return prev
-      nextOrder[idxA] = targetPanel
-      nextOrder[idxB] = panelId
+      const nextOrder = [...nextActiveOrder, ...prev.panelOrder.filter((id) => !activeSet.has(id))]
       return { ...prev, panelOrder: nextOrder }
     })
   }, [])
 
-  const handleDragStartPanel = useCallback((panelId: PanelId, event: DragEvent<HTMLDivElement>) => {
-    setDraggingPanel(panelId)
-    event.dataTransfer.effectAllowed = 'move'
-    event.dataTransfer.setData('text/plain', panelId)
+  const reorderPanels = useCallback((sourceId: PanelId, targetId: PanelId) => {
+    if (sourceId === targetId) return
+    setSettings((prev) => {
+      const nextOrder = [...prev.panelOrder]
+      const sourceIndex = nextOrder.indexOf(sourceId)
+      const targetIndex = nextOrder.indexOf(targetId)
+      if (sourceIndex < 0 || targetIndex < 0) return prev
+      const [removed] = nextOrder.splice(sourceIndex, 1)
+      if (!removed) return prev
+      nextOrder.splice(targetIndex, 0, removed)
+      return { ...prev, panelOrder: nextOrder }
+    })
   }, [])
-
-  const handleDragOverPanel = useCallback((panelId: PanelId) => {
-    setDragOverPanel(panelId)
-  }, [])
-
-  const handleDropPanel = useCallback(
-    (targetPanelId: PanelId) => {
-      if (!draggingPanel || draggingPanel === targetPanelId) {
-        setDraggingPanel(null)
-        setDragOverPanel(null)
-        return
-      }
-      setSettings((prev) => {
-        const nextOrder = prev.panelOrder.filter((id) => id !== draggingPanel)
-        const targetIdx = nextOrder.indexOf(targetPanelId)
-        if (targetIdx === -1) {
-          nextOrder.push(draggingPanel)
-        } else {
-          nextOrder.splice(targetIdx, 0, draggingPanel)
-        }
-        return { ...prev, panelOrder: nextOrder }
-      })
-      setDraggingPanel(null)
-      setDragOverPanel(null)
-    },
-    [draggingPanel],
-  )
 
   const handleMarkRead = useCallback(
     (ids: readonly string[], read: boolean) => {
+      if (ids.length === 0) return
       setEventStateOverrides((prev) => {
         const next = { ...prev }
         for (const id of ids) {
@@ -384,707 +548,424 @@ export function LiveDashboardView({
         return next
       })
       if (settings.persistToDb) {
-        void markEventReadInDb(ids, read)
+        void markEventReadInDb(ids, read).catch(() => {})
       }
     },
     [settings.persistToDb],
   )
 
-  const handleMarkAllRead = () => {
-    const unreadIds = events.filter((ev) => !ev.read).map((ev) => ev.id)
-    if (unreadIds.length === 0) {
-      toast.info('所有弹幕已为已读状态')
-      return
-    }
-    handleMarkRead(unreadIds, true)
-    toast.success(`已将 ${unreadIds.length} 条记录标为已读`)
-  }
-
-  const handleCreateMarker = useCallback(
-    (label: string, note?: string, linkedEvent?: DashboardEvent) => {
-      const marker: DashboardMarker = {
-        id: `mark-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        timestamp: linkedEvent?.timestamp ?? Date.now(),
-        label: label.trim() || '!mark 高光时刻',
-        note: note?.trim() || linkedEvent?.message,
-        eventId: linkedEvent?.id,
-        username: linkedEvent?.username,
+  const handleMarkHighlight = useCallback(
+    (event: DashboardEvent) => {
+      const nextHighlighted = !event.highlighted
+      setEventStateOverrides((prev) => ({
+        ...prev,
+        [event.id]: { ...prev[event.id], highlighted: nextHighlighted },
+      }))
+      if (settings.persistToDb) {
+        void markEventHighlightedInDb(event.id, nextHighlighted).catch(() => {})
       }
-      setMarkers((prev) => [marker, ...prev])
-      void savePersistedMarker(marker)
+      if (nextHighlighted) {
+        handleQuickMark(
+          `${event.username}: ${event.message ?? event.type}`,
+          undefined,
+          'manual',
+          event.username,
+        )
+      }
+    },
+    [handleQuickMark, settings.persistToDb],
+  )
 
-      if (linkedEvent) {
-        setEventStateOverrides((prev) => ({
-          ...prev,
-          [linkedEvent.id]: { ...prev[linkedEvent.id], highlighted: true },
-        }))
-        if (settings.persistToDb) {
-          void markEventHighlightedInDb(linkedEvent.id, true)
+  const handleBlockUser = useCallback((uid: number, username: string) => {
+    if (uid <= 0) return
+    setBlockedUsersMap((prev) => {
+      const next = new Map(prev)
+      next.set(uid, username)
+      return next
+    })
+    setSettings((prev) =>
+      prev.blockedUids.includes(uid) ? prev : { ...prev, blockedUids: [...prev.blockedUids, uid] },
+    )
+    toast.info(`已在本场屏蔽 ${username}（UID: ${uid}）`)
+  }, [])
+
+  const handleBanUser = useCallback(
+    async (uid: number, username: string) => {
+      if (!bridge?.banRoomUser || uid <= 0) return
+      try {
+        await bridge.banRoomUser(roomId, uid, 1)
+        handleBlockUser(uid, username)
+        toast.success(`已向房间请求禁言 ${username}`)
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : '禁言请求失败')
+      }
+    },
+    [bridge, handleBlockUser, roomId],
+  )
+
+  const handleTranslateEvent = useCallback(
+    async (event: DashboardEvent) => {
+      const text = event.message?.trim()
+      if (!text) return
+      if (translations.has(event.id)) {
+        setTranslations((prev) => {
+          const next = new Map(prev)
+          next.delete(event.id)
+          return next
+        })
+        return
+      }
+      try {
+        const translated = await translateText(text, 'zh')
+        setTranslations((prev) => {
+          const next = new Map(prev)
+          next.set(event.id, translated)
+          return next
+        })
+      } catch (err) {
+        toast.info(err instanceof Error ? err.message : '翻译服务暂不可用')
+      }
+    },
+    [translations],
+  )
+
+  const handleSaveUserNote = useCallback(async (userKey: string, uname: string, note: string) => {
+    await saveUserNote(userKey, uname, note)
+    setUserNotesMap((prev) => {
+      const next = new Map(prev)
+      if (!note.trim()) {
+        next.delete(userKey)
+      } else {
+        next.set(userKey, { userKey, uname, note: note.trim(), updatedAt: Date.now() })
+      }
+      return next
+    })
+  }, [])
+
+  const handleLoadHistoryRange = useCallback(
+    async (range: HistoryRangeMode) => {
+      setHistoryRange(range)
+      if (range === 'session') {
+        setHistoryLoadedEvents(null)
+        return
+      }
+      const now = Date.now()
+      const start =
+        range === '1h'
+          ? now - 3_600_000
+          : range === 'today'
+            ? dayjs().startOf('day').valueOf()
+            : range === '7d'
+              ? now - 7 * 86_400_000
+              : dayjs(historyCustomStart).valueOf() || 0
+      const end = range === 'custom' ? dayjs(historyCustomEnd).valueOf() || now : now
+      try {
+        const rows = await queryPersistedEventsInRange(start, end, 4000)
+        setHistoryLoadedEvents(rows)
+        toast.success(`已加载时间范围记录（${rows.length} 条）`)
+      } catch {
+        toast.error('查询本机历史记录失败')
+      }
+    },
+    [historyCustomEnd, historyCustomStart],
+  )
+
+  const handleClearLocalDb = useCallback(async () => {
+    await clearPersistedEvents()
+    persistedIdsRef.current.clear()
+    setDbEvents([])
+    setHistoryLoadedEvents(null)
+    setHistoryRange('session')
+    toast.success('已清空本机历史弹幕数据库')
+  }, [])
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') {
+        e.preventDefault()
+        searchInputRef.current?.focus()
+        searchInputRef.current?.select()
+        return
+      }
+      if (isEditableElement(e.target)) return
+      if (e.key === '?' || (e.shiftKey && e.key === '/')) {
+        e.preventDefault()
+        setShortcutsOpen((v) => !v)
+        return
+      }
+      if (e.altKey && !e.ctrlKey && !e.metaKey) {
+        const lower = e.key.toLowerCase()
+        if (lower === 'c') {
+          e.preventDefault()
+          updateSettings({ cardMode: !settings.cardMode })
+          return
+        }
+        if (lower === 'r') {
+          e.preventDefault()
+          updateSettings({ hideRead: !settings.hideRead })
+          return
+        }
+        if (lower === 'm') {
+          e.preventDefault()
+          setMarkerDialogOpen(true)
+          return
+        }
+        const num = Number(e.key)
+        if (num >= 1 && num <= 9) {
+          const panelId = ALL_PANEL_IDS[num - 1]
+          if (panelId) {
+            e.preventDefault()
+            togglePanel(panelId)
+          }
         }
       }
-      toast.success(`已打点：${marker.label}`)
-    },
-    [settings.persistToDb],
-  )
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [settings.cardMode, settings.hideRead, togglePanel, updateSettings])
 
-  const handleSubmitMarkerDialog = () => {
-    handleCreateMarker(markLabelDraft || '!mark 高光时刻', markNoteDraft)
-    setMarkLabelDraft('')
-    setMarkNoteDraft('')
-  }
+  const layoutKey = computeWorkspaceLayoutKey(settings)
 
-  const handleDeleteMarker = (id: string) => {
-    setMarkers((prev) => prev.filter((item) => item.id !== id))
-    void deletePersistedMarker(id)
-  }
-
-  const handleBlockUser = (uid: number, username: string) => {
+  const handleLayoutChanged = useCallback((targetKey: string, layout: Record<string, number>) => {
     setSettings((prev) => ({
       ...prev,
-      blockedUids: Array.from(new Set([...prev.blockedUids, uid])),
+      panelSizesByPreset: {
+        ...prev.panelSizesByPreset,
+        [targetKey]: { ...prev.panelSizesByPreset[targetKey], ...layout },
+      },
     }))
-    toast.info(`已本地屏蔽「${username}」`)
-  }
-
-  const handleBanUser = async (uid: number, username: string) => {
-    if (!bridge?.banRoomUser) return
-    const accepted = await confirm({
-      title: `禁言观众「${username}」？`,
-      description: '将通过桌面端桥接对 UID ' + uid + ' 执行 1 小时直播间禁言。',
-      confirmText: '确认禁言',
-      destructive: true,
-    })
-    if (!accepted) return
-    try {
-      await bridge.banRoomUser(roomId, uid, 1)
-      toast.success(`已禁言「${username}」`)
-    } catch {
-      toast.error('禁言请求失败')
-    }
-  }
-
-  const handleClearScreen = () => {
-    setLocalEvents([])
-    if (externalEvents && externalEvents.length > 0) {
-      setClearedExternalIds((prev) => {
-        const next = { ...prev }
-        for (const item of externalEvents) {
-          next[item.id] = true
-        }
-        return next
-      })
-    }
-    toast.info('已清空当前屏幕显示')
-  }
-
-  const handleClearPersisted = async () => {
-    const accepted = await confirm({
-      title: '清空本地持久化的播控记录？',
-      description: '将同时清除浏览器 IndexedDB 中缓存的历史弹幕与当前画面内容。',
-      confirmText: '清空记录',
-      destructive: true,
-    })
-    if (!accepted) return
-    setLocalEvents([])
-    await clearPersistedEvents()
-    toast.success('已清空本地历史记录')
-  }
-
-  const handleExportJson = () => {
-    const content = exportEventsToJson(events, markers)
-    triggerTextDownload(
-      `vtsuru-dashboard-${dayjs().format('YYYYMMDD-HHmmss')}.json`,
-      content,
-      'application/json;charset=utf-8',
-    )
-    toast.success('已导出 JSON 记录')
-  }
-
-  const handleExportCsv = () => {
-    const content = exportEventsToCsv(events)
-    triggerTextDownload(
-      `vtsuru-dashboard-${dayjs().format('YYYYMMDD-HHmmss')}.csv`,
-      content,
-      'text/csv;charset=utf-8',
-    )
-    toast.success('已导出 CSV 记录')
-  }
-
-  const handleLocalDanmakuSent = (message: string) => {
-    const nextEv: DashboardEvent = {
-      id: `local-${Date.now()}`,
-      type: 'danmaku',
-      timestamp: Date.now(),
-      roomId,
-      uid: 0,
-      username: '主播',
-      isAdmin: true,
-      message,
-    }
-    setLocalEvents((prev) => [...prev, nextEv].slice(-2000))
-    if (settings.persistToDb) {
-      void savePersistedEvents([nextEv])
-    }
-  }
-
-  const currentPreset = LAYOUT_PRESETS[settings.layoutPreset]
-  const gridColsClass =
-    currentPreset.columns === 3 ? 'grid-cols-1 lg:grid-cols-12' : 'grid-cols-1 lg:grid-cols-12'
-
-  const getPanelSpanClass = (panelId: PanelId) => {
-    if (panelId === 'danmaku') {
-      return currentPreset.columns === 3
-        ? 'lg:col-span-5 lg:row-span-2'
-        : 'lg:col-span-7 lg:row-span-2'
-    }
-    if (panelId === 'sc' || panelId === 'gift') {
-      return currentPreset.columns === 3 ? 'lg:col-span-4' : 'lg:col-span-5'
-    }
-    return currentPreset.columns === 3 ? 'lg:col-span-3' : 'lg:col-span-5'
-  }
+  }, [])
 
   return (
-    <TooltipProvider>
-      <div className={cn('flex min-w-0 flex-col gap-3', className)}>
-        {/* 顶部状态栏与操作条 */}
-        <div className="flex flex-col gap-3 rounded-[var(--radius)] border border-border bg-card p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <StatusBadge
-                tone={isLive ? 'success' : demoRunning ? 'info' : 'neutral'}
-                pulse={isLive || demoRunning}
-              >
-                {isLive ? '直播中' : demoRunning ? '演示流运行中' : '待机监控'}
-              </StatusBadge>
-              <span className="truncate text-sm font-semibold text-foreground">{roomTitle}</span>
-              <Badge variant="outline">房间 {roomId}</Badge>
-              <Badge variant="secondary">
-                {platform.runtime === 'desktop' ? '桌面端' : 'Web 端'}
-              </Badge>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Button
-                variant={demoRunning ? 'secondary' : 'brand'}
-                size="sm"
-                onClick={() => {
-                  setDemoRunning((prev) => {
-                    const next = !prev
-                    toast.info(next ? '已启动演示弹幕与礼物模拟流' : '已暂停演示弹幕流')
-                    return next
-                  })
-                }}
-              >
-                {demoRunning ? <Pause /> : <Play />}
-                {demoRunning ? '暂停演示流' : '启动演示流'}
-              </Button>
-
-              <Select
-                value={settings.layoutPreset}
-                onValueChange={(value) => handleSelectLayoutPreset(value as LayoutPresetId | null)}
-              >
-                <SelectTrigger size="sm">
-                  <LayoutGrid className="size-3.5 text-muted-foreground" />
-                  <SelectValue placeholder="切换布局预设" />
-                </SelectTrigger>
-                <SelectContent>
-                  {(Object.keys(LAYOUT_PRESETS) as LayoutPresetId[]).map((presetKey) => (
-                    <SelectItem
-                      key={presetKey}
-                      value={presetKey}
-                    >
-                      {LAYOUT_PRESETS[presetKey].name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <Dialog>
-                <DialogTrigger
-                  render={
-                    <Button
-                      variant="outline"
-                      size="sm"
-                    />
-                  }
-                >
-                  <SlidersHorizontal />
-                  面板 ({settings.activePanels.length}/13)
-                </DialogTrigger>
-                <DialogContent className="sm:max-w-lg">
-                  <DialogHeader>
-                    <DialogTitle>播控面板管理</DialogTitle>
-                    <DialogDescription>
-                      按需开关 13 个功能面板，工作台卡片标题栏支持直接拖动调整位置。
-                    </DialogDescription>
-                  </DialogHeader>
-                  <div className="scrollbar-thin max-h-80 space-y-2 overflow-y-auto pr-1">
-                    {ALL_PANEL_IDS.map((panelId) => {
-                      const def = PANEL_DEFINITIONS[panelId]
-                      const checked = settings.activePanels.includes(panelId)
-                      return (
-                        <SettingRow
-                          key={panelId}
-                          variant="compact"
-                          title={def.label}
-                          description={def.description}
-                        >
-                          <Switch
-                            checked={checked}
-                            onCheckedChange={(val) => handleTogglePanel(panelId, val)}
-                          />
-                        </SettingRow>
-                      )
-                    })}
-                  </div>
-                  <DialogFooter showCloseButton />
-                </DialogContent>
-              </Dialog>
-
-              <Dialog
-                open={markDialogOpen}
-                onOpenChange={setMarkDialogOpen}
-              >
-                <DialogTrigger
-                  render={
-                    <Button
-                      variant="outline"
-                      size="sm"
-                    />
-                  }
-                >
-                  <Bookmark />
-                  打点 (!mark)
-                  {markers.length > 0 && (
-                    <Badge
-                      variant="secondary"
-                      className="tabular-nums"
-                    >
-                      {markers.length}
-                    </Badge>
-                  )}
-                </DialogTrigger>
-                <DialogContent className="sm:max-w-md">
-                  <DialogHeader>
-                    <DialogTitle>高光打点 (!mark)</DialogTitle>
-                    <DialogDescription>
-                      记录当前时间点并持久化到本地数据库，便于下播后切片定位。
-                    </DialogDescription>
-                  </DialogHeader>
-                  <div className="space-y-2.5">
-                    <Input
-                      value={markLabelDraft}
-                      onChange={(event) => setMarkLabelDraft(event.target.value)}
-                      placeholder="高光标题，例如：副歌高音 / 经典整活"
-                    />
-                    <Input
-                      value={markNoteDraft}
-                      onChange={(event) => setMarkNoteDraft(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter') handleSubmitMarkerDialog()
-                      }}
-                      placeholder="补充备注（可选）"
-                    />
-                    <Button
-                      variant="brand"
-                      className="w-full"
-                      onClick={handleSubmitMarkerDialog}
-                    >
-                      <Bookmark />
-                      立即记录当前时间点 ({dayjs().format('HH:mm:ss')})
-                    </Button>
-
-                    {markers.length > 0 && (
-                      <div className="scrollbar-thin max-h-48 space-y-1.5 overflow-y-auto border-t border-border pt-2">
-                        {markers.map((marker) => (
-                          <div
-                            key={marker.id}
-                            className="flex-between gap-2 rounded-md border border-border/70 px-2.5 py-1.5 text-xs"
-                          >
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-1.5">
-                                <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
-                                  {dayjs(marker.timestamp).format('HH:mm:ss')}
-                                </span>
-                                <span className="truncate font-medium text-foreground">
-                                  {marker.label}
-                                </span>
-                              </div>
-                              {marker.note && (
-                                <div className="truncate text-[11px] text-muted-foreground">
-                                  {marker.note}
-                                </div>
-                              )}
-                            </div>
-                            <div className="flex shrink-0 items-center gap-1">
-                              <CopyButton
-                                text={`${dayjs(marker.timestamp).format('HH:mm:ss')} ${marker.label}${marker.note ? ` - ${marker.note}` : ''}`}
-                                variant="ghost"
-                                iconOnly
-                                tooltip="复制打点信息"
-                              />
-                              <Button
-                                variant="ghost"
-                                size="icon-xs"
-                                onClick={() => handleDeleteMarker(marker.id)}
-                                aria-label="删除高光打点"
-                              >
-                                <Trash2 />
-                              </Button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </DialogContent>
-              </Dialog>
-
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      variant="outline"
-                      size="sm"
-                    />
-                  }
-                >
-                  <Download />
-                  导出
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={handleExportJson}>
-                    <FileJson />
-                    导出 JSON（含高光点）
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={handleExportCsv}>
-                    <FileSpreadsheet />
-                    导出 CSV 表格
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onClick={() => void handleClearPersisted()}
-                  >
-                    <Trash2 />
-                    清空本地缓存记录
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-            <StatMetric
-              label="在线人数"
-              value={onlineCount.toLocaleString()}
-              icon={<Users className="size-3.5" />}
-              hint={`共收录 ${events.length} 条事件`}
-            />
-            <StatMetric
-              label="弹幕速率"
-              value={`${pulse.ratePerMinute} /分`}
-              icon={<Activity className="size-3.5" />}
-              hint={
-                pulse.isSpike
-                  ? `较基线突增 ${pulse.spikeRatio}x`
-                  : `近 1 分钟 ${pulse.recentCount} 条`
-              }
-            />
-            <StatMetric
-              label="本场收益"
-              value={`¥${revenueStats.total.toFixed(1)}`}
-              icon={<Coins className="size-3.5" />}
-              hint={`SC ¥${revenueStats.scTotal.toFixed(0)} · 礼物 ¥${revenueStats.giftTotal.toFixed(0)} · 舰长 ¥${revenueStats.guardTotal.toFixed(0)}`}
-            />
-            <StatMetric
-              label="高光打点"
-              value={markers.length}
-              icon={<Bookmark className="size-3.5" />}
-              hint={`布局：${currentPreset.name}`}
-            />
-          </div>
-        </div>
-
-        {/* 搜索过滤栏 */}
-        <div className="flex flex-wrap items-center gap-2 rounded-[var(--radius)] border border-border bg-card px-3 py-2">
-          <div className="relative flex min-w-[220px] flex-1 items-center gap-1.5">
-            <Search className="pointer-events-none absolute left-2.5 size-3.5 text-muted-foreground" />
-            <Input
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="高级搜索：type:sc,gift price:>=100 price:30..100 medal:星海 -type:enter"
-              className="pl-8 pr-8"
-            />
-            {searchQuery && (
-              <SimpleTooltip content="清空搜索条件">
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  className="absolute right-1"
-                  onClick={() => setSearchQuery('')}
-                  aria-label="清空搜索条件"
-                >
-                  <X />
-                </Button>
-              </SimpleTooltip>
-            )}
-          </div>
-
-          <Popover>
-            <PopoverTrigger
-              render={
-                <Button
-                  variant="outline"
-                  size="sm"
-                />
-              }
-            >
-              <HelpCircle />
-              语法
-            </PopoverTrigger>
-            <PopoverContent
-              align="start"
-              className="w-80"
-            >
-              <PopoverHeader>
-                <PopoverTitle>弹幕搜索 DSL 语法</PopoverTitle>
-                <PopoverDescription>
-                  支持空格 AND、逗号 OR 与前缀 - 取反，点击下方示例快速填入。
-                </PopoverDescription>
-              </PopoverHeader>
-              <div className="flex flex-wrap gap-1.5">
-                {DSL_EXAMPLES.map((example) => (
-                  <Button
-                    key={example.expr}
-                    variant="secondary"
-                    size="xs"
-                    onClick={() =>
-                      setSearchQuery((prev) =>
-                        prev.trim() ? `${prev.trim()} ${example.expr}` : example.expr,
-                      )
-                    }
-                  >
-                    <span className="font-mono">{example.expr}</span>
-                    <span className="text-muted-foreground">{example.label}</span>
-                  </Button>
-                ))}
-              </div>
-              <div className="space-y-1 border-t border-border pt-2 text-[11px] text-muted-foreground">
-                <div>字段：type / uid / username / message / medal / price</div>
-                <div>价格：price:&gt;=100、price:&lt;50、price:30..100</div>
-              </div>
-            </PopoverContent>
-          </Popover>
-
-          <Button
-            variant={settings.onlyQuestions ? 'brand' : 'outline'}
-            size="sm"
-            onClick={() => setSettings((prev) => ({ ...prev, onlyQuestions: !prev.onlyQuestions }))}
-          >
-            <HelpCircle />
-            仅看提问
-          </Button>
-
-          <Button
-            variant={settings.hideRead ? 'brand' : 'outline'}
-            size="sm"
-            onClick={() => setSettings((prev) => ({ ...prev, hideRead: !prev.hideRead }))}
-          >
-            <EyeOff />
-            隐藏已读
-          </Button>
-
-          <Button
-            variant={settings.collapseRepeats ? 'brand' : 'outline'}
-            size="sm"
-            onClick={() =>
-              setSettings((prev) => ({ ...prev, collapseRepeats: !prev.collapseRepeats }))
-            }
-          >
-            <Layers />
-            合并刷屏
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleMarkAllRead}
-          >
-            <CheckCheck />
-            全部已读
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleClearScreen}
-          >
-            <Trash2 />
-            清屏
-          </Button>
-
-          {settings.blockedUids.length > 0 && (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                setSettings((prev) => ({ ...prev, blockedUids: [] }))
-                toast.info('已解除全部本地屏蔽用户')
-              }}
-            >
-              解除屏蔽 ({settings.blockedUids.length})
-            </Button>
-          )}
-        </div>
-
-        {/* 跨宿主平台桥接区 */}
-        <BridgeBar
+    <TooltipProvider delay={200}>
+      <div className={cn('flex h-full min-h-[680px] flex-col gap-2.5', className)}>
+        <DashboardToolbar
           roomId={roomId}
           roomTitle={roomTitle}
-          onRoomTitleChange={setRoomTitleOverride}
-          onLocalDanmakuSent={handleLocalDanmakuSent}
-          onQuickMark={(label) => handleCreateMarker(label)}
+          isLive={isLive}
+          onlineCount={initialOnlineCount}
+          demoRunning={demoRunning}
+          danmakuCount={stats.danmakuCount}
+          totalRevenue={stats.totalRevenue}
+          pulse={pulse}
+          markers={markers}
+          danmakuConnection={danmakuConnection}
+          speech={speech}
+          speechActions={speechActions}
+          searchQuery={searchQuery}
+          searchInputRef={searchInputRef}
+          settings={settings}
+          historyRange={historyRange}
+          historyCustomStart={historyCustomStart}
+          historyCustomEnd={historyCustomEnd}
+          markerDialogOpen={markerDialogOpen}
+          privacyMode={privacyMode}
+          todayReminderCount={fanProfiles.todayReminders.length}
+          onToggleDemo={() => setDemoRunning((v) => !v)}
+          onQuickMark={(label, note) => handleQuickMark(label, note, 'manual')}
+          onDeleteMarker={(id) => {
+            setMarkers((prev) => prev.filter((item) => item.id !== id))
+            void deletePersistedMarker(id)
+          }}
+          onSetMarkerDialogOpen={setMarkerDialogOpen}
+          onCaptureLongImage={() => {
+            const paid = unblockedEvents.filter((ev) => ev.type === 'sc' || ev.type === 'guard')
+            const target = paid.length > 0 ? paid : danmakuEvents
+            if (target.length === 0) {
+              toast.info('暂无可截图的内容')
+              return
+            }
+            setSaveImageTarget({
+              kind: 'long',
+              title: paid.length > 0 ? '本场醒目留言与大航海' : '弹幕流长图',
+              events: target,
+            })
+          }}
+          onOpenShortcuts={() => setShortcutsOpen(true)}
+          onSearchChange={setSearchQuery}
+          onChangeHistoryCustomStart={setHistoryCustomStart}
+          onChangeHistoryCustomEnd={setHistoryCustomEnd}
+          onLoadHistoryRange={(range) => void handleLoadHistoryRange(range)}
+          onUpdateSettings={updateSettings}
+          onSelectPreset={applyPreset}
+          onTogglePanel={togglePanel}
+          onMarkAllDanmakuRead={() => {
+            const unreadIds = danmakuEvents.filter((ev) => !ev.read).map((ev) => ev.id)
+            handleMarkRead(unreadIds, true)
+            toast.success(`已标记 ${unreadIds.length} 条为已读`)
+          }}
+          onOpenExportModal={() => setExportOpen(true)}
+          onTogglePrivacyMode={() => setPrivacyMode((v) => !v)}
+          onOpenTodayReminder={() => setTodayReminderOpen(true)}
+          onOpenSettings={() => setSettingsOpen(true)}
+        >
+          <BridgeBar
+            roomId={roomId}
+            roomTitle={roomTitle}
+            onRoomTitleChange={setRoomTitleOverride}
+            onLocalDanmakuSent={(msg) => {
+              setLocalEvents((prev) => [
+                ...prev,
+                {
+                  id: `self-${Date.now()}`,
+                  key: `self-${Date.now()}`,
+                  type: 'danmaku',
+                  timestamp: Date.now(),
+                  time: Date.now(),
+                  uid: accountId ?? 0,
+                  username: accountName || '主播本人',
+                  message: msg,
+                  isAdmin: true,
+                },
+              ])
+            }}
+            onQuickMark={(label) => handleQuickMark(label, undefined, 'shortcut')}
+          />
+
+          <FanAlertStrip
+            alerts={fanProfiles.alerts}
+            unsyncedLocalNoteCount={fanProfiles.unsyncedLocalNoteCount}
+            syncingNotes={fanProfiles.syncingNotes}
+            privacyMode={privacyMode}
+            onSyncNotes={() => void fanProfiles.syncLocalNotesToCloud()}
+            onDismissAlert={fanProfiles.dismissAlert}
+            onOpenAlertUser={(ev) => setActiveUserEvent(ev)}
+          />
+        </DashboardToolbar>
+
+        <DashboardWorkspace
+          settings={settings}
+          unblockedEvents={unblockedEvents}
+          danmakuEvents={danmakuEvents}
+          interactionEvents={interactionEvents}
+          pulse={pulse}
+          emojis={emojis}
+          cardGrid={cardGrid}
+          unreadPaidCount={stats.unreadPaidCount}
+          accountId={accountId}
+          accountName={accountName}
+          biliAuthCode={biliAuthCode}
+          isDemoMode={isDemoMode}
+          canBanUser={canBanUser}
+          speechActions={speechActions}
+          transcripts={transcripts}
+          translations={translations}
+          getFanMeta={fanProfiles.getInlineMeta}
+          hasUserNote={(ev) => Boolean(userNotesMap.get(userKeyOf(ev))?.note)}
+          onUpdateSettings={updateSettings}
+          onLayoutChanged={handleLayoutChanged}
+          onMovePanel={movePanel}
+          onTogglePanel={togglePanel}
+          onReorderPanels={reorderPanels}
+          onMarkRead={handleMarkRead}
+          onMarkHighlight={handleMarkHighlight}
+          onQuickMark={handleQuickMark}
+          onOpenUserMenu={(ev) => setActiveUserEvent(ev)}
+          onFilterByUser={(uid, uname) => setSearchQuery(uid > 0 ? `uid:${uid}` : uname)}
+          onBlockUser={handleBlockUser}
+          onBanUser={(uid, uname) => void handleBanUser(uid, uname)}
+          onTranslateEvent={(ev) => void handleTranslateEvent(ev)}
+          onRememberEvent={(ev) => void fanProfiles.rememberEvent(ev)}
+          onSaveImage={setSaveImageTarget}
+          onHideCardSlot={(slotIdx) => {
+            cardGrid.hide(slotIdx)
+            setCardGridTick((t) => t + 1)
+          }}
+          onNavigateManage={onNavigateManage}
         />
 
-        {/* 多面板工作台 */}
-        <div className={cn('grid min-w-0 gap-3', gridColsClass)}>
-          {orderedActivePanels.map((panelId, index) => {
-            const def = PANEL_DEFINITIONS[panelId]
-            const canMoveUp = index > 0
-            const canMoveDown = index < orderedActivePanels.length - 1
+        <UserMenu
+          event={activeUserEvent}
+          fanMeta={activeUserEvent ? fanProfiles.getInlineMeta(activeUserEvent) : null}
+          localNote={activeUserEvent ? getUserNoteText(activeUserEvent) : ''}
+          isDemoMode={isDemoMode}
+          isBlocked={activeUserEvent ? blockedSet.has(activeUserEvent.uid) : false}
+          canBanUser={canBanUser}
+          privacyMode={privacyMode}
+          onClose={() => setActiveUserEvent(null)}
+          onSaveNote={handleSaveUserNote}
+          onQuickSaveFan={fanProfiles.quickSave}
+          onToggleStar={fanProfiles.toggleStar}
+          onRememberEvent={fanProfiles.rememberEvent}
+          onSummarizeAi={fanProfiles.summarize}
+          onFilterByUser={(uid, uname) => setSearchQuery(uid > 0 ? `uid:${uid}` : uname)}
+          onToggleRead={handleMarkRead}
+          onSaveImage={(ev) => setSaveImageTarget({ kind: 'single', event: ev })}
+          onBlockUser={handleBlockUser}
+          onBanUser={(uid, uname) => void handleBanUser(uid, uname)}
+          onNavigateManage={onNavigateManage}
+        />
 
-            if (panelId === 'danmaku') {
-              return (
-                <PanelFrame
-                  key={panelId}
-                  panelId={panelId}
-                  title={def.label}
-                  icon={<MessageSquare className="size-3.5" />}
-                  badge={streamEvents.length}
-                  canMoveUp={canMoveUp}
-                  canMoveDown={canMoveDown}
-                  onMoveUp={() => handleMovePanel(panelId, -1)}
-                  onMoveDown={() => handleMovePanel(panelId, 1)}
-                  onClose={() => handleTogglePanel(panelId, false)}
-                  onDragStart={handleDragStartPanel}
-                  onDragOver={handleDragOverPanel}
-                  onDrop={handleDropPanel}
-                  isDragTarget={dragOverPanel === panelId && draggingPanel !== panelId}
-                  className={cn('min-h-[460px]', getPanelSpanClass(panelId))}
-                  actions={
-                    <Button
-                      variant={settings.autoScroll ? 'secondary' : 'outline'}
-                      size="xs"
-                      onClick={() =>
-                        setSettings((prev) => ({ ...prev, autoScroll: !prev.autoScroll }))
-                      }
-                    >
-                      {settings.autoScroll ? '跟随底部' : '暂停滚动'}
-                    </Button>
-                  }
-                >
-                  <DanmakuStreamPanel
-                    events={streamEvents}
-                    interactionEvents={interactionEvents}
-                    pulse={pulse}
-                    autoScroll={settings.autoScroll}
-                    showInteractionStrip={settings.showInteractionStrip}
-                    canBanUser={canBanUser}
-                    onToggleInteractionStrip={() =>
-                      setSettings((prev) => ({
-                        ...prev,
-                        showInteractionStrip: !prev.showInteractionStrip,
-                      }))
-                    }
-                    onMarkRead={handleMarkRead}
-                    onMarkHighlight={(ev) =>
-                      handleCreateMarker(`!mark ${ev.username}`, ev.message, ev)
-                    }
-                    onFilterByUser={(uid) => setSearchQuery(`uid:${uid}`)}
-                    onBlockUser={handleBlockUser}
-                    onBanUser={(uid, username) => void handleBanUser(uid, username)}
-                    onApplyKeywordFilter={(word) => setSearchQuery(`message:${word}`)}
-                  />
-                </PanelFrame>
-              )
-            }
+        <SaveImageModal
+          target={saveImageTarget}
+          emojis={emojis}
+          onClose={() => setSaveImageTarget(null)}
+        />
 
-            if (panelId === 'sc' || panelId === 'gift') {
-              const count = events.filter((ev) =>
-                panelId === 'sc' ? ev.type === 'sc' || ev.type === 'guard' : ev.type === 'gift',
-              ).length
-              return (
-                <PanelFrame
-                  key={panelId}
-                  panelId={panelId}
-                  title={def.label}
-                  icon={
-                    panelId === 'sc' ? (
-                      <MessageSquareHeart className="size-3.5" />
-                    ) : (
-                      <Gift className="size-3.5" />
-                    )
-                  }
-                  badge={count}
-                  canMoveUp={canMoveUp}
-                  canMoveDown={canMoveDown}
-                  onMoveUp={() => handleMovePanel(panelId, -1)}
-                  onMoveDown={() => handleMovePanel(panelId, 1)}
-                  onClose={() => handleTogglePanel(panelId, false)}
-                  onDragStart={handleDragStartPanel}
-                  onDragOver={handleDragOverPanel}
-                  onDrop={handleDropPanel}
-                  isDragTarget={dragOverPanel === panelId && draggingPanel !== panelId}
-                  className={getPanelSpanClass(panelId)}
-                >
-                  <RevenuePanel
-                    mode={panelId}
-                    events={events}
-                    sortBy={settings.scGiftSortBy}
-                    hideRead={settings.scGiftHideRead}
-                    onChangeSortBy={(sortBy) =>
-                      setSettings((prev) => ({ ...prev, scGiftSortBy: sortBy }))
-                    }
-                    onToggleHideRead={() =>
-                      setSettings((prev) => ({
-                        ...prev,
-                        scGiftHideRead: !prev.scGiftHideRead,
-                      }))
-                    }
-                    onMarkRead={handleMarkRead}
-                    onMarkAllRead={(ids) => handleMarkRead(ids, true)}
-                  />
-                </PanelFrame>
-              )
-            }
+        <ExportModal
+          open={exportOpen}
+          onOpenChange={setExportOpen}
+          sessionEvents={unblockedEvents}
+          markers={markers}
+          persistToDb={settings.persistToDb}
+          onImportedEvents={(imported) => {
+            setDbEvents((prev) => {
+              const map = new Map(prev.map((e) => [e.id, e]))
+              for (const ev of imported) map.set(ev.id, ev)
+              return Array.from(map.values())
+            })
+          }}
+        />
 
-            return (
-              <PanelFrame
-                key={panelId}
-                panelId={panelId}
-                title={def.label}
-                icon={getToolPanelIcon(panelId)}
-                canMoveUp={canMoveUp}
-                canMoveDown={canMoveDown}
-                onMoveUp={() => handleMovePanel(panelId, -1)}
-                onMoveDown={() => handleMovePanel(panelId, 1)}
-                onClose={() => handleTogglePanel(panelId, false)}
-                onDragStart={handleDragStartPanel}
-                onDragOver={handleDragOverPanel}
-                onDrop={handleDropPanel}
-                isDragTarget={dragOverPanel === panelId && draggingPanel !== panelId}
-                className={getPanelSpanClass(panelId)}
-              >
-                <ToolPanelBody
-                  panelId={panelId}
-                  events={events}
-                  onQuickMark={(label, note) => handleCreateMarker(label, note)}
-                />
-              </PanelFrame>
-            )
-          })}
-        </div>
+        <SettingsDrawer
+          open={settingsOpen}
+          onOpenChange={setSettingsOpen}
+          settings={settings}
+          blockedUsersMap={blockedUsersMap}
+          onUpdateSettings={updateSettings}
+          onSelectPreset={applyPreset}
+          onResetPanelSizes={() => {
+            setSettings((prev) => {
+              const nextSizes = { ...prev.panelSizesByPreset }
+              delete nextSizes[layoutKey]
+              return { ...prev, panelSizesByPreset: nextSizes }
+            })
+            toast.success('已重置当前布局面板比例')
+          }}
+          onUnblockUid={(uid) =>
+            setSettings((prev) => ({
+              ...prev,
+              blockedUids: prev.blockedUids.filter((id) => id !== uid),
+            }))
+          }
+          onClearBlockedUids={() => updateSettings({ blockedUids: [] })}
+          onClearLocalDb={handleClearLocalDb}
+          onOpenExportModal={() => {
+            setSettingsOpen(false)
+            setExportOpen(true)
+          }}
+          onUserNotesImported={(notes) => {
+            setUserNotesMap((prev) => {
+              const next = new Map(prev)
+              for (const n of notes) next.set(n.userKey, n)
+              return next
+            })
+          }}
+        />
+
+        <ShortcutsModal
+          open={shortcutsOpen}
+          onOpenChange={setShortcutsOpen}
+        />
+
+        <FanTodayReminderDialog
+          open={todayReminderOpen}
+          onOpenChange={setTodayReminderOpen}
+          reminders={fanProfiles.todayReminders}
+          privacyMode={privacyMode}
+          onTogglePrivacyMode={() => setPrivacyMode((v) => !v)}
+          onNavigateManage={onNavigateManage}
+        />
       </div>
     </TooltipProvider>
   )

@@ -176,7 +176,7 @@ const obsStoreLegacyManageRoute = createRoute({
 const liveDashboardRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/live-dashboard',
-  component: wrapNamedLazy(() => import('@vtsuru/live-dashboard'), 'LiveDashboardView', false),
+  component: wrapLazy(() => import('./pages/manage/LiveDashboardPage'), false),
 })
 
 // --- 主播管理工作台 (/manage/*) ---

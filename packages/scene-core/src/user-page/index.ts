@@ -1,3 +1,4 @@
+export { extractThemeFromImage, type ExtractedThemePalette } from './colorExtraction'
 export {
   compositeOpaque,
   deriveMutedColor,
@@ -9,8 +10,14 @@ export {
   resolveReadableForeground,
 } from './contrast'
 export { consumeDraftPreview, createDraftPreview } from './draft-preview'
+export {
+  buildSandboxDocument,
+  type BuildSandboxDocumentOptions,
+  type SandboxThemePayload,
+} from './sandbox-document'
 export { DEFAULT_CUSTOM_TSX_TEMPLATE, VTSURU_SANDBOX_DTS } from './sandbox-dts'
 export {
+  BLOCK_TYPES,
   CUSTOM_TSX_LIMITS,
   migrateUserPagesSettings,
   normalizeCustomTsxProps,
@@ -19,6 +26,7 @@ export {
   type BlockPageProject,
   type BlockPageTheme,
   type BlockType,
+  type BlockVisibility,
   type CustomTsxAsset,
   type CustomTsxProps,
   type UserFeatureDefinition,

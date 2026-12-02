@@ -214,24 +214,45 @@ test('apps/studio auth gate, manage pages, live-dashboard, obs-scene editor and 
   await page.goto(`${baseUrl}/video-collect/list/demo-vc-1`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="studio"]')).toBeVisible()
 
-  // 3. 实时播控台（跨宿主包 @vtsuru/live-dashboard）
+  expect(errors).toEqual([])
+})
+
+test('Batch 5 workbenches: live-dashboard, obs-scene-editor and user-page-builder work cleanly', async ({
+  page,
+}) => {
+  const errors = trackRuntimeErrors(page)
+
+  await page.goto(`${baseUrl}/manage`, { waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: '使用演示账号体验工作台' }).click()
+  await expect(page.getByText('VTSURU CENTER')).toBeVisible()
+
+  // 1. 实时播控台（跨宿主包 @vtsuru/live-dashboard：ResizableSplitpanes + 13 工具面板）
   await page.goto(`${baseUrl}/live-dashboard`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="studio"]')).toBeVisible()
-  await expect(page.getByRole('button', { name: '启动演示流' })).toBeVisible()
+  await expect(page.locator('[data-slot="resizable-panel-group"]').first()).toBeVisible()
   await expect(page.getByText('Web 只读监控模式')).toBeVisible()
-  await page.getByRole('button', { name: '打点 (!mark)' }).click()
+  const reminderBtn = page.getByRole('button', { name: '开始直播' })
+  if (await reminderBtn.isVisible().catch(() => false)) {
+    await reminderBtn.click()
+  }
+  await page.getByRole('button', { name: '打点', exact: true }).first().click()
+  const markDialog = page.getByRole('dialog', { name: '记录高光打点' })
+  await expect(markDialog).toBeVisible()
+  await markDialog.getByRole('button', { name: '保存打点' }).click()
 
-  // 4. OBS 场景编辑器（Moveable + Pragmatic DnD + 多段槽位弹窗）
+  // 2. OBS 场景编辑器（分组钻入 + 15 种遮罩 + OBS 槽位输出弹窗）
   await page.goto(`${baseUrl}/manage/obs-scene-editor`, { waitUntil: 'domcontentloaded' })
-  const slotBtn = page.getByRole('button', { name: /OBS 槽位链接/ })
+  const slotBtn = page.getByRole('button', { name: /OBS 槽位输出/ })
   await expect(slotBtn).toBeVisible()
   await slotBtn.click()
-  const slotDialog = page.getByRole('dialog', { name: 'OBS 浏览器源槽位地址' })
+  const slotDialog = page.getByRole('dialog', { name: /OBS 浏览器源槽位/ })
   await expect(slotDialog).toBeVisible()
   await expect(slotDialog.getByRole('textbox').first()).toHaveValue(/\/obs\/scene\?/)
+  await page.keyboard.press('Escape')
 
-  // 5. 个人主页可视化构建器（7 套模板 + 45+ Block + Tiptap + Monaco TSX）
+  // 3. 个人主页可视化构建器（7 套模板 + 智能取色 + 全量 46 类 Block）
   await page.goto(`${baseUrl}/manage/user-page-builder`, { waitUntil: 'domcontentloaded' })
+  await expect(page.getByText('区块编排')).toBeVisible()
   const themeBtn = page.getByRole('button', { name: '模板与主题' })
   await expect(themeBtn).toBeVisible()
   await themeBtn.click()

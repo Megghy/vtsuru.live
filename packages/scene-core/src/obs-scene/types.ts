@@ -432,6 +432,17 @@ export function buildObsScenePlayerUrl(
   return url.toString()
 }
 
+const AUTH_REQUIRED_OBS_MODULES = new Set<ObsModuleId>(['danmuji'])
+
+export function documentRequiresAuthToken(doc: ObsSceneDocument): boolean {
+  for (const layer of Object.values(doc.layers)) {
+    if (layer.type === 'obs-module' && AUTH_REQUIRED_OBS_MODULES.has(layer.module.moduleId)) {
+      return true
+    }
+  }
+  return false
+}
+
 export function normalizeSceneDocument(raw: unknown): ObsSceneDocument | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const doc = raw as Partial<ObsSceneDocument>
@@ -448,7 +459,7 @@ export function normalizeSceneDocument(raw: unknown): ObsSceneDocument | null {
   const layers: Record<string, ObsSceneLayer> = {}
   for (const [id, layer] of Object.entries(rawLayers)) {
     if (!layer || typeof layer !== 'object') continue
-    layers[id] = {
+    const normalizedLayer: ObsSceneLayer = {
       ...layer,
       maskShape: normalizeMaskShape(layer.maskShape),
       opacity:
@@ -456,7 +467,27 @@ export function normalizeSceneDocument(raw: unknown): ObsSceneDocument | null {
           ? Math.min(1, Math.max(0, layer.opacity))
           : 1,
       visible: layer.visible !== false,
+      locked: Boolean(layer.locked),
+      disableShadow: Boolean(layer.disableShadow),
     }
+    if (normalizedLayer.type === 'vfx' && normalizedLayer.vfx?.preset) {
+      const p = normalizedLayer.vfx.preset
+      normalizedLayer.vfx = {
+        ...normalizedLayer.vfx,
+        preset: {
+          ...p,
+          backdropBrightness:
+            typeof p.backdropBrightness === 'number' &&
+            p.backdropBrightness <= 3 &&
+            p.backdropBrightness >= 0
+              ? Math.round(p.backdropBrightness * 100)
+              : typeof p.backdropBrightness === 'number' && Number.isFinite(p.backdropBrightness)
+                ? p.backdropBrightness
+                : 100,
+        },
+      }
+    }
+    layers[id] = normalizedLayer
   }
 
   return {

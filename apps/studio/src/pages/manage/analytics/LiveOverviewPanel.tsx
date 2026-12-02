@@ -5,7 +5,7 @@ import {
   type ResponseLiveInfoModel,
   type ResponseLiveRankingEntryModel,
 } from '@vtsuru/api/generated'
-import { dashboardDb, type DashboardMarker } from '@vtsuru/live-dashboard'
+import { loadPersistedMarkersBetween, type DashboardMarker } from '@vtsuru/live-dashboard'
 import {
   Avatar,
   AvatarFallback,
@@ -102,10 +102,7 @@ export function LiveOverviewPanel({ live, danmakus, isDemoMode }: LiveOverviewPa
       if (!start || typeof indexedDB === 'undefined') return []
       const end = live.isFinish ? Number(live.stopAt) || start + 86_400_000 : Date.now()
       try {
-        return await dashboardDb.markers
-          .where('timestamp')
-          .between(start, end, true, true)
-          .sortBy('timestamp')
+        return await loadPersistedMarkersBetween(start, end)
       } catch {
         return []
       }

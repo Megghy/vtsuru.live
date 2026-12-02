@@ -1,13 +1,48 @@
 export {
   buildObsFilterPayloads,
+  buildObsNativeFilterPreviewCss,
+  createDefaultObsNativeFilterConfig,
+  generateBuiltinCubeLut,
+  getObsColorPreset,
+  getObsShaderFilterPreset,
+  OBS_BUILTIN_LUT_PRESETS,
+  OBS_COLOR_PRESETS,
   OBS_NATIVE_FILTER_DESCRIPTORS,
+  OBS_SHADER_FILTER_PRESETS,
   VTSURU_OBS_FILTER_PREFIX,
   type BuiltObsFilterPayload,
+  type ObsBuiltinLutPreset,
+  type ObsColorPresetId,
+  type ObsColorPresetMeta,
+  type ObsNativeColorFilterConfig,
   type ObsNativeFilterConfig,
   type ObsNativeFilterDescriptor,
   type ObsNativeFilterKey,
+  type ObsNativeLutFilterConfig,
+  type ObsNativeShaderFilterConfig,
+  type ObsNativeSharpnessFilterConfig,
+  type ObsShaderFilterPreset,
 } from './filters'
-export { getMaskClipPath, normalizeMaskShape, type ObsLayerMaskShape } from './mask-shapes'
+export {
+  collectContainerChildren,
+  findLayerParentGroupId,
+  getDescendantLayerIds,
+  isAncestorLayer,
+  isLayerEffectivelyLocked,
+  moveLayerToContainer,
+  removeLayerFromAllContainers,
+  type MoveLayerTarget,
+} from './group-tree'
+export {
+  buildMaskClipPath,
+  buildMaskShapePath,
+  getMaskClipPath,
+  getMaskShapePreset,
+  MASK_SHAPE_PRESETS,
+  normalizeMaskShape,
+  type MaskShapePreset,
+  type ObsLayerMaskShape,
+} from './mask-shapes'
 export {
   buildSceneCompositionPlan,
   documentHasObsSources,
@@ -21,6 +56,7 @@ export {
 } from './slices'
 export {
   buildObsScenePlayerUrl,
+  documentRequiresAuthToken,
   normalizeSceneDocument,
   OBS_MODULE_LIST,
   type GroupLayer,

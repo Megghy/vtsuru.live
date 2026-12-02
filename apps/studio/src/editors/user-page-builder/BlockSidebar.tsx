@@ -3,7 +3,6 @@ import {
   dropTargetForElements,
   monitorForElements,
 } from '@atlaskit/pragmatic-drag-and-drop/element/adapter'
-import { reorder } from '@atlaskit/pragmatic-drag-and-drop/reorder'
 import type {
   BlockNode,
   BlockType,
@@ -36,17 +35,21 @@ import {
   TabsTrigger,
 } from '@vtsuru/ui'
 import {
+  ChevronDown,
+  ChevronRight,
   Code2,
   Copy,
   Eye,
   EyeOff,
   FileText,
+  FolderPlus,
   GripVertical,
   Home,
   Layers,
   Plus,
   Search,
   Trash2,
+  Ungroup,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
@@ -54,8 +57,10 @@ import {
   BLOCK_CATALOG,
   BLOCK_CATALOG_MAP,
   BLOCK_CATEGORIES,
+  getBlockTitleHint,
   type BlockCategory,
 } from './blockCatalog'
+import { blockContainsId, flattenBlocks, getLayoutChildrenReadonly } from './blockTree'
 import { HOME_PAGE_KEY, MAX_SUB_PAGES, validatePageSlug } from './useUserPageBuilder'
 
 interface BlockSidebarProps {
@@ -68,11 +73,12 @@ interface BlockSidebarProps {
   onAddSubPage: (slug: string, title: string, mode: UserPageRenderMode) => boolean
   onDeleteSubPage: (slug: string) => void
   onSelectBlock: (blockId: string | null) => void
-  onAddBlock: (type: BlockType) => void
+  onAddBlock: (type: BlockType, targetParentId?: string | null) => void
   onDuplicateBlock: (blockId: string) => void
   onToggleBlockHidden: (blockId: string) => void
   onDeleteBlock: (blockId: string) => void
-  onReorderBlocks: (nextBlocks: BlockNode[]) => void
+  onMoveBlockTo: (blockId: string, targetParentId: string | null, targetIndex?: number) => void
+  onUngroupLayout: (layoutId: string) => void
 }
 
 const MODE_LABELS: Record<UserPageRenderMode, string> = {
@@ -82,119 +88,289 @@ const MODE_LABELS: Record<UserPageRenderMode, string> = {
   custom: 'TSX',
 }
 
-function DraggableBlockRow({
+type DropPosition = 'before' | 'after' | 'inside' | null
+
+function getVisibilityBadges(block: BlockNode): string[] {
+  const v = block.visibility
+  if (!v) return []
+  const badges: string[] = []
+  if (v.liveState === 'live') badges.push('直播')
+  else if (v.liveState === 'offline') badges.push('未播')
+  if (v.device === 'desktop') badges.push('桌面')
+  else if (v.device === 'mobile') badges.push('移动')
+  if (v.startsAt || v.endsAt) badges.push('定时')
+  return badges
+}
+
+function TreeBlockItem({
   block,
+  depth,
+  parentId,
   index,
-  selected,
-  onSelect,
+  selectedBlockId,
+  expandedIds,
+  onToggleExpand,
+  onSelectBlock,
   onToggleHidden,
   onDuplicate,
   onDelete,
+  onAddChildToLayout,
+  onUngroupLayout,
 }: {
   block: BlockNode
+  depth: number
+  parentId: string | null
   index: number
-  selected: boolean
-  onSelect: () => void
-  onToggleHidden: () => void
-  onDuplicate: () => void
-  onDelete: () => void
+  selectedBlockId: string | null
+  expandedIds: Set<string>
+  onToggleExpand: (id: string) => void
+  onSelectBlock: (id: string) => void
+  onToggleHidden: (id: string) => void
+  onDuplicate: (id: string) => void
+  onDelete: (id: string) => void
+  onAddChildToLayout: (layoutId: string) => void
+  onUngroupLayout: (layoutId: string) => void
 }) {
   const rowRef = useRef<HTMLDivElement | null>(null)
   const [dragging, setDragging] = useState(false)
-  const [dragOver, setDragOver] = useState(false)
+  const [dropPos, setDropPos] = useState<DropPosition>(null)
+
+  const isLayout = block.type === 'layout'
+  const children = isLayout ? (getLayoutChildrenReadonly(block) ?? []) : []
+  const isExpanded = expandedIds.has(block.id)
+  const selected = selectedBlockId === block.id
 
   useEffect(() => {
     const el = rowRef.current
     if (!el) return
     const cleanDrag = draggable({
       element: el,
-      getInitialData: () => ({ kind: 'page-block', blockId: block.id, index }),
+      getInitialData: () => ({
+        kind: 'page-block',
+        blockId: block.id,
+        parentId,
+        index,
+      }),
       onDragStart: () => setDragging(true),
       onDrop: () => setDragging(false),
     })
+
+    const computePos = (clientY: number): Exclude<DropPosition, null> => {
+      const rect = el.getBoundingClientRect()
+      const ratio = rect.height > 0 ? (clientY - rect.top) / rect.height : 0.5
+      if (isLayout && ratio >= 0.25 && ratio <= 0.75) {
+        return 'inside'
+      }
+      return ratio < 0.5 ? 'before' : 'after'
+    }
+
     const cleanDrop = dropTargetForElements({
       element: el,
-      canDrop: ({ source }) => source.data.kind === 'page-block',
-      getData: () => ({ kind: 'page-block', blockId: block.id, index }),
-      onDragEnter: () => setDragOver(true),
-      onDragLeave: () => setDragOver(false),
-      onDrop: () => setDragOver(false),
+      canDrop: ({ source }) =>
+        source.data.kind === 'page-block' && source.data.blockId !== block.id,
+      getData: ({ input }) => ({
+        kind: 'page-block',
+        blockId: block.id,
+        parentId,
+        index,
+        isLayout,
+        childCount: children.length,
+        position: computePos(input.clientY),
+      }),
+      onDrag: ({ location }) => {
+        setDropPos(computePos(location.current.input.clientY))
+      },
+      onDragEnter: ({ location }) => {
+        setDropPos(computePos(location.current.input.clientY))
+      },
+      onDragLeave: () => setDropPos(null),
+      onDrop: () => setDropPos(null),
     })
+
     return () => {
       cleanDrag()
       cleanDrop()
     }
-  }, [block.id, index])
+  }, [block.id, children.length, index, isLayout, parentId])
 
   const meta = BLOCK_CATALOG_MAP[block.type]
-  const titleHint =
-    typeof block.props.title === 'string'
-      ? block.props.title
-      : typeof block.props.text === 'string'
-        ? block.props.text
-        : typeof block.props.name === 'string'
-          ? block.props.name
+  const titleHint = getBlockTitleHint(block)
+  const visBadges = getVisibilityBadges(block)
+
+  const dropIndicatorClass =
+    dropPos === 'inside'
+      ? 'ring-2 ring-[var(--brand)] bg-[var(--brand-soft)]'
+      : dropPos === 'before'
+        ? 'border-t-2 border-t-[var(--brand)]'
+        : dropPos === 'after'
+          ? 'border-b-2 border-b-[var(--brand)]'
           : ''
 
   return (
-    <div
-      ref={rowRef}
-      onClick={onSelect}
-      className={`group flex items-center gap-1.5 rounded-md border px-2 py-1.5 cursor-pointer select-none transition-colors ${
-        selected
-          ? 'border-[var(--brand)] bg-[var(--brand-soft)] text-foreground'
-          : 'border-transparent hover:bg-muted/70 text-foreground'
-      } ${dragging ? 'opacity-45' : ''} ${dragOver ? 'ring-1 ring-[var(--brand)]' : ''}`}
-    >
-      <GripVertical className="size-3.5 shrink-0 text-muted-foreground/70 cursor-grab" />
-      <div className="min-w-0 flex-1">
-        <div
-          className={`text-xs font-medium truncate ${
-            block.hidden ? 'line-through text-muted-foreground' : 'text-foreground'
-          }`}
-        >
-          {meta?.label ?? block.type}
-        </div>
-        {titleHint ? (
-          <div className="text-[10px] text-muted-foreground truncate">{titleHint}</div>
-        ) : null}
-      </div>
+    <div className="space-y-0.5">
       <div
-        className="flex items-center gap-0.5 shrink-0 opacity-75 group-hover:opacity-100"
-        onClick={(e) => e.stopPropagation()}
+        ref={rowRef}
+        onClick={() => onSelectBlock(block.id)}
+        style={depth > 0 ? { marginLeft: `${Math.min(depth, 4) * 12}px` } : undefined}
+        className={`group flex items-center gap-1 rounded-md border px-1.5 py-1.5 cursor-pointer select-none transition-colors ${
+          selected
+            ? 'border-[var(--brand)] bg-[var(--brand-soft)] text-foreground'
+            : 'border-transparent hover:bg-muted/70 text-foreground'
+        } ${dragging ? 'opacity-45' : ''} ${dropIndicatorClass}`}
       >
-        <SimpleTooltip content={block.hidden ? '显示区块' : '隐藏区块'}>
+        {isLayout ? (
           <Button
             variant="ghost"
             size="icon-xs"
-            onClick={onToggleHidden}
-            aria-label={block.hidden ? '显示区块' : '隐藏区块'}
+            className="shrink-0"
+            onClick={(e) => {
+              e.stopPropagation()
+              onToggleExpand(block.id)
+            }}
+            aria-label={isExpanded ? '收起容器' : '展开容器'}
           >
-            {block.hidden ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
+            {isExpanded ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
           </Button>
-        </SimpleTooltip>
-        <SimpleTooltip content="复制区块">
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            onClick={onDuplicate}
-            aria-label="复制区块"
-          >
-            <Copy className="size-3" />
-          </Button>
-        </SimpleTooltip>
-        <SimpleTooltip content="删除区块">
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            className="text-destructive hover:text-destructive"
-            onClick={onDelete}
-            aria-label="删除区块"
-          >
-            <Trash2 className="size-3" />
-          </Button>
-        </SimpleTooltip>
+        ) : (
+          <GripVertical className="size-3.5 shrink-0 text-muted-foreground/70 cursor-grab ml-0.5" />
+        )}
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1 min-w-0">
+            <span
+              className={`text-xs font-medium truncate ${
+                block.hidden ? 'line-through text-muted-foreground' : 'text-foreground'
+              }`}
+            >
+              {block.name?.trim() || meta?.label || block.type}
+            </span>
+            {isLayout ? (
+              <Badge
+                variant="secondary"
+                className="text-[9px] px-1 py-0"
+              >
+                {children.length}
+              </Badge>
+            ) : null}
+          </div>
+          {titleHint && titleHint !== block.name?.trim() ? (
+            <div className="text-[10px] text-muted-foreground truncate">{titleHint}</div>
+          ) : null}
+          {visBadges.length > 0 ? (
+            <div className="flex flex-wrap gap-1 mt-0.5">
+              {visBadges.map((tag) => (
+                <span
+                  key={tag}
+                  className="rounded bg-muted px-1 text-[9px] text-muted-foreground"
+                >
+                  {tag}
+                </span>
+              ))}
+            </div>
+          ) : null}
+        </div>
+
+        <div
+          className="flex items-center gap-0.5 shrink-0 opacity-75 group-hover:opacity-100"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {isLayout ? (
+            <>
+              <SimpleTooltip content="添加子区块到此容器">
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={() => onAddChildToLayout(block.id)}
+                  aria-label="添加子区块"
+                >
+                  <FolderPlus className="size-3" />
+                </Button>
+              </SimpleTooltip>
+              <SimpleTooltip content="解散布局容器">
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={() => onUngroupLayout(block.id)}
+                  aria-label="解散容器"
+                >
+                  <Ungroup className="size-3" />
+                </Button>
+              </SimpleTooltip>
+            </>
+          ) : null}
+          <SimpleTooltip content={block.hidden ? '显示区块' : '隐藏区块'}>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              onClick={() => onToggleHidden(block.id)}
+              aria-label={block.hidden ? '显示区块' : '隐藏区块'}
+            >
+              {block.hidden ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
+            </Button>
+          </SimpleTooltip>
+          <SimpleTooltip content="复制区块">
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              onClick={() => onDuplicate(block.id)}
+              aria-label="复制区块"
+            >
+              <Copy className="size-3" />
+            </Button>
+          </SimpleTooltip>
+          <SimpleTooltip content="删除区块">
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              className="text-destructive hover:text-destructive"
+              onClick={() => onDelete(block.id)}
+              aria-label="删除区块"
+            >
+              <Trash2 className="size-3" />
+            </Button>
+          </SimpleTooltip>
+        </div>
       </div>
+
+      {isLayout && isExpanded ? (
+        <div className="space-y-0.5">
+          {children.length === 0 ? (
+            <div
+              style={{ marginLeft: `${Math.min(depth + 1, 4) * 12}px` }}
+              className="rounded border border-dashed border-border/70 px-2 py-1.5 text-[10px] text-muted-foreground flex-between gap-1"
+            >
+              <span>空容器，可拖入或添加子区块</span>
+              <Button
+                variant="ghost"
+                size="xs"
+                onClick={() => onAddChildToLayout(block.id)}
+              >
+                <Plus className="size-3" />
+                添加
+              </Button>
+            </div>
+          ) : (
+            children.map((child, childIdx) => (
+              <TreeBlockItem
+                key={child.id}
+                block={child}
+                depth={depth + 1}
+                parentId={block.id}
+                index={childIdx}
+                selectedBlockId={selectedBlockId}
+                expandedIds={expandedIds}
+                onToggleExpand={onToggleExpand}
+                onSelectBlock={onSelectBlock}
+                onToggleHidden={onToggleHidden}
+                onDuplicate={onDuplicate}
+                onDelete={onDelete}
+                onAddChildToLayout={onAddChildToLayout}
+                onUngroupLayout={onUngroupLayout}
+              />
+            ))
+          )}
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -213,7 +389,8 @@ export function BlockSidebar({
   onDuplicateBlock,
   onToggleBlockHidden,
   onDeleteBlock,
-  onReorderBlocks,
+  onMoveBlockTo,
+  onUngroupLayout,
 }: BlockSidebarProps) {
   const [newPageOpen, setNewPageOpen] = useState(false)
   const [newSlug, setNewSlug] = useState('')
@@ -221,32 +398,89 @@ export function BlockSidebar({
   const [newMode, setNewMode] = useState<UserPageRenderMode>('block')
 
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [pickerTargetParentId, setPickerTargetParentId] = useState<string | null>(null)
   const [pickerCategory, setPickerCategory] = useState<BlockCategory | '全部'>('全部')
   const [pickerSearch, setPickerSearch] = useState('')
+
+  const [collapsedLayouts, setCollapsedLayouts] = useState<Set<string>>(() => new Set())
+  const rootEndRef = useRef<HTMLDivElement | null>(null)
+  const [rootEndHover, setRootEndHover] = useState(false)
+
+  const expandedIds = useMemo(() => {
+    const all = flattenBlocks(blocks)
+    const set = new Set<string>()
+    for (const b of all) {
+      if (b.type === 'layout' && !collapsedLayouts.has(b.id)) {
+        set.add(b.id)
+      }
+    }
+    return set
+  }, [blocks, collapsedLayouts])
+
+  const toggleExpand = (id: string) => {
+    setCollapsedLayouts((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
 
   const subPageEntries = useMemo(() => Object.entries(settings.pages ?? {}), [settings.pages])
   const slugError = newSlug.trim() ? validatePageSlug(newSlug, settings.pages ?? {}) : null
 
   useEffect(() => {
+    const el = rootEndRef.current
+    if (!el) return
+    return dropTargetForElements({
+      element: el,
+      canDrop: ({ source }) => source.data.kind === 'page-block',
+      getData: () => ({
+        kind: 'root-end',
+        parentId: null,
+        index: blocks.length,
+      }),
+      onDragEnter: () => setRootEndHover(true),
+      onDragLeave: () => setRootEndHover(false),
+      onDrop: () => setRootEndHover(false),
+    })
+  }, [blocks.length])
+
+  useEffect(() => {
     return monitorForElements({
       canMonitor: ({ source }) => source.data.kind === 'page-block',
       onDrop: ({ source, location }) => {
-        const destination = location.current.dropTargets[0]
-        if (!destination) return
-        const startIndex = Number(source.data.index)
-        const finishIndex = Number(destination.data.index)
-        if (
-          !Number.isInteger(startIndex) ||
-          !Number.isInteger(finishIndex) ||
-          startIndex === finishIndex
-        ) {
+        const dest = location.current.dropTargets[0]
+        if (!dest) return
+        const sourceId = String(source.data.blockId ?? '')
+        if (!sourceId) return
+
+        if (dest.data.kind === 'root-end') {
+          onMoveBlockTo(sourceId, null, blocks.length)
           return
         }
-        const next = reorder({ list: blocks, startIndex, finishIndex })
-        onReorderBlocks(next)
+        if (dest.data.kind !== 'page-block') return
+
+        const targetId = String(dest.data.blockId ?? '')
+        if (!targetId || targetId === sourceId) return
+
+        const pos = dest.data.position as DropPosition
+        const targetParentId = typeof dest.data.parentId === 'string' ? dest.data.parentId : null
+        const targetIndex = Number(dest.data.index)
+
+        if (pos === 'inside' && dest.data.isLayout) {
+          const sourceNode = flattenBlocks(blocks).find((b) => b.id === sourceId)
+          if (sourceNode && blockContainsId(sourceNode, targetId)) return
+          onMoveBlockTo(sourceId, targetId, Number(dest.data.childCount ?? 0))
+          return
+        }
+
+        if (!Number.isInteger(targetIndex)) return
+        const insertIndex = pos === 'after' ? targetIndex + 1 : targetIndex
+        onMoveBlockTo(sourceId, targetParentId, insertIndex)
       },
     })
-  }, [blocks, onReorderBlocks])
+  }, [blocks, onMoveBlockTo])
 
   const filteredCatalog = useMemo(() => {
     const kw = pickerSearch.trim().toLowerCase()
@@ -256,10 +490,20 @@ export function BlockSidebar({
       return (
         item.label.toLowerCase().includes(kw) ||
         item.type.toLowerCase().includes(kw) ||
-        item.description.toLowerCase().includes(kw)
+        item.description.toLowerCase().includes(kw) ||
+        item.keywords.some((k) => k.toLowerCase().includes(kw))
       )
     })
   }, [pickerCategory, pickerSearch])
+
+  const openBlockPicker = (targetParentId: string | null = null) => {
+    setPickerTargetParentId(targetParentId)
+    setPickerSearch('')
+    setPickerCategory('全部')
+    setPickerOpen(true)
+  }
+
+  const totalBlocksCount = useMemo(() => flattenBlocks(blocks).length, [blocks])
 
   return (
     <aside className="w-72 shrink-0 border-r border-border bg-card flex flex-col overflow-hidden">
@@ -371,20 +615,18 @@ export function BlockSidebar({
         </div>
       </div>
 
-      {/* Block 编排区 */}
+      {/* Block 嵌套编排区 */}
       <div className="px-3 pt-3 pb-2 flex-between gap-2">
         <div className="flex items-center gap-1.5">
           <Layers className="size-3.5 text-muted-foreground" />
-          <span className="text-xs font-semibold text-foreground">区块编排 ({blocks.length})</span>
+          <span className="text-xs font-semibold text-foreground">
+            区块编排 ({totalBlocksCount})
+          </span>
         </div>
         <Button
           variant="brand"
           size="xs"
-          onClick={() => {
-            setPickerSearch('')
-            setPickerCategory('全部')
-            setPickerOpen(true)
-          }}
+          onClick={() => openBlockPicker(null)}
         >
           <Plus className="size-3" />
           添加区块
@@ -400,7 +642,7 @@ export function BlockSidebar({
             <Button
               variant="outline"
               size="xs"
-              onClick={() => setPickerOpen(true)}
+              onClick={() => openBlockPicker(null)}
             >
               添加区块并切换积木模式
             </Button>
@@ -412,17 +654,33 @@ export function BlockSidebar({
         ) : (
           <div className="space-y-0.5">
             {blocks.map((block, idx) => (
-              <DraggableBlockRow
+              <TreeBlockItem
                 key={block.id}
                 block={block}
+                depth={0}
+                parentId={null}
                 index={idx}
-                selected={selectedBlockId === block.id}
-                onSelect={() => onSelectBlock(block.id)}
-                onToggleHidden={() => onToggleBlockHidden(block.id)}
-                onDuplicate={() => onDuplicateBlock(block.id)}
-                onDelete={() => onDeleteBlock(block.id)}
+                selectedBlockId={selectedBlockId}
+                expandedIds={expandedIds}
+                onToggleExpand={toggleExpand}
+                onSelectBlock={(id) => onSelectBlock(id)}
+                onToggleHidden={onToggleBlockHidden}
+                onDuplicate={onDuplicateBlock}
+                onDelete={onDeleteBlock}
+                onAddChildToLayout={(layoutId) => openBlockPicker(layoutId)}
+                onUngroupLayout={onUngroupLayout}
               />
             ))}
+            <div
+              ref={rootEndRef}
+              className={`mt-2 rounded border border-dashed py-1.5 text-center text-[10px] transition-colors ${
+                rootEndHover
+                  ? 'border-[var(--brand)] bg-[var(--brand-soft)] text-foreground'
+                  : 'border-transparent text-muted-foreground/60'
+              }`}
+            >
+              拖拽至此处可移出容器并置底
+            </div>
           </div>
         )}
       </ScrollArea>
@@ -499,16 +757,20 @@ export function BlockSidebar({
         </DialogContent>
       </Dialog>
 
-      {/* 45 种 Block 分类选择器弹窗 */}
+      {/* 全量 46 种 Block 分类选择器弹窗 */}
       <Dialog
         open={pickerOpen}
         onOpenChange={setPickerOpen}
       >
         <DialogContent className="sm:max-w-3xl max-h-[80vh] flex flex-col gap-3">
           <DialogHeader>
-            <DialogTitle>添加页面区块（共 {BLOCK_CATALOG.length} 种）</DialogTitle>
+            <DialogTitle>
+              {pickerTargetParentId ? '向布局容器添加子区块' : '添加页面区块'}（共{' '}
+              {BLOCK_CATALOG.length} 种）
+            </DialogTitle>
             <DialogDescription>
-              按分类或关键词检索，点击任意区块即可插入页面末尾。
+              按分类或关键词检索，点击任意区块即可插入
+              {pickerTargetParentId ? '选中的布局容器' : '当前页面末尾'}。
             </DialogDescription>
           </DialogHeader>
 
@@ -552,7 +814,7 @@ export function BlockSidebar({
                   variant="outline"
                   className="h-auto flex-col items-start justify-start p-3 text-left whitespace-normal gap-1"
                   onClick={() => {
-                    onAddBlock(def.type)
+                    onAddBlock(def.type, pickerTargetParentId)
                     setPickerOpen(false)
                   }}
                 >

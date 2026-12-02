@@ -1,4 +1,12 @@
-export { dashboardDb, exportEventsToCsv, exportEventsToJson } from './db'
+export {
+  dashboardDb,
+  exportEventsToCsv,
+  exportEventsToJson,
+  exportEventsToXlsx,
+  loadPersistedEvents,
+  loadPersistedMarkersBetween,
+  savePersistedEvents,
+} from './db'
 export { LiveDashboardView, type LiveDashboardViewProps } from './LiveDashboardView'
 export {
   collapseRepeatedDanmaku,
@@ -16,14 +24,19 @@ export {
   fromDanmakuEventModel,
   LAYOUT_PRESETS,
   PANEL_DEFINITIONS,
-  type CollapsedDashboardEvent,
+  type DanmakuConnectionInfo,
   type DashboardEvent,
   type DashboardEventType,
   type DashboardMarker,
   type DashboardNote,
   type DashboardSettings,
+  type GuardLevel,
+  type LayoutColumnCount,
   type LayoutPreset,
   type LayoutPresetId,
   type PanelDefinition,
   type PanelId,
+  type SpeechControlActions,
+  type SpeechControlState,
+  type TranscriptEntry,
 } from './types'

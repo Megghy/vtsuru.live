@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 
 import { resolveFileUrl } from '../api/public-queries'
 
-export type ExtendedBlockType = BlockType | 'socialLinks'
+export type ExtendedBlockType = BlockType
 
 export interface BlockRendererProps {
   node: BlockNode

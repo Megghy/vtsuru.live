@@ -33,6 +33,14 @@ export interface LiveBridgeCapabilities {
   canControlVts: boolean
   canSaveClip: boolean
   canTranscript: boolean
+  canRpc?: boolean
+}
+
+interface ObsFilterCapabilitySnapshot {
+  filterKinds: string[]
+  hasShaderFilter: boolean
+  hasCompositeBlur: boolean
+  canStageLocalAssets: boolean
 }
 
 export interface LiveRoomStatsSnapshot {
@@ -43,6 +51,10 @@ export interface LiveRoomStatsSnapshot {
   likeCount?: number
   obsConnected?: boolean
   obsStreaming?: boolean
+  obsRecording?: boolean
+  obsRecordPaused?: boolean
+  obsVirtualCamActive?: boolean
+  obsReplayBufferActive?: boolean
   obsCurrentScene?: string
   obsScenes?: string[]
   obsFps?: number
@@ -51,6 +63,7 @@ export interface LiveRoomStatsSnapshot {
 
 export interface ObsNativeFilterSyncPayload {
   targetSourceName: string
+  managedPrefix?: string
   filters: Array<{
     name: string
     kind: string
@@ -64,14 +77,27 @@ export interface LivePlatformBridge {
   sendDanmaku?: (roomId: number, message: string) => Promise<void>
   updateRoomTitle?: (roomId: number, title: string) => Promise<void>
   banRoomUser?: (roomId: number, uid: number, hour?: number) => Promise<void>
+  unbanRoomUser?: (roomId: number, uid: number) => Promise<void>
+  addRoomAdmin?: (roomId: number, uid: number) => Promise<void>
+  removeRoomAdmin?: (roomId: number, uid: number) => Promise<void>
+  muteRoomUser?: (roomId: number, uid: number, hour?: number) => Promise<void>
+  toggleRoomMute?: (roomId: number, level: number) => Promise<void>
   obsSwitchScene?: (sceneName: string) => Promise<void>
   obsToggleStream?: (streaming: boolean) => Promise<void>
+  obsToggleRecord?: (recording: boolean) => Promise<void>
+  obsPauseRecord?: (paused: boolean) => Promise<void>
+  obsToggleVirtualCam?: (active: boolean) => Promise<void>
   obsToggleSource?: (sceneName: string, sourceName: string, visible: boolean) => Promise<void>
+  obsGetFilterCapabilities?: () => Promise<ObsFilterCapabilitySnapshot>
   obsSyncFilters?: (payload: ObsNativeFilterSyncPayload) => Promise<void>
   obsSaveReplayBuffer?: () => Promise<void>
+  obsToggleReplayBuffer?: (active: boolean) => Promise<void>
   vtsTriggerHotkey?: (hotkeyId: string) => Promise<void>
   vtsTriggerExpression?: (expressionFile: string, active: boolean) => Promise<void>
+  vtsTriggerMacro?: (macroId: string) => Promise<void>
   getLiveRoomStats?: (roomId: number, uid: number) => Promise<LiveRoomStatsSnapshot | null>
+  getNowPlaying?: () => Promise<{ title: string; artist?: string; playing?: boolean } | null>
+  pingDesktopRpc?: () => Promise<boolean>
 }
 
 export interface PlatformAdapter {

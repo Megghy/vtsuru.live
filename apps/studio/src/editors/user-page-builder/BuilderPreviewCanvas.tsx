@@ -1,3 +1,4 @@
+import './builder-surfaces.css'
 import {
   getPageBackgroundCssVars,
   getSiteTemplate,
@@ -12,370 +13,71 @@ import {
   type UserPagesSettings,
 } from '@vtsuru/scene-core/user-page'
 import { acquireGoogleFont } from '@vtsuru/shared'
-import { Avatar, AvatarFallback, AvatarImage, Badge, Button, SimpleTooltip } from '@vtsuru/ui'
 import {
-  Calendar,
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+  Badge,
+  Button,
+  SimpleTooltip,
+  ToggleGroup,
+  ToggleGroupItem,
+  VtsuruLogo,
+} from '@vtsuru/ui'
+import {
   Code2,
   ExternalLink,
-  Image as ImageIcon,
+  Maximize2,
+  Menu,
   Monitor,
-  Music,
-  Radio,
+  Moon,
+  MousePointerClick,
+  MousePointer,
   Smartphone,
+  Sun,
+  Tablet,
+  Terminal,
 } from 'lucide-react'
 import { type CSSProperties, useEffect, useMemo, useState } from 'react'
 
+import { useAccount } from '../../auth/useAccount'
 import { BLOCK_CATALOG_MAP } from './blockCatalog'
+import { BlockPreviewContent } from './BuilderPreviewRenderers'
+import { inspectCustomCssAsync } from './cssAstGuard'
+import { resolveBuilderFileUrl } from './fileResources'
+import { TsxSandboxPreview } from './TsxSandboxPreview'
+import { HOME_PAGE_KEY } from './useUserPageBuilder'
 
 interface BuilderPreviewCanvasProps {
   settings: UserPagesSettings
+  activePageKey: string
   activePage: UserPageConfig
   blocks: BlockNode[]
   selectedBlockId: string | null
+  onSelectPage: (pageKey: string) => void
   onSelectBlock: (blockId: string | null) => void
   onOpenDraftPreview: () => void
   onOpenCustomPageCode: () => void
 }
 
-function asStr(v: unknown, fallback = ''): string {
-  return typeof v === 'string' ? v : fallback
-}
-
-function asArr<T>(v: unknown): T[] {
-  return Array.isArray(v) ? (v as T[]) : []
-}
-
-function BlockPreviewContent({ block }: { block: BlockNode }) {
-  const p = block.props
-  switch (block.type) {
-    case 'profile':
-      return (
-        <div className="flex flex-wrap items-center gap-4 rounded-[var(--radius)] border border-border bg-card p-5">
-          <Avatar className="size-16 border border-border">
-            {asStr(p.avatarUrl) ? (
-              <AvatarImage
-                src={asStr(p.avatarUrl)}
-                alt={asStr(p.name)}
-              />
-            ) : null}
-            <AvatarFallback className="text-base font-bold">
-              {asStr(p.name, 'VT').slice(0, 2).toUpperCase()}
-            </AvatarFallback>
-          </Avatar>
-          <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg font-bold text-foreground m-0">
-                {asStr(p.name, 'VTsuru 主播')}
-              </h2>
-              {p.showLiveBadge !== false ? (
-                <Badge className="bg-primary text-primary-foreground">
-                  <Radio className="size-3" />
-                  直播档案
-                </Badge>
-              ) : null}
-            </div>
-            {asStr(p.subtitle) ? (
-              <p className="text-xs font-medium text-primary m-0">{asStr(p.subtitle)}</p>
-            ) : null}
-            {asStr(p.bio) ? (
-              <p className="text-xs text-muted-foreground leading-relaxed m-0">{asStr(p.bio)}</p>
-            ) : null}
-          </div>
-        </div>
-      )
-
-    case 'heading': {
-      const align = asStr(p.align, 'left')
-      return (
-        <div
-          className={`space-y-1 py-1 ${
-            align === 'center' ? 'text-center' : align === 'right' ? 'text-right' : 'text-left'
-          }`}
-        >
-          <h3 className="text-base font-bold text-foreground m-0">{asStr(p.text, '分组标题')}</h3>
-          {asStr(p.subtext) ? (
-            <p className="text-xs text-muted-foreground m-0">{asStr(p.subtext)}</p>
-          ) : null}
-        </div>
-      )
-    }
-
-    case 'text':
-      return (
-        <div className="rounded-[var(--radius)] border border-border bg-card p-4 text-xs leading-relaxed text-foreground whitespace-pre-wrap">
-          {asStr(p.content, '纯文本段落内容')}
-        </div>
-      )
-
-    case 'richText':
-      return (
-        <div
-          className="rounded-[var(--radius)] border border-border bg-card p-4 text-xs leading-relaxed text-foreground prose prose-sm max-w-none"
-          dangerouslySetInnerHTML={{ __html: asStr(p.html, '<p>富文本区块</p>') }}
-        />
-      )
-
-    case 'alert':
-      return (
-        <div className="rounded-[var(--radius)] border border-primary/40 bg-primary/10 p-4 space-y-1">
-          <div className="text-xs font-semibold text-foreground">{asStr(p.title, '公告提醒')}</div>
-          <div className="text-xs text-muted-foreground">{asStr(p.content)}</div>
-        </div>
-      )
-
-    case 'featureNav':
-      return (
-        <div className="rounded-[var(--radius)] border border-border bg-card p-4 space-y-3">
-          <div className="text-xs font-semibold text-foreground">
-            {asStr(p.title, '频道功能导航')}
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {USER_FEATURE_DEFINITIONS.filter((f) => f.showInDefaultNav).map((feat) => (
-              <div
-                key={feat.key}
-                className="rounded-[var(--radius)] border border-border bg-secondary px-3 py-2 text-center text-xs font-medium text-secondary-foreground"
-              >
-                {feat.label}
-              </div>
-            ))}
-          </div>
-        </div>
-      )
-
-    case 'liveStatus':
-      return (
-        <div className="rounded-[var(--radius)] border border-border bg-card p-4 flex-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="size-2.5 rounded-full bg-emerald-500 shrink-0" />
-            <div className="min-w-0">
-              <div className="text-xs font-semibold text-foreground truncate">
-                {asStr(p.title, '实时开播状态')}
-              </div>
-              <div className="text-[11px] text-muted-foreground truncate">
-                直播中 / 最近场次数据自动同步
-              </div>
-            </div>
-          </div>
-          <Badge variant="outline">进入直播间</Badge>
-        </div>
-      )
-
-    case 'songList':
-      return (
-        <div className="rounded-[var(--radius)] border border-border bg-card p-4 space-y-2.5">
-          <div className="flex-between">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-              <Music className="size-3.5 text-primary" />
-              <span>{asStr(p.title, '歌单预览')}</span>
-            </div>
-            <Badge variant="secondary">支持点歌</Badge>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-            {['夜に駆ける - YOASOBI', '群青 - YOASOBI', '稻香 - 周杰伦', 'Lemon - 米津玄师'].map(
-              (song) => (
-                <div
-                  key={song}
-                  className="rounded-md border border-border/70 bg-muted/50 px-2.5 py-1.5 text-xs text-foreground truncate"
-                >
-                  {song}
-                </div>
-              ),
-            )}
-          </div>
-        </div>
-      )
-
-    case 'streamSchedule':
-      return (
-        <div className="rounded-[var(--radius)] border border-border bg-card p-4 space-y-2.5">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-            <Calendar className="size-3.5 text-primary" />
-            <span>{asStr(p.title, '本周直播日程')}</span>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            {[
-              { day: '周三 20:00', name: '独立游戏实况' },
-              { day: '周五 20:00', name: '周五歌回专场' },
-              { day: '周日 21:00', name: '棉花糖杂谈回' },
-            ].map((item) => (
-              <div
-                key={item.day}
-                className="rounded-md border border-border/70 bg-muted/50 p-2.5 space-y-0.5"
-              >
-                <div className="text-[11px] font-mono text-primary">{item.day}</div>
-                <div className="text-xs font-medium text-foreground">{item.name}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )
-
-    case 'links': {
-      const items = asArr<{ label: string; url: string; description?: string }>(p.items)
-      return (
-        <div className="rounded-[var(--radius)] border border-border bg-card p-4 space-y-2.5">
-          <div className="text-xs font-semibold text-foreground">{asStr(p.title, '外链导航')}</div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {items.map((item) => (
-              <div
-                key={`${item.label}-${item.url}`}
-                className="flex-between gap-2 rounded-[var(--radius)] border border-border bg-secondary/70 px-3 py-2"
-              >
-                <div className="min-w-0">
-                  <div className="text-xs font-medium text-foreground truncate">{item.label}</div>
-                  {item.description ? (
-                    <div className="text-[11px] text-muted-foreground truncate">
-                      {item.description}
-                    </div>
-                  ) : null}
-                </div>
-                <ExternalLink className="size-3.5 shrink-0 text-muted-foreground" />
-              </div>
-            ))}
-          </div>
-        </div>
-      )
-    }
-
-    case 'tags': {
-      const items = asArr<string>(p.items)
-      return (
-        <div className="rounded-[var(--radius)] border border-border bg-card p-4 space-y-2">
-          {asStr(p.title) ? (
-            <div className="text-xs font-semibold text-foreground">{asStr(p.title)}</div>
-          ) : null}
-          <div className="flex flex-wrap gap-1.5">
-            {items.map((tag) => (
-              <Badge
-                key={tag}
-                variant="secondary"
-              >
-                {tag}
-              </Badge>
-            ))}
-          </div>
-        </div>
-      )
-    }
-
-    case 'image':
-      return (
-        <div className="rounded-[var(--radius)] border border-border bg-card overflow-hidden">
-          {asStr(p.url) ? (
-            <img
-              src={asStr(p.url)}
-              alt={asStr(p.caption)}
-              className="w-full max-h-72 object-cover"
-            />
-          ) : (
-            <div className="h-36 flex-center flex-col gap-1.5 text-muted-foreground bg-muted/40">
-              <ImageIcon className="size-6 opacity-70" />
-              <span className="text-xs">图片区块（在右侧填写图片 URL）</span>
-            </div>
-          )}
-          {asStr(p.caption) ? (
-            <div className="px-3 py-2 text-[11px] text-muted-foreground">{asStr(p.caption)}</div>
-          ) : null}
-        </div>
-      )
-
-    case 'quote':
-      return (
-        <blockquote className="m-0 rounded-[var(--radius)] border-l-4 border-primary bg-card p-4 space-y-1">
-          <p className="m-0 text-xs italic text-foreground">{asStr(p.text)}</p>
-          {asStr(p.author) ? (
-            <footer className="text-[11px] text-muted-foreground">— {asStr(p.author)}</footer>
-          ) : null}
-        </blockquote>
-      )
-
-    case 'divider':
-      return (
-        <div className="flex items-center gap-3 py-2">
-          <span className="h-px flex-1 bg-border" />
-          {asStr(p.label) ? (
-            <span className="text-[11px] text-muted-foreground">{asStr(p.label)}</span>
-          ) : null}
-          <span className="h-px flex-1 bg-border" />
-        </div>
-      )
-
-    case 'spacer':
-      return (
-        <div
-          className="border border-dashed border-border/50 rounded-md flex-center text-[10px] text-muted-foreground"
-          style={{ height: `${typeof p.height === 'number' ? p.height : 32}px` }}
-        >
-          留白 {typeof p.height === 'number' ? p.height : 32}px
-        </div>
-      )
-
-    case 'button':
-      return (
-        <div className="py-1">
-          <span className="inline-flex items-center justify-center rounded-[var(--radius)] bg-primary px-4 py-2 text-xs font-medium text-primary-foreground">
-            {asStr(p.label, '操作按钮')}
-          </span>
-        </div>
-      )
-
-    case 'footer':
-      return (
-        <div className="border-t border-border pt-4 text-center text-[11px] text-muted-foreground">
-          {asStr(p.text, 'Powered by VTsuru')}
-        </div>
-      )
-
-    case 'customHtml':
-      return (
-        <div className="rounded-[var(--radius)] border border-dashed border-primary/60 bg-card p-4 space-y-1.5">
-          <div className="flex-between">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-              <Code2 className="size-3.5 text-primary" />
-              <span>自定义 React (.tsx) 沙箱组件</span>
-            </div>
-            <Badge variant="outline">{asStr(p.tsxSource).length} 字符</Badge>
-          </div>
-          <p className="text-[11px] text-muted-foreground m-0">
-            沙箱运行态请点击顶部「草稿全屏预览」查看真实渲染效果。
-          </p>
-        </div>
-      )
-
-    default: {
-      const def = BLOCK_CATALOG_MAP[block.type]
-      return (
-        <div className="rounded-[var(--radius)] border border-border bg-card p-4 space-y-1">
-          <div className="flex-between gap-2">
-            <span className="text-xs font-semibold text-foreground">
-              {asStr(p.title, def?.label ?? block.type)}
-            </span>
-            <Badge
-              variant="outline"
-              className="text-[10px]"
-            >
-              {def?.category ?? '区块'}
-            </Badge>
-          </div>
-          <p className="text-[11px] text-muted-foreground m-0">
-            {asStr(p.description, def?.description ?? '')}
-          </p>
-        </div>
-      )
-    }
-  }
-}
+type PreviewViewport = 'desktop' | 'tablet' | 'mobile' | 'fit'
+type CanvasInteractionMode = 'select' | 'interact'
 
 export function BuilderPreviewCanvas({
   settings,
+  activePageKey,
   activePage,
   blocks,
   selectedBlockId,
+  onSelectPage,
   onSelectBlock,
   onOpenDraftPreview,
   onOpenCustomPageCode,
 }: BuilderPreviewCanvasProps) {
-  const [viewport, setViewport] = useState<'desktop' | 'mobile'>('desktop')
+  const { account } = useAccount()
+  const [viewport, setViewport] = useState<PreviewViewport>('desktop')
+  const [pointerMode, setPointerMode] = useState<CanvasInteractionMode>('select')
+  const [previewDarkOverride, setPreviewDarkOverride] = useState<boolean | null>(null)
 
   const templateId = resolveSiteTemplateId(settings.siteTemplate)
   const templateDef = getSiteTemplate(templateId)
@@ -385,14 +87,18 @@ export function BuilderPreviewCanvas({
     [templateId, settings.theme, activePage.theme],
   )
 
+  const themeLocked = mergedTheme.pageThemeMode === 'light' || mergedTheme.pageThemeMode === 'dark'
+
   const effectiveIsDark = useMemo(() => {
     const fallbackDark =
-      typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
+      previewDarkOverride ??
+      (typeof document !== 'undefined' && document.documentElement.classList.contains('dark'))
     return resolvePageThemeIsDark(mergedTheme.pageThemeMode, fallbackDark)
-  }, [mergedTheme.pageThemeMode])
+  }, [mergedTheme.pageThemeMode, previewDarkOverride])
 
   const resolvedBg = useMemo(
-    () => resolvePageBackground(activePage.background ?? settings.background),
+    () =>
+      resolvePageBackground(activePage.background ?? settings.background, resolveBuilderFileUrl),
     [activePage.background, settings.background],
   )
 
@@ -403,7 +109,7 @@ export function BuilderPreviewCanvas({
       resolvedBg?.type === 'color' ? resolvedBg.color : undefined,
     )
     const bgVars = resolvedBg ? getPageBackgroundCssVars(resolvedBg, effectiveIsDark) : {}
-    return { ...themeVars, ...bgVars } as CSSProperties
+    return { ...themeVars, ...bgVars }
   }, [effectiveIsDark, mergedTheme, resolvedBg])
 
   useEffect(() => {
@@ -412,36 +118,207 @@ export function BuilderPreviewCanvas({
     return acquireGoogleFont(font)
   }, [mergedTheme.fontFamily])
 
-  const previewBgStyle: CSSProperties = {
-    ...rootCssVars,
-    fontFamily: 'var(--vtsuru-page-font-family, inherit)',
-    backgroundColor:
-      resolvedBg?.type === 'color'
-        ? resolvedBg.color
-        : effectiveIsDark
-          ? templateDef.previewSwatches[0]
-          : templateDef.previewSwatches[0],
-    backgroundImage:
-      resolvedBg?.type === 'image' && resolvedBg.imagePath
-        ? `linear-gradient(var(--user-page-bg-scrim, transparent), var(--user-page-bg-scrim, transparent)), url("${resolvedBg.imagePath}")`
-        : undefined,
-    backgroundSize: resolvedBg?.type === 'image' ? 'var(--user-page-bg-size, cover)' : undefined,
-    backgroundPosition: 'center',
-  }
+  // Live inject validated customCss
+  useEffect(() => {
+    const rawCss = settings.customCss?.trim() ?? ''
+    if (!rawCss) return
+    let cancelled = false
+    let styleEl: HTMLStyleElement | null = null
+    void inspectCustomCssAsync(rawCss, 64 * 1024).then((res) => {
+      if (cancelled || res.issues.length > 0 || !res.css) return undefined
+      styleEl = document.createElement('style')
+      styleEl.dataset.vtsuruBuilderCustomCss = 'true'
+      styleEl.textContent = res.css
+      document.head.appendChild(styleEl)
+      return undefined
+    })
+    return () => {
+      cancelled = true
+      styleEl?.remove()
+    }
+  }, [settings.customCss])
+
+  const navItems = useMemo(() => {
+    const list: Array<{ key: string; label: string }> = [
+      { key: HOME_PAGE_KEY, label: settings.home?.title || '首页' },
+      ...USER_FEATURE_DEFINITIONS.filter((f) => f.showInDefaultNav).map((f) => ({
+        key: `feature:${f.key}`,
+        label: f.label,
+      })),
+    ]
+    for (const [slug, cfg] of Object.entries(settings.pages ?? {})) {
+      if (cfg.navVisible !== false) {
+        list.push({ key: slug, label: cfg.title || slug })
+      }
+    }
+    return list
+  }, [settings.home?.title, settings.pages])
+
+  const displayName = account?.streamerInfo?.name || account?.name || 'VTsuru 主播'
+  const avatarUrl = resolveBuilderFileUrl(account?.streamerInfo?.faceUrl || account?.avatarUrl)
+  const bgClasses = resolvedBg
+    ? `bg-host ${resolvedBg.blurMode === 'background' ? 'bg-blur' : ''} ${
+        resolvedBg.blurMode === 'glass' ? 'glass' : ''
+      }`
+    : ''
+
+  const viewportClass =
+    viewport === 'mobile'
+      ? 'max-w-[375px]'
+      : viewport === 'tablet'
+        ? 'max-w-[768px]'
+        : viewport === 'desktop'
+          ? 'max-w-5xl'
+          : 'max-w-none'
+
+  const mainContent = (
+    <div
+      className="mx-auto w-full space-y-3"
+      style={{ maxWidth: mergedTheme.pageMaxWidth || '880px' }}
+      onClick={() => {
+        if (pointerMode === 'select') onSelectBlock(null)
+      }}
+    >
+      {activePage.mode === 'custom' ? (
+        <div className="space-y-3">
+          <div className="flex-between gap-2 rounded-[var(--radius)] border border-border bg-card/85 px-3 py-2">
+            <div className="flex items-center gap-2 text-xs font-medium text-foreground">
+              <Code2 className="size-4 text-primary" />
+              <span>整页自定义 TSX 沙箱预览</span>
+            </div>
+            <Button
+              variant="outline"
+              size="xs"
+              onClick={onOpenCustomPageCode}
+            >
+              编辑 .tsx / CSS
+            </Button>
+          </div>
+          <TsxSandboxPreview
+            config={activePage.custom ?? {}}
+            themeVars={rootCssVars}
+            isDark={effectiveIsDark}
+            mode="custom"
+          />
+        </div>
+      ) : activePage.mode === 'legacy' || activePage.mode === 'contrib' ? (
+        <div className="rounded-[var(--radius)] border border-border bg-card p-6 text-center space-y-2">
+          <div className="text-sm font-semibold text-foreground">
+            {activePage.mode === 'legacy' ? '经典档案主页视图' : '社区投稿展示视图'}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            该模式由系统自动排版账号资料与已启用功能模块，完整继承当前整站模板与主题变量。
+          </p>
+        </div>
+      ) : blocks.length === 0 ? (
+        <div className="rounded-[var(--radius)] border border-dashed border-border bg-card/70 p-10 text-center text-xs text-muted-foreground">
+          点击左侧「添加区块」插入内容，即可在此实时预览与点选编辑。
+        </div>
+      ) : (
+        blocks.map((block) => {
+          const selected = selectedBlockId === block.id
+          return (
+            <div
+              key={block.id}
+              onClick={(e) => {
+                if (pointerMode !== 'select') return
+                e.stopPropagation()
+                onSelectBlock(block.id)
+              }}
+              className={`relative rounded-[var(--radius)] transition-all ${
+                pointerMode === 'select' ? 'cursor-pointer' : ''
+              } ${block.hidden ? 'opacity-40' : ''} ${
+                selected
+                  ? 'ring-2 ring-[var(--brand)] ring-offset-2 ring-offset-transparent'
+                  : pointerMode === 'select'
+                    ? 'hover:ring-1 hover:ring-[var(--brand)]/60'
+                    : ''
+              }`}
+            >
+              {selected ? (
+                <span className="pointer-events-none absolute -top-2.5 right-2 z-10 rounded-full bg-[var(--brand)] px-2 py-0.5 text-[10px] font-medium text-white shadow-sm">
+                  {block.name?.trim() || BLOCK_CATALOG_MAP[block.type]?.label || block.type}
+                </span>
+              ) : null}
+              <div className={pointerMode === 'select' ? 'pointer-events-none' : ''}>
+                <BlockPreviewContent
+                  block={block}
+                  allBlocks={blocks}
+                  themeVars={rootCssVars}
+                  isDark={effectiveIsDark}
+                  selectedBlockId={selectedBlockId}
+                  onSelectBlock={(id) => onSelectBlock(id)}
+                />
+              </div>
+            </div>
+          )
+        })
+      )}
+    </div>
+  )
 
   return (
     <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden bg-muted/40">
-      {/* 视口控制栏 */}
+      {/* 视口与交互控制栏 */}
       <div className="h-10 shrink-0 border-b border-border bg-card/70 px-3 flex-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <Badge variant="outline">{templateDef.name}</Badge>
           <span className="text-[11px] text-muted-foreground truncate hidden sm:inline">
-            {effectiveIsDark ? '深色模式' : '浅色模式'} · {templateDef.shellLabel}
+            {effectiveIsDark ? '深色' : '浅色'} · {templateDef.shellLabel}
           </span>
         </div>
 
-        <div className="flex items-center gap-1">
-          <SimpleTooltip content="桌面端全宽视口 (100%)">
+        <div className="flex items-center gap-1.5">
+          <ToggleGroup
+            value={[pointerMode]}
+            onValueChange={(vals) => {
+              const v = vals[0]
+              if (v === 'select' || v === 'interact') setPointerMode(v)
+            }}
+          >
+            <SimpleTooltip content="选择模式：点击画布中的区块快速选中编辑">
+              <ToggleGroupItem
+                value="select"
+                aria-label="点选区块模式"
+              >
+                <MousePointer className="size-3.5" />
+                <span className="hidden md:inline">点选</span>
+              </ToggleGroupItem>
+            </SimpleTooltip>
+            <SimpleTooltip content="交互模式：直接测试折叠问答、TSX 沙箱与表单交互">
+              <ToggleGroupItem
+                value="interact"
+                aria-label="交互测试模式"
+              >
+                <MousePointerClick className="size-3.5" />
+                <span className="hidden md:inline">交互</span>
+              </ToggleGroupItem>
+            </SimpleTooltip>
+          </ToggleGroup>
+
+          <SimpleTooltip
+            content={
+              themeLocked
+                ? '当前主题已锁定明暗模式'
+                : effectiveIsDark
+                  ? '切换浅色预览'
+                  : '切换深色预览'
+            }
+          >
+            <span>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                disabled={themeLocked}
+                onClick={() => setPreviewDarkOverride((prev) => !(prev ?? effectiveIsDark))}
+                aria-label="切换预览明暗"
+              >
+                {effectiveIsDark ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
+              </Button>
+            </span>
+          </SimpleTooltip>
+
+          <SimpleTooltip content="桌面端视口 (1024px)">
             <Button
               variant={viewport === 'desktop' ? 'secondary' : 'ghost'}
               size="icon-xs"
@@ -449,6 +326,16 @@ export function BuilderPreviewCanvas({
               aria-label="桌面视口"
             >
               <Monitor className="size-3.5" />
+            </Button>
+          </SimpleTooltip>
+          <SimpleTooltip content="平板端视口 (768px)">
+            <Button
+              variant={viewport === 'tablet' ? 'secondary' : 'ghost'}
+              size="icon-xs"
+              onClick={() => setViewport('tablet')}
+              aria-label="平板视口"
+            >
+              <Tablet className="size-3.5" />
             </Button>
           </SimpleTooltip>
           <SimpleTooltip content="移动端视口 (375px)">
@@ -461,6 +348,17 @@ export function BuilderPreviewCanvas({
               <Smartphone className="size-3.5" />
             </Button>
           </SimpleTooltip>
+          <SimpleTooltip content="自适应铺满画布">
+            <Button
+              variant={viewport === 'fit' ? 'secondary' : 'ghost'}
+              size="icon-xs"
+              onClick={() => setViewport('fit')}
+              aria-label="自适应视口"
+            >
+              <Maximize2 className="size-3.5" />
+            </Button>
+          </SimpleTooltip>
+
           <Button
             variant="outline"
             size="xs"
@@ -468,7 +366,7 @@ export function BuilderPreviewCanvas({
             className="ml-1"
           >
             <ExternalLink className="size-3" />
-            <span>真实全屏预览</span>
+            <span className="hidden sm:inline">真实全屏预览</span>
           </Button>
         </div>
       </div>
@@ -477,101 +375,179 @@ export function BuilderPreviewCanvas({
       <div className="flex-1 min-h-0 overflow-auto scrollbar-thin p-4 md:p-6 flex justify-center">
         <div
           data-site-template={templateId}
-          className={`page-root w-full transition-[max-width] duration-150 rounded-xl border border-border shadow-lg overflow-hidden flex flex-col ${
-            viewport === 'mobile' ? 'max-w-[375px]' : 'max-w-4xl'
-          }`}
-          style={previewBgStyle}
+          data-shell-mode={templateDef.shellMode}
+          className={`page-root relative w-full transition-[max-width] duration-150 rounded-xl border border-border shadow-lg overflow-hidden flex flex-col min-h-[540px] ${
+            effectiveIsDark ? 'dark' : ''
+          } ${bgClasses} ${viewportClass}`}
+          style={rootCssVars as CSSProperties}
         >
-          {/* 模拟整站壳层导航条 */}
-          <div className="border-b border-border bg-card/85 backdrop-blur-md px-4 py-2.5 flex-between gap-2">
-            <span className="text-xs font-semibold text-foreground truncate">
-              {activePage.title || '频道主页'}
-            </span>
-            <div className="flex items-center gap-1.5">
-              <Badge
-                variant="secondary"
-                className="text-[10px]"
-              >
-                {templateDef.shellLabel}
-              </Badge>
-            </div>
-          </div>
+          {resolvedBg ? (
+            <>
+              <div className="page-root__bg-layer" />
+              <div className="page-root__scrim-layer" />
+            </>
+          ) : null}
 
-          {/* 页面正文 */}
-          <div
-            className="flex-1 p-4 md:p-6 mx-auto w-full space-y-3"
-            style={{ maxWidth: mergedTheme.pageMaxWidth || '820px' }}
-            onClick={() => onSelectBlock(null)}
-          >
-            {activePage.mode === 'custom' ? (
-              <div className="rounded-[var(--radius)] border border-dashed border-primary/60 bg-card p-6 text-center space-y-3">
-                <Code2 className="size-8 mx-auto text-primary" />
-                <div className="text-sm font-semibold text-foreground">
-                  当前页面为自定义 React (.tsx) 沙箱模式
-                </div>
-                <p className="text-xs text-muted-foreground max-w-md mx-auto">
-                  当前源码长度 {activePage.custom?.tsxSource?.length ?? 0} 字符。可使用 Monaco
-                  编辑源码，或点击「真实全屏预览」在独立沙箱运行。
-                </p>
-                <div className="flex-center gap-2">
-                  <Button
-                    variant="brand"
-                    onClick={onOpenCustomPageCode}
-                  >
-                    <Code2 className="size-3.5" />
-                    编辑 .tsx 代码
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={onOpenDraftPreview}
-                  >
-                    <ExternalLink className="size-3.5" />
-                    打开沙箱预览
-                  </Button>
-                </div>
-              </div>
-            ) : activePage.mode === 'legacy' || activePage.mode === 'contrib' ? (
-              <div className="rounded-[var(--radius)] border border-border bg-card p-6 text-center space-y-2">
-                <div className="text-sm font-semibold text-foreground">
-                  {activePage.mode === 'legacy' ? '经典档案主页视图' : '社区投稿展示视图'}
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  该模式由系统自动排版账号资料与已启用功能模块，仍完整继承当前所选整站模板与主题变量。
-                </p>
-              </div>
-            ) : blocks.length === 0 ? (
-              <div className="rounded-[var(--radius)] border border-dashed border-border bg-card/70 p-10 text-center text-xs text-muted-foreground">
-                点击左侧「添加区块」插入内容，即可在此实时预览与点选编辑。
-              </div>
-            ) : (
-              blocks.map((block) => {
-                const selected = selectedBlockId === block.id
-                return (
-                  <div
-                    key={block.id}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      onSelectBlock(block.id)
-                    }}
-                    className={`relative rounded-[var(--radius)] cursor-pointer transition-all ${
-                      block.hidden ? 'opacity-40' : ''
-                    } ${
-                      selected
-                        ? 'ring-2 ring-[var(--brand)] ring-offset-2 ring-offset-transparent'
-                        : 'hover:ring-1 hover:ring-[var(--brand)]/60'
-                    }`}
-                  >
-                    {selected ? (
-                      <span className="pointer-events-none absolute -top-2.5 right-2 z-10 rounded-full bg-[var(--brand)] px-2 py-0.5 text-[10px] font-medium text-white shadow-sm">
-                        {BLOCK_CATALOG_MAP[block.type]?.label ?? block.type}
-                      </span>
+          {/* 7 套模板对应壳层 Chrome */}
+          {templateDef.shellMode === 'classic-sidebar' ? (
+            <div className="relative z-10 flex flex-1 flex-col min-h-0">
+              <header className="h-11 shrink-0 border-b border-border bg-card/85 backdrop-blur-md px-3 flex-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <VtsuruLogo size={16} />
+                  <Avatar className="size-5 border border-border">
+                    {avatarUrl ? (
+                      <AvatarImage
+                        src={avatarUrl}
+                        alt={displayName}
+                      />
                     ) : null}
-                    <BlockPreviewContent block={block} />
-                  </div>
-                )
-              })
-            )}
-          </div>
+                    <AvatarFallback className="text-[9px]">
+                      {displayName.slice(0, 1).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="text-xs font-semibold truncate">{displayName}</span>
+                </div>
+                <Badge
+                  variant="secondary"
+                  className="text-[10px]"
+                >
+                  {activePage.title || '首页'}
+                </Badge>
+              </header>
+              <div className="flex flex-1 min-h-0">
+                {viewport !== 'mobile' ? (
+                  <aside className="w-40 shrink-0 border-r border-border bg-card/75 backdrop-blur-md p-2 space-y-1">
+                    {navItems.map((item) => {
+                      const active = item.key === activePageKey
+                      return (
+                        <Button
+                          key={item.key}
+                          variant={active ? 'default' : 'ghost'}
+                          size="xs"
+                          className="w-full justify-start"
+                          onClick={() => {
+                            if (!item.key.startsWith('feature:')) onSelectPage(item.key)
+                          }}
+                        >
+                          <span className="truncate">{item.label}</span>
+                        </Button>
+                      )
+                    })}
+                  </aside>
+                ) : null}
+                <main className="viewer-page-content flex-1 min-w-0 p-4 md:p-6">{mainContent}</main>
+              </div>
+            </div>
+          ) : templateDef.shellMode === 'top-bar' ? (
+            <div className="relative z-10 flex flex-1 flex-col min-h-0">
+              <header className="h-12 shrink-0 border-b border-border bg-card/85 backdrop-blur-md px-4 flex-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Avatar className="size-6 border border-border">
+                    {avatarUrl ? (
+                      <AvatarImage
+                        src={avatarUrl}
+                        alt={displayName}
+                      />
+                    ) : null}
+                    <AvatarFallback className="text-[10px]">
+                      {displayName.slice(0, 1).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="text-xs font-semibold truncate">{displayName}</span>
+                </div>
+                {viewport !== 'mobile' ? (
+                  <nav className="flex items-center gap-1 overflow-x-auto">
+                    {navItems.slice(0, 6).map((item) => (
+                      <Button
+                        key={item.key}
+                        variant={item.key === activePageKey ? 'default' : 'ghost'}
+                        size="xs"
+                        onClick={() => {
+                          if (!item.key.startsWith('feature:')) onSelectPage(item.key)
+                        }}
+                      >
+                        {item.label}
+                      </Button>
+                    ))}
+                  </nav>
+                ) : (
+                  <Menu className="size-4 text-muted-foreground" />
+                )}
+              </header>
+              <main className="viewer-page-content flex-1 min-w-0 p-4 md:p-6">{mainContent}</main>
+            </div>
+          ) : templateDef.shellMode === 'floating-dock' ? (
+            <div className="relative z-10 flex flex-1 flex-col min-h-0">
+              <header className="px-4 pt-3 flex-between gap-2">
+                <div className="flex items-center gap-1.5 rounded-full border border-border bg-card/80 px-2.5 py-1 backdrop-blur-xl">
+                  <Avatar className="size-5 border border-border">
+                    {avatarUrl ? (
+                      <AvatarImage
+                        src={avatarUrl}
+                        alt={displayName}
+                      />
+                    ) : null}
+                    <AvatarFallback className="text-[9px]">
+                      {displayName.slice(0, 1).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="text-xs font-semibold truncate">{displayName}</span>
+                </div>
+                <Badge
+                  variant="outline"
+                  className="rounded-full"
+                >
+                  {templateDef.shellLabel}
+                </Badge>
+              </header>
+              <main className="viewer-page-content flex-1 min-w-0 p-4 md:p-6">{mainContent}</main>
+              <div className="pb-3 flex justify-center">
+                <div className="flex items-center gap-1 rounded-full border border-border bg-card/85 px-2 py-1 backdrop-blur-xl shadow-md">
+                  {navItems.slice(0, 5).map((item) => (
+                    <Button
+                      key={item.key}
+                      variant={item.key === activePageKey ? 'default' : 'ghost'}
+                      size="xs"
+                      className="rounded-full"
+                      onClick={() => {
+                        if (!item.key.startsWith('feature:')) onSelectPage(item.key)
+                      }}
+                    >
+                      {item.label}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : (
+            /* os-desktop */
+            <div className="relative z-10 flex flex-1 flex-col min-h-0">
+              <header className="h-9 shrink-0 border-b-2 border-primary/50 bg-card/95 px-3 flex-between font-mono text-[11px]">
+                <span className="inline-flex items-center gap-1 bg-primary px-1.5 py-0.5 font-bold text-primary-foreground">
+                  <Terminal className="size-3" />
+                  VTSURU_OS
+                </span>
+                <span className="text-muted-foreground truncate">@{displayName}</span>
+              </header>
+              <main className="viewer-page-content flex-1 min-w-0 p-4 md:p-6">{mainContent}</main>
+              <footer className="h-9 shrink-0 border-t-2 border-primary/50 bg-card/95 px-2.5 flex items-center gap-1.5 font-mono overflow-x-auto">
+                <Badge className="rounded-none font-bold">START</Badge>
+                {navItems.slice(0, 5).map((item) => (
+                  <Button
+                    key={item.key}
+                    variant={item.key === activePageKey ? 'default' : 'outline'}
+                    size="xs"
+                    className="rounded-none"
+                    onClick={() => {
+                      if (!item.key.startsWith('feature:')) onSelectPage(item.key)
+                    }}
+                  >
+                    {item.label}
+                  </Button>
+                ))}
+              </footer>
+            </div>
+          )}
         </div>
       </div>
     </div>

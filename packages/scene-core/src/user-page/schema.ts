@@ -2,59 +2,74 @@ import type { UserPageBackgroundConfig, UserPageThemeConfig } from './theme'
 
 export type UserPageRenderMode = 'legacy' | 'block' | 'contrib' | 'custom'
 
-export type BlockType =
-  | 'profile'
-  | 'heading'
-  | 'text'
-  | 'layout'
-  | 'divider'
-  | 'spacer'
-  | 'footer'
-  | 'richText'
-  | 'customHtml'
-  | 'alert'
-  | 'cardList'
-  | 'tags'
-  | 'milestone'
-  | 'faq'
-  | 'quote'
-  | 'marquee'
-  | 'countdown'
-  | 'ocProfile'
-  | 'image'
-  | 'imageGallery'
-  | 'qrcode'
-  | 'embed'
-  | 'musicPlayer'
-  | 'voiceBoard'
-  | 'biliVideos'
-  | 'songList'
-  | 'checkInRanking'
-  | 'featuredGoods'
-  | 'videoCollect'
-  | 'nowPlaying'
-  | 'liveStatus'
-  | 'streamSchedule'
-  | 'biliInfo'
-  | 'videoList'
-  | 'danmakuVote'
-  | 'queueStatus'
-  | 'biliDynamics'
-  | 'links'
-  | 'button'
-  | 'buttons'
-  | 'featureNav'
-  | 'sectionNav'
-  | 'feedback'
-  | 'supporter'
-  | 'commission'
+export const BLOCK_TYPES = [
+  'profile',
+  'layout',
+  'heading',
+  'text',
+  'richText',
+  'customHtml',
+  'alert',
+  'links',
+  'button',
+  'buttons',
+  'image',
+  'imageGallery',
+  'qrcode',
+  'featureNav',
+  'songList',
+  'cardList',
+  'checkInRanking',
+  'featuredGoods',
+  'videoCollect',
+  'sectionNav',
+  'nowPlaying',
+  'embed',
+  'divider',
+  'spacer',
+  'footer',
+  'liveStatus',
+  'streamSchedule',
+  'biliInfo',
+  'videoList',
+  'socialLinks',
+  'musicPlayer',
+  'tags',
+  'milestone',
+  'faq',
+  'quote',
+  'marquee',
+  'countdown',
+  'feedback',
+  'supporter',
+  'danmakuVote',
+  'queueStatus',
+  'ocProfile',
+  'commission',
+  'voiceBoard',
+  'biliVideos',
+  'biliDynamics',
+] as const
+
+export type BlockType = (typeof BLOCK_TYPES)[number]
+
+export interface BlockVisibility {
+  liveState?: 'live' | 'offline'
+  device?: 'desktop' | 'mobile'
+  startsAt?: number
+  endsAt?: number
+}
 
 export interface BlockNode {
   id: string
   type: BlockType
+  name?: string
   props: Record<string, unknown>
   children?: BlockNode[]
   hidden?: boolean
+  visibility?: BlockVisibility
+  colSpan?: number
+  rowSpan?: number
   anchorId?: string
 }
 

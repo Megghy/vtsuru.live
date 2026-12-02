@@ -307,4 +307,41 @@ describe('types and exports', () => {
     const json = exportEventsToJson(converted ? [converted] : [])
     expect(JSON.parse(json).eventCount).toBe(1)
   })
+
+  it('matches note:, ouid:, and time: clauses in search DSL', () => {
+    const events: DashboardEvent[] = [
+      {
+        id: 'n1',
+        type: 'danmaku',
+        timestamp: BASE_TIME - 5 * 60_000,
+        uid: 0,
+        ouid: 'open-alpha-01',
+        username: '游客甲',
+        message: '签到',
+      },
+      {
+        id: 'n2',
+        type: 'danmaku',
+        timestamp: BASE_TIME - 45 * 60_000,
+        uid: 0,
+        ouid: 'open-beta-02',
+        username: '游客乙',
+        message: '路过',
+      },
+    ]
+
+    const noteMap = new Map<string, string>([['n1', '歌会常客 喜欢晴天']])
+    const byNote = createEventSearchPredicate(
+      'note:常客',
+      (ev) => noteMap.get(ev.id) ?? '',
+      BASE_TIME,
+    )
+    expect(events.filter(byNote).map((e) => e.id)).toEqual(['n1'])
+
+    const byOuid = createEventSearchPredicate('ouid:open-beta-02', undefined, BASE_TIME)
+    expect(events.filter(byOuid).map((e) => e.id)).toEqual(['n2'])
+
+    const byRecent = createEventSearchPredicate('time:10m', undefined, BASE_TIME)
+    expect(events.filter(byRecent).map((e) => e.id)).toEqual(['n1'])
+  })
 })

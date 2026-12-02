@@ -1,19 +1,55 @@
 import { normalizeCustomTsxProps } from '@vtsuru/scene-core/user-page'
-import { Button, confirm, Separator, SimpleTooltip, Spin, StatusBadge } from '@vtsuru/ui'
-import { Code2, ExternalLink, History, Palette, Redo2, Rocket, Save, Undo2 } from 'lucide-react'
-import { useState } from 'react'
+import {
+  Button,
+  confirm,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  Separator,
+  SimpleTooltip,
+  Spin,
+  StatusBadge,
+  toast,
+} from '@vtsuru/ui'
+import {
+  Code2,
+  Download,
+  ExternalLink,
+  FolderOpen,
+  History,
+  MoreHorizontal,
+  Palette,
+  Redo2,
+  Rocket,
+  Save,
+  Trash2,
+  Undo2,
+  Upload,
+} from 'lucide-react'
+import { useRef, useState } from 'react'
 
 import { BlockInspector } from './BlockInspector'
 import { BlockSidebar } from './BlockSidebar'
 import { BuilderPreviewCanvas } from './BuilderPreviewCanvas'
 import { MonacoCodeModal, type MonacoModalConfig } from './MonacoCodeModal'
+import { ResourcePickerDialog } from './ResourcePickerDialog'
 import { ThemeDrawer } from './ThemeDrawer'
 import { useUserPageBuilder } from './useUserPageBuilder'
 
 export default function UserPageBuilderPage() {
   const builder = useUserPageBuilder()
   const [themeDrawerOpen, setThemeDrawerOpen] = useState(false)
+  const [resourceDialogOpen, setResourceDialogOpen] = useState(false)
   const [codeModal, setCodeModal] = useState<MonacoModalConfig | null>(null)
+  const importInputRef = useRef<HTMLInputElement | null>(null)
 
   if (builder.isLoading) {
     return (
@@ -30,17 +66,40 @@ export default function UserPageBuilderPage() {
       title: `自定义页面代码：${builder.activePage.title || builder.activePageKey}`,
       tsxSource: custom.tsxSource,
       cssSource: custom.cssSource ?? '',
-      onSave: ({ tsxSource, cssSource }) => {
+      assets: custom.assets,
+      onSave: ({ tsxSource, cssSource, assets }) => {
         builder.updateActivePage((page) => {
           page.mode = 'custom'
           page.custom = {
             ...normalizeCustomTsxProps(page.custom),
             tsxSource,
             cssSource,
+            assets,
           }
         }, '更新页面 TSX 代码')
       },
     })
+  }
+
+  const openGlobalCssModal = () => {
+    setCodeModal({
+      mode: 'global-css',
+      title: '全局自定义 CSS（上限 64 KiB）',
+      cssSource: builder.settings.customCss ?? '',
+      onSave: builder.updateCustomCss,
+    })
+  }
+
+  const handleImportJsonFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    try {
+      const text = await file.text()
+      builder.importSettingsJson(text)
+    } catch {
+      toast.error('读取导入文件失败')
+    }
   }
 
   return (
@@ -85,18 +144,20 @@ export default function UserPageBuilderPage() {
           </Button>
           <Button
             variant="outline"
-            onClick={() =>
-              setCodeModal({
-                mode: 'global-css',
-                title: '全局自定义 CSS（上限 64 KiB）',
-                cssSource: builder.settings.customCss ?? '',
-                onSave: builder.updateCustomCss,
-              })
-            }
+            onClick={openGlobalCssModal}
           >
             <Code2 className="size-3.5" />
             <span className="hidden sm:inline">全局 CSS</span>
           </Button>
+          <SimpleTooltip content="打开媒体资源库（管理已上传图片与音频）">
+            <Button
+              variant="outline"
+              onClick={() => setResourceDialogOpen(true)}
+            >
+              <FolderOpen className="size-3.5" />
+              <span className="hidden lg:inline">资源库</span>
+            </Button>
+          </SimpleTooltip>
 
           <Separator
             orientation="vertical"
@@ -106,7 +167,7 @@ export default function UserPageBuilderPage() {
             tone={builder.isDirty ? 'warning' : 'success'}
             className="hidden md:inline-flex"
           >
-            {builder.isDirty ? '有未保存更改' : '已同步'}
+            {builder.isDirty ? '有未保存更改' : '云端已同步'}
           </StatusBadge>
         </div>
 
@@ -120,27 +181,76 @@ export default function UserPageBuilderPage() {
               <span className="hidden md:inline">草稿预览</span>
             </Button>
           </SimpleTooltip>
-          <SimpleTooltip content="回滚至上一个已发布版本">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              disabled={builder.isRollingBack}
-              onClick={() => {
-                void (async () => {
-                  const ok = await confirm({
-                    title: '回滚至上一发布版本？',
-                    description: '当前草稿将被上一发布版本覆盖，建议确认后再执行。',
-                    confirmText: '确认回滚',
-                    destructive: true,
-                  })
-                  if (ok) await builder.rollback()
-                })()
-              }}
-              aria-label="回滚版本"
-            >
-              <History className="size-4" />
-            </Button>
-          </SimpleTooltip>
+
+          <DropdownMenu>
+            <SimpleTooltip content="更多操作：导入/导出配置、清空草稿、回滚版本">
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="更多操作"
+                  />
+                }
+              >
+                <MoreHorizontal className="size-4" />
+              </DropdownMenuTrigger>
+            </SimpleTooltip>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={builder.exportSettingsJson}>
+                <Download className="size-3.5 mr-2" />
+                导出配置 JSON
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => importInputRef.current?.click()}>
+                <Upload className="size-3.5 mr-2" />
+                导入配置 JSON
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                disabled={!builder.hasServerDraft || builder.isClearingDraft}
+                onClick={() => {
+                  void (async () => {
+                    const ok = await confirm({
+                      title: '放弃并清空云端草稿？',
+                      description: '将删除尚未发布的草稿并恢复至当前已发布版本。',
+                      confirmText: '清空草稿',
+                      destructive: true,
+                    })
+                    if (ok) await builder.clearDraft()
+                  })()
+                }}
+              >
+                <Trash2 className="size-3.5 mr-2" />
+                放弃云端草稿
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={!builder.rollbackAvailable || builder.isRollingBack}
+                onClick={() => {
+                  void (async () => {
+                    const ok = await confirm({
+                      title: '回滚至上一发布版本？',
+                      description: '当前页面配置将被上一发布版本覆盖并重新拉取云端状态。',
+                      confirmText: '确认回滚',
+                      destructive: true,
+                    })
+                    if (ok) await builder.rollback()
+                  })()
+                }}
+              >
+                <History className="size-3.5 mr-2" />
+                回滚至上一发布版本
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <input
+            ref={importInputRef}
+            type="file"
+            accept=".json,application/json"
+            className="hidden"
+            onChange={(e) => void handleImportJsonFile(e)}
+          />
+
           <Button
             variant="outline"
             disabled={builder.isSaving}
@@ -176,24 +286,32 @@ export default function UserPageBuilderPage() {
           onDuplicateBlock={builder.duplicateBlock}
           onToggleBlockHidden={builder.toggleBlockHidden}
           onDeleteBlock={builder.deleteBlock}
-          onReorderBlocks={builder.reorderBlocks}
+          onMoveBlockTo={builder.moveBlockTo}
+          onUngroupLayout={builder.ungroupLayoutBlock}
         />
 
         <BuilderPreviewCanvas
           settings={builder.settings}
+          activePageKey={builder.activePageKey}
           activePage={builder.activePage}
           blocks={builder.blocks}
           selectedBlockId={builder.selectedBlockId}
+          onSelectPage={builder.selectPage}
           onSelectBlock={builder.setSelectedBlockId}
           onOpenDraftPreview={builder.openDraftPreview}
           onOpenCustomPageCode={openCustomPageCode}
         />
 
         <BlockInspector
+          settings={builder.settings}
           activePageKey={builder.activePageKey}
           activePage={builder.activePage}
+          blocks={builder.blocks}
           selectedBlock={builder.selectedBlock}
+          configBytes={builder.configBytes}
+          maxConfigBytes={builder.maxConfigBytes}
           onUpdateActivePage={builder.updateActivePage}
+          onRenameSubPage={builder.renameSubPage}
           onUpdateBlock={builder.updateBlock}
           onDeleteBlock={builder.deleteBlock}
           onOpenCustomPageCode={openCustomPageCode}
@@ -204,12 +322,14 @@ export default function UserPageBuilderPage() {
               title: '编辑自定义 TSX 区块',
               tsxSource: custom.tsxSource,
               cssSource: custom.cssSource ?? '',
-              onSave: ({ tsxSource, cssSource }) => {
+              assets: custom.assets,
+              onSave: ({ tsxSource, cssSource, assets }) => {
                 builder.updateBlock(
                   block.id,
                   (draft) => {
                     draft.props.tsxSource = tsxSource
                     draft.props.cssSource = cssSource
+                    draft.props.assets = assets
                   },
                   '更新自定义 TSX 区块',
                 )
@@ -224,9 +344,23 @@ export default function UserPageBuilderPage() {
         open={themeDrawerOpen}
         onOpenChange={setThemeDrawerOpen}
         settings={builder.settings}
+        activePageKey={builder.activePageKey}
+        activePage={builder.activePage}
         onSelectTemplate={builder.updateSiteTemplate}
         onUpdateTheme={builder.updateTheme}
         onUpdateBackground={builder.updateBackground}
+        onClearAppearanceScope={builder.clearAppearanceScope}
+        onOpenGlobalCssModal={openGlobalCssModal}
+      />
+
+      {/* 媒体资源库弹窗 */}
+      <ResourcePickerDialog
+        open={resourceDialogOpen}
+        onOpenChange={setResourceDialogOpen}
+        title="站点媒体资源管理"
+        onSelect={(file) => {
+          toast.info(`已选择资源「${file.name || file.id}」，请在具体区块中点选使用`)
+        }}
       />
 
       {/* 按需动态加载 Monaco 代码编辑器弹窗 */}
@@ -234,6 +368,45 @@ export default function UserPageBuilderPage() {
         config={codeModal}
         onClose={() => setCodeModal(null)}
       />
+
+      {/* 本地 IndexedDB 草稿与云端最新版本冲突解决弹窗 */}
+      <Dialog open={Boolean(builder.conflictState)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>检测到本地草稿与云端版本存在冲突</DialogTitle>
+            <DialogDescription>
+              云端主页配置已在其他设备或会话更新，而当前浏览器 IndexedDB
+              中保留着未提交的本地修改。请选择要保留的版本：
+            </DialogDescription>
+          </DialogHeader>
+          <div className="rounded-lg border border-border bg-muted/40 p-3 text-xs space-y-1 text-muted-foreground">
+            <div>
+              本地草稿保存时间：
+              {builder.conflictState?.localDraft.savedAt
+                ? new Date(builder.conflictState.localDraft.savedAt).toLocaleString()
+                : '未知'}
+            </div>
+            <div>
+              云端基线来源：
+              {builder.conflictState?.remoteSource === 'published' ? '已发布线上版' : '云端草稿'}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => void builder.acceptRemoteLatest()}
+            >
+              使用云端最新版本
+            </Button>
+            <Button
+              variant="brand"
+              onClick={() => void builder.overrideWithLocalDraft()}
+            >
+              保留本地草稿覆盖
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

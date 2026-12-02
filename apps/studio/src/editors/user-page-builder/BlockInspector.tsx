@@ -1,16 +1,24 @@
+import { FileKind } from '@vtsuru/api/generated'
 import {
   DEFAULT_CUSTOM_TSX_TEMPLATE,
   normalizeCustomTsxProps,
   type BlockNode,
+  type BlockVisibility,
   type UserPageConfig,
   type UserPageRenderMode,
+  type UserPagesSettings,
 } from '@vtsuru/scene-core/user-page'
 import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
   Badge,
   Button,
   FormField,
   Input,
   NumberField,
+  Progress,
   ScrollArea,
   Select,
   SelectContent,
@@ -26,527 +34,131 @@ import {
   TabsTrigger,
   Textarea,
 } from '@vtsuru/ui'
-import { Code2, Plus, Trash2 } from 'lucide-react'
+import { Code2, Trash2 } from 'lucide-react'
+import { useState } from 'react'
 
-import { BLOCK_CATALOG_MAP, generateBlockId } from './blockCatalog'
-import { RichTextEditor } from './RichTextEditor'
+import { renderBasicBlockInspector } from './block-inspectors/BasicBlockInspectors'
+import { DataBlockInspectorRouter } from './block-inspectors/DataBlockInspectors'
+import { buildInternalPageOptions, FileAssetField } from './block-inspectors/inspectorShared'
+import { InteractionLayoutInspectorRouter } from './block-inspectors/InteractionLayoutInspectors'
+import { renderMediaBlockInspector } from './block-inspectors/MediaBlockInspectors'
+import { BLOCK_CATALOG_MAP } from './blockCatalog'
+import { findParentGridInfo } from './blockTree'
 import { HOME_PAGE_KEY } from './useUserPageBuilder'
 
 interface BlockInspectorProps {
+  settings: UserPagesSettings
   activePageKey: string
   activePage: UserPageConfig
+  blocks: BlockNode[]
   selectedBlock: BlockNode | null
+  configBytes: number
+  maxConfigBytes: number
   onUpdateActivePage: (updater: (page: UserPageConfig) => void, label?: string) => void
+  onRenameSubPage: (oldSlug: string, nextSlug: string) => boolean
   onUpdateBlock: (blockId: string, updater: (block: BlockNode) => void, label?: string) => void
   onDeleteBlock: (blockId: string) => void
   onOpenCustomPageCode: () => void
   onOpenCustomBlockCode: (block: BlockNode) => void
 }
 
-function asString(value: unknown, fallback = ''): string {
-  return typeof value === 'string' ? value : fallback
+function pad2(n: number): string {
+  return String(n).padStart(2, '0')
 }
 
-function asNumber(value: unknown, fallback: number): number {
-  return typeof value === 'number' && Number.isFinite(value) ? value : fallback
+function unixToDatetimeLocal(ts: number | undefined): string {
+  if (typeof ts !== 'number' || !Number.isFinite(ts) || ts <= 0) return ''
+  const d = new Date(ts * 1000)
+  if (Number.isNaN(d.getTime())) return ''
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`
 }
 
-function asArray<T>(value: unknown): T[] {
-  return Array.isArray(value) ? (value as T[]) : []
+function datetimeLocalToUnix(raw: string): number | undefined {
+  const s = raw.trim()
+  if (!s) return undefined
+  const ms = Date.parse(s)
+  return Number.isFinite(ms) && ms > 0 ? Math.floor(ms / 1000) : undefined
 }
+
+const UNFRAMED_BY_DEFAULT = new Set([
+  'layout',
+  'spacer',
+  'divider',
+  'footer',
+  'button',
+  'buttons',
+  'text',
+  'heading',
+])
 
 export function BlockInspector({
+  settings,
   activePageKey,
   activePage,
+  blocks,
   selectedBlock,
+  configBytes,
+  maxConfigBytes,
   onUpdateActivePage,
+  onRenameSubPage,
   onUpdateBlock,
   onDeleteBlock,
   onOpenCustomPageCode,
   onOpenCustomBlockCode,
 }: BlockInspectorProps) {
+  const [slugDraft, setSlugDraft] = useState(activePageKey)
+  const [prevActiveKey, setPrevActiveKey] = useState(activePageKey)
+  if (prevActiveKey !== activePageKey) {
+    setPrevActiveKey(activePageKey)
+    setSlugDraft(activePageKey)
+  }
+
+  const internalPages = buildInternalPageOptions(settings.pages)
+  const capacityPct = Math.min(100, Math.round((configBytes / maxConfigBytes) * 100))
+
   const setProp = (key: string, value: unknown) => {
     if (!selectedBlock) return
     onUpdateBlock(selectedBlock.id, (draft) => {
-      draft.props[key] = value
+      if (value === undefined) delete draft.props[key]
+      else draft.props[key] = value
+    })
+  }
+
+  const updateVisibility = (patch: Partial<BlockVisibility>) => {
+    if (!selectedBlock) return
+    onUpdateBlock(selectedBlock.id, (draft) => {
+      const next = { ...draft.visibility, ...patch }
+      for (const k of Object.keys(next) as Array<keyof BlockVisibility>) {
+        if (next[k] === undefined) delete next[k]
+      }
+      if (Object.keys(next).length > 0) draft.visibility = next
+      else delete draft.visibility
     })
   }
 
   const renderBlockFields = (block: BlockNode) => {
-    switch (block.type) {
-      case 'richText':
-        return (
-          <FormField label="富文本正文 (Tiptap)">
-            <RichTextEditor
-              value={asString(block.props.html)}
-              onChange={(html) => setProp('html', html)}
-            />
-          </FormField>
-        )
-
-      case 'customHtml': {
-        const customProps = normalizeCustomTsxProps(block.props)
-        return (
-          <div className="space-y-3">
-            <Button
-              variant="brand"
-              className="w-full"
-              onClick={() => onOpenCustomBlockCode(block)}
-            >
-              <Code2 className="size-3.5" />
-              打开 Monaco 编辑 .tsx / CSS
-            </Button>
-            <FormField label="容器高度模式">
-              <Select
-                value={customProps.heightMode}
-                onValueChange={(val) => {
-                  if (val === 'auto' || val === 'fixed' || val === 'viewport') {
-                    setProp('heightMode', val)
-                  }
-                }}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="auto">自适应内容高度</SelectItem>
-                  <SelectItem value="fixed">固定高度 (px)</SelectItem>
-                  <SelectItem value="viewport">视口铺满</SelectItem>
-                </SelectContent>
-              </Select>
-            </FormField>
-            {customProps.heightMode === 'fixed' ? (
-              <FormField label="固定高度 (px)">
-                <NumberField
-                  min={120}
-                  max={2400}
-                  value={customProps.height}
-                  onValueChange={(v) => {
-                    if (typeof v === 'number') setProp('height', v)
-                  }}
-                />
-              </FormField>
-            ) : null}
-            <SettingRow
-              variant="compact"
-              title="显示外框容器"
-            >
-              <Switch
-                size="sm"
-                checked={customProps.framed}
-                onCheckedChange={(checked) => setProp('framed', checked)}
-              />
-            </SettingRow>
-            <SettingRow
-              variant="compact"
-              title="继承卡片背景"
-            >
-              <Switch
-                size="sm"
-                checked={customProps.backgrounded}
-                onCheckedChange={(checked) => setProp('backgrounded', checked)}
-              />
-            </SettingRow>
-          </div>
-        )
-      }
-
-      case 'profile':
-        return (
-          <div className="space-y-3">
-            <FormField label="主播昵称">
-              <Input
-                value={asString(block.props.name)}
-                onChange={(e) => setProp('name', e.target.value)}
-              />
-            </FormField>
-            <FormField label="副标题 / 标语">
-              <Input
-                value={asString(block.props.subtitle)}
-                onChange={(e) => setProp('subtitle', e.target.value)}
-              />
-            </FormField>
-            <FormField label="个人简介">
-              <Textarea
-                rows={3}
-                value={asString(block.props.bio)}
-                onChange={(e) => setProp('bio', e.target.value)}
-              />
-            </FormField>
-            <FormField label="头像 URL">
-              <Input
-                value={asString(block.props.avatarUrl)}
-                placeholder="https://..."
-                onChange={(e) => setProp('avatarUrl', e.target.value)}
-              />
-            </FormField>
-            <SettingRow
-              variant="compact"
-              title="显示开播状态标签"
-            >
-              <Switch
-                size="sm"
-                checked={block.props.showLiveBadge !== false}
-                onCheckedChange={(checked) => setProp('showLiveBadge', checked)}
-              />
-            </SettingRow>
-          </div>
-        )
-
-      case 'heading':
-        return (
-          <div className="space-y-3">
-            <FormField label="主标题">
-              <Input
-                value={asString(block.props.text)}
-                onChange={(e) => setProp('text', e.target.value)}
-              />
-            </FormField>
-            <FormField label="副标题">
-              <Input
-                value={asString(block.props.subtext)}
-                onChange={(e) => setProp('subtext', e.target.value)}
-              />
-            </FormField>
-            <FormField label="对齐方式">
-              <Select
-                value={asString(block.props.align, 'left')}
-                onValueChange={(v) => {
-                  if (v) setProp('align', v)
-                }}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="left">左对齐</SelectItem>
-                  <SelectItem value="center">居中</SelectItem>
-                  <SelectItem value="right">右对齐</SelectItem>
-                </SelectContent>
-              </Select>
-            </FormField>
-          </div>
-        )
-
-      case 'text':
-        return (
-          <div className="space-y-3">
-            <FormField label="文本内容">
-              <Textarea
-                rows={5}
-                value={asString(block.props.content)}
-                onChange={(e) => setProp('content', e.target.value)}
-              />
-            </FormField>
-            <FormField label="对齐方式">
-              <Select
-                value={asString(block.props.align, 'left')}
-                onValueChange={(v) => {
-                  if (v) setProp('align', v)
-                }}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="left">左对齐</SelectItem>
-                  <SelectItem value="center">居中</SelectItem>
-                  <SelectItem value="right">右对齐</SelectItem>
-                </SelectContent>
-              </Select>
-            </FormField>
-          </div>
-        )
-
-      case 'alert':
-        return (
-          <div className="space-y-3">
-            <FormField label="公告标题">
-              <Input
-                value={asString(block.props.title)}
-                onChange={(e) => setProp('title', e.target.value)}
-              />
-            </FormField>
-            <FormField label="公告正文">
-              <Textarea
-                rows={3}
-                value={asString(block.props.content)}
-                onChange={(e) => setProp('content', e.target.value)}
-              />
-            </FormField>
-            <FormField label="提示样式">
-              <Select
-                value={asString(block.props.tone, 'info')}
-                onValueChange={(v) => {
-                  if (v) setProp('tone', v)
-                }}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="info">通知</SelectItem>
-                  <SelectItem value="success">成功</SelectItem>
-                  <SelectItem value="warning">提醒</SelectItem>
-                </SelectContent>
-              </Select>
-            </FormField>
-          </div>
-        )
-
-      case 'links': {
-        const items = asArray<{ id?: string; label: string; url: string; description?: string }>(
-          block.props.items,
-        )
-        return (
-          <div className="space-y-3">
-            <FormField label="区块标题">
-              <Input
-                value={asString(block.props.title)}
-                onChange={(e) => setProp('title', e.target.value)}
-              />
-            </FormField>
-            <div className="flex-between">
-              <span className="text-xs font-medium">链接项 ({items.length})</span>
-              <Button
-                variant="outline"
-                size="xs"
-                onClick={() =>
-                  setProp('items', [
-                    ...items,
-                    {
-                      id: generateBlockId('lnk'),
-                      label: '新链接',
-                      url: 'https://',
-                      description: '',
-                    },
-                  ])
-                }
-              >
-                <Plus className="size-3" />
-                添加
-              </Button>
-            </div>
-            <div className="space-y-2">
-              {items.map((item, idx) => (
-                <div
-                  key={item.id ?? `${item.label}::${item.url}`}
-                  className="rounded-md border border-border p-2 space-y-1.5"
-                >
-                  <div className="flex items-center gap-1.5">
-                    <Input
-                      value={item.label}
-                      placeholder="名称"
-                      onChange={(e) => {
-                        const next = items.map((x, i) =>
-                          i === idx ? { ...x, label: e.target.value } : x,
-                        )
-                        setProp('items', next)
-                      }}
-                    />
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      onClick={() =>
-                        setProp(
-                          'items',
-                          items.filter((_, i) => i !== idx),
-                        )
-                      }
-                      aria-label="删除链接"
-                    >
-                      <Trash2 className="size-3.5 text-destructive" />
-                    </Button>
-                  </div>
-                  <Input
-                    value={item.url}
-                    placeholder="https://..."
-                    onChange={(e) => {
-                      const next = items.map((x, i) =>
-                        i === idx ? { ...x, url: e.target.value } : x,
-                      )
-                      setProp('items', next)
-                    }}
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-        )
-      }
-
-      case 'tags': {
-        const items = asArray<string>(block.props.items)
-        return (
-          <div className="space-y-3">
-            <FormField label="区块标题">
-              <Input
-                value={asString(block.props.title)}
-                onChange={(e) => setProp('title', e.target.value)}
-              />
-            </FormField>
-            <FormField label="标签列表（每行一个）">
-              <Textarea
-                rows={5}
-                value={items.join('\n')}
-                onChange={(e) =>
-                  setProp(
-                    'items',
-                    e.target.value
-                      .split('\n')
-                      .map((s) => s.trim())
-                      .filter(Boolean),
-                  )
-                }
-              />
-            </FormField>
-          </div>
-        )
-      }
-
-      case 'image':
-        return (
-          <div className="space-y-3">
-            <FormField label="图片 URL">
-              <Input
-                value={asString(block.props.url)}
-                placeholder="https://..."
-                onChange={(e) => setProp('url', e.target.value)}
-              />
-            </FormField>
-            <FormField label="图片图注">
-              <Input
-                value={asString(block.props.caption)}
-                onChange={(e) => setProp('caption', e.target.value)}
-              />
-            </FormField>
-          </div>
-        )
-
-      case 'button':
-        return (
-          <div className="space-y-3">
-            <FormField label="按钮文案">
-              <Input
-                value={asString(block.props.label)}
-                onChange={(e) => setProp('label', e.target.value)}
-              />
-            </FormField>
-            <FormField label="跳转链接">
-              <Input
-                value={asString(block.props.url)}
-                onChange={(e) => setProp('url', e.target.value)}
-              />
-            </FormField>
-          </div>
-        )
-
-      case 'spacer':
-        return (
-          <FormField label="留白高度 (px)">
-            <NumberField
-              min={8}
-              max={240}
-              step={8}
-              value={asNumber(block.props.height, 32)}
-              onValueChange={(v) => {
-                if (typeof v === 'number') setProp('height', v)
-              }}
-            />
-          </FormField>
-        )
-
-      case 'divider':
-        return (
-          <FormField label="分割线文字（可选）">
-            <Input
-              value={asString(block.props.label)}
-              placeholder="留空为纯横线"
-              onChange={(e) => setProp('label', e.target.value)}
-            />
-          </FormField>
-        )
-
-      case 'quote':
-        return (
-          <div className="space-y-3">
-            <FormField label="语录正文">
-              <Textarea
-                rows={3}
-                value={asString(block.props.text)}
-                onChange={(e) => setProp('text', e.target.value)}
-              />
-            </FormField>
-            <FormField label="出处 / 署名">
-              <Input
-                value={asString(block.props.author)}
-                onChange={(e) => setProp('author', e.target.value)}
-              />
-            </FormField>
-          </div>
-        )
-
-      case 'countdown':
-        return (
-          <div className="space-y-3">
-            <FormField label="事件标题">
-              <Input
-                value={asString(block.props.title)}
-                onChange={(e) => setProp('title', e.target.value)}
-              />
-            </FormField>
-            <FormField label="目标时间 (ISO)">
-              <Input
-                value={asString(block.props.targetDate)}
-                placeholder="2026-12-31T20:00:00"
-                onChange={(e) => setProp('targetDate', e.target.value)}
-              />
-            </FormField>
-          </div>
-        )
-
-      case 'footer':
-        return (
-          <FormField label="页脚文字">
-            <Input
-              value={asString(block.props.text)}
-              onChange={(e) => setProp('text', e.target.value)}
-            />
-          </FormField>
-        )
-
-      default:
-        return (
-          <div className="space-y-3">
-            <FormField label="区块标题">
-              <Input
-                value={asString(block.props.title, BLOCK_CATALOG_MAP[block.type]?.label ?? '')}
-                onChange={(e) => setProp('title', e.target.value)}
-              />
-            </FormField>
-            <FormField label="说明文案">
-              <Textarea
-                rows={3}
-                value={asString(block.props.description)}
-                onChange={(e) => setProp('description', e.target.value)}
-              />
-            </FormField>
-            {'limit' in block.props ? (
-              <FormField label="显示条数上限">
-                <NumberField
-                  min={1}
-                  max={50}
-                  value={asNumber(block.props.limit, 6)}
-                  onValueChange={(v) => {
-                    if (typeof v === 'number') setProp('limit', v)
-                  }}
-                />
-              </FormField>
-            ) : null}
-          </div>
-        )
-    }
+    const editorProps = { block, setProp, onOpenCustomBlockCode, internalPages }
+    return (
+      renderBasicBlockInspector(editorProps) ??
+      renderMediaBlockInspector(editorProps) ??
+      DataBlockInspectorRouter(editorProps) ??
+      InteractionLayoutInspectorRouter(editorProps)
+    )
   }
+
+  const parentGrid = selectedBlock ? findParentGridInfo(blocks, selectedBlock.id) : null
+  const isFramed =
+    selectedBlock && typeof selectedBlock.props.framed === 'boolean'
+      ? selectedBlock.props.framed
+      : selectedBlock
+        ? !UNFRAMED_BY_DEFAULT.has(selectedBlock.type)
+        : true
+  const isBackgrounded =
+    selectedBlock && typeof selectedBlock.props.backgrounded === 'boolean'
+      ? selectedBlock.props.backgrounded
+      : selectedBlock
+        ? !UNFRAMED_BY_DEFAULT.has(selectedBlock.type)
+        : true
 
   return (
     <aside className="w-80 shrink-0 border-l border-border bg-card flex flex-col overflow-hidden">
@@ -554,11 +166,21 @@ export function BlockInspector({
         defaultValue="block"
         className="flex-1 min-h-0 flex flex-col"
       >
-        <div className="p-2.5 border-b border-border">
+        <div className="p-2.5 border-b border-border space-y-2">
           <TabsList className="w-full">
             <TabsTrigger value="block">区块属性</TabsTrigger>
             <TabsTrigger value="page">页面与 SEO</TabsTrigger>
           </TabsList>
+          <div className="space-y-1">
+            <div className="flex-between text-[11px] text-muted-foreground">
+              <span>配置体积</span>
+              <span className="tabular-nums">
+                {(configBytes / 1024).toFixed(1)} / {Math.round(maxConfigBytes / 1024)} KiB (
+                {capacityPct}%)
+              </span>
+            </div>
+            <Progress value={capacityPct} />
+          </div>
         </div>
 
         <ScrollArea className="flex-1 min-h-0">
@@ -569,14 +191,16 @@ export function BlockInspector({
           >
             {!selectedBlock ? (
               <div className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
-                在左侧树或画布中点击任意区块，即可在此编辑其属性与内容。
+                在左侧树或画布中点击任意区块，即可在此编辑其属性、外观与显示条件。
               </div>
             ) : (
               <>
                 <div className="flex-between gap-2">
                   <div className="min-w-0">
                     <div className="text-xs font-semibold truncate">
-                      {BLOCK_CATALOG_MAP[selectedBlock.type]?.label ?? selectedBlock.type}
+                      {selectedBlock.name?.trim() ||
+                        BLOCK_CATALOG_MAP[selectedBlock.type]?.label ||
+                        selectedBlock.type}
                     </div>
                     <Badge
                       variant="outline"
@@ -595,39 +219,231 @@ export function BlockInspector({
                   </Button>
                 </div>
 
+                {/* 位于 layout 容器内时的 Bento 跨列/跨行设置 */}
+                {parentGrid ? (
+                  <div className="rounded-lg border border-border bg-muted/30 p-2.5 space-y-2">
+                    <div className="flex-between">
+                      <span className="text-xs font-semibold">容器网格跨度</span>
+                      {parentGrid.columns ? (
+                        <span className="text-[11px] text-muted-foreground tabular-nums">
+                          父容器 {parentGrid.columns} 列
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <FormField label="跨列 (colSpan)">
+                        <NumberField
+                          min={1}
+                          max={parentGrid.columns ?? 4}
+                          value={selectedBlock.colSpan ?? 1}
+                          onValueChange={(v) => {
+                            if (typeof v === 'number') {
+                              onUpdateBlock(selectedBlock.id, (d) => {
+                                if (v <= 1) delete d.colSpan
+                                else d.colSpan = v
+                              })
+                            }
+                          }}
+                        />
+                      </FormField>
+                      <FormField label="跨行 (rowSpan)">
+                        <NumberField
+                          min={1}
+                          max={6}
+                          value={selectedBlock.rowSpan ?? 1}
+                          onValueChange={(v) => {
+                            if (typeof v === 'number') {
+                              onUpdateBlock(selectedBlock.id, (d) => {
+                                if (v <= 1) delete d.rowSpan
+                                else d.rowSpan = v
+                              })
+                            }
+                          }}
+                        />
+                      </FormField>
+                    </div>
+                  </div>
+                ) : null}
+
                 <Separator />
 
                 {renderBlockFields(selectedBlock)}
 
                 <Separator />
 
-                <div className="space-y-2.5">
-                  <SettingRow
-                    variant="compact"
-                    title="临时隐藏该区块"
+                {/* 通用区块元属性与显示规则 */}
+                <Accordion
+                  multiple
+                  defaultValue={['meta']}
+                  className="w-full rounded-lg border border-border px-2.5 bg-background/50"
+                >
+                  <AccordionItem
+                    value="meta"
+                    className="border-b-0"
                   >
-                    <Switch
-                      size="sm"
-                      checked={Boolean(selectedBlock.hidden)}
-                      onCheckedChange={(checked) =>
-                        onUpdateBlock(selectedBlock.id, (d) => {
-                          d.hidden = checked
-                        })
-                      }
-                    />
-                  </SettingRow>
-                  <FormField label="页内锚点 ID（可选）">
-                    <Input
-                      value={selectedBlock.anchorId ?? ''}
-                      placeholder="例如：intro、schedule"
-                      onChange={(e) =>
-                        onUpdateBlock(selectedBlock.id, (d) => {
-                          d.anchorId = e.target.value
-                        })
-                      }
-                    />
-                  </FormField>
-                </div>
+                    <AccordionTrigger className="text-xs font-semibold py-2">
+                      容器外观与锚点命名
+                    </AccordionTrigger>
+                    <AccordionContent className="space-y-2.5 pb-3">
+                      <FormField label="区块备注名称（仅编辑器可见）">
+                        <Input
+                          value={selectedBlock.name ?? ''}
+                          maxLength={50}
+                          placeholder="例如：置顶开播公告"
+                          onChange={(e) =>
+                            onUpdateBlock(selectedBlock.id, (d) => {
+                              const trimmed = e.target.value.slice(0, 50)
+                              if (trimmed) d.name = trimmed
+                              else delete d.name
+                            })
+                          }
+                        />
+                      </FormField>
+                      <FormField label="页内锚点 ID（可选）">
+                        <Input
+                          value={selectedBlock.anchorId ?? ''}
+                          placeholder="例如：intro、schedule"
+                          onChange={(e) =>
+                            onUpdateBlock(selectedBlock.id, (d) => {
+                              d.anchorId = e.target.value
+                            })
+                          }
+                        />
+                      </FormField>
+                      <SettingRow
+                        variant="compact"
+                        title="临时隐藏该区块"
+                      >
+                        <Switch
+                          size="sm"
+                          checked={Boolean(selectedBlock.hidden)}
+                          onCheckedChange={(checked) =>
+                            onUpdateBlock(selectedBlock.id, (d) => {
+                              d.hidden = checked
+                            })
+                          }
+                        />
+                      </SettingRow>
+                      {selectedBlock.type !== 'divider' && selectedBlock.type !== 'spacer' ? (
+                        <>
+                          <SettingRow
+                            variant="compact"
+                            title="显示卡片边框"
+                          >
+                            <Switch
+                              size="sm"
+                              checked={isFramed}
+                              onCheckedChange={(checked) => setProp('framed', checked)}
+                            />
+                          </SettingRow>
+                          <SettingRow
+                            variant="compact"
+                            title="显示卡片底色"
+                          >
+                            <Switch
+                              size="sm"
+                              checked={isBackgrounded}
+                              onCheckedChange={(checked) => setProp('backgrounded', checked)}
+                            />
+                          </SettingRow>
+                        </>
+                      ) : null}
+                    </AccordionContent>
+                  </AccordionItem>
+
+                  <AccordionItem
+                    value="visibility"
+                    className="border-b-0 border-t border-border"
+                  >
+                    <AccordionTrigger className="text-xs font-semibold py-2">
+                      条件可见性规则
+                    </AccordionTrigger>
+                    <AccordionContent className="space-y-2.5 pb-3">
+                      <div className="grid grid-cols-2 gap-2">
+                        <FormField label="直播状态">
+                          <Select
+                            value={selectedBlock.visibility?.liveState ?? 'any'}
+                            onValueChange={(v) =>
+                              updateVisibility({
+                                liveState: v === 'live' || v === 'offline' ? v : undefined,
+                              })
+                            }
+                          >
+                            <SelectTrigger className="w-full">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="any">始终显示</SelectItem>
+                              <SelectItem value="live">仅直播中</SelectItem>
+                              <SelectItem value="offline">仅未开播</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </FormField>
+                        <FormField label="可见设备">
+                          <Select
+                            value={selectedBlock.visibility?.device ?? 'any'}
+                            onValueChange={(v) =>
+                              updateVisibility({
+                                device: v === 'desktop' || v === 'mobile' ? v : undefined,
+                              })
+                            }
+                          >
+                            <SelectTrigger className="w-full">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="any">全部设备</SelectItem>
+                              <SelectItem value="desktop">仅桌面端</SelectItem>
+                              <SelectItem value="mobile">仅移动端</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </FormField>
+                      </div>
+                      <FormField label="定时上架（开始时间）">
+                        <div className="flex items-center gap-1">
+                          <Input
+                            type="datetime-local"
+                            value={unixToDatetimeLocal(selectedBlock.visibility?.startsAt)}
+                            onChange={(e) =>
+                              updateVisibility({ startsAt: datetimeLocalToUnix(e.target.value) })
+                            }
+                            className="flex-1 min-w-0"
+                          />
+                          {selectedBlock.visibility?.startsAt ? (
+                            <Button
+                              variant="ghost"
+                              size="xs"
+                              onClick={() => updateVisibility({ startsAt: undefined })}
+                            >
+                              清除
+                            </Button>
+                          ) : null}
+                        </div>
+                      </FormField>
+                      <FormField label="定时下架（结束时间）">
+                        <div className="flex items-center gap-1">
+                          <Input
+                            type="datetime-local"
+                            value={unixToDatetimeLocal(selectedBlock.visibility?.endsAt)}
+                            onChange={(e) =>
+                              updateVisibility({ endsAt: datetimeLocalToUnix(e.target.value) })
+                            }
+                            className="flex-1 min-w-0"
+                          />
+                          {selectedBlock.visibility?.endsAt ? (
+                            <Button
+                              variant="ghost"
+                              size="xs"
+                              onClick={() => updateVisibility({ endsAt: undefined })}
+                            >
+                              清除
+                            </Button>
+                          ) : null}
+                        </div>
+                      </FormField>
+                    </AccordionContent>
+                  </AccordionItem>
+                </Accordion>
               </>
             )}
           </TabsContent>
@@ -637,13 +453,33 @@ export function BlockInspector({
             value="page"
             className="m-0 p-3 space-y-3"
           >
-            <FormField label="当前页面路径">
-              <Input
-                readOnly
-                value={activePageKey === HOME_PAGE_KEY ? '/ (首页)' : `/${activePageKey}`}
-                className="font-mono text-xs"
-              />
-            </FormField>
+            {activePageKey === HOME_PAGE_KEY ? (
+              <FormField label="当前页面路径">
+                <Input
+                  readOnly
+                  value="/ (首页)"
+                  className="font-mono text-xs"
+                />
+              </FormField>
+            ) : (
+              <FormField label="子页路径标识 (slug)">
+                <div className="flex items-center gap-1.5">
+                  <Input
+                    value={slugDraft}
+                    onChange={(e) => setSlugDraft(e.target.value)}
+                    className="font-mono text-xs flex-1 min-w-0"
+                  />
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    disabled={slugDraft.trim() === activePageKey}
+                    onClick={() => onRenameSubPage(activePageKey, slugDraft)}
+                  >
+                    修改
+                  </Button>
+                </div>
+              </FormField>
+            )}
 
             <FormField label="页面渲染模式">
               <Select
@@ -669,7 +505,9 @@ export function BlockInspector({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="block">可视化积木 (Block)</SelectItem>
-                  <SelectItem value="legacy">经典档案主页</SelectItem>
+                  {activePageKey === HOME_PAGE_KEY ? (
+                    <SelectItem value="legacy">经典档案主页</SelectItem>
+                  ) : null}
                   <SelectItem value="contrib">社区投稿展示</SelectItem>
                   <SelectItem value="custom">自定义代码 (.tsx)</SelectItem>
                 </SelectContent>
@@ -720,17 +558,23 @@ export function BlockInspector({
               />
             </FormField>
 
-            <FormField label="分享封面图 URL (OG Image)">
-              <Input
-                value={activePage.ogImageUrl ?? ''}
-                placeholder="https://..."
-                onChange={(e) =>
-                  onUpdateActivePage((page) => {
-                    page.ogImageUrl = e.target.value
-                  })
-                }
-              />
-            </FormField>
+            <FileAssetField
+              label="分享封面图 (OG Image)"
+              description="建议 1200×630 横图；留空时默认使用主播头像"
+              kind={FileKind.Image}
+              fileValue={activePage.ogImageFile}
+              urlValue={activePage.ogImageUrl ?? ''}
+              onFileChange={(f) =>
+                onUpdateActivePage((page) => {
+                  page.ogImageFile = f ? { path: f.path } : null
+                })
+              }
+              onUrlChange={(url) =>
+                onUpdateActivePage((page) => {
+                  page.ogImageUrl = url
+                })
+              }
+            />
 
             <SettingRow
               variant="compact"

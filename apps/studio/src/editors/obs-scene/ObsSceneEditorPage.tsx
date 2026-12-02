@@ -1,6 +1,5 @@
-import { buildObsScenePlayerUrl, buildSceneCompositionPlan } from '@vtsuru/scene-core/obs-scene'
+import { buildSceneCompositionPlan, type VtsuruWidgetLayer } from '@vtsuru/scene-core/obs-scene'
 import {
-  Badge,
   Button,
   CopyButton,
   Dialog,
@@ -15,35 +14,54 @@ import {
   SimpleTooltip,
   Spin,
   StatusBadge,
+  Switch,
+  Textarea,
+  ToggleGroup,
+  ToggleGroupItem,
+  toast,
 } from '@vtsuru/ui'
 import {
-  ExternalLink,
+  Download,
   Grid3x3,
+  Hand,
   Link2,
   Magnet,
   Maximize2,
+  MousePointer2,
   Redo2,
   Rocket,
+  RotateCcw,
   Save,
   Undo2,
+  Upload,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 
 import { useAccount } from '../../auth/useAccount'
+import { ObsCompositionModal } from './ObsCompositionModal'
+import { useObsLocalBridge } from './obsWebsocketBridge'
 import { SceneCanvas } from './SceneCanvas'
 import { SceneInspector } from './SceneInspector'
 import { SceneSidebar } from './SceneSidebar'
 import { useObsSceneEditor } from './useObsSceneEditor'
+import { WidgetConfigDrawer } from './WidgetConfigDrawer'
 
 export default function ObsSceneEditorPage() {
   const { account } = useAccount()
   const editor = useObsSceneEditor()
+  const obsBridge = useObsLocalBridge()
   const fitZoomRef = useRef(0.55)
+
   const [slotsModalOpen, setSlotsModalOpen] = useState(false)
   const [newProjectOpen, setNewProjectOpen] = useState(false)
   const [newProjectName, setNewProjectName] = useState('')
+  const [renameProjectOpen, setRenameProjectOpen] = useState(false)
+  const [renameProjectName, setRenameProjectName] = useState('')
+  const [jsonDialogOpen, setJsonDialogOpen] = useState(false)
+  const [jsonDraft, setJsonDraft] = useState('')
+  const [widgetDrawerLayerId, setWidgetDrawerLayerId] = useState<string | null>(null)
 
   const plan = useMemo(() => buildSceneCompositionPlan(editor.doc), [editor.doc])
 
@@ -56,13 +74,17 @@ export default function ObsSceneEditorPage() {
   }
 
   const shareKey = editor.currentProject?.shareKey ?? 'demo-stage-01'
-  const authToken = account?.token
+  const widgetDrawerLayerRaw = widgetDrawerLayerId
+    ? editor.doc.layers[widgetDrawerLayerId]
+    : undefined
+  const widgetDrawerLayer: VtsuruWidgetLayer | null =
+    widgetDrawerLayerRaw?.type === 'vtsuru-widget' ? widgetDrawerLayerRaw : null
 
   return (
     <div className="h-full w-full flex flex-col overflow-hidden bg-background text-foreground">
       {/* 顶部工具栏 */}
-      <header className="h-12 shrink-0 border-b border-border bg-card px-3 flex-between gap-2">
-        <div className="flex items-center gap-1.5 min-w-0">
+      <header className="h-12 shrink-0 border-b border-border bg-card px-3 flex-between gap-2 overflow-x-auto scrollbar-thin">
+        <div className="flex items-center gap-1.5 min-w-0 shrink-0">
           <SimpleTooltip content="撤销 (Ctrl+Z)">
             <Button
               variant="ghost"
@@ -85,6 +107,40 @@ export default function ObsSceneEditorPage() {
               <Redo2 className="size-4" />
             </Button>
           </SimpleTooltip>
+
+          <Separator
+            orientation="vertical"
+            className="h-4 mx-1"
+          />
+
+          <ToggleGroup
+            value={[editor.interactionMode]}
+            onValueChange={(vals) => {
+              const mode = vals[0]
+              if (mode === 'select' || mode === 'interact') {
+                editor.setInteractionMode(mode)
+              }
+            }}
+          >
+            <SimpleTooltip content="编辑模式：拖拽、缩放、框选图层">
+              <ToggleGroupItem
+                value="select"
+                aria-label="编辑模式"
+              >
+                <MousePointer2 className="size-3.5" />
+                <span>编辑</span>
+              </ToggleGroupItem>
+            </SimpleTooltip>
+            <SimpleTooltip content="交互模式：点击穿透到组件内部">
+              <ToggleGroupItem
+                value="interact"
+                aria-label="交互模式"
+              >
+                <Hand className="size-3.5" />
+                <span>交互</span>
+              </ToggleGroupItem>
+            </SimpleTooltip>
+          </ToggleGroup>
 
           <Separator
             orientation="vertical"
@@ -121,7 +177,7 @@ export default function ObsSceneEditorPage() {
             <Button
               variant="ghost"
               size="icon-sm"
-              onClick={() => editor.setZoom((z) => Math.max(0.25, Number((z - 0.1).toFixed(2))))}
+              onClick={() => editor.setZoom((z) => Math.max(0.1, Number((z - 0.1).toFixed(2))))}
               aria-label="缩小"
             >
               <ZoomOut className="size-4" />
@@ -134,17 +190,21 @@ export default function ObsSceneEditorPage() {
             <Button
               variant="ghost"
               size="icon-sm"
-              onClick={() => editor.setZoom((z) => Math.min(2, Number((z + 0.1).toFixed(2))))}
+              onClick={() => editor.setZoom((z) => Math.min(4, Number((z + 0.1).toFixed(2))))}
               aria-label="放大"
             >
               <ZoomIn className="size-4" />
             </Button>
           </SimpleTooltip>
-          <SimpleTooltip content="自适应画布尺寸">
+          <SimpleTooltip content="自适应居中画布">
             <Button
               variant="ghost"
               size="icon-sm"
-              onClick={() => editor.setZoom(fitZoomRef.current)}
+              onClick={() => {
+                editor.setZoom(fitZoomRef.current)
+                editor.setPanX(0)
+                editor.setPanY(0)
+              }}
               aria-label="自适应画布"
             >
               <Maximize2 className="size-3.5" />
@@ -159,22 +219,59 @@ export default function ObsSceneEditorPage() {
             tone={editor.isDirty ? 'warning' : 'success'}
             className="hidden md:inline-flex"
           >
-            {editor.isDirty ? '有未保存更改' : '已同步'}
+            {editor.isSaving ? '自动保存中...' : editor.isDirty ? '有未保存更改' : '已同步'}
           </StatusBadge>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          <SimpleTooltip content="导入 / 导出场景 JSON">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="导入导出 JSON"
+              onClick={() => {
+                setJsonDraft(editor.exportDocumentJson())
+                setJsonDialogOpen(true)
+              }}
+            >
+              <Download className="size-4" />
+            </Button>
+          </SimpleTooltip>
+
+          <SimpleTooltip content="还原至上次发布版本">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="还原草稿"
+              onClick={editor.revertDraft}
+            >
+              <RotateCcw className="size-4" />
+            </Button>
+          </SimpleTooltip>
+
           <Button
-            variant="outline"
+            variant={obsBridge.hasBridge ? 'secondary' : 'outline'}
             onClick={() => setSlotsModalOpen(true)}
           >
-            <Link2 className="size-3.5" />
-            <span>OBS 槽位链接 ({plan.slots.length})</span>
+            <Link2 className={`size-3.5 ${obsBridge.hasBridge ? 'text-emerald-500' : ''}`} />
+            <span>OBS 槽位输出 ({plan.slots.length})</span>
           </Button>
+
+          <SimpleTooltip content="开启后每次修改将自动发布并刷新 OBS 浏览器源">
+            <div className="hidden xl:flex items-center gap-1.5 px-1.5 text-xs text-muted-foreground">
+              <Switch
+                size="sm"
+                checked={editor.autoLivePublish}
+                onCheckedChange={editor.setAutoLivePublish}
+              />
+              <span>实时同步</span>
+            </div>
+          </SimpleTooltip>
+
           <Button
             variant="outline"
             disabled={editor.isSaving}
-            onClick={() => void editor.saveDraft()}
+            onClick={() => void editor.saveDraft(false)}
           >
             <Save className="size-3.5" />
             <span>{editor.isSaving ? '保存中...' : '保存草稿'}</span>
@@ -182,10 +279,16 @@ export default function ObsSceneEditorPage() {
           <Button
             variant="brand"
             disabled={editor.isPublishing}
-            onClick={() => void editor.publishProject()}
+            onClick={() => void editor.publishProject(false)}
           >
             <Rocket className="size-3.5" />
-            <span>{editor.isPublishing ? '发布中...' : '发布上线'}</span>
+            <span>
+              {editor.isPublishing
+                ? '发布中...'
+                : editor.hasUnpublishedChanges
+                  ? '发布上线'
+                  : `已发布 v${editor.currentProject?.publishedVersion ?? 0}`}
+            </span>
           </Button>
         </div>
       </header>
@@ -197,18 +300,36 @@ export default function ObsSceneEditorPage() {
           currentProject={editor.currentProject}
           doc={editor.doc}
           selectedLayerIds={editor.selectedLayerIds}
-          onSelectProject={editor.selectProject}
+          editingGroupId={editor.editingGroupId}
+          onSelectProject={(id) => void editor.selectProject(id)}
           onOpenNewProject={() => {
             setNewProjectName('')
             setNewProjectOpen(true)
           }}
+          onOpenRenameProject={() => {
+            setRenameProjectName(editor.currentProject?.name ?? '')
+            setRenameProjectOpen(true)
+          }}
+          onDeleteProject={(id) => void editor.deleteProject(id)}
           onRotateKey={() => void editor.rotateShareKey()}
           onSwitchScene={editor.switchScene}
           onAddScene={editor.addScene}
           onDuplicateScene={editor.duplicateScene}
           onDeleteScene={editor.deleteScene}
-          onSelectLayers={editor.setSelectedLayerIds}
+          onSelectLayerFromTree={editor.selectLayerFromTree}
           onAddLayer={editor.addLayer}
+          onEnterGroup={(groupId) => editor.enterGroupEdit(groupId)}
+          onToggleGroupCollapsed={(groupId) =>
+            editor.updateLayer(
+              groupId,
+              (d) => {
+                if (d.type === 'group') d.group.collapsed = !d.group.collapsed
+              },
+              '折叠/展开分组',
+            )
+          }
+          onUngroupLayer={editor.ungroupLayer}
+          onMoveOutOfGroup={editor.moveLayerOutOfGroup}
           onToggleVisible={(layerId) =>
             editor.updateLayer(layerId, (d) => {
               d.visible = !d.visible
@@ -222,30 +343,51 @@ export default function ObsSceneEditorPage() {
           onDuplicateLayer={editor.duplicateLayer}
           onDeleteLayer={(layerId) => editor.deleteLayers([layerId])}
           onReorderLayers={editor.reorderLayerList}
+          onReorderGroupChildren={editor.reorderGroupChildren}
+          onMoveLayerToContainer={editor.moveLayerToContainer}
         />
 
         <SceneCanvas
           doc={editor.doc}
           selectedLayerIds={editor.selectedLayerIds}
+          editingGroupId={editor.editingGroupId}
+          interactionMode={editor.interactionMode}
+          canGroupSelected={editor.canGroupSelected}
           zoom={editor.zoom}
+          panX={editor.panX}
+          panY={editor.panY}
           showGrid={editor.showGrid}
           snapEnabled={editor.snapEnabled}
           lockAspect={editor.lockAspect}
           onSelectLayers={editor.setSelectedLayerIds}
-          onCommitLayerTransform={(layerId, patch) => {
-            editor.updateLayer(
-              layerId,
-              (draft) => {
-                if (patch.x !== undefined) draft.x = patch.x
-                if (patch.y !== undefined) draft.y = patch.y
-                if (patch.width !== undefined) draft.width = patch.width
-                if (patch.height !== undefined) draft.height = patch.height
-                if (patch.rotation !== undefined) draft.rotation = patch.rotation
-              },
-              '变换图层',
-            )
+          onSetEditingGroupId={editor.setEditingGroupId}
+          onSetEditingScope={editor.setEditingScope}
+          onSetZoom={editor.setZoom}
+          onSetPan={(x, y) => {
+            editor.setPanX(x)
+            editor.setPanY(y)
           }}
-          onNudgeSelected={editor.nudgeSelectedLayers}
+          onCommitDocPatch={editor.commitDoc}
+          onCreateEmptyGroup={() => editor.addEmptyGroup()}
+          onGroupSelected={() => editor.groupSelectedLayers()}
+          onUngroup={editor.ungroupLayer}
+          onEnterGroup={editor.enterGroupEdit}
+          onExitGroup={editor.exitGroupEdit}
+          onFitGroupBounds={editor.fitGroupBounds}
+          onMoveOutOfGroup={editor.moveLayerOutOfGroup}
+          onMoveIntoGroup={editor.moveLayersIntoGroup}
+          onMoveZOrder={editor.moveLayerZOrder}
+          onToggleLock={(layerId) =>
+            editor.updateLayer(layerId, (d) => {
+              d.locked = !d.locked
+            })
+          }
+          onHideLayer={(layerId) =>
+            editor.updateLayer(layerId, (d) => {
+              d.visible = false
+            })
+          }
+          onDuplicateLayer={editor.duplicateLayer}
           onDeleteSelected={() => editor.deleteLayers(editor.selectedLayerIds)}
           onFitZoomComputed={(fit) => {
             fitZoomRef.current = fit
@@ -255,106 +397,49 @@ export default function ObsSceneEditorPage() {
         <SceneInspector
           doc={editor.doc}
           selectedLayerIds={editor.selectedLayerIds}
+          selectedParentGroup={editor.selectedParentGroup}
+          canGroupSelected={editor.canGroupSelected}
           lockAspect={editor.lockAspect}
+          obsBridge={obsBridge}
           onToggleLockAspect={editor.setLockAspect}
           onUpdateLayer={editor.updateLayer}
           onDeleteSelected={() => editor.deleteLayers(editor.selectedLayerIds)}
+          onGroupSelected={() => editor.groupSelectedLayers()}
+          onAlignSelected={editor.alignSelectedLayers}
+          onSelectLayers={editor.setSelectedLayerIds}
+          onSetEditingGroupId={editor.setEditingGroupId}
+          onMoveOutOfGroup={editor.moveLayerOutOfGroup}
+          onMoveLayerScope={editor.moveLayerScope}
+          onEnterGroup={(groupId) => editor.enterGroupEdit(groupId)}
+          onFitGroupBounds={editor.fitGroupBounds}
+          onSetWidgetConfigMode={editor.setWidgetConfigMode}
+          onOpenWidgetConfig={(layerId) => setWidgetDrawerLayerId(layerId)}
+          onOpenObsLink={() => setSlotsModalOpen(true)}
           onUpdateCanvas={editor.updateCanvas}
           onUpdateActiveSceneMeta={editor.updateActiveSceneMeta}
         />
       </div>
 
-      {/* 多段槽位 URL 弹窗 */}
-      <Dialog
+      {/* OBS 合成槽位与 WebSocket 桥接弹窗 */}
+      <ObsCompositionModal
         open={slotsModalOpen}
         onOpenChange={setSlotsModalOpen}
-      >
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>OBS 浏览器源槽位地址</DialogTitle>
-            <DialogDescription>
-              {plan.mode === 'sliced'
-                ? '当前场景包含 OBS 原生源占位，系统已按层级顺序自动切分为多个浏览器源槽位，请按从底到顶顺序添加到 OBS。'
-                : '当前场景不含 OBS 原生源占位，仅需添加一个全量浏览器源即可。'}
-            </DialogDescription>
-          </DialogHeader>
+        doc={editor.doc}
+        shareKey={shareKey}
+        projectName={editor.currentProject?.name ?? 'OBS 场景'}
+        rawAuthToken={account?.token}
+        obsBridge={obsBridge}
+      />
 
-          <div className="space-y-3 max-h-[60vh] overflow-y-auto scrollbar-thin pr-1">
-            {plan.slots.map((slot) => {
-              const url = buildObsScenePlayerUrl(shareKey, undefined, authToken, slot.slotParam)
-              const isPrimary = slot.key === plan.primaryDriverSlotKey
-              return (
-                <div
-                  key={slot.key}
-                  className="rounded-lg border border-border bg-muted/25 p-3 space-y-2"
-                >
-                  <div className="flex-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-xs font-semibold text-foreground">{slot.label}</span>
-                      <Badge variant="outline">slot={slot.slotParam ?? 'main'}</Badge>
-                      {isPrimary ? <Badge variant="secondary">主控槽位</Badge> : null}
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <CopyButton
-                        text={url}
-                        label="复制链接"
-                        toastMessage={`已复制 ${slot.label} 链接`}
-                      />
-                      <SimpleTooltip content="在新标签页预览该槽位">
-                        <Button
-                          variant="outline"
-                          size="icon-sm"
-                          onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}
-                          aria-label="打开槽位预览"
-                        >
-                          <ExternalLink className="size-3.5" />
-                        </Button>
-                      </SimpleTooltip>
-                    </div>
-                  </div>
-                  <Input
-                    readOnly
-                    value={url}
-                    className="font-mono text-xs"
-                  />
-                </div>
-              )
-            })}
-
-            {plan.activeStack.length > 0 ? (
-              <div className="rounded-lg border border-border p-3 space-y-1.5">
-                <div className="text-xs font-medium text-foreground">
-                  当前子场景合成顺序（自底向上）
-                </div>
-                <div className="space-y-1">
-                  {plan.activeStack.map((entry, idx) => (
-                    <div
-                      key={
-                        entry.kind === 'obs-source'
-                          ? `obs-${entry.layerId}`
-                          : `slot-${entry.slotKey}-${idx}`
-                      }
-                      className="flex-between text-xs rounded-md bg-muted/40 px-2.5 py-1.5"
-                    >
-                      <span>
-                        {idx + 1}.{' '}
-                        {entry.kind === 'obs-source'
-                          ? `OBS 原生源：${entry.layer.obsSource.sourceName || entry.layer.name}`
-                          : `浏览器槽位：${entry.label}（${entry.layerIds.length} 个图层）`}
-                      </span>
-                      <Badge variant={entry.kind === 'obs-source' ? 'outline' : 'secondary'}>
-                        {entry.kind === 'obs-source' ? 'OBS 源' : entry.slotKey}
-                      </Badge>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-          </div>
-
-          <DialogFooter showCloseButton />
-        </DialogContent>
-      </Dialog>
+      {/* 互动小组件详细配置抽屉 */}
+      <WidgetConfigDrawer
+        open={Boolean(widgetDrawerLayer)}
+        layer={widgetDrawerLayer}
+        ownerUserId={editor.currentProject?.ownerUserId ?? account?.id}
+        onOpenChange={(open) => {
+          if (!open) setWidgetDrawerLayerId(null)
+        }}
+      />
 
       {/* 新建场景项目弹窗 */}
       <Dialog
@@ -393,6 +478,99 @@ export default function ObsSceneEditorPage() {
               }}
             >
               创建项目
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 重命名项目弹窗 */}
+      <Dialog
+        open={renameProjectOpen}
+        onOpenChange={setRenameProjectOpen}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>重命名场景项目</DialogTitle>
+            <DialogDescription>修改当前场景项目名称并同步保存到服务端。</DialogDescription>
+          </DialogHeader>
+          <FormField
+            label="项目名称"
+            required
+          >
+            <Input
+              value={renameProjectName}
+              placeholder="输入新的项目名称"
+              onChange={(e) => setRenameProjectName(e.target.value)}
+            />
+          </FormField>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setRenameProjectOpen(false)}
+            >
+              取消
+            </Button>
+            <Button
+              variant="brand"
+              onClick={() => {
+                if (editor.currentProject) {
+                  void editor.renameProject(editor.currentProject.id, renameProjectName)
+                }
+                setRenameProjectOpen(false)
+              }}
+            >
+              确认修改
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* JSON 导入导出弹窗 */}
+      <Dialog
+        open={jsonDialogOpen}
+        onOpenChange={setJsonDialogOpen}
+      >
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>场景 JSON 导入 / 导出</DialogTitle>
+            <DialogDescription>
+              可备份或跨项目迁移场景布局 JSON；应用导入后会写入编辑历史栈。
+            </DialogDescription>
+          </DialogHeader>
+          <Textarea
+            rows={14}
+            className="font-mono text-xs leading-relaxed"
+            value={jsonDraft}
+            onChange={(e) => setJsonDraft(e.target.value)}
+          />
+          <DialogFooter>
+            <CopyButton
+              text={jsonDraft}
+              label="复制 JSON"
+              toastMessage="已复制场景 JSON"
+            />
+            <Button
+              variant="outline"
+              onClick={() => setJsonDialogOpen(false)}
+            >
+              取消
+            </Button>
+            <Button
+              variant="brand"
+              onClick={() => {
+                try {
+                  editor.importDocumentJson(jsonDraft)
+                  setJsonDialogOpen(false)
+                  toast.success('已导入场景 JSON')
+                } catch (err) {
+                  toast.error(
+                    err instanceof Error ? `JSON 解析失败: ${err.message}` : '无效的 JSON',
+                  )
+                }
+              }}
+            >
+              <Upload className="size-3.5" />
+              <span>应用导入</span>
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -1,16 +1,34 @@
+import dayjs from 'dayjs'
+
 import type { CollapsedDashboardEvent, DashboardEvent, DashboardEventType } from './types'
 
-type SearchField = 'text' | 'type' | 'uid' | 'username' | 'message' | 'medal' | 'price'
+type SearchField =
+  | 'text'
+  | 'type'
+  | 'uid'
+  | 'ouid'
+  | 'username'
+  | 'message'
+  | 'medal'
+  | 'price'
+  | 'note'
+  | 'time'
 
 type PriceCondition =
   | { kind: 'op'; op: '>=' | '<=' | '>' | '<' | '='; value: number }
   | { kind: 'range'; min?: number; max?: number }
+
+type TimeCondition =
+  | { kind: 'recent'; durationMs: number }
+  | { kind: 'clockRange'; startMin: number; endMin: number }
+  | { kind: 'clockOp'; op: '>=' | '<=' | '>' | '<' | '='; minutes: number }
 
 export interface ParsedSearchClause {
   negated: boolean
   field: SearchField
   values: string[]
   priceConditions?: PriceCondition[]
+  timeConditions?: TimeCondition[]
 }
 
 export interface ParsedDashboardSearch {
@@ -39,17 +57,34 @@ export interface DanmakuPulseResult {
   spikeRatio: number
   isSpike: boolean
   hotWords: HotWordEntry[]
+  /** 近 3 分钟按 10 秒分桶的弹幕数量（长度 18），用于迷你曲线展示 */
+  buckets: number[]
+  peakBucket: number
+  /** 检测到异常提示类高频热词（如 没声音/卡了/爆音 等） */
+  alertWords: string[]
 }
 
-const VALID_FIELDS = new Set<SearchField>(['type', 'uid', 'username', 'message', 'medal', 'price'])
+const VALID_FIELDS = new Set<SearchField>([
+  'type',
+  'uid',
+  'ouid',
+  'username',
+  'message',
+  'medal',
+  'price',
+  'note',
+  'time',
+])
 
 const TYPE_ALIAS_MAP: Record<string, DashboardEventType> = {
   danmaku: 'danmaku',
   dm: 'danmaku',
+  message: 'danmaku',
   sc: 'sc',
   superchat: 'sc',
   gift: 'gift',
   guard: 'guard',
+  toast: 'guard',
   enter: 'enter',
   follow: 'follow',
   like: 'like',
@@ -87,6 +122,9 @@ const STOPWORDS = new Set([
   'this',
   'with',
 ])
+
+const ALERT_WORD_RE =
+  /(?:没声音|没声|静音|无声|麦炸|爆音|卡了|好卡|掉帧|黑屏|花屏|糊了|回音|重音|画音不同步)/
 
 function tokenizeQuery(raw: string): string[] {
   const tokens: string[] = []
@@ -155,6 +193,48 @@ function parsePriceCondition(rawExpr: string): PriceCondition | null {
   return { kind: 'op', op, value }
 }
 
+function parseClockMinutes(clock: string): number | null {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(clock.trim())
+  if (!m) return null
+  const hh = Number(m[1])
+  const mm = Number(m[2])
+  if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return null
+  return hh * 60 + mm
+}
+
+function parseTimeCondition(rawExpr: string): TimeCondition | null {
+  const expr = rawExpr.trim().toLowerCase()
+  if (!expr) return null
+
+  const relMatch = /^(\d+)\s*(s|m|h)$/.exec(expr)
+  if (relMatch) {
+    const val = Number(relMatch[1])
+    const unit = relMatch[2]
+    const mult = unit === 'h' ? 3_600_000 : unit === 'm' ? 60_000 : 1_000
+    return { kind: 'recent', durationMs: val * mult }
+  }
+
+  const rangeIdx = expr.indexOf('..')
+  if (rangeIdx !== -1) {
+    const startMin = parseClockMinutes(expr.slice(0, rangeIdx))
+    const endMin = parseClockMinutes(expr.slice(rangeIdx + 2))
+    if (startMin !== null && endMin !== null) {
+      return { kind: 'clockRange', startMin, endMin }
+    }
+    return null
+  }
+
+  const opMatch = /^(>=|<=|>|<|=)?\s*(\d{1,2}:\d{2})$/.exec(expr)
+  if (opMatch) {
+    const op = (opMatch[1] ?? '>=') as '>=' | '<=' | '>' | '<' | '='
+    const minutes = parseClockMinutes(opMatch[2] ?? '')
+    if (minutes !== null) {
+      return { kind: 'clockOp', op, minutes }
+    }
+  }
+  return null
+}
+
 function matchPriceCondition(price: number, cond: PriceCondition): boolean {
   if (cond.kind === 'range') {
     if (cond.min !== undefined && price < cond.min) return false
@@ -172,6 +252,29 @@ function matchPriceCondition(price: number, cond: PriceCondition): boolean {
       return price < cond.value
     case '=':
       return price === cond.value
+  }
+}
+
+function matchTimeCondition(timestamp: number, cond: TimeCondition, referenceNow: number): boolean {
+  if (cond.kind === 'recent') {
+    return timestamp >= referenceNow - cond.durationMs
+  }
+  const d = dayjs(timestamp)
+  const mins = d.hour() * 60 + d.minute()
+  if (cond.kind === 'clockRange') {
+    return mins >= cond.startMin && mins <= cond.endMin
+  }
+  switch (cond.op) {
+    case '>=':
+      return mins >= cond.minutes
+    case '<=':
+      return mins <= cond.minutes
+    case '>':
+      return mins > cond.minutes
+    case '<':
+      return mins < cond.minutes
+    case '=':
+      return mins === cond.minutes
   }
 }
 
@@ -214,6 +317,21 @@ export function parseDashboardSearch(raw: string): ParsedDashboardSearch {
           continue
         }
 
+        if (candidateField === 'time') {
+          const timeConditions = values
+            .map(parseTimeCondition)
+            .filter((item): item is TimeCondition => item !== null)
+          if (timeConditions.length > 0) {
+            clauses.push({
+              negated,
+              field: 'time',
+              values,
+              timeConditions,
+            })
+          }
+          continue
+        }
+
         clauses.push({
           negated,
           field: candidateField,
@@ -239,7 +357,12 @@ export function parseDashboardSearch(raw: string): ParsedDashboardSearch {
   return { raw, clauses }
 }
 
-function matchesClause(event: DashboardEvent, clause: ParsedSearchClause): boolean {
+function matchesClause(
+  event: DashboardEvent,
+  clause: ParsedSearchClause,
+  note: string | undefined,
+  referenceNow: number,
+): boolean {
   switch (clause.field) {
     case 'type':
       return clause.values.some((val) => {
@@ -248,7 +371,16 @@ function matchesClause(event: DashboardEvent, clause: ParsedSearchClause): boole
       })
     case 'uid': {
       const uidStr = String(event.uid)
-      return clause.values.some((val) => val === uidStr)
+      const ouidLower = (event.ouid ?? '').toLowerCase()
+      return clause.values.some(
+        (val) => val === uidStr || (ouidLower.length > 0 && val.toLowerCase() === ouidLower),
+      )
+    }
+    case 'ouid': {
+      const ouidLower = (event.ouid ?? '').toLowerCase()
+      return (
+        ouidLower.length > 0 && clause.values.some((val) => ouidLower.includes(val.toLowerCase()))
+      )
     }
     case 'username': {
       const uname = event.username.toLowerCase()
@@ -262,10 +394,18 @@ function matchesClause(event: DashboardEvent, clause: ParsedSearchClause): boole
       const medal = (event.medalName ?? '').toLowerCase()
       return clause.values.some((val) => medal.includes(val.toLowerCase()))
     }
+    case 'note': {
+      const n = (note ?? '').toLowerCase()
+      return n.length > 0 && clause.values.some((val) => n.includes(val.toLowerCase()))
+    }
     case 'price': {
       const price = event.price ?? 0
       const conditions = clause.priceConditions ?? []
       return conditions.some((cond) => matchPriceCondition(price, cond))
+    }
+    case 'time': {
+      const conditions = clause.timeConditions ?? []
+      return conditions.some((cond) => matchTimeCondition(event.timestamp, cond, referenceNow))
     }
     case 'text': {
       const haystack = [
@@ -274,6 +414,8 @@ function matchesClause(event: DashboardEvent, clause: ParsedSearchClause): boole
         event.giftName ?? '',
         event.medalName ?? '',
         String(event.uid),
+        event.ouid ?? '',
+        note ?? '',
       ]
         .join(' ')
         .toLowerCase()
@@ -284,6 +426,8 @@ function matchesClause(event: DashboardEvent, clause: ParsedSearchClause): boole
 
 export function createEventSearchPredicate(
   queryOrParsed: string | ParsedDashboardSearch,
+  getNote?: (event: DashboardEvent) => string | undefined,
+  referenceNow?: number,
 ): (event: DashboardEvent) => boolean {
   const parsed =
     typeof queryOrParsed === 'string' ? parseDashboardSearch(queryOrParsed) : queryOrParsed
@@ -293,8 +437,10 @@ export function createEventSearchPredicate(
   }
 
   return (event: DashboardEvent): boolean => {
+    const note = getNote?.(event)
+    const now = referenceNow ?? Date.now()
     for (const clause of parsed.clauses) {
-      const matched = matchesClause(event, clause)
+      const matched = matchesClause(event, clause, note, now)
       if (clause.negated ? matched : !matched) {
         return false
       }
@@ -336,6 +482,9 @@ function extractTokensFromMessage(message: string): string[] {
   return parts.length > 0 ? parts : [normalized]
 }
 
+const SPARKLINE_BUCKET_MS = 10_000
+const SPARKLINE_BUCKET_COUNT = 18
+
 export function computeDanmakuPulse(
   events: readonly DashboardEvent[],
   options: DanmakuPulseOptions = {},
@@ -355,6 +504,9 @@ export function computeDanmakuPulse(
       spikeRatio: 0,
       isSpike: false,
       hotWords: [],
+      buckets: Array.from({ length: SPARKLINE_BUCKET_COUNT }, () => 0),
+      peakBucket: 0,
+      alertWords: [],
     }
   }
 
@@ -366,13 +518,22 @@ export function computeDanmakuPulse(
 
   const recentStart = now - windowMs
   const baselineStart = recentStart - baselineWindowMs
+  const sparklineStart = now - SPARKLINE_BUCKET_COUNT * SPARKLINE_BUCKET_MS
 
+  const buckets = Array.from({ length: SPARKLINE_BUCKET_COUNT }, () => 0)
   let recentCount = 0
   let baselineCount = 0
   const freqMap = new Map<string, number>()
 
   for (const ev of danmakuEvents) {
     if (ev.timestamp > now) continue
+    if (ev.timestamp >= sparklineStart) {
+      const idx = Math.min(
+        SPARKLINE_BUCKET_COUNT - 1,
+        Math.max(0, Math.floor((ev.timestamp - sparklineStart) / SPARKLINE_BUCKET_MS)),
+      )
+      buckets[idx] = (buckets[idx] ?? 0) + 1
+    }
     if (ev.timestamp >= recentStart) {
       recentCount += 1
       if (ev.message) {
@@ -408,6 +569,11 @@ export function computeDanmakuPulse(
     .slice(0, topKeywords)
     .map(([word, count]) => ({ word, count }))
 
+  const alertWords = hotWords
+    .filter((item) => ALERT_WORD_RE.test(item.word))
+    .map((item) => item.word)
+  const peakBucket = buckets.reduce((m, v) => (v > m ? v : m), 0)
+
   return {
     recentCount,
     ratePerMinute,
@@ -415,6 +581,9 @@ export function computeDanmakuPulse(
     spikeRatio,
     isSpike,
     hotWords,
+    buckets,
+    peakBucket,
+    alertWords,
   }
 }
 

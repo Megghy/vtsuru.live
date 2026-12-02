@@ -6,26 +6,36 @@ export type GuardLevel = 0 | 1 | 2 | 3
 
 export interface DashboardEvent {
   id: string
+  /** 与旧版 vtsuru.live IndexedDB 兼容的主键镜像 */
+  key?: string
   type: DashboardEventType
   timestamp: number
+  /** 与旧版 vtsuru.live IndexedDB 兼容的时间镜像 */
+  time?: number
   roomId?: number
   uid: number
+  ouid?: string
   username: string
   avatar?: string
   message?: string
+  emojiUrl?: string
   price?: number
   /** 盲盒购买成本（元），与 price 差值即为盲盒盈亏 */
   costPrice?: number
   blindBoxName?: string
   giftName?: string
   giftCount?: number
+  giftIcon?: string
   guardLevel?: GuardLevel
   medalName?: string
   medalLevel?: number
+  medalWearing?: boolean
   isAdmin?: boolean
   scDuration?: number
+  replyUname?: string
   read?: boolean
   highlighted?: boolean
+  deleted?: boolean
   sourceId?: string
 }
 
@@ -52,6 +62,8 @@ export type PanelId =
 
 export type LayoutPresetId = 'standard' | 'revenue' | 'singing' | 'minimal'
 
+export type LayoutColumnCount = 1 | 2 | 3
+
 export interface PanelDefinition {
   id: PanelId
   label: string
@@ -63,7 +75,7 @@ export interface LayoutPreset {
   id: LayoutPresetId
   name: string
   description: string
-  columns: 2 | 3
+  columns: LayoutColumnCount
   primaryPanel: PanelId
   activePanels: PanelId[]
   panelOrder: PanelId[]
@@ -71,17 +83,36 @@ export interface LayoutPreset {
 
 export interface DashboardSettings {
   layoutPreset: LayoutPresetId
+  columnsOverride?: LayoutColumnCount
   activePanels: PanelId[]
   panelOrder: PanelId[]
+  panelSizesByPreset: Record<string, Record<string, number>>
   onlyQuestions: boolean
   hideRead: boolean
   collapseRepeats: boolean
+  cardMode: boolean
+  cardSize: number
+  cardAutoHide: boolean
+  cardAutoHideThreshold: number
+  cardAutoHideSeconds: number
+  showDanmakuPulse: boolean
   showInteractionStrip: boolean
+  showAvatar: boolean
+  showMedal: boolean
+  absoluteTime: boolean
+  fontSize: number
+  historyHours: number
   scGiftSortBy: 'time' | 'price'
+  scGiftReadFilter: 'all' | 'unread' | 'read'
   scGiftHideRead: boolean
+  giftMinPrice: number
+  showFreeGift: boolean
   blockedUids: number[]
   autoScroll: boolean
   persistToDb: boolean
+  danmakuMarkPrefix: string
+  danmakuMarkRole: 'owner' | 'guard' | 'all'
+  autoSaveReplayOnMark: boolean
 }
 
 export interface DashboardNote {
@@ -92,13 +123,55 @@ export interface DashboardNote {
   updatedAt: number
 }
 
+export interface UserNote {
+  userKey: string
+  uname: string
+  note: string
+  updatedAt: number
+}
+
 export interface DashboardMarker {
   id: string
   timestamp: number
+  time?: number
   label: string
   note?: string
+  source?: 'manual' | 'shortcut' | 'danmaku' | 'transcript'
   eventId?: string
   username?: string
+  replaySaved?: boolean
+}
+
+export interface SpeechControlState {
+  canSpeech: boolean
+  isSpeaking: boolean
+  isPaused: boolean
+  speakingText: string
+  queueCount: number
+}
+
+export interface SpeechControlActions {
+  start: () => void | Promise<void>
+  togglePause: () => void
+  skipCurrent: () => void
+  stop: () => void
+  speakEvent?: (event: DashboardEvent) => void | Promise<void>
+}
+
+export interface DanmakuConnectionInfo {
+  status: 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'disconnected' | 'error'
+  error?: string
+  isServerFetcherOnline?: boolean
+  onReconnect?: () => void
+}
+
+export interface TranscriptEntry {
+  id: string
+  timestamp: number
+  text: string
+  speaker?: string
+  isFinal?: boolean
+  marked?: boolean
 }
 
 export const ALL_PANEL_IDS: readonly PanelId[] = [
@@ -157,13 +230,13 @@ export const PANEL_DEFINITIONS: Record<PanelId, PanelDefinition> = {
   todo: {
     id: 'todo',
     label: '本场待办',
-    description: '临时记事、口播事项与快速勾选',
+    description: '聚合未读大航海、高额 SC 与提问弹幕并支持快捷备忘',
     category: 'ops',
   },
   question_box: {
     id: 'question_box',
     label: '提问箱',
-    description: '精选提问置顶、标记已答与归档',
+    description: '精选提问置顶、OBS 投屏、标记已答与归档',
     category: 'interactive',
   },
   point_redeem: {
@@ -175,7 +248,7 @@ export const PANEL_DEFINITIONS: Record<PanelId, PanelDefinition> = {
   video_collect: {
     id: 'video_collect',
     label: '投稿征集',
-    description: '视频投稿初审、播放与驳回',
+    description: '视频投稿筛选、已看标记与 OBS 同步',
     category: 'interactive',
   },
   lottery: {
@@ -187,7 +260,7 @@ export const PANEL_DEFINITIONS: Record<PanelId, PanelDefinition> = {
   checklist: {
     id: 'checklist',
     label: '开播核对清单',
-    description: '音频、画面、录制与场景状态检查',
+    description: '直播提纲、日程表导入与状态检查',
     category: 'ops',
   },
   transcript: {
@@ -295,17 +368,46 @@ export const LAYOUT_PRESETS: Record<LayoutPresetId, LayoutPreset> = {
 
 export const DEFAULT_DASHBOARD_SETTINGS: DashboardSettings = {
   layoutPreset: 'standard',
+  columnsOverride: undefined,
   activePanels: [...LAYOUT_PRESETS.standard.activePanels],
   panelOrder: [...LAYOUT_PRESETS.standard.panelOrder],
+  panelSizesByPreset: {},
   onlyQuestions: false,
   hideRead: false,
   collapseRepeats: false,
+  cardMode: false,
+  cardSize: 24,
+  cardAutoHide: false,
+  cardAutoHideThreshold: 10,
+  cardAutoHideSeconds: 60,
+  showDanmakuPulse: true,
   showInteractionStrip: true,
+  showAvatar: true,
+  showMedal: true,
+  absoluteTime: false,
+  fontSize: 13,
+  historyHours: 12,
   scGiftSortBy: 'time',
+  scGiftReadFilter: 'all',
   scGiftHideRead: false,
+  giftMinPrice: 0,
+  showFreeGift: false,
   blockedUids: [],
   autoScroll: true,
   persistToDb: true,
+  danmakuMarkPrefix: '!mark',
+  danmakuMarkRole: 'guard',
+  autoSaveReplayOnMark: false,
+}
+
+export const EVENT_TYPE_LABELS: Record<DashboardEventType, string> = {
+  danmaku: '弹幕',
+  sc: '醒目留言',
+  gift: '礼物',
+  guard: '大航海',
+  enter: '进场',
+  follow: '关注',
+  like: '点赞',
 }
 
 export function fromDanmakuEventModel(model: DanmakuEventModel): DashboardEvent | null {
@@ -318,27 +420,39 @@ export function fromDanmakuEventModel(model: DanmakuEventModel): DashboardEvent 
     case 'like':
       return {
         id: model.id,
+        key: model.id,
         type: model.kind,
         timestamp: model.timestamp,
+        time: model.timestamp,
         roomId: model.roomId,
         uid: model.uid,
+        ouid: model.openId ?? '',
         username: model.uname,
         avatar: model.uface,
         message: model.msg,
+        emojiUrl: model.emojiUrl,
         price: model.price,
         giftName: model.giftName,
         giftCount: model.num,
         guardLevel: model.guardLevel,
         medalName: model.fansMedalName,
         medalLevel: model.fansMedalLevel,
+        medalWearing: model.fansMedalWearing,
         isAdmin: model.isAdmin,
         scDuration: model.scDuration,
+        replyUname: model.replyUname,
         read: false,
         highlighted: false,
       }
     default:
       return null
   }
+}
+
+export function userKeyOf(event: Pick<DashboardEvent, 'uid' | 'ouid'>): string {
+  if (event.uid > 0) return `u:${event.uid}`
+  if (event.ouid) return `o:${event.ouid}`
+  return `u:${event.uid}`
 }
 
 export function guardLevelLabel(level?: GuardLevel): string {

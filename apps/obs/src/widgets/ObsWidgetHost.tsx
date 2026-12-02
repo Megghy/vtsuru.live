@@ -26,6 +26,7 @@ export function ObsWidgetEmbed({
   widgetId,
   userId = '',
   channel = 'default',
+  scaleMode = 'fit',
   roomCode,
   debug,
   mock,
@@ -65,7 +66,13 @@ export function ObsWidgetEmbed({
   )
 
   return (
-    <div className="flex h-full w-full items-center justify-center p-2">
+    <div
+      className={
+        scaleMode === 'native'
+          ? 'flex h-full w-full items-start justify-start overflow-auto p-2'
+          : 'flex h-full w-full items-center justify-center overflow-hidden p-2'
+      }
+    >
       <ObsWidgetRenderer
         widgetId={widgetId}
         userId={userId}

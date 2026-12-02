@@ -9,12 +9,16 @@
   },
   "dependencies": {
     "@tanstack/react-virtual": "^3.13.23",
+    "@vtsuru/api": "workspace:*",
     "@vtsuru/danmaku": "workspace:*",
     "@vtsuru/platform": "workspace:*",
+    "@vtsuru/shared": "workspace:*",
     "@vtsuru/ui": "workspace:*",
+    "@zumer/snapdom": "^3.9.0",
     "dayjs": "^1.11.20",
     "dexie": "^4.4.7",
-    "lucide-react": "^1.85.0"
+    "lucide-react": "^1.85.0",
+    "xlsx": "^0.18.5"
   },
   "peerDependencies": {
     "react": "^19.0.0",

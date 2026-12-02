@@ -1,5 +1,6 @@
 import {
-  getMaskClipPath,
+  buildMaskClipPath,
+  buildMaskShapePath,
   resolveSlotRenderLayerIds,
   type GroupLayer,
   type IframeLayer,
@@ -79,7 +80,7 @@ function TextLayerView({ layer }: { layer: TextLayer }) {
         lineHeight: text.lineHeight,
         WebkitTextStroke:
           text.strokeWidth > 0 ? `${text.strokeWidth}px ${text.strokeColor}` : undefined,
-        textShadow: text.shadow || undefined,
+        textShadow: layer.disableShadow ? 'none' : text.shadow || undefined,
         backgroundColor: text.backgroundColor || undefined,
         padding: text.padding > 0 ? text.padding : undefined,
       }}
@@ -92,18 +93,40 @@ function TextLayerView({ layer }: { layer: TextLayer }) {
 function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
   const { shape } = layer
   const blur = shape.backdropBlur > 0 ? `blur(${shape.backdropBlur}px)` : undefined
+  const customMask = Boolean(layer.maskShape && layer.maskShape !== 'none')
+  const maskPath = customMask
+    ? buildMaskShapePath(layer.maskShape, layer.width, layer.height, layer.borderRadius ?? 0)
+    : ''
+
   return (
     <div
-      className="size-full"
+      className="relative size-full"
       style={{
         backgroundColor: shape.fill || undefined,
-        borderColor: shape.borderWidth > 0 ? shape.borderColor : undefined,
-        borderWidth: shape.borderWidth > 0 ? shape.borderWidth : undefined,
-        borderStyle: shape.borderWidth > 0 ? 'solid' : undefined,
+        borderColor: !customMask && shape.borderWidth > 0 ? shape.borderColor : undefined,
+        borderWidth: !customMask && shape.borderWidth > 0 ? shape.borderWidth : undefined,
+        borderStyle: !customMask && shape.borderWidth > 0 ? 'solid' : undefined,
+        borderRadius: !customMask && layer.borderRadius ? `${layer.borderRadius}px` : undefined,
         backdropFilter: blur,
         WebkitBackdropFilter: blur,
       }}
-    />
+    >
+      {customMask && maskPath && shape.borderWidth > 0 ? (
+        <svg
+          className="pointer-events-none absolute inset-0 size-full"
+          viewBox={`0 0 ${Math.max(1, layer.width)} ${Math.max(1, layer.height)}`}
+          preserveAspectRatio="none"
+        >
+          <path
+            d={maskPath}
+            fill="none"
+            stroke={shape.borderColor}
+            strokeWidth={shape.borderWidth * 2}
+            strokeLinejoin="round"
+          />
+        </svg>
+      ) : null}
+    </div>
   )
 }
 
@@ -328,9 +351,12 @@ function SlideshowLayerView({ layer }: { layer: SlideshowLayer }) {
 function IframeLayerView({ layer }: { layer: IframeLayer }) {
   if (!isSafeHttpUrl(layer.iframe.url)) return null
   return (
+    // 外部网页嵌入层需允许同源存储/脚本交互
+    // oxlint-disable-next-line react/iframe-missing-sandbox
     <iframe
       src={layer.iframe.url}
-      sandbox="allow-scripts allow-presentation allow-popups"
+      sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
+      referrerPolicy="no-referrer"
       className={cn(
         'size-full border-0 bg-transparent',
         layer.iframe.interactable ? 'pointer-events-auto' : 'pointer-events-none',
@@ -499,9 +525,14 @@ function SceneLayerNode({
   const crop = layer.crop
   const cropClipPath =
     crop && (crop.top > 0 || crop.right > 0 || crop.bottom > 0 || crop.left > 0)
-      ? `inset(${crop.top}% ${crop.right}% ${crop.bottom}% ${crop.left}%)`
+      ? `inset(${crop.top}px ${crop.right}px ${crop.bottom}px ${crop.left}px)`
       : undefined
-  const maskClipPath = getMaskClipPath(layer.maskShape)
+  const maskClipPath = buildMaskClipPath(
+    layer.maskShape,
+    layer.width,
+    layer.height,
+    layer.borderRadius ?? 0,
+  )
 
   const renderContent = () => {
     switch (layer.type) {
@@ -564,12 +595,12 @@ function SceneLayerNode({
     opacity: layer.opacity,
     zIndex,
     transform: `translate3d(${layer.x}px, ${layer.y}px, 0) rotate(${layer.rotation}deg)`,
-    borderRadius: layer.borderRadius ? `${layer.borderRadius}px` : undefined,
-    clipPath: cropClipPath ?? maskClipPath,
+    borderRadius: !maskClipPath && layer.borderRadius ? `${layer.borderRadius}px` : undefined,
+    clipPath: maskClipPath ?? cropClipPath,
   }
 
   const innerMaskStyle: CSSProperties | undefined =
-    cropClipPath && maskClipPath ? { clipPath: maskClipPath } : undefined
+    maskClipPath && cropClipPath ? { clipPath: cropClipPath } : undefined
 
   return (
     <div
@@ -674,7 +705,7 @@ export function SceneRenderer({
   const transitionClass = getTransitionClass(activeScene?.transition)
   const emptyVisited = new Set<string>()
 
-  const hasCustomBg = !slot && Boolean(doc.canvas.background)
+  const hasCustomBg = mode !== 'live' && !slot && Boolean(doc.canvas.background)
 
   return (
     <div
