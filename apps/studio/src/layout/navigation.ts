@@ -207,6 +207,13 @@ export const USER_NAV_GROUPS: ManageNavGroup[] = [
         label: '点播与排队',
         icon: ListMusic,
       },
+      {
+        id: 'user-forum',
+        to: '/manage/user/forum',
+        label: '讨论区足迹',
+        icon: MessagesSquare,
+        requiresBiliAuth: false,
+      },
     ],
   },
   {

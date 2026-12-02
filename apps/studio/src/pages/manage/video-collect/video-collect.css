@@ -1,0 +1,42 @@
+.vc-flip-card {
+  perspective: 1200px;
+}
+
+.vc-flip-stage {
+  position: relative;
+  transform-style: preserve-3d;
+}
+
+.vc-flip-front,
+.vc-flip-back {
+  backface-visibility: hidden;
+  transition:
+    transform 0.45s cubic-bezier(0.2, 0.8, 0.25, 1),
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.vc-flip-card:not(.is-revealed) .vc-flip-front {
+  transform: rotateY(-180deg);
+  pointer-events: none;
+}
+
+.vc-flip-card:not(.is-revealed) .vc-flip-back {
+  transform: rotateY(0deg);
+}
+
+.vc-flip-card.is-revealed .vc-flip-front {
+  transform: rotateY(0deg);
+}
+
+.vc-flip-card.is-revealed .vc-flip-back {
+  transform: rotateY(180deg);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vc-flip-front,
+  .vc-flip-back {
+    transition: none;
+  }
+}

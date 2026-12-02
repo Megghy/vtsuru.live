@@ -5,6 +5,143 @@ import {
   type ApiRequestOptions,
   type APIRoot,
 } from '@vtsuru/api'
+import {
+  EventDataTypes,
+  FunctionTypes,
+  GiftPointType,
+  KeywordMatchType,
+  QueueGiftFilterType,
+  QueueSortType,
+  type EventFetcherStateModel,
+  type ResponseAccountInfo,
+  type ResponseBiliAuthModel,
+  type SettingPoint,
+  type SettingQueue,
+  type StreamerModel,
+} from '@vtsuru/api/generated'
+
+const FUNCTION_NUM_TO_KEY: Record<number, string> = {
+  [FunctionTypes.SongList]: 'SongList',
+  [FunctionTypes.QuestionBox]: 'QuestionBox',
+  [FunctionTypes.Schedule]: 'Schedule',
+  [FunctionTypes.SongRequest]: 'SongRequest',
+  [FunctionTypes.Queue]: 'Queue',
+  [FunctionTypes.Point]: 'Point',
+  [FunctionTypes.VideoCollect]: 'VideoCollect',
+  [FunctionTypes.CheckInRanking]: 'CheckInRanking',
+}
+
+const FUNCTION_KEY_TO_NUM: Record<string, FunctionTypes> = {
+  SongList: FunctionTypes.SongList,
+  QuestionBox: FunctionTypes.QuestionBox,
+  Schedule: FunctionTypes.Schedule,
+  SongRequest: FunctionTypes.SongRequest,
+  Queue: FunctionTypes.Queue,
+  Point: FunctionTypes.Point,
+  VideoCollect: FunctionTypes.VideoCollect,
+  CheckInRanking: FunctionTypes.CheckInRanking,
+}
+
+function normalizeEnableFunctions(
+  raw: Array<string | number> | undefined | null,
+  fallback: string[],
+): string[] {
+  if (!Array.isArray(raw)) return fallback
+  const keys: string[] = []
+  for (const item of raw) {
+    if (typeof item === 'number') {
+      const mapped = FUNCTION_NUM_TO_KEY[item]
+      if (mapped && !keys.includes(mapped)) keys.push(mapped)
+    } else if (typeof item === 'string') {
+      const trimmed = item.trim()
+      if (trimmed && !keys.includes(trimmed)) keys.push(trimmed)
+    }
+  }
+  return keys
+}
+
+export function createDefaultSettingQueue(): SettingQueue {
+  return {
+    keyword: '排队',
+    matchType: KeywordMatchType.Full,
+    sortType: QueueSortType.TimeFirst,
+    queueMaxSize: 50,
+    enableOnStreaming: false,
+    allowAllDanmaku: true,
+    allowFromWeb: false,
+    needJianzhang: false,
+    needTidu: false,
+    needZongdu: false,
+    fanMedalMinLevel: null,
+    sendGiftDirectJoin: false,
+    sendGiftIgnoreLimit: false,
+    allowGift: false,
+    giftNames: [],
+    minGiftPrice: null,
+    giftFilterType: QueueGiftFilterType.Or,
+    allowIncreasePaymentBySendGift: false,
+    allowIncreaseByAnyPayment: false,
+    enableCooldown: false,
+    cooldownSecond: 60,
+    zongduCooldownSecond: 0,
+    tiduCooldownSecond: 15,
+    jianzhangCooldownSecond: 30,
+    showRequireInfo: true,
+    showPayment: true,
+    showFanMadelInfo: true,
+    isReverse: false,
+    enablePointJoin: false,
+    pointJoinCost: 100,
+    pointIgnoreLimit: false,
+    allowPointPriority: false,
+    pointPriorityKeyword: '插队',
+    pointPriorityCost: 200,
+    teamSize: 1,
+    leaveKeyword: '取消排队',
+    allowSC: false,
+    minSCPrice: 30,
+    scIgnoreLimit: false,
+    preventSameLiveRepeat: false,
+    maxJoinPerLive: 0,
+    autoClearOnLiveStart: false,
+    hideWhenEmpty: false,
+    showContent: true,
+  }
+}
+
+export function createDefaultSettingPoint(): SettingPoint {
+  return {
+    allowType: [EventDataTypes.Guard, EventDataTypes.Gift, EventDataTypes.SC],
+    jianzhangPoint: 1380,
+    tiduPoint: 19980,
+    zongduPoint: 199980,
+    giftPercentMap: {},
+    scPointPercent: 100,
+    giftPointPercent: 100,
+    giftAllowType: GiftPointType.All,
+    shouldDiscontinueWhenSoldOut: false,
+    enableCheckIn: false,
+    checkInKeyword: '签到',
+    givePointsForCheckIn: true,
+    baseCheckInPoints: 10,
+    enableConsecutiveBonus: true,
+    bonusPointsPerDay: 2,
+    maxBonusPoints: 20,
+    allowSelfCheckIn: true,
+    requireAuth: true,
+    enableDailyFirstDanmaku: false,
+    dailyFirstDanmakuPoints: 5,
+    enableDailyFirstGift: false,
+    dailyFirstGiftPoints: 10,
+    useDailyFirstGiftPercent: false,
+    dailyFirstGiftPercent: 100,
+    dailyFirstOnlyOnStreaming: false,
+    checkInOnlyOnStreaming: false,
+    seasonName: null,
+    nextResetAt: null,
+    defaultCarryOverRate: null,
+  }
+}
 
 export interface AccountSettings {
   enableFunctions: string[]
@@ -46,28 +183,8 @@ export interface AccountSettings {
     allowNetease: boolean
     allowKugou: boolean
   }
-  queue: {
-    enabled: boolean
-    commandPrefix: string
-    maxLength: number
-    teamSize: number
-    guardOnly: boolean
-    minMedalLevel: number
-    allowSelfCancel: boolean
-  }
-  point: {
-    enabled: boolean
-    pointName: string
-    signInEnabled: boolean
-    signInBasePoint: number
-    signInStreakBonus: number
-    giftPointRatio: number
-    scPointRatio: number
-    guardCaptainPoint: number
-    guardAdmiralPoint: number
-    guardGovernorPoint: number
-    enableCheckInRanking: boolean
-  }
+  queue: SettingQueue
+  point: SettingPoint
   fanProfile: {
     enabled: boolean
     allowViewerCard: boolean
@@ -85,12 +202,26 @@ export interface AccountInfo {
   id: number
   name: string
   email: string
+  bindEmail?: string | null
+  hasPassword?: boolean
+  createAt?: number
+  point?: number
   isEmailVerified: boolean
   isBiliVerified: boolean
+  isBiliAuthed?: boolean
+  isServerFetcherOnline?: boolean
   biliId: number
   roomId: number
+  biliRoomId?: number | null
   avatarUrl: string
+  faceUrl?: string | null
   token: string
+  biliAuthCode?: string | null
+  biliAuthCodeStatus?: number
+  biliUserAuthInfo?: ResponseBiliAuthModel | null
+  biliBlackList?: Record<string, string>
+  eventFetcherState?: EventFetcherStateModel
+  streamerInfo?: StreamerModel
   isDemo?: boolean
   settings: AccountSettings
 }
@@ -176,28 +307,8 @@ export function createDefaultAccountSettings(): AccountSettings {
       allowNetease: true,
       allowKugou: false,
     },
-    queue: {
-      enabled: true,
-      commandPrefix: '排队',
-      maxLength: 40,
-      teamSize: 4,
-      guardOnly: false,
-      minMedalLevel: 0,
-      allowSelfCancel: true,
-    },
-    point: {
-      enabled: true,
-      pointName: '积分',
-      signInEnabled: true,
-      signInBasePoint: 10,
-      signInStreakBonus: 2,
-      giftPointRatio: 10,
-      scPointRatio: 10,
-      guardCaptainPoint: 1380,
-      guardAdmiralPoint: 19980,
-      guardGovernorPoint: 199980,
-      enableCheckInRanking: true,
-    },
+    queue: createDefaultSettingQueue(),
+    point: createDefaultSettingPoint(),
     fanProfile: {
       enabled: true,
       allowViewerCard: true,
@@ -217,12 +328,30 @@ export function createDemoAccount(): AccountInfo {
     id: 10001,
     name: 'demo',
     email: 'demo@vtsuru.live',
+    bindEmail: 'demo@vtsuru.live',
+    hasPassword: true,
     isEmailVerified: true,
     isBiliVerified: true,
+    isBiliAuthed: true,
+    isServerFetcherOnline: false,
     biliId: 2233001,
     roomId: 223344,
+    biliRoomId: 223344,
     avatarUrl: '',
     token: 'demo-studio-token-vtsuru',
+    biliAuthCode: 'DEMO-AUTH-CODE',
+    biliAuthCodeStatus: 1,
+    biliBlackList: {},
+    biliUserAuthInfo: {
+      id: 50001,
+      userId: 8899001,
+      openId: 'demo-open-id',
+      name: '演示观众',
+      avatar: '',
+      address: [],
+      guardInfo: {},
+      createAt: 1700000000000,
+    },
     isDemo: true,
     settings: createDefaultAccountSettings(),
   }
@@ -256,22 +385,43 @@ function withAsParam<R>(options?: ApiRequestOptions<R>): ApiRequestOptions<R> {
   }
 }
 
-function normalizeAccountInfo(raw: Partial<AccountInfo> | null | undefined): AccountInfo | null {
+type RawServerAccount = Partial<AccountInfo> & Partial<ResponseAccountInfo>
+
+function normalizeAccountInfo(raw: RawServerAccount | null | undefined): AccountInfo | null {
   if (!raw || typeof raw.id !== 'number' || raw.id <= 0) {
     return null
   }
   const defaults = createDefaultAccountSettings()
-  const rawSettings = (raw.settings ?? {}) as Partial<AccountSettings>
+  const rawSettings = (raw.settings ?? {}) as Partial<AccountSettings> & {
+    enableFunctions?: Array<string | number>
+  }
+  const resolvedEmail = raw.email ?? raw.bindEmail ?? ''
+  const resolvedRoomId = raw.roomId ?? raw.biliRoomId ?? 0
+  const resolvedAvatar = raw.avatarUrl ?? raw.faceUrl ?? ''
   return {
     id: raw.id,
     name: raw.name ?? '',
-    email: raw.email ?? '',
+    email: resolvedEmail,
+    bindEmail: raw.bindEmail ?? resolvedEmail,
+    hasPassword: raw.hasPassword ?? true,
+    createAt: raw.createAt,
+    point: raw.point,
     isEmailVerified: raw.isEmailVerified ?? true,
     isBiliVerified: raw.isBiliVerified ?? false,
+    isBiliAuthed: raw.isBiliAuthed ?? Boolean(raw.biliUserAuthInfo?.id),
+    isServerFetcherOnline: Boolean(raw.isServerFetcherOnline ?? raw.eventFetcherState?.online),
     biliId: raw.biliId ?? 0,
-    roomId: raw.roomId ?? 0,
-    avatarUrl: raw.avatarUrl ?? '',
+    roomId: resolvedRoomId,
+    biliRoomId: raw.biliRoomId ?? resolvedRoomId,
+    avatarUrl: resolvedAvatar,
+    faceUrl: raw.faceUrl ?? resolvedAvatar,
     token: raw.token ?? '',
+    biliAuthCode: raw.biliAuthCode ?? null,
+    biliAuthCodeStatus: raw.biliAuthCodeStatus,
+    biliUserAuthInfo: raw.biliUserAuthInfo ?? null,
+    biliBlackList: raw.biliBlackList ?? {},
+    eventFetcherState: raw.eventFetcherState,
+    streamerInfo: raw.streamerInfo,
     isDemo: raw.isDemo ?? false,
     settings: {
       ...defaults,
@@ -285,9 +435,10 @@ function normalizeAccountInfo(raw: Partial<AccountInfo> | null | undefined): Acc
       point: { ...defaults.point, ...rawSettings.point },
       fanProfile: { ...defaults.fanProfile, ...rawSettings.fanProfile },
       index: { ...defaults.index, ...rawSettings.index },
-      enableFunctions: Array.isArray(rawSettings.enableFunctions)
-        ? rawSettings.enableFunctions
-        : defaults.enableFunctions,
+      enableFunctions: normalizeEnableFunctions(
+        rawSettings.enableFunctions,
+        defaults.enableFunctions,
+      ),
     },
   }
 }
@@ -331,7 +482,7 @@ export async function fetchSelfAccount(): Promise<AccountInfo | null> {
     return null
   }
   try {
-    const data = await studioPost<Partial<AccountInfo>>('/api/account/self')
+    const data = await studioPost<RawServerAccount>('/api/account/self')
     return normalizeAccountInfo(data)
   } catch {
     return null
@@ -357,7 +508,14 @@ export async function updateEnableFunctions(
   if (isDemo) {
     return true
   }
-  await studioPost('/api/account/update-enable-functions', { enableFunctions })
+  const numeric = Array.from(
+    new Set(
+      enableFunctions
+        .map((key) => FUNCTION_KEY_TO_NUM[key])
+        .filter((val): val is FunctionTypes => val !== undefined),
+    ),
+  )
+  await studioPost('/api/account/update-enable-functions', numeric)
   return true
 }
 

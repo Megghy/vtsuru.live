@@ -19,6 +19,7 @@ import {
   Textarea,
   toast,
 } from '@vtsuru/ui'
+import { CaptchaWidget } from '@vtsuru/ui'
 import { ArrowLeft, Eye, Lock, MessageSquare, Reply, Send, ThumbsUp } from 'lucide-react'
 import { useState } from 'react'
 
@@ -30,7 +31,6 @@ import {
 } from '../api/public-mutations'
 import { fetchForumComments, fetchPublicForumTopic } from '../api/public-queries'
 import type { PublicForumComment, PublicForumTopic } from '../api/types'
-import { CaptchaWidget } from '../components/CaptchaWidget'
 import { SafeHtml } from '../components/SafeHtml'
 import { usePublicPage } from '../context/public-page-context'
 

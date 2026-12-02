@@ -154,8 +154,23 @@ test('apps/studio auth gate, manage pages, live-dashboard, obs-scene editor and 
     '/manage/schedule',
     '/manage/question-box',
     '/manage/point',
+    '/manage/queue',
+    '/manage/lottery',
+    '/manage/live-lottery',
+    '/manage/vote',
+    '/manage/video-collect',
+    '/manage/video-collect/demo-vc-1',
     '/manage/obs-store',
     '/manage/user/points',
+    '/manage/user/grants',
+    '/manage/user/orders',
+    '/manage/user/history',
+    '/manage/user/qa',
+    '/manage/user/video-collect',
+    '/manage/user/requests',
+    '/manage/user/forum',
+    '/manage/user/fan-card',
+    '/manage/user/settings',
     '/org',
   ]) {
     await page.goto(`${baseUrl}${route}`, { waitUntil: 'domcontentloaded' })
@@ -163,8 +178,14 @@ test('apps/studio auth gate, manage pages, live-dashboard, obs-scene editor and 
     await expect(page.locator('header h1').first()).toBeVisible()
   }
 
-  // 独立提问箱投屏控制台
+  // 独立提问箱投屏控制台 + 视频征集公开投稿/鉴赏舞台
   await page.goto(`${baseUrl}/question-display`, { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('main[data-host="studio"]')).toBeVisible()
+
+  await page.goto(`${baseUrl}/video-collect/demo-vc-1`, { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('main[data-host="studio"]')).toBeVisible()
+
+  await page.goto(`${baseUrl}/video-collect/list/demo-vc-1`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="studio"]')).toBeVisible()
 
   // 3. 实时播控台（跨宿主包 @vtsuru/live-dashboard）

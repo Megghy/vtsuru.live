@@ -23,6 +23,7 @@ import {
   toast,
   ZoomableImage,
 } from '@vtsuru/ui'
+import { CaptchaWidget } from '@vtsuru/ui'
 import {
   Clock,
   Heart,
@@ -48,7 +49,6 @@ import {
 import { likePublicQuestion, sendPublicQuestion } from '../api/public-mutations'
 import { fetchPublicQuestions, fetchPublicQuestionTags } from '../api/public-queries'
 import type { PublicQuestionItem } from '../api/types'
-import { CaptchaWidget } from '../components/CaptchaWidget'
 import { usePublicPage } from '../context/public-page-context'
 import { useViewerAuth } from '../context/viewer-auth'
 

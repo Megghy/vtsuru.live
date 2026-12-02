@@ -22,6 +22,7 @@ import {
   Textarea,
   toast,
 } from '@vtsuru/ui'
+import { CaptchaWidget } from '@vtsuru/ui'
 import {
   Calendar,
   CheckCircle2,
@@ -46,7 +47,6 @@ import type {
   PublicVideoPreview,
   PublicVideoSubmission,
 } from '../api/types'
-import { CaptchaWidget } from '../components/CaptchaWidget'
 import { usePublicPage } from '../context/public-page-context'
 import { useViewerAuth } from '../context/viewer-auth'
 

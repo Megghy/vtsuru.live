@@ -1,5 +1,6 @@
-import { Spin } from '@vtsuru/ui'
 import { useEffect, useState } from 'react'
+
+import { Spin } from './feedback'
 
 export interface QrCodeCanvasProps {
   value: string

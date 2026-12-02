@@ -125,8 +125,16 @@ export interface ManageLayoutProps {
 export function ManageLayout({ children }: ManageLayoutProps) {
   const location = useLocation()
   const navigate = useNavigate()
-  const { account, biliAuth, isLoading, isDemoMode, impersonatingAs, logout, exitDemoMode } =
-    useAccount()
+  const {
+    account,
+    biliAuth,
+    userUnclaimedGrantCount,
+    isLoading,
+    isDemoMode,
+    impersonatingAs,
+    logout,
+    exitDemoMode,
+  } = useAccount()
   const { mode, cycleTheme } = useStudioTheme()
 
   const [collapsed, setCollapsed] = useState<boolean>(() => readLocalPref(KEY_COLLAPSED, false))
@@ -519,7 +527,19 @@ export function ManageLayout({ children }: ManageLayoutProps) {
                             onClick={() => handleNavClick(item)}
                           >
                             <Icon className="size-3.5 shrink-0" />
-                            {!isCompact ? <span className="truncate">{item.label}</span> : null}
+                            {!isCompact ? (
+                              <span className="truncate flex-1 text-left">{item.label}</span>
+                            ) : null}
+                            {!isCompact &&
+                            item.id === 'user-grants' &&
+                            userUnclaimedGrantCount > 0 ? (
+                              <Badge
+                                variant="brand"
+                                className="ml-auto px-1.5 py-0 text-[10px] leading-4"
+                              >
+                                {userUnclaimedGrantCount > 99 ? '99+' : userUnclaimedGrantCount}
+                              </Badge>
+                            ) : null}
                           </Button>
 
                           {!isCompact && workspace === 'streamer' && group.id !== 'favorites' ? (
@@ -653,11 +673,34 @@ export function ManageLayout({ children }: ManageLayoutProps) {
       )
     }
 
+    if (workspace === 'user' && pathname === '/manage/user/forum' && !account?.id && !isDemoMode) {
+      return (
+        <div className="max-w-lg mx-auto py-12 px-4">
+          <SurfaceCard className="p-6 space-y-4">
+            <div className="flex items-center gap-2 text-foreground font-semibold">
+              <UserCheck className="size-5 text-brand" />
+              <span>需要登录 VTsuru 站内账号</span>
+            </div>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              查看在各个讨论区发布的主题与回复足迹需要登录站内主账号。
+            </p>
+            <Button
+              variant="brand"
+              onClick={() => void navigate({ to: '/login' })}
+            >
+              前往登录
+            </Button>
+          </SurfaceCard>
+        </div>
+      )
+    }
+
     if (
       workspace === 'user' &&
       !biliAuth?.isAuthed &&
       pathname !== '/manage/user/qa' &&
-      pathname !== '/manage/user/settings'
+      pathname !== '/manage/user/settings' &&
+      pathname !== '/manage/user/forum'
     ) {
       return (
         <div className="max-w-lg mx-auto py-12 px-4">

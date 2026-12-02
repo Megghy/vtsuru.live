@@ -272,6 +272,24 @@ const manageVideoCollectRoute = createRoute({
   component: wrapLazy(() => import('./pages/manage/VideoCollectManagePage'), true),
 })
 
+const manageVideoCollectDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/manage/video-collect/$id',
+  component: wrapLazy(() => import('./pages/manage/video-collect/VideoCollectDetailPage'), true),
+})
+
+const siteVideoCollectPublicRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/video-collect/$id',
+  component: wrapLazy(() => import('./pages/site/VideoCollectPublicPage')),
+})
+
+const siteVideoCollectListRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/video-collect/list/$id',
+  component: wrapLazy(() => import('./pages/site/VideoCollectListPage')),
+})
+
 const manageHistoryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/manage/history',
@@ -382,6 +400,12 @@ const manageUserPageBuilderRoute = createRoute({
 })
 
 // --- 观众个人中心 (/manage/user/*) ---
+const userIndexRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/manage/user',
+  component: wrapNamedLazy(() => import('./pages/manage/UserCenterPages'), 'UserPointsPage', true),
+})
+
 const userPointsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/manage/user/points',
@@ -430,6 +454,12 @@ const userRequestsRoute = createRoute({
     'UserRequestsPage',
     true,
   ),
+})
+
+const userForumRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/manage/user/forum',
+  component: wrapNamedLazy(() => import('./pages/manage/UserCenterPages'), 'UserForumPage', true),
 })
 
 const userFanCardRoute = createRoute({
@@ -512,6 +542,9 @@ const routeTree = rootRoute.addChildren([
   manageLiveLotteryRoute,
   manageVoteRoute,
   manageVideoCollectRoute,
+  manageVideoCollectDetailRoute,
+  siteVideoCollectPublicRoute,
+  siteVideoCollectListRoute,
   manageHistoryRoute,
   manageLiveRoute,
   manageAnalyzeRoute,
@@ -524,6 +557,7 @@ const routeTree = rootRoute.addChildren([
   manageObsStoreRoute,
   manageObsSceneEditorRoute,
   manageUserPageBuilderRoute,
+  userIndexRoute,
   userPointsRoute,
   userGrantsRoute,
   userOrdersRoute,
@@ -531,6 +565,7 @@ const routeTree = rootRoute.addChildren([
   userQaRoute,
   userVideoCollectRoute,
   userRequestsRoute,
+  userForumRoute,
   userFanCardRoute,
   userSettingsRoute,
   orgIndexRoute,

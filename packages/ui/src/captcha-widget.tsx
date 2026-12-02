@@ -1,6 +1,9 @@
-import { Badge, Button, Spin } from '@vtsuru/ui'
 import { CheckCircle2, RefreshCw, ShieldCheck } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+
+import { Spin } from './feedback'
+import { Badge } from './primitives/badge'
+import { Button } from './primitives/button'
 
 const TURNSTILE_KEY = '0x4AAAAAAAETUSAKbds019h0'
 const CAP_SITE_KEY = '06317741e0'

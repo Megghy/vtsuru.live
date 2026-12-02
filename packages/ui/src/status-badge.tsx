@@ -47,7 +47,7 @@ export function StatusBadge({
           pulse && 'animate-pulse',
         )}
       />
-      <span>{children}</span>
+      <span className="inline-flex items-center gap-1">{children}</span>
     </Badge>
   )
 }

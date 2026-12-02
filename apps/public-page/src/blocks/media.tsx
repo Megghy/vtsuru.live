@@ -1,8 +1,8 @@
 import { Button, Empty, ImageLightbox, type LightboxImageItem, ZoomableImage } from '@vtsuru/ui'
+import { QrCodeCanvas } from '@vtsuru/ui'
 import { ExternalLink, Image as ImageIcon, Music2, Pause, Play, Volume2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 
-import { QrCodeCanvas } from '../components/QrCodeCanvas'
 import { BlockCard } from './BlockCard'
 import {
   arrProp,

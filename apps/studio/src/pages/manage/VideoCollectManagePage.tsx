@@ -1,392 +1,622 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
+import type { RequestVideoTable, ResponseVideoCollectModel } from '@vtsuru/api/generated'
 import {
-  Badge,
   Button,
+  confirm,
   CopyButton,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   Empty,
-  FormField,
   Input,
   PageHeader,
+  Progress,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   SimpleTooltip,
+  Skeleton,
   StatMetric,
   StatusBadge,
   SurfaceCard,
-  Textarea,
+  Switch,
   toast,
 } from '@vtsuru/ui'
-import { Check, CheckCheck, ExternalLink, Plus, Video, X } from 'lucide-react'
-import { useState } from 'react'
+import {
+  ChevronRight,
+  Clock,
+  Edit3,
+  ExternalLink,
+  FolderOpen,
+  MoreVertical,
+  Plus,
+  Power,
+  QrCode,
+  RefreshCw,
+  Search,
+  Trash2,
+  Video,
+} from 'lucide-react'
+import { useMemo, useState } from 'react'
 
+import { studioGet, studioPost, updateEnableFunctions } from '../../auth/account'
 import { useAccount } from '../../auth/useAccount'
 import { getStudioOrigin } from './_helpers'
+import {
+  demoCreateTable,
+  demoDeleteTable,
+  demoFinishTable,
+  demoUpdateTable,
+  getDemoTables,
+} from './video-collect/demoStore'
+import {
+  formatDateTime,
+  getVideoCollectLifecycleLabel,
+  getVideoCollectLifecycleState,
+  getVideoCollectLifecycleTone,
+} from './video-collect/utils'
+import { VideoCollectFormDialog } from './video-collect/VideoCollectFormDialog'
+import { VideoCollectShareDialog } from './video-collect/VideoCollectShareDialog'
 
-interface CollectCampaign {
-  id: number
-  title: string
-  description: string
-  active: boolean
-  createdAt: string
+type StatusFilter = 'all' | 'active' | 'finished'
+
+function isTableActive(table: ResponseVideoCollectModel): boolean {
+  return getVideoCollectLifecycleState(table) !== 'finished'
 }
-
-interface VideoSubmission {
-  id: number
-  campaignId: number
-  bvid: string
-  title: string
-  author: string
-  note: string
-  status: 'pending' | 'approved' | 'rejected' | 'watched'
-  submittedAt: string
-}
-
-const INITIAL_CAMPAIGNS: CollectCampaign[] = [
-  {
-    id: 1,
-    title: '周年庆二创与名场面切片征集',
-    description: '欢迎投稿近半年直播高光切片、手书或翻唱混剪，直播间统一鉴赏。',
-    active: true,
-    createdAt: '2026-11-20',
-  },
-  {
-    id: 2,
-    title: '冬季歌回伴奏与翻唱推荐',
-    description: '推荐适合冬季歌回演唱的歌曲视频链接。',
-    active: false,
-    createdAt: '2026-10-12',
-  },
-]
-
-const INITIAL_SUBMISSIONS: VideoSubmission[] = [
-  {
-    id: 101,
-    campaignId: 1,
-    bvid: 'BV1xx411c7mD',
-    title: '【高光切片】五分钟合集：高音挑战名场面',
-    author: '星尘剪辑组',
-    note: '已做好时间轴与字幕',
-    status: 'approved',
-    submittedAt: '今天 16:30',
-  },
-  {
-    id: 102,
-    campaignId: 1,
-    bvid: 'BV1yy411c9kA',
-    title: '【手书】周年纪念群像短片',
-    author: '画画的白雾',
-    note: '画了两周，请查收',
-    status: 'pending',
-    submittedAt: '今天 18:45',
-  },
-  {
-    id: 103,
-    campaignId: 1,
-    bvid: 'BV1zz411c2pQ',
-    title: '【鬼畜】开播迟到五秒钟',
-    author: '晚风',
-    note: '纯属娱乐',
-    status: 'watched',
-    submittedAt: '昨天 22:10',
-  },
-]
 
 export default function VideoCollectManagePage() {
-  const { account } = useAccount()
-  const [campaigns, setCampaigns] = useState<CollectCampaign[]>(INITIAL_CAMPAIGNS)
-  const [selectedCampaignId, setSelectedCampaignId] = useState<number>(1)
-  const [submissions, setSubmissions] = useState<VideoSubmission[]>(INITIAL_SUBMISSIONS)
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const { account, isDemoMode, patchLocalSettings } = useAccount()
+
+  const [demoTables, setDemoTables] = useState<ResponseVideoCollectModel[]>(() => getDemoTables())
+  const [keyword, setKeyword] = useState('')
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
+
   const [createOpen, setCreateOpen] = useState(false)
-  const [newTitle, setNewTitle] = useState('')
-  const [newDesc, setNewDesc] = useState('')
+  const [editTable, setEditTable] = useState<ResponseVideoCollectModel | null>(null)
+  const [shareTable, setShareTable] = useState<ResponseVideoCollectModel | null>(null)
+  const [isMutating, setIsMutating] = useState(false)
 
-  const activeCampaign = campaigns.find((c) => c.id === selectedCampaignId) ?? campaigns[0]
-  const campaignSubmissions = submissions.filter((s) => s.campaignId === (activeCampaign?.id ?? -1))
-  const publicUrl = `${getStudioOrigin()}/@${encodeURIComponent(account?.name || 'demo')}/video-collect`
+  const moduleEnabled = (account?.settings.enableFunctions ?? []).includes('VideoCollect')
+  const origin = getStudioOrigin()
+  const publicIndexUrl = account?.name
+    ? `${origin}/@${encodeURIComponent(account.name)}/video-collect`
+    : ''
 
-  const handleCreateCampaign = () => {
-    const title = newTitle.trim()
-    if (!title) {
-      toast.warning('请填写征集活动标题')
-      return
+  const tablesQuery = useQuery({
+    queryKey: ['video-collect', 'all', account?.id ?? 0],
+    queryFn: async () => {
+      const data = await studioGet<ResponseVideoCollectModel[]>('/api/video-collect/get-all')
+      return Array.isArray(data) ? data : []
+    },
+    enabled: !isDemoMode && Boolean(account?.id),
+    staleTime: 20_000,
+  })
+
+  const videoTables = useMemo(
+    () => (isDemoMode ? demoTables : (tablesQuery.data ?? [])),
+    [isDemoMode, demoTables, tablesQuery.data],
+  )
+  const isLoading = !isDemoMode && tablesQuery.isPending
+
+  const activeTables = useMemo(() => videoTables.filter(isTableActive), [videoTables])
+  const totalVideoCount = useMemo(
+    () => videoTables.reduce((sum, t) => sum + t.videoCount, 0),
+    [videoTables],
+  )
+
+  const filteredTables = useMemo(() => {
+    const search = keyword.trim().toLowerCase()
+    return videoTables
+      .filter((table) => {
+        if (statusFilter === 'active' && !isTableActive(table)) return false
+        if (statusFilter === 'finished' && isTableActive(table)) return false
+        if (!search) return true
+        return `${table.name} ${table.description} ${table.shortId}`.toLowerCase().includes(search)
+      })
+      .toSorted(
+        (a, b) => Number(isTableActive(b)) - Number(isTableActive(a)) || b.createAt - a.createAt,
+      )
+  }, [videoTables, statusFilter, keyword])
+
+  const editInitialValue = useMemo<RequestVideoTable | undefined>(() => {
+    if (!editTable) return undefined
+    return {
+      id: editTable.id,
+      name: editTable.name,
+      description: editTable.description,
+      startAt: editTable.startAt,
+      endAt: editTable.endAt,
+      maxVideoCount: editTable.maxVideoCount,
+      minVideoDuration: editTable.minVideoDuration,
+      maxVideoDuration: editTable.maxVideoDuration,
+      allowedPartitions: [...(editTable.allowedPartitions ?? [])],
+      allowUnregisteredUser: editTable.allowUnregisteredUser,
+      maxVideoPerUser: editTable.maxVideoPerUser,
+      requireDescription: editTable.requireDescription,
+      duplicatePolicy: editTable.duplicatePolicy,
     }
-    const created: CollectCampaign = {
-      id: Date.now(),
-      title,
-      description: newDesc.trim() || '欢迎观众提交 B 站视频 BV 号参与征集。',
-      active: true,
-      createdAt: new Date().toISOString().slice(0, 10),
+  }, [editTable])
+
+  const handleToggleModule = async (enabled: boolean) => {
+    const current = account?.settings.enableFunctions ?? []
+    const next = enabled
+      ? Array.from(new Set([...current, 'VideoCollect']))
+      : current.filter((item) => item !== 'VideoCollect')
+    try {
+      await updateEnableFunctions(next, isDemoMode)
+      patchLocalSettings('enableFunctions', next)
+      toast.success(enabled ? '已开启视频征集公开展示入口' : '已隐藏视频征集公开入口')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '切换功能状态失败')
     }
-    setCampaigns((prev) => [created, ...prev])
-    setSelectedCampaignId(created.id)
-    setNewTitle('')
-    setNewDesc('')
-    setCreateOpen(false)
-    toast.success('视频征集活动已创建')
   }
 
-  const updateSubmissionStatus = (id: number, status: VideoSubmission['status']) => {
-    setSubmissions((prev) => prev.map((s) => (s.id === id ? { ...s, status } : s)))
-    const labels: Record<VideoSubmission['status'], string> = {
-      pending: '已重置为待审核',
-      approved: '已审核通过',
-      rejected: '已拒绝该投稿',
-      watched: '已标记为已观看',
+  const handleCreate = async (model: RequestVideoTable) => {
+    setIsMutating(true)
+    try {
+      if (isDemoMode) {
+        demoCreateTable(model)
+        setDemoTables(getDemoTables())
+      } else {
+        const created = await studioPost<ResponseVideoCollectModel>(
+          '/api/video-collect/create',
+          model,
+        )
+        queryClient.setQueryData<ResponseVideoCollectModel[]>(
+          ['video-collect', 'all', account?.id ?? 0],
+          (prev) => [created, ...(prev ?? [])],
+        )
+      }
+      setCreateOpen(false)
+      toast.success('征集已创建')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '创建失败')
+    } finally {
+      setIsMutating(false)
     }
-    toast.success(labels[status])
+  }
+
+  const handleUpdate = async (model: RequestVideoTable) => {
+    if (!editTable) return
+    setIsMutating(true)
+    try {
+      const payload = { ...model, id: editTable.id }
+      if (isDemoMode) {
+        demoUpdateTable(payload)
+        setDemoTables(getDemoTables())
+      } else {
+        const updated = await studioPost<ResponseVideoCollectModel>(
+          '/api/video-collect/update',
+          payload,
+        )
+        queryClient.setQueryData<ResponseVideoCollectModel[]>(
+          ['video-collect', 'all', account?.id ?? 0],
+          (prev) => (prev ?? []).map((t) => (t.id === editTable.id ? updated : t)),
+        )
+      }
+      setEditTable(null)
+      toast.success('征集规则已更新')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '更新失败')
+    } finally {
+      setIsMutating(false)
+    }
+  }
+
+  const handleToggleFinish = async (table: ResponseVideoCollectModel) => {
+    const finish = !table.isFinish
+    try {
+      if (isDemoMode) {
+        demoFinishTable(table.id, finish)
+        setDemoTables(getDemoTables())
+      } else {
+        await studioPost('/api/video-collect/finish', undefined, {
+          params: { id: table.id, finish },
+        })
+        queryClient.setQueryData<ResponseVideoCollectModel[]>(
+          ['video-collect', 'all', account?.id ?? 0],
+          (prev) => (prev ?? []).map((t) => (t.id === table.id ? { ...t, isFinish: finish } : t)),
+        )
+      }
+      toast.success(finish ? '征集已结束' : '征集已重新开启')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '操作失败')
+    }
+  }
+
+  const handleDelete = async (table: ResponseVideoCollectModel) => {
+    const ok = await confirm({
+      title: '删除视频征集',
+      description: `确定删除“${table.name}”吗？此操作无法撤销。`,
+      confirmText: '确定删除',
+      destructive: true,
+    })
+    if (!ok) return
+    try {
+      if (isDemoMode) {
+        demoDeleteTable(table.id)
+        setDemoTables(getDemoTables())
+      } else {
+        await studioPost('/api/video-collect/delete', undefined, {
+          params: { id: table.id },
+        })
+        queryClient.setQueryData<ResponseVideoCollectModel[]>(
+          ['video-collect', 'all', account?.id ?? 0],
+          (prev) => (prev ?? []).filter((t) => t.id !== table.id),
+        )
+      }
+      toast.success('征集已删除')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '删除失败')
+    }
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader
-        title="视频征集活动管理"
-        description="发起主题投稿活动，审核观众提交的 B 站视频并记录直播间观看进度。"
+        title="视频征集"
+        description="征集活动管理与投稿审核，支持规则过滤、收藏夹导入及多模式直播鉴赏。"
+        badge={
+          <StatusBadge tone={moduleEnabled ? 'success' : 'neutral'}>
+            {moduleEnabled ? '公开页已开启' : '公开页已隐藏'}
+          </StatusBadge>
+        }
         actions={
-          <>
-            <CopyButton
-              text={publicUrl}
-              label="复制公开投稿链接"
-              toastMessage="投稿页面链接已复制"
-            />
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 h-control-sm">
+              <span className="text-xs text-muted-foreground">公开入口</span>
+              <Switch
+                size="sm"
+                checked={moduleEnabled}
+                onCheckedChange={(checked) => void handleToggleModule(checked)}
+              />
+            </div>
+
+            {publicIndexUrl ? (
+              <CopyButton
+                text={publicIndexUrl}
+                label="复制公开展示页"
+                toastMessage="公开展示页链接已复制"
+              />
+            ) : null}
+
             <Button
+              type="button"
+              variant="outline"
+              disabled={tablesQuery.isFetching}
+              onClick={() => {
+                if (isDemoMode) {
+                  setDemoTables(getDemoTables())
+                  toast.success('演示数据已刷新')
+                } else {
+                  void tablesQuery.refetch()
+                }
+              }}
+            >
+              <RefreshCw className="size-3.5" />
+              刷新
+            </Button>
+
+            <Button
+              type="button"
               variant="brand"
               onClick={() => setCreateOpen(true)}
             >
               <Plus className="size-3.5" />
-              新建征集活动
+              新建征集
             </Button>
-          </>
+          </div>
         }
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => setStatusFilter('all')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              setStatusFilter('all')
+            }
+          }}
+          className="cursor-pointer text-left"
+        >
+          <StatMetric
+            label="全部征集"
+            value={videoTables.length}
+            icon={<FolderOpen className="size-4" />}
+            className={
+              statusFilter === 'all' ? 'border-brand bg-brand-soft/20' : 'hover:border-brand/40'
+            }
+          />
+        </div>
+
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => setStatusFilter('active')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              setStatusFilter('active')
+            }
+          }}
+          className="cursor-pointer text-left"
+        >
+          <StatMetric
+            label="进行中 / 开放中"
+            value={activeTables.length}
+            icon={<Clock className="size-4 text-emerald-500" />}
+            className={
+              statusFilter === 'active' ? 'border-brand bg-brand-soft/20' : 'hover:border-brand/40'
+            }
+          />
+        </div>
+
         <StatMetric
-          label="征集活动数"
-          value={campaigns.length}
-          icon={<Video className="size-3.5" />}
-        />
-        <StatMetric
-          label="待审核投稿"
-          value={campaignSubmissions.filter((s) => s.status === 'pending').length}
-        />
-        <StatMetric
-          label="已通过待看"
-          value={campaignSubmissions.filter((s) => s.status === 'approved').length}
-        />
-        <StatMetric
-          label="已观看归档"
-          value={campaignSubmissions.filter((s) => s.status === 'watched').length}
+          label="累计征集视频"
+          value={totalVideoCount}
+          icon={<Video className="size-4 text-brand" />}
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-4">
-        <SurfaceCard
-          padding="sm"
-          className="space-y-2"
-        >
-          <div className="px-2 py-1 text-xs font-semibold text-foreground">活动列表</div>
-          {campaigns.map((camp) => {
-            const selected = camp.id === activeCampaign?.id
-            return (
-              <SurfaceCard
-                key={camp.id}
-                variant={selected ? 'default' : 'muted'}
-                padding="sm"
-                interactive
-                className={selected ? 'border-[var(--brand)]' : ''}
-              >
-                <div className="space-y-1.5">
-                  <div className="flex-between gap-1">
-                    <span className="text-xs font-medium text-foreground truncate">
-                      {camp.title}
-                    </span>
-                    <StatusBadge tone={camp.active ? 'success' : 'neutral'}>
-                      {camp.active ? '进行中' : '已归档'}
-                    </StatusBadge>
-                  </div>
-                  <p className="text-[11px] text-muted-foreground line-clamp-2">
-                    {camp.description}
-                  </p>
-                  <div className="flex-between pt-1">
-                    <span className="text-[11px] text-muted-foreground">{camp.createdAt}</span>
-                    <Button
-                      variant="ghost"
-                      onClick={() => setSelectedCampaignId(camp.id)}
-                    >
-                      查看投稿
-                    </Button>
-                  </div>
-                </div>
-              </SurfaceCard>
-            )
-          })}
-        </SurfaceCard>
+      <SurfaceCard
+        padding="sm"
+        className="flex-between flex-wrap gap-2.5"
+      >
+        <div className="relative w-full sm:w-72">
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
+          <Input
+            value={keyword}
+            onChange={(e) => setKeyword(e.target.value)}
+            placeholder="搜索征集名称、说明或短码..."
+            className="pl-8"
+          />
+        </div>
 
-        <SurfaceCard
-          padding="md"
-          className="space-y-3"
-        >
-          <div className="flex-between flex-wrap gap-2 border-b border-border/60 pb-2.5">
-            <div>
-              <h2 className="text-sm font-semibold text-foreground">
-                {activeCampaign?.title ?? '未选择活动'}
-              </h2>
-              <p className="text-[11px] text-muted-foreground">{activeCampaign?.description}</p>
-            </div>
-            <Badge variant="outline">共 {campaignSubmissions.length} 条投稿</Badge>
-          </div>
+        <div className="w-full sm:w-44">
+          <Select
+            value={statusFilter}
+            onValueChange={(val) => {
+              if (val) setStatusFilter(val as StatusFilter)
+            }}
+          >
+            <SelectTrigger className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">全部状态</SelectItem>
+              <SelectItem value="active">仅进行中 / 开放中</SelectItem>
+              <SelectItem value="finished">仅已结束</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </SurfaceCard>
 
-          {campaignSubmissions.length === 0 ? (
-            <Empty
-              icon={<Video className="size-7" />}
-              title="该活动尚无投稿"
-              description="复制公开投稿链接分享给观众即可开始征集。"
-            />
-          ) : (
-            <div className="space-y-2.5">
-              {campaignSubmissions.map((sub) => (
-                <div
-                  key={sub.id}
-                  className="rounded-md border border-border p-3 flex flex-wrap items-center justify-between gap-3"
+      {isLoading && videoTables.length === 0 ? (
+        <div className="space-y-3">
+          <Skeleton className="h-24 rounded-lg" />
+          <Skeleton className="h-24 rounded-lg" />
+          <Skeleton className="h-24 rounded-lg" />
+        </div>
+      ) : filteredTables.length === 0 ? (
+        <SurfaceCard
+          padding="lg"
+          className="py-10"
+        >
+          <Empty
+            icon={<Video className="size-7" />}
+            title={videoTables.length === 0 ? '暂无视频征集活动' : '没有符合条件的征集'}
+            description={
+              videoTables.length === 0
+                ? '创建征集活动后，观众即可通过专属链接投稿 B 站视频。'
+                : '可尝试清空搜索词或切换状态筛选。'
+            }
+            action={
+              videoTables.length === 0 ? (
+                <Button
+                  type="button"
+                  variant="brand"
+                  onClick={() => setCreateOpen(true)}
                 >
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-xs font-semibold text-foreground">{sub.title}</span>
-                      <Badge
-                        variant="outline"
-                        className="font-mono"
-                      >
-                        {sub.bvid}
-                      </Badge>
-                      <StatusBadge
-                        tone={
-                          sub.status === 'approved'
-                            ? 'info'
-                            : sub.status === 'watched'
-                              ? 'success'
-                              : sub.status === 'rejected'
-                                ? 'danger'
-                                : 'warning'
-                        }
-                      >
-                        {sub.status === 'pending'
-                          ? '待审核'
-                          : sub.status === 'approved'
-                            ? '已通过'
-                            : sub.status === 'watched'
-                              ? '已观看'
-                              : '已拒绝'}
-                      </StatusBadge>
+                  立即创建第一个征集
+                </Button>
+              ) : undefined
+            }
+          />
+        </SurfaceCard>
+      ) : (
+        <div className="space-y-2.5">
+          {filteredTables.map((table) => {
+            const lifecycle = getVideoCollectLifecycleState(table)
+            const label = getVideoCollectLifecycleLabel(lifecycle)
+            const tone = getVideoCollectLifecycleTone(lifecycle)
+            const pct = table.maxVideoCount
+              ? Math.min(100, Math.round((table.videoCount / table.maxVideoCount) * 100))
+              : 0
+            const shareUrl = `${origin}/video-collect/${table.shortId}`
+
+            return (
+              <div
+                key={table.id}
+                role="button"
+                tabIndex={0}
+                onClick={() =>
+                  void navigate({
+                    to: '/manage/video-collect/$id',
+                    params: { id: table.id },
+                  })
+                }
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    void navigate({
+                      to: '/manage/video-collect/$id',
+                      params: { id: table.id },
+                    })
+                  }
+                }}
+                className="p-3 rounded-lg border border-border bg-card/60 hover:bg-muted/40 cursor-pointer transition-colors flex-between flex-wrap gap-3 text-left"
+              >
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <StatusBadge tone={tone}>{label}</StatusBadge>
+                    <SimpleTooltip content={table.name}>
+                      <strong className="text-sm font-semibold truncate text-foreground hover:text-brand transition-colors">
+                        {table.name}
+                      </strong>
+                    </SimpleTooltip>
+                  </div>
+                  <SimpleTooltip content={table.description || ''}>
+                    <p className="text-xs text-muted-foreground line-clamp-1">
+                      {table.description || '未填写征集说明'}
+                    </p>
+                  </SimpleTooltip>
+                </div>
+
+                <div className="flex items-center justify-between sm:justify-end flex-wrap gap-3 sm:gap-6 text-xs text-muted-foreground min-w-0 w-full sm:w-auto sm:shrink-0">
+                  <div className="min-w-0">
+                    <div className="text-[11px]">
+                      {lifecycle === 'upcoming' ? '开放时间' : '截止时间'}
                     </div>
-                    <div className="text-[11px] text-muted-foreground">
-                      投稿人：{sub.author} · {sub.submittedAt}
-                      {sub.note ? ` · 备注：${sub.note}` : ''}
+                    <div className="font-mono tabular-nums text-xs text-foreground mt-0.5">
+                      {formatDateTime(lifecycle === 'upcoming' ? table.startAt : table.endAt)}
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1 shrink-0">
-                    <SimpleTooltip content="前往 B 站观看视频">
+                  <div className="w-24 sm:w-28 space-y-1 shrink-0">
+                    <div className="flex-between text-[11px]">
+                      <span>名额占用</span>
+                      <strong className="font-mono tabular-nums text-foreground">
+                        {table.videoCount} / {table.maxVideoCount}
+                      </strong>
+                    </div>
+                    <Progress
+                      value={pct}
+                      className="h-1.5"
+                    />
+                  </div>
+
+                  <div
+                    className="flex items-center gap-1 ml-auto sm:ml-0"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <CopyButton
+                      text={shareUrl}
+                      size="xs"
+                      label="链接"
+                      toastMessage="已复制投稿页面链接"
+                    />
+
+                    <SimpleTooltip content="分享二维码">
                       <Button
+                        type="button"
+                        size="icon-xs"
                         variant="outline"
-                        size="icon-sm"
-                        aria-label="打开视频"
+                        aria-label="分享二维码"
+                        onClick={() => setShareTable(table)}
+                      >
+                        <QrCode className="size-3.5" />
+                      </Button>
+                    </SimpleTooltip>
+
+                    <SimpleTooltip content="打开结果展示与鉴赏工作台">
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="outline"
+                        aria-label="查看展示结果页"
                         onClick={() =>
-                          window.open(
-                            `https://www.bilibili.com/video/${sub.bvid}`,
-                            '_blank',
-                            'noopener,noreferrer',
-                          )
+                          void navigate({
+                            to: '/video-collect/list/$id',
+                            params: { id: table.id },
+                          })
                         }
                       >
                         <ExternalLink className="size-3.5" />
+                        结果
                       </Button>
                     </SimpleTooltip>
-                    {sub.status !== 'approved' && sub.status !== 'watched' ? (
-                      <Button
-                        variant="secondary"
-                        onClick={() => updateSubmissionStatus(sub.id, 'approved')}
-                      >
-                        <Check className="size-3.5" />
-                        通过
-                      </Button>
-                    ) : null}
-                    {sub.status !== 'watched' ? (
-                      <Button
-                        variant="outline"
-                        onClick={() => updateSubmissionStatus(sub.id, 'watched')}
-                      >
-                        <CheckCheck className="size-3.5" />
-                        标为已看
-                      </Button>
-                    ) : null}
-                    {sub.status !== 'rejected' ? (
-                      <SimpleTooltip content="拒绝投稿">
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label="拒绝投稿"
-                          onClick={() => updateSubmissionStatus(sub.id, 'rejected')}
+
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        render={
+                          <Button
+                            type="button"
+                            size="icon-xs"
+                            variant="ghost"
+                            aria-label="更多操作"
+                          >
+                            <MoreVertical className="size-3.5" />
+                          </Button>
+                        }
+                      />
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => setEditTable(table)}>
+                          <Edit3 className="size-3.5" />
+                          编辑规则
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => void handleToggleFinish(table)}>
+                          <Power className="size-3.5" />
+                          {isTableActive(table) ? '结束征集' : '重新开启'}
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          variant="destructive"
+                          onClick={() => void handleDelete(table)}
                         >
-                          <X className="size-3.5 text-destructive" />
-                        </Button>
-                      </SimpleTooltip>
-                    ) : null}
+                          <Trash2 className="size-3.5" />
+                          删除征集
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+
+                    <ChevronRight className="size-4 text-muted-foreground ml-0.5 hidden sm:inline" />
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
-        </SurfaceCard>
-      </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
 
-      <Dialog
+      <VideoCollectFormDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>新建视频征集活动</DialogTitle>
-            <DialogDescription>创建后观众即可通过公开投稿页提交 B 站视频链接。</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3">
-            <FormField
-              label="活动标题"
-              required
-            >
-              <Input
-                value={newTitle}
-                onChange={(e) => setNewTitle(e.target.value)}
-                placeholder="例如：圣诞特别切片征集"
-              />
-            </FormField>
-            <FormField label="活动说明">
-              <Textarea
-                rows={4}
-                value={newDesc}
-                onChange={(e) => setNewDesc(e.target.value)}
-                placeholder="说明投稿要求、时长建议与截稿日期..."
-              />
-            </FormField>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setCreateOpen(false)}
-            >
-              取消
-            </Button>
-            <Button
-              variant="brand"
-              onClick={handleCreateCampaign}
-            >
-              创建活动
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        title="新建视频征集"
+        loading={isMutating}
+        isDemoMode={isDemoMode}
+        onSubmit={handleCreate}
+      />
+
+      <VideoCollectFormDialog
+        open={Boolean(editTable)}
+        onOpenChange={(open) => {
+          if (!open) setEditTable(null)
+        }}
+        title="编辑视频征集规则"
+        initialValue={editInitialValue}
+        loading={isMutating}
+        isDemoMode={isDemoMode}
+        onSubmit={handleUpdate}
+      />
+
+      <VideoCollectShareDialog
+        open={Boolean(shareTable)}
+        onOpenChange={(open) => {
+          if (!open) setShareTable(null)
+        }}
+        shareUrl={shareTable ? `${origin}/video-collect/${shareTable.shortId}` : ''}
+        tableName={shareTable?.name ?? ''}
+      />
     </div>
   )
 }

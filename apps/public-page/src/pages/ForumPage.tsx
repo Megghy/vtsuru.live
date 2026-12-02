@@ -21,6 +21,7 @@ import {
   Textarea,
   toast,
 } from '@vtsuru/ui'
+import { CaptchaWidget } from '@vtsuru/ui'
 import {
   ArrowRight,
   Eye,
@@ -37,7 +38,6 @@ import { useState } from 'react'
 import { applyToForum, postForumTopic } from '../api/public-mutations'
 import { fetchPublicForumInfo, fetchPublicForumTopics } from '../api/public-queries'
 import type { PublicForumInfo, PublicForumTopic } from '../api/types'
-import { CaptchaWidget } from '../components/CaptchaWidget'
 import { usePublicPage } from '../context/public-page-context'
 
 function pad2(n: number): string {
