@@ -8,13 +8,22 @@
     "build": "bunx --bun vite build"
   },
   "dependencies": {
+    "@rive-app/canvas": "^2.56.0",
     "@vtsuru/api": "workspace:*",
     "@vtsuru/danmaku": "workspace:*",
     "@vtsuru/scene-core": "workspace:*",
     "@vtsuru/shared": "workspace:*",
     "@vtsuru/ui": "workspace:*",
+    "jszip": "^3.10.2",
+    "libpag": "^4.5.106",
+    "lottie-web": "^5.13.0",
     "lucide-react": "^1.85.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "svga": "^2.1.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0"
   }
 }

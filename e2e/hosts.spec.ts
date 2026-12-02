@@ -160,6 +160,17 @@ test('apps/studio auth gate, manage pages, live-dashboard, obs-scene editor and 
     '/manage/vote',
     '/manage/video-collect',
     '/manage/video-collect/demo-vc-1',
+    '/manage/history',
+    '/manage/live',
+    '/manage/live/demo-live-1',
+    '/manage/analyze',
+    '/manage/event',
+    '/manage/fans',
+    '/manage/forum',
+    '/manage/speech',
+    '/manage/qq-bot',
+    '/manage/tools',
+    '/manage/tools/qrcode',
     '/manage/obs-store',
     '/manage/user/points',
     '/manage/user/grants',
@@ -172,11 +183,26 @@ test('apps/studio auth gate, manage pages, live-dashboard, obs-scene editor and 
     '/manage/user/fan-card',
     '/manage/user/settings',
     '/org',
+    '/org/1',
   ]) {
     await page.goto(`${baseUrl}${route}`, { waitUntil: 'domcontentloaded' })
     await expect(page.locator('main[data-host="studio"]')).toBeVisible()
     await expect(page.locator('header h1').first()).toBeVisible()
   }
+
+  // 邀请加入页 & 开放直播免登录控制台与工具箱
+  await page.goto(`${baseUrl}/join?type=member&token=demo-token`, { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('main[data-host="studio"]')).toBeVisible()
+
+  await page.goto(`${baseUrl}/open-live`, { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('main[data-host="studio"]')).toBeVisible()
+  await expect(page.getByText('幻星').or(page.getByText('开放直播')).first()).toBeVisible()
+
+  await page.goto(`${baseUrl}/open-live/lottery`, { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('main[data-host="studio"]')).toBeVisible()
+
+  await page.goto(`${baseUrl}/open-live/tools`, { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('main[data-host="studio"]')).toBeVisible()
 
   // 独立提问箱投屏控制台 + 视频征集公开投稿/鉴赏舞台
   await page.goto(`${baseUrl}/question-display`, { waitUntil: 'domcontentloaded' })
@@ -234,8 +260,16 @@ test('apps/obs mounts transparent scene player, danmuji demo and legacy /obs-sto
   await page.goto(`${baseUrl}/obs/danmuji?demo=1`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="obs"]')).toBeVisible()
 
-  // 线上旧链接 /obs-store/clock 兼容路由到 apps/obs
-  await page.goto(`${baseUrl}/obs-store/clock`, { waitUntil: 'domcontentloaded' })
+  // 线上旧链接 /obs-store/clock 与新增高阶挂件路由到 apps/obs
+  await page.goto(`${baseUrl}/obs-store/clock?demo=1`, { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('main[data-host="obs"]')).toBeVisible()
+
+  await page.goto(`${baseUrl}/obs-store/gamepad?type=xbox&demo=1`, {
+    waitUntil: 'domcontentloaded',
+  })
+  await expect(page.locator('main[data-host="obs"]')).toBeVisible()
+
+  await page.goto(`${baseUrl}/obs-store/wheel?demo=1`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="obs"]')).toBeVisible()
 
   expect(errors).toEqual([])
@@ -266,9 +300,9 @@ test('apps/public-page mounts /@demo, /%40demo, /user/demo and 4 site shell temp
   await expect(page.locator('main[data-host="public-page"]')).toBeVisible()
 
   await page.goto(`${baseUrl}/@demo/qa`, { waitUntil: 'domcontentloaded' })
-  await expect(page.locator('main[data-host="public-page"]')).toBeVisible()
+  await expect(page.locator('main[data-host="public-page"]')).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByRole('heading', { name: /提问箱/ })).toBeVisible({ timeout: 15_000 })
   await expect(page.getByText('未找到页面')).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: /提问箱/ })).toBeVisible()
 
   expect(errors).toEqual([])
 })

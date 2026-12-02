@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 
-import { parseStrParam } from '../lib/obs-params'
+import { parseBoolParam, parseNumParam, parseStrParam } from '../lib/obs-params'
 import { ObsWidgetRenderer } from './renderers'
 import { useObsStoreBridge } from './use-obs-store-bridge'
 
@@ -9,12 +9,16 @@ export interface ObsWidgetEmbedProps {
   userId?: string
   channel?: string
   scaleMode?: 'fit' | 'native'
+  roomCode?: string
+  debug?: boolean
+  mock?: boolean
   gamepadParams?: {
     type?: string
     bodyId?: string
     pressedColor?: string
     viewBox?: string
     stickSensitivity?: number
+    deadzone?: number
   }
 }
 
@@ -22,9 +26,14 @@ export function ObsWidgetEmbed({
   widgetId,
   userId = '',
   channel = 'default',
+  roomCode,
+  debug,
+  mock,
   gamepadParams,
 }: ObsWidgetEmbedProps) {
   const frameListenersRef = useRef<Set<(payload: Record<string, unknown>) => void>>(new Set())
+  const actionListenersRef = useRef<Set<(action: Record<string, unknown>) => void>>(new Set())
+
   const subscribeFrame = (listener: (payload: Record<string, unknown>) => void) => {
     frameListenersRef.current.add(listener)
     return () => {
@@ -32,19 +41,44 @@ export function ObsWidgetEmbed({
     }
   }
 
-  const { state } = useObsStoreBridge(userId, widgetId, channel, (payload) => {
-    for (const listener of frameListenersRef.current) {
-      listener(payload)
+  const subscribeAction = (listener: (action: Record<string, unknown>) => void) => {
+    actionListenersRef.current.add(listener)
+    return () => {
+      actionListenersRef.current.delete(listener)
     }
-  })
+  }
+
+  const { state, connected, hash } = useObsStoreBridge(
+    userId,
+    widgetId,
+    channel,
+    (payload) => {
+      for (const listener of frameListenersRef.current) {
+        listener(payload)
+      }
+    },
+    (action) => {
+      for (const listener of actionListenersRef.current) {
+        listener(action)
+      }
+    },
+  )
 
   return (
     <div className="flex h-full w-full items-center justify-center p-2">
       <ObsWidgetRenderer
         widgetId={widgetId}
+        userId={userId}
+        channel={channel}
+        connected={connected}
+        isReady={Boolean(hash) || Object.keys(state.raw).length > 0}
+        roomCode={roomCode}
+        debug={debug}
+        mock={mock}
         config={state.config}
         runtime={state.runtime}
         subscribeFrame={subscribeFrame}
+        subscribeAction={subscribeAction}
         gamepadParams={gamepadParams}
       />
     </div>
@@ -60,22 +94,53 @@ export interface ObsWidgetHostProps {
 export default function ObsWidgetHost({ componentId, widgetId, params }: ObsWidgetHostProps) {
   const resolvedWidgetId = componentId ?? widgetId ?? ''
   const userId =
-    parseStrParam(params, 'uid') || parseStrParam(params, 'userId') || parseStrParam(params, 'id')
+    parseStrParam(params, 'id') || parseStrParam(params, 'uid') || parseStrParam(params, 'userId')
   const channel = parseStrParam(params, 'channel', 'default')
+  const roomCode = parseStrParam(params, 'room').toUpperCase() || undefined
+  const debug = parseBoolParam(params, 'debug', false)
+  const mock = parseBoolParam(params, 'mock', false)
+
+  const type = parseStrParam(params, 'type') || undefined
+  const bodyId = parseStrParam(params, 'bodyId') || undefined
   const pressedColor = parseStrParam(params, 'pressedColor') || undefined
+  const viewBox = parseStrParam(params, 'viewBox') || undefined
   const stickSensitivityRaw = params.get('stickSensitivity')
-  const stickSensitivity = stickSensitivityRaw ? Number(stickSensitivityRaw) : undefined
+  const stickSensitivity =
+    stickSensitivityRaw !== null && stickSensitivityRaw.trim() !== ''
+      ? parseNumParam(params, 'stickSensitivity', 1, 0.1, 4)
+      : undefined
+  const deadzoneRaw = params.get('deadzone')
+  const deadzone =
+    deadzoneRaw !== null && deadzoneRaw.trim() !== ''
+      ? parseNumParam(params, 'deadzone', 0.08, 0, 0.5)
+      : undefined
+
+  const hasGamepadParams = Boolean(
+    type ||
+    bodyId ||
+    pressedColor ||
+    viewBox ||
+    stickSensitivity !== undefined ||
+    deadzone !== undefined,
+  )
 
   return (
     <ObsWidgetEmbed
       widgetId={resolvedWidgetId}
       userId={userId}
       channel={channel}
+      roomCode={roomCode}
+      debug={debug}
+      mock={mock}
       gamepadParams={
-        pressedColor || (stickSensitivity !== undefined && Number.isFinite(stickSensitivity))
+        hasGamepadParams
           ? {
+              type,
+              bodyId,
               pressedColor,
+              viewBox,
               stickSensitivity,
+              deadzone,
             }
           : undefined
       }

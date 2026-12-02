@@ -1,9 +1,17 @@
 import type { VfxLayer, VfxLayerConfig, VfxPresetId } from '@vtsuru/scene-core/obs-scene'
 import { isSafeHttpUrl } from '@vtsuru/shared'
 import { cn } from '@vtsuru/ui/lite'
-import { useEffect, useRef, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 
 import { useObsStudio } from '../obs-layout'
+import {
+  detectVfxMediaFormat,
+  mountLottiePlayer,
+  mountPagPlayer,
+  mountRivePlayer,
+  mountSvgaPlayer,
+  mountWebglKeyedVideo,
+} from './vfx-players'
 
 const CANVAS_PRESETS = new Set<VfxPresetId>([
   'film-grain',
@@ -443,26 +451,90 @@ function WebglShaderCanvas({ shader }: { shader: VfxLayerConfig['shader'] }) {
   )
 }
 
-function isVideoMedia(media: VfxLayerConfig['media']): boolean {
-  if (media.format === 'video') return true
-  if (media.format === 'image') return false
-  return /\.(webm|mp4|mov|m4v|ogv)(?:[?#].*)?$/i.test(media.url)
-}
-
 function getObjectFitClass(fit: 'contain' | 'cover' | 'fill'): string {
   if (fit === 'contain') return 'object-contain'
   if (fit === 'fill') return 'object-fill'
   return 'object-cover'
 }
 
-function VfxMediaView({ media }: { media: VfxLayerConfig['media'] }) {
+function mount2dFallbackKeyedVideo(
+  video: HTMLVideoElement,
+  canvas: HTMLCanvasElement,
+  media: VfxLayerConfig['media'],
+  isActive: () => boolean,
+): () => void {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  if (!ctx) return () => {}
+
+  const [kr, kg, kb] = hexToRgbTuple(media.keyColor || '#000000')
+  const threshold = Math.max(0.01, Math.min(1, media.keyThreshold ?? 0.15)) * 255
+  const smoothness = Math.max(0.01, Math.min(1, media.keySmoothness ?? 0.12)) * 255
+
+  let rafId = 0
+  const processFrame = () => {
+    if (isActive() && video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+      if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
+        canvas.width = video.videoWidth
+        canvas.height = video.videoHeight
+      }
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+      try {
+        const img = ctx.getImageData(0, 0, canvas.width, canvas.height)
+        const data = img.data
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i] ?? 0
+          const g = data[i + 1] ?? 0
+          const b = data[i + 2] ?? 0
+          const metric =
+            media.alphaMode === 'luma-key'
+              ? 0.299 * r + 0.587 * g + 0.114 * b
+              : Math.hypot(r - kr, g - kg, b - kb)
+          if (metric <= threshold) {
+            data[i + 3] = 0
+          } else if (metric < threshold + smoothness) {
+            const alphaFactor = (metric - threshold) / smoothness
+            data[i + 3] = Math.round((data[i + 3] ?? 255) * alphaFactor)
+          }
+        }
+        ctx.putImageData(img, 0, 0)
+      } catch {
+        // Cross-origin frame without CORS headers cannot be read via getImageData
+      }
+    }
+    rafId = requestAnimationFrame(processFrame)
+  }
+
+  rafId = requestAnimationFrame(processFrame)
+  return () => cancelAnimationFrame(rafId)
+}
+
+function VfxMediaView({
+  media,
+  mode,
+}: {
+  media: VfxLayerConfig['media']
+  mode: 'edit' | 'preview' | 'live'
+}) {
   const videoRef = useRef<HTMLVideoElement | null>(null)
-  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const keyedCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const lottieRef = useRef<HTMLDivElement | null>(null)
+  const riveCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const svgaCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const pagCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const { visible, active } = useObsStudio()
+  const activeStateRef = useRef(visible && active)
+
+  useEffect(() => {
+    activeStateRef.current = visible && active
+  }, [active, visible])
+
+  const [runtimeError, setRuntimeError] = useState('')
 
   const safe = isAllowedMediaUrl(media.url)
-  const isVideo = isVideoMedia(media)
-  const needsKeying = media.alphaMode === 'luma-key' || media.alphaMode === 'chroma-key'
+  const resolvedFormat = safe ? detectVfxMediaFormat(media.url, media.format) : 'image'
+  const isVideo = resolvedFormat === 'video'
+  const needsKeying =
+    isVideo && (media.alphaMode === 'luma-key' || media.alphaMode === 'chroma-key')
 
   useEffect(() => {
     const video = videoRef.current
@@ -471,70 +543,78 @@ function VfxMediaView({ media }: { media: VfxLayerConfig['media'] }) {
   }, [media.playbackRate])
 
   useEffect(() => {
-    if (!safe || !needsKeying || !isVideo) return
-    const video = videoRef.current
-    const canvas = canvasRef.current
-    if (!video || !canvas) return
-    const ctx = canvas.getContext('2d', { willReadFrequently: true })
-    if (!ctx) return
+    if (!safe) return
+    const url = media.url.trim()
+    if (!url) return
 
-    const [kr, kg, kb] = hexToRgbTuple(media.keyColor || '#000000')
-    const threshold = Math.max(0.01, Math.min(1, media.keyThreshold ?? 0.15)) * 255
-    const smoothness = Math.max(0.01, Math.min(1, media.keySmoothness ?? 0.12)) * 255
-
-    let rafId = 0
-    const processFrame = () => {
-      if (
-        visible &&
-        active &&
-        video.readyState >= 2 &&
-        video.videoWidth > 0 &&
-        video.videoHeight > 0
-      ) {
-        if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
-          canvas.width = video.videoWidth
-          canvas.height = video.videoHeight
-        }
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
-        try {
-          const img = ctx.getImageData(0, 0, canvas.width, canvas.height)
-          const data = img.data
-          for (let i = 0; i < data.length; i += 4) {
-            const r = data[i] ?? 0
-            const g = data[i + 1] ?? 0
-            const b = data[i + 2] ?? 0
-            const metric =
-              media.alphaMode === 'luma-key'
-                ? 0.299 * r + 0.587 * g + 0.114 * b
-                : Math.hypot(r - kr, g - kg, b - kb)
-            if (metric <= threshold) {
-              data[i + 3] = 0
-            } else if (metric < threshold + smoothness) {
-              const alphaFactor = (metric - threshold) / smoothness
-              data[i + 3] = Math.round((data[i + 3] ?? 255) * alphaFactor)
-            }
-          }
-          ctx.putImageData(img, 0, 0)
-        } catch {
-          // Cross-origin frame without CORS headers cannot be read via getImageData
-        }
-      }
-      rafId = requestAnimationFrame(processFrame)
+    if (resolvedFormat === 'lottie' && lottieRef.current) {
+      return mountLottiePlayer(
+        lottieRef.current,
+        url,
+        {
+          loop: media.loop !== false,
+          objectFit: media.objectFit,
+          playbackRate: media.playbackRate || 1,
+        },
+        setRuntimeError,
+      )
     }
 
-    rafId = requestAnimationFrame(processFrame)
-    return () => cancelAnimationFrame(rafId)
-  }, [
-    active,
-    isVideo,
-    media.alphaMode,
-    media.keyColor,
-    media.keySmoothness,
-    media.keyThreshold,
-    needsKeying,
-    safe,
-    visible,
-  ])
+    if (resolvedFormat === 'rive' && riveCanvasRef.current) {
+      return mountRivePlayer(
+        riveCanvasRef.current,
+        url,
+        {
+          objectFit: media.objectFit,
+          artboard: media.riveArtboard,
+          stateMachine: media.riveStateMachine,
+        },
+        setRuntimeError,
+      )
+    }
+
+    if (resolvedFormat === 'svga' && svgaCanvasRef.current) {
+      return mountSvgaPlayer(
+        svgaCanvasRef.current,
+        url,
+        { loop: media.loop !== false },
+        setRuntimeError,
+      )
+    }
+
+    if (resolvedFormat === 'pag' && pagCanvasRef.current) {
+      return mountPagPlayer(
+        pagCanvasRef.current,
+        url,
+        { loop: media.loop !== false },
+        setRuntimeError,
+      )
+    }
+
+    if (needsKeying && videoRef.current && keyedCanvasRef.current) {
+      const cleanupWebgl = mountWebglKeyedVideo(
+        videoRef.current,
+        keyedCanvasRef.current,
+        () => ({
+          alphaMode: media.alphaMode === 'chroma-key' ? 'chroma-key' : 'luma-key',
+          keyColor: media.keyColor || '#000000',
+          keyThreshold: media.keyThreshold ?? 0.15,
+          keySmoothness: media.keySmoothness ?? 0.12,
+          tintColor: media.tintColor || '#ffffff',
+          tintStrength: media.tintStrength ?? 0,
+          active: activeStateRef.current,
+        }),
+        setRuntimeError,
+      )
+      if (cleanupWebgl) return cleanupWebgl
+      return mount2dFallbackKeyedVideo(
+        videoRef.current,
+        keyedCanvasRef.current,
+        media,
+        () => activeStateRef.current,
+      )
+    }
+  }, [media, needsKeying, resolvedFormat, safe])
 
   if (!safe) return null
 
@@ -556,11 +636,31 @@ function VfxMediaView({ media }: { media: VfxLayerConfig['media'] }) {
           />
           {needsKeying && (
             <canvas
-              ref={canvasRef}
+              ref={keyedCanvasRef}
               className={cn('size-full', fitClass)}
             />
           )}
         </>
+      ) : resolvedFormat === 'lottie' ? (
+        <div
+          ref={lottieRef}
+          className="size-full"
+        />
+      ) : resolvedFormat === 'rive' ? (
+        <canvas
+          ref={riveCanvasRef}
+          className="block size-full"
+        />
+      ) : resolvedFormat === 'svga' ? (
+        <canvas
+          ref={svgaCanvasRef}
+          className={cn('block size-full', fitClass)}
+        />
+      ) : resolvedFormat === 'pag' ? (
+        <canvas
+          ref={pagCanvasRef}
+          className={cn('block size-full', fitClass)}
+        />
       ) : (
         <img
           src={media.url}
@@ -568,11 +668,16 @@ function VfxMediaView({ media }: { media: VfxLayerConfig['media'] }) {
           className={cn('size-full', fitClass)}
         />
       )}
-      {media.tintStrength > 0 && media.tintColor && (
+      {!needsKeying && media.tintStrength > 0 && media.tintColor && (
         <div
           className="pointer-events-none absolute inset-0 mix-blend-color"
           style={{ backgroundColor: media.tintColor, opacity: Math.min(1, media.tintStrength) }}
         />
+      )}
+      {runtimeError && mode === 'edit' && (
+        <div className="absolute inset-2 overflow-auto rounded bg-rose-950/85 p-2 text-xs text-rose-100">
+          {runtimeError}
+        </div>
       )}
     </div>
   )
@@ -583,7 +688,7 @@ export interface VfxLayerViewProps {
   mode?: 'edit' | 'preview' | 'live'
 }
 
-export function VfxLayerView({ layer }: VfxLayerViewProps) {
+export function VfxLayerView({ layer, mode = 'live' }: VfxLayerViewProps) {
   const { vfx } = layer
   const { preset } = vfx
 
@@ -595,7 +700,12 @@ export function VfxLayerView({ layer }: VfxLayerViewProps) {
       return <WebglShaderCanvas shader={vfx.shader} />
     }
     if (vfx.mode === 'media') {
-      return <VfxMediaView media={vfx.media} />
+      return (
+        <VfxMediaView
+          media={vfx.media}
+          mode={mode}
+        />
+      )
     }
     if (CANVAS_PRESETS.has(preset.id)) {
       return <VfxParticleCanvas preset={preset} />

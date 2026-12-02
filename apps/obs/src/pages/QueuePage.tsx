@@ -7,7 +7,7 @@ import {
   type QueueSortType,
 } from '@vtsuru/danmaku/engines'
 import { Badge, cn, Empty, OverlaySurface } from '@vtsuru/ui/lite'
-import { Sparkles, Users } from 'lucide-react'
+import { Play, Sparkles, Users } from 'lucide-react'
 import { useState } from 'react'
 
 import { AutoScrollList } from '../components/AutoScrollList'
@@ -31,6 +31,7 @@ interface QueueEntryItem extends QueueSortableItem {
   id: string
   uname: string
   note?: string
+  progressing?: boolean
 }
 
 function parseSortType(raw?: string | null): QueueSortType {
@@ -38,28 +39,60 @@ function parseSortType(raw?: string | null): QueueSortType {
   return 'time'
 }
 
-function parseQueueResponse(raw: unknown): {
+interface ParsedQueuePayload {
   title?: string
   sortType?: QueueSortType
+  hideWhenEmpty: boolean
+  teamSize: number
+  showContent: boolean
+  progressing: QueueEntryItem[]
   items: QueueEntryItem[]
-} {
+}
+
+function mapQueueEntry(entry: unknown, idx: number): QueueEntryItem {
+  const item = asRecord(entry)
+  const userObj = asRecord(item?.user)
+  return {
+    id: readStr(item, ['id', 'uid'], `q-${idx}`),
+    uname: readStr(
+      userObj,
+      ['name', 'uname'],
+      readStr(item, ['uname', 'userName', 'name'], `排队观众 #${idx + 1}`),
+    ),
+    createdAt: readNum(item, ['createAt', 'createdAt', 'joinTime', 'timestamp'], idx),
+    guardLevel: readNum(
+      userObj,
+      ['guard_level', 'guardLevel'],
+      readNum(item, ['guardLevel', 'guard'], 0),
+    ),
+    price: readNum(item, ['giftPrice', 'mysteryBoxPrice', 'price', 'scPrice'], 0),
+    isPriority: readBool(item, ['isPriority', 'priority'], false),
+    note: readStr(item, ['content', 'note', 'remark', 'message']) || undefined,
+  }
+}
+
+function parseQueueResponse(raw: unknown): ParsedQueuePayload {
   const unwrapped = unwrapApiPayload(raw)
   const rec = asRecord(unwrapped)
   const settings = asRecord(rec?.settings) ?? asRecord(rec?.setting)
   const list = Array.isArray(unwrapped)
     ? unwrapped
-    : readArray(rec, ['items', 'list', 'users', 'queue', 'active'])
+    : readArray(rec, ['active', 'items', 'list', 'users', 'queue'])
+  const rawProgressing = readArray(rec, ['progressing', 'current'])
 
-  const items: QueueEntryItem[] = list.map((entry, idx) => {
-    const item = asRecord(entry)
-    return {
-      id: readStr(item, ['id', 'uid'], `q-${idx}`),
-      uname: readStr(item, ['uname', 'userName', 'name'], `排队观众 #${idx + 1}`),
-      createdAt: readNum(item, ['createdAt', 'joinTime', 'timestamp'], idx),
-      guardLevel: readNum(item, ['guardLevel', 'guard'], 0),
-      price: readNum(item, ['price', 'scPrice'], 0),
-      isPriority: readBool(item, ['isPriority', 'priority'], false),
-      note: readStr(item, ['note', 'remark', 'message']) || undefined,
+  const progressing: QueueEntryItem[] = rawProgressing.map(mapQueueEntry)
+  const items: QueueEntryItem[] = []
+
+  list.forEach((entry, idx) => {
+    const r = asRecord(entry)
+    const status = readStr(r, ['status']).toLowerCase()
+    const isProg =
+      status === 'progressing' || status === '1' || readBool(r, ['isProgressing'], false)
+    const mapped = mapQueueEntry(entry, idx)
+    if (isProg && rawProgressing.length === 0) {
+      progressing.push(mapped)
+    } else {
+      items.push(mapped)
     }
   })
 
@@ -67,6 +100,10 @@ function parseQueueResponse(raw: unknown): {
   return {
     title: readStr(settings, ['title', 'name']) || undefined,
     sortType: rawSort ? parseSortType(rawSort) : undefined,
+    hideWhenEmpty: readBool(settings, ['hideWhenEmpty'], false),
+    teamSize: Math.max(1, readNum(settings, ['teamSize'], 1)),
+    showContent: readBool(settings, ['showContent'], true),
+    progressing,
     items,
   }
 }
@@ -82,9 +119,13 @@ export default function QueuePage({ params, embedded = false }: QueuePageProps) 
   const speed = parseNumParam(params, 'speed', 1, 0, 5)
   const paramSort = params.get('sort')
 
-  const [items, setItems] = useState<QueueEntryItem[]>([])
-  const [title, setTitle] = useState('')
-  const [remoteSort, setRemoteSort] = useState<QueueSortType>('time')
+  const [queueData, setQueueData] = useState<ParsedQueuePayload>({
+    hideWhenEmpty: false,
+    teamSize: 1,
+    showContent: true,
+    progressing: [],
+    items: [],
+  })
 
   const fetchQueue = async (signal?: AbortSignal) => {
     if (!id) return
@@ -92,10 +133,7 @@ export default function QueuePage({ params, embedded = false }: QueuePageProps) 
       params: { id },
       signal,
     })
-    const parsed = parseQueueResponse(res)
-    setItems(parsed.items)
-    if (parsed.title) setTitle(parsed.title)
-    if (parsed.sortType) setRemoteSort(parsed.sortType)
+    setQueueData(parseQueueResponse(res))
   }
 
   useObsRealtimeSync({
@@ -105,10 +143,8 @@ export default function QueuePage({ params, embedded = false }: QueuePageProps) 
     onSync: (signal) => fetchQueue(signal),
     onEvent: (payload) => {
       const parsed = parseQueueResponse(payload)
-      if (parsed.items.length > 0 || Array.isArray(payload)) {
-        setItems(parsed.items)
-        if (parsed.title) setTitle(parsed.title)
-        if (parsed.sortType) setRemoteSort(parsed.sortType)
+      if (parsed.items.length > 0 || parsed.progressing.length > 0 || Array.isArray(payload)) {
+        setQueueData(parsed)
       } else {
         void fetchQueue()
       }
@@ -125,9 +161,21 @@ export default function QueuePage({ params, embedded = false }: QueuePageProps) 
     )
   }
 
-  const effectiveSort = paramSort ? parseSortType(paramSort) : remoteSort
-  const sortedItems = sortByQueueType(items, effectiveSort)
+  if (
+    !embedded &&
+    queueData.hideWhenEmpty &&
+    queueData.progressing.length === 0 &&
+    queueData.items.length === 0
+  ) {
+    return null
+  }
+
+  const effectiveSort = paramSort ? parseSortType(paramSort) : (queueData.sortType ?? 'time')
+  const sortedItems = sortByQueueType(queueData.items, effectiveSort)
   const tone = getOverlayToneClasses(styleName)
+
+  const headerTitle =
+    queueData.title || (queueData.teamSize > 1 ? `排队 · ${queueData.teamSize}人车` : '排队')
 
   return (
     <div className={cn('h-full w-full', embedded ? 'p-0' : 'p-2.5')}>
@@ -142,21 +190,41 @@ export default function QueuePage({ params, embedded = false }: QueuePageProps) 
         >
           <div className="flex items-center gap-2 text-sm font-bold">
             <Users className={cn('size-4 shrink-0', tone.accent)} />
-            <span className="truncate">{title || '当前排队列表'}</span>
+            <span className="truncate">{headerTitle}</span>
           </div>
           <Badge
             variant="secondary"
             className="border-white/10 bg-white/10 tabular-nums text-current"
           >
-            {sortedItems.length} 人
+            {queueData.teamSize > 1 && sortedItems.length > 0
+              ? `等待 ${sortedItems.length} 人 · ${Math.ceil(sortedItems.length / queueData.teamSize)} 车`
+              : `已有 ${sortedItems.length} 人`}
           </Badge>
         </div>
+
+        {queueData.progressing.length > 0 && (
+          <div className="mx-3 mt-2.5 flex items-center gap-2.5 rounded-lg border border-emerald-400/30 bg-emerald-500/12 px-3 py-2">
+            <Play className="size-3.5 shrink-0 fill-current text-emerald-400" />
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-xs font-bold text-emerald-200">
+                {queueData.progressing.length > 1
+                  ? `本局车队 (${queueData.progressing.length}/${queueData.teamSize})`
+                  : queueData.progressing[0]?.uname}
+              </div>
+              <div className={cn('truncate text-[11px]', tone.muted)}>
+                {queueData.progressing.length > 1
+                  ? queueData.progressing.map((m) => m.uname).join('、')
+                  : queueData.progressing[0]?.note || '进行中'}
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="flex min-h-0 flex-1 flex-col px-3 py-2.5">
           {sortedItems.length === 0 ? (
             <div className="flex flex-1 items-center justify-center">
               <Empty
-                title="当前无人排队"
+                title="暂无人排队"
                 className={cn('py-4', tone.muted)}
               />
             </div>
@@ -186,6 +254,11 @@ export default function QueuePage({ params, embedded = false }: QueuePageProps) 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
                         <span className="truncate text-sm font-semibold">{entry.uname}</span>
+                        {queueData.teamSize > 1 && idx < queueData.teamSize && (
+                          <Badge className="h-4 shrink-0 rounded bg-emerald-500/20 px-1.5 text-[10px] font-semibold text-emerald-300">
+                            下一车
+                          </Badge>
+                        )}
                         {guardLabel && (
                           <span
                             className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold"
@@ -201,7 +274,7 @@ export default function QueuePage({ params, embedded = false }: QueuePageProps) 
                           </Badge>
                         )}
                       </div>
-                      {entry.note && (
+                      {queueData.showContent && entry.note && (
                         <div className={cn('mt-0.5 truncate text-xs', tone.muted)}>
                           {entry.note}
                         </div>

@@ -6,6 +6,8 @@
 @source '../../../scene-core/src';
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant data-horizontal (&:where([data-orientation='horizontal']));
+@custom-variant data-vertical (&:where([data-orientation='vertical']));
 
 @theme inline {
   --radius-sm: var(--radius-xs);

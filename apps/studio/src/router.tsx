@@ -310,6 +310,16 @@ const manageLiveRoute = createRoute({
   ),
 })
 
+const manageLiveDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/manage/live/$id',
+  component: wrapNamedLazy(
+    () => import('./pages/manage/AnalyticsManagePages'),
+    'LiveDetailManagePage',
+    true,
+  ),
+})
+
 const manageAnalyzeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/manage/analyze',
@@ -376,6 +386,16 @@ const manageToolsRoute = createRoute({
   component: wrapNamedLazy(
     () => import('./pages/manage/CommunityManagePages'),
     'ToolsDashboardPage',
+    true,
+  ),
+})
+
+const manageToolDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/manage/tools/$tool',
+  component: wrapNamedLazy(
+    () => import('./pages/manage/CommunityManagePages'),
+    'ToolDetailManagePage',
     true,
   ),
 })
@@ -498,6 +518,21 @@ const openLiveIndexRoute = createRoute({
   component: wrapNamedLazy(() => import('./pages/open-live/OpenLivePages'), 'OpenLiveIndexPage'),
 })
 
+const openLiveToolsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/open-live/tools',
+  component: wrapNamedLazy(() => import('./pages/open-live/OpenLivePages'), 'OpenLiveToolsPage'),
+})
+
+const openLiveToolDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/open-live/tools/$tool',
+  component: wrapNamedLazy(
+    () => import('./pages/open-live/OpenLivePages'),
+    'OpenLiveToolDetailPage',
+  ),
+})
+
 const openLiveToolRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/open-live/$module',
@@ -547,6 +582,7 @@ const routeTree = rootRoute.addChildren([
   siteVideoCollectListRoute,
   manageHistoryRoute,
   manageLiveRoute,
+  manageLiveDetailRoute,
   manageAnalyzeRoute,
   manageEventRoute,
   manageFansRoute,
@@ -554,6 +590,7 @@ const routeTree = rootRoute.addChildren([
   manageSpeechRoute,
   manageQqBotRoute,
   manageToolsRoute,
+  manageToolDetailRoute,
   manageObsStoreRoute,
   manageObsSceneEditorRoute,
   manageUserPageBuilderRoute,
@@ -571,6 +608,8 @@ const routeTree = rootRoute.addChildren([
   orgIndexRoute,
   orgDetailRoute,
   openLiveIndexRoute,
+  openLiveToolsRoute,
+  openLiveToolDetailRoute,
   openLiveToolRoute,
   notFoundRoute,
 ])

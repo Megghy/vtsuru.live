@@ -15,6 +15,7 @@ import {
   type EventFetcherStateModel,
   type ResponseAccountInfo,
   type ResponseBiliAuthModel,
+  type SettingFanProfile,
   type SettingPoint,
   type SettingQueue,
   type StreamerModel,
@@ -185,11 +186,7 @@ export interface AccountSettings {
   }
   queue: SettingQueue
   point: SettingPoint
-  fanProfile: {
-    enabled: boolean
-    allowViewerCard: boolean
-    autoExtractFacts: boolean
-  }
+  fanProfile: SettingFanProfile
   index: {
     title: string
     description: string
@@ -257,7 +254,7 @@ const SETTING_ENDPOINTS: Record<SettingSectionKey, string> = {
   FanProfile: '/api/account/settings/fan-profile',
 }
 
-export function createDefaultAccountSettings(): AccountSettings {
+function createDefaultAccountSettings(): AccountSettings {
   return {
     enableFunctions: [
       'SongList',
@@ -310,9 +307,8 @@ export function createDefaultAccountSettings(): AccountSettings {
     queue: createDefaultSettingQueue(),
     point: createDefaultSettingPoint(),
     fanProfile: {
-      enabled: true,
-      allowViewerCard: true,
-      autoExtractFacts: false,
+      enableSelfCard: false,
+      selfCardPrompt: '',
     },
     index: {
       title: 'VTsuru 主播空间',

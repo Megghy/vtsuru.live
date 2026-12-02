@@ -2,572 +2,441 @@ import { useParams } from '@tanstack/react-router'
 import {
   Badge,
   Button,
-  ColorPicker,
   CopyButton,
-  FormField,
   Input,
-  NumberField,
   PageHeader,
+  Popconfirm,
   ScrollArea,
-  SettingRow,
+  SimpleTooltip,
   StatusBadge,
   SurfaceCard,
-  Switch,
   toast,
 } from '@vtsuru/ui'
 import {
   Bell,
-  Calendar,
-  CheckSquare,
-  Clock,
-  Coins,
-  Disc3,
   ExternalLink,
-  Film,
-  Gamepad2,
   Gift,
   Heart,
-  Keyboard,
-  Mic,
-  Music2,
-  Package,
+  MessageSquare,
   Radio,
+  RotateCcw,
+  Save,
   Search,
-  Send,
   Sparkles,
-  Store,
-  Subtitles,
-  Target,
-  Users,
+  Zap,
 } from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { studioPost } from '../../auth/account'
 import { useAccount } from '../../auth/useAccount'
-import { buildObsUrl } from './_helpers'
+import { useStudioDanmakuBridge } from '../../realtime/useStudioDanmakuBridge'
+import { ObsWidgetPreview } from './obs-store/ObsWidgetPreview'
+import {
+  ChecklistPanel,
+  ClockPanel,
+  CounterPanel,
+  GoalPanel,
+  SubtitlePanel,
+} from './obs-store/panels/BasicOverlayPanels'
+import {
+  GiftBoardPanel,
+  LiveHudPanel,
+  NowPlayingPanel,
+  PointShowcasePanel,
+  SchedulePanel,
+  VideoCollectPanel,
+} from './obs-store/panels/BroadcastDisplayPanels'
+import { GamepadPanel, KeycastPanel, TypingCatPanel } from './obs-store/panels/InputDevicePanels'
+import {
+  AlertBoxPanel,
+  EmoteHypePanel,
+  MysteryBoxPanel,
+  SongPickerPanel,
+  VoiceAvatarsPanel,
+  WheelPanel,
+} from './obs-store/panels/InteractivePanels'
+import type { WidgetPanelProps } from './obs-store/panels/panel-utils'
+import { PngtuberPanel } from './obs-store/panels/PngtuberPanel'
+import { OBS_CATEGORIES, OBS_WIDGET_CATALOG, type ObsWidgetCategory } from './obs-store/types'
+import {
+  buildObsSourceUrl,
+  isValidObsChannel,
+  normalizeObsChannel,
+  useObsStoreSync,
+} from './obs-store/useObsStoreSync'
 
-interface ObsWidgetMeta {
-  id: string
-  name: string
-  category: '基础叠加' | '直播互动' | '输入与形象' | '展示与榜单'
-  desc: string
-  icon: LucideIcon
-  defaultConfig: {
-    title: string
-    accentColor: string
-    target: number
-    current: number
-    unit: string
-    showBorder: boolean
+function resolveWidgetFromRouteParam(rawParam?: string): string {
+  if (!rawParam) return 'goal'
+  const stripped = rawParam.endsWith('-manage') ? rawParam.slice(0, -7) : rawParam
+  return OBS_WIDGET_CATALOG.some((w) => w.id === stripped) ? stripped : 'goal'
+}
+
+const CHANNEL_PRESETS = ['default', 'scene-a', 'scene-b', 'collab']
+
+function renderWidgetConfigPanel(widgetId: string, props: WidgetPanelProps) {
+  switch (widgetId) {
+    case 'goal':
+      return <GoalPanel {...props} />
+    case 'alert-box':
+      return <AlertBoxPanel {...props} />
+    case 'live-hud':
+      return <LiveHudPanel {...props} />
+    case 'gift-board':
+      return <GiftBoardPanel {...props} />
+    case 'schedule':
+      return <SchedulePanel {...props} />
+    case 'now-playing':
+      return <NowPlayingPanel {...props} />
+    case 'checklist':
+      return <ChecklistPanel {...props} />
+    case 'mystery-box':
+      return <MysteryBoxPanel {...props} />
+    case 'emote-hype':
+      return <EmoteHypePanel {...props} />
+    case 'point-showcase':
+      return <PointShowcasePanel {...props} />
+    case 'video-collect':
+      return <VideoCollectPanel {...props} />
+    case 'song-picker':
+      return <SongPickerPanel {...props} />
+    case 'voice-avatars':
+      return <VoiceAvatarsPanel {...props} />
+    case 'gamepad':
+      return <GamepadPanel {...props} />
+    case 'keycast':
+      return <KeycastPanel {...props} />
+    case 'typing-cat':
+      return <TypingCatPanel {...props} />
+    case 'counter':
+      return <CounterPanel {...props} />
+    case 'clock':
+      return <ClockPanel {...props} />
+    case 'wheel':
+      return <WheelPanel {...props} />
+    case 'subtitle':
+      return <SubtitlePanel {...props} />
+    case 'pngtuber':
+      return <PngtuberPanel {...props} />
+    default:
+      return null
   }
 }
 
-const OBS_WIDGET_CATALOG: ObsWidgetMeta[] = [
-  {
-    id: 'counter',
-    name: '计数器',
-    category: '基础叠加',
-    desc: '用于死亡次数、连胜或任务计数',
-    icon: Sparkles,
-    defaultConfig: {
-      title: '今日计数',
-      accentColor: '#38bdf8',
-      target: 100,
-      current: 12,
-      unit: '次',
-      showBorder: true,
-    },
-  },
-  {
-    id: 'goal',
-    name: '目标进度条',
-    category: '基础叠加',
-    desc: '展示大航海、关注或筹款进度',
-    icon: Target,
-    defaultConfig: {
-      title: '本月舰长目标',
-      accentColor: '#34d399',
-      target: 100,
-      current: 64,
-      unit: '舰',
-      showBorder: true,
-    },
-  },
-  {
-    id: 'clock',
-    name: '直播时钟',
-    category: '基础叠加',
-    desc: '高帧率实时时间与日期显示',
-    icon: Clock,
-    defaultConfig: {
-      title: '本地时间',
-      accentColor: '#38bdf8',
-      target: 60,
-      current: 0,
-      unit: '',
-      showBorder: true,
-    },
-  },
-  {
-    id: 'checklist',
-    name: '任务清单',
-    category: '基础叠加',
-    desc: '展示当前直播待办与完成进度',
-    icon: CheckSquare,
-    defaultConfig: {
-      title: '今日待办',
-      accentColor: '#60a5fa',
-      target: 5,
-      current: 2,
-      unit: '项',
-      showBorder: true,
-    },
-  },
-  {
-    id: 'subtitle',
-    name: '实时字幕条',
-    category: '基础叠加',
-    desc: '滚动展示主播公告或识别字幕',
-    icon: Subtitles,
-    defaultConfig: {
-      title: '直播字幕',
-      accentColor: '#f8fafc',
-      target: 100,
-      current: 0,
-      unit: '',
-      showBorder: false,
-    },
-  },
-  {
-    id: 'live-hud',
-    name: '直播间状态 HUD',
-    category: '展示与榜单',
-    desc: '聚合人气、粉丝数与开播时长',
-    icon: Radio,
-    defaultConfig: {
-      title: '直播 HUD',
-      accentColor: '#38bdf8',
-      target: 1000,
-      current: 620,
-      unit: '人',
-      showBorder: true,
-    },
-  },
-  {
-    id: 'alert-box',
-    name: '事件播报提醒盒',
-    category: '直播互动',
-    desc: '新关注、礼物、SC 与上舰弹窗提示',
-    icon: Bell,
-    defaultConfig: {
-      title: '感谢投喂',
-      accentColor: '#f59e0b',
-      target: 10,
-      current: 1,
-      unit: '条',
-      showBorder: true,
-    },
-  },
-  {
-    id: 'gift-board',
-    name: '礼物排行板',
-    category: '展示与榜单',
-    desc: '本场礼物贡献榜单实时更新',
-    icon: Gift,
-    defaultConfig: {
-      title: '本场投喂榜',
-      accentColor: '#fb7185',
-      target: 10,
-      current: 5,
-      unit: '名',
-      showBorder: true,
-    },
-  },
-  {
-    id: 'schedule',
-    name: '日程表挂件',
-    category: '展示与榜单',
-    desc: '在画面角落展示本周排班预告',
-    icon: Calendar,
-    defaultConfig: {
-      title: '本周直播日程',
-      accentColor: '#38bdf8',
-      target: 7,
-      current: 4,
-      unit: '场',
-      showBorder: true,
-    },
-  },
-  {
-    id: 'point-showcase',
-    name: '积分商城橱窗',
-    category: '展示与榜单',
-    desc: '轮播推荐积分可兑换商品',
-    icon: Coins,
-    defaultConfig: {
-      title: '积分商城推荐',
-      accentColor: '#fbbf24',
-      target: 5,
-      current: 3,
-      unit: '件',
-      showBorder: true,
-    },
-  },
-  {
-    id: 'video-collect',
-    name: '视频征集播单',
-    category: '直播互动',
-    desc: '显示当前正在鉴赏的投稿视频信息',
-    icon: Film,
-    defaultConfig: {
-      title: '视频征集鉴赏',
-      accentColor: '#a78bfa',
-      target: 20,
-      current: 8,
-      unit: '稿',
-      showBorder: true,
-    },
-  },
-  {
-    id: 'now-playing',
-    name: '正在播放音乐卡',
-    category: '基础叠加',
-    desc: '展示当前伴奏或点歌机曲目与进度',
-    icon: Disc3,
-    defaultConfig: {
-      title: '正在播放',
-      accentColor: '#38bdf8',
-      target: 240,
-      current: 96,
-      unit: '秒',
-      showBorder: true,
-    },
-  },
-  {
-    id: 'song-picker',
-    name: '随机抽歌器',
-    category: '直播互动',
-    desc: '从歌单随机滚动抽取下一首演唱曲目',
-    icon: Music2,
-    defaultConfig: {
-      title: '随机歌单抽选',
-      accentColor: '#f472b6',
-      target: 50,
-      current: 1,
-      unit: '首',
-      showBorder: true,
-    },
-  },
-  {
-    id: 'wheel',
-    name: '互动幸运转盘',
-    category: '直播互动',
-    desc: '多扇区概率转盘，适合惩罚与福利环节',
-    icon: Sparkles,
-    defaultConfig: {
-      title: '幸运转盘',
-      accentColor: '#fb923c',
-      target: 8,
-      current: 1,
-      unit: '项',
-      showBorder: true,
-    },
-  },
-  {
-    id: 'mystery-box',
-    name: '盲盒开箱提示',
-    category: '直播互动',
-    desc: '实时展示直播间盲盒拆箱战绩统计',
-    icon: Package,
-    defaultConfig: {
-      title: '盲盒统计',
-      accentColor: '#c084fc',
-      target: 50,
-      current: 14,
-      unit: '个',
-      showBorder: true,
-    },
-  },
-  {
-    id: 'emote-hype',
-    name: '表情热度雨',
-    category: '直播互动',
-    desc: '弹幕高频表情飘屏与热度计数',
-    icon: Heart,
-    defaultConfig: {
-      title: '表情热度',
-      accentColor: '#fb7185',
-      target: 100,
-      current: 45,
-      unit: '次',
-      showBorder: false,
-    },
-  },
-  {
-    id: 'gamepad',
-    name: '游戏手柄回显',
-    category: '输入与形象',
-    desc: '60fps 低延迟按键与摇杆状态可视化',
-    icon: Gamepad2,
-    defaultConfig: {
-      title: '手柄回显',
-      accentColor: '#23ade5',
-      target: 100,
-      current: 100,
-      unit: '%',
-      showBorder: false,
-    },
-  },
-  {
-    id: 'keycast',
-    name: '键盘按键回显',
-    category: '输入与形象',
-    desc: '实时展示键盘按键与鼠标点击状态',
-    icon: Keyboard,
-    defaultConfig: {
-      title: '按键回显',
-      accentColor: '#38bdf8',
-      target: 100,
-      current: 0,
-      unit: '',
-      showBorder: true,
-    },
-  },
-  {
-    id: 'typing-cat',
-    name: '敲键盘小猫',
-    category: '输入与形象',
-    desc: '随键盘与鼠标节奏摆动双爪的桌宠挂件',
-    icon: Keyboard,
-    defaultConfig: {
-      title: '敲键小猫',
-      accentColor: '#fbbf24',
-      target: 100,
-      current: 0,
-      unit: '',
-      showBorder: false,
-    },
-  },
-  {
-    id: 'pngtuber',
-    name: '单人 PNGTuber 立绘',
-    category: '输入与形象',
-    desc: '根据麦克风音量自动切换闭嘴/开口立绘',
-    icon: Mic,
-    defaultConfig: {
-      title: 'PNGTuber',
-      accentColor: '#34d399',
-      target: 100,
-      current: 20,
-      unit: 'dB',
-      showBorder: false,
-    },
-  },
-  {
-    id: 'pngtuber-collab',
-    name: '多人联动立绘',
-    category: '输入与形象',
-    desc: '同屏展示多位嘉宾的发言高亮状态',
-    icon: Users,
-    defaultConfig: {
-      title: '多人联动',
-      accentColor: '#60a5fa',
-      target: 4,
-      current: 2,
-      unit: '人',
-      showBorder: false,
-    },
-  },
-  {
-    id: 'voice-avatars',
-    name: '语音频道头像灯',
-    category: '输入与形象',
-    desc: '联动语音频道成员头像与说话高亮环',
-    icon: Mic,
-    defaultConfig: {
-      title: '语音频道',
-      accentColor: '#34d399',
-      target: 6,
-      current: 3,
-      unit: '人',
-      showBorder: false,
-    },
-  },
-]
-
-function resolveInitialWidgetId(routeParam?: string): string {
-  const queryComponent =
-    typeof window !== 'undefined'
-      ? new URLSearchParams(window.location.search).get('component')?.trim().toLowerCase()
-      : ''
-  const raw = (routeParam || queryComponent || '').replace(/-manage$/i, '').toLowerCase()
-  const matched = OBS_WIDGET_CATALOG.find((w) => w.id === raw)
-  return matched ? matched.id : (OBS_WIDGET_CATALOG[0]?.id ?? 'counter')
-}
-
 export default function ObsStoreManagePage() {
+  const { widgetManage } = useParams({ strict: false }) as { widgetManage?: string }
   const { account, isDemoMode } = useAccount()
-  const params = useParams({ strict: false }) as { widgetManage?: string }
+  const userId = String(account?.id ?? 0)
 
   const [selectedId, setSelectedId] = useState<string>(() =>
-    resolveInitialWidgetId(params.widgetManage),
+    resolveWidgetFromRouteParam(widgetManage),
   )
-  const [keyword, setKeyword] = useState('')
-  const [channel, setChannel] = useState('default')
-  const [syncing, setSyncing] = useState(false)
+  const [category, setCategory] = useState<ObsWidgetCategory>('all')
+  const [searchText, setSearchText] = useState('')
+  const [channelInput, setChannelInput] = useState('default')
+  const [danmakuStreamEnabled, setDanmakuStreamEnabled] = useState(false)
 
-  const selectedWidget = useMemo(
+  const channelValid = isValidObsChannel(channelInput)
+  const activeChannel = normalizeObsChannel(channelInput)
+
+  const sync = useObsStoreSync({
+    widgetId: selectedId,
+    userId,
+    channel: activeChannel,
+    isDemoMode,
+  })
+
+  const danmakuBridge = useStudioDanmakuBridge({ autoConnect: false })
+
+  const activeWidget = useMemo(
     () => OBS_WIDGET_CATALOG.find((w) => w.id === selectedId) ?? OBS_WIDGET_CATALOG[0]!,
     [selectedId],
   )
 
-  const [configByWidget, setConfigByWidget] = useState<
-    Record<string, ObsWidgetMeta['defaultConfig']>
-  >({})
+  const filteredCatalog = useMemo(() => {
+    const q = searchText.trim().toLowerCase()
+    return OBS_WIDGET_CATALOG.filter((item) => {
+      if (category !== 'all' && item.category !== category) return false
+      if (!q) return true
+      return (
+        item.name.toLowerCase().includes(q) ||
+        item.id.toLowerCase().includes(q) ||
+        item.desc.toLowerCase().includes(q) ||
+        item.tags.some((t) => t.toLowerCase().includes(q))
+      )
+    })
+  }, [category, searchText])
 
-  const config = configByWidget[selectedWidget.id] ?? selectedWidget.defaultConfig
+  const sourceUrl = useMemo(() => {
+    if (selectedId === 'gamepad') {
+      return buildObsSourceUrl('gamepad', userId, activeChannel, {
+        type: typeof sync.state.type === 'string' ? sync.state.type : 'xbox',
+        bodyId: typeof sync.state.bodyId === 'string' ? sync.state.bodyId : 'xsx-black',
+        pressedColor:
+          typeof sync.state.pressedColor === 'string' ? sync.state.pressedColor : '#38bdf8',
+        viewBox: typeof sync.state.viewBox === 'string' ? sync.state.viewBox : undefined,
+        stickSensitivity:
+          typeof sync.state.stickSensitivity === 'number' ? sync.state.stickSensitivity : 1,
+        deadzone: typeof sync.state.deadzone === 'number' ? sync.state.deadzone : 0.08,
+      })
+    }
+    return buildObsSourceUrl(selectedId, userId, activeChannel)
+  }, [activeChannel, selectedId, sync.state, userId])
 
-  const setConfig = (
-    updater: (prev: ObsWidgetMeta['defaultConfig']) => ObsWidgetMeta['defaultConfig'],
-  ) => {
-    setConfigByWidget((prevMap) => {
-      const current = prevMap[selectedWidget.id] ?? selectedWidget.defaultConfig
-      return {
-        ...prevMap,
-        [selectedWidget.id]: updater(current),
+  const {
+    state: widgetState,
+    syncing,
+    realtimeConnected,
+    lastSyncedAt,
+    updateLocal,
+    pushState,
+    resetDefault,
+    sendAction,
+  } = sync
+
+  const patchState = useCallback(
+    (patch: Record<string, unknown>) => {
+      updateLocal((prev) => ({ ...prev, ...patch }))
+    },
+    [updateLocal],
+  )
+
+  const applySimulatedOrLiveEvent = useCallback(
+    (evt: {
+      kind: 'danmaku' | 'gift' | 'sc' | 'guard' | 'checkin' | 'follow'
+      user: string
+      message?: string
+      item?: string
+      count?: number
+      priceYuan?: number
+      guardLevel?: number
+    }) => {
+      const cur = widgetState
+      const count = evt.count ?? 1
+      const price = evt.priceYuan ?? 0
+
+      if (selectedId === 'alert-box') {
+        const alertType =
+          evt.kind === 'guard'
+            ? 'guard'
+            : evt.kind === 'sc'
+              ? 'sc'
+              : evt.kind === 'gift'
+                ? 'gift'
+                : evt.kind === 'checkin'
+                  ? 'checkin'
+                  : evt.kind === 'follow'
+                    ? 'follow'
+                    : null
+        if (alertType) {
+          sendAction({
+            type: 'TRIGGER_ALERT',
+            alertType,
+            user: evt.user,
+            item: evt.item || '礼物',
+            count,
+            price,
+            extra: evt.message || '',
+          })
+        }
+      } else if (selectedId === 'emote-hype') {
+        sendAction({
+          type: 'BOOST_HYPE',
+          amount: evt.kind === 'gift' || evt.kind === 'sc' || evt.kind === 'guard' ? 20 : 8,
+          label: evt.message || evt.item || '666',
+        })
+      } else if (selectedId === 'typing-cat') {
+        sendAction({
+          type: evt.kind === 'guard' || evt.kind === 'sc' ? 'TRIGGER_HYPE' : 'TRIGGER_TYPING_BURST',
+        })
+      } else if (selectedId === 'goal') {
+        const metric = typeof cur.metric === 'string' ? cur.metric : 'guard'
+        let delta = 0
+        if (metric === 'guard' && evt.kind === 'guard') delta = count
+        else if (metric === 'amount' && price > 0) delta = price
+        else if (metric === 'gift_count' && evt.kind === 'gift') delta = count
+        else if (metric === 'fans' && evt.kind === 'follow') delta = 1
+        if (delta > 0) {
+          const prevCount = typeof cur.current === 'number' ? cur.current : 0
+          const target = typeof cur.target === 'number' ? cur.target : 30
+          const allowOverflow = cur.allowOverflow !== false
+          const nextCount = allowOverflow ? prevCount + delta : Math.min(target, prevCount + delta)
+          patchState({ current: nextCount })
+        }
+      } else if (
+        selectedId === 'gift-board' &&
+        (evt.kind === 'gift' || evt.kind === 'sc' || evt.kind === 'guard')
+      ) {
+        const ranking = Array.isArray(cur.ranking)
+          ? ([...cur.ranking] as Array<{ name: string; totalYuan: number }>)
+          : []
+        const existingIdx = ranking.findIndex((r) => r.name === evt.user)
+        if (existingIdx >= 0) {
+          ranking[existingIdx] = {
+            ...ranking[existingIdx]!,
+            totalYuan: ranking[existingIdx]!.totalYuan + price,
+          }
+        } else {
+          ranking.push({ name: evt.user, totalYuan: price })
+        }
+        ranking.sort((a, b) => b.totalYuan - a.totalYuan)
+
+        const thanks = Array.isArray(cur.thanks)
+          ? ([...cur.thanks] as Array<Record<string, unknown>>)
+          : []
+        thanks.unshift({
+          id: `thx-${Date.now()}`,
+          user: evt.user,
+          item: evt.item || (evt.kind === 'sc' ? '醒目留言' : '大航海'),
+          count,
+          priceYuan: price,
+          at: Date.now(),
+        })
+        patchState({
+          ranking: ranking.slice(0, 30),
+          thanks: thanks.slice(0, 30),
+        })
+      } else {
+        sendAction({ type: 'DANMAKU_EVENT', ...evt })
+      }
+    },
+    [patchState, selectedId, sendAction, widgetState],
+  )
+
+  useEffect(() => {
+    if (!danmakuStreamEnabled) return
+    return danmakuBridge.onEvent((raw) => {
+      if (raw.kind === 'danmaku') {
+        applySimulatedOrLiveEvent({
+          kind: 'danmaku',
+          user: raw.uname,
+          message: raw.msg,
+        })
+      } else if (raw.kind === 'gift') {
+        applySimulatedOrLiveEvent({
+          kind: 'gift',
+          user: raw.uname,
+          item: raw.giftName,
+          count: raw.num,
+          priceYuan: raw.price,
+        })
+      } else if (raw.kind === 'sc') {
+        applySimulatedOrLiveEvent({
+          kind: 'sc',
+          user: raw.uname,
+          message: raw.msg,
+          priceYuan: raw.price,
+        })
+      } else if (raw.kind === 'guard') {
+        applySimulatedOrLiveEvent({
+          kind: 'guard',
+          user: raw.uname,
+          item: raw.giftName || '舰长',
+          count: raw.num,
+          priceYuan: raw.price,
+          guardLevel: raw.guardLevel,
+        })
       }
     })
-  }
+  }, [applySimulatedOrLiveEvent, danmakuBridge, danmakuStreamEnabled])
 
-  const filteredWidgets = useMemo(() => {
-    const q = keyword.trim().toLowerCase()
-    if (!q) return OBS_WIDGET_CATALOG
-    return OBS_WIDGET_CATALOG.filter(
-      (w) =>
-        w.name.toLowerCase().includes(q) ||
-        w.id.includes(q) ||
-        w.category.includes(q) ||
-        w.desc.toLowerCase().includes(q),
-    )
-  }, [keyword])
-
-  const normalizedChannel = channel.trim() || 'default'
-  const userId = String(account?.id || 10001)
-  const obsUrl = buildObsUrl(`/obs-store/${selectedWidget.id}`, {
-    uid: userId,
-    channel: normalizedChannel,
-  })
-
-  const handlePushSync = async () => {
-    setSyncing(true)
-    const payload = {
-      config: {
-        title: config.title,
-        accentColor: config.accentColor,
-        target: config.target,
-        unit: config.unit,
-        showBorder: config.showBorder,
-      },
-      runtime: {
-        count: config.current,
-        current: config.current,
-        value: config.current,
-      },
+  const handleToggleDanmakuBridge = async () => {
+    if (danmakuStreamEnabled) {
+      setDanmakuStreamEnabled(false)
+      danmakuBridge.disconnect()
+      return
     }
-
-    try {
-      const storageKey = `vtsuru:obs-store:${userId}:${selectedWidget.id}:${normalizedChannel}`
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem(storageKey, JSON.stringify(payload))
-        localStorage.setItem(
-          `vtsuru:obs:${selectedWidget.id}:${normalizedChannel}`,
-          JSON.stringify(payload),
-        )
-      }
-      if (typeof BroadcastChannel !== 'undefined') {
-        for (const chName of [
-          `vtsuru:obs:${selectedWidget.id}:${normalizedChannel}`,
-          `vtsuru:obs:${userId}:${selectedWidget.id}:${normalizedChannel}`,
-        ]) {
-          const bc = new BroadcastChannel(chName)
-          bc.postMessage(payload)
-          bc.close()
-        }
-      }
-      if (!isDemoMode) {
-        await studioPost(
-          `/api/obs-store/sync/${encodeURIComponent(userId)}/${encodeURIComponent(selectedWidget.id)}/${encodeURIComponent(normalizedChannel)}`,
-          payload,
-        ).catch(() => {})
-      }
-      toast.success(`已实时推送「${selectedWidget.name}」配置到通道 ${normalizedChannel}`)
-    } finally {
-      setSyncing(false)
+    setDanmakuStreamEnabled(true)
+    if (!isDemoMode) {
+      await danmakuBridge.connect()
+    } else {
+      toast.info('当前为演示模式，可使用下方模拟事件按钮触发组件联动')
     }
   }
 
-  const SelectedIcon = selectedWidget.icon
+  const panelProps: WidgetPanelProps = {
+    state: widgetState,
+    userId,
+    channel: activeChannel,
+    isDemoMode,
+    patchState,
+    pushState,
+    sendAction,
+  }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader
-        title="OBS 组件库"
-        description="提供 22 款透明浏览器源挂件，支持按渠道 ID 独立隔离并实时同步状态到 OBS。"
-        badge={<StatusBadge tone="info">{OBS_WIDGET_CATALOG.length} 款挂件</StatusBadge>}
+        title="OBS 组件商店"
+        description="共 21 款独立 OBS 浏览器源挂件，支持多通道隔离配置、实时画布预览与状态云端同步"
         actions={
-          <>
-            <CopyButton
-              text={obsUrl}
-              label="复制挂件 OBS 地址"
-              toastMessage="OBS 挂件地址已复制"
-            />
-            <Button
-              variant="brand"
-              onClick={() => window.open(obsUrl, '_blank', 'noopener,noreferrer')}
-            >
-              <ExternalLink className="size-3.5" />
-              新窗口预览
-            </Button>
-          </>
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge tone={isDemoMode ? 'neutral' : realtimeConnected ? 'success' : 'warning'}>
+              {isDemoMode
+                ? '演示模式 (本地缓存)'
+                : realtimeConnected
+                  ? 'SignalR 实时连通'
+                  : 'HTTP 同步就绪'}
+            </StatusBadge>
+            {lastSyncedAt ? (
+              <Badge variant="outline">
+                上次同步 {new Date(lastSyncedAt).toLocaleTimeString()}
+              </Badge>
+            ) : null}
+          </div>
         }
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-5">
-        <SurfaceCard
-          padding="sm"
-          className="space-y-3"
-        >
+      <div className="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-4 items-start">
+        <SurfaceCard className="p-3 space-y-3">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
+            <Search className="w-4 h-4 text-muted-foreground absolute left-2.5 top-2.5 pointer-events-none" />
             <Input
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-              placeholder="搜索挂件名称或标识..."
               className="pl-8"
+              placeholder="搜索挂件名称、ID 或标签..."
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
             />
           </div>
 
-          <ScrollArea className="h-[520px]">
-            <div className="space-y-1 pr-2">
-              {filteredWidgets.map((widget) => {
-                const Icon = widget.icon
-                const active = widget.id === selectedWidget.id
+          <div className="flex flex-wrap gap-1">
+            {OBS_CATEGORIES.map((cat) => {
+              const Icon = cat.icon
+              return (
+                <Button
+                  key={cat.id}
+                  variant={category === cat.id ? 'default' : 'outline'}
+                  onClick={() => setCategory(cat.id)}
+                >
+                  <Icon className="w-3.5 h-3.5 mr-1" />
+                  {cat.name}
+                </Button>
+              )
+            })}
+          </div>
+
+          <ScrollArea className="h-[580px] pr-2">
+            <div className="space-y-1.5">
+              {filteredCatalog.map((item) => {
+                const Icon = item.icon
+                const isSelected = item.id === activeWidget.id
                 return (
                   <Button
-                    key={widget.id}
-                    variant={active ? 'secondary' : 'ghost'}
-                    className="w-full justify-start gap-2 font-normal"
-                    onClick={() => setSelectedId(widget.id)}
+                    key={item.id}
+                    variant={isSelected ? 'default' : 'ghost'}
+                    className="w-full justify-start h-auto py-2 px-2.5 text-left"
+                    onClick={() => setSelectedId(item.id)}
                   >
-                    <Icon className="size-3.5 shrink-0 text-[var(--brand)]" />
-                    <span className="truncate flex-1 text-left">{widget.name}</span>
-                    <Badge
-                      variant="outline"
-                      className="text-[10px]"
-                    >
-                      {widget.category}
-                    </Badge>
+                    <div className="flex items-start gap-2.5 w-full min-w-0">
+                      <Icon className="w-4 h-4 mt-0.5 shrink-0" />
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="font-medium truncate">{item.name}</span>
+                          {item.urlOnly ? <Badge variant="secondary">URL</Badge> : null}
+                        </div>
+                        <div className="text-[11px] opacity-75 line-clamp-1 font-normal">
+                          {item.desc}
+                        </div>
+                      </div>
+                    </div>
                   </Button>
                 )
               })}
@@ -575,142 +444,182 @@ export default function ObsStoreManagePage() {
           </ScrollArea>
         </SurfaceCard>
 
-        <div className="space-y-4">
-          <SurfaceCard
-            padding="lg"
-            className="space-y-4"
-          >
-            <div className="flex-between flex-wrap gap-2 border-b border-border/60 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="size-8 rounded-md bg-[var(--brand)]/12 text-[var(--brand)] flex-center">
-                  <SelectedIcon className="size-4" />
+        <div className="space-y-4 min-w-0">
+          <SurfaceCard className="p-4 space-y-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <activeWidget.icon className="w-5 h-5 text-primary" />
+                  <h2 className="text-base font-semibold">{activeWidget.name}</h2>
+                  <Badge variant="outline">{activeWidget.id}</Badge>
+                  {activeWidget.urlOnly ? <Badge variant="secondary">纯 URL 参数驱动</Badge> : null}
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-sm font-semibold text-foreground">{selectedWidget.name}</h2>
-                    <Badge
-                      variant="outline"
-                      className="font-mono"
-                    >
-                      {selectedWidget.id}
-                    </Badge>
-                  </div>
-                  <p className="text-[11px] text-muted-foreground">{selectedWidget.desc}</p>
-                </div>
+                <p className="text-xs text-muted-foreground">{activeWidget.desc}</p>
               </div>
-              <Button
-                variant="brand"
-                disabled={syncing}
-                onClick={() => void handlePushSync()}
-              >
-                <Send className="size-3.5" />
-                {syncing ? '同步中...' : '实时推送到 OBS'}
-              </Button>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <FormField
-                label="渠道 ID (channel)"
-                description="同类挂件可填写不同渠道名以同时挂载多个独立实例"
-              >
-                <Input
-                  value={channel}
-                  onChange={(e) => setChannel(e.target.value)}
-                  placeholder="default"
-                  className="font-mono"
-                />
-              </FormField>
-              <FormField label="挂件标题">
-                <Input
-                  value={config.title}
-                  onChange={(e) => setConfig((c) => ({ ...c, title: e.target.value }))}
-                />
-              </FormField>
-              <FormField label="当前数值 / 计数">
-                <NumberField
-                  value={config.current}
-                  min={0}
-                  max={1000000}
-                  onValueChange={(v) => {
-                    if (v !== null) setConfig((c) => ({ ...c, current: v }))
-                  }}
-                />
-              </FormField>
-              <FormField label="目标上限">
-                <NumberField
-                  value={config.target}
-                  min={1}
-                  max={1000000}
-                  onValueChange={(v) => {
-                    if (v !== null) setConfig((c) => ({ ...c, target: v }))
-                  }}
-                />
-              </FormField>
-              <FormField label="数值单位">
-                <Input
-                  value={config.unit}
-                  onChange={(e) => setConfig((c) => ({ ...c, unit: e.target.value }))}
-                  placeholder="次 / 舰 / 元"
-                />
-              </FormField>
-              <FormField label="强调色">
-                <ColorPicker
-                  value={config.accentColor}
-                  onChange={(val) => setConfig((c) => ({ ...c, accentColor: val }))}
-                />
-              </FormField>
-            </div>
-
-            <SettingRow
-              title="显示卡片描边与背板"
-              description="关闭后呈现更简洁的纯文字透明悬浮效果"
-              variant="compact"
-            >
-              <Switch
-                checked={config.showBorder}
-                onCheckedChange={(v) => setConfig((c) => ({ ...c, showBorder: v }))}
-              />
-            </SettingRow>
-
-            <FormField label="生成的 OBS 浏览器源地址">
-              <div className="flex items-center gap-2">
-                <Input
-                  readOnly
-                  value={obsUrl}
-                  className="font-mono"
-                />
+              <div className="flex flex-wrap items-center gap-2">
                 <CopyButton
-                  text={obsUrl}
-                  toastMessage="挂件地址已复制"
+                  text={sourceUrl}
+                  label="复制 OBS URL"
+                  toastMessage="已复制浏览器源链接"
+                />
+                <Button
+                  variant="outline"
+                  onClick={() => window.open(sourceUrl, '_blank', 'noopener,noreferrer')}
+                >
+                  <ExternalLink className="w-4 h-4 mr-1" />
+                  新标签页打开
+                </Button>
+                <Popconfirm
+                  title="恢复当前挂件默认配置"
+                  description="将覆盖当前通道下的本地与云端配置，确认重置？"
+                  destructive
+                  onConfirm={resetDefault}
+                >
+                  <Button variant="outline">
+                    <RotateCcw className="w-4 h-4 mr-1" />
+                    恢复默认
+                  </Button>
+                </Popconfirm>
+                {!activeWidget.urlOnly ? (
+                  <Button
+                    variant="default"
+                    disabled={syncing || !channelValid}
+                    onClick={() => void pushState()}
+                  >
+                    <Save className="w-4 h-4 mr-1" />
+                    {syncing ? '推送中...' : '推送同步到 OBS'}
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border/60">
+              <span className="text-xs text-muted-foreground">实例通道：</span>
+              <div className="w-40">
+                <Input
+                  value={channelInput}
+                  placeholder="default"
+                  onChange={(e) => setChannelInput(e.target.value)}
                 />
               </div>
-            </FormField>
+              {CHANNEL_PRESETS.map((preset) => (
+                <Button
+                  key={preset}
+                  variant={channelInput === preset ? 'secondary' : 'outline'}
+                  onClick={() => setChannelInput(preset)}
+                >
+                  {preset}
+                </Button>
+              ))}
+              {!channelValid ? (
+                <Badge variant="destructive">仅允许字母/数字/_/-（1~64位）</Badge>
+              ) : null}
+              <SimpleTooltip content={sourceUrl}>
+                <span className="text-[11px] text-muted-foreground truncate max-w-[260px] ml-auto">
+                  {sourceUrl}
+                </span>
+              </SimpleTooltip>
+            </div>
           </SurfaceCard>
 
-          <SurfaceCard
-            padding="md"
-            className="flex-between flex-wrap gap-3"
-          >
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Store className="size-4 text-[var(--brand)] shrink-0" />
-              <span>
-                点击「实时推送到 OBS」会同时通过本地 BroadcastChannel 与云端同步接口更新挂件显示。
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <Button
-                variant="outline"
-                onClick={() => setConfig((c) => ({ ...c, current: Math.max(0, c.current - 1) }))}
-              >
-                -1
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => setConfig((c) => ({ ...c, current: c.current + 1 }))}
-              >
-                +1 快速计数
-              </Button>
-            </div>
+          <ObsWidgetPreview
+            widgetId={activeWidget.id}
+            widgetName={activeWidget.name}
+            sourceUrl={sourceUrl}
+            isDemoMode={isDemoMode}
+          />
+
+          {activeWidget.supportsDanmaku ? (
+            <SurfaceCard className="p-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Zap className="w-4 h-4 text-amber-500" />
+                <span className="text-xs font-medium">直播事件联动测试</span>
+                <Button
+                  variant={danmakuStreamEnabled ? 'default' : 'outline'}
+                  onClick={() => void handleToggleDanmakuBridge()}
+                >
+                  <Radio className="w-3.5 h-3.5 mr-1" />
+                  {danmakuStreamEnabled ? '已连接实时弹幕流' : '连接实时弹幕流'}
+                </Button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    applySimulatedOrLiveEvent({
+                      kind: 'danmaku',
+                      user: '路过观众',
+                      message: '666 主播太强了！',
+                    })
+                  }
+                >
+                  <MessageSquare className="w-3.5 h-3.5 mr-1" />
+                  模拟弹幕
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    applySimulatedOrLiveEvent({
+                      kind: 'gift',
+                      user: '暖心投喂君',
+                      item: '小花花',
+                      count: 10,
+                      priceYuan: 10,
+                    })
+                  }
+                >
+                  <Gift className="w-3.5 h-3.5 mr-1" />
+                  模拟礼物 (￥10)
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    applySimulatedOrLiveEvent({
+                      kind: 'sc',
+                      user: '醒目粉丝',
+                      message: '支持一波，加油！',
+                      priceYuan: 30,
+                    })
+                  }
+                >
+                  <Bell className="w-3.5 h-3.5 mr-1" />
+                  模拟 SC (￥30)
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    applySimulatedOrLiveEvent({
+                      kind: 'guard',
+                      user: '新晋舰长',
+                      item: '舰长',
+                      count: 1,
+                      priceYuan: 198,
+                      guardLevel: 3,
+                    })
+                  }
+                >
+                  <Sparkles className="w-3.5 h-3.5 mr-1" />
+                  模拟上舰
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    applySimulatedOrLiveEvent({
+                      kind: 'follow',
+                      user: '新关注萌新',
+                    })
+                  }
+                >
+                  <Heart className="w-3.5 h-3.5 mr-1" />
+                  模拟关注
+                </Button>
+              </div>
+            </SurfaceCard>
+          ) : null}
+
+          <SurfaceCard className="p-4">
+            {renderWidgetConfigPanel(activeWidget.id, panelProps)}
           </SurfaceCard>
         </div>
       </div>

@@ -8,14 +8,31 @@ import {
   type DanmakuEventModel,
 } from '@vtsuru/danmaku'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  clearInterval as clearWorkerInterval,
+  setInterval as setWorkerInterval,
+} from 'worker-timers'
 
-import { studioPost } from '../auth/account'
+import { studioGet, studioPost } from '../auth/account'
 import { useAccount } from '../auth/useAccount'
 
-interface AppStartData {
+export interface OpenLiveAuthInfo {
+  Timestamp: string
+  Code: string
+  Mid: string
+  Caller: string
+  CodeSign: string
+  timestamp?: string
+  code?: string
+  mid?: string
+  caller?: string
+  codeSign?: string
+}
+
+interface OpenLiveStartData {
   game_info?: { game_id?: string }
   websocket_info?: { auth_body?: string; wss_link?: string[] }
-  anchor_info?: { room_id?: number; uname?: string }
+  anchor_info?: { room_id?: number; uid?: number; open_id?: string; uname?: string; uface?: string }
 }
 
 const KIND_TO_EVENT_TYPE: Record<string, EventDataTypes> = {
@@ -61,6 +78,9 @@ export interface StudioDanmakuBridgeState {
   status: DanmakuConnectionStatus
   roomId: number | null
   anchorName: string
+  anchorAvatar: string
+  gameId: string
+  sessionInfo: OpenLiveStartData | null
   error: string
   isServerFetcherOnline: boolean
   eventCount: number
@@ -70,10 +90,13 @@ export interface StudioDanmakuBridgeState {
 }
 
 /**
- * Studio 管理台统一弹幕客户端桥接（供弹幕排队、弹幕抽奖、弹幕投票在浏览器端连接 OpenLive 事件流）。
+ * Studio 与 OpenLive 统一弹幕客户端桥接。
+ * 支持站内登录用户的 biliAuthCode（start-internal / heartbeat-internal）
+ * 与外部幻星签名参数（RequestStartOpenLiveModel: start / heartbeat）。
  */
 export function useStudioDanmakuBridge(options?: {
   autoConnect?: boolean
+  externalAuth?: OpenLiveAuthInfo | null
 }): StudioDanmakuBridgeState {
   const { account, isDemoMode } = useAccount()
   const [emitter] = useState(() => new DanmakuEventEmitter(4096))
@@ -81,6 +104,9 @@ export function useStudioDanmakuBridge(options?: {
   const [status, setStatus] = useState<DanmakuConnectionStatus>('idle')
   const [roomId, setRoomId] = useState<number | null>(account?.roomId || null)
   const [anchorName, setAnchorName] = useState<string>('')
+  const [anchorAvatar, setAnchorAvatar] = useState<string>('')
+  const [gameId, setGameId] = useState<string>('')
+  const [sessionInfo, setSessionInfo] = useState<OpenLiveStartData | null>(null)
   const [error, setError] = useState<string>('')
   const [eventCount, setEventCount] = useState(0)
 
@@ -88,17 +114,24 @@ export function useStudioDanmakuBridge(options?: {
   const heartbeatTimerRef = useRef<number | null>(null)
   const abortRef = useRef<AbortController | null>(null)
 
+  const externalAuth = options?.externalAuth ?? null
+  const externalCode = externalAuth?.Code?.trim() ?? ''
+  const externalMid = externalAuth?.Mid ?? ''
+  const externalCaller = externalAuth?.Caller ?? ''
+  const externalSign = externalAuth?.CodeSign ?? ''
+  const externalTs = externalAuth?.Timestamp ?? ''
+
   const biliAuthCode = account?.biliAuthCode ?? null
   const accountRoomId = account?.roomId || 0
-  const isServerFetcherOnline = Boolean(
-    account?.isServerFetcherOnline ?? account?.eventFetcherState?.online,
-  )
+  const isServerFetcherOnline = externalCode
+    ? false
+    : Boolean(account?.isServerFetcherOnline ?? account?.eventFetcherState?.online)
 
   const cleanupSession = useCallback(() => {
     abortRef.current?.abort()
     abortRef.current = null
     if (heartbeatTimerRef.current !== null) {
-      window.clearInterval(heartbeatTimerRef.current)
+      clearWorkerInterval(heartbeatTimerRef.current)
       heartbeatTimerRef.current = null
     }
     sessionRef.current?.stop()
@@ -111,14 +144,20 @@ export function useStudioDanmakuBridge(options?: {
   }, [cleanupSession])
 
   const connect = useCallback(async () => {
-    if (isDemoMode) {
+    if (isDemoMode && !externalCode) {
       setStatus('connected')
       setRoomId(accountRoomId || 223344)
       setAnchorName('演示直播间')
+      setAnchorAvatar('')
+      setGameId('demo-game-id')
+      setSessionInfo({
+        game_info: { game_id: 'demo-game-id' },
+        anchor_info: { room_id: accountRoomId || 223344, uname: '演示直播间', uface: '' },
+      })
       setError('')
       return
     }
-    if (!biliAuthCode) {
+    if (!externalCode && !biliAuthCode) {
       setStatus('error')
       setError('尚未绑定 B 站身份码')
       return
@@ -130,10 +169,22 @@ export function useStudioDanmakuBridge(options?: {
     setStatus('connecting')
     setError('')
 
+    const authPayload: OpenLiveAuthInfo | undefined = externalCode
+      ? {
+          Code: externalCode,
+          Mid: externalMid,
+          Caller: externalCaller,
+          CodeSign: externalSign,
+          Timestamp: externalTs,
+        }
+      : undefined
+
     try {
-      const startData = await studioPost<AppStartData>('/api/open-live/start', undefined, {
-        signal: abort.signal,
-      })
+      const startData = await studioPost<OpenLiveStartData>(
+        authPayload ? '/api/open-live/start' : '/api/open-live/start-internal',
+        authPayload,
+        { signal: abort.signal },
+      )
       if (abort.signal.aborted) return
 
       const authBodyRaw = startData?.websocket_info?.auth_body
@@ -172,22 +223,38 @@ export function useStudioDanmakuBridge(options?: {
       setStatus('connected')
       setRoomId(targetRoomId)
       setAnchorName(startData?.anchor_info?.uname ?? '')
+      setAnchorAvatar(startData?.anchor_info?.uface ?? '')
+      setGameId(startData?.game_info?.game_id ?? '')
+      setSessionInfo(startData)
 
-      const gameId = startData?.game_info?.game_id
-      if (gameId) {
-        heartbeatTimerRef.current = window.setInterval(() => {
-          void studioPost('/api/open-live/heartbeat', { gameId }).catch(() => {})
-        }, 15_000)
-      }
+      heartbeatTimerRef.current = setWorkerInterval(() => {
+        if (authPayload) {
+          void studioPost('/api/open-live/heartbeat', authPayload).catch(() => {})
+        } else {
+          void studioGet('/api/open-live/heartbeat-internal').catch(() => {})
+        }
+      }, 15_000)
     } catch (err) {
       if (abort.signal.aborted) return
       setStatus('error')
       setError(err instanceof Error ? err.message : '连接开放平台失败')
     }
-  }, [accountRoomId, biliAuthCode, cleanupSession, emitter, isDemoMode])
+  }, [
+    accountRoomId,
+    biliAuthCode,
+    cleanupSession,
+    emitter,
+    externalCaller,
+    externalCode,
+    externalMid,
+    externalSign,
+    externalTs,
+    isDemoMode,
+  ])
 
   const shouldAutoConnect = Boolean(
-    options?.autoConnect && !isDemoMode && biliAuthCode && !isServerFetcherOnline,
+    options?.autoConnect &&
+    (externalCode || (!isDemoMode && biliAuthCode && !isServerFetcherOnline)),
   )
 
   useEffect(() => {
@@ -214,6 +281,9 @@ export function useStudioDanmakuBridge(options?: {
     status,
     roomId,
     anchorName,
+    anchorAvatar,
+    gameId,
+    sessionInfo,
     error,
     isServerFetcherOnline,
     eventCount,

@@ -148,3 +148,129 @@ body,
 .obs-vfx-leak {
   animation: obs-vfx-leak-breathe var(--vfx-leak-duration, 10s) ease-in-out infinite;
 }
+
+@keyframes pngtuber-bounce {
+  0% {
+    transform: translateY(0) scale(1, 1);
+  }
+  100% {
+    transform: translateY(calc(-20px * var(--pngtuber-intensity, 1)))
+      scale(
+        calc(1 - 0.03 * var(--pngtuber-intensity, 1)),
+        calc(1 + 0.04 * var(--pngtuber-intensity, 1))
+      );
+  }
+}
+@keyframes pngtuber-jelly {
+  0% {
+    transform: scale(
+      calc(1 + 0.08 * var(--pngtuber-intensity, 1)),
+      calc(1 - 0.08 * var(--pngtuber-intensity, 1))
+    );
+  }
+  50% {
+    transform: translateY(calc(-14px * var(--pngtuber-intensity, 1)))
+      scale(
+        calc(1 - 0.06 * var(--pngtuber-intensity, 1)),
+        calc(1 + 0.08 * var(--pngtuber-intensity, 1))
+      );
+  }
+  100% {
+    transform: translateY(calc(-6px * var(--pngtuber-intensity, 1)))
+      scale(
+        calc(1 + 0.03 * var(--pngtuber-intensity, 1)),
+        calc(1 - 0.03 * var(--pngtuber-intensity, 1))
+      );
+  }
+}
+@keyframes pngtuber-shake {
+  0% {
+    transform: translateY(calc(-6px * var(--pngtuber-intensity, 1)))
+      rotate(calc(-3.5deg * var(--pngtuber-intensity, 1)));
+  }
+  100% {
+    transform: translateY(calc(-6px * var(--pngtuber-intensity, 1)))
+      rotate(calc(3.5deg * var(--pngtuber-intensity, 1)));
+  }
+}
+@keyframes pngtuber-pulse {
+  0% {
+    transform: scale(1);
+  }
+  100% {
+    transform: scale(calc(1 + 0.08 * var(--pngtuber-intensity, 1)));
+  }
+}
+@keyframes pngtuber-speaking-float {
+  0% {
+    transform: translateY(calc(-8px * var(--pngtuber-intensity, 1)));
+  }
+  100% {
+    transform: translateY(calc(-22px * var(--pngtuber-intensity, 1)));
+  }
+}
+@keyframes pngtuber-idle-breathe {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  50% {
+    transform: translateY(calc(-4px * var(--pngtuber-intensity, 1)))
+      scale(
+        calc(1 - 0.01 * var(--pngtuber-intensity, 1)),
+        calc(1 + 0.02 * var(--pngtuber-intensity, 1))
+      );
+  }
+}
+@keyframes pngtuber-idle-sway {
+  0%,
+  100% {
+    transform: rotate(0) translateY(0);
+  }
+  25% {
+    transform: rotate(calc(-1.5deg * var(--pngtuber-intensity, 1)))
+      translateY(calc(-2px * var(--pngtuber-intensity, 1)));
+  }
+  75% {
+    transform: rotate(calc(1.5deg * var(--pngtuber-intensity, 1)))
+      translateY(calc(-2px * var(--pngtuber-intensity, 1)));
+  }
+}
+@keyframes pngtuber-idle-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(calc(-8px * var(--pngtuber-intensity, 1)));
+  }
+}
+
+.pngtuber-anim-bounce {
+  animation: pngtuber-bounce 0.28s cubic-bezier(0.175, 0.885, 0.32, 1.275) infinite alternate;
+}
+.pngtuber-anim-jelly {
+  animation: pngtuber-jelly 0.38s ease-in-out infinite alternate;
+}
+.pngtuber-anim-shake {
+  animation: pngtuber-shake 0.18s ease-in-out infinite alternate;
+}
+.pngtuber-anim-pulse {
+  animation: pngtuber-pulse 0.24s ease-out infinite alternate;
+}
+.pngtuber-anim-float {
+  animation: pngtuber-speaking-float 0.45s ease-in-out infinite alternate;
+}
+.pngtuber-idle-breathe {
+  animation: pngtuber-idle-breathe 2.4s ease-in-out infinite;
+}
+.pngtuber-idle-sway {
+  animation: pngtuber-idle-sway 3.2s ease-in-out infinite;
+}
+.pngtuber-idle-float {
+  animation: pngtuber-idle-float 2.8s ease-in-out infinite;
+}
+.pngtuber-motion-onset .pngtuber-motion-wrap {
+  animation-iteration-count: 2;
+  animation-fill-mode: none;
+}

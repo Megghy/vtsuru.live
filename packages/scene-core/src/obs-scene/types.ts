@@ -360,6 +360,8 @@ export interface VfxLayerConfig {
     playbackRate: number
     tintColor: string
     tintStrength: number
+    riveStateMachine?: string
+    riveArtboard?: string
   }
 }
 

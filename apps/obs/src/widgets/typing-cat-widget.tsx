@@ -1,0 +1,142 @@
+import { Badge } from '@vtsuru/ui/lite'
+import { useEffect, useRef, useState } from 'react'
+
+import { asRecord, readBool, readNum, readStr } from '../lib/obs-params'
+import type {
+  TypingCatCoatId,
+  TypingCatController,
+  TypingCatDeskThemeId,
+} from './typing-cat-engine'
+import type { ObsWidgetRenderProps } from './widget-types'
+
+export function TypingCatWidget({ config, subscribeFrame, subscribeAction }: ObsWidgetRenderProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const engineRef = useRef<TypingCatController | null>(null)
+  const [kpm, setKpm] = useState(0)
+
+  const coat = readStr(config, ['coat'], 'tuxedo') as TypingCatCoatId
+  const deskTheme = readStr(config, ['deskTheme'], 'classic') as TypingCatDeskThemeId
+  const showKeyboard = readBool(config, ['showKeyboard'], true)
+  const showMouse = readBool(config, ['showMouse'], true)
+  const leftMouse = readBool(config, ['leftMouse'], false)
+  const showSpeedBadge = readBool(config, ['showSpeedBadge'], false)
+  const showOutline = readBool(config, ['showOutline'], true)
+  const mirror = readBool(config, ['mirror'], false)
+  const scale = Math.max(60, Math.min(140, readNum(config, ['scale'], 100)))
+  const opacity = Math.max(35, Math.min(100, readNum(config, ['opacity'], 100)))
+  const cameraYaw = readNum(config, ['cameraYaw'], 0)
+  const sleepMinutes = readNum(config, ['sleepMinutes'], 5)
+  const autoTyping = readStr(config, ['autoTyping'], 'off')
+  const idleActivity = readStr(config, ['idleActivity'], 'normal')
+  const loafOnIdle = readBool(config, ['loafOnIdle'], true)
+  const allowPetting = readBool(config, ['allowPetting'], true)
+  const turboTailTyping = readBool(config, ['turboTailTyping'], true)
+  const accRaw = asRecord(config.accessories) ?? {}
+  const colorsRaw = asRecord(config.colors) ?? {}
+  const shapeRaw = asRecord(config.shape) ?? {}
+
+  const currentOpts = {
+    coat,
+    deskTheme,
+    showKeyboard,
+    showMouse,
+    leftMouse,
+    showOutline,
+    mirror,
+    cameraYaw,
+    sleepMinutes,
+    autoTyping,
+    idleActivity,
+    loafOnIdle,
+    allowPetting,
+    turboTailTyping,
+    accessories: {
+      headphones: readBool(accRaw, ['headphones'], false),
+      collar: readBool(accRaw, ['collar'], false),
+      glasses: readBool(accRaw, ['glasses'], false),
+      crown: readBool(accRaw, ['crown'], false),
+    },
+    colors: colorsRaw,
+    shape: shapeRaw,
+  }
+
+  const optsRef = useRef(currentOpts)
+  useEffect(() => {
+    optsRef.current = currentOpts
+    engineRef.current?.setOptions(currentOpts)
+  })
+
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    let disposed = false
+    let ctrl: TypingCatController | null = null
+
+    const init = async () => {
+      const { mountTypingCatScene } = await import('./typing-cat-engine')
+      if (disposed) return
+      ctrl = mountTypingCatScene(el, optsRef.current, setKpm)
+      engineRef.current = ctrl
+    }
+    void init()
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      ctrl?.tapKey(e.code || e.key)
+    }
+    const onMouseDown = (e: MouseEvent) => {
+      ctrl?.mouseHit(String(e.button))
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('mousedown', onMouseDown)
+
+    const unsubFrame = subscribeFrame?.((payload) => {
+      const code = readStr(payload, ['code', 'key'])
+      if (code) ctrl?.tapKey(code)
+    })
+
+    const unsubAction = subscribeAction?.((action) => {
+      const type = readStr(action, ['type'])
+      if (type === 'KEY_DOWN' || type === 'KEY_TAP') {
+        ctrl?.tapKey(readStr(action, ['code']))
+      } else if (type === 'MOUSE_DOWN') {
+        ctrl?.mouseHit(readStr(action, ['button']))
+      } else if (type) {
+        ctrl?.triggerAction(type)
+      }
+    })
+
+    return () => {
+      disposed = true
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('mousedown', onMouseDown)
+      unsubFrame?.()
+      unsubAction?.()
+      ctrl?.destroy()
+      engineRef.current = null
+    }
+  }, [subscribeAction, subscribeFrame])
+
+  return (
+    <div
+      className="relative flex h-[280px] w-[360px] items-center justify-center"
+      style={{
+        opacity: opacity / 100,
+        transform: `scale(${scale / 100})`,
+      }}
+    >
+      <div
+        ref={containerRef}
+        className="size-full"
+      />
+      {showSpeedBadge && (
+        <Badge
+          variant="secondary"
+          className="pointer-events-none absolute bottom-2 right-2 border-white/15 bg-slate-900/80 font-mono text-[11px] text-amber-200 tabular-nums"
+        >
+          {kpm} KPM
+        </Badge>
+      )}
+    </div>
+  )
+}
