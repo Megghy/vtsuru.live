@@ -1,9 +1,43 @@
-import { useQuery } from '@tanstack/react-query'
-import { Badge, Button, Empty, Input, Spin, SurfaceCard } from '@vtsuru/ui'
-import { ArrowRight, Eye, MessageSquare, MessagesSquare, Pin, ThumbsUp } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  Alert,
+  AlertDescription,
+  Badge,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Empty,
+  FormField,
+  Input,
+  Spin,
+  SurfaceCard,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  Textarea,
+  toast,
+} from '@vtsuru/ui'
+import {
+  ArrowRight,
+  Eye,
+  MessageSquare,
+  MessagesSquare,
+  Pin,
+  Plus,
+  Send,
+  ThumbsUp,
+  UserCheck,
+} from 'lucide-react'
 import { useState } from 'react'
 
+import { applyToForum, postForumTopic } from '../api/public-mutations'
 import { fetchPublicForumInfo, fetchPublicForumTopics } from '../api/public-queries'
+import type { PublicForumInfo, PublicForumTopic } from '../api/types'
+import { CaptchaWidget } from '../components/CaptchaWidget'
 import { usePublicPage } from '../context/public-page-context'
 
 function pad2(n: number): string {
@@ -16,8 +50,16 @@ function formatDate(ts: number): string {
 }
 
 function ForumPage() {
+  const queryClient = useQueryClient()
   const { userInfo, isDemoFallback, navigateTo } = usePublicPage()
+
   const [keyword, setKeyword] = useState('')
+  const [sortBy, setSortBy] = useState<'latest' | 'hot'>('latest')
+  const [createOpen, setCreateOpen] = useState(false)
+  const [topicTitle, setTopicTitle] = useState('')
+  const [topicContent, setTopicContent] = useState('')
+  const [captchaToken, setCaptchaToken] = useState('')
+  const [captchaRefreshSeed, setCaptchaRefreshSeed] = useState(0)
 
   const infoQuery = useQuery({
     queryKey: ['public-page', 'forum-info', userInfo.id, isDemoFallback],
@@ -28,9 +70,87 @@ function ForumPage() {
     queryFn: ({ signal }) => fetchPublicForumTopics(userInfo.id, isDemoFallback, signal),
   })
 
+  const applyMutation = useMutation({
+    mutationFn: () => applyToForum(userInfo.id, isDemoFallback),
+    onSuccess: () => {
+      toast.success('已加入讨论区')
+      if (isDemoFallback) {
+        queryClient.setQueryData<PublicForumInfo | null>(
+          ['public-page', 'forum-info', userInfo.id, isDemoFallback],
+          (prev) => (prev ? { ...prev, isApplied: true } : prev),
+        )
+      } else {
+        void queryClient.invalidateQueries({
+          queryKey: ['public-page', 'forum-info', userInfo.id],
+        })
+      }
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : '申请加入讨论区失败')
+    },
+  })
+
+  const createTopicMutation = useMutation({
+    mutationFn: () =>
+      postForumTopic({
+        ownerId: userInfo.id,
+        title: topicTitle.trim(),
+        content: topicContent.trim(),
+        captchaToken: captchaToken || undefined,
+        isDemo: isDemoFallback,
+      }),
+    onSuccess: (res) => {
+      toast.success('话题已发布')
+      const cleanTitle = topicTitle.trim()
+      const cleanContent = topicContent.trim()
+      if (isDemoFallback) {
+        const created: PublicForumTopic = {
+          id: res.id,
+          title: cleanTitle,
+          summary: cleanContent.slice(0, 120),
+          contentHtml: `<p>${cleanContent.replace(/\n/g, '<br />')}</p>`,
+          authorName: '演示访客',
+          tags: ['讨论'],
+          viewCount: 1,
+          replyCount: 0,
+          likeCount: 0,
+          createAt: Date.now(),
+          comments: [],
+          replies: [],
+        }
+        queryClient.setQueryData<PublicForumTopic[]>(
+          ['public-page', 'forum-topics', userInfo.id, isDemoFallback],
+          (prev) => [created, ...(prev ?? [])],
+        )
+        queryClient.setQueryData<PublicForumTopic>(
+          ['public-page', 'forum-topic', res.id, isDemoFallback],
+          created,
+        )
+      } else {
+        void queryClient.invalidateQueries({
+          queryKey: ['public-page', 'forum-topics', userInfo.id],
+        })
+      }
+      setTopicTitle('')
+      setTopicContent('')
+      setCaptchaToken('')
+      setCaptchaRefreshSeed((s) => s + 1)
+      setCreateOpen(false)
+      if (!isDemoFallback && res.id > 0) {
+        navigateTo(`forum/topic/${res.id}`)
+      }
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : '发布话题失败')
+      setCaptchaToken('')
+      setCaptchaRefreshSeed((s) => s + 1)
+    },
+  })
+
   const info = infoQuery.data
   const topics = topicsQuery.data ?? []
   const kw = keyword.trim().toLowerCase()
+  const needsApply = Boolean(info?.requireApply && !info?.isApplied)
 
   const filteredTopics = topics
     .filter((t) => {
@@ -40,7 +160,14 @@ function ForumPage() {
         .toLowerCase()
       return hay.includes(kw)
     })
-    .toSorted((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)))
+    .toSorted((a, b) => {
+      const pinDiff = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned))
+      if (pinDiff !== 0) return pinDiff
+      if (sortBy === 'hot') {
+        return b.likeCount * 2 + b.replyCount - (a.likeCount * 2 + a.replyCount)
+      }
+      return b.createAt - a.createAt
+    })
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -54,21 +181,58 @@ function ForumPage() {
             {info?.description || '浏览公告、互动话题与社区分享。'}
           </p>
         </div>
-        <Badge
-          variant="secondary"
-          className="tabular-nums"
-        >
-          共 {topics.length} 个话题
-        </Badge>
+        <div className="flex items-center gap-2">
+          <Badge
+            variant="secondary"
+            className="tabular-nums"
+          >
+            共 {info?.topicCount ?? topics.length} 个话题
+          </Badge>
+          {!needsApply && (
+            <Button
+              size="sm"
+              onClick={() => setCreateOpen(true)}
+            >
+              <Plus className="size-3.5" />
+              <span>发布话题</span>
+            </Button>
+          )}
+        </div>
       </div>
 
-      <SurfaceCard>
+      {needsApply && (
+        <Alert>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span>加入当前讨论区成员后，即可发帖参与话题讨论。</span>
+            <Button
+              size="xs"
+              disabled={applyMutation.isPending}
+              onClick={() => applyMutation.mutate()}
+            >
+              <UserCheck className="size-3" />
+              <span>{applyMutation.isPending ? '提交中...' : '申请加入讨论区'}</span>
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      <SurfaceCard className="flex flex-wrap items-center justify-between gap-2.5">
         <Input
           value={keyword}
           onChange={(e) => setKeyword(e.target.value)}
           placeholder="搜索话题标题、作者或标签..."
           aria-label="搜索讨论区话题"
+          className="min-w-48 flex-1"
         />
+        <Tabs
+          value={sortBy}
+          onValueChange={(v) => setSortBy(v as 'latest' | 'hot')}
+        >
+          <TabsList>
+            <TabsTrigger value="latest">最新</TabsTrigger>
+            <TabsTrigger value="hot">热门</TabsTrigger>
+          </TabsList>
+        </Tabs>
       </SurfaceCard>
 
       {topicsQuery.isLoading ? (
@@ -151,6 +315,76 @@ function ForumPage() {
           ))}
         </div>
       )}
+
+      <Dialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+      >
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <MessagesSquare className="size-4 text-primary" />
+              <span>发布新话题</span>
+            </DialogTitle>
+            <DialogDescription>请文明发言，遵守讨论区社区规则。</DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            <FormField
+              label="话题标题"
+              required
+            >
+              <Input
+                value={topicTitle}
+                onChange={(e) => setTopicTitle(e.target.value)}
+                placeholder="输入简明清晰的标题（最多 80 字）"
+                maxLength={80}
+              />
+            </FormField>
+
+            <FormField
+              label="正文内容"
+              required
+            >
+              <Textarea
+                rows={5}
+                value={topicContent}
+                onChange={(e) => setTopicContent(e.target.value)}
+                placeholder="输入你要讨论或分享的内容..."
+                maxLength={2000}
+              />
+            </FormField>
+
+            <CaptchaWidget
+              token={captchaToken}
+              isDemoFallback={isDemoFallback}
+              resetSignal={captchaRefreshSeed}
+              onTokenChange={setCaptchaToken}
+            />
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setCreateOpen(false)}
+            >
+              取消
+            </Button>
+            <Button
+              disabled={
+                !topicTitle.trim() ||
+                !topicContent.trim() ||
+                !captchaToken ||
+                createTopicMutation.isPending
+              }
+              onClick={() => createTopicMutation.mutate()}
+            >
+              <Send className="size-3.5" />
+              <span>{createTopicMutation.isPending ? '发布中...' : '发布话题'}</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

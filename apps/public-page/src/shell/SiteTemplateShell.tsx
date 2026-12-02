@@ -1,4 +1,5 @@
 import './surfaces.css'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { getSiteTemplate } from '@vtsuru/scene-core/user-page'
 import { acquireGoogleFont } from '@vtsuru/shared'
 import {
@@ -14,18 +15,24 @@ import {
   SheetHeader,
   SheetTitle,
   SimpleTooltip,
+  toast,
+  VtsuruLogo,
 } from '@vtsuru/ui'
 import {
   Calendar,
   ExternalLink,
   FileText,
   Gift,
+  Heart,
   Home,
+  LogIn,
   Menu,
   MessageCircleQuestion,
   MessagesSquare,
   Moon,
   Music,
+  PanelLeftClose,
+  PanelLeftOpen,
   Radio,
   Sparkles,
   Sun,
@@ -36,8 +43,10 @@ import {
 } from 'lucide-react'
 import { type CSSProperties, type ReactNode, useEffect, useState } from 'react'
 
+import { toggleFollowStreamer } from '../api/public-mutations'
 import { ImmersiveReturnDock } from '../components/ImmersiveReturnDock'
 import { type PublicNavItem, usePublicPage } from '../context/public-page-context'
+import { useViewerAuth } from '../context/viewer-auth'
 import { inspectCustomCssAsync } from '../sandbox/css-guard'
 import { usePublicSeo } from './use-public-seo'
 
@@ -102,10 +111,44 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
     isDemoFallback,
   } = usePublicPage()
 
+  const { viewer, isAuthed, isSiteLoggedIn, openAuthDialog } = useViewerAuth()
+  const queryClient = useQueryClient()
+
   usePublicSeo()
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [clockText, setClockText] = useState(formatClock)
+  const [optimisticFollowing, setOptimisticFollowing] = useState<boolean | null>(null)
+
+  const isFollowing = optimisticFollowing ?? Boolean(userInfo.isFollowing)
+
+  const followMutation = useMutation({
+    mutationFn: (nextFollow: boolean) =>
+      toggleFollowStreamer({
+        targetId: userInfo.id,
+        follow: nextFollow,
+        isDemo: isDemoFallback,
+      }),
+    onSuccess: (_data, nextFollow) => {
+      setOptimisticFollowing(nextFollow)
+      toast.success(nextFollow ? '已关注主播' : '已取消关注')
+      if (!isDemoFallback) {
+        void queryClient.invalidateQueries({ queryKey: ['public-page', 'bootstrap'] })
+      }
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : '操作失败')
+    },
+  })
+
+  const handleFollowClick = () => {
+    if (!isSiteLoggedIn) {
+      openAuthDialog()
+      return
+    }
+    followMutation.mutate(!isFollowing)
+  }
 
   const isImmersive =
     activePageConfig?.mode === 'custom' && activePageConfig.custom?.immersive === true
@@ -168,11 +211,18 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
   const avatarUrl = userInfo.streamerInfo?.faceUrl || userInfo.faceUrl || biliInfo?.face || ''
   const isStreaming = userInfo.streamerInfo?.isStreaming === true
   const liveRoomUrl = userInfo.biliRoomId ? `https://live.bilibili.com/${userInfo.biliRoomId}` : ''
+  const currentNavLabel = navItems.find((n) => n.key === activeMenuKey)?.label ?? '主页'
 
   const rootStyle: CSSProperties = {
     ...themeCssVars,
     ...bgCssVars,
   } as CSSProperties
+
+  const bgClasses = resolvedBg
+    ? `bg-host ${resolvedBg.blurMode === 'background' ? 'bg-blur' : ''} ${
+        resolvedBg.blurMode === 'glass' ? 'glass' : ''
+      }`
+    : ''
 
   const handleNavClick = (item: PublicNavItem) => {
     setMobileMenuOpen(false)
@@ -203,6 +253,130 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
     </SimpleTooltip>
   )
 
+  const viewerAuthButton = (compact = false) =>
+    isAuthed && viewer ? (
+      <SimpleTooltip content={`当前已认证：${viewer.name}`}>
+        <Button
+          variant="outline"
+          size="xs"
+          onClick={openAuthDialog}
+          className="max-w-[140px] gap-1.5"
+        >
+          <Avatar className="size-4 shrink-0">
+            {viewer.face && (
+              <AvatarImage
+                src={viewer.face}
+                alt={viewer.name}
+              />
+            )}
+            <AvatarFallback className="text-[9px]">
+              {viewer.name.slice(0, 1).toUpperCase()}
+            </AvatarFallback>
+          </Avatar>
+          {!compact && <span className="truncate">{viewer.name}</span>}
+        </Button>
+      </SimpleTooltip>
+    ) : (
+      <Button
+        variant="outline"
+        size="xs"
+        onClick={openAuthDialog}
+        className="gap-1"
+      >
+        <LogIn className="size-3.5" />
+        {!compact && <span>观众认证</span>}
+      </Button>
+    )
+
+  const followBtn = (
+    <Button
+      variant={isFollowing ? 'secondary' : 'outline'}
+      size="xs"
+      disabled={followMutation.isPending}
+      onClick={handleFollowClick}
+      className="hidden gap-1 lg:inline-flex"
+    >
+      <Heart className={`size-3.5 ${isFollowing ? 'fill-primary text-primary' : ''}`} />
+      <span>{isFollowing ? '已关注' : '关注'}</span>
+    </Button>
+  )
+
+  const svgFilterDefs = (
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      className="pointer-events-none fixed h-0 w-0 overflow-hidden opacity-0"
+    >
+      <defs>
+        <filter
+          id="vtsuru-liquid-refract"
+          x="-10%"
+          y="-10%"
+          width="120%"
+          height="120%"
+          colorInterpolationFilters="sRGB"
+        >
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency="0.012 0.018"
+            numOctaves={2}
+            seed={7}
+            result="noise"
+          />
+          <feGaussianBlur
+            in="noise"
+            stdDeviation="1.4"
+            result="softNoise"
+          />
+          <feDisplacementMap
+            in="SourceGraphic"
+            in2="softNoise"
+            scale={8}
+            xChannelSelector="R"
+            yChannelSelector="G"
+          />
+        </filter>
+        <filter id="vtsuru-paper-grain">
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency="0.78"
+            numOctaves={3}
+            stitchTiles="stitch"
+          />
+          <feColorMatrix
+            type="saturate"
+            values="0"
+          />
+        </filter>
+      </defs>
+    </svg>
+  )
+
+  const pageFooter = (
+    <footer className="mx-auto mt-10 flex w-full max-w-[var(--vtsuru-page-max-width,1080px)] min-w-0 flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-4 text-[11px] text-muted-foreground">
+      <div className="flex min-w-0 items-center gap-2">
+        <VtsuruLogo size={14} />
+        <span className="truncate">
+          {displayName} (@{userInfo.name}) · VTsuru 公开展示页
+        </span>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        {liveRoomUrl && (
+          <a
+            href={liveRoomUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-muted-foreground no-underline hover:text-primary"
+          >
+            <span>B站直播间</span>
+            <ExternalLink className="size-3" />
+          </a>
+        )}
+        {isDemoFallback && <span>演示数据预览</span>}
+      </div>
+    </footer>
+  )
+
   const mobileDrawer = (
     <Sheet
       open={mobileMenuOpen}
@@ -210,11 +384,11 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
     >
       <SheetContent
         side="left"
-        className="w-72 p-0"
+        className="flex w-72 max-w-[85vw] flex-col p-0"
       >
-        <SheetHeader className="border-b border-border px-4 py-3">
-          <SheetTitle className="flex items-center gap-2 text-sm">
-            <Avatar className="size-7 border border-border">
+        <SheetHeader className="border-b border-border px-4 py-3 text-left">
+          <SheetTitle className="flex items-center gap-2.5 text-sm">
+            <Avatar className="size-8 shrink-0 border border-border">
               {avatarUrl && (
                 <AvatarImage
                   src={avatarUrl}
@@ -223,10 +397,38 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
               )}
               <AvatarFallback>{displayName.slice(0, 1).toUpperCase()}</AvatarFallback>
             </Avatar>
-            <span className="truncate">{displayName}</span>
+            <div className="min-w-0">
+              <div className="truncate font-semibold text-foreground">{displayName}</div>
+              <div className="truncate text-[11px] font-normal text-muted-foreground">
+                @{userInfo.name}
+              </div>
+            </div>
           </SheetTitle>
         </SheetHeader>
+
         <ScrollArea className="flex-1 p-3">
+          <div className="mb-3 flex items-center justify-between gap-2 rounded-[var(--radius)] border border-border bg-muted/40 p-2.5">
+            <Button
+              variant={isFollowing ? 'secondary' : 'outline'}
+              size="xs"
+              disabled={followMutation.isPending}
+              onClick={handleFollowClick}
+              className="gap-1"
+            >
+              <Heart className={`size-3.5 ${isFollowing ? 'fill-primary text-primary' : ''}`} />
+              <span>{isFollowing ? '已关注' : '关注主播'}</span>
+            </Button>
+            {isStreaming && (
+              <Badge
+                variant="default"
+                className="gap-1.5"
+              >
+                <span className="vtsuru-live-dot" />
+                <span>LIVE</span>
+              </Badge>
+            )}
+          </div>
+
           <nav
             className="flex flex-col gap-1"
             aria-label="移动端页面导航"
@@ -247,20 +449,25 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
             })}
           </nav>
         </ScrollArea>
-        {liveRoomUrl && (
-          <div className="border-t border-border p-3">
+
+        <div className="space-y-2 border-t border-border p-3">
+          <div className="flex items-center justify-between gap-2">
+            {viewerAuthButton(false)}
+            {themeToggleBtn}
+          </div>
+          {liveRoomUrl && (
             <a
               href={liveRoomUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-border bg-card px-3 py-2 text-xs font-medium text-foreground no-underline transition-colors hover:bg-muted"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-[var(--radius)] border border-border bg-card px-3 py-2 text-xs font-medium text-foreground no-underline transition-colors hover:bg-muted"
             >
               <Radio className="size-3.5 text-primary" />
               <span>前往 B站直播间</span>
               <ExternalLink className="size-3" />
             </a>
-          </div>
-        )}
+          )}
+        </div>
       </SheetContent>
     </Sheet>
   )
@@ -270,11 +477,10 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
       <div
         data-site-template={templateId}
         data-shell-mode={shellMode}
-        className={`page-root relative min-h-screen w-full overflow-x-hidden ${isDark ? 'dark' : ''} ${
-          resolvedBg ? 'bg-host' : ''
-        }`}
+        className={`page-root relative min-h-screen w-full overflow-x-hidden ${isDark ? 'dark' : ''} ${bgClasses}`}
         style={rootStyle}
       >
+        {svgFilterDefs}
         {resolvedBg && (
           <>
             <div className="page-root__bg-layer" />
@@ -296,11 +502,10 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
     <div
       data-site-template={templateId}
       data-shell-mode={shellMode}
-      className={`page-root relative flex min-h-screen w-full flex-col overflow-x-hidden ${isDark ? 'dark' : ''} ${
-        resolvedBg ? 'bg-host' : ''
-      }`}
+      className={`page-root relative flex min-h-screen w-full flex-col overflow-x-hidden ${isDark ? 'dark' : ''} ${bgClasses}`}
       style={rootStyle}
     >
+      {svgFilterDefs}
       {resolvedBg && (
         <>
           <div className="page-root__bg-layer" />
@@ -327,45 +532,66 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
                 className="min-w-0 justify-start gap-2 px-1.5"
                 onClick={() => navigateTo('')}
               >
-                <Avatar className="size-7 shrink-0 border border-border">
+                <VtsuruLogo size={20} />
+                <span className="hidden text-xs font-bold tracking-wide text-foreground sm:inline">
+                  VTSURU
+                </span>
+              </Button>
+              <Separator
+                orientation="vertical"
+                className="hidden h-4 sm:block"
+              />
+              <Button
+                variant="ghost"
+                className="min-w-0 justify-start gap-2 px-1.5"
+                onClick={() => navigateTo('')}
+              >
+                <Avatar className="size-6 shrink-0 border border-border">
                   {avatarUrl && (
                     <AvatarImage
                       src={avatarUrl}
                       alt={displayName}
                     />
                   )}
-                  <AvatarFallback>{displayName.slice(0, 1).toUpperCase()}</AvatarFallback>
+                  <AvatarFallback className="text-[10px]">
+                    {displayName.slice(0, 1).toUpperCase()}
+                  </AvatarFallback>
                 </Avatar>
-                <span className="truncate text-sm font-semibold text-foreground">
+                <span className="truncate text-xs font-semibold text-foreground sm:text-sm">
                   {displayName}
                 </span>
               </Button>
+              <span className="hidden text-xs text-muted-foreground lg:inline">
+                / {currentNavLabel}
+              </span>
               {isStreaming && (
                 <Badge
                   variant="default"
-                  className="gap-1"
+                  className="hidden gap-1.5 sm:inline-flex"
                 >
-                  <Radio className="size-3" />
-                  <span>直播中</span>
+                  <span className="vtsuru-live-dot" />
+                  <span>LIVE</span>
                 </Badge>
               )}
               {isDemoFallback && (
                 <Badge
                   variant="outline"
-                  className="hidden sm:inline-flex"
+                  className="hidden md:inline-flex"
                 >
                   演示模式
                 </Badge>
               )}
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1.5">
+              {followBtn}
+              <span className="hidden sm:inline-flex">{viewerAuthButton(false)}</span>
               {liveRoomUrl && (
                 <a
                   href={liveRoomUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="hidden items-center gap-1 rounded-md border border-border bg-background/80 px-2.5 py-1 text-xs font-medium text-foreground no-underline transition-colors hover:bg-muted sm:inline-flex"
+                  className="hidden h-7 items-center gap-1 rounded-[var(--radius)] border border-border bg-background/80 px-2.5 text-xs font-medium text-foreground no-underline transition-colors hover:bg-muted md:inline-flex"
                 >
                   <span>直播间</span>
                   <ExternalLink className="size-3" />
@@ -376,8 +602,28 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
           </header>
 
           <div className="flex min-w-0 flex-1">
-            <aside className="hidden w-52 shrink-0 flex-col border-r border-border bg-card/75 backdrop-blur-md md:flex">
-              <ScrollArea className="flex-1 p-2.5">
+            <aside
+              className={`hidden shrink-0 flex-col border-r border-border bg-card/75 backdrop-blur-md transition-[width] duration-200 md:flex ${
+                sidebarCollapsed ? 'w-14' : 'w-48'
+              }`}
+            >
+              <div className="flex items-center justify-end border-b border-border/60 p-1.5">
+                <SimpleTooltip content={sidebarCollapsed ? '展开侧栏' : '收起侧栏'}>
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={sidebarCollapsed ? '展开侧栏' : '收起侧栏'}
+                    onClick={() => setSidebarCollapsed((c) => !c)}
+                  >
+                    {sidebarCollapsed ? (
+                      <PanelLeftOpen className="size-3.5" />
+                    ) : (
+                      <PanelLeftClose className="size-3.5" />
+                    )}
+                  </Button>
+                </SimpleTooltip>
+              </div>
+              <ScrollArea className="flex-1 p-2">
                 <nav
                   className="flex flex-col gap-1"
                   aria-label="侧栏导航"
@@ -385,23 +631,33 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
                   {navItems.map((item) => {
                     const active = activeMenuKey === item.key
                     return (
-                      <Button
+                      <SimpleTooltip
                         key={item.key}
-                        variant={active ? 'default' : 'ghost'}
-                        className="w-full justify-start gap-2"
-                        onClick={() => handleNavClick(item)}
+                        content={sidebarCollapsed ? item.label : ''}
                       >
-                        {renderNavIcon(item.iconName)}
-                        <span className="truncate">{item.label}</span>
-                      </Button>
+                        <Button
+                          variant={active ? 'default' : 'ghost'}
+                          className={`w-full ${
+                            sidebarCollapsed ? 'justify-center px-0' : 'justify-start gap-2'
+                          }`}
+                          onClick={() => handleNavClick(item)}
+                        >
+                          {renderNavIcon(item.iconName)}
+                          {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+                        </Button>
+                      </SimpleTooltip>
                     )
                   })}
                 </nav>
               </ScrollArea>
-              <Separator />
-              <div className="px-3 py-2.5 text-[11px] text-muted-foreground">
-                @{userInfo.name} · VTsuru
-              </div>
+              {!sidebarCollapsed && (
+                <>
+                  <Separator />
+                  <div className="truncate px-3 py-2.5 text-[11px] text-muted-foreground">
+                    @{userInfo.name} · VTsuru
+                  </div>
+                </>
+              )}
             </aside>
 
             <main
@@ -410,6 +666,7 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
             >
               <div className="mx-auto w-full max-w-[var(--vtsuru-page-max-width,1080px)] min-w-0">
                 {children}
+                {pageFooter}
               </div>
             </main>
           </div>
@@ -420,18 +677,16 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
       {shellMode === 'top-bar' && (
         <div className="relative z-10 flex min-h-screen w-full min-w-0 flex-col">
           <header
-            className={`sticky top-0 z-30 border-b backdrop-blur-md ${
-              templateId === 'raw-brutalist'
-                ? 'border-b-2 border-foreground bg-card'
-                : 'border-border bg-card/85'
+            className={`sticky top-0 z-30 backdrop-blur-md site-topbar--${templateId} ${
+              templateId === 'raw-brutalist' ? '' : 'bg-card/85'
             }`}
           >
-            <div className="mx-auto flex h-13 max-w-6xl items-center justify-between gap-3 px-3 sm:px-5">
+            <div className="mx-auto flex h-13 max-w-6xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-5">
               <div className="flex min-w-0 items-center gap-2">
                 <Button
                   variant="ghost"
                   size="icon-xs"
-                  className="md:hidden"
+                  className="lg:hidden"
                   aria-label="打开导航菜单"
                   onClick={() => setMobileMenuOpen(true)}
                 >
@@ -442,7 +697,13 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
                   className="h-auto min-w-0 justify-start gap-2 px-1.5 py-1 text-left"
                   onClick={() => navigateTo('')}
                 >
-                  <Avatar className="size-7 shrink-0 border border-border">
+                  <Avatar
+                    className={`size-7 shrink-0 border border-border ${
+                      templateId === 'editorial-zine' || templateId === 'raw-brutalist'
+                        ? 'rounded-none'
+                        : ''
+                    }`}
+                  >
                     {avatarUrl && (
                       <AvatarImage
                         src={avatarUrl}
@@ -452,14 +713,22 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
                     <AvatarFallback>{displayName.slice(0, 1).toUpperCase()}</AvatarFallback>
                   </Avatar>
                   <div className="min-w-0">
-                    <div className="truncate text-[10px] tracking-widest text-muted-foreground uppercase">
+                    <div
+                      className={`truncate text-[10px] tracking-widest text-muted-foreground uppercase ${
+                        templateId === 'broadcast-hud' ? 'font-mono' : ''
+                      }`}
+                    >
                       {templateId === 'broadcast-hud'
                         ? `CH // @${userInfo.name}`
                         : templateId === 'raw-brutalist'
                           ? `POSTER // @${userInfo.name}`
                           : `ISSUE // @${userInfo.name}`}
                     </div>
-                    <div className="truncate text-xs font-semibold text-foreground">
+                    <div
+                      className={`truncate text-xs font-semibold text-foreground ${
+                        templateId === 'raw-brutalist' ? 'font-extrabold uppercase' : ''
+                      }`}
+                    >
                       {displayName}
                     </div>
                   </div>
@@ -467,30 +736,55 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
                 {isStreaming && (
                   <Badge
                     variant="default"
-                    className="hidden gap-1 sm:inline-flex"
+                    className="hidden gap-1.5 sm:inline-flex"
                   >
-                    <Radio className="size-3" />
+                    <span className="vtsuru-live-dot" />
                     <span>LIVE</span>
                   </Badge>
                 )}
               </div>
 
               <nav
-                className="no-scrollbar hidden min-w-0 flex-1 items-center justify-center gap-1 overflow-x-auto md:flex"
+                className="no-scrollbar hidden min-w-0 flex-1 items-center justify-center gap-1 overflow-x-auto lg:flex"
                 aria-label="顶部导航"
               >
                 {navItems.map((item, idx) => {
                   const active = activeMenuKey === item.key
+                  const zineCls =
+                    templateId === 'editorial-zine'
+                      ? `rounded-none border-b-2 ${
+                          active
+                            ? 'border-primary bg-transparent text-foreground font-semibold hover:bg-transparent'
+                            : 'border-transparent bg-transparent hover:bg-transparent'
+                        }`
+                      : ''
+                  const brutalCls =
+                    templateId === 'raw-brutalist'
+                      ? `rounded-none font-mono font-bold border ${
+                          active
+                            ? 'border-foreground bg-primary text-primary-foreground shadow-[2px_2px_0_var(--foreground)]'
+                            : 'border-transparent'
+                        }`
+                      : ''
+                  const hudCls =
+                    templateId === 'broadcast-hud'
+                      ? `rounded-[2px] font-mono ${
+                          active ? 'shadow-[inset_0_-2px_0_var(--primary)]' : ''
+                        }`
+                      : ''
+
                   return (
                     <Button
                       key={item.key}
-                      variant={active ? 'default' : 'ghost'}
+                      variant={
+                        templateId === 'editorial-zine' ? 'ghost' : active ? 'default' : 'ghost'
+                      }
                       size="sm"
-                      className="shrink-0 gap-1.5"
+                      className={`shrink-0 gap-1.5 ${zineCls} ${brutalCls} ${hudCls}`}
                       onClick={() => handleNavClick(item)}
                     >
                       {templateId === 'editorial-zine' ? (
-                        <span className="text-[10px] opacity-70 tabular-nums">
+                        <span className="font-mono text-[10px] font-semibold text-primary tabular-nums">
                           {String(idx + 1).padStart(2, '0')}
                         </span>
                       ) : (
@@ -502,7 +796,11 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
                 })}
               </nav>
 
-              <div className="flex shrink-0 items-center gap-1.5">{themeToggleBtn}</div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {followBtn}
+                <span className="hidden sm:inline-flex">{viewerAuthButton(false)}</span>
+                {themeToggleBtn}
+              </div>
             </div>
           </header>
 
@@ -512,6 +810,7 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
           >
             <div className="mx-auto w-full max-w-[var(--vtsuru-page-max-width,1080px)] min-w-0">
               {children}
+              {pageFooter}
             </div>
           </main>
         </div>
@@ -546,28 +845,30 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
                   )}
                   <AvatarFallback>{displayName.slice(0, 1).toUpperCase()}</AvatarFallback>
                 </Avatar>
-                <span className="max-w-[140px] truncate text-xs font-semibold text-foreground sm:max-w-[220px]">
+                <span className="max-w-[130px] truncate text-xs font-semibold text-foreground sm:max-w-[220px]">
                   {displayName}
                 </span>
               </Button>
               {isStreaming && (
                 <Badge
                   variant="default"
-                  className="gap-1"
+                  className="gap-1.5 rounded-full"
                 >
-                  <Radio className="size-2.5" />
+                  <span className="vtsuru-live-dot" />
                   <span>LIVE</span>
                 </Badge>
               )}
             </div>
 
-            <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-border bg-card/80 px-2 py-1 shadow-sm backdrop-blur-xl">
+            <div className="pointer-events-auto flex shrink-0 items-center gap-1 rounded-full border border-border bg-card/80 px-2 py-1 shadow-sm backdrop-blur-xl">
+              {followBtn}
+              <span className="hidden sm:inline-flex">{viewerAuthButton(false)}</span>
               {liveRoomUrl && (
                 <a
                   href={liveRoomUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="hidden items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-foreground no-underline hover:bg-muted sm:inline-flex"
+                  className="hidden items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-foreground no-underline hover:bg-muted md:inline-flex"
                 >
                   <span>直播间</span>
                   <ExternalLink className="size-3" />
@@ -583,26 +884,31 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
           >
             <div className="mx-auto w-full max-w-[var(--vtsuru-page-max-width,1080px)] min-w-0">
               {children}
+              {pageFooter}
             </div>
           </main>
 
           <nav
             aria-label="底部悬浮导航"
-            className="no-scrollbar fixed bottom-4 left-1/2 z-30 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-full border border-border bg-popover/85 p-1.5 shadow-lg backdrop-blur-xl"
+            className={`no-scrollbar fixed bottom-3 left-1/2 z-30 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-full border p-1.5 backdrop-blur-xl sm:bottom-4 site-dock--${templateId}`}
           >
             {navItems.map((item) => {
               const active = activeMenuKey === item.key
               return (
-                <Button
+                <SimpleTooltip
                   key={item.key}
-                  variant={active ? 'default' : 'ghost'}
-                  size="sm"
-                  className="shrink-0 gap-1.5 rounded-full"
-                  onClick={() => handleNavClick(item)}
+                  content={item.label}
                 >
-                  {renderNavIcon(item.iconName)}
-                  <span className="hidden sm:inline">{item.label}</span>
-                </Button>
+                  <Button
+                    variant={active ? 'default' : 'ghost'}
+                    size="sm"
+                    className="shrink-0 gap-1.5 rounded-full"
+                    onClick={() => handleNavClick(item)}
+                  >
+                    {renderNavIcon(item.iconName)}
+                    <span className="hidden sm:inline">{item.label}</span>
+                  </Button>
+                </SimpleTooltip>
               )
             })}
           </nav>
@@ -612,23 +918,31 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
       {/* ==================== 4. OS-DESKTOP SHELL (ACID DESKTOP 2000) ==================== */}
       {shellMode === 'os-desktop' && (
         <div className="relative z-10 flex min-h-screen w-full min-w-0 flex-col">
-          <header className="sticky top-0 z-30 flex h-9 items-center justify-between gap-2 border-b-2 border-primary/50 bg-card/95 px-3 font-mono text-xs backdrop-blur-md">
+          <header className="sticky top-0 z-30 flex h-10 items-center justify-between gap-2 border-b-2 border-primary/50 bg-card/95 px-3 font-mono text-xs backdrop-blur-md">
             <div className="flex min-w-0 items-center gap-2">
-              <Terminal className="size-3.5 shrink-0 text-primary" />
-              <span className="font-bold tracking-wider text-primary">VTSURU_OS</span>
-              <span className="hidden text-muted-foreground sm:inline">{`// @${userInfo.name}`}</span>
+              <span className="inline-flex shrink-0 items-center gap-1 bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">
+                <Terminal className="size-3" />
+                <span>VTSURU_OS</span>
+              </span>
+              <span className="hidden truncate text-muted-foreground sm:inline">
+                @{userInfo.name} / {displayName}
+              </span>
               {isStreaming && (
                 <Badge
                   variant="default"
-                  className="gap-1"
+                  className="gap-1.5 rounded-[2px]"
                 >
-                  <Radio className="size-2.5" />
+                  <span className="vtsuru-live-dot" />
                   <span>ON_AIR</span>
                 </Badge>
               )}
             </div>
-            <div className="flex items-center gap-2">
-              <span className="tabular-nums text-muted-foreground">{clockText}</span>
+            <div className="flex shrink-0 items-center gap-2">
+              {followBtn}
+              <span className="hidden sm:inline-flex">{viewerAuthButton(false)}</span>
+              <span className="border border-primary/40 bg-background/80 px-1.5 py-0.5 font-mono text-[11px] font-bold text-primary tabular-nums">
+                {clockText}
+              </span>
               {themeToggleBtn}
             </div>
           </header>
@@ -639,14 +953,15 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
           >
             <div className="mx-auto w-full max-w-[var(--vtsuru-page-max-width,1080px)] min-w-0">
               {children}
+              {pageFooter}
             </div>
           </main>
 
           <footer className="fixed inset-x-0 bottom-0 z-30 flex h-11 items-center gap-2 border-t-2 border-primary/50 bg-card/95 px-2.5 font-mono backdrop-blur-md">
             <Button
-              variant="outline"
+              variant="default"
               size="xs"
-              className="shrink-0 sm:hidden"
+              className="shrink-0 rounded-none font-bold shadow-[2px_2px_0_var(--foreground)]"
               onClick={() => setMobileMenuOpen(true)}
             >
               <Menu className="size-3.5" />
@@ -663,7 +978,9 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
                     key={item.key}
                     variant={active ? 'default' : 'outline'}
                     size="xs"
-                    className="shrink-0 gap-1.5 rounded-none"
+                    className={`shrink-0 gap-1.5 rounded-none ${
+                      active ? 'shadow-[inset_0_-2px_0_var(--primary-foreground)]' : ''
+                    }`}
                     onClick={() => handleNavClick(item)}
                   >
                     {renderNavIcon(item.iconName)}

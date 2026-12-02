@@ -6,6 +6,7 @@ import type {
   PublicBiliDynamic,
   PublicBiliVideo,
   PublicCheckInRankItem,
+  PublicForumComment,
   PublicForumInfo,
   PublicForumTopic,
   PublicPointCategory,
@@ -18,7 +19,9 @@ import type {
   PublicUserIndexData,
   PublicUserInfo,
   PublicVideoCollectItem,
+  PublicVideoSubmission,
   PublicVoteData,
+  ViewerShippingAddress,
 } from './types'
 
 const now = Date.now()
@@ -34,6 +37,7 @@ function getIsoWeekInfo(date: Date): { year: number; week: number } {
 }
 
 const currentIso = getIsoWeekInfo(new Date())
+const nextWeekIso = getIsoWeekInfo(new Date(now + 7 * dayMs))
 
 export const DEMO_USER_INFO: PublicUserInfo = {
   id: 10001,
@@ -45,11 +49,13 @@ export const DEMO_USER_INFO: PublicUserInfo = {
   enabledFunctions: [0, 1, 2, 3, 4, 5, 6, 7],
   streamerInfo: {
     name: '星野遥 Haruka',
+    uId: 233333,
     faceUrl: '',
     coverUrl: '',
     title: '【歌回】深夜电台与精选曲目点唱',
     isStreaming: true,
     roomId: 21452505,
+    area: '虚拟唱见',
     areaName: '虚拟唱见',
     online: 1842,
     lastLiveTime: now - 1800_000,
@@ -63,6 +69,18 @@ export const DEMO_USER_INFO: PublicUserInfo = {
     week: currentIso.week,
     dayOfWeek: 5,
     time: '21:00',
+  },
+  extra: {
+    enableFunctions: [0, 1, 2, 3, 4, 5, 6, 7],
+    allowQuestionBoxUploadImage: true,
+    allowQuestionBoxAnonymous: true,
+    allowQuestionBoxUnregistedUser: true,
+    showQuestionBoxPublicReplies: true,
+    questionBoxDefaultPublic: true,
+    questionBoxPaused: false,
+    questionBoxNotice: '欢迎留下想听的歌、近况故事或直播建议，每周五电台回集中拆信。',
+    questionBoxCooldownSeconds: 15,
+    questionBoxMaxMessageLength: 2000,
   },
   hasForum: true,
   followers: 42800,
@@ -82,6 +100,13 @@ export const DEMO_BILI_PROFILE: BiliProfile = {
 
 export const DEMO_INDEX_DATA: PublicUserIndexData = {
   notification: '本周五 21:00 举办不插电歌回，欢迎提前在歌单挑选想听的曲目并在提问箱留下点歌故事。',
+  ocTags: ['深夜电台', '不插电歌回', '声线清亮', '日语 / 国语', '周五固定回'],
+  voices: [
+    { id: 'v-greet', label: '晚间开播问候', category: '日常问候', durationSec: 2 },
+    { id: 'v-goodnight', label: '电台晚安签收', category: '晚安语音', durationSec: 2 },
+    { id: 'v-encore', label: '安可曲目预告', category: '歌回语音', durationSec: 2 },
+    { id: 'v-thanks', label: '感谢舰长陪伴', category: '互动致谢', durationSec: 2 },
+  ],
   links: {
     bilibili: 'https://space.bilibili.com/233333',
     live: 'https://live.bilibili.com/21452505',
@@ -111,7 +136,9 @@ export const DEMO_SONGS: PublicSongItem[] = [
     author: ['黄霄雲'],
     tags: ['流行', '抒情', '热门'],
     language: ['国语'],
+    proficiency: '拿手',
     description: '钢琴抒情版',
+    requestCount: 64,
     options: { needJianzhang: false, scMinPrice: null },
   },
   {
@@ -121,7 +148,10 @@ export const DEMO_SONGS: PublicSongItem[] = [
     author: ['YOASOBI'],
     tags: ['JPOP', '快歌', '电音'],
     language: ['日语'],
+    proficiency: '熟练',
     translateName: '奔向夜晚',
+    keyShift: '原调',
+    requestCount: 49,
     options: { needJianzhang: false, scMinPrice: 30 },
   },
   {
@@ -131,6 +161,8 @@ export const DEMO_SONGS: PublicSongItem[] = [
     author: ['周杰伦'],
     tags: ['国风', '经典'],
     language: ['国语'],
+    proficiency: '拿手',
+    requestCount: 38,
     options: { needJianzhang: false },
   },
   {
@@ -140,6 +172,9 @@ export const DEMO_SONGS: PublicSongItem[] = [
     author: ['米津玄師'],
     tags: ['JPOP', '抒情'],
     language: ['日语'],
+    proficiency: '熟练',
+    keyShift: '+2',
+    requestCount: 41,
     options: { needJianzhang: false },
   },
   {
@@ -149,6 +184,8 @@ export const DEMO_SONGS: PublicSongItem[] = [
     author: ['Frank Sinatra'],
     tags: ['爵士', '翻唱'],
     language: ['英语'],
+    proficiency: '拿手',
+    requestCount: 27,
     options: { needJianzhang: true },
   },
   {
@@ -158,6 +195,8 @@ export const DEMO_SONGS: PublicSongItem[] = [
     author: ['周杰伦'],
     tags: ['流行', '经典'],
     language: ['国语'],
+    proficiency: '熟练',
+    requestCount: 31,
     options: { needJianzhang: false },
   },
   {
@@ -167,7 +206,9 @@ export const DEMO_SONGS: PublicSongItem[] = [
     author: ['YOASOBI'],
     tags: ['动画', '快歌'],
     language: ['日语'],
+    proficiency: '练习中',
     translateName: 'IDOL',
+    requestCount: 19,
     options: { needJianzhang: false, scMinPrice: 50 },
   },
   {
@@ -177,6 +218,8 @@ export const DEMO_SONGS: PublicSongItem[] = [
     author: ['邓紫棋'],
     tags: ['流行', '高音'],
     language: ['国语'],
+    proficiency: '拿手',
+    requestCount: 52,
     options: { needJianzhang: false },
   },
   {
@@ -186,6 +229,8 @@ export const DEMO_SONGS: PublicSongItem[] = [
     author: ['Official髭男dism'],
     tags: ['JPOP', '摇滚'],
     language: ['日语'],
+    proficiency: '熟练',
+    requestCount: 23,
     options: { needJianzhang: false },
   },
   {
@@ -195,6 +240,8 @@ export const DEMO_SONGS: PublicSongItem[] = [
     author: ['Ryan Gosling', 'Emma Stone'],
     tags: ['爵士', '电影原声'],
     language: ['英语'],
+    proficiency: '熟练',
+    requestCount: 16,
     options: { needJianzhang: true },
   },
 ]
@@ -208,22 +255,30 @@ export const DEMO_SONG_REQUEST_STATE: PublicSongRequestState = {
       status: 1,
       createAt: now - 600_000,
       requestBy: '星尘观测员',
+      user: { uid: 90001, name: '星尘观测员' },
     },
     {
       id: 202,
-      songName: '夜に駆ける',
-      song: DEMO_SONGS[1],
+      songName: 'Lemon',
+      song: DEMO_SONGS[3],
       status: 0,
       createAt: now - 300_000,
       requestBy: '深夜听众A',
+      user: { uid: 90002, name: '深夜听众A' },
     },
   ],
   setting: {
     orderPrefix: '点歌',
     allowFromWeb: true,
-    allowAnonymousFromWeb: false,
+    allowAnonymousFromWeb: true,
     enableOnStreaming: true,
     queueMaxSize: 15,
+    enableWebCooldown: true,
+    webCooldownSecond: 15,
+    enablePointRequest: true,
+    pointRequestCost: 50,
+    allowPointPriority: true,
+    pointPriorityCost: 150,
   },
 }
 
@@ -256,6 +311,20 @@ export const DEMO_SCHEDULE_WEEKS: PublicScheduleWeek[] = [
       ],
       [{ id: 'd6-1', title: '观众联机互动夜', tag: '联动', time: '19:30', tagColor: '#10b981' }],
       [{ id: 'd7-1', title: '周日提问箱回信', tag: '电台', time: '20:00', tagColor: '#0ea5e9' }],
+    ],
+  },
+  {
+    year: nextWeekIso.year,
+    week: nextWeekIso.week,
+    version: '2',
+    days: [
+      [{ id: 'n1-1', title: '日语老歌清唱专场', tag: '歌回', time: '20:30', tagColor: '#ec4899' }],
+      [],
+      [{ id: 'n3-1', title: '观众点歌答疑回', tag: '电台', time: '20:00', tagColor: '#0ea5e9' }],
+      [],
+      [{ id: 'n5-1', title: '周末恐怖游戏试胆', tag: '游戏', time: '21:00', tagColor: '#8b5cf6' }],
+      [{ id: 'n6-1', title: '双人合唱联动预演', tag: '联动', time: '20:00', tagColor: '#10b981' }],
+      [],
     ],
   },
 ]
@@ -315,7 +384,10 @@ export const DEMO_POINT_GOODS: PublicPointGood[] = [
     id: 301,
     name: '插队点歌券',
     description: '直播期间兑换后可将指定歌曲置顶至当前歌单队列首位。',
+    content: '兑换码：VTS-DEMO-VIP-01（在直播间向房管或主播出示订单号即可生效）',
     price: 500,
+    originalPrice: 600,
+    isOnDiscount: true,
     count: 12,
     tags: ['直播互动', '热门'],
     categoryId: 2,
@@ -325,21 +397,45 @@ export const DEMO_POINT_GOODS: PublicPointGood[] = [
     coverUrl: null,
     canPurchase: true,
     cannotPurchaseReason: null,
+    isAllowRebuy: true,
+    maxBuyCount: 5,
+    purchasedCount: 0,
+    soldCount: 42,
   },
   {
     id: 302,
     name: '定制晚安语音',
-    description: '由主播录制一段 20 秒内的定制称呼晚安语音（兑换后填写备注）。',
+    description: '由主播录制一段 20 秒内的定制称呼晚安语音（兑换后填写称呼与寄语要求）。',
     price: 1200,
     count: 5,
     tags: ['直播互动', '语音'],
     categoryId: 2,
     categoryName: '直播互动',
     status: 1,
-    type: 1,
+    type: 2,
     coverUrl: null,
     canPurchase: true,
     cannotPurchaseReason: null,
+    isAllowRebuy: true,
+    maxBuyCount: 2,
+    purchasedCount: 0,
+    soldCount: 18,
+    serviceFields: [
+      {
+        id: 'nickname',
+        label: '希望被称呼的名字',
+        type: 0,
+        required: true,
+        placeholder: '例如：小明同学',
+      },
+      {
+        id: 'tone',
+        label: '偏好风格',
+        type: 1,
+        required: true,
+        options: ['温柔电台', '元气鼓励', '轻声助眠'],
+      },
+    ],
   },
   {
     id: 303,
@@ -351,10 +447,18 @@ export const DEMO_POINT_GOODS: PublicPointGood[] = [
     categoryId: 1,
     categoryName: '限定周边',
     status: 1,
-    type: 2,
+    type: 0,
     coverUrl: null,
     canPurchase: true,
     cannotPurchaseReason: null,
+    isAllowRebuy: true,
+    maxBuyCount: 2,
+    purchasedCount: 0,
+    soldCount: 24,
+    subItems: [
+      { id: 3031, name: '常规常服款', price: 3600, count: 5, type: 0 },
+      { id: 3032, name: '周年演出礼服款', price: 3900, count: 3, type: 0 },
+    ],
   },
   {
     id: 304,
@@ -366,31 +470,50 @@ export const DEMO_POINT_GOODS: PublicPointGood[] = [
     categoryId: 1,
     categoryName: '限定周边',
     status: 1,
-    type: 2,
+    type: 0,
     coverUrl: null,
     canPurchase: false,
     cannotPurchaseReason: '库存不足',
+    soldCount: 10,
+  },
+]
+
+export const DEMO_VIEWER_ADDRESSES: ViewerShippingAddress[] = [
+  {
+    id: 'addr-demo-1',
+    name: '星尘观测员',
+    phone: 13800138000,
+    province: '上海市',
+    city: '上海市',
+    district: '徐汇区',
+    street: '漕河泾街道',
+    address: '桂平路 391 号 A 座',
   },
 ]
 
 export const DEMO_CHECKIN_RANKING: PublicCheckInRankItem[] = [
   {
+    ouId: 'ou-1',
     name: '观测站一号',
     consecutiveDays: 42,
     points: 4820,
     lastCheckInTime: now - 3600_000,
+    isAuthed: true,
     monthlyCheckInCount: 28,
     totalCheckInCount: 164,
   },
   {
+    ouId: 'ou-2',
     name: '星海漫游者',
     consecutiveDays: 31,
     points: 3910,
     lastCheckInTime: now - 7200_000,
+    isAuthed: true,
     monthlyCheckInCount: 26,
     totalCheckInCount: 132,
   },
   {
+    ouId: 'ou-3',
     name: '凌晨三点半',
     consecutiveDays: 19,
     points: 2840,
@@ -399,6 +522,7 @@ export const DEMO_CHECKIN_RANKING: PublicCheckInRankItem[] = [
     totalCheckInCount: 98,
   },
   {
+    ouId: 'ou-4',
     name: '白茶清欢',
     consecutiveDays: 14,
     points: 2150,
@@ -407,6 +531,7 @@ export const DEMO_CHECKIN_RANKING: PublicCheckInRankItem[] = [
     totalCheckInCount: 76,
   },
   {
+    ouId: 'ou-5',
     name: '纸飞机信箱',
     consecutiveDays: 9,
     points: 1640,
@@ -419,13 +544,38 @@ export const DEMO_CHECKIN_RANKING: PublicCheckInRankItem[] = [
 export const DEMO_QUEUE_STATE: PublicQueueState = {
   isOpen: true,
   title: '周五联机水友赛排队',
-  description: '在直播间发送排队口令即可自动加入，轮到时会按顺序语音通知。',
+  description: '在直播间发送排队口令或通过网页自助加入，轮到时会按顺序语音通知。',
   maxSize: 20,
+  teamSize: 4,
   keyword: '排队',
+  leaveKeyword: '退队',
+  allowFromWeb: true,
+  enableOnStreaming: true,
+  enablePointJoin: true,
+  pointJoinCost: 20,
+  allowPointPriority: true,
+  pointPriorityCost: 100,
   items: [
-    { id: 'q1', name: '观测站一号', status: 1, joinAt: now - 1200_000, note: '正在进行' },
-    { id: 'q2', name: '星海漫游者', status: 0, joinAt: now - 900_000, note: '候补中' },
-    { id: 'q3', name: '白茶清欢', status: 0, joinAt: now - 420_000, note: '候补中' },
+    {
+      id: 'q1',
+      name: '观测站一号',
+      status: 1,
+      from: 0,
+      joinAt: now - 1200_000,
+      note: '辅助位 / 语音中',
+      batchNo: 1,
+    },
+    {
+      id: 'q2',
+      name: '星海漫游者',
+      status: 0,
+      from: 2,
+      joinAt: now - 900_000,
+      note: '可补位',
+      priorityLevel: 1,
+      pointCost: 100,
+    },
+    { id: 'q3', name: '白茶清欢', status: 0, from: 0, joinAt: now - 420_000, note: '输出位' },
   ],
 }
 
@@ -446,17 +596,69 @@ export const DEMO_VIDEO_COLLECTS: PublicVideoCollectItem[] = [
     allowUnregisteredUser: true,
     maxVideoPerUser: 3,
     requireDescription: true,
+    duplicatePolicy: 0,
     isFinish: false,
+  },
+]
+
+export const DEMO_VIDEO_SUBMISSIONS: PublicVideoSubmission[] = [
+  {
+    bvid: 'BV1xx411c7mD',
+    title: '【二周年贺图手书】星辰大海纪念剪辑',
+    status: 1,
+    createAt: now - 2 * dayMs,
+    description: '整理了近半年最喜欢的歌回片段，祝二周年快乐。',
   },
 ]
 
 export const DEMO_FORUM_INFO: PublicForumInfo = {
   id: 1,
+  ownerId: 10001,
   name: '星野遥公开讨论区',
   description: '直播反馈、歌单推荐、二创分享与活动公告汇总。',
   topicCount: 2,
   allowAnonymous: false,
+  level: 1,
+  requireApply: false,
+  allowedViewerLevel: 0,
 }
+
+const DEMO_TOPIC_101_COMMENTS: PublicForumComment[] = [
+  {
+    id: 1,
+    authorName: '观测站一号',
+    contentHtml: '<p>推荐《City of Stars》和《晴天》不插电版！</p>',
+    createAt: now - 2 * dayMs,
+    likeCount: 12,
+    replies: [
+      {
+        id: 11,
+        authorName: '星野遥 Haruka',
+        contentHtml: '收到，这两首都有练过伴奏版本！',
+        createAt: now - dayMs,
+      },
+    ],
+  },
+  {
+    id: 2,
+    authorName: '夜航船',
+    contentHtml: '<p>期待日语抒情翻唱，周五一定准时来听。</p>',
+    createAt: now - dayMs,
+    likeCount: 8,
+    replies: [],
+  },
+]
+
+const DEMO_TOPIC_102_COMMENTS: PublicForumComment[] = [
+  {
+    id: 3,
+    authorName: '白茶清欢',
+    contentHtml: '<p>感谢时间轴整理，马上补录播！</p>',
+    createAt: now - 4 * dayMs,
+    likeCount: 5,
+    replies: [],
+  },
+]
 
 export const DEMO_FORUM_TOPICS: PublicForumTopic[] = [
   {
@@ -469,25 +671,10 @@ export const DEMO_FORUM_TOPICS: PublicForumTopic[] = [
     tags: ['公告', '歌回'],
     pinned: true,
     viewCount: 842,
-    replyCount: 2,
+    replyCount: 3,
     likeCount: 95,
     createAt: now - 3 * dayMs,
-    replies: [
-      {
-        id: 1,
-        authorName: '观测站一号',
-        contentHtml: '<p>推荐《City of Stars》和《晴天》不插电版！</p>',
-        createAt: now - 2 * dayMs,
-        likeCount: 12,
-      },
-      {
-        id: 2,
-        authorName: '夜航船',
-        contentHtml: '<p>期待日语抒情翻唱，周五一定准时来听。</p>',
-        createAt: now - dayMs,
-        likeCount: 8,
-      },
-    ],
+    comments: DEMO_TOPIC_101_COMMENTS,
   },
   {
     id: 102,
@@ -502,15 +689,7 @@ export const DEMO_FORUM_TOPICS: PublicForumTopic[] = [
     replyCount: 1,
     likeCount: 37,
     createAt: now - 5 * dayMs,
-    replies: [
-      {
-        id: 3,
-        authorName: '白茶清欢',
-        contentHtml: '<p>感谢时间轴整理，马上补录播！</p>',
-        createAt: now - 4 * dayMs,
-        likeCount: 5,
-      },
-    ],
+    comments: DEMO_TOPIC_102_COMMENTS,
   },
 ]
 

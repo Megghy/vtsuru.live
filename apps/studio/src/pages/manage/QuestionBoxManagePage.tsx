@@ -1,223 +1,559 @@
-import { useSettingDraft } from '@vtsuru/api'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
+import { getDefaultRealtimeBus, useSettingDraft } from '@vtsuru/api'
 import {
   Badge,
   Button,
-  confirm,
   CopyButton,
-  DraftSaveBar,
-  Empty,
-  FormField,
-  Input,
-  NumberField,
   PageHeader,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-  SettingRow,
   SimpleTooltip,
   StatMetric,
   StatusBadge,
-  SurfaceCard,
-  Switch,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
-  Textarea,
   toast,
 } from '@vtsuru/ui'
 import {
-  Check,
   ExternalLink,
-  Eye,
   MessageSquareHeart,
-  MonitorUp,
-  Pin,
+  RefreshCw,
   Send,
-  Star,
+  Settings2,
+  ShieldBan,
   Trash2,
+  Tv,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
-import {
-  createDefaultAccountSettings,
-  saveAccountSetting,
-  type AccountSettings,
-} from '../../auth/account'
+import { saveAccountSetting, studioGet, studioPost } from '../../auth/account'
 import { useAccount } from '../../auth/useAccount'
 import { buildObsUrl, getStudioOrigin } from './_helpers'
-
-interface QuestionItem {
-  id: number
-  sender: string
-  content: string
-  reply: string
-  status: 'unread' | 'read'
-  starred: boolean
-  isPublic: boolean
-  pinned: boolean
-  createdAt: string
-}
-
-interface CombinedQaSettings {
-  box: AccountSettings['questionBox']
-  display: AccountSettings['questionDisplay']
-}
-
-const INITIAL_QUESTIONS: QuestionItem[] = [
-  {
-    id: 1,
-    sender: '匿名观众',
-    content: '请问本周六的歌回会开放日语动漫曲目点歌吗？很想听群青！',
-    reply: '会的，周末歌回不限制语种，欢迎准时来点歌。',
-    status: 'read',
-    starred: true,
-    isPublic: true,
-    pinned: true,
-    createdAt: '今天 18:20',
-  },
-  {
-    id: 2,
-    sender: '星尘旅人',
-    content: '最近练习的新曲大概什么时候会在直播间首唱呢？',
-    reply: '',
-    status: 'unread',
-    starred: false,
-    isPublic: false,
-    pinned: false,
-    createdAt: '今天 19:05',
-  },
-  {
-    id: 3,
-    sender: '匿名观众',
-    content: '麦克风最近换了新的吗，感觉人声更清亮了。',
-    reply: '',
-    status: 'unread',
-    starred: true,
-    isPublic: false,
-    pinned: false,
-    createdAt: '昨天 22:41',
-  },
-]
-
-function normalizeQaSettings(raw: CombinedQaSettings | null | undefined): CombinedQaSettings {
-  const defaults = createDefaultAccountSettings()
-  return {
-    box: {
-      enabled: raw?.box?.enabled ?? defaults.questionBox.enabled,
-      requireLogin: raw?.box?.requireLogin ?? defaults.questionBox.requireLogin,
-      allowAnonymous: raw?.box?.allowAnonymous ?? defaults.questionBox.allowAnonymous,
-      allowImage: raw?.box?.allowImage ?? defaults.questionBox.allowImage,
-      maxLength: Math.max(50, raw?.box?.maxLength ?? defaults.questionBox.maxLength),
-      welcomeText: raw?.box?.welcomeText ?? defaults.questionBox.welcomeText,
-      autoApprove: raw?.box?.autoApprove ?? defaults.questionBox.autoApprove,
-    },
-    display: {
-      style: raw?.display?.style ?? defaults.questionDisplay.style,
-      fontSize: Math.min(
-        36,
-        Math.max(12, raw?.display?.fontSize ?? defaults.questionDisplay.fontSize),
-      ),
-      showTime: raw?.display?.showTime ?? defaults.questionDisplay.showTime,
-      maxWidth: Math.min(
-        1200,
-        Math.max(320, raw?.display?.maxWidth ?? defaults.questionDisplay.maxWidth),
-      ),
-    },
-  }
-}
+import { BlockedSendersDialog, QuestionReplyDialog } from './question-box/QuestionBoxDialogs'
+import { QuestionBoxInboxTab } from './question-box/QuestionBoxInboxTab'
+import { QuestionBoxSentTab, QuestionBoxTrashTab } from './question-box/QuestionBoxSentAndTrashTabs'
+import { QuestionBoxSettingsTab } from './question-box/QuestionBoxSettingsTab'
+import {
+  createDemoReceiveQuestions,
+  DEMO_QA_TAGS,
+  normalizeQuestionBoxSettings,
+  type FullQuestionBoxSettings,
+  type QABlockedSenders,
+  type QAItem,
+  type QATagInfo,
+} from './question-box/types'
 
 export default function QuestionBoxManagePage() {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const { account, isDemoMode, patchLocalSettings } = useAccount()
+  const accountId = account?.id
+
   const [mainTab, setMainTab] = useState('inbox')
-  const [filter, setFilter] = useState<'all' | 'unread' | 'read' | 'starred' | 'public'>('all')
-  const [questions, setQuestions] = useState<QuestionItem[]>(INITIAL_QUESTIONS)
-  const [replyDrafts, setReplyDrafts] = useState<Record<number, string>>({})
-  const [onScreenId, setOnScreenId] = useState<number | null>(1)
+  const [selectedShareTag, setSelectedShareTag] = useState('__none__')
+
+  const [demoQuestions, setDemoQuestions] = useState<QAItem[]>(createDemoReceiveQuestions)
+  const [demoSentQuestions] = useState<QAItem[]>([])
+  const [demoTags, setDemoTags] = useState<QATagInfo[]>(DEMO_QA_TAGS)
+  const [demoBlocked, setDemoBlocked] = useState<QABlockedSenders>({
+    anonymousHashCount: 1,
+    blockedBiliUids: [88442211],
+  })
+  const [demoDisplayId, setDemoDisplayId] = useState<number | null>(1)
+  const [liveDisplayId, setLiveDisplayId] = useState<number | null>(null)
+
+  const [replyOpen, setReplyOpen] = useState(false)
+  const [replyTarget, setReplyTarget] = useState<QAItem | null>(null)
+  const [replySaving, setReplySaving] = useState(false)
+  const [blockedDialogOpen, setBlockedDialogOpen] = useState(false)
+  const [updatingBlocked, setUpdatingBlocked] = useState(false)
+
+  const receiveQuery = useQuery({
+    queryKey: ['qa', 'receive', accountId, isDemoMode],
+    queryFn: async () => {
+      if (isDemoMode) return { questions: demoQuestions, reviewCount: 0 }
+      return studioGet<{ questions: QAItem[]; reviewCount: number }>('/api/qa/get-receive')
+    },
+    enabled: Boolean(accountId || isDemoMode),
+    staleTime: 20_000,
+  })
+
+  const sentQuery = useQuery({
+    queryKey: ['qa', 'send', accountId, isDemoMode],
+    queryFn: async () => {
+      if (isDemoMode) return demoSentQuestions
+      const list = await studioGet<QAItem[]>('/api/qa/get-send')
+      return Array.isArray(list) ? list : []
+    },
+    enabled: mainTab === 'sent' && Boolean(accountId || isDemoMode),
+    staleTime: 30_000,
+  })
+
+  const tagsQuery = useQuery({
+    queryKey: ['qa', 'tags', accountId, isDemoMode],
+    queryFn: async () => {
+      if (isDemoMode) return demoTags
+      if (!accountId) return []
+      const list = await studioGet<QATagInfo[]>('/api/qa/get-tags', {
+        params: { id: String(accountId) },
+      })
+      return Array.isArray(list) ? list : []
+    },
+    enabled: Boolean(accountId || isDemoMode),
+    staleTime: 60_000,
+  })
+
+  const blockedQuery = useQuery({
+    queryKey: ['qa', 'blocked-senders', accountId, isDemoMode],
+    queryFn: async () => {
+      if (isDemoMode) return demoBlocked
+      return studioGet<QABlockedSenders>('/api/qa/blocked-senders')
+    },
+    enabled: Boolean(accountId || isDemoMode),
+    staleTime: 30_000,
+  })
+
+  const currentDisplayQuery = useQuery({
+    queryKey: ['qa', 'current-and-settings', accountId, isDemoMode],
+    queryFn: async () => {
+      if (isDemoMode) return { current: null as QAItem | null }
+      return studioGet<{ current?: QAItem | null }>('/api/qa/get-current-and-settings', {
+        params: { id: String(accountId ?? '') },
+      })
+    },
+    enabled: Boolean(accountId && !isDemoMode),
+    staleTime: 15_000,
+  })
+
+  const allQuestions = useMemo(
+    () => (isDemoMode ? demoQuestions : (receiveQuery.data?.questions ?? [])),
+    [demoQuestions, isDemoMode, receiveQuery.data?.questions],
+  )
+  const normalQuestions = useMemo(
+    () => allQuestions.filter((q) => !q.reviewResult || q.reviewResult.isApproved === true),
+    [allQuestions],
+  )
+  const trashQuestions = useMemo(
+    () => allQuestions.filter((q) => q.reviewResult && q.reviewResult.isApproved === false),
+    [allQuestions],
+  )
+  const tags = isDemoMode ? demoTags : (tagsQuery.data ?? [])
+  const blockedSenders = isDemoMode
+    ? demoBlocked
+    : (blockedQuery.data ?? { anonymousHashCount: 0, blockedBiliUids: [] })
+
+  const displayQuestionId = isDemoMode
+    ? demoDisplayId
+    : (liveDisplayId ?? currentDisplayQuery.data?.current?.id ?? null)
+
+  const { draft, isDirty, isSaving, updateDraft, resetDraft, saveDraft } =
+    useSettingDraft<FullQuestionBoxSettings>({
+      source: account?.settings.questionBox as unknown as FullQuestionBoxSettings | undefined,
+      normalize: normalizeQuestionBoxSettings,
+      onSave: async (normalized) => {
+        await saveAccountSetting('QuestionBox', normalized, isDemoMode)
+        patchLocalSettings(
+          'questionBox',
+          normalized as unknown as typeof account extends { settings: infer S }
+            ? S extends { questionBox: infer Q }
+              ? Q
+              : never
+            : never,
+        )
+        toast.success('提问箱规则设置已保存')
+        return true
+      },
+    })
+
+  const publicQaBase = `${getStudioOrigin()}/@${encodeURIComponent(account?.name || 'demo')}/question-box`
+  const publicQaUrl =
+    selectedShareTag && selectedShareTag !== '__none__'
+      ? `${publicQaBase}?tag=${encodeURIComponent(selectedShareTag)}`
+      : publicQaBase
 
   const obsDisplayUrl = buildObsUrl('/obs/question-display', {
-    token: account?.token || 'demo',
-    style: account?.settings.questionDisplay.style || 'glass',
-  })
-  const publicQaUrl = `${getStudioOrigin()}/@${encodeURIComponent(account?.name || 'demo')}/qa`
-
-  const { draft, isDirty, isSaving, updateDraft, resetDraft, saveDraft } = useSettingDraft({
-    source: account
-      ? { box: account.settings.questionBox, display: account.settings.questionDisplay }
-      : undefined,
-    normalize: normalizeQaSettings,
-    onSave: async (normalized) => {
-      await saveAccountSetting('QuestionBox', normalized.box, isDemoMode)
-      await saveAccountSetting('QuestionDisplay', normalized.display, isDemoMode)
-      patchLocalSettings('questionBox', normalized.box)
-      patchLocalSettings('questionDisplay', normalized.display)
-      toast.success('提问箱与投屏配置已保存')
-      return true
-    },
+    id: account?.id || 10001,
+    token: account?.token || undefined,
   })
 
-  const filteredQuestions = useMemo(() => {
-    return [...questions]
-      .filter((q) => {
-        if (filter === 'unread') return q.status === 'unread'
-        if (filter === 'read') return q.status === 'read'
-        if (filter === 'starred') return q.starred
-        if (filter === 'public') return q.isPublic
-        return true
-      })
-      .toSorted((a, b) => Number(b.pinned) - Number(a.pinned) || b.id - a.id)
-  }, [questions, filter])
-
-  const handleSaveReply = (id: number) => {
-    const text = (replyDrafts[id] ?? '').trim()
-    if (!text) {
-      toast.warning('请先输入回复内容')
+  const updateQuestionInCache = (id: number, patch: Partial<QAItem>) => {
+    if (isDemoMode) {
+      setDemoQuestions((prev) => prev.map((q) => (q.id === id ? { ...q, ...patch } : q)))
       return
     }
-    setQuestions((prev) =>
-      prev.map((q) => (q.id === id ? { ...q, reply: text, status: 'read' } : q)),
+    queryClient.setQueryData<{ questions: QAItem[]; reviewCount: number }>(
+      ['qa', 'receive', accountId, isDemoMode],
+      (prev) => {
+        if (!prev) return prev
+        return {
+          ...prev,
+          questions: prev.questions.map((q) => (q.id === id ? { ...q, ...patch } : q)),
+        }
+      },
     )
-    toast.success('回复已保存')
   }
 
-  const handleCastToObs = (item: QuestionItem) => {
-    setOnScreenId(item.id)
-    setQuestions((prev) => prev.map((q) => (q.id === item.id ? { ...q, status: 'read' } : q)))
+  const removeQuestionFromCache = (ids: number[]) => {
+    const idSet = new Set(ids)
+    if (isDemoMode) {
+      setDemoQuestions((prev) => prev.filter((q) => !idSet.has(q.id)))
+      return
+    }
+    queryClient.setQueryData<{ questions: QAItem[]; reviewCount: number }>(
+      ['qa', 'receive', accountId, isDemoMode],
+      (prev) => {
+        if (!prev) return prev
+        return {
+          ...prev,
+          questions: prev.questions.filter((q) => !idSet.has(q.id)),
+        }
+      },
+    )
+  }
+
+  const publishQaDisplay = (payload: QAItem | null) => {
+    if (accountId && !isDemoMode) {
+      void getDefaultRealtimeBus()
+        .publish(`obs:display:qa:${accountId}`, 'SetCurrent', payload)
+        .catch(() => {})
+    }
     if (typeof BroadcastChannel !== 'undefined') {
       const bc = new BroadcastChannel('vtsuru:obs:question-display')
-      bc.postMessage({ id: item.id, sender: item.sender, content: item.content, reply: item.reply })
+      bc.postMessage({ eventName: 'SetCurrent', payload })
       bc.close()
     }
-    toast.success('已推送该提问到 OBS 投屏画面')
   }
 
-  const handleDelete = async (item: QuestionItem) => {
-    const ok = await confirm({
-      title: '删除该条提问？',
-      description: item.content.slice(0, 60),
-      confirmText: '确认删除',
-      destructive: true,
-    })
-    if (!ok) return
-    setQuestions((prev) => prev.filter((q) => q.id !== item.id))
-    if (onScreenId === item.id) setOnScreenId(null)
-    toast.success('提问已删除')
+  const handleSetCurrent = async (item: QAItem) => {
+    if (isDemoMode) {
+      setDemoDisplayId(item.id)
+    } else {
+      await studioPost('/api/qa/set-current', undefined, { params: { id: item.id } })
+      setLiveDisplayId(item.id)
+    }
+    publishQaDisplay(item)
+    toast.success('已设为当前投屏提问')
   }
+
+  const handleClearCurrent = async () => {
+    if (isDemoMode) {
+      setDemoDisplayId(null)
+    } else {
+      await studioPost('/api/qa/set-current', undefined, { params: { id: 0 } })
+      setLiveDisplayId(0)
+    }
+    publishQaDisplay(null)
+    toast.info('已清空当前投屏')
+  }
+
+  const handleReplySubmit = async (id: number, message: string, files: File[]) => {
+    setReplySaving(true)
+    try {
+      if (isDemoMode) {
+        updateQuestionInCache(id, {
+          answer: { message, createdAt: Math.floor(Date.now() / 1000) },
+          isReaded: true,
+        })
+        toast.success('回复已保存')
+        return true
+      }
+      const formData = new FormData()
+      formData.append('id', String(id))
+      formData.append('message', message)
+      for (const f of files) formData.append('files', f)
+      const updated = await studioPost<QAItem>('/api/qa/reply', formData)
+      updateQuestionInCache(id, updated?.answer ? updated : { answer: { message }, isReaded: true })
+      toast.success('回复已保存')
+      return true
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '回复失败')
+      return false
+    } finally {
+      setReplySaving(false)
+    }
+  }
+
+  const handleRead = async (item: QAItem, read: boolean) => {
+    if (!isDemoMode) {
+      await studioPost('/api/qa/read', undefined, {
+        params: { id: item.id, read: read ? 'true' : 'false' },
+      })
+    }
+    updateQuestionInCache(item.id, { isReaded: read })
+  }
+
+  const handleFavorite = async (item: QAItem, favorite: boolean) => {
+    if (!isDemoMode) {
+      await studioPost('/api/qa/favorite', undefined, { params: { id: item.id, favorite } })
+    }
+    updateQuestionInCache(item.id, { isFavorite: favorite })
+  }
+
+  const handlePin = async (item: QAItem, pin: boolean) => {
+    if (!isDemoMode) {
+      await studioPost('/api/qa/pin', undefined, { params: { id: item.id, pin } })
+    }
+    updateQuestionInCache(item.id, { isPinned: pin })
+    toast.success(pin ? '已置顶提问' : '已取消置顶')
+  }
+
+  const handleSetPublic = async (item: QAItem, isPublic: boolean) => {
+    if (!isDemoMode) {
+      await studioPost('/api/qa/public', undefined, {
+        params: { id: item.id, isPublic },
+      })
+    }
+    updateQuestionInCache(item.id, { isPublic })
+    toast.success(isPublic ? '已公开到提问页' : '已设为私密')
+  }
+
+  const handleUpdateTag = async (item: QAItem, tag: string | null) => {
+    if (!isDemoMode) {
+      await studioPost('/api/qa/update-tag', undefined, {
+        params: { id: item.id, tag: tag ?? '' },
+      })
+    }
+    updateQuestionInCache(item.id, { tag })
+    toast.success(tag ? `已标记话题 #${tag}` : '已清除话题')
+  }
+
+  const handleApprove = async (item: QAItem, approve: boolean) => {
+    if (!isDemoMode) {
+      await studioPost('/api/qa/approve', undefined, {
+        params: { id: item.id, approve },
+      })
+    }
+    updateQuestionInCache(item.id, {
+      reviewResult: { isApproved: approve },
+    })
+    toast.success(approve ? '已恢复至收件箱' : '已移入垃圾站')
+  }
+
+  const handleMarkNormal = async (item: QAItem) => {
+    if (!isDemoMode) {
+      await studioPost('/api/qa/mark-as-normal', undefined, { params: { id: item.id } })
+    }
+    updateQuestionInCache(item.id, { reviewResult: { isApproved: true } })
+    toast.success('已标记为正常提问')
+  }
+
+  const handleBlacklist = async (item: QAItem) => {
+    if (isDemoMode) {
+      setDemoBlocked((prev) => ({
+        anonymousHashCount: item.isAnonymous
+          ? prev.anonymousHashCount + 1
+          : prev.anonymousHashCount,
+        blockedBiliUids:
+          !item.isAnonymous && item.sender?.id
+            ? Array.from(new Set([...prev.blockedBiliUids, item.sender.id]))
+            : prev.blockedBiliUids,
+      }))
+    } else {
+      await studioPost('/api/qa/blacklist-sender', undefined, { params: { id: item.id } })
+      await queryClient.invalidateQueries({ queryKey: ['qa', 'blocked-senders'] })
+    }
+    removeQuestionFromCache([item.id])
+    toast.success('已拉黑发问来源并删除该提问')
+  }
+
+  const handleDelete = async (item: QAItem) => {
+    if (!isDemoMode) {
+      await studioPost('/api/qa/delete', undefined, { params: { id: item.id } })
+    }
+    removeQuestionFromCache([item.id])
+    if (displayQuestionId === item.id) {
+      if (isDemoMode) setDemoDisplayId(null)
+      else setLiveDisplayId(0)
+    }
+    toast.success('提问已彻底删除')
+  }
+
+  const handleBatchAction = async (
+    ids: number[],
+    action:
+      | 'read'
+      | 'unread'
+      | 'public'
+      | 'private'
+      | 'favorite'
+      | 'unfavorite'
+      | 'reject'
+      | 'delete'
+      | 'tag',
+    tag?: string | null,
+  ) => {
+    if (ids.length === 0) return
+    if (!isDemoMode) {
+      const opMap: Record<string, { operation: number; value?: string }> = {
+        read: { operation: 0, value: 'true' },
+        unread: { operation: 0, value: 'false' },
+        public: { operation: 1, value: 'true' },
+        private: { operation: 1, value: 'false' },
+        favorite: { operation: 2, value: 'true' },
+        unfavorite: { operation: 2, value: 'false' },
+        delete: { operation: 3 },
+        reject: { operation: 4 },
+        tag: { operation: 5, value: tag ?? '' },
+      }
+      const mapped = opMap[action]
+      if (mapped) {
+        await studioPost('/api/qa/batch', {
+          ids,
+          operation: mapped.operation,
+          value: mapped.value,
+        })
+      }
+    }
+    if (action === 'delete') {
+      removeQuestionFromCache(ids)
+    } else {
+      for (const id of ids) {
+        if (action === 'read') updateQuestionInCache(id, { isReaded: true })
+        else if (action === 'unread') updateQuestionInCache(id, { isReaded: false })
+        else if (action === 'public') updateQuestionInCache(id, { isPublic: true })
+        else if (action === 'private') updateQuestionInCache(id, { isPublic: false })
+        else if (action === 'favorite') updateQuestionInCache(id, { isFavorite: true })
+        else if (action === 'unfavorite') updateQuestionInCache(id, { isFavorite: false })
+        else if (action === 'reject')
+          updateQuestionInCache(id, { reviewResult: { isApproved: false } })
+        else if (action === 'tag') updateQuestionInCache(id, { tag: tag ?? null })
+      }
+    }
+    toast.success(`已批量处理 ${ids.length} 条提问`)
+  }
+
+  const handleAddTag = async (name: string) => {
+    if (isDemoMode) {
+      if (demoTags.some((t) => t.name === name)) {
+        toast.warning('该话题已存在')
+        return
+      }
+      setDemoTags((prev) => [{ name, visiable: true, createAt: Date.now() }, ...prev])
+      toast.success(`已添加话题 #${name}`)
+      return
+    }
+    await studioPost('/api/qa/add-tag', undefined, { params: { tag: name } })
+    toast.success(`已添加话题 #${name}`)
+    await queryClient.invalidateQueries({ queryKey: ['qa', 'tags'] })
+  }
+
+  const handleToggleTagVisible = async (name: string, visiable: boolean) => {
+    if (isDemoMode) {
+      setDemoTags((prev) => prev.map((t) => (t.name === name ? { ...t, visiable } : t)))
+      return
+    }
+    await studioPost('/api/qa/update-tag-visible', undefined, { params: { tag: name, visiable } })
+    await queryClient.invalidateQueries({ queryKey: ['qa', 'tags'] })
+  }
+
+  const handleDeleteTag = async (name: string) => {
+    if (isDemoMode) {
+      setDemoTags((prev) => prev.filter((t) => t.name !== name))
+      toast.success(`已删除话题 #${name}`)
+      return
+    }
+    await studioPost('/api/qa/delete-tag', undefined, { params: { tag: name } })
+    toast.success(`已删除话题 #${name}`)
+    await queryClient.invalidateQueries({ queryKey: ['qa', 'tags'] })
+  }
+
+  const handleUnblockUid = async (uid: number) => {
+    setUpdatingBlocked(true)
+    try {
+      if (isDemoMode) {
+        setDemoBlocked((prev) => ({
+          ...prev,
+          blockedBiliUids: prev.blockedBiliUids.filter((u) => u !== uid),
+        }))
+        toast.success(`已解除 UID ${uid} 的拉黑`)
+        return
+      }
+      const next = await studioPost<QABlockedSenders>('/api/qa/unblock-bili-uid', undefined, {
+        params: { uid },
+      })
+      queryClient.setQueryData(['qa', 'blocked-senders', accountId, isDemoMode], next)
+      toast.success(`已解除 UID ${uid} 的拉黑`)
+    } finally {
+      setUpdatingBlocked(false)
+    }
+  }
+
+  const handleClearAnonBlocked = async () => {
+    setUpdatingBlocked(true)
+    try {
+      if (isDemoMode) {
+        setDemoBlocked((prev) => ({ ...prev, anonymousHashCount: 0 }))
+        toast.success('已清空匿名来源黑名单')
+        return
+      }
+      const next = await studioPost<QABlockedSenders>('/api/qa/clear-blocked-senders')
+      queryClient.setQueryData(['qa', 'blocked-senders', accountId, isDemoMode], next)
+      toast.success('已清空匿名来源黑名单')
+    } finally {
+      setUpdatingBlocked(false)
+    }
+  }
+
+  const handleToggleEmailNotify = async (checked: boolean) => {
+    if (!isDemoMode) {
+      await saveAccountSetting(
+        'SendEmail',
+        { ...account?.settings.sendEmail, receiveQuestion: checked },
+        isDemoMode,
+      )
+    }
+    patchLocalSettings('sendEmail', {
+      receiveOrder: account?.settings.sendEmail.receiveOrder ?? true,
+      receiveQuestion: checked,
+    })
+    toast.success('邮件通知设置已保存')
+  }
+
+  const unreadCount = normalQuestions.filter((q) => !q.isReaded).length
+  const unrepliedCount = normalQuestions.filter((q) => !q.answer).length
+  const publicCount = normalQuestions.filter((q) => q.isPublic).length
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader
         title="提问箱管理"
-        description="审阅观众棉花糖投递、撰写公开回复、一键投屏至 OBS 并配置投递规则。"
+        description="审阅观众棉花糖投递、撰写回复、管理话题标签与黑名单，并一键推送到独立投屏与 OBS。"
         badge={
-          <StatusBadge tone={draft.box.enabled ? 'success' : 'neutral'}>
-            {draft.box.enabled ? '接收投递中' : '已暂停接收'}
+          <StatusBadge tone={!draft.pauseAccepting ? 'success' : 'neutral'}>
+            {!draft.pauseAccepting ? '接收投递中' : '已暂停接收'}
           </StatusBadge>
         }
         actions={
           <>
+            <Select
+              value={selectedShareTag}
+              onValueChange={(v) => {
+                if (v) setSelectedShareTag(v)
+              }}
+            >
+              <SelectTrigger className="w-36">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__">不附加话题</SelectItem>
+                {tags
+                  .filter((t) => t.visiable)
+                  .map((t) => (
+                    <SelectItem
+                      key={t.name}
+                      value={t.name}
+                    >
+                      #{t.name}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
             <CopyButton
               text={publicQaUrl}
               label="复制提问箱链接"
@@ -225,37 +561,69 @@ export default function QuestionBoxManagePage() {
             />
             <CopyButton
               text={obsDisplayUrl}
-              label="复制投屏 OBS 地址"
-              toastMessage="投屏 OBS 地址已复制"
+              label="复制 OBS 投屏"
+              toastMessage="OBS 投屏地址已复制"
             />
             <Button
               variant="outline"
               onClick={() => window.open(obsDisplayUrl, '_blank', 'noopener,noreferrer')}
             >
               <ExternalLink className="size-3.5" />
-              预览投屏
+              预览 OBS
             </Button>
+            <Button
+              variant="brand"
+              onClick={() => void navigate({ to: '/question-display' })}
+            >
+              <Tv className="size-3.5" />
+              投屏控制台
+            </Button>
+            <SimpleTooltip content="管理已屏蔽来源">
+              <Button
+                variant="outline"
+                size="icon-sm"
+                aria-label="管理已屏蔽来源"
+                onClick={() => setBlockedDialogOpen(true)}
+              >
+                <ShieldBan className="size-3.5" />
+              </Button>
+            </SimpleTooltip>
+            <SimpleTooltip content="刷新提问箱">
+              <Button
+                variant="outline"
+                size="icon-sm"
+                aria-label="刷新提问箱"
+                onClick={() => {
+                  void receiveQuery.refetch()
+                  if (mainTab === 'sent') void sentQuery.refetch()
+                }}
+              >
+                <RefreshCw
+                  className={`size-3.5 ${receiveQuery.isFetching ? 'animate-spin' : ''}`}
+                />
+              </Button>
+            </SimpleTooltip>
           </>
         }
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatMetric
-          label="全部提问"
-          value={questions.length}
+          label="收件总数"
+          value={normalQuestions.length}
           icon={<MessageSquareHeart className="size-3.5" />}
         />
         <StatMetric
-          label="待读提问"
-          value={questions.filter((q) => q.status === 'unread').length}
+          label="未读提问"
+          value={unreadCount}
         />
         <StatMetric
-          label="已精选"
-          value={questions.filter((q) => q.starred).length}
+          label="待回复"
+          value={unrepliedCount}
         />
         <StatMetric
           label="已公开展示"
-          value={questions.filter((q) => q.isPublic).length}
+          value={publicCount}
         />
       </div>
 
@@ -264,361 +632,122 @@ export default function QuestionBoxManagePage() {
         onValueChange={(v) => setMainTab(String(v))}
       >
         <TabsList>
-          <TabsTrigger value="inbox">提问列表 ({questions.length})</TabsTrigger>
-          <TabsTrigger value="settings">提问箱与投屏设置</TabsTrigger>
+          <TabsTrigger value="inbox">
+            <MessageSquareHeart className="size-3.5" />
+            收到的提问 ({normalQuestions.length})
+          </TabsTrigger>
+          <TabsTrigger value="sent">
+            <Send className="size-3.5" />
+            我发送的
+          </TabsTrigger>
+          <TabsTrigger value="trash">
+            <Trash2 className="size-3.5" />
+            垃圾站
+            {trashQuestions.length > 0 ? (
+              <Badge variant="warning">{trashQuestions.length}</Badge>
+            ) : null}
+          </TabsTrigger>
+          <TabsTrigger value="settings">
+            <Settings2 className="size-3.5" />
+            规则与标签设置
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent
           value="inbox"
-          className="space-y-4 pt-2"
+          className="pt-2"
         >
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                ['all', '全部'],
-                ['unread', '未读'],
-                ['read', '已读'],
-                ['starred', '精选'],
-                ['public', '已公开'],
-              ] as const
-            ).map(([val, label]) => (
-              <Button
-                key={val}
-                variant={filter === val ? 'secondary' : 'outline'}
-                onClick={() => setFilter(val)}
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
+          <QuestionBoxInboxTab
+            questions={normalQuestions}
+            tags={tags}
+            isLoading={receiveQuery.isLoading}
+            reviewingCount={receiveQuery.data?.reviewCount ?? 0}
+            displayQuestionId={displayQuestionId}
+            onRefresh={() => void receiveQuery.refetch()}
+            onOpenDisplayConsole={() => void navigate({ to: '/question-display' })}
+            onReply={(item) => {
+              setReplyTarget(item)
+              setReplyOpen(true)
+            }}
+            onSetCurrent={(item) => void handleSetCurrent(item)}
+            onClearCurrent={() => void handleClearCurrent()}
+            onRead={(item, read) => void handleRead(item, read)}
+            onFavorite={(item, fav) => void handleFavorite(item, fav)}
+            onPin={(item, pin) => void handlePin(item, pin)}
+            onSetPublic={(item, isPublic) => void handleSetPublic(item, isPublic)}
+            onUpdateTag={(item, tag) => void handleUpdateTag(item, tag)}
+            onApprove={(item, approve) => void handleApprove(item, approve)}
+            onBlacklist={(item) => void handleBlacklist(item)}
+            onDelete={(item) => void handleDelete(item)}
+            onBatchAction={handleBatchAction}
+          />
+        </TabsContent>
 
-          {filteredQuestions.length === 0 ? (
-            <SurfaceCard>
-              <Empty
-                icon={<MessageSquareHeart className="size-7" />}
-                title="该分类下暂无提问"
-                description="分享你的提问箱链接给观众，收到的投递会出现在这里。"
-              />
-            </SurfaceCard>
-          ) : (
-            <div className="space-y-3">
-              {filteredQuestions.map((item) => {
-                const isCasting = onScreenId === item.id
-                const replyValue = replyDrafts[item.id] ?? item.reply
-                return (
-                  <SurfaceCard
-                    key={item.id}
-                    padding="md"
-                    className="space-y-3"
-                  >
-                    <div className="flex-between flex-wrap gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                        <span className="font-semibold text-foreground">{item.sender}</span>
-                        <span className="text-[11px] text-muted-foreground">{item.createdAt}</span>
-                        {item.status === 'unread' ? (
-                          <StatusBadge tone="info">未读</StatusBadge>
-                        ) : null}
-                        {item.pinned ? <Badge variant="secondary">置顶</Badge> : null}
-                        {item.isPublic ? <Badge variant="outline">已公开</Badge> : null}
-                        {isCasting ? (
-                          <StatusBadge
-                            tone="success"
-                            pulse
-                          >
-                            正在投屏
-                          </StatusBadge>
-                        ) : null}
-                      </div>
+        <TabsContent
+          value="sent"
+          className="pt-2"
+        >
+          <QuestionBoxSentTab
+            questions={isDemoMode ? demoSentQuestions : (sentQuery.data ?? [])}
+            isLoading={sentQuery.isLoading}
+          />
+        </TabsContent>
 
-                      <div className="flex items-center gap-1">
-                        <SimpleTooltip content="推送到 OBS 投屏">
-                          <Button
-                            variant={isCasting ? 'brand' : 'outline'}
-                            onClick={() => handleCastToObs(item)}
-                          >
-                            <MonitorUp className="size-3.5" />
-                            {isCasting ? '投屏中' : '投屏'}
-                          </Button>
-                        </SimpleTooltip>
-                        <SimpleTooltip content={item.starred ? '取消精选' : '加入精选'}>
-                          <Button
-                            variant={item.starred ? 'secondary' : 'ghost'}
-                            size="icon-sm"
-                            aria-label="切换精选"
-                            onClick={() =>
-                              setQuestions((prev) =>
-                                prev.map((q) =>
-                                  q.id === item.id ? { ...q, starred: !q.starred } : q,
-                                ),
-                              )
-                            }
-                          >
-                            <Star
-                              className={`size-3.5 ${item.starred ? 'fill-amber-500 text-amber-500' : ''}`}
-                            />
-                          </Button>
-                        </SimpleTooltip>
-                        <SimpleTooltip content={item.isPublic ? '设为私密' : '公开到主页'}>
-                          <Button
-                            variant={item.isPublic ? 'secondary' : 'ghost'}
-                            size="icon-sm"
-                            aria-label="切换公开"
-                            onClick={() =>
-                              setQuestions((prev) =>
-                                prev.map((q) =>
-                                  q.id === item.id ? { ...q, isPublic: !q.isPublic } : q,
-                                ),
-                              )
-                            }
-                          >
-                            <Eye className="size-3.5" />
-                          </Button>
-                        </SimpleTooltip>
-                        <SimpleTooltip content={item.pinned ? '取消置顶' : '置顶提问'}>
-                          <Button
-                            variant={item.pinned ? 'secondary' : 'ghost'}
-                            size="icon-sm"
-                            aria-label="切换置顶"
-                            onClick={() =>
-                              setQuestions((prev) =>
-                                prev.map((q) =>
-                                  q.id === item.id ? { ...q, pinned: !q.pinned } : q,
-                                ),
-                              )
-                            }
-                          >
-                            <Pin className="size-3.5" />
-                          </Button>
-                        </SimpleTooltip>
-                        <SimpleTooltip content="删除提问">
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label="删除提问"
-                            onClick={() => void handleDelete(item)}
-                          >
-                            <Trash2 className="size-3.5 text-destructive" />
-                          </Button>
-                        </SimpleTooltip>
-                      </div>
-                    </div>
-
-                    <p className="text-xs text-foreground leading-relaxed bg-muted/40 rounded-md p-3">
-                      {item.content}
-                    </p>
-
-                    <div className="flex flex-wrap items-end gap-2">
-                      <div className="flex-1 min-w-52">
-                        <Input
-                          value={replyValue}
-                          onChange={(e) =>
-                            setReplyDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))
-                          }
-                          placeholder="输入主播回复内容..."
-                        />
-                      </div>
-                      <Button
-                        variant="outline"
-                        onClick={() => handleSaveReply(item.id)}
-                      >
-                        <Send className="size-3.5" />
-                        保存回复
-                      </Button>
-                      {item.status === 'unread' ? (
-                        <Button
-                          variant="ghost"
-                          onClick={() =>
-                            setQuestions((prev) =>
-                              prev.map((q) => (q.id === item.id ? { ...q, status: 'read' } : q)),
-                            )
-                          }
-                        >
-                          <Check className="size-3.5" />
-                          标为已读
-                        </Button>
-                      ) : null}
-                    </div>
-                  </SurfaceCard>
-                )
-              })}
-            </div>
-          )}
+        <TabsContent
+          value="trash"
+          className="pt-2"
+        >
+          <QuestionBoxTrashTab
+            questions={trashQuestions}
+            isLoading={receiveQuery.isLoading}
+            onMarkNormal={(item) => void handleMarkNormal(item)}
+            onBlacklist={(item) => void handleBlacklist(item)}
+            onDelete={(item) => void handleDelete(item)}
+          />
         </TabsContent>
 
         <TabsContent
           value="settings"
-          className="space-y-4 pt-2"
+          className="pt-2"
         >
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <SurfaceCard
-              padding="lg"
-              className="space-y-3"
-            >
-              <h2 className="text-sm font-semibold">提问箱接收规则</h2>
-              <SettingRow
-                title="启用提问箱"
-                description="关闭后公开页将停止接收新提问"
-                variant="line"
-              >
-                <Switch
-                  checked={draft.box.enabled}
-                  onCheckedChange={(v) =>
-                    updateDraft((d) => {
-                      d.box.enabled = v
-                    })
-                  }
-                />
-              </SettingRow>
-              <SettingRow
-                title="允许匿名提问"
-                description="观众无需展示个人昵称即可投递"
-                variant="line"
-              >
-                <Switch
-                  checked={draft.box.allowAnonymous}
-                  onCheckedChange={(v) =>
-                    updateDraft((d) => {
-                      d.box.allowAnonymous = v
-                    })
-                  }
-                />
-              </SettingRow>
-              <SettingRow
-                title="仅限认证观众投递"
-                description="要求完成 B 站弹幕快捷认证"
-                variant="line"
-              >
-                <Switch
-                  checked={draft.box.requireLogin}
-                  onCheckedChange={(v) =>
-                    updateDraft((d) => {
-                      d.box.requireLogin = v
-                    })
-                  }
-                />
-              </SettingRow>
-              <SettingRow
-                title="允许附带图片"
-                description="支持观众上传单张参考图"
-                variant="line"
-              >
-                <Switch
-                  checked={draft.box.allowImage}
-                  onCheckedChange={(v) =>
-                    updateDraft((d) => {
-                      d.box.allowImage = v
-                    })
-                  }
-                />
-              </SettingRow>
-              <FormField label="最大字数限制">
-                <NumberField
-                  min={50}
-                  max={2000}
-                  step={50}
-                  value={draft.box.maxLength}
-                  onValueChange={(v) => {
-                    if (v !== null)
-                      updateDraft((d) => {
-                        d.box.maxLength = v
-                      })
-                  }}
-                />
-              </FormField>
-              <FormField label="提问箱引导语">
-                <Textarea
-                  rows={3}
-                  value={draft.box.welcomeText}
-                  onChange={(e) =>
-                    updateDraft((d) => {
-                      d.box.welcomeText = e.target.value
-                    })
-                  }
-                />
-              </FormField>
-            </SurfaceCard>
-
-            <SurfaceCard
-              padding="lg"
-              className="space-y-3"
-            >
-              <h2 className="text-sm font-semibold">OBS 投屏样式 (/obs/question-display)</h2>
-              <FormField label="投屏卡片风格">
-                <Select
-                  value={draft.display.style}
-                  onValueChange={(v) => {
-                    if (v)
-                      updateDraft((d) => {
-                        d.display.style = v
-                      })
-                  }}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="classic">经典深色 (classic)</SelectItem>
-                    <SelectItem value="fresh">清新浅色 (fresh)</SelectItem>
-                    <SelectItem value="glass">毛玻璃 (glass)</SelectItem>
-                    <SelectItem value="minimal">极简 (minimal)</SelectItem>
-                    <SelectItem value="transparent">纯透明描边 (transparent)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </FormField>
-              <div className="grid grid-cols-2 gap-3">
-                <FormField label="正文字号 (px)">
-                  <NumberField
-                    min={12}
-                    max={36}
-                    value={draft.display.fontSize}
-                    onValueChange={(v) => {
-                      if (v !== null)
-                        updateDraft((d) => {
-                          d.display.fontSize = v
-                        })
-                    }}
-                  />
-                </FormField>
-                <FormField label="卡片最大宽度 (px)">
-                  <NumberField
-                    min={320}
-                    max={1200}
-                    step={20}
-                    value={draft.display.maxWidth}
-                    onValueChange={(v) => {
-                      if (v !== null)
-                        updateDraft((d) => {
-                          d.display.maxWidth = v
-                        })
-                    }}
-                  />
-                </FormField>
-              </div>
-              <SettingRow
-                title="投屏显示投递时间"
-                description="在卡片底栏附带投稿时间"
-                variant="compact"
-              >
-                <Switch
-                  checked={draft.display.showTime}
-                  onCheckedChange={(v) =>
-                    updateDraft((d) => {
-                      d.display.showTime = v
-                    })
-                  }
-                />
-              </SettingRow>
-            </SurfaceCard>
-          </div>
-
-          <DraftSaveBar
+          <QuestionBoxSettingsTab
+            draft={draft}
             isDirty={isDirty}
             isSaving={isSaving}
-            onSave={saveDraft}
-            onReset={resetDraft}
+            tags={tags}
+            blockedSenders={blockedSenders}
+            updatingBlocked={updatingBlocked}
+            receiveQuestionEmail={account?.settings.sendEmail.receiveQuestion ?? true}
+            onUpdateDraft={updateDraft}
+            onSaveDraft={saveDraft}
+            onResetDraft={resetDraft}
+            onAddTag={handleAddTag}
+            onToggleTagVisible={handleToggleTagVisible}
+            onDeleteTag={handleDeleteTag}
+            onOpenBlockedDialog={() => setBlockedDialogOpen(true)}
+            onUnblockUid={handleUnblockUid}
+            onClearAnonymousBlocked={handleClearAnonBlocked}
+            onToggleEmailNotify={handleToggleEmailNotify}
           />
         </TabsContent>
       </Tabs>
+
+      <QuestionReplyDialog
+        open={replyOpen}
+        onOpenChange={setReplyOpen}
+        question={replyTarget}
+        saving={replySaving}
+        onSubmit={handleReplySubmit}
+      />
+
+      <BlockedSendersDialog
+        open={blockedDialogOpen}
+        onOpenChange={setBlockedDialogOpen}
+        blockedSenders={blockedSenders}
+        updating={updatingBlocked}
+        onUnblockUid={handleUnblockUid}
+        onClearAnonymous={handleClearAnonBlocked}
+      />
     </div>
   )
 }

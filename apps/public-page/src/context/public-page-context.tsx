@@ -19,6 +19,7 @@ import { createContext, type ReactNode, useContext, useState } from 'react'
 
 import { resolveFileUrl } from '../api/public-queries'
 import type { BiliProfile, PublicUserInfo } from '../api/types'
+import { ViewerAuthProvider } from './viewer-auth'
 
 export interface PublicSearchParams {
   as?: string
@@ -93,6 +94,8 @@ function resolveRouteSlice(
   const segment = rest.replace(/^\/+/, '').split('/')[0] ?? ''
   if (!segment) return { menuKey: 'home', slug: null }
   if (segment === 'point') return { menuKey: 'goods', slug: null }
+  if (segment === 'songs' || segment === 'live-request') return { menuKey: 'song-list', slug: null }
+  if (segment === 'checkin') return { menuKey: 'check-in', slug: null }
   const builtin = USER_FEATURE_DEFINITIONS.find((f) => f.pathSegment === segment)
   if (builtin) return { menuKey: builtin.key, slug: null }
   return { menuKey: `page:${segment}`, slug: segment }
@@ -279,7 +282,11 @@ export function PublicPageProvider({
     navigateTo,
   }
 
-  return <PublicPageContext.Provider value={value}>{children}</PublicPageContext.Provider>
+  return (
+    <PublicPageContext.Provider value={value}>
+      <ViewerAuthProvider isDemoFallback={isDemoFallback}>{children}</ViewerAuthProvider>
+    </PublicPageContext.Provider>
+  )
 }
 
 export function usePublicPage(): PublicPageContextValue {

@@ -222,6 +222,12 @@ const manageQuestionBoxRoute = createRoute({
   component: wrapLazy(() => import('./pages/manage/QuestionBoxManagePage'), true),
 })
 
+const questionDisplayRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/question-display',
+  component: wrapLazy(() => import('./pages/manage/question-box/QuestionDisplayStage'), false),
+})
+
 const managePointRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/manage/point',
@@ -499,6 +505,7 @@ const routeTree = rootRoute.addChildren([
   manageDanmujiRoute,
   manageScheduleRoute,
   manageQuestionBoxRoute,
+  questionDisplayRoute,
   managePointRoute,
   manageQueueRoute,
   manageLotteryRoute,

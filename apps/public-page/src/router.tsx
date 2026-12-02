@@ -15,7 +15,10 @@ import { lazy, type ReactNode, Suspense } from 'react'
 
 import { publicBootstrapQueryOptions } from './api/public-queries'
 import { PublicPageProvider, type PublicSearchParams } from './context/public-page-context'
-import { SiteTemplateShell } from './shell/SiteTemplateShell'
+
+const LazySiteTemplateShell = lazy(() =>
+  import('./shell/SiteTemplateShell').then((m) => ({ default: m.SiteTemplateShell })),
+)
 
 const LazyHomePage = lazy(() => import('./pages/HomePage'))
 const LazySongListPage = lazy(() => import('./pages/SongListPage'))
@@ -264,9 +267,17 @@ function PublicUserShell({
       pagesSettings={bundle.pagesSettings}
       isDemoFallback={bundle.isDemoFallback}
     >
-      <SiteTemplateShell>
-        <Outlet />
-      </SiteTemplateShell>
+      <Suspense
+        fallback={
+          <div className="flex-center min-h-screen w-full bg-background text-foreground">
+            <Spin label="加载展示页布局..." />
+          </div>
+        }
+      >
+        <LazySiteTemplateShell>
+          <Outlet />
+        </LazySiteTemplateShell>
+      </Suspense>
     </PublicPageProvider>
   )
 }
@@ -380,7 +391,34 @@ function createPublicSubRoutes<TParent extends AnyRoute>(parentRoute: TParent) {
     }),
     createRoute({
       getParentRoute: () => parentRoute,
+      path: '/songs',
+      component: () => (
+        <PageSuspense>
+          <LazySongListPage />
+        </PageSuspense>
+      ),
+    }),
+    createRoute({
+      getParentRoute: () => parentRoute,
+      path: '/live-request',
+      component: () => (
+        <PageSuspense>
+          <LazySongListPage />
+        </PageSuspense>
+      ),
+    }),
+    createRoute({
+      getParentRoute: () => parentRoute,
       path: '/question-box',
+      component: () => (
+        <PageSuspense>
+          <LazyQuestionBoxPage />
+        </PageSuspense>
+      ),
+    }),
+    createRoute({
+      getParentRoute: () => parentRoute,
+      path: '/qa',
       component: () => (
         <PageSuspense>
           <LazyQuestionBoxPage />
@@ -417,6 +455,15 @@ function createPublicSubRoutes<TParent extends AnyRoute>(parentRoute: TParent) {
     createRoute({
       getParentRoute: () => parentRoute,
       path: '/check-in',
+      component: () => (
+        <PageSuspense>
+          <LazyCheckInPage />
+        </PageSuspense>
+      ),
+    }),
+    createRoute({
+      getParentRoute: () => parentRoute,
+      path: '/checkin',
       component: () => (
         <PageSuspense>
           <LazyCheckInPage />

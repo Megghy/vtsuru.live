@@ -1,22 +1,59 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useLocation } from '@tanstack/react-router'
 import {
   Badge,
   Button,
+  Checkbox,
   CopyButton,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   Empty,
   Input,
+  Label,
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
   Spin,
   StatMetric,
   SurfaceCard,
   Tabs,
   TabsList,
   TabsTrigger,
+  toast,
 } from '@vtsuru/ui'
-import { Disc3, Music, Radio, Search, X } from 'lucide-react'
-import { useState } from 'react'
+import {
+  ArrowUp,
+  Copy,
+  Disc3,
+  ListMusic,
+  Music,
+  Radio,
+  Search,
+  Sparkles,
+  Undo2,
+  X,
+} from 'lucide-react'
+import { useEffect, useState } from 'react'
 
-import { songListQueryOptions, songRequestStateQueryOptions } from '../api/public-queries'
+import {
+  addSongRequestFromWeb,
+  cancelSongRequestFromWeb,
+  prioritySongRequestFromWeb,
+} from '../api/public-mutations'
+import {
+  fetchViewerPoints,
+  songListQueryOptions,
+  songRequestStateQueryOptions,
+} from '../api/public-queries'
+import type { PublicSongItem, PublicSongRequestItem, PublicSongRequestState } from '../api/types'
 import { usePublicPage } from '../context/public-page-context'
+import { useViewerAuth } from '../context/viewer-auth'
 
 const PINYIN_BOUNDARIES: ReadonlyArray<readonly [string, string]> = [
   ['A', '阿'],
@@ -90,25 +127,74 @@ function getSongInitial(name: string): string {
   return '#'
 }
 
+function readCooldownMs(ownerId: number): number {
+  if (typeof window === 'undefined') return 0
+  try {
+    const raw = window.localStorage.getItem(`SongList.Cooldown.${ownerId}`)
+    const parsed = raw ? Number(raw) : 0
+    return Number.isFinite(parsed) ? parsed : 0
+  } catch {
+    return 0
+  }
+}
+
+function writeCooldownMs(ownerId: number, nextMs: number): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(`SongList.Cooldown.${ownerId}`, String(nextMs))
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 function SongListPage() {
+  const location = useLocation()
+  const queryClient = useQueryClient()
   const { userInfo, isDemoFallback } = usePublicPage()
+  const { viewer, isAuthed, isSiteLoggedIn, openAuthDialog } = useViewerAuth()
+
   const songsQuery = useQuery(songListQueryOptions(userInfo.id, isDemoFallback))
   const reqQuery = useQuery(songRequestStateQueryOptions(userInfo.id, isDemoFallback))
+  const pointsQuery = useQuery({
+    queryKey: ['public-page', 'viewer-points', userInfo.id, isAuthed, isDemoFallback],
+    queryFn: ({ signal }) => fetchViewerPoints(userInfo.id, isDemoFallback, signal),
+    enabled: isAuthed && userInfo.id > 0,
+  })
 
   const [keyword, setKeyword] = useState('')
   const [selectedLang, setSelectedLang] = useState('all')
   const [selectedTag, setSelectedTag] = useState('all')
+  const [selectedProficiency, setSelectedProficiency] = useState('all')
   const [selectedInitial, setSelectedInitial] = useState('all')
   const [specialFilter, setSpecialFilter] = useState<'all' | 'sc' | 'guard'>('all')
+  const [queueOpen, setQueueOpen] = useState(() => location.pathname.endsWith('/live-request'))
+  const [pendingSong, setPendingSong] = useState<PublicSongItem | null>(null)
+  const [usePriority, setUsePriority] = useState(false)
+  const [nextCooldownAt, setNextCooldownAt] = useState(() => readCooldownMs(userInfo.id))
+  const [nowMs, setNowMs] = useState(() => Date.now())
 
   const songs = songsQuery.data ?? []
   const reqState = reqQuery.data
-  const orderPrefix = reqState?.setting?.orderPrefix || '点歌'
+  const setting = reqState?.setting ?? null
+  const orderPrefix = setting?.orderPrefix || '点歌'
   const queueSongs = reqState?.songs ?? []
   const currentSong = queueSongs[0]
 
+  const cooldownRemainingSec = Math.max(0, Math.ceil((nextCooldownAt - nowMs) / 1000))
+
+  useEffect(() => {
+    if (cooldownRemainingSec <= 0) return
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now())
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [cooldownRemainingSec])
+
   const languages = [...new Set(songs.flatMap((s) => s.language ?? []).filter(Boolean))]
   const tags = [...new Set(songs.flatMap((s) => s.tags ?? []).filter(Boolean))]
+  const proficiencies = [
+    ...new Set(songs.map((s) => s.proficiency?.trim()).filter((p): p is string => Boolean(p))),
+  ]
 
   const availableInitials = new Set(songs.map((s) => getSongInitial(s.name)))
   const kw = keyword.trim().toLowerCase()
@@ -118,6 +204,7 @@ function SongListPage() {
       const haystack = [
         song.name,
         song.translateName ?? '',
+        ...(song.aliases ?? []),
         ...song.author,
         ...song.tags,
         ...(song.language ?? []),
@@ -128,6 +215,9 @@ function SongListPage() {
     }
     if (selectedLang !== 'all' && !(song.language ?? []).includes(selectedLang)) return false
     if (selectedTag !== 'all' && !song.tags.includes(selectedTag)) return false
+    if (selectedProficiency !== 'all' && song.proficiency?.trim() !== selectedProficiency) {
+      return false
+    }
     if (selectedInitial !== 'all' && getSongInitial(song.name) !== selectedInitial) return false
     if (specialFilter === 'sc' && !song.options?.scMinPrice) return false
     if (
@@ -143,6 +233,7 @@ function SongListPage() {
     kw.length > 0 ||
     selectedLang !== 'all' ||
     selectedTag !== 'all' ||
+    selectedProficiency !== 'all' ||
     selectedInitial !== 'all' ||
     specialFilter !== 'all'
 
@@ -150,8 +241,186 @@ function SongListPage() {
     setKeyword('')
     setSelectedLang('all')
     setSelectedTag('all')
+    setSelectedProficiency('all')
     setSelectedInitial('all')
     setSpecialFilter('all')
+  }
+
+  const basePointCost = setting?.enablePointRequest ? Math.max(0, setting.pointRequestCost ?? 0) : 0
+  const priorityPointCost = setting?.allowPointPriority
+    ? Math.max(0, setting.pointPriorityCost ?? 0)
+    : 0
+  const totalPointCost = basePointCost + (usePriority ? priorityPointCost : 0)
+
+  const addMutation = useMutation({
+    mutationFn: ({ song, priority }: { song: PublicSongItem; priority: boolean }) =>
+      addSongRequestFromWeb({
+        targetId: userInfo.id,
+        songKey: song.key,
+        usePriority: priority,
+        isDemo: isDemoFallback,
+      }),
+    onSuccess: (_res, vars) => {
+      const costSec =
+        setting?.enableWebCooldown && (setting.webCooldownSecond ?? 0) > 0
+          ? setting.webCooldownSecond!
+          : 30
+      const until = Date.now() + costSec * 1000
+      setNextCooldownAt(until)
+      setNowMs(Date.now())
+      writeCooldownMs(userInfo.id, until)
+
+      if (isDemoFallback) {
+        const nextEntry: PublicSongRequestItem = {
+          id: Date.now(),
+          songName: vars.song.name,
+          song: vars.song,
+          status: 0,
+          createAt: Date.now(),
+          requestBy: viewer?.name ?? '网页点歌观众',
+          user: viewer ? { uid: viewer.userId, name: viewer.name } : undefined,
+          priorityLevel: vars.priority ? 1 : 0,
+          pointCost: totalPointCost,
+        }
+        queryClient.setQueryData<PublicSongRequestState>(
+          ['public-page', 'song-request', userInfo.id, isDemoFallback],
+          (prev) => ({
+            setting: prev?.setting ?? setting,
+            songs: vars.priority
+              ? [
+                  ...(prev?.songs.filter((s) => s.status === 1) ?? []),
+                  nextEntry,
+                  ...(prev?.songs.filter((s) => s.status !== 1) ?? []),
+                ]
+              : [...(prev?.songs ?? []), nextEntry],
+          }),
+        )
+      } else {
+        void queryClient.invalidateQueries({ queryKey: ['public-page', 'song-request'] })
+        void queryClient.invalidateQueries({ queryKey: ['public-page', 'viewer-points'] })
+      }
+      toast.success(
+        vars.priority ? `已点歌《${vars.song.name}》并积分插队` : `已点歌《${vars.song.name}》`,
+      )
+      setPendingSong(null)
+      setUsePriority(false)
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : '点歌失败')
+    },
+  })
+
+  const priorityMutation = useMutation({
+    mutationFn: (requestId: number) =>
+      prioritySongRequestFromWeb({
+        targetId: userInfo.id,
+        requestId,
+        isDemo: isDemoFallback,
+      }),
+    onSuccess: (_res, requestId) => {
+      if (isDemoFallback) {
+        queryClient.setQueryData<PublicSongRequestState>(
+          ['public-page', 'song-request', userInfo.id, isDemoFallback],
+          (prev) => {
+            if (!prev) return prev
+            const target = prev.songs.find((s) => s.id === requestId)
+            if (!target) return prev
+            const updated = { ...target, priorityLevel: 1 }
+            const singing = prev.songs.filter((s) => s.status === 1 && s.id !== requestId)
+            const rest = prev.songs.filter((s) => s.status !== 1 && s.id !== requestId)
+            return { ...prev, songs: [...singing, updated, ...rest] }
+          },
+        )
+      } else {
+        void queryClient.invalidateQueries({ queryKey: ['public-page', 'song-request'] })
+        void queryClient.invalidateQueries({ queryKey: ['public-page', 'viewer-points'] })
+      }
+      toast.success('已使用积分插队提升顺位')
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : '插队失败')
+    },
+  })
+
+  const cancelMutation = useMutation({
+    mutationFn: (requestId: number) =>
+      cancelSongRequestFromWeb({
+        targetId: userInfo.id,
+        requestId,
+        isDemo: isDemoFallback,
+      }),
+    onSuccess: (res, requestId) => {
+      if (isDemoFallback) {
+        queryClient.setQueryData<PublicSongRequestState>(
+          ['public-page', 'song-request', userInfo.id, isDemoFallback],
+          (prev) =>
+            prev ? { ...prev, songs: prev.songs.filter((s) => s.id !== requestId) } : prev,
+        )
+      } else {
+        void queryClient.invalidateQueries({ queryKey: ['public-page', 'song-request'] })
+        void queryClient.invalidateQueries({ queryKey: ['public-page', 'viewer-points'] })
+      }
+      toast.success(
+        res.pointRefunded && res.refundedAmount > 0
+          ? `已撤回点歌，退还 ${res.refundedAmount} 积分`
+          : '已撤回点歌',
+      )
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : '撤回失败')
+    },
+  })
+
+  const copyCommand = async (song: PublicSongItem, notice?: string) => {
+    const cmd = `${orderPrefix} ${song.name}`.trim()
+    try {
+      await navigator.clipboard.writeText(cmd)
+      toast.info(notice ? `${notice}（已复制：${cmd}）` : `已复制点歌指令：${cmd}`)
+    } catch {
+      toast.warning(notice || `请复制点歌指令：${cmd}`)
+    }
+  }
+
+  const handleRequestSong = (song: PublicSongItem) => {
+    if (song.isDisabled) {
+      toast.warning('主播暂未开放此曲目点歌')
+      return
+    }
+    if ((song.options?.scMinPrice ?? 0) > 0) {
+      void copyCommand(song, `此曲目需在直播间发送至少 ¥${song.options?.scMinPrice} 的 SC 醒目留言`)
+      return
+    }
+    if ((song.options?.fanMedalMinLevel ?? 0) > 0) {
+      void copyCommand(
+        song,
+        `此曲目需佩戴 ≥ ${song.options?.fanMedalMinLevel} 级粉丝牌发送弹幕点播`,
+      )
+      return
+    }
+    if (!setting?.allowFromWeb) {
+      void copyCommand(song, '主播未开启网页点歌，请前往直播间发送弹幕')
+      return
+    }
+    const needGuard = Boolean(
+      song.options?.needJianzhang || song.options?.needTidu || song.options?.needZongdu,
+    )
+    if (needGuard && !isAuthed) {
+      toast.warning('该曲目包含大航海要求，请先完成观众身份认证')
+      openAuthDialog()
+      return
+    }
+    if (!setting.allowAnonymousFromWeb && !isAuthed && !isSiteLoggedIn) {
+      toast.warning('主播已关闭匿名网页点歌，请先认证观众身份')
+      openAuthDialog()
+      return
+    }
+    if (cooldownRemainingSec > 0 && !isSiteLoggedIn) {
+      toast.warning(`网页点歌冷却中，请 ${cooldownRemainingSec} 秒后再试`)
+      return
+    }
+
+    setUsePriority(false)
+    setPendingSong(song)
   }
 
   return (
@@ -163,16 +432,35 @@ function SongListPage() {
             <span>歌单与点歌</span>
           </h1>
           <p className="m-0 mt-0.5 text-xs text-muted-foreground">
-            点击任意曲目右侧按钮即可复制点歌指令，在直播间弹幕发送即可点唱。
+            {setting?.allowFromWeb
+              ? '支持网页直接点歌或一键复制直播间弹幕点歌指令。'
+              : '点击任意曲目右侧按钮即可复制点歌指令，在直播间弹幕发送即可点唱。'}
           </p>
         </div>
-        <Badge
-          variant={reqState?.setting?.enableOnStreaming ? 'default' : 'secondary'}
-          className="gap-1"
-        >
-          <Radio className="size-3" />
-          <span>{reqState?.setting?.enableOnStreaming ? '点歌开放中' : '仅展示歌单'}</span>
-        </Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge
+            variant={setting?.allowFromWeb || setting?.enableOnStreaming ? 'default' : 'secondary'}
+            className="gap-1"
+          >
+            <Radio className="size-3" />
+            <span>
+              {setting?.allowFromWeb
+                ? '网页点歌开放'
+                : setting?.enableOnStreaming
+                  ? '弹幕点歌开放'
+                  : '仅展示歌单'}
+            </span>
+          </Badge>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setQueueOpen(true)}
+            className="gap-1.5"
+          >
+            <ListMusic className="size-3.5" />
+            <span>待唱队列 ({queueSongs.length})</span>
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
@@ -204,12 +492,14 @@ function SongListPage() {
               <span className="shrink-0 text-muted-foreground">· {currentSong.requestBy}</span>
             )}
           </div>
-          <Badge
-            variant="secondary"
+          <Button
+            variant="ghost"
+            size="xs"
+            onClick={() => setQueueOpen(true)}
             className="tabular-nums"
           >
-            共 {queueSongs.length} 首待唱
-          </Badge>
+            查看全部 {queueSongs.length} 首
+          </Button>
         </SurfaceCard>
       )}
 
@@ -219,7 +509,7 @@ function SongListPage() {
             <Input
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
-              placeholder="搜索歌名、译名、歌手或标签..."
+              placeholder="搜索歌名、译名、别名、歌手或标签..."
               aria-label="搜索歌单"
             />
           </div>
@@ -263,6 +553,29 @@ function SongListPage() {
                 onClick={() => setSelectedLang(lang)}
               >
                 {lang}
+              </Button>
+            ))}
+          </div>
+        )}
+
+        {proficiencies.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] text-muted-foreground">熟练度：</span>
+            <Button
+              variant={selectedProficiency === 'all' ? 'default' : 'outline'}
+              size="xs"
+              onClick={() => setSelectedProficiency('all')}
+            >
+              全部
+            </Button>
+            {proficiencies.map((prof) => (
+              <Button
+                key={prof}
+                variant={selectedProficiency === prof ? 'default' : 'outline'}
+                size="xs"
+                onClick={() => setSelectedProficiency(prof)}
+              >
+                {prof}
               </Button>
             ))}
           </div>
@@ -342,7 +655,7 @@ function SongListPage() {
       ) : (
         <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
           {filteredSongs.map((song) => {
-            const command = `${orderPrefix} ${song.name}`
+            const command = `${orderPrefix} ${song.name}`.trim()
             const guardRequired = song.options?.needZongdu
               ? '总督'
               : song.options?.needTidu
@@ -350,6 +663,12 @@ function SongListPage() {
                 : song.options?.needJianzhang
                   ? '舰长'
                   : null
+            const webEligible =
+              Boolean(setting?.allowFromWeb) &&
+              !song.isDisabled &&
+              !(song.options?.scMinPrice && song.options.scMinPrice > 0) &&
+              !(song.options?.fanMedalMinLevel && song.options.fanMedalMinLevel > 0)
+
             return (
               <SurfaceCard
                 key={song.id}
@@ -367,6 +686,11 @@ function SongListPage() {
                         ({song.translateName})
                       </span>
                     )}
+                    {song.keyShift && (
+                      <span className="font-mono text-[10px] text-muted-foreground">
+                        [{song.keyShift}]
+                      </span>
+                    )}
                   </div>
                   <div className="truncate text-xs text-muted-foreground">
                     {song.author.join(' / ') || '未知原唱'}
@@ -381,6 +705,7 @@ function SongListPage() {
                         {lang}
                       </Badge>
                     ))}
+                    {song.proficiency && <Badge variant="secondary">{song.proficiency}</Badge>}
                     {song.tags.map((tag) => (
                       <Badge
                         key={tag}
@@ -400,18 +725,241 @@ function SongListPage() {
                     {guardRequired && <Badge variant="default">{guardRequired}专属</Badge>}
                   </div>
                 </div>
-                <CopyButton
-                  text={command}
-                  label="点歌"
-                  copiedLabel="已复制"
-                  tooltip={`复制指令：${command}`}
-                  toastMessage={`已复制点歌指令：${command}`}
-                />
+                <div className="flex shrink-0 items-center gap-1">
+                  <CopyButton
+                    text={command}
+                    iconOnly
+                    variant="ghost"
+                    tooltip={`复制点歌指令：${command}`}
+                    toastMessage={`已复制点歌指令：${command}`}
+                  />
+                  <Button
+                    variant={webEligible ? 'default' : 'outline'}
+                    size="xs"
+                    disabled={Boolean(song.isDisabled)}
+                    onClick={() => handleRequestSong(song)}
+                  >
+                    {webEligible ? '在线点歌' : '复制点歌'}
+                  </Button>
+                </div>
               </SurfaceCard>
             )
           })}
         </div>
       )}
+
+      {/* 网页点歌确认弹窗 */}
+      <Dialog
+        open={pendingSong !== null}
+        onOpenChange={(open) => !open && setPendingSong(null)}
+      >
+        <DialogContent className="sm:max-w-md">
+          {pendingSong && (
+            <>
+              <DialogHeader>
+                <DialogTitle>确认在线点歌</DialogTitle>
+                <DialogDescription>
+                  即将点播曲目《{pendingSong.name}》
+                  {pendingSong.author.length > 0 ? ` · ${pendingSong.author.join(' / ')}` : ''}
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-3 text-xs">
+                {(basePointCost > 0 || setting?.allowPointPriority) && (
+                  <>
+                    <div className="flex-between rounded-[var(--radius)] border border-border bg-muted/40 px-3 py-2">
+                      <span className="text-muted-foreground">基础点歌消耗</span>
+                      <span className="font-mono font-semibold text-foreground tabular-nums">
+                        {basePointCost > 0 ? `${basePointCost} 积分` : '免费'}
+                      </span>
+                    </div>
+
+                    {setting?.allowPointPriority && (
+                      <div className="flex-between rounded-[var(--radius)] border border-border px-3 py-2">
+                        <div className="flex items-center gap-2">
+                          <Checkbox
+                            id="song-priority-check"
+                            checked={usePriority}
+                            onCheckedChange={(v) => setUsePriority(Boolean(v))}
+                          />
+                          <Label
+                            htmlFor="song-priority-check"
+                            className="cursor-pointer text-xs font-normal"
+                          >
+                            使用积分插队（排在普通队伍前）
+                          </Label>
+                        </div>
+                        <span className="font-mono font-semibold text-primary tabular-nums">
+                          +{priorityPointCost} 积分
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="flex-between border-t border-border pt-2">
+                      <span className="text-muted-foreground">
+                        合计消耗：
+                        <strong className="font-mono text-foreground tabular-nums">
+                          {totalPointCost} 积分
+                        </strong>
+                      </span>
+                      {isAuthed ? (
+                        <span className="text-muted-foreground">
+                          当前余额：
+                          <strong className="font-mono text-foreground tabular-nums">
+                            {pointsQuery.data ?? '...'}
+                          </strong>
+                        </span>
+                      ) : (
+                        <Button
+                          variant="link"
+                          size="xs"
+                          onClick={openAuthDialog}
+                          className="px-0"
+                        >
+                          需先认证 B站账号
+                        </Button>
+                      )}
+                    </div>
+                  </>
+                )}
+
+                {cooldownRemainingSec > 0 && !isSiteLoggedIn && (
+                  <div className="rounded-[var(--radius)] border border-border bg-muted/40 px-3 py-2 text-muted-foreground">
+                    距离下次点歌冷却还有 {cooldownRemainingSec} 秒
+                  </div>
+                )}
+              </div>
+
+              <DialogFooter className="flex-wrap gap-2">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void copyCommand(pendingSong)}
+                  className="mr-auto gap-1.5 text-muted-foreground"
+                >
+                  <Copy className="size-3.5" />
+                  <span>复制弹幕</span>
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={addMutation.isPending}
+                  onClick={() => setPendingSong(null)}
+                >
+                  取消
+                </Button>
+                <Button
+                  disabled={
+                    addMutation.isPending ||
+                    (totalPointCost > 0 && !isAuthed) ||
+                    (cooldownRemainingSec > 0 && !isSiteLoggedIn)
+                  }
+                  onClick={() => addMutation.mutate({ song: pendingSong, priority: usePriority })}
+                >
+                  <Sparkles className="size-3.5" />
+                  <span>
+                    {addMutation.isPending
+                      ? '提交中...'
+                      : totalPointCost > 0
+                        ? `确认消耗 ${totalPointCost} 积分点歌`
+                        : '确认点歌'}
+                  </span>
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* 待唱队列侧栏抽屉 */}
+      <Sheet
+        open={queueOpen}
+        onOpenChange={setQueueOpen}
+      >
+        <SheetContent
+          side="right"
+          className="flex w-88 max-w-[92vw] flex-col p-0"
+        >
+          <SheetHeader className="border-b border-border px-4 py-3 text-left">
+            <SheetTitle className="flex items-center gap-2 text-sm">
+              <ListMusic className="size-4 text-primary" />
+              <span>当前点歌队列 ({queueSongs.length})</span>
+            </SheetTitle>
+            <SheetDescription>
+              查看当前正在演唱与待唱曲目，支持对本人点歌执行插队或撤回。
+            </SheetDescription>
+          </SheetHeader>
+
+          <div className="flex-1 space-y-2.5 overflow-y-auto p-4 scrollbar-thin">
+            {queueSongs.length === 0 ? (
+              <Empty
+                icon={<Disc3 className="size-5" />}
+                title="当前队列空闲"
+                description="快来点播第一首喜欢的曲目吧。"
+              />
+            ) : (
+              queueSongs.map((item, idx) => {
+                const isSinging = idx === 0 || item.status === 1
+                const isMine = Boolean(viewer && item.user?.uid && item.user.uid === viewer.userId)
+                return (
+                  <SurfaceCard
+                    key={item.id}
+                    padding="sm"
+                    className={`space-y-2 ${isSinging ? 'border-primary/50 bg-primary/8' : ''}`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <Badge
+                            variant={isSinging ? 'default' : 'secondary'}
+                            className="tabular-nums"
+                          >
+                            {isSinging ? '演唱中' : `#${idx + 1}`}
+                          </Badge>
+                          {(item.priorityLevel ?? 0) > 0 && <Badge variant="outline">插队</Badge>}
+                          <span className="truncate text-xs font-semibold text-foreground">
+                            {item.songName}
+                          </span>
+                        </div>
+                        {item.requestBy && (
+                          <div className="mt-1 text-[11px] text-muted-foreground">
+                            点歌人：{item.requestBy}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {isMine && !isSinging && (
+                      <div className="flex flex-wrap items-center gap-1.5 border-t border-border/70 pt-2">
+                        {setting?.allowPointPriority && (item.priorityLevel ?? 0) <= 0 && (
+                          <Button
+                            variant="outline"
+                            size="xs"
+                            disabled={priorityMutation.isPending}
+                            onClick={() => priorityMutation.mutate(item.id)}
+                          >
+                            <ArrowUp className="size-3" />
+                            <span>积分插队 ({priorityPointCost})</span>
+                          </Button>
+                        )}
+                        <Button
+                          variant="outline"
+                          size="xs"
+                          disabled={cancelMutation.isPending}
+                          onClick={() => cancelMutation.mutate(item.id)}
+                          className="border-destructive/40 text-destructive hover:bg-destructive/10"
+                        >
+                          <Undo2 className="size-3" />
+                          <span>撤回点歌</span>
+                        </Button>
+                      </div>
+                    )}
+                  </SurfaceCard>
+                )
+              })
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
     </div>
   )
 }

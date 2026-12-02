@@ -115,7 +115,15 @@ function trackRuntimeErrors(page: import('@playwright/test').Page): string[] {
 test('studio & desktop route boundaries stay intact', async ({ page }) => {
   const errors = trackRuntimeErrors(page)
 
-  for (const route of ['/', '/docs', '/live', '/obs-store', '/obs-store/clock-manage']) {
+  for (const route of [
+    '/',
+    '/docs',
+    '/docs/getting-started/quick-start',
+    '/live',
+    '/bili-auth',
+    '/obs-store',
+    '/obs-store/clock-manage',
+  ]) {
     await page.goto(`${baseUrl}${route}`, { waitUntil: 'domcontentloaded' })
     await expect(page.locator('main[data-host="studio"]')).toBeVisible()
   }
@@ -141,7 +149,10 @@ test('apps/studio auth gate, manage pages, live-dashboard, obs-scene editor and 
   for (const route of [
     '/manage/song-list',
     '/manage/live-request',
+    '/manage/music-request',
     '/manage/danmuji',
+    '/manage/schedule',
+    '/manage/question-box',
     '/manage/point',
     '/manage/obs-store',
     '/manage/user/points',
@@ -151,6 +162,10 @@ test('apps/studio auth gate, manage pages, live-dashboard, obs-scene editor and 
     await expect(page.locator('main[data-host="studio"]')).toBeVisible()
     await expect(page.locator('header h1').first()).toBeVisible()
   }
+
+  // 独立提问箱投屏控制台
+  await page.goto(`${baseUrl}/question-display`, { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('main[data-host="studio"]')).toBeVisible()
 
   // 3. 实时播控台（跨宿主包 @vtsuru/live-dashboard）
   await page.goto(`${baseUrl}/live-dashboard`, { waitUntil: 'domcontentloaded' })
@@ -229,12 +244,23 @@ test('apps/public-page mounts /@demo, /%40demo, /user/demo and 4 site shell temp
   await page.goto(`${baseUrl}/@demo/schedule`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="public-page"]')).toBeVisible()
 
+  await page.goto(`${baseUrl}/@demo/qa`, { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('main[data-host="public-page"]')).toBeVisible()
+  await expect(page.getByText('未找到页面')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: /提问箱/ })).toBeVisible()
+
   expect(errors).toEqual([])
 })
 
 test('apps/public-page has zero horizontal overflow at 360px mobile viewport', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 })
-  for (const route of ['/@demo', '/@demo/song-list', '/@demo/schedule']) {
+  for (const route of [
+    '/@demo',
+    '/@demo/song-list',
+    '/@demo/schedule',
+    '/@demo/qa',
+    '/@demo/goods',
+  ]) {
     await page.goto(`${baseUrl}${route}`, { waitUntil: 'domcontentloaded' })
     await expect(page.locator('main[data-host="public-page"]')).toBeVisible()
     const overflow = await page.evaluate(

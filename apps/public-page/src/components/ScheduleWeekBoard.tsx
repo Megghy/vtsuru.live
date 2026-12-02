@@ -129,7 +129,7 @@ export function ScheduleWeekBoard({
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-semibold text-foreground tabular-nums">
             {activeWeek.year} 年第 {activeWeek.week} 周
           </span>
@@ -139,7 +139,7 @@ export function ScheduleWeekBoard({
         </div>
 
         {weeks.length > 1 && (
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1">
             <Button
               variant="outline"
               size="icon-xs"
@@ -149,6 +149,17 @@ export function ScheduleWeekBoard({
             >
               <ChevronLeft className="size-3.5" />
             </Button>
+            {weeks.map((wk, idx) => (
+              <Button
+                key={`${wk.year}-${wk.week}`}
+                variant={idx === safeIndex ? 'default' : 'outline'}
+                size="xs"
+                onClick={() => setSelectedIndex(idx)}
+                className="tabular-nums"
+              >
+                W{wk.week}
+              </Button>
+            ))}
             <Button
               variant="outline"
               size="icon-xs"
@@ -216,15 +227,25 @@ export function ScheduleWeekBoard({
               key={label}
               data-site-surface="card"
               className={`flex min-w-0 flex-col gap-2 rounded-[var(--radius)] border p-2.5 transition-colors ${
-                isToday ? 'border-primary bg-primary/6' : 'border-border bg-card'
+                isToday ? 'border-primary bg-primary/8' : 'border-border bg-card'
               }`}
             >
               <div className="flex-between gap-1 border-b border-border/70 pb-1.5">
-                <span
-                  className={`text-xs font-semibold ${isToday ? 'text-primary' : 'text-foreground'}`}
-                >
-                  {label}
-                </span>
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={`text-xs font-semibold ${isToday ? 'text-primary' : 'text-foreground'}`}
+                  >
+                    {label}
+                  </span>
+                  {isToday && (
+                    <Badge
+                      variant="default"
+                      className="px-1 py-0 text-[9px]"
+                    >
+                      今日
+                    </Badge>
+                  )}
+                </div>
                 <span className="text-[11px] text-muted-foreground tabular-nums">
                   {formatDateShort(dayDate)}
                 </span>
@@ -245,7 +266,7 @@ export function ScheduleWeekBoard({
                         style={{ borderLeftWidth: '3px', borderLeftColor: color }}
                       >
                         {entry.time && (
-                          <div className="mb-1 flex items-center gap-1 text-[11px] text-muted-foreground tabular-nums">
+                          <div className="mb-1 flex items-center gap-1 text-[11px] font-medium text-primary tabular-nums">
                             <Clock className="size-3 shrink-0" />
                             <span>{entry.time}</span>
                           </div>
@@ -253,6 +274,11 @@ export function ScheduleWeekBoard({
                         <div className="break-words text-xs font-medium text-foreground">
                           {entry.title || '待定安排'}
                         </div>
+                        {entry.description && (
+                          <div className="mt-1 line-clamp-2 text-[11px] text-muted-foreground">
+                            {entry.description}
+                          </div>
+                        )}
                         {entry.tag && (
                           <div className="mt-1">
                             <span
@@ -277,7 +303,7 @@ export function ScheduleWeekBoard({
       </div>
 
       {(showIcsAction || extraActions) && (
-        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border/60 pt-2">
           {extraActions}
           {showIcsAction && (
             <Button

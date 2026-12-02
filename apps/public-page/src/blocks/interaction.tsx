@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 
-import { sendPublicQuestion } from '../api/public-queries'
+import { sendPublicQuestion } from '../api/public-mutations'
 import { usePublicPage } from '../context/public-page-context'
 import { BlockCard } from './BlockCard'
 import {

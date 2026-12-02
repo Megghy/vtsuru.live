@@ -1,5 +1,5 @@
 /* ============================================================================
- * VTsuru Public Page — 7 套整站模板表面皮肤与画布纹理
+ * VTsuru Public Page — 7 套整站模板表面皮肤、壳层样式与画布纹理
  * 严禁硬编码亮暗灰阶，全部基于 shadcn 语义变量与 color-mix() 派生
  * ============================================================================ */
 
@@ -35,6 +35,38 @@
   background: var(--user-page-bg-scrim, transparent);
 }
 
+.page-root.bg-host.glass .page-root__scrim-layer {
+  background: var(--glass-surface-bg, color-mix(in srgb, var(--popover) 70%, transparent));
+  backdrop-filter: blur(var(--user-page-bg-blur, 0px));
+}
+
+/* 直播脉动点 */
+@keyframes vtsuruLivePulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.8);
+  }
+}
+
+.vtsuru-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  animation: vtsuruLivePulse 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vtsuru-live-dot {
+    animation: none;
+  }
+}
+
 /* 1. Broadcast HUD（信号控制台） */
 .page-root[data-site-template='broadcast-hud'] {
   --site-font-display: 'Space Grotesk', var(--vtsuru-page-font-family, system-ui, sans-serif);
@@ -62,6 +94,11 @@
     auto,
     36px 36px,
     36px 36px;
+  background-position:
+    0 0,
+    0 0,
+    -1px -1px,
+    -1px -1px;
 }
 
 .page-root[data-site-template='broadcast-hud']
@@ -72,8 +109,18 @@
   border-radius: 2px;
   border-color: var(--hud-line);
   background: color-mix(in oklch, var(--card) 86%, transparent);
-  box-shadow: inset 0 2px 0 color-mix(in oklch, var(--primary) 42%, transparent);
+  box-shadow:
+    inset 0 2px 0 color-mix(in oklch, var(--primary) 42%, transparent),
+    0 10px 26px -18px rgba(0, 0, 0, 0.55);
   backdrop-filter: blur(12px);
+}
+
+.page-root[data-site-template='broadcast-hud']
+  .viewer-page-content
+  [data-slot='card']
+  > [data-slot='card-header']:not([data-site-template-isolate='true'] *) {
+  border-bottom: 1px solid color-mix(in oklch, var(--primary) 22%, var(--border));
+  background: color-mix(in oklch, var(--primary) 6%, transparent);
 }
 
 .page-root[data-site-template='broadcast-hud']
@@ -83,10 +130,33 @@
   letter-spacing: 0.02em;
 }
 
+.page-root[data-site-template='broadcast-hud']
+  .viewer-page-content
+  :is([data-slot='input'], [data-slot='textarea'], [data-slot='select-trigger']):not(
+    [data-site-template-isolate='true'] *
+  ) {
+  border-radius: 2px;
+  border-color: color-mix(in oklch, var(--primary) 30%, var(--border));
+  background: color-mix(in oklch, var(--background) 84%, transparent);
+}
+
+.page-root[data-site-template='broadcast-hud']
+  .viewer-page-content
+  :is(
+    [data-slot='button'][data-variant='default'],
+    [data-slot='button'][data-variant='outline'],
+    [data-slot='button'][data-variant='secondary'],
+    [data-slot='badge']
+  ):not([data-site-template-isolate='true'] *) {
+  border-radius: 2px;
+  font-family: var(--site-font-mono);
+  letter-spacing: 0.03em;
+}
+
 /* 2. Editorial Zine（特设画报） */
 .page-root[data-site-template='editorial-zine'] {
   --site-font-display: 'Syne', 'Noto Serif SC', Georgia, serif;
-  --site-font-serif: 'Noto Serif SC', Georgia, serif;
+  --site-font-serif: 'Noto Serif SC', Georgia, 'Songti SC', serif;
   --zine-rule: color-mix(in oklch, var(--foreground) 20%, transparent);
   --zine-rule-strong: color-mix(in oklch, var(--foreground) 72%, transparent);
   --zine-paper: color-mix(in oklch, var(--background) 92%, var(--primary) 4%);
@@ -116,6 +186,14 @@
   border-top: 2px solid var(--zine-rule-strong);
   background: color-mix(in oklch, var(--card) 94%, var(--zine-paper));
   box-shadow: none;
+  backdrop-filter: none;
+}
+
+.page-root[data-site-template='editorial-zine']
+  .viewer-page-content
+  [data-slot='card']
+  > [data-slot='card-header']:not([data-site-template-isolate='true'] *) {
+  border-bottom: 1px solid var(--zine-rule);
 }
 
 .page-root[data-site-template='editorial-zine']
@@ -123,6 +201,27 @@
   :is([data-slot='card-title'], h1, h2):not([data-site-template-isolate='true'] *) {
   font-family: var(--site-font-display);
   letter-spacing: -0.01em;
+}
+
+.page-root[data-site-template='editorial-zine']
+  .viewer-page-content
+  :is([data-slot='input'], [data-slot='textarea'], [data-slot='select-trigger']):not(
+    [data-site-template-isolate='true'] *
+  ) {
+  border-radius: 0;
+  border-color: color-mix(in oklch, var(--foreground) 28%, transparent);
+}
+
+.page-root[data-site-template='editorial-zine']
+  .viewer-page-content
+  :is(
+    [data-slot='button'][data-variant='default'],
+    [data-slot='button'][data-variant='outline'],
+    [data-slot='button'][data-variant='secondary'],
+    [data-slot='badge']
+  ):not([data-site-template-isolate='true'] *) {
+  border-radius: 0;
+  letter-spacing: 0.04em;
 }
 
 /* 3. Liquid Prism（液态棱镜） */
@@ -165,8 +264,42 @@
   border-color: var(--prism-glass-border);
   backdrop-filter: blur(22px) saturate(175%);
   box-shadow:
-    inset 0 1px 0 color-mix(in srgb, white 30%, transparent),
+    inset 0 1px 0 color-mix(in srgb, white 32%, transparent),
     0 16px 36px -18px color-mix(in oklch, var(--primary) 34%, rgba(0, 0, 0, 0.36));
+}
+
+.page-root[data-site-template='liquid-prism']
+  .viewer-page-content
+  :is([data-slot='card-title'], h1, h2):not([data-site-template-isolate='true'] *) {
+  font-family: var(--site-font-display);
+}
+
+.page-root[data-site-template='liquid-prism']
+  .viewer-page-content
+  :is([data-slot='input'], [data-slot='textarea'], [data-slot='select-trigger']):not(
+    [data-site-template-isolate='true'] *
+  ) {
+  border-radius: 14px;
+  border-color: color-mix(in oklch, var(--foreground) 16%, transparent);
+  background: color-mix(in oklch, var(--background) 62%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+.page-root[data-site-template='liquid-prism']
+  .viewer-page-content
+  :is(
+    [data-slot='button'][data-variant='default'],
+    [data-slot='button'][data-variant='outline'],
+    [data-slot='button'][data-variant='secondary'],
+    [data-slot='badge']
+  ):not([data-site-template-isolate='true'] *) {
+  border-radius: 999px;
+}
+
+.page-root[data-site-template='liquid-prism']
+  .viewer-page-content
+  [data-slot='button'][data-variant='default']:not([data-site-template-isolate='true'] *) {
+  box-shadow: 0 8px 22px -8px color-mix(in oklch, var(--primary) 72%, transparent);
 }
 
 /* 4. Acid Desktop 2000（酸性桌面） */
@@ -200,6 +333,15 @@
   border-top: 4px solid var(--primary);
   background: var(--card);
   box-shadow: var(--acid-shadow);
+  backdrop-filter: none;
+}
+
+.page-root[data-site-template='acid-desktop']
+  .viewer-page-content
+  [data-slot='card']
+  > [data-slot='card-header']:not([data-site-template-isolate='true'] *) {
+  background: color-mix(in oklch, var(--primary) 16%, var(--background));
+  border-bottom: 2px solid var(--acid-border);
 }
 
 .page-root[data-site-template='acid-desktop']
@@ -207,6 +349,49 @@
   :is([data-slot='card-title'], h1, h2):not([data-site-template-isolate='true'] *) {
   font-family: var(--site-font-pixel);
   letter-spacing: 0.03em;
+}
+
+.page-root[data-site-template='acid-desktop']
+  .viewer-page-content
+  :is([data-slot='input'], [data-slot='textarea'], [data-slot='select-trigger']):not(
+    [data-site-template-isolate='true'] *
+  ) {
+  border-radius: 2px;
+  border: 1.5px solid color-mix(in oklch, var(--foreground) 42%, transparent);
+  font-family: var(--site-font-mono);
+}
+
+.page-root[data-site-template='acid-desktop']
+  .viewer-page-content
+  :is(
+    [data-slot='button'][data-variant='default'],
+    [data-slot='button'][data-variant='outline'],
+    [data-slot='button'][data-variant='secondary']
+  ):not([data-site-template-isolate='true'] *) {
+  border-radius: 2px;
+  font-family: var(--site-font-mono);
+  font-weight: 700;
+  border: 1.5px solid color-mix(in oklch, var(--foreground) 52%, transparent);
+  box-shadow: 2px 2px 0 color-mix(in oklch, var(--primary) 45%, rgba(0, 0, 0, 0.8));
+  transition: transform 120ms ease;
+}
+
+.page-root[data-site-template='acid-desktop']
+  .viewer-page-content
+  :is(
+    [data-slot='button'][data-variant='default'],
+    [data-slot='button'][data-variant='outline'],
+    [data-slot='button'][data-variant='secondary']
+  ):not([data-site-template-isolate='true'] *):hover:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 color-mix(in oklch, var(--primary) 45%, rgba(0, 0, 0, 0.8));
+}
+
+.page-root[data-site-template='acid-desktop']
+  .viewer-page-content
+  [data-slot='badge']:not([data-site-template-isolate='true'] *) {
+  border-radius: 2px;
+  font-family: var(--site-font-mono);
 }
 
 /* 5. Raw Brutalist（粗野海报） */
@@ -243,6 +428,15 @@
   border-radius: 0;
   background: var(--card);
   box-shadow: var(--brutal-shadow);
+  backdrop-filter: none;
+}
+
+.page-root[data-site-template='raw-brutalist']
+  .viewer-page-content
+  [data-slot='card']
+  > [data-slot='card-header']:not([data-site-template-isolate='true'] *) {
+  border-bottom: 2px solid var(--brutal-ink);
+  background: color-mix(in oklch, var(--foreground) 4%, var(--card));
 }
 
 .page-root[data-site-template='raw-brutalist']
@@ -250,6 +444,51 @@
   :is([data-slot='card-title'], h1, h2):not([data-site-template-isolate='true'] *) {
   font-family: var(--site-font-display);
   font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.page-root[data-site-template='raw-brutalist']
+  .viewer-page-content
+  :is([data-slot='input'], [data-slot='textarea'], [data-slot='select-trigger']):not(
+    [data-site-template-isolate='true'] *
+  ) {
+  border-radius: 0;
+  border: 2px solid var(--brutal-ink);
+}
+
+.page-root[data-site-template='raw-brutalist']
+  .viewer-page-content
+  :is(
+    [data-slot='button'][data-variant='default'],
+    [data-slot='button'][data-variant='outline'],
+    [data-slot='button'][data-variant='secondary']
+  ):not([data-site-template-isolate='true'] *) {
+  border-radius: 0;
+  border: 2px solid var(--brutal-ink);
+  font-family: var(--site-font-mono);
+  font-weight: 700;
+  box-shadow: 3px 3px 0 var(--brutal-ink);
+  transition: transform 120ms ease;
+}
+
+.page-root[data-site-template='raw-brutalist']
+  .viewer-page-content
+  :is(
+    [data-slot='button'][data-variant='default'],
+    [data-slot='button'][data-variant='outline'],
+    [data-slot='button'][data-variant='secondary']
+  ):not([data-site-template-isolate='true'] *):hover:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--brutal-ink);
+}
+
+.page-root[data-site-template='raw-brutalist']
+  .viewer-page-content
+  [data-slot='badge']:not([data-site-template-isolate='true'] *) {
+  border-radius: 0;
+  border: 1.5px solid var(--brutal-ink);
+  font-family: var(--site-font-mono);
+  font-weight: 700;
 }
 
 /* 6. Kinetic Stage（宽银幕舞台） */
@@ -278,24 +517,142 @@
   border-color: var(--stage-line);
   background: color-mix(in oklch, var(--card) 82%, transparent);
   backdrop-filter: blur(16px);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklch, var(--primary) 16%, transparent),
+    0 14px 36px -22px rgba(0, 0, 0, 0.55);
+}
+
+.page-root[data-site-template='kinetic-stage']
+  .viewer-page-content
+  [data-slot='card']
+  > [data-slot='card-header']:not([data-site-template-isolate='true'] *) {
+  border-bottom: 1px solid color-mix(in oklch, var(--foreground) 10%, transparent);
 }
 
 .page-root[data-site-template='kinetic-stage']
   .viewer-page-content
   :is([data-slot='card-title'], h1, h2):not([data-site-template-isolate='true'] *) {
   font-family: var(--site-font-display);
+  letter-spacing: 0.01em;
 }
 
-/* 悬浮 Dock / OS 底栏底部安全留白 */
+.page-root[data-site-template='kinetic-stage']
+  .viewer-page-content
+  :is([data-slot='input'], [data-slot='textarea'], [data-slot='select-trigger']):not(
+    [data-site-template-isolate='true'] *
+  ) {
+  border-radius: 10px;
+  border-color: color-mix(in oklch, var(--foreground) 16%, transparent);
+  background: color-mix(in oklch, var(--background) 78%, transparent);
+}
+
+.page-root[data-site-template='kinetic-stage']
+  .viewer-page-content
+  :is(
+    [data-slot='button'][data-variant='default'],
+    [data-slot='button'][data-variant='outline'],
+    [data-slot='button'][data-variant='secondary'],
+    [data-slot='badge']
+  ):not([data-site-template-isolate='true'] *) {
+  border-radius: 999px;
+}
+
+.page-root[data-site-template='kinetic-stage']
+  .viewer-page-content
+  [data-slot='button'][data-variant='default']:not([data-site-template-isolate='true'] *) {
+  box-shadow: 0 10px 24px -10px color-mix(in oklch, var(--primary) 75%, transparent);
+}
+
+/* ==================== 壳层顶栏 / 悬浮 Dock / OS 底栏精修 ==================== */
+.site-topbar--broadcast-hud {
+  border-bottom: 1px solid color-mix(in oklch, var(--primary) 34%, var(--border));
+  box-shadow: inset 0 -1px 0 color-mix(in oklch, var(--primary) 16%, transparent);
+}
+
+.site-topbar--editorial-zine {
+  border-bottom: 1px solid color-mix(in oklch, var(--foreground) 22%, transparent);
+  background: color-mix(in oklch, var(--background) 90%, transparent);
+}
+
+.site-topbar--raw-brutalist {
+  border-bottom: 2px solid color-mix(in oklch, var(--foreground) 90%, transparent);
+  background: var(--background);
+  backdrop-filter: none;
+}
+
+.site-dock--kinetic-stage {
+  background: color-mix(in oklch, var(--background) 88%, transparent);
+  border-color: color-mix(in oklch, var(--primary) 32%, var(--border));
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklch, var(--primary) 26%, transparent),
+    0 20px 44px -12px rgba(0, 0, 0, 0.65);
+}
+
+.site-dock--liquid-prism {
+  background: color-mix(in oklch, var(--card) 78%, transparent);
+  border-color: color-mix(in oklch, var(--foreground) 18%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 36%, transparent),
+    inset 0 -1px 0 color-mix(in oklch, var(--primary) 22%, transparent),
+    0 18px 40px -14px color-mix(in oklch, var(--primary) 35%, rgba(0, 0, 0, 0.45));
+}
+
+/* 首页自适应兜底横幅底纹 */
+.home-banner-fallback {
+  background-color: color-mix(in oklch, var(--card) 84%, var(--primary) 16%);
+  background-image:
+    radial-gradient(
+      42rem 20rem at 20% 25%,
+      color-mix(in oklch, var(--primary) 28%, transparent),
+      transparent 65%
+    ),
+    radial-gradient(
+      36rem 18rem at 85% 15%,
+      color-mix(in oklch, var(--primary) 16%, transparent),
+      transparent 60%
+    ),
+    linear-gradient(
+      to right,
+      color-mix(in oklch, var(--foreground) 5%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in oklch, var(--foreground) 5%, transparent) 1px,
+      transparent 1px
+    );
+  background-size:
+    auto,
+    auto,
+    28px 28px,
+    28px 28px;
+}
+
+/* 悬浮 Dock / OS 底栏模式底部安全留白与吸底条避让 */
 .page-root[data-shell-mode='floating-dock'] .viewer-page-content,
 .page-root[data-shell-mode='os-desktop'] .viewer-page-content {
-  padding-bottom: 92px;
+  padding-bottom: 96px;
+}
+
+.page-root[data-shell-mode='floating-dock'] [data-site-sticky='bottom'] {
+  bottom: 76px;
+}
+
+.page-root[data-shell-mode='os-desktop'] [data-site-sticky='bottom'] {
+  bottom: 56px;
 }
 
 @media (prefers-reduced-transparency: reduce) {
   .page-root[data-site-template='liquid-prism']
     .viewer-page-content
-    :is([data-slot='card'], [data-site-surface='card']):not([data-site-template-isolate='true'] *) {
+    :is([data-slot='card'], [data-site-surface='card'], [data-site-surface='bar']):not(
+      [data-site-template-isolate='true'] *
+    ),
+  .page-root[data-site-template='kinetic-stage']
+    .viewer-page-content
+    :is([data-slot='card'], [data-site-surface='card'], [data-site-surface='bar']):not(
+      [data-site-template-isolate='true'] *
+    ) {
     backdrop-filter: none;
     background: var(--card);
   }

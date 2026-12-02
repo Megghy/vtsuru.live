@@ -2,11 +2,13 @@ import type { UserPagesSettings } from '@vtsuru/scene-core/user-page'
 
 interface PublicStreamerInfo {
   name?: string
+  uId?: number
   faceUrl?: string
   coverUrl?: string
   title?: string
   isStreaming?: boolean
   roomId?: number
+  area?: string
   areaName?: string
   online?: number
   lastLiveTime?: number
@@ -24,6 +26,21 @@ export interface PublicLiveReserve {
   time?: string
 }
 
+interface PublicUserInfoExtra {
+  enableFunctions?: number[]
+  allowQuestionBoxUploadImage?: boolean
+  allowQuestionBoxAnonymous?: boolean
+  allowQuestionBoxUnregistedUser?: boolean
+  showQuestionBoxPublicReplies?: boolean
+  questionBoxDefaultPublic?: boolean
+  questionBoxPaused?: boolean
+  questionBoxPauseMessage?: string | null
+  questionBoxNotice?: string | null
+  questionBoxCooldownSeconds?: number
+  questionBoxMaxMessageLength?: number
+  questionBoxAllowFollowUp?: boolean
+}
+
 export interface PublicUserInfo {
   id: number
   name: string
@@ -34,6 +51,7 @@ export interface PublicUserInfo {
   enabledFunctions?: number[]
   streamerInfo?: PublicStreamerInfo | null
   liveReserve?: PublicLiveReserve | null
+  extra?: PublicUserInfoExtra | null
   hasForum?: boolean
   followers?: number
   isFollowing?: boolean
@@ -85,7 +103,7 @@ export interface BiliProfile {
   }
 }
 
-interface PublicIndexVideo {
+export interface PublicIndexVideo {
   bvid?: string
   title?: string
   cover?: string
@@ -93,11 +111,21 @@ interface PublicIndexVideo {
   description?: string
 }
 
+export interface PublicVoiceSample {
+  id: string
+  label: string
+  category?: string
+  src?: string
+  durationSec?: number
+}
+
 export interface PublicUserIndexData {
   links: Record<string, string>
   linkOrder?: string[]
   videos?: PublicIndexVideo[]
   notification?: string
+  ocTags?: string[]
+  voices?: PublicVoiceSample[]
 }
 
 interface PublicSongOptions {
@@ -106,6 +134,7 @@ interface PublicSongOptions {
   needZongdu?: boolean
   scMinPrice?: number | null
   fanMedalMinLevel?: number | null
+  needWearFanMedal?: boolean
 }
 
 export interface PublicSongItem {
@@ -119,13 +148,22 @@ export interface PublicSongItem {
   description?: string | null
   cover?: string | null
   url?: string | null
+  externalUrl?: string | null
   createTime?: number
   updateTime?: number
   from?: number
+  proficiency?: string | null
+  keyShift?: string | null
+  keyShiftSemitones?: number | null
+  aliases?: string[]
+  isDisabled?: boolean | null
+  isPinned?: boolean | null
+  requestCount?: number | null
+  finishCount?: number | null
   options?: PublicSongOptions | null
 }
 
-interface PublicSongRequestItem {
+export interface PublicSongRequestItem {
   id: number
   songName: string
   song?: PublicSongItem | null
@@ -134,6 +172,12 @@ interface PublicSongRequestItem {
   createAt: number
   finishAt?: number | null
   requestBy?: string | null
+  user?: {
+    uid?: number
+    name?: string
+  } | null
+  pointCost?: number
+  priorityLevel?: number
 }
 
 interface PublicSongRequestSetting {
@@ -141,7 +185,18 @@ interface PublicSongRequestSetting {
   allowFromWeb: boolean
   allowAnonymousFromWeb: boolean
   enableOnStreaming: boolean
+  onlyAllowSongList?: boolean
   queueMaxSize: number
+  needJianzhang?: boolean
+  needTidu?: boolean
+  needZongdu?: boolean
+  fanMedalMinLevel?: number
+  enableWebCooldown?: boolean
+  webCooldownSecond?: number
+  enablePointRequest?: boolean
+  pointRequestCost?: number
+  allowPointPriority?: boolean
+  pointPriorityCost?: number
   songListBackgroundUrl?: string
 }
 
@@ -190,11 +245,36 @@ export interface PublicQuestionItem {
   answerImages: PublicQuestionImage[]
 }
 
+interface PublicPointSubItem {
+  id: number
+  name: string
+  description?: string | null
+  count?: number | null
+  price: number
+  originalPrice?: number
+  type: number
+  maxBuyCount?: number
+  canFreeBuy?: boolean
+  coverUrl?: string | null
+}
+
+interface PublicServiceField {
+  id: string
+  label: string
+  type: number
+  required?: boolean
+  placeholder?: string | null
+  options?: string[] | null
+}
+
 export interface PublicPointGood {
   id: number
   name: string
   description: string
+  content?: string | null
   price: number
+  originalPrice?: number
+  isOnDiscount?: boolean
   count?: number | null
   tags: string[]
   categoryId?: number | null
@@ -204,12 +284,47 @@ export interface PublicPointGood {
   coverUrl: string | null
   canPurchase: boolean
   cannotPurchaseReason: string | null
+  allowGuardLevel?: number
+  canFreeBuy?: boolean
+  hasGuardFreePrivilege?: boolean
+  isAllowRebuy?: boolean
+  maxBuyCount?: number
+  purchasedCount?: number
+  soldCount?: number
+  hasPurchased?: boolean
+  maxSubItemSelections?: number | null
+  subItems?: PublicPointSubItem[]
+  serviceFields?: PublicServiceField[]
 }
 
 export interface PublicPointCategory {
   id: number
   name: string
+  parentId?: number | null
   count?: number
+}
+
+export interface ViewerShippingAddress {
+  id?: string | null
+  province: string
+  city: string
+  district: string
+  street: string
+  address: string
+  phone: number
+  name: string
+}
+
+export interface PublicPointOrderResult {
+  id: number
+  point: number
+  type: number
+  status: number
+  remark?: string | null
+  createAt: number
+  goodsName: string
+  goodsContent?: string | null
+  virtualKeys?: string[] | null
 }
 
 export interface PublicCheckInRankItem {
@@ -224,13 +339,28 @@ export interface PublicCheckInRankItem {
   totalCheckInCount: number
 }
 
-interface PublicQueueEntry {
+export interface ViewerCheckInStatus {
+  hasCheckedInToday: boolean
+  consecutiveDays: number
+  totalDays: number
+  points: number
+  todayRank?: number
+  lastCheckInTime?: number
+}
+
+export interface PublicQueueEntry {
   id: number | string
   name: string
   avatar?: string
   status?: number
+  from?: number
   joinAt: number
   note?: string
+  uid?: number
+  oid?: string
+  priorityLevel?: number
+  pointCost?: number
+  batchNo?: number | null
 }
 
 export interface PublicQueueState {
@@ -238,7 +368,19 @@ export interface PublicQueueState {
   title?: string
   description?: string
   maxSize?: number
+  teamSize?: number
   keyword?: string
+  leaveKeyword?: string
+  allowFromWeb?: boolean
+  enableOnStreaming?: boolean
+  needJianzhang?: boolean
+  needTidu?: boolean
+  needZongdu?: boolean
+  fanMedalMinLevel?: number | null
+  enablePointJoin?: boolean
+  pointJoinCost?: number
+  allowPointPriority?: boolean
+  pointPriorityCost?: number
   items: PublicQueueEntry[]
 }
 
@@ -258,15 +400,65 @@ export interface PublicVideoCollectItem {
   allowUnregisteredUser: boolean
   maxVideoPerUser: number
   requireDescription: boolean
+  duplicatePolicy?: number
   isFinish: boolean
+}
+
+export interface PublicVideoPreview {
+  bvid: string
+  title: string
+  cover: string
+  ownerName: string
+  duration: number
+  tname: string
+  eligible: boolean
+  ruleError?: string | null
+  alreadyExists?: boolean
+}
+
+export interface PublicVideoSubmission {
+  bvid: string
+  title: string
+  cover?: string
+  status: number
+  createAt: number
+  description?: string | null
+  rejectReason?: string | null
 }
 
 export interface PublicForumInfo {
   id: number
+  ownerId?: number
   name: string
   description?: string
   topicCount?: number
   allowAnonymous?: boolean
+  level?: number
+  isApplied?: boolean
+  isAdmin?: boolean
+  requireApply?: boolean
+  allowedViewerLevel?: number
+}
+
+export interface PublicForumReply {
+  id: number
+  authorName: string
+  authorAvatar?: string
+  contentHtml: string
+  createAt: number
+  likeCount?: number
+  replyToName?: string
+}
+
+export interface PublicForumComment {
+  id: number
+  authorName: string
+  authorAvatar?: string
+  contentHtml: string
+  createAt: number
+  likeCount: number
+  liked?: boolean
+  replies: PublicForumReply[]
 }
 
 export interface PublicForumTopic {
@@ -278,21 +470,15 @@ export interface PublicForumTopic {
   authorAvatar?: string
   tags?: string[]
   pinned?: boolean
+  isLocked?: boolean
+  liked?: boolean
   viewCount: number
   replyCount: number
   likeCount: number
   createAt: number
   updateAt?: number
   replies?: PublicForumReply[]
-}
-
-interface PublicForumReply {
-  id: number
-  authorName: string
-  authorAvatar?: string
-  contentHtml: string
-  createAt: number
-  likeCount?: number
+  comments?: PublicForumComment[]
 }
 
 interface PublicVoteOption {
@@ -336,4 +522,13 @@ export interface PublicBootstrapBundle {
   biliInfo: BiliProfile | null
   pagesSettings: UserPagesSettings
   isDemoFallback: boolean
+}
+
+export interface ViewerBiliIdentity {
+  id: number
+  userId: number
+  openId?: string
+  name: string
+  face?: string
+  guardInfo?: Record<number, number>
 }

@@ -1,18 +1,36 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Avatar,
   AvatarFallback,
   AvatarImage,
   Badge,
   Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   Empty,
+  FormField,
   Separator,
   Spin,
   SurfaceCard,
+  Textarea,
+  toast,
 } from '@vtsuru/ui'
-import { ArrowLeft, Eye, MessageSquare, ThumbsUp } from 'lucide-react'
+import { ArrowLeft, Eye, Lock, MessageSquare, Reply, Send, ThumbsUp } from 'lucide-react'
+import { useState } from 'react'
 
-import { fetchPublicForumTopic } from '../api/public-queries'
+import {
+  likeForumComment,
+  likeForumTopic,
+  postForumComment,
+  postForumReply,
+} from '../api/public-mutations'
+import { fetchForumComments, fetchPublicForumTopic } from '../api/public-queries'
+import type { PublicForumComment, PublicForumTopic } from '../api/types'
+import { CaptchaWidget } from '../components/CaptchaWidget'
 import { SafeHtml } from '../components/SafeHtml'
 import { usePublicPage } from '../context/public-page-context'
 
@@ -29,17 +47,207 @@ interface ForumTopicPageProps {
   topicId: string
 }
 
+interface ReplyTarget {
+  commentId: number
+  replyTo?: number | null
+  targetName: string
+}
+
 function ForumTopicPage({ topicId }: ForumTopicPageProps) {
+  const queryClient = useQueryClient()
   const { isDemoFallback, navigateTo } = usePublicPage()
   const numericId = Number(topicId)
 
-  const query = useQuery({
+  const [commentPage, setCommentPage] = useState(1)
+  const [commentText, setCommentText] = useState('')
+  const [commentCaptcha, setCommentCaptcha] = useState('')
+  const [commentSeed, setCommentSeed] = useState(0)
+
+  const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null)
+  const [replyText, setReplyText] = useState('')
+  const [replyCaptcha, setReplyCaptcha] = useState('')
+  const [replySeed, setReplySeed] = useState(0)
+
+  const topicQuery = useQuery({
     queryKey: ['public-page', 'forum-topic', numericId, isDemoFallback],
     queryFn: ({ signal }) => fetchPublicForumTopic(numericId, isDemoFallback, signal),
     enabled: Number.isFinite(numericId) && numericId > 0,
   })
 
-  const topic = query.data
+  const commentsQuery = useQuery({
+    queryKey: ['public-page', 'forum-comments', numericId, commentPage, isDemoFallback],
+    queryFn: ({ signal }) => fetchForumComments(numericId, isDemoFallback, commentPage, signal),
+    enabled: Number.isFinite(numericId) && numericId > 0,
+  })
+
+  const topic = topicQuery.data
+  const comments: PublicForumComment[] =
+    commentsQuery.data && commentsQuery.data.length > 0
+      ? commentsQuery.data
+      : (topic?.comments ??
+        (topic?.replies ?? []).map((r) => ({
+          id: r.id,
+          authorName: r.authorName,
+          authorAvatar: r.authorAvatar,
+          contentHtml: r.contentHtml,
+          createAt: r.createAt,
+          likeCount: r.likeCount ?? 0,
+          replies: [],
+        })))
+
+  const likeTopicMutation = useMutation({
+    mutationFn: () => likeForumTopic(numericId, isDemoFallback),
+    onSuccess: () => {
+      if (isDemoFallback) {
+        queryClient.setQueryData<PublicForumTopic | null>(
+          ['public-page', 'forum-topic', numericId, isDemoFallback],
+          (prev) =>
+            prev
+              ? {
+                  ...prev,
+                  liked: !prev.liked,
+                  likeCount: prev.likeCount + (prev.liked ? -1 : 1),
+                }
+              : prev,
+        )
+      } else {
+        void queryClient.invalidateQueries({
+          queryKey: ['public-page', 'forum-topic', numericId],
+        })
+      }
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : '操作失败')
+    },
+  })
+
+  const likeCommentMutation = useMutation({
+    mutationFn: (commentId: number) => likeForumComment(commentId, isDemoFallback),
+    onSuccess: (_, commentId) => {
+      if (isDemoFallback) {
+        queryClient.setQueryData<PublicForumComment[]>(
+          ['public-page', 'forum-comments', numericId, commentPage, isDemoFallback],
+          (prev) =>
+            (prev ?? comments).map((c) =>
+              c.id === commentId
+                ? {
+                    ...c,
+                    liked: !c.liked,
+                    likeCount: c.likeCount + (c.liked ? -1 : 1),
+                  }
+                : c,
+            ),
+        )
+      } else {
+        void queryClient.invalidateQueries({
+          queryKey: ['public-page', 'forum-comments', numericId],
+        })
+      }
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : '操作失败')
+    },
+  })
+
+  const postCommentMutation = useMutation({
+    mutationFn: () =>
+      postForumComment({
+        topicId: numericId,
+        content: commentText.trim(),
+        captchaToken: commentCaptcha || undefined,
+        isDemo: isDemoFallback,
+      }),
+    onSuccess: () => {
+      toast.success('评论已发布')
+      const content = commentText.trim()
+      if (isDemoFallback) {
+        const added: PublicForumComment = {
+          id: Date.now(),
+          authorName: '演示访客',
+          contentHtml: `<p>${content.replace(/\n/g, '<br />')}</p>`,
+          createAt: Date.now(),
+          likeCount: 0,
+          replies: [],
+        }
+        queryClient.setQueryData<PublicForumComment[]>(
+          ['public-page', 'forum-comments', numericId, commentPage, isDemoFallback],
+          (prev) => [...(prev ?? comments), added],
+        )
+        queryClient.setQueryData<PublicForumTopic | null>(
+          ['public-page', 'forum-topic', numericId, isDemoFallback],
+          (prev) => (prev ? { ...prev, replyCount: prev.replyCount + 1 } : prev),
+        )
+      } else {
+        void queryClient.invalidateQueries({
+          queryKey: ['public-page', 'forum-comments', numericId],
+        })
+        void queryClient.invalidateQueries({
+          queryKey: ['public-page', 'forum-topic', numericId],
+        })
+      }
+      setCommentText('')
+      setCommentCaptcha('')
+      setCommentSeed((s) => s + 1)
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : '发表评论失败')
+      setCommentCaptcha('')
+      setCommentSeed((s) => s + 1)
+    },
+  })
+
+  const postReplyMutation = useMutation({
+    mutationFn: () => {
+      if (!replyTarget) return Promise.resolve()
+      return postForumReply({
+        commentId: replyTarget.commentId,
+        content: replyText.trim(),
+        replyTo: replyTarget.replyTo ?? null,
+        captchaToken: replyCaptcha || undefined,
+        isDemo: isDemoFallback,
+      })
+    },
+    onSuccess: () => {
+      toast.success('回复已发送')
+      if (isDemoFallback && replyTarget) {
+        const content = replyText.trim()
+        queryClient.setQueryData<PublicForumComment[]>(
+          ['public-page', 'forum-comments', numericId, commentPage, isDemoFallback],
+          (prev) =>
+            (prev ?? comments).map((c) =>
+              c.id === replyTarget.commentId
+                ? {
+                    ...c,
+                    replies: [
+                      ...c.replies,
+                      {
+                        id: Date.now(),
+                        authorName: '演示访客',
+                        contentHtml: `<p>${content.replace(/\n/g, '<br />')}</p>`,
+                        createAt: Date.now(),
+                        replyToName: replyTarget.targetName,
+                      },
+                    ],
+                  }
+                : c,
+            ),
+        )
+      } else {
+        void queryClient.invalidateQueries({
+          queryKey: ['public-page', 'forum-comments', numericId],
+        })
+      }
+      setReplyTarget(null)
+      setReplyText('')
+      setReplyCaptcha('')
+      setReplySeed((s) => s + 1)
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : '发送回复失败')
+      setReplyCaptcha('')
+      setReplySeed((s) => s + 1)
+    },
+  })
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -54,7 +262,7 @@ function ForumTopicPage({ topicId }: ForumTopicPageProps) {
         </Button>
       </div>
 
-      {query.isLoading ? (
+      {topicQuery.isLoading ? (
         <div className="flex-center py-12">
           <Spin label="加载话题详情..." />
         </div>
@@ -79,6 +287,15 @@ function ForumTopicPage({ topicId }: ForumTopicPageProps) {
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 {topic.pinned && <Badge variant="default">置顶</Badge>}
+                {topic.isLocked && (
+                  <Badge
+                    variant="secondary"
+                    className="gap-1"
+                  >
+                    <Lock className="size-2.5" />
+                    <span>已锁定</span>
+                  </Badge>
+                )}
                 {(topic.tags ?? []).map((tag) => (
                   <Badge
                     key={tag}
@@ -112,10 +329,15 @@ function ForumTopicPage({ topicId }: ForumTopicPageProps) {
                     <MessageSquare className="size-3.5" />
                     {topic.replyCount}
                   </span>
-                  <span className="inline-flex items-center gap-1">
-                    <ThumbsUp className="size-3.5" />
-                    {topic.likeCount}
-                  </span>
+                  <Button
+                    variant={topic.liked ? 'default' : 'outline'}
+                    size="xs"
+                    disabled={likeTopicMutation.isPending}
+                    onClick={() => likeTopicMutation.mutate()}
+                  >
+                    <ThumbsUp className="size-3" />
+                    <span>{topic.likeCount}</span>
+                  </Button>
                 </div>
               </div>
             </div>
@@ -128,51 +350,240 @@ function ForumTopicPage({ topicId }: ForumTopicPageProps) {
             />
           </SurfaceCard>
 
-          <SurfaceCard className="space-y-3">
+          <SurfaceCard className="space-y-4">
             <div className="flex-between gap-2">
               <h2 className="m-0 text-sm font-semibold text-foreground">
-                全部回复 ({topic.replies?.length ?? 0})
+                全部评论 ({Math.max(topic.replyCount, comments.length)})
               </h2>
             </div>
 
-            {(topic.replies ?? []).length === 0 ? (
-              <Empty title="暂无回复" />
+            {!topic.isLocked ? (
+              <div className="space-y-2.5 rounded-[var(--radius)] border border-border/70 bg-muted/20 p-3">
+                <FormField label="发表评论">
+                  <Textarea
+                    rows={3}
+                    value={commentText}
+                    onChange={(e) => setCommentText(e.target.value)}
+                    placeholder="分享你的想法..."
+                    maxLength={1000}
+                  />
+                </FormField>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <CaptchaWidget
+                    token={commentCaptcha}
+                    isDemoFallback={isDemoFallback}
+                    resetSignal={commentSeed}
+                    onTokenChange={setCommentCaptcha}
+                  />
+                  <Button
+                    size="sm"
+                    disabled={
+                      !commentText.trim() || !commentCaptcha || postCommentMutation.isPending
+                    }
+                    onClick={() => postCommentMutation.mutate()}
+                  >
+                    <Send className="size-3.5" />
+                    <span>{postCommentMutation.isPending ? '发送中...' : '发表评论'}</span>
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-[var(--radius)] border border-border/70 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+                当前话题已锁定，暂停发表新评论。
+              </div>
+            )}
+
+            {commentsQuery.isLoading && comments.length === 0 ? (
+              <div className="flex-center py-8">
+                <Spin />
+              </div>
+            ) : comments.length === 0 ? (
+              <Empty title="暂无评论" />
             ) : (
               <div className="flex flex-col gap-3">
-                {(topic.replies ?? []).map((reply, idx) => (
+                {comments.map((comment, idx) => (
                   <div
-                    key={reply.id}
-                    className="space-y-2 rounded-[var(--radius)] border border-border/70 bg-muted/35 p-3"
+                    key={comment.id}
+                    className="space-y-2.5 rounded-[var(--radius)] border border-border/70 bg-muted/35 p-3"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                       <div className="flex items-center gap-2">
                         <Avatar className="size-5 border border-border">
-                          {reply.authorAvatar && (
+                          {comment.authorAvatar && (
                             <AvatarImage
-                              src={reply.authorAvatar}
-                              alt={reply.authorName}
+                              src={comment.authorAvatar}
+                              alt={comment.authorName}
                             />
                           )}
                           <AvatarFallback>
-                            {reply.authorName.slice(0, 1).toUpperCase()}
+                            {comment.authorName.slice(0, 1).toUpperCase()}
                           </AvatarFallback>
                         </Avatar>
-                        <span className="font-medium text-foreground">{reply.authorName}</span>
-                        <span className="tabular-nums">{formatDateTime(reply.createAt)}</span>
+                        <span className="font-medium text-foreground">{comment.authorName}</span>
+                        <span className="tabular-nums">{formatDateTime(comment.createAt)}</span>
                       </div>
-                      <span className="text-[11px] tabular-nums">#{idx + 1}</span>
+                      <span className="text-[11px] tabular-nums">
+                        #{(commentPage - 1) * 20 + idx + 1}
+                      </span>
                     </div>
+
                     <SafeHtml
-                      html={reply.contentHtml}
+                      html={comment.contentHtml}
                       className="prose prose-sm max-w-none break-words text-xs leading-relaxed text-foreground [&_a]:text-primary [&_a]:underline"
                     />
+
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant={comment.liked ? 'default' : 'ghost'}
+                        size="xs"
+                        disabled={likeCommentMutation.isPending}
+                        onClick={() => likeCommentMutation.mutate(comment.id)}
+                      >
+                        <ThumbsUp className="size-3" />
+                        <span>{comment.likeCount}</span>
+                      </Button>
+                      {!topic.isLocked && (
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          onClick={() =>
+                            setReplyTarget({
+                              commentId: comment.id,
+                              replyTo: null,
+                              targetName: comment.authorName,
+                            })
+                          }
+                        >
+                          <Reply className="size-3" />
+                          <span>回复</span>
+                        </Button>
+                      )}
+                    </div>
+
+                    {comment.replies.length > 0 && (
+                      <div className="space-y-2 border-l-2 border-border/80 pl-3">
+                        {comment.replies.map((rep) => (
+                          <div
+                            key={rep.id}
+                            className="space-y-1 text-xs"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-medium text-foreground">
+                                  {rep.authorName}
+                                </span>
+                                {rep.replyToName && <span>回复 {rep.replyToName}</span>}
+                                <span className="tabular-nums">{formatDateTime(rep.createAt)}</span>
+                              </div>
+                              {!topic.isLocked && (
+                                <Button
+                                  variant="ghost"
+                                  size="xs"
+                                  onClick={() =>
+                                    setReplyTarget({
+                                      commentId: comment.id,
+                                      replyTo: rep.id,
+                                      targetName: rep.authorName,
+                                    })
+                                  }
+                                >
+                                  回复
+                                </Button>
+                              )}
+                            </div>
+                            <SafeHtml
+                              html={rep.contentHtml}
+                              className="prose prose-sm max-w-none break-words text-xs text-foreground [&_a]:text-primary [&_a]:underline"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ))}
+              </div>
+            )}
+
+            {topic.replyCount > 20 && (
+              <div className="flex items-center justify-center gap-2 pt-2">
+                <Button
+                  variant="outline"
+                  size="xs"
+                  disabled={commentPage <= 1}
+                  onClick={() => setCommentPage((p) => Math.max(1, p - 1))}
+                >
+                  上一页
+                </Button>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {commentPage} / {Math.max(1, Math.ceil(topic.replyCount / 20))}
+                </span>
+                <Button
+                  variant="outline"
+                  size="xs"
+                  disabled={commentPage >= Math.ceil(topic.replyCount / 20)}
+                  onClick={() =>
+                    setCommentPage((p) => Math.min(Math.ceil(topic.replyCount / 20), p + 1))
+                  }
+                >
+                  下一页
+                </Button>
               </div>
             )}
           </SurfaceCard>
         </>
       )}
+
+      <Dialog
+        open={Boolean(replyTarget)}
+        onOpenChange={(open) => {
+          if (!open) setReplyTarget(null)
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>回复 {replyTarget?.targetName}</DialogTitle>
+            <DialogDescription>输入要发送的回复内容。</DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            <FormField
+              label="回复内容"
+              required
+            >
+              <Textarea
+                rows={4}
+                value={replyText}
+                onChange={(e) => setReplyText(e.target.value)}
+                placeholder="输入回复内容..."
+                maxLength={500}
+              />
+            </FormField>
+
+            <CaptchaWidget
+              token={replyCaptcha}
+              isDemoFallback={isDemoFallback}
+              resetSignal={replySeed}
+              onTokenChange={setReplyCaptcha}
+            />
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setReplyTarget(null)}
+            >
+              取消
+            </Button>
+            <Button
+              disabled={!replyText.trim() || !replyCaptcha || postReplyMutation.isPending}
+              onClick={() => postReplyMutation.mutate()}
+            >
+              <Send className="size-3.5" />
+              <span>{postReplyMutation.isPending ? '发送中...' : '发送回复'}</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

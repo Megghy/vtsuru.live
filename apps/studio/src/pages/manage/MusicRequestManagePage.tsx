@@ -1,173 +1,821 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSettingDraft } from '@vtsuru/api'
 import {
-  Badge,
   Button,
-  confirm,
   CopyButton,
-  DraftSaveBar,
-  Empty,
-  FormField,
-  Input,
-  NumberField,
   PageHeader,
-  Progress,
-  SettingRow,
-  SimpleTooltip,
-  Slider,
   StatMetric,
   StatusBadge,
-  SurfaceCard,
-  Switch,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
   toast,
+  type OverlaySurfaceStyle,
 } from '@vtsuru/ui'
-import { Disc3, ExternalLink, Pause, Play, Plus, SkipForward, Trash2, Volume2 } from 'lucide-react'
-import { useState } from 'react'
-
 import {
-  createDefaultAccountSettings,
-  saveAccountSetting,
-  type AccountSettings,
-} from '../../auth/account'
+  Copy,
+  Disc3,
+  ExternalLink,
+  History,
+  ListMusic,
+  Power,
+  Settings2,
+  Volume2,
+} from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+
+import { saveAccountSetting, studioGet, studioPost } from '../../auth/account'
 import { useAccount } from '../../auth/useAccount'
 import { buildObsUrl } from './_helpers'
+import { MusicHistoryTab, MusicLibraryTab } from './music-request/MusicLibraryAndHistoryTabs'
+import { MusicPlayerAndQueueTab } from './music-request/MusicPlayerAndQueueTab'
+import { MusicPlayerBar } from './music-request/MusicPlayerBar'
+import { MusicRulesTab } from './music-request/MusicRulesTab'
+import {
+  createDemoRequester,
+  createDemoWaitingQueue,
+  DEMO_LIBRARY_SONGS,
+  getPlatformLabel,
+  isSameSong,
+  normalizeFullMusicRequestSettings,
+  normalizeSongModel,
+  resolveSongFallbackUrl,
+  SONG_PLATFORM,
+  type CooldownEntry,
+  type FullMusicRequestSettings,
+  type MusicHistoryItem,
+  type MusicSearchPlatform,
+  type RepeatMode,
+  type SongModel,
+  type WaitingMusicItem,
+} from './music-request/types'
 
-type MusicRequestSettings = AccountSettings['musicRequest']
+const STORAGE_KEY_WAITING = 'vtsuru:studio:music-request:waiting'
+const STORAGE_KEY_HISTORY = 'vtsuru:studio:music-request:history'
+const STORAGE_KEY_COOLDOWNS = 'vtsuru:studio:music-request:cooldowns'
 
-interface MusicTrack {
-  id: number
-  title: string
-  artist: string
-  platform: '网易云' | '酷狗' | '本地'
-  durationSec: number
-  requester: string
-}
-
-const INITIAL_TRACKS: MusicTrack[] = [
-  {
-    id: 1,
-    title: 'アイドル (Idol)',
-    artist: 'YOASOBI',
-    platform: '网易云',
-    durationSec: 213,
-    requester: '深夜听众',
-  },
-  {
-    id: 2,
-    title: '打上花火',
-    artist: 'DAOKO / 米津玄师',
-    platform: '网易云',
-    durationSec: 290,
-    requester: '白雾',
-  },
-  {
-    id: 3,
-    title: '晴天',
-    artist: '周杰伦',
-    platform: '网易云',
-    durationSec: 269,
-    requester: '茶茶',
-  },
-]
-
-function formatDuration(sec: number): string {
-  const m = Math.floor(sec / 60)
-  const s = sec % 60
-  return `${m}:${String(s).padStart(2, '0')}`
-}
-
-function normalizeMusicRequest(raw: MusicRequestSettings | null | undefined): MusicRequestSettings {
-  const defaults = createDefaultAccountSettings().musicRequest
-  return {
-    enabled: raw?.enabled ?? defaults.enabled,
-    maxQueue: Math.max(1, raw?.maxQueue ?? defaults.maxQueue),
-    maxDurationSeconds: Math.max(60, raw?.maxDurationSeconds ?? defaults.maxDurationSeconds),
-    defaultVolume: Math.min(100, Math.max(0, raw?.defaultVolume ?? defaults.defaultVolume)),
-    allowNetease: raw?.allowNetease ?? defaults.allowNetease,
-    allowKugou: raw?.allowKugou ?? defaults.allowKugou,
+function readJsonStorage<T>(key: string, fallback: T): T {
+  if (typeof window === 'undefined') return fallback
+  try {
+    const raw = localStorage.getItem(key)
+    if (!raw) return fallback
+    return JSON.parse(raw) as T
+  } catch {
+    return fallback
   }
+}
+
+function writeJsonStorage<T>(key: string, value: T): void {
+  if (typeof window === 'undefined') return
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function platformToEnum(platform: MusicSearchPlatform): number {
+  switch (platform) {
+    case 'kugou':
+      return SONG_PLATFORM.Kugou
+    case 'bilibili':
+      return SONG_PLATFORM.Bilibili
+    case 'fivesing':
+      return SONG_PLATFORM.FiveSing
+    default:
+      return SONG_PLATFORM.Netease
+  }
+}
+
+function toOuid(uid?: number | null, oid?: string | null): string {
+  if (oid && oid.trim()) return oid.trim()
+  if (uid && uid > 0) return String(uid)
+  return ''
 }
 
 export default function MusicRequestManagePage() {
+  const queryClient = useQueryClient()
   const { account, isDemoMode, patchLocalSettings } = useAccount()
-  const [tab, setTab] = useState('player')
-  const [tracks, setTracks] = useState<MusicTrack[]>(INITIAL_TRACKS)
-  const [isPlaying, setIsPlaying] = useState(true)
-  const [queryInput, setQueryInput] = useState('')
+  const [activeTab, setActiveTab] = useState('queue')
+  const [obsStyle, setObsStyle] = useState<OverlaySurfaceStyle>('glass')
+  const [togglingEnabled, setTogglingEnabled] = useState(false)
+
+  // 待播队列、历史、冷却状态
+  const [waitingList, setWaitingList] = useState<WaitingMusicItem[]>(() =>
+    isDemoMode ? createDemoWaitingQueue() : readJsonStorage(STORAGE_KEY_WAITING, []),
+  )
+  const [history, setHistory] = useState<MusicHistoryItem[]>(() =>
+    isDemoMode ? [] : readJsonStorage(STORAGE_KEY_HISTORY, []),
+  )
+  const [cooldowns, setCooldowns] = useState<CooldownEntry[]>(() =>
+    isDemoMode ? [] : readJsonStorage(STORAGE_KEY_COOLDOWNS, []),
+  )
+  const [demoLibrary, setDemoLibrary] = useState<SongModel[]>(DEMO_LIBRARY_SONGS)
+
+  // 播放状态
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const resolveSeqRef = useRef(0)
+  const [currentWaiting, setCurrentWaiting] = useState<WaitingMusicItem | null>(null)
+  const [currentLibrarySong, setCurrentLibrarySong] = useState<SongModel | null>(null)
+  const [isPlayingOrderMusic, setIsPlayingOrderMusic] = useState(false)
+  const [isPlaying, setIsPlaying] = useState(false)
+  const [currentTime, setCurrentTime] = useState(0)
+  const [duration, setDuration] = useState(0)
+  const [muted, setMuted] = useState(false)
+
+  const activeSong = currentWaiting?.music ?? currentLibrarySong
+
+  const { draft, isDirty, isSaving, updateDraft, resetDraft, saveDraft } =
+    useSettingDraft<FullMusicRequestSettings>({
+      source: account?.settings.musicRequest as unknown as FullMusicRequestSettings | undefined,
+      normalize: normalizeFullMusicRequestSettings,
+      onSave: async (normalized) => {
+        await saveAccountSetting('MusicRequest', normalized, isDemoMode)
+        patchLocalSettings(
+          'musicRequest',
+          normalized as unknown as typeof account extends { settings: infer S }
+            ? S extends { musicRequest: infer M }
+              ? M
+              : never
+            : never,
+        )
+        toast.success('点歌机规则配置已保存')
+        return true
+      },
+    })
+
+  // 持久化本地队列与历史
+  useEffect(() => {
+    if (!isDemoMode) writeJsonStorage(STORAGE_KEY_WAITING, waitingList)
+  }, [waitingList, isDemoMode])
+
+  useEffect(() => {
+    if (!isDemoMode) writeJsonStorage(STORAGE_KEY_HISTORY, history)
+  }, [history, isDemoMode])
+
+  useEffect(() => {
+    if (!isDemoMode) writeJsonStorage(STORAGE_KEY_COOLDOWNS, cooldowns)
+  }, [cooldowns, isDemoMode])
+
+  // 加载闲置曲库
+  const libraryQuery = useQuery({
+    queryKey: ['music-request', 'library', account?.id, isDemoMode],
+    queryFn: async () => {
+      if (isDemoMode) return demoLibrary
+      const list =
+        await studioGet<Array<Partial<SongModel> & { name: string }>>('/api/music-request/get')
+      return (Array.isArray(list) ? list : []).map(normalizeSongModel)
+    },
+    enabled: Boolean(account?.id || isDemoMode),
+    staleTime: 30_000,
+  })
+
+  const library = useMemo(
+    () => (isDemoMode ? demoLibrary : (libraryQuery.data ?? [])),
+    [demoLibrary, isDemoMode, libraryQuery.data],
+  )
 
   const obsUrl = buildObsUrl('/obs/music-request', {
-    token: account?.token || 'demo',
-    style: 'classic',
+    id: account?.id || 10001,
+    style: obsStyle,
   })
 
-  const { draft, isDirty, isSaving, updateDraft, resetDraft, saveDraft } = useSettingDraft({
-    source: account?.settings.musicRequest,
-    normalize: normalizeMusicRequest,
-    onSave: async (normalized) => {
-      await saveAccountSetting('MusicRequest', normalized, isDemoMode)
-      patchLocalSettings('musicRequest', normalized)
-      toast.success('点歌机配置已保存')
-      return true
+  // 同步音量到音频元素
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.volume = muted ? 0 : Math.min(1, Math.max(0, draft.volume))
+    }
+  }, [draft.volume, muted])
+
+  // 防抖同步待播快照到后端 Redis & OBS
+  useEffect(() => {
+    if (isDemoMode || !account?.id) return
+    const timer = window.setTimeout(() => {
+      const playing = currentWaiting
+        ? {
+            from: currentWaiting.from,
+            music: currentWaiting.music,
+            isPinned: currentWaiting.isPinned,
+          }
+        : draft.showIdlePlaybackInObs && currentLibrarySong
+          ? {
+              from: createDemoRequester('闲置轮播'),
+              music: currentLibrarySong,
+              isPinned: false,
+            }
+          : undefined
+
+      void studioPost('/api/music-request/update-waiting', {
+        playing,
+        waiting: waitingList.map((w) => ({
+          from: w.from,
+          music: w.music,
+          isPinned: w.isPinned,
+        })),
+        obsTitle: draft.obsTitle || '点歌机',
+        hideWhenEmpty: draft.hideWhenEmpty,
+        maxDisplayCount: draft.obsMaxDisplayCount,
+      }).catch(() => {})
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [
+    account?.id,
+    currentLibrarySong,
+    currentWaiting,
+    draft.hideWhenEmpty,
+    draft.obsMaxDisplayCount,
+    draft.obsTitle,
+    draft.showIdlePlaybackInObs,
+    isDemoMode,
+    waitingList,
+  ])
+
+  const syncPlaybackState = useCallback(
+    (playingState: boolean, song: SongModel | null, posSec: number, durSec: number) => {
+      if (isDemoMode || !account?.id || !song) return
+      void studioPost('/api/live-request/playback-state', {
+        source: 'music_request',
+        songId: song.sourceId ?? (song.id > 0 ? String(song.id) : song.name),
+        title: song.name,
+        artist: song.author.join(' / ') || null,
+        cover: song.cover ?? null,
+        platform: song.from,
+        positionMs: Math.max(0, Math.round(posSec * 1000)),
+        durationMs: Math.max(
+          0,
+          Math.round((durSec || (song.durationMs ? song.durationMs / 1000 : 0)) * 1000),
+        ),
+        isPlaying: playingState,
+        lyricOffsetMs: song.lyricOffsetMs ?? 0,
+        keyShiftSemitones: 0,
+        syncedAtUnixMs: Date.now(),
+      }).catch(() => {})
     },
-  })
+    [account?.id, isDemoMode],
+  )
 
-  const currentTrack = tracks[0] ?? null
-  const upcomingTracks = tracks.slice(1)
+  const appendHistory = useCallback((item: WaitingMusicItem, status: 'played' | 'cancelled') => {
+    setHistory((prev) =>
+      [
+        {
+          id: `hist-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          from: item.from,
+          music: item.music,
+          status,
+          time: Date.now(),
+        },
+        ...prev,
+      ].slice(0, 200),
+    )
+  }, [])
 
-  const handleManualAdd = () => {
-    const keyword = queryInput.trim()
-    if (!keyword) {
-      toast.warning('请输入曲目名称或歌曲 ID')
+  const resolveAndPlaySong = useCallback(
+    async (song: SongModel) => {
+      const seq = ++resolveSeqRef.current
+      setCurrentTime(0)
+      setDuration(song.durationMs ? song.durationMs / 1000 : 0)
+
+      let playableUrl = resolveSongFallbackUrl(song)
+      if (!isDemoMode && song.from !== SONG_PLATFORM.Custom) {
+        try {
+          const resolved = await studioGet<{ url?: string | null }>('/api/music/resolve', {
+            params: {
+              platform: song.from,
+              sourceId: song.sourceId ?? undefined,
+              id: song.id > 0 ? song.id : undefined,
+              name: song.name,
+              artist: song.author[0],
+            },
+          })
+          if (seq !== resolveSeqRef.current) return
+          if (resolved?.url) playableUrl = resolved.url
+        } catch {
+          // 回退外链 URL
+        }
+      }
+
+      if (seq !== resolveSeqRef.current) return
+      const el = audioRef.current
+      if (!el) return
+      if (!playableUrl) {
+        setIsPlaying(false)
+        toast.warning(`「${song.name}」暂无可用音频流，仅保留状态展示`)
+        syncPlaybackState(false, song, 0, song.durationMs ? song.durationMs / 1000 : 0)
+        return
+      }
+      el.src = playableUrl
+      el.volume = muted ? 0 : Math.min(1, Math.max(0, draft.volume))
+      try {
+        await el.play()
+        setIsPlaying(true)
+        syncPlaybackState(true, song, 0, song.durationMs ? song.durationMs / 1000 : 0)
+      } catch {
+        setIsPlaying(false)
+      }
+    },
+    [draft.volume, isDemoMode, muted, syncPlaybackState],
+  )
+
+  const playLibrarySong = useCallback(
+    (song: SongModel) => {
+      setCurrentWaiting(null)
+      setIsPlayingOrderMusic(false)
+      setCurrentLibrarySong(song)
+      void resolveAndPlaySong(song)
+    },
+    [resolveAndPlaySong],
+  )
+
+  const playWaitingNow = useCallback(
+    (item: WaitingMusicItem) => {
+      if (currentWaiting) {
+        appendHistory(currentWaiting, 'played')
+      }
+      setWaitingList((prev) => prev.filter((w) => w.requestId !== item.requestId))
+      setCurrentLibrarySong(null)
+      setCurrentWaiting(item)
+      setIsPlayingOrderMusic(true)
+      void resolveAndPlaySong(item.music)
+      toast.success(`正在播放 [${item.from.name || '观众'}] 点的《${item.music.name}》`)
+    },
+    [appendHistory, currentWaiting, resolveAndPlaySong],
+  )
+
+  const playNext = useCallback(() => {
+    if (currentWaiting) {
+      appendHistory(currentWaiting, 'played')
+    }
+    const nextWait = waitingList[0]
+    if (nextWait) {
+      setWaitingList((prev) => prev.slice(1))
+      setCurrentLibrarySong(null)
+      setCurrentWaiting(nextWait)
+      setIsPlayingOrderMusic(true)
+      void resolveAndPlaySong(nextWait.music)
       return
     }
-    setTracks((prev) => [
-      ...prev,
-      {
-        id: Date.now(),
-        title: keyword,
-        artist: '手动检索',
-        platform: draft.allowNetease ? '网易云' : '本地',
-        durationSec: 240,
-        requester: '主播手动点歌',
-      },
-    ])
-    setQueryInput('')
-    toast.success(`已将「${keyword}」加入播放列表`)
+    setCurrentWaiting(null)
+    setIsPlayingOrderMusic(false)
+
+    if (!draft.playMusicWhenFree || library.length === 0) {
+      setIsPlaying(false)
+      setCurrentLibrarySong(null)
+      if (audioRef.current) {
+        audioRef.current.pause()
+        audioRef.current.removeAttribute('src')
+      }
+      return
+    }
+
+    if (draft.repeat === 'repeat-one' && currentLibrarySong) {
+      void resolveAndPlaySong(currentLibrarySong)
+      return
+    }
+
+    const candidates = library.filter((s) => !s.isDisabled)
+    if (candidates.length === 0) return
+
+    let nextLib: SongModel | undefined
+    if (draft.shuffle) {
+      const pool = candidates.filter((s) => s.key !== currentLibrarySong?.key)
+      const list = pool.length > 0 ? pool : candidates
+      nextLib = list[Math.floor(Math.random() * list.length)]
+    } else {
+      const idx = candidates.findIndex((s) => s.key === currentLibrarySong?.key)
+      if (idx >= 0 && idx + 1 < candidates.length) {
+        nextLib = candidates[idx + 1]
+      } else if (draft.repeat === 'repeat-all') {
+        nextLib = candidates[0]
+      }
+    }
+
+    if (nextLib) {
+      playLibrarySong(nextLib)
+    } else {
+      setIsPlaying(false)
+    }
+  }, [
+    appendHistory,
+    currentLibrarySong,
+    currentWaiting,
+    draft.playMusicWhenFree,
+    draft.repeat,
+    draft.shuffle,
+    library,
+    playLibrarySong,
+    resolveAndPlaySong,
+    waitingList,
+  ])
+
+  const playPrevious = () => {
+    if (audioRef.current && audioRef.current.currentTime > 3) {
+      audioRef.current.currentTime = 0
+      setCurrentTime(0)
+      return
+    }
+    if (library.length === 0) return
+    const idx = library.findIndex((s) => s.key === activeSong?.key)
+    const target = idx > 0 ? library[idx - 1] : library[library.length - 1]
+    if (target) playLibrarySong(target)
   }
 
-  const handleSkip = () => {
-    if (tracks.length === 0) return
-    setTracks((prev) => prev.slice(1))
-    toast.info('已切换至下一首')
+  const togglePlayPause = () => {
+    const el = audioRef.current
+    if (!activeSong) {
+      if (waitingList[0]) {
+        playWaitingNow(waitingList[0])
+      } else if (library[0]) {
+        playLibrarySong(library[0])
+      } else {
+        toast.warning('待播队列与闲置曲库均为空')
+      }
+      return
+    }
+    if (!el) return
+    if (!el.src) {
+      void resolveAndPlaySong(activeSong)
+      return
+    }
+    if (el.paused) {
+      void (async () => {
+        await el.play()
+        setIsPlaying(true)
+        syncPlaybackState(true, activeSong, el.currentTime, el.duration || duration)
+      })()
+    } else {
+      el.pause()
+      setIsPlaying(false)
+      syncPlaybackState(false, activeSong, el.currentTime, el.duration || duration)
+    }
   }
 
-  const handleClearAll = async () => {
-    const ok = await confirm({
-      title: '清空当前播放列表？',
-      description: '将移除当前正在播放及全部待播曲目。',
-      confirmText: '确认清空',
-      destructive: true,
+  const toggleAccepting = async () => {
+    if (togglingEnabled) return
+    setTogglingEnabled(true)
+    try {
+      const next = !draft.enabled
+      updateDraft((d) => {
+        d.enabled = next
+      })
+      await saveAccountSetting('MusicRequest', { ...draft, enabled: next }, isDemoMode)
+      toast.success(next ? '已开启观众弹幕点歌接单' : '已暂停观众弹幕点歌接单')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '切换接单状态失败')
+    } finally {
+      setTogglingEnabled(false)
+    }
+  }
+
+  const handleSearchOnline = async (
+    keyword: string,
+    platform: MusicSearchPlatform,
+  ): Promise<SongModel[]> => {
+    if (isDemoMode) {
+      const lower = keyword.toLowerCase()
+      const matched = DEMO_LIBRARY_SONGS.filter(
+        (s) =>
+          s.name.toLowerCase().includes(lower) ||
+          s.author.some((a) => a.toLowerCase().includes(lower)),
+      )
+      if (matched.length > 0) return matched
+      return [
+        normalizeSongModel({
+          key: `demo-search-${Date.now()}`,
+          id: Math.floor(100000 + Math.random() * 900000),
+          name: keyword,
+          author: ['示例歌手'],
+          from: platformToEnum(platform),
+          durationMs: 225000,
+        }),
+      ]
+    }
+    try {
+      const list = await studioGet<Array<Partial<SongModel> & { name: string }>>(
+        '/api/music/search',
+        {
+          params: { keyword, platform: platformToEnum(platform), limit: 10 },
+        },
+      )
+      return (Array.isArray(list) ? list : []).map(normalizeSongModel)
+    } catch {
+      if (platform === 'netease' || platform === 'kugou') {
+        const endpoint =
+          platform === 'netease'
+            ? '/api/music-request/search-netease-list'
+            : '/api/music-request/search-kugou-list'
+        const list = await studioGet<Array<Partial<SongModel> & { name: string }>>(endpoint, {
+          params: { name: keyword },
+        }).catch(() => [])
+        return (Array.isArray(list) ? list : []).map(normalizeSongModel)
+      }
+      return []
+    }
+  }
+
+  const enqueueSong = (song: SongModel, playNow: boolean) => {
+    const item: WaitingMusicItem = {
+      requestId: `req-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      from: createDemoRequester(account?.name || '主播'),
+      music: song,
+      isPinned: false,
+      addedAt: Date.now(),
+    }
+    if (playNow) {
+      playWaitingNow(item)
+      return
+    }
+    if (
+      draft.preventDuplicateInQueue &&
+      (isSameSong(currentWaiting?.music, song) ||
+        waitingList.some((w) => isSameSong(w.music, song)))
+    ) {
+      toast.warning(`《${song.name}》已在队列中`)
+      return
+    }
+    setWaitingList((prev) => [...prev, item])
+    toast.success(`已将《${song.name}》加入待播队列`)
+  }
+
+  const handleBlockCurrentAndSkip = async () => {
+    const name = activeSong?.name.trim()
+    if (!name) return
+    const nextBlacklist = draft.blacklist.includes(name)
+      ? draft.blacklist
+      : [...draft.blacklist, name]
+    updateDraft((d) => {
+      d.blacklist = nextBlacklist
     })
-    if (!ok) return
-    setTracks([])
-    toast.success('播放列表已清空')
+    await saveAccountSetting(
+      'MusicRequest',
+      { ...draft, blacklist: nextBlacklist },
+      isDemoMode,
+    ).catch(() => {})
+    toast.success(`已将「${name}」加入黑名单并切歌`)
+    playNext()
   }
+
+  const handleBlockSongKeyword = async (item: WaitingMusicItem) => {
+    const kw = item.music.name.trim()
+    if (!kw) return
+    const nextBlacklist = draft.blacklist.includes(kw) ? draft.blacklist : [...draft.blacklist, kw]
+    updateDraft((d) => {
+      d.blacklist = nextBlacklist
+    })
+    await saveAccountSetting(
+      'MusicRequest',
+      { ...draft, blacklist: nextBlacklist },
+      isDemoMode,
+    ).catch(() => {})
+    setWaitingList((prev) => prev.filter((w) => w.requestId !== item.requestId))
+    appendHistory(item, 'cancelled')
+    toast.success(`已屏蔽歌曲关键词「${kw}」并移出待播`)
+  }
+
+  const handleBlockUser = async (item: WaitingMusicItem) => {
+    const ouid = toOuid(item.from.uid, item.from.oid)
+    if (!ouid) {
+      toast.warning('该观众暂无有效 UID/OpenID')
+      return
+    }
+    if (!isDemoMode) {
+      try {
+        await studioPost('/api/account/black-list/add-bili', undefined, {
+          params: { id: ouid, name: item.from.name },
+        })
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : '拉黑失败')
+        return
+      }
+    }
+    setWaitingList((prev) => prev.filter((w) => w.requestId !== item.requestId))
+    appendHistory(item, 'cancelled')
+    toast.success(`已将观众「${item.from.name}」加入 B 站黑名单`)
+  }
+
+  const handlePinWaiting = (index: number) => {
+    setWaitingList((prev) => {
+      const target = prev[index]
+      if (!target) return prev
+      const nextPinned = !target.isPinned
+      const updated = { ...target, isPinned: nextPinned }
+      const rest = prev.filter((_, i) => i !== index)
+      if (nextPinned) {
+        toast.success(`已将《${target.music.name}》置顶至下一首`)
+        return [updated, ...rest]
+      }
+      const pinned = rest.filter((w) => w.isPinned)
+      const normal = rest.filter((w) => !w.isPinned)
+      toast.success(`已取消置顶《${target.music.name}》`)
+      return [...pinned, ...normal, updated]
+    })
+  }
+
+  const handleMoveWaiting = (index: number, dir: 'up' | 'down') => {
+    setWaitingList((prev) => {
+      const targetIdx = dir === 'up' ? index - 1 : index + 1
+      if (index < 0 || index >= prev.length || targetIdx < 0 || targetIdx >= prev.length) {
+        return prev
+      }
+      const next = [...prev]
+      const a = next[index]
+      const b = next[targetIdx]
+      if (!a || !b) return prev
+      next[index] = b
+      next[targetIdx] = a
+      return next
+    })
+  }
+
+  const handleReorderWaiting = (fromIndex: number, toIndex: number) => {
+    setWaitingList((prev) => {
+      if (
+        fromIndex === toIndex ||
+        fromIndex < 0 ||
+        toIndex < 0 ||
+        fromIndex >= prev.length ||
+        toIndex >= prev.length
+      ) {
+        return prev
+      }
+      const next = [...prev]
+      const targetPinned = Boolean(next[toIndex]?.isPinned)
+      const [moved] = next.splice(fromIndex, 1)
+      if (!moved) return prev
+      next.splice(toIndex, 0, { ...moved, isPinned: targetPinned })
+      return next
+    })
+  }
+
+  const handleAddSongsToLibrary = async (songs: SongModel[]): Promise<number> => {
+    if (songs.length === 0) return 0
+    if (isDemoMode) {
+      let added = 0
+      setDemoLibrary((prev) => {
+        const next = [...prev]
+        for (const s of songs) {
+          if (!next.some((e) => isSameSong(e, s))) {
+            next.push(s)
+            added += 1
+          }
+        }
+        return next
+      })
+      toast.success(`已收录 ${added} 首曲目到演示曲库`)
+      return added
+    }
+    const res = await studioPost<SongModel[]>('/api/music-request/add', songs)
+    const count = Array.isArray(res) ? res.length : songs.length
+    toast.success(`已成功添加 ${count} 首歌曲到闲置曲库`)
+    await queryClient.invalidateQueries({ queryKey: ['music-request', 'library'] })
+    return count
+  }
+
+  const handleDeleteSong = async (song: SongModel) => {
+    if (isDemoMode) {
+      setDemoLibrary((prev) => prev.filter((s) => s.key !== song.key))
+      toast.success(`已删除《${song.name}》`)
+      return
+    }
+    await studioPost('/api/music-request/delete', [song.key])
+    toast.success(`已删除《${song.name}》`)
+    await queryClient.invalidateQueries({ queryKey: ['music-request', 'library'] })
+  }
+
+  const handleClearLibrary = async () => {
+    if (isDemoMode) {
+      setDemoLibrary([])
+      toast.success('已清空演示曲库')
+      return
+    }
+    await studioPost('/api/music-request/clear')
+    toast.success('已清空闲置曲库')
+    await queryClient.invalidateQueries({ queryKey: ['music-request', 'library'] })
+  }
+
+  const handleSyncMySongList = async () => {
+    if (isDemoMode) {
+      toast.info('演示模式下已预置曲库，无需从我的歌单同步')
+      return
+    }
+    const songs =
+      await studioGet<Array<Partial<SongModel> & { name: string }>>('/api/song-list/get')
+    const playable = (Array.isArray(songs) ? songs : [])
+      .map(normalizeSongModel)
+      .filter(
+        (s) =>
+          !s.isDisabled &&
+          (Boolean(s.url?.trim()) || (s.from === SONG_PLATFORM.Netease && s.id > 0)),
+      )
+    if (playable.length === 0) {
+      toast.warning('我的歌单中暂无可播放曲目可同步')
+      return
+    }
+    await handleAddSongsToLibrary(playable)
+  }
+
+  const handleFetchNeteasePlaylist = async (playlistId: number): Promise<SongModel[]> => {
+    if (isDemoMode) return DEMO_LIBRARY_SONGS
+    const list = await studioGet<Array<Partial<SongModel> & { name: string }>>(
+      '/api/song-list/get-netease-list',
+      { params: { id: playlistId } },
+    )
+    return (Array.isArray(list) ? list : []).map(normalizeSongModel)
+  }
+
+  const cycleRepeat = () => {
+    const modes: RepeatMode[] = ['repeat-all', 'repeat-one', 'no-repeat']
+    const idx = modes.indexOf(draft.repeat)
+    const next = modes[(idx + 1) % modes.length] ?? 'repeat-all'
+    updateDraft((d) => {
+      d.repeat = next
+    })
+  }
+
+  const copyWaitingText = async () => {
+    if (waitingList.length === 0) {
+      toast.warning('当前待播队列为空')
+      return
+    }
+    const text = waitingList
+      .map((w, idx) => `${idx + 1}. ${w.music.name} - ${w.from.name || '观众'}`)
+      .join('\n')
+    await navigator.clipboard.writeText(text)
+    toast.success('待播清单已复制到剪贴板')
+  }
+
+  const copyLibraryText = async () => {
+    if (library.length === 0) {
+      toast.warning('当前闲置曲库为空')
+      return
+    }
+    const text = library
+      .map((m, idx) => `${idx + 1}. ${m.name} - ${m.author.join('/') || '未知'}`)
+      .join('\n')
+    await navigator.clipboard.writeText(text)
+    toast.success('闲置曲库清单已复制到剪贴板')
+  }
+
+  const repeatLabel =
+    draft.repeat === 'repeat-one'
+      ? '单曲循环'
+      : draft.repeat === 'repeat-all'
+        ? '列表循环'
+        : '播完停止'
+
+  const headerStatusTone = draft.enabled ? 'success' : 'neutral'
+  const headerStatusText = draft.enabled ? '接单中' : '已暂停接单'
+
+  const cooldownList = useMemo(() => cooldowns, [cooldowns])
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
+      <audio
+        ref={audioRef}
+        onTimeUpdate={() => {
+          const el = audioRef.current
+          if (el) setCurrentTime(el.currentTime)
+        }}
+        onLoadedMetadata={() => {
+          const el = audioRef.current
+          if (el && Number.isFinite(el.duration)) setDuration(el.duration)
+        }}
+        onPlay={() => setIsPlaying(true)}
+        onPause={() => setIsPlaying(false)}
+        onEnded={() => playNext()}
+        onError={() => {
+          setIsPlaying(false)
+        }}
+      />
+
       <PageHeader
         title="点歌机系统"
-        description="管理自动连播音源队列、手动点歌、音量预设与 OBS 播放条浏览器源。"
-        badge={
-          <StatusBadge tone={draft.enabled ? 'success' : 'neutral'}>
-            {draft.enabled ? '点歌机已开启' : '点歌机已关闭'}
-          </StatusBadge>
-        }
+        description="自动播放闲置曲库并接收弹幕点歌插播，支持多平台搜歌、门槛规则与 OBS 实时排队展示。"
+        badge={<StatusBadge tone={headerStatusTone}>{headerStatusText}</StatusBadge>}
         actions={
           <>
+            <Button
+              variant={draft.enabled ? 'brand' : 'outline'}
+              disabled={togglingEnabled}
+              onClick={() => void toggleAccepting()}
+            >
+              <Power className="size-3.5" />
+              {draft.enabled ? '接单中' : '开启接单'}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => void copyWaitingText()}
+            >
+              <Copy className="size-3.5" />
+              复制待播单
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => void copyLibraryText()}
+            >
+              <Disc3 className="size-3.5" />
+              复制曲库
+            </Button>
             <CopyButton
               text={obsUrl}
               label="复制 OBS 地址"
@@ -187,254 +835,180 @@ export default function MusicRequestManagePage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatMetric
           label="正在播放"
-          value={currentTrack ? currentTrack.title : '空闲'}
-          hint={currentTrack ? currentTrack.artist : '暂无曲目'}
+          value={activeSong ? activeSong.name : '空闲'}
+          hint={
+            currentWaiting
+              ? `点歌：${currentWaiting.from.name}`
+              : currentLibrarySong
+                ? '闲置曲库轮播'
+                : '等待播放'
+          }
           icon={<Disc3 className="size-3.5" />}
         />
         <StatMetric
-          label="待播数量"
-          value={upcomingTracks.length}
-          hint={`队列上限 ${draft.maxQueue}`}
+          label="待播点歌"
+          value={waitingList.length}
+          hint={draft.maxWaitingSize > 0 ? `队列上限 ${draft.maxWaitingSize}` : '不限制上限'}
         />
         <StatMetric
-          label="默认音量"
-          value={`${draft.defaultVolume}%`}
+          label="闲置曲库"
+          value={library.length}
+          hint={`主平台：${getPlatformLabel(platformToEnum(draft.platform))}`}
+        />
+        <StatMetric
+          label="播放音量"
+          value={`${Math.round(draft.volume * 100)}%`}
+          hint={repeatLabel}
           icon={<Volume2 className="size-3.5" />}
-        />
-        <StatMetric
-          label="单曲时长上限"
-          value={formatDuration(draft.maxDurationSeconds)}
         />
       </div>
 
+      <MusicPlayerBar
+        activeSong={activeSong}
+        currentWaiting={currentWaiting}
+        isPlayingOrderMusic={isPlayingOrderMusic}
+        isPlaying={isPlaying}
+        currentTime={currentTime}
+        duration={duration}
+        volume={draft.volume}
+        muted={muted}
+        repeat={draft.repeat}
+        shuffle={draft.shuffle}
+        onTogglePlayPause={togglePlayPause}
+        onPrevious={playPrevious}
+        onNext={playNext}
+        onCycleRepeat={cycleRepeat}
+        onToggleShuffle={() =>
+          updateDraft((d) => {
+            d.shuffle = !d.shuffle
+          })
+        }
+        onToggleMute={() => setMuted((m) => !m)}
+        onVolumeChange={(nextVolume) => {
+          setMuted(false)
+          updateDraft((d) => {
+            d.volume = nextVolume
+          })
+        }}
+        onSeekPct={(pct) => {
+          if (audioRef.current && duration > 0) {
+            const target = (pct / 100) * duration
+            audioRef.current.currentTime = target
+            setCurrentTime(target)
+          }
+        }}
+      />
+
       <Tabs
-        value={tab}
-        onValueChange={(v) => setTab(String(v))}
+        value={activeTab}
+        onValueChange={(v) => setActiveTab(String(v))}
       >
         <TabsList>
-          <TabsTrigger value="player">播放控制与队列 ({tracks.length})</TabsTrigger>
-          <TabsTrigger value="rules">点歌机规则配置</TabsTrigger>
+          <TabsTrigger value="queue">
+            <ListMusic className="size-3.5" />
+            待播点歌 ({waitingList.length})
+          </TabsTrigger>
+          <TabsTrigger value="library">
+            <Disc3 className="size-3.5" />
+            闲置曲库 ({library.length})
+          </TabsTrigger>
+          <TabsTrigger value="history">
+            <History className="size-3.5" />
+            点歌历史 ({history.length})
+          </TabsTrigger>
+          <TabsTrigger value="rules">
+            <Settings2 className="size-3.5" />
+            规则与 OBS 预览
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent
-          value="player"
-          className="space-y-4 pt-2"
+          value="queue"
+          className="pt-2"
         >
-          <SurfaceCard
-            padding="lg"
-            className="space-y-4"
-          >
-            <div className="flex-between flex-wrap gap-3">
-              <div className="min-w-0 space-y-0.5">
-                <div className="text-[11px] text-muted-foreground">当前播放</div>
-                <div className="text-sm font-semibold text-foreground truncate">
-                  {currentTrack ? `${currentTrack.title} - ${currentTrack.artist}` : '播放队列空闲'}
-                </div>
-                {currentTrack ? (
-                  <div className="text-[11px] text-muted-foreground">
-                    点歌人：{currentTrack.requester} · 来源：{currentTrack.platform} · 时长{' '}
-                    {formatDuration(currentTrack.durationSec)}
-                  </div>
-                ) : null}
-              </div>
+          <MusicPlayerAndQueueTab
+            waitingList={waitingList}
+            currentPlaying={currentWaiting}
+            isPlayingOrderMusic={isPlayingOrderMusic}
+            libraryCount={library.length}
+            isPlaying={isPlaying}
+            rulesEnabled={draft.enabled}
+            defaultPlatform={draft.platform}
+            cooldowns={cooldownList}
+            onClearCooldown={(key) => setCooldowns((prev) => prev.filter((c) => c.userKey !== key))}
+            onClearAllCooldowns={() => setCooldowns([])}
+            onSearchOnline={handleSearchOnline}
+            onEnqueueSong={enqueueSong}
+            onPlayWaitingNow={playWaitingNow}
+            onSkipNext={playNext}
+            onBlockCurrentAndSkip={() => void handleBlockCurrentAndSkip()}
+            onCancelWaiting={(item) => {
+              setWaitingList((prev) => prev.filter((w) => w.requestId !== item.requestId))
+              appendHistory(item, 'cancelled')
+              toast.info(`已移出《${item.music.name}》`)
+            }}
+            onClearWaiting={() => {
+              setWaitingList([])
+              toast.success('待播队列已清空')
+            }}
+            onPinWaiting={handlePinWaiting}
+            onMoveWaiting={handleMoveWaiting}
+            onReorderWaiting={handleReorderWaiting}
+            onBlockSongKeyword={(item) => void handleBlockSongKeyword(item)}
+            onBlockUser={(item) => void handleBlockUser(item)}
+            onPreviewSong={(song) => playLibrarySong(song)}
+            onStartLibraryPlayback={() => {
+              if (library[0]) playLibrarySong(library[0])
+            }}
+          />
+        </TabsContent>
 
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="brand"
-                  disabled={!currentTrack}
-                  onClick={() => setIsPlaying((p) => !p)}
-                >
-                  {isPlaying ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
-                  {isPlaying ? '暂停' : '继续'}
-                </Button>
-                <Button
-                  variant="outline"
-                  disabled={tracks.length === 0}
-                  onClick={handleSkip}
-                >
-                  <SkipForward className="size-3.5" />
-                  切歌
-                </Button>
-                <Button
-                  variant="outline"
-                  disabled={tracks.length === 0}
-                  onClick={() => void handleClearAll()}
-                >
-                  <Trash2 className="size-3.5" />
-                  清空列表
-                </Button>
-              </div>
-            </div>
-            <Progress value={currentTrack ? (isPlaying ? 42 : 42) : 0} />
-          </SurfaceCard>
+        <TabsContent
+          value="library"
+          className="pt-2"
+        >
+          <MusicLibraryTab
+            library={library}
+            isLoading={libraryQuery.isLoading}
+            defaultPlatform={draft.platform}
+            onSearchOnline={handleSearchOnline}
+            onAddSongs={handleAddSongsToLibrary}
+            onDeleteSong={handleDeleteSong}
+            onClearLibrary={handleClearLibrary}
+            onSyncMySongList={handleSyncMySongList}
+            onFetchNeteasePlaylist={handleFetchNeteasePlaylist}
+            onPlaySong={playLibrarySong}
+            onEnqueueSong={(song) => enqueueSong(song, false)}
+          />
+        </TabsContent>
 
-          <SurfaceCard
-            padding="md"
-            className="space-y-3"
-          >
-            <div className="flex flex-wrap items-center gap-2">
-              <Input
-                value={queryInput}
-                onChange={(e) => setQueryInput(e.target.value)}
-                placeholder="输入歌名、歌手或平台歌曲 ID 手动点歌..."
-                className="flex-1 min-w-52"
-              />
-              <Button
-                variant="outline"
-                onClick={handleManualAdd}
-              >
-                <Plus className="size-3.5" />
-                加入待播
-              </Button>
-            </div>
-
-            {upcomingTracks.length === 0 ? (
-              <Empty
-                icon={<Disc3 className="size-7" />}
-                title="暂无待播曲目"
-                description="添加新歌曲后将按顺序自动播放。"
-              />
-            ) : (
-              <div className="space-y-2">
-                {upcomingTracks.map((track, idx) => (
-                  <div
-                    key={track.id}
-                    className="flex-between gap-2 rounded-md border border-border px-3 py-2 text-xs"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="text-muted-foreground font-mono w-5">{idx + 1}.</span>
-                      <div className="min-w-0">
-                        <div className="font-medium text-foreground truncate">{track.title}</div>
-                        <div className="text-[11px] text-muted-foreground truncate">
-                          {track.artist} · 点歌人：{track.requester}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Badge variant="outline">{track.platform}</Badge>
-                      <span className="text-[11px] text-muted-foreground tabular-nums">
-                        {formatDuration(track.durationSec)}
-                      </span>
-                      <SimpleTooltip content="移除曲目">
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label="移除曲目"
-                          onClick={() => setTracks((prev) => prev.filter((t) => t.id !== track.id))}
-                        >
-                          <Trash2 className="size-3.5 text-destructive" />
-                        </Button>
-                      </SimpleTooltip>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </SurfaceCard>
+        <TabsContent
+          value="history"
+          className="pt-2"
+        >
+          <MusicHistoryTab
+            history={history}
+            onRequeue={(item) => enqueueSong(item.music, false)}
+            onClearHistory={() => {
+              setHistory([])
+              toast.success('点歌历史已清空')
+            }}
+          />
         </TabsContent>
 
         <TabsContent
           value="rules"
-          className="space-y-4 pt-2"
+          className="pt-2"
         >
-          <SurfaceCard
-            padding="lg"
-            className="space-y-4"
-          >
-            <SettingRow
-              title="启用点歌机"
-              description="开启后自动接收直播间点歌机指令"
-              variant="line"
-            >
-              <Switch
-                checked={draft.enabled}
-                onCheckedChange={(checked) =>
-                  updateDraft((d) => {
-                    d.enabled = checked
-                  })
-                }
-              />
-            </SettingRow>
-            <SettingRow
-              title="允许网易云音乐源"
-              description="优先使用网易云曲库检索曲目"
-              variant="line"
-            >
-              <Switch
-                checked={draft.allowNetease}
-                onCheckedChange={(checked) =>
-                  updateDraft((d) => {
-                    d.allowNetease = checked
-                  })
-                }
-              />
-            </SettingRow>
-            <SettingRow
-              title="允许酷狗音乐源"
-              description="当主音源无版权时回退酷狗检索"
-              variant="line"
-            >
-              <Switch
-                checked={draft.allowKugou}
-                onCheckedChange={(checked) =>
-                  updateDraft((d) => {
-                    d.allowKugou = checked
-                  })
-                }
-              />
-            </SettingRow>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-              <FormField label="最大待播队列长度">
-                <NumberField
-                  min={1}
-                  max={200}
-                  value={draft.maxQueue}
-                  onValueChange={(v) => {
-                    if (v !== null)
-                      updateDraft((d) => {
-                        d.maxQueue = v
-                      })
-                  }}
-                />
-              </FormField>
-              <FormField label="单曲最大时长（秒）">
-                <NumberField
-                  min={60}
-                  max={1800}
-                  step={30}
-                  value={draft.maxDurationSeconds}
-                  onValueChange={(v) => {
-                    if (v !== null)
-                      updateDraft((d) => {
-                        d.maxDurationSeconds = v
-                      })
-                  }}
-                />
-              </FormField>
-            </div>
-
-            <FormField
-              label="默认播放音量"
-              extra={`${draft.defaultVolume}%`}
-            >
-              <Slider
-                min={0}
-                max={100}
-                value={draft.defaultVolume}
-                onValueChange={(val) => {
-                  const next = Array.isArray(val) ? (val[0] ?? 65) : val
-                  updateDraft((d) => {
-                    d.defaultVolume = next
-                  })
-                }}
-              />
-            </FormField>
-          </SurfaceCard>
-
-          <DraftSaveBar
+          <MusicRulesTab
+            draft={draft}
             isDirty={isDirty}
             isSaving={isSaving}
+            obsStyle={obsStyle}
+            obsUrl={obsUrl}
+            previewWaiting={waitingList}
+            onObsStyleChange={setObsStyle}
+            onUpdateDraft={updateDraft}
             onSave={saveDraft}
             onReset={resetDraft}
           />
