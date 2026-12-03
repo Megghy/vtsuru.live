@@ -32,7 +32,29 @@ test('karaoke plays accompaniment and sends the adjusted lyric timeline to OBS',
     lyricOffsetMs: number
   }[] = []
   const resolves: string[] = []
+  const parts: string[] = []
+  const rpcCalls: unknown[] = []
   const songUpdates: { key: string; song: Record<string, unknown> }[] = []
+  await page.route('http://127.0.0.1:29304/health', (route) =>
+    route.fulfill({
+      json: { rpc: true, version: '99.0.0' },
+      headers: { 'access-control-allow-origin': '*' },
+    }),
+  )
+  await page.routeWebSocket('ws://127.0.0.1:29304/rpc', (socket) => {
+    socket.onMessage((message) => {
+      const { m, a, i } = JSON.parse(String(message))
+      rpcCalls.push([m, a])
+      const results: Record<string, unknown> = {
+        fsGetAuthorizedDirs: ['C:/Fixture/Music'],
+        fsScanAuthorizedDirs: [
+          { dirRoot: 'C:/Fixture/Music', relativePath: '伴奏/演唱者 - 演唱曲目桌面.wav' },
+        ],
+        fsResolveFileUrl: `${origin}/test-accompaniment/desktop.wav`,
+      }
+      socket.send(JSON.stringify({ t: 's', i, r: results[m] }))
+    })
+  })
   await page.route('**/test-accompaniment/*.wav', (route) => {
     const range = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range ?? '')
     const headers = { 'accept-ranges': 'bytes' }
@@ -74,11 +96,21 @@ test('karaoke plays accompaniment and sends the adjusted lyric timeline to OBS',
         data = lyrics
         break
       case '/api/music/search-instrumental':
-        data = [{ ...song, name: '检索伴奏', sourceId: 'search-id' }]
+        data = [
+          { ...song, name: '检索伴奏', sourceId: 'search-id' },
+          { ...song, id: 26, from: 4, name: '分 P 视频', sourceId: 'BV1ab1234567' },
+        ]
+        break
+      case '/api/music/bilibili-pages':
+        parts.push(url.searchParams.get('bvid') ?? '')
+        data = [{ cid: 888, page: 2, part: '纯伴奏', durationMs: 20_000 }]
         break
       case '/api/music/resolve':
         resolves.push(url.searchParams.get('sourceId') ?? '')
-        data = { requiresHeaders: false, playableUrl: `${origin}/test-accompaniment/search.wav` }
+        data = {
+          requiresHeaders: false,
+          playableUrl: `${origin}/test-accompaniment/${resolves.at(-1) === 'search-id' ? 'search' : 'bilibili'}.wav`,
+        }
         break
       case '/api/song-list/update': {
         const update = request.postDataJSON()
@@ -110,6 +142,21 @@ test('karaoke plays accompaniment and sends the adjusted lyric timeline to OBS',
   await page.getByRole('button', { name: '播放 检索伴奏' }).click()
   await expect(audio).toHaveAttribute('src', /search\.wav$/)
   expect(resolves).toEqual(['search-id'])
+  await page.getByRole('button', { name: '分 P', exact: true }).click()
+  await page.getByRole('button', { name: 'P2 纯伴奏' }).click()
+  await expect(audio).toHaveAttribute('src', /bilibili\.wav$/)
+  expect(parts).toEqual(['BV1ab1234567'])
+  expect(resolves).toEqual(['search-id', 'BV1ab1234567:888'])
+  await page.getByRole('button', { name: '桌面伴奏目录' }).click()
+  await expect(page.getByText('已索引 1 首伴奏')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: '播放 演唱曲目桌面' }).click()
+  await expect(audio).toHaveAttribute('src', /desktop\.wav$/)
+  expect(rpcCalls).toContainEqual(['fsScanAuthorizedDirs', ['music']])
+  expect(rpcCalls).toContainEqual([
+    'fsResolveFileUrl',
+    [{ scope: 'music', relativePath: '伴奏/演唱者 - 演唱曲目桌面.wav' }],
+  ])
   await page
     .locator('input[aria-label="选择本地伴奏"]')
     .setInputFiles({ name: 'local.wav', mimeType: 'audio/wav', buffer: accompaniment })

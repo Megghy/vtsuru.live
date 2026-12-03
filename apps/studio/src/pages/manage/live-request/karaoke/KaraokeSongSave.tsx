@@ -30,7 +30,7 @@ function buildSongPayload(
   offset: number,
   lyricSource?: string | null,
 ): AddSongModel {
-  const instrument = source?.platform === SongPlatform.Local ? null : source
+  const instrument = source?.platform === SongPlatform.Local && !source.sourceId ? null : source
   return {
     ...(existing ?? { name: request.songName, id: 0, from: SongPlatform.Custom, author: [] }),
     instrumentalPlatform: instrument?.platform ?? existing?.instrumentalPlatform,

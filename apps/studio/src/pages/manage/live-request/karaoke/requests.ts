@@ -5,6 +5,7 @@ import {
   getApiMusicResolve,
   getApiMusicSearchInstrumental,
 } from '@vtsuru/api/generated/music'
+import { desktopFsResolveFileUrl } from '@vtsuru/platform/rpc'
 
 import type { LiveRequestItem } from '../types'
 
@@ -93,6 +94,11 @@ export async function resolveAccompaniment(
   source: Accompaniment,
   signal: AbortSignal,
 ): Promise<string> {
+  if (source.platform === SongPlatform.Local) {
+    const url = await desktopFsResolveFileUrl({ scope: 'music', relativePath: source.sourceId })
+    if (!url) throw new Error('请在桌面客户端授权此伴奏所在目录')
+    return url
+  }
   if (source.platform === SongPlatform.Custom && source.url && /^https?:\/\//i.test(source.url))
     return source.url
   const { platform, sourceId, id, name, artist, durationMs } = source

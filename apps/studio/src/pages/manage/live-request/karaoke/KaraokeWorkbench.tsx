@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import type { ResponseSongModel } from '@vtsuru/api/generated'
+import { SongPlatform, type ResponseSongModel } from '@vtsuru/api/generated'
 import { findActiveLyricIndex } from '@vtsuru/shared'
 import {
   Badge,
@@ -18,6 +18,11 @@ import { AudioLines, FolderOpen, Pause, Play, RotateCcw, Search } from 'lucide-r
 import { useEffect, useId, useRef, useState } from 'react'
 
 import type { LiveRequestItem } from '../types'
+import { BilibiliAccompanimentParts } from './BilibiliAccompanimentParts'
+import {
+  DesktopAccompanimentDirectories,
+  useDesktopAccompaniments,
+} from './DesktopAccompanimentDirectories'
 import { KaraokeSongSave } from './KaraokeSongSave'
 import {
   boundAccompaniment,
@@ -46,6 +51,7 @@ function AccompanimentList({
   const [keyword, setKeyword] = useState(request.songName)
   const [search, setSearch] = useState('')
   const file = useRef<HTMLInputElement>(null)
+  const desktop = useDesktopAccompaniments()
   const searchId = useId()
   const searchQuery = useQuery({
     queryKey: ['karaoke', 'accompaniments', request.song?.author, search, isDemoMode],
@@ -55,7 +61,11 @@ function AccompanimentList({
     staleTime: 60_000,
   })
   const linked = boundAccompaniment(request.song)
-  const candidates = [...(linked ? [linked] : []), ...(searchQuery.data ?? [])]
+  const candidates = [
+    ...(linked ? [linked] : []),
+    ...desktop.match(keyword),
+    ...(searchQuery.data ?? []),
+  ]
   return (
     <div className="min-w-0 space-y-3">
       <form
@@ -93,6 +103,7 @@ function AccompanimentList({
           </div>
         </FormField>
       </form>
+      <DesktopAccompanimentDirectories desktop={desktop} />
       <Input
         type="file"
         ref={file}
@@ -131,24 +142,36 @@ function AccompanimentList({
 }
 
 function Candidate({ candidate, player }: { candidate: Accompaniment; player: Player }) {
+  const bvid =
+    candidate.platform === SongPlatform.Bilibili ? candidate.sourceId?.split(':')[0] : undefined
   return (
-    <div className="flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5">
-      <div className="min-w-0 flex-1">
-        <div className="truncate font-medium">{candidate.name}</div>
-        {candidate.artist && (
-          <div className="truncate text-muted-foreground">{candidate.artist}</div>
-        )}
+    <div className="rounded-md border border-border">
+      <div className="flex items-center gap-2 px-2.5 py-1.5">
+        <div className="min-w-0 flex-1">
+          <div className="truncate font-medium">{candidate.name}</div>
+          {candidate.artist && (
+            <div className="truncate text-muted-foreground">{candidate.artist}</div>
+          )}
+        </div>
+        <Badge variant="outline">{platformLabels[candidate.platform]}</Badge>
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          aria-label={`播放 ${candidate.name}`}
+          onClick={() => void player.play(candidate)}
+          disabled={player.loading}
+        >
+          <Play />
+        </Button>
       </div>
-      <Badge variant="outline">{platformLabels[candidate.platform]}</Badge>
-      <Button
-        size="icon-sm"
-        variant="ghost"
-        aria-label={`播放 ${candidate.name}`}
-        onClick={() => void player.play(candidate)}
-        disabled={player.loading}
-      >
-        <Play />
-      </Button>
+      {bvid && (
+        <BilibiliAccompanimentParts
+          candidate={candidate}
+          bvid={bvid}
+          disabled={player.loading}
+          onPlay={(source) => void player.play(source)}
+        />
+      )}
     </div>
   )
 }
