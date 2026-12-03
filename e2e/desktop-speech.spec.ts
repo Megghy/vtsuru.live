@@ -20,16 +20,23 @@ test('desktop speech filters events, moves waiting entries and skips to the next
   })
   await page.goto(`${baseUrl()}/client/read-danmaku?demo=1`)
   await expect(page.getByRole('heading', { name: '弹幕语音朗读 (TTS)' })).toBeVisible()
+  const goToSpeech = () => page.getByRole('button', { name: 'TTS 读弹幕', exact: true }).click()
+  const goToFetcher = () => page.getByRole('button', { name: 'EventFetcher', exact: true }).click()
+  await goToFetcher()
+  await page.getByRole('button', { name: '停止采集' }).click()
+  await goToSpeech()
   await page.getByRole('button', { name: '暂停', exact: true }).click()
   await page.getByRole('tab', { name: '事件模板' }).click()
   await page.getByRole('textbox', { name: '模板 1' }).fill('播报：{message}')
   await page.getByRole('tab', { name: '过滤与队列规则' }).click()
   await page.getByLabel('用户黑名单').fill('夜风\n青柠气泡\n北极星\n小满\n阿橘')
+  const giftDelay = page.getByLabel('礼物合并间隔（秒，0 不合并）')
+  await giftDelay.fill('2')
+  await giftDelay.press('Tab')
   await page.getByRole('switch', { name: '自动朗读' }).check()
 
-  const goToSpeech = () => page.getByRole('button', { name: 'TTS 读弹幕', exact: true }).click()
   const emit = async () => {
-    await page.getByRole('button', { name: 'EventFetcher', exact: true }).click()
+    await goToFetcher()
     await page.getByRole('button', { name: '注入模拟弹幕' }).click()
     await goToSpeech()
   }
@@ -67,6 +74,9 @@ test('desktop speech filters events, moves waiting entries and skips to the next
   await expect.poll(() => audioRequests).toContain('后续音频')
   await expect(page.getByRole('list', { name: '处理记录' }).getByText('已播报')).toBeVisible()
   await expect(page.getByText('暂无待播')).toBeVisible()
+  await page.reload()
+  await page.getByRole('tab', { name: '过滤与队列规则' }).click()
+  await expect(giftDelay).toHaveValue('2')
 })
 
 test('desktop plays a configured timed broadcast away from the speech page and retains settings', async ({

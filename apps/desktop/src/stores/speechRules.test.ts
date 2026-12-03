@@ -99,6 +99,7 @@ describe('speech rules', () => {
         },
         true,
       ),
-    ).toMatchObject({ templates, blacklistUsers: ['旧用户'], minGiftPrice: 0 })
+    ).toMatchObject({ templates, blacklistUsers: ['旧用户'], minGiftPrice: 0, combineGiftDelay: 2 })
+    expect(migrateSpeechSettings({ combineGiftDelay: 0 }, true).combineGiftDelay).toBe(0)
   })
 })

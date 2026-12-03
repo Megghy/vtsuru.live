@@ -1,5 +1,7 @@
 import type { DanmakuEventModel } from '@vtsuru/danmaku'
 
+import { describeGiftBatch } from './speechGiftBatch'
+
 export const SPEECH_EVENTS = {
   message: '普通弹幕',
   gift: '礼物',
@@ -159,7 +161,12 @@ export function renderEventSpeech(
 export function createSpeechFilter() {
   const lastUser = new Map<string, number>()
   const lastText = new Map<string, number>()
-  function check(event: DanmakuEventModel, policy: SpeechPolicy, now = Date.now()) {
+  function check(
+    event: DanmakuEventModel,
+    policy: SpeechPolicy,
+    now = Date.now(),
+    deferGift = false,
+  ) {
     const type = eventType(event)
     if (!type) return
     const message = event.msg ?? ''
@@ -167,8 +174,6 @@ export function createSpeechFilter() {
     if (!policy.enabledEvents[type]) return reject('事件已关闭')
     if (type === 'message' && (/^(\[\w+\])+$/.test(message.trim()) || event.emojiUrl))
       return reject('纯表情弹幕')
-    if (type === 'gift' && (event.price ?? 0) < policy.minGiftPrice)
-      return reject('低于礼物金额门槛')
     if (
       policy.blacklistUsers.some((user) =>
         [event.uname.toLowerCase(), String(event.uid)].includes(user.toLowerCase()),
@@ -182,6 +187,10 @@ export function createSpeechFilter() {
       )
     )
       return reject('关键词黑名单')
+    if (type === 'gift') {
+      if (deferGift) return { text: describeGiftBatch(event), batchEvent: event, type }
+      if ((event.price ?? 0) < policy.minGiftPrice) return reject('低于礼物金额门槛')
+    }
     const text = renderEventSpeech(event, policy.templates[type].rules, policy)
     if (!text) return reject('无匹配模板或内容为空')
     if (type === 'sc' || type === 'guard' || type === 'gift' || type === 'joinFansClub')

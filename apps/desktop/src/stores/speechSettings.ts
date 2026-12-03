@@ -10,12 +10,14 @@ export interface SpeechSettings extends SpeechPolicy {
   volume: number
   customApiUrl: string
   outputDeviceId: string
+  combineGiftDelay: number
   timedBroadcast: { enabled: boolean; intervalMinutes: number; texts: string[] }
 }
 
 export const SPEECH_KEY = 'Setting.Speech'
 export const MIN_BROADCAST_MINUTES = 1
 export const MAX_BROADCAST_MINUTES = 1440
+export const MAX_GIFT_COMBINE_SECONDS = 60
 export const DEFAULT_SPEECH_SETTINGS: SpeechSettings = {
   enabled: false,
   provider: 'browser',
@@ -25,6 +27,7 @@ export const DEFAULT_SPEECH_SETTINGS: SpeechSettings = {
   volume: 0.9,
   customApiUrl: '',
   outputDeviceId: 'default',
+  combineGiftDelay: 0,
   timedBroadcast: { enabled: false, intervalMinutes: 10, texts: [] },
   enabledEvents: {
     message: true,
@@ -103,6 +106,10 @@ export function migrateSpeechSettings(
     provider: !fromVue && saved.provider === 'custom-api' ? 'custom-api' : defaults.provider,
     customApiUrl: saved.customApiUrl ?? defaults.customApiUrl,
     outputDeviceId: saved.outputDeviceId ?? defaults.outputDeviceId,
+    combineGiftDelay: Math.min(
+      MAX_GIFT_COMBINE_SECONDS,
+      Math.max(0, saved.combineGiftDelay ?? (fromVue ? 2 : defaults.combineGiftDelay)),
+    ),
     timedBroadcast: {
       ...defaults.timedBroadcast,
       ...saved.timedBroadcast,

@@ -26,7 +26,7 @@ import {
   type SpeechEvent,
   type SpeechRule,
 } from '../stores/speechRules'
-import type { SpeechSettings } from '../stores/speechSettings'
+import { MAX_GIFT_COMBINE_SECONDS, type SpeechSettings } from '../stores/speechSettings'
 import { useSpeechStore } from '../stores/speechStore'
 
 type PanelProps = {
@@ -273,6 +273,7 @@ export function SpeechFilterPanel(props: PanelProps) {
   const { settings, updateSettings } = props
   const numericFields = [
     ['minGiftPrice', '礼物最低金额（元）', 0, 10_000],
+    ['combineGiftDelay', '礼物合并间隔（秒，0 不合并）', 0, MAX_GIFT_COMBINE_SECONDS],
     ['maxTextLength', '最大播报字数（0 不限）', 0, 1000],
     ['antiSpamInterval', '同用户间隔（秒）', 0, 300],
     ['maxQueueSize', '待播上限', 1, 200],
