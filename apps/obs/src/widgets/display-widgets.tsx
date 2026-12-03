@@ -20,7 +20,7 @@ import {
   Square,
   Subtitles,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { asRecord, readArray, readBool, readNum, readStr } from '../lib/obs-params'
 import {
@@ -29,6 +29,8 @@ import {
   useWidgetGoogleFont,
   type ObsWidgetRenderProps,
 } from './widget-types'
+
+export { CounterWidget } from './counter-widget'
 
 function formatCount(v: number): string {
   const safe = Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0
@@ -879,82 +881,6 @@ export function VideoCollectWidget({ config, runtime }: ObsWidgetRenderProps) {
       {showMessage && message && (
         <div className="mt-1.5 rounded-lg bg-white/6 px-2.5 py-1.5 text-xs text-slate-200">
           {message}
-        </div>
-      )}
-    </div>
-  )
-}
-
-export function CounterWidget({ config, runtime, subscribeAction }: ObsWidgetRenderProps) {
-  const theme = parseWidgetTheme(config.theme)
-  const title = readStr(config, ['title', 'label'], '计数器')
-  const baseCount = readNum(runtime, ['count', 'value'], readNum(config, ['count', 'value'], 0))
-  const target = readNum(config, ['target'], 0)
-  const prefix = readStr(config, ['prefix'], '')
-  const suffix = readStr(config, ['suffix', 'unit'], '')
-  const showProgress = readBool(config, ['showProgress'], false)
-  const accent = readStr(config, ['accentColor', 'color'], '#38bdf8')
-  const fontCss = useWidgetGoogleFont(readStr(config, ['fontFamily'], ''))
-
-  const [delta, setDelta] = useState(0)
-  const prevBaseRef = useRef(baseCount)
-
-  useEffect(() => {
-    if (prevBaseRef.current !== baseCount) {
-      prevBaseRef.current = baseCount
-      const timer = window.setTimeout(() => setDelta(0), 0)
-      return () => window.clearTimeout(timer)
-    }
-  }, [baseCount])
-
-  useEffect(() => {
-    return subscribeAction?.((action) => {
-      const t = readStr(action, ['type'])
-      if (t === 'INCREMENT') setDelta((d) => d + readNum(action, ['amount'], 1))
-      else if (t === 'DECREMENT') setDelta((d) => d - readNum(action, ['amount'], 1))
-      else if (t === 'RESET') setDelta(-baseCount)
-    })
-  }, [baseCount, subscribeAction])
-
-  const count = Math.max(0, baseCount + delta)
-  const pct = target > 0 ? Math.min(100, Math.max(0, (count / target) * 100)) : 0
-
-  return (
-    <div
-      className={cn(
-        'w-full max-w-[300px] rounded-2xl border p-3.5 text-slate-50',
-        getWidgetThemeSurfaceClass(theme),
-      )}
-      style={fontCss ? { fontFamily: fontCss } : undefined}
-    >
-      <div className="mb-1.5 flex items-center justify-between gap-2 text-xs font-bold">
-        <span className="inline-flex items-center gap-1.5">
-          <Sparkles
-            className="size-4 shrink-0"
-            style={{ color: accent }}
-          />
-          {title}
-        </span>
-        {prefix && <span className="font-mono text-[10px] text-slate-400">{prefix}</span>}
-      </div>
-
-      <div className="flex items-baseline gap-1.5 tabular-nums">
-        <span
-          className="text-4xl font-extrabold leading-none"
-          style={{ color: accent }}
-        >
-          {count}
-        </span>
-        {suffix && <span className="text-sm text-slate-300">{suffix}</span>}
-        {target > 0 && <span className="ml-auto text-xs text-slate-400">/ {target}</span>}
-      </div>
-
-      {showProgress && target > 0 && (
-        <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-slate-400/20">
-          <div
-            className="h-full rounded-full transition-[width] duration-200 ease-out"
-            style={{ width: `${pct}%`, backgroundColor: accent }}
-          />
         </div>
       )}
     </div>
