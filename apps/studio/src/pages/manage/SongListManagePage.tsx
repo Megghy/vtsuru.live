@@ -55,6 +55,7 @@ import {
   Download,
   Edit3,
   ExternalLink,
+  FolderOpen,
   GitMerge,
   LayoutTemplate,
   Link2,
@@ -74,6 +75,7 @@ import { studioGet, studioPost } from '../../auth/account'
 import { useAccount } from '../../auth/useAccount'
 import { getStudioOrigin } from './_helpers'
 import { FiveSingImportDialog } from './song-list/FiveSingImportDialog'
+import { LocalSongImportDialog } from './song-list/LocalSongImportDialog'
 import { SongCsvImportDialog } from './song-list/SongCsvImportDialog'
 import {
   BatchEditSongsDialog,
@@ -159,6 +161,7 @@ export default function SongListManagePage() {
   const [neteaseOpen, setNeteaseOpen] = useState(false)
   const [csvImportOpen, setCsvImportOpen] = useState(false)
   const [fiveSingOpen, setFiveSingOpen] = useState(false)
+  const [localImportOpen, setLocalImportOpen] = useState(false)
   const [biliImportOpen, setBiliImportOpen] = useState(false)
   const [textImportOpen, setTextImportOpen] = useState(false)
   const [duplicateOpen, setDuplicateOpen] = useState(false)
@@ -615,6 +618,10 @@ export default function SongListManagePage() {
                 <DropdownMenuItem onClick={() => setFiveSingOpen(true)}>
                   <Music className="size-3.5" />
                   5sing 搜索导入
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setLocalImportOpen(true)}>
+                  <FolderOpen className="size-3.5" />
+                  从本地目录导入
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setDuplicateOpen(true)}>
                   <GitMerge className="size-3.5" />
@@ -1293,6 +1300,15 @@ export default function SongListManagePage() {
           isDemoMode={isDemoMode}
           onAdded={(added) => applyImportedSongs({ added, updated: [] })}
           onClose={() => setFiveSingOpen(false)}
+        />
+      )}
+
+      {localImportOpen && (
+        <LocalSongImportDialog
+          songs={songs}
+          isDemoMode={isDemoMode}
+          onAdded={(added) => applyImportedSongs({ added, updated: [] })}
+          onClose={() => setLocalImportOpen(false)}
         />
       )}
 

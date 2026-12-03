@@ -1,8 +1,116 @@
-import { expect, test } from '@playwright/test'
+import { mkdir, mkdtemp, rmdir, unlink, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
+import { expect, test, type Page } from '@playwright/test'
 
 import { serveBuiltHosts } from './fixtures/hosts'
 
 const hostUrl = serveBuiltHosts(test)
+
+async function mockLocalSongApi(page: Page) {
+  await page.route(
+    (url) => url.pathname.startsWith('/api/'),
+    async (route) => {
+      const { pathname } = new URL(route.request().url())
+      const responses: Record<string, unknown> = {
+        '/api/account/self': { id: 42, name: '歌单验收主播' },
+        '/api/song-list/get': [],
+        '/api/song-list/add':
+          pathname === '/api/song-list/add'
+            ? [{ ...route.request().postDataJSON()[0], key: 'saved-local-song' }]
+            : undefined,
+      }
+      await route.fulfill({ json: { code: 200, message: null, data: responses[pathname] ?? null } })
+    },
+  )
+}
+
+test('directory import derives metadata without publishing local paths', async ({ page }) => {
+  await mockLocalSongApi(page)
+  const folder = await mkdtemp(
+    join(process.platform === 'win32' ? 'F:/Temp' : '/tmp', 'vtsuru-song-import-'),
+  )
+  const nested = join(folder, '伴奏')
+  const audio = join(nested, '[原歌手] 目录验收曲目.mp3')
+  try {
+    await mkdir(nested)
+    await writeFile(audio, '')
+    await page.goto(`${hostUrl()}/manage/song-list?token=local-e2e-fixture`, {
+      waitUntil: 'domcontentloaded',
+    })
+    await page.getByRole('button', { name: '更多操作' }).click()
+    await page.getByRole('menuitem', { name: '从本地目录导入' }).click()
+    const dialog = page.getByRole('dialog', { name: '从本地目录导入' })
+    await dialog.getByLabel('音频目录').setInputFiles(folder)
+    await expect(dialog.getByText('原歌手 · 伴奏')).toBeVisible()
+    await dialog.getByRole('checkbox', { name: '选择 目录验收曲目' }).check()
+    await dialog.getByRole('button', { name: '批量编辑选中曲目' }).click()
+    await dialog.getByRole('textbox', { name: '替换歌手' }).fill('新歌手')
+    await dialog.getByRole('button', { name: '应用替换歌手' }).click()
+    await expect(dialog.getByText('新歌手 · 伴奏')).toBeVisible()
+    const addResponse = page.waitForResponse('**/api/song-list/add')
+    await dialog.getByRole('button', { name: '添加 1 首' }).click()
+    const payload = (await addResponse).request().postDataJSON()
+    expect(payload).toMatchObject([
+      { from: 0, name: '目录验收曲目', author: ['新歌手'], tags: ['伴奏'] },
+    ])
+    expect(payload[0]).not.toHaveProperty('sourceId')
+    expect(payload[0]).not.toHaveProperty('url')
+    await expect(dialog.getByText('已添加', { exact: true })).toBeVisible()
+    await dialog.getByRole('button', { name: '关闭', exact: true }).click()
+    const row = page.getByRole('row').filter({ hasText: '目录验收曲目' })
+    await expect(row).toContainText('新歌手')
+    await expect(row).toContainText('伴奏')
+  } finally {
+    await unlink(audio)
+    await rmdir(nested)
+    await rmdir(folder)
+  }
+})
+
+test('desktop directory import keeps the authorized relative path for direct playback', async ({
+  page,
+}) => {
+  const relativePath = '伴奏/歌手 - 直放验收曲目.flac'
+  const rpcCalls: unknown[] = []
+  await page.route('http://127.0.0.1:29304/health', (route) =>
+    route.fulfill({
+      json: { rpc: true, version: '99.0.0' },
+      headers: { 'access-control-allow-origin': '*' },
+    }),
+  )
+  await page.routeWebSocket('ws://127.0.0.1:29304/rpc', (socket) => {
+    socket.onMessage((message) => {
+      const { m, a, i } = JSON.parse(String(message))
+      rpcCalls.push([m, a])
+      const results: Record<string, unknown> = {
+        fsPickAndAuthorizeDir: 'C:/Private/Music',
+        fsScanAuthorizedDirs: [{ dirRoot: 'C:/Private/Music', relativePath }],
+      }
+      socket.send(JSON.stringify({ t: 's', i, r: results[m] }))
+    })
+  })
+  await mockLocalSongApi(page)
+  await page.goto(`${hostUrl()}/manage/song-list?token=local-e2e-fixture`, {
+    waitUntil: 'domcontentloaded',
+  })
+  await page.getByRole('button', { name: '更多操作' }).click()
+  await page.getByRole('menuitem', { name: '从本地目录导入' }).click()
+  const dialog = page.getByRole('dialog', { name: '从本地目录导入' })
+  await dialog.getByRole('button', { name: '授权直放目录' }).click()
+  await expect(dialog.getByText('桌面直放')).toBeVisible()
+  expect(rpcCalls).toContainEqual(['fsPickAndAuthorizeDir', ['music']])
+  expect(rpcCalls).toContainEqual(['fsScanAuthorizedDirs', ['music']])
+  await dialog.getByRole('button', { name: '全选可导入曲目' }).click()
+  const addResponse = page.waitForResponse('**/api/song-list/add')
+  await dialog.getByRole('button', { name: '添加 1 首' }).click()
+  const payload = (await addResponse).request().postDataJSON()
+  expect(payload).toMatchObject([
+    { from: 7, sourceId: relativePath, name: '直放验收曲目', author: ['歌手'], tags: ['伴奏'] },
+  ])
+  expect(JSON.stringify(payload)).not.toContain('C:/Private')
+  await expect(dialog.getByText('已添加', { exact: true })).toBeVisible()
+})
 
 test('song CSV import previews the file and supports add and overwrite', async ({ page }) => {
   await page.route(/^https:\/\/(?:failover-)?api\.vtsuru\.suki\.club\//, (route) =>
