@@ -229,8 +229,12 @@ export function AlertBoxPanel({ state, patchState, sendAction }: WidgetPanelProp
                   onClick={() =>
                     sendAction({
                       type: 'TRIGGER_ALERT',
-                      alertType: def.key,
-                      ...def.sample,
+                      payload: {
+                        ...def.sample,
+                        id: crypto.randomUUID(),
+                        kind: def.key,
+                        timestamp: Date.now(),
+                      },
                     })
                   }
                 >
@@ -264,8 +268,12 @@ export function AlertBoxPanel({ state, patchState, sendAction }: WidgetPanelProp
                   </FormField>
                 </div>
                 <div className="sm:col-span-2">
-                  <FormField label="自定义配图 / GIF URL（可选）">
+                  <FormField
+                    label="自定义配图 / GIF URL（可选）"
+                    htmlFor={`alert-media-${def.key}`}
+                  >
                     <Input
+                      id={`alert-media-${def.key}`}
                       value={typeof rule.mediaUrl === 'string' ? rule.mediaUrl : ''}
                       onChange={(e) => updateRule(def.key, { mediaUrl: e.target.value })}
                       placeholder="https://..."
@@ -606,7 +614,13 @@ export function EmoteHypePanel({ state, patchState, sendAction }: WidgetPanelPro
       <div className="flex justify-end pt-2 border-t border-border/60">
         <Button
           variant="default"
-          onClick={() => sendAction({ type: 'BOOST_HYPE', amount: 35, label: '666' })}
+          onClick={() =>
+            sendAction({
+              type: 'HYPE_ADD',
+              delta: 35,
+              particles: [{ kind: 'text', content: '666' }],
+            })
+          }
         >
           <Flame className="w-4 h-4 mr-1" />
           触发一次高能热浪

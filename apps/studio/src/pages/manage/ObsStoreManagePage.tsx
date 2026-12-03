@@ -248,19 +248,23 @@ export default function ObsStoreManagePage() {
         if (alertType) {
           sendAction({
             type: 'TRIGGER_ALERT',
-            alertType,
-            user: evt.user,
-            item: evt.item || '礼物',
-            count,
-            price,
-            extra: evt.message || '',
+            payload: {
+              id: crypto.randomUUID(),
+              kind: alertType,
+              user: evt.user,
+              item: evt.item || '礼物',
+              count,
+              price,
+              extra: evt.message || '',
+              timestamp: Date.now(),
+            },
           })
         }
       } else if (selectedId === 'emote-hype') {
         sendAction({
-          type: 'BOOST_HYPE',
-          amount: evt.kind === 'gift' || evt.kind === 'sc' || evt.kind === 'guard' ? 20 : 8,
-          label: evt.message || evt.item || '666',
+          type: 'HYPE_ADD',
+          delta: evt.kind === 'gift' || evt.kind === 'sc' || evt.kind === 'guard' ? 20 : 8,
+          particles: [{ kind: 'text', content: evt.message || evt.item || '666' }],
         })
       } else if (selectedId === 'typing-cat') {
         sendAction({

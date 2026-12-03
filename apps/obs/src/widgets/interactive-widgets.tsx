@@ -1,3 +1,4 @@
+import { isSafeHttpUrl } from '@vtsuru/shared'
 import { Badge, cn, OverlaySurface } from '@vtsuru/ui/lite'
 import { Bell, Gift, Mic, Music2, Package, Sparkles, Target, Timer, TrendingUp } from 'lucide-react'
 import { useEffect, useState, type CSSProperties } from 'react'
@@ -229,6 +230,7 @@ interface QueuedAlert {
   message: string
   accentColor: string
   avatar?: string
+  mediaUrl?: string
 }
 
 function interpolateTemplate(tpl: string, payload: Record<string, unknown>): string {
@@ -282,6 +284,7 @@ export function AlertBoxWidget({ config, runtime, subscribeAction }: ObsWidgetRe
           message: interpolateTemplate(tpl, p),
           accentColor: readStr(rule, ['accentColor'], '#f59e0b'),
           avatar: readStr(p, ['avatar']) || undefined,
+          mediaUrl: readStr(rule, ['mediaUrl']),
         }
         setQueue((prev) => [...prev, alertItem])
         if (playSound) playWebAudioChime(soundVolume, kind === 'sc' ? 780 : 620)
@@ -335,24 +338,32 @@ export function AlertBoxWidget({ config, runtime, subscribeAction }: ObsWidgetRe
       style={{ borderColor: shown.accentColor, ...(fontCss ? { fontFamily: fontCss } : {}) }}
     >
       <div className="flex items-center gap-3">
-        {showAvatar && (
-          <div
-            className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-slate-800"
-            style={{ borderColor: shown.accentColor }}
-          >
-            {shown.avatar ? (
-              <img
-                src={shown.avatar}
-                alt=""
-                className="size-full object-cover"
-              />
-            ) : (
-              <Bell
-                className="size-5"
-                style={{ color: shown.accentColor }}
-              />
-            )}
-          </div>
+        {shown.mediaUrl && isSafeHttpUrl(shown.mediaUrl) ? (
+          <img
+            src={shown.mediaUrl}
+            alt=""
+            className="size-14 shrink-0 rounded-lg object-contain"
+          />
+        ) : (
+          showAvatar && (
+            <div
+              className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-slate-800"
+              style={{ borderColor: shown.accentColor }}
+            >
+              {shown.avatar ? (
+                <img
+                  src={shown.avatar}
+                  alt=""
+                  className="size-full object-cover"
+                />
+              ) : (
+                <Bell
+                  className="size-5"
+                  style={{ color: shown.accentColor }}
+                />
+              )}
+            </div>
+          )
         )}
         <div className="min-w-0 flex-1">
           <div
