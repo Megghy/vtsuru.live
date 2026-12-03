@@ -1,9 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation } from '@tanstack/react-router'
+import { unwrapOk } from '@vtsuru/api'
+import { getApiUserConfigGetUser } from '@vtsuru/api/generated/config'
 import {
   Badge,
   Button,
   Checkbox,
+  cn,
   CopyButton,
   Dialog,
   DialogContent,
@@ -14,11 +17,16 @@ import {
   Empty,
   Input,
   Label,
+  parseSongListAppearance,
+  resolveSongListTemplate,
   Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
+  SongListAppearanceHeader,
+  songListConfigName,
+  songListTemplates,
   Spin,
   StatMetric,
   SurfaceCard,
@@ -48,6 +56,7 @@ import {
 } from '../api/public-mutations'
 import {
   fetchViewerPoints,
+  resolveFileUrl,
   songListQueryOptions,
   songRequestStateQueryOptions,
 } from '../api/public-queries'
@@ -150,8 +159,25 @@ function writeCooldownMs(ownerId: number, nextMs: number): void {
 function SongListPage() {
   const location = useLocation()
   const queryClient = useQueryClient()
-  const { userInfo, isDemoFallback } = usePublicPage()
+  const { userInfo, isDemoFallback, searchParams } = usePublicPage()
   const { viewer, isAuthed, isSiteLoggedIn, openAuthDialog } = useViewerAuth()
+  const templateId = resolveSongListTemplate(
+    searchParams.template ?? userInfo.extra?.templateTypes?.songlist,
+  )
+  const template = songListTemplates[templateId]
+  const config = useQuery({
+    queryKey: ['public-page', 'song-list-appearance', userInfo.id],
+    enabled: !isDemoFallback,
+    staleTime: 60_000,
+    queryFn: async ({ signal }) => {
+      const response = await getApiUserConfigGetUser(
+        { id: userInfo.id, name: songListConfigName },
+        { signal },
+      )
+      return parseSongListAppearance(response.code === 404 ? null : unwrapOk(response))
+    },
+  })
+  const appearance = config.data ?? parseSongListAppearance(null)
 
   const songsQuery = useQuery(songListQueryOptions(userInfo.id, isDemoFallback))
   const reqQuery = useQuery(songRequestStateQueryOptions(userInfo.id, isDemoFallback))
@@ -424,44 +450,42 @@ function SongListPage() {
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h1 className="m-0 flex items-center gap-2 text-lg font-bold text-foreground">
-            <Music className="size-5 text-primary" />
-            <span>歌单与点歌</span>
-          </h1>
-          <p className="m-0 mt-0.5 text-xs text-muted-foreground">
-            {setting?.allowFromWeb
-              ? '支持网页直接点歌或一键复制直播间弹幕点歌指令。'
-              : '点击任意曲目右侧按钮即可复制点歌指令，在直播间弹幕发送即可点唱。'}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge
-            variant={setting?.allowFromWeb || setting?.enableOnStreaming ? 'default' : 'secondary'}
-            className="gap-1"
-          >
-            <Radio className="size-3" />
-            <span>
-              {setting?.allowFromWeb
-                ? '网页点歌开放'
-                : setting?.enableOnStreaming
-                  ? '弹幕点歌开放'
-                  : '仅展示歌单'}
-            </span>
-          </Badge>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setQueueOpen(true)}
-            className="gap-1.5"
-          >
-            <ListMusic className="size-3.5" />
-            <span>待唱队列 ({queueSongs.length})</span>
-          </Button>
-        </div>
-      </div>
+    <div
+      className="flex min-w-0 flex-col gap-4"
+      data-song-template={templateId}
+    >
+      <SongListAppearanceHeader
+        appearance={appearance}
+        backgroundUrl={resolveFileUrl(appearance.backgroundFile[0]?.path)}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge
+              variant={
+                setting?.allowFromWeb || setting?.enableOnStreaming ? 'default' : 'secondary'
+              }
+              className="gap-1"
+            >
+              <Radio className="size-3" />
+              <span>
+                {setting?.allowFromWeb
+                  ? '网页点歌开放'
+                  : setting?.enableOnStreaming
+                    ? '弹幕点歌开放'
+                    : '仅展示歌单'}
+              </span>
+            </Badge>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setQueueOpen(true)}
+              className="gap-1.5"
+            >
+              <ListMusic className="size-3.5" />
+              <span>待唱队列 ({queueSongs.length})</span>
+            </Button>
+          </div>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         <StatMetric
@@ -653,7 +677,12 @@ function SongListPage() {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+        <div
+          className={cn(
+            template.grid,
+            appearance.fixedHeight && 'max-h-[min(68dvh,44rem)] overflow-y-auto scrollbar-thin',
+          )}
+        >
           {filteredSongs.map((song) => {
             const command = `${orderPrefix} ${song.name}`.trim()
             const guardRequired = song.options?.needZongdu
@@ -671,11 +700,29 @@ function SongListPage() {
 
             return (
               <SurfaceCard
-                key={song.id}
+                key={song.key}
                 padding="sm"
                 interactive
-                className="flex items-center justify-between gap-3"
+                className={cn('flex min-w-0 items-center justify-between gap-2', template.item)}
               >
+                {template.cover &&
+                  (song.cover ? (
+                    <img
+                      src={resolveFileUrl(song.cover)}
+                      alt=""
+                      loading="lazy"
+                      className={cn('shrink-0 rounded-sm object-cover bg-muted', template.cover)}
+                    />
+                  ) : (
+                    <div
+                      className={cn(
+                        'flex-center shrink-0 rounded-sm bg-muted text-muted-foreground',
+                        template.cover,
+                      )}
+                    >
+                      <Disc3 className="size-4" />
+                    </div>
+                  ))}
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-baseline gap-1.5">
                     <span className="truncate text-sm font-semibold text-foreground">
@@ -725,7 +772,7 @@ function SongListPage() {
                     {guardRequired && <Badge variant="default">{guardRequired}专属</Badge>}
                   </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-1">
+                <div className="flex shrink-0 flex-wrap items-center gap-1">
                   <CopyButton
                     text={command}
                     iconOnly

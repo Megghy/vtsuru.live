@@ -32,7 +32,7 @@ export interface PublicLiveReserve {
 
 interface PublicUserInfoExtra {
   enableFunctions?: number[]
-  templateTypes?: { schedule?: string | null }
+  templateTypes?: { schedule?: string | null; songlist?: string | null }
   allowQuestionBoxUploadImage?: boolean
   allowQuestionBoxAnonymous?: boolean
   allowQuestionBoxUnregistedUser?: boolean

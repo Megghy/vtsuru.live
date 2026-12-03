@@ -1368,7 +1368,9 @@ export default function SongListManagePage() {
       <SongTemplateSheet
         open={templateSheetOpen}
         onOpenChange={setTemplateSheetOpen}
-        currentTemplate={account?.settings.songListTemplate || 'default'}
+        accountId={accountId}
+        currentTemplate={account?.settings.songListTemplate ?? 'traditional'}
+        songs={songs}
         publicUrl={publicSongListUrl}
         isDemoMode={isDemoMode}
         onSaved={(tpl) => patchLocalSettings('songListTemplate', tpl)}

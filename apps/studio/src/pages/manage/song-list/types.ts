@@ -307,30 +307,3 @@ export const DEMO_NETEASE_PREVIEW: SongModel[] = [
     url: 'https://music.163.com/#/song?id=1472480890',
   }),
 ]
-
-export const SONG_LIST_TEMPLATES = [
-  {
-    key: 'default',
-    name: '标准列表（默认）',
-    desc: '高密度表格视图，支持语种与标签快速筛选、一键复制点歌指令。',
-    badge: '推荐',
-  },
-  {
-    key: 'cards',
-    name: '唱片卡片墙',
-    desc: '展示封面图、SC 门槛与熟练度标签，适合曲目视觉丰富的歌势主播。',
-    badge: '视觉',
-  },
-  {
-    key: 'minimal',
-    name: '极简索引',
-    desc: '弱化装饰元素，按首字母与语种分组呈现，适合千首以上大曲库快速定位。',
-    badge: '大曲库',
-  },
-  {
-    key: 'broadcast',
-    name: '演播室看板',
-    desc: '配合深色舞台主题，高亮置顶主打曲与热门被点次数。',
-    badge: '舞台',
-  },
-] as const
