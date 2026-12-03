@@ -51,6 +51,23 @@ test('Studio imports both PNGTuber package formats and exports a Vue-compatible 
 
   await load('vue')
   await expect(page.getByRole('button', { name: '迁移模型 (默认)', exact: true })).toBeVisible()
+  const canvas = page.getByRole('img', { name: '拖动配饰 帽子' })
+  await canvas.scrollIntoViewIfNeeded()
+  const fit = await canvas.evaluate((node) => {
+    const model = node.firstElementChild!
+    return model.getBoundingClientRect().height / 500
+  })
+  const box = (await canvas.boundingBox())!
+  const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  await page.mouse.move(start.x, start.y)
+  await page.mouse.down()
+  await page.mouse.move(start.x + fit * 40, start.y - fit * 30, { steps: 4 })
+  await page.mouse.up()
+  await expect(page.getByRole('textbox', { name: '水平偏移' })).toHaveValue('52')
+  await expect(page.getByRole('textbox', { name: '垂直偏移' })).toHaveValue('-30')
+  await expect(page.getByRole('textbox', { name: '旋转角度' })).toHaveValue('18')
+  await page.getByRole('combobox', { name: '叠放位置' }).click()
+  await page.getByRole('option', { name: '立绘前方' }).click()
   const downloading = page.waitForEvent('download')
   await page.getByRole('button', { name: '导出 ZIP' }).click()
   const download = await downloading
@@ -64,7 +81,7 @@ test('Studio imports both PNGTuber package formats and exports a Vue-compatible 
   const [expr] = manifest.state.expressions
   expect(expr).toMatchObject({
     playback: 'restart',
-    accessories: [{ x: 12, rotation: 18, front: false }],
+    accessories: [{ x: 52, y: -30, rotation: 18, front: true }],
   })
   expect(expr.idleImage).toMatch(/^assets\/[a-f0-9]{64}\.gif$/)
   expect(expr.accessories[0].image).toBe(expr.idleImage)

@@ -50,19 +50,9 @@ import { type ChangeEvent, useEffect, useId, useRef, useState } from 'react'
 
 import { buildObsSourceUrl } from '../useObsStoreSync'
 import { arrVal, boolVal, numVal, recVal, strVal, type WidgetPanelProps } from './panel-utils'
+import { PngtuberAccessories, type PngtuberAccessory } from './PngtuberAccessories'
 import { fileToDataUrl, PngtuberAssetLibraryDialog } from './PngtuberAssetLibraryDialog'
 import { usePngtuberRoom } from './use-pngtuber-room'
-
-interface PngtuberAccessory {
-  id: string
-  name: string
-  image: string
-  enabled: boolean
-  x: number
-  y: number
-  scale: number
-  zIndex: number
-}
 
 interface PngtuberExpression {
   id: string
@@ -744,100 +734,21 @@ export function PngtuberPanel({
                 </FormField>
               </div>
 
-              <div className="pt-2 border-t border-border/60 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    叠层挂件/配饰 ({activeExpr.accessories?.length ?? 0})
-                  </span>
-                  <Button
-                    variant="outline"
-                    onClick={() =>
-                      updateExpression(activeExpr.id, {
-                        accessories: [
-                          ...(activeExpr.accessories ?? []),
-                          {
-                            id: `acc-${Date.now()}`,
-                            name: `配饰 ${(activeExpr.accessories?.length ?? 0) + 1}`,
-                            image: '',
-                            enabled: true,
-                            x: 0,
-                            y: 0,
-                            scale: 1,
-                            zIndex: 10,
-                          },
-                        ],
-                      })
-                    }
-                  >
-                    <Plus className="w-4 h-4 mr-1" />
-                    添加配饰图层
-                  </Button>
-                </div>
-                {(activeExpr.accessories ?? []).map((acc, idx) => (
-                  <div
-                    key={acc.id}
-                    className="flex flex-wrap items-center gap-2 rounded-md border border-border/70 p-2 bg-background/50"
-                  >
-                    <Switch
-                      checked={acc.enabled}
-                      onCheckedChange={(v) =>
-                        updateExpression(activeExpr.id, {
-                          accessories: activeExpr.accessories.map((a, i) =>
-                            i === idx ? { ...a, enabled: v } : a,
-                          ),
-                        })
-                      }
-                    />
-                    <Input
-                      className="w-28"
-                      value={acc.name}
-                      onChange={(e) =>
-                        updateExpression(activeExpr.id, {
-                          accessories: activeExpr.accessories.map((a, i) =>
-                            i === idx ? { ...a, name: e.target.value } : a,
-                          ),
-                        })
-                      }
-                    />
-                    <Input
-                      className="flex-1 min-w-[140px]"
-                      value={acc.image}
-                      placeholder="配饰图片 URL"
-                      onChange={(e) =>
-                        updateExpression(activeExpr.id, {
-                          accessories: activeExpr.accessories.map((a, i) =>
-                            i === idx ? { ...a, image: e.target.value } : a,
-                          ),
-                        })
-                      }
-                    />
-                    <Button
-                      variant="outline"
-                      onClick={() =>
-                        setLibraryTarget({
-                          exprId: activeExpr.id,
-                          slotKey: 'accessories',
-                          accessoryId: acc.id,
-                          currentUrl: acc.image,
-                        })
-                      }
-                    >
-                      选图
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() =>
-                        updateExpression(activeExpr.id, {
-                          accessories: activeExpr.accessories.filter((_, i) => i !== idx),
-                        })
-                      }
-                    >
-                      <Trash2 className="w-4 h-4 text-destructive" />
-                    </Button>
-                  </div>
-                ))}
-              </div>
+              <PngtuberAccessories
+                key={activeExpr.id}
+                state={state}
+                image={activeExpr.idleImage || activeExpr.speakingImage}
+                accessories={activeExpr.accessories ?? []}
+                onChange={(accessories) => updateExpression(activeExpr.id, { accessories })}
+                onChooseImage={(item) =>
+                  setLibraryTarget({
+                    exprId: activeExpr.id,
+                    slotKey: 'accessories',
+                    accessoryId: item.id,
+                    currentUrl: item.image,
+                  })
+                }
+              />
             </div>
           ) : null}
         </TabsContent>

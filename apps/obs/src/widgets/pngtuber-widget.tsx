@@ -91,7 +91,7 @@ export function normalizePngtuberConfig(raw: Record<string, unknown>): Normalize
               return {
                 id: readStr(ar, ['id'], `acc-${aIdx}`),
                 name: readStr(ar, ['name'], '配件'),
-                image: isImgAllowed(img) ? img : '',
+                image: ar?.enabled !== false && isImgAllowed(img) ? img : '',
                 x: readNum(ar, ['x'], 0),
                 y: readNum(ar, ['y'], 0),
                 scale: Math.max(0.05, readNum(ar, ['scale'], 1)),

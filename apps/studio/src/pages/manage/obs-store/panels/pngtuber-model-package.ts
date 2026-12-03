@@ -142,7 +142,10 @@ function normalizePackageState(value: unknown, importing = false) {
     if (typeof id !== 'string' || !id || ids.has(id)) throw new Error('表情 ID 为空或重复')
     ids.add(id)
     const accessoryIds = new Set<unknown>()
-    expression.accessories = (expression.accessories as unknown[]).map((rawAccessory) => {
+    const accessories = (expression.accessories as unknown[]).filter(
+      (item) => importing || record(item).enabled !== false,
+    )
+    expression.accessories = accessories.map((rawAccessory) => {
       const template = importing
         ? { ...accessoryDefaults, enabled: true, zIndex: 1 }
         : accessoryDefaults

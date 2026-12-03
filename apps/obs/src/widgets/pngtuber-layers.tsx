@@ -1,4 +1,5 @@
 import { DEFAULT_API_ORIGINS, getDefaultApiEndpoints } from '@vtsuru/api'
+import { pngtuberAccessoryTransform } from '@vtsuru/shared'
 import { cn } from '@vtsuru/ui/lite'
 import {
   useEffect,
@@ -200,7 +201,7 @@ export function PngtuberLayers({
         const style: CSSProperties = { transitionDuration: `${duration}ms` }
         if (item) {
           style.zIndex = item.front ? 3 : 1
-          style.transform = `translate(${item.x}px, ${item.y}px) rotate(${item.rotation}deg) scale(${item.scale})`
+          style.transform = pngtuberAccessoryTransform(item)
         }
         return (
           <img
