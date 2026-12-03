@@ -40,7 +40,7 @@ import {
 import { useMemo, useRef, useState } from 'react'
 
 import { useAccount } from '../../auth/useAccount'
-import { ObsCompositionModal } from './ObsCompositionModal'
+import { ObsCompositionModal, type ObsSetupTab } from './ObsCompositionModal'
 import { useObsLocalBridge } from './obsWebsocketBridge'
 import { SceneCanvas } from './SceneCanvas'
 import { SceneInspector } from './SceneInspector'
@@ -54,7 +54,7 @@ export default function ObsSceneEditorPage() {
   const obsBridge = useObsLocalBridge()
   const fitZoomRef = useRef(0.55)
 
-  const [slotsModalOpen, setSlotsModalOpen] = useState(false)
+  const [obsSetupTab, setObsSetupTab] = useState<ObsSetupTab | null>(null)
   const [newProjectOpen, setNewProjectOpen] = useState(false)
   const [newProjectName, setNewProjectName] = useState('')
   const [renameProjectOpen, setRenameProjectOpen] = useState(false)
@@ -251,7 +251,7 @@ export default function ObsSceneEditorPage() {
 
           <Button
             variant={obsBridge.hasBridge ? 'secondary' : 'outline'}
-            onClick={() => setSlotsModalOpen(true)}
+            onClick={() => setObsSetupTab('layout')}
           >
             <Link2 className={`size-3.5 ${obsBridge.hasBridge ? 'text-emerald-500' : ''}`} />
             <span>OBS 槽位输出 ({plan.slots.length})</span>
@@ -416,7 +416,8 @@ export default function ObsSceneEditorPage() {
           onFitGroupBounds={editor.fitGroupBounds}
           onSetWidgetConfigMode={editor.setWidgetConfigMode}
           onOpenWidgetConfig={(layerId) => setWidgetDrawerLayerId(layerId)}
-          onOpenObsLink={() => setSlotsModalOpen(true)}
+          onOpenObsLink={() => setObsSetupTab('connection')}
+          onOpenCaptureGuide={() => setObsSetupTab('capture')}
           onUpdateCanvas={editor.updateCanvas}
           onUpdateActiveSceneMeta={editor.updateActiveSceneMeta}
         />
@@ -424,13 +425,17 @@ export default function ObsSceneEditorPage() {
 
       {/* OBS 合成槽位与 WebSocket 桥接弹窗 */}
       <ObsCompositionModal
-        open={slotsModalOpen}
-        onOpenChange={setSlotsModalOpen}
+        tab={obsSetupTab}
+        onTabChange={setObsSetupTab}
         doc={editor.doc}
         shareKey={shareKey}
         projectName={editor.currentProject?.name ?? 'OBS 场景'}
         rawAuthToken={account?.token}
         obsBridge={obsBridge}
+        hasPublished={Boolean(editor.currentProject?.hasPublished)}
+        hasUnpublishedChanges={editor.hasUnpublishedChanges}
+        publishing={editor.isPublishing}
+        onPublish={() => void editor.publishProject(false)}
       />
 
       {/* 互动小组件详细配置抽屉 */}

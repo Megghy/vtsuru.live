@@ -82,6 +82,7 @@ interface SceneInspectorProps {
   ) => Promise<void>
   onOpenWidgetConfig: (layerId: string) => void
   onOpenObsLink: () => void
+  onOpenCaptureGuide: () => void
   onUpdateCanvas: (patch: { width?: number; height?: number; background?: string }) => void
   onUpdateActiveSceneMeta: (patch: {
     name?: string
@@ -204,6 +205,7 @@ export function SceneInspector({
   onSetWidgetConfigMode,
   onOpenWidgetConfig,
   onOpenObsLink,
+  onOpenCaptureGuide,
   onUpdateCanvas,
   onUpdateActiveSceneMeta,
 }: SceneInspectorProps) {
@@ -680,6 +682,7 @@ export function SceneInspector({
               obsBridge={obsBridge}
               onUpdateLayer={onUpdateLayer}
               onOpenObsLink={onOpenObsLink}
+              onOpenCaptureGuide={onOpenCaptureGuide}
             />
           ) : null}
 

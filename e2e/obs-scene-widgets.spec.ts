@@ -130,3 +130,44 @@ test('published scenes use channel audio even when the standalone PNGTuber uses 
   )
   await expect(page.locator('html')).not.toHaveAttribute('data-requested-mic')
 })
+
+test('the OBS setup guide shows source order, copyable slots and model capture steps', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.route(api, (route) => route.fulfill({ json: { code: 200, data: null } }))
+  await page.goto(`${hostUrl()}/manage`)
+  await page.getByRole('button', { name: '使用演示账号体验工作台' }).click()
+  await page.goto(`${hostUrl()}/manage/obs-scene-editor`)
+  await page.getByRole('button', { name: /OBS 槽位输出/ }).click()
+  const guide = page.getByRole('dialog', { name: /OBS 浏览器源槽位与分层接入/ })
+  await expect(guide.getByRole('tab', { name: '分层布局' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+  const layout = guide.getByRole('tabpanel', { name: '分层布局' })
+  await expect(layout.getByText(/浏览器源尺寸 \d+ × \d+/)).toBeVisible()
+  await expect(layout.getByText('OBS 来源顺序（从上到下）')).toBeVisible()
+  const sourceOrder = await layout.getByText(/\d+\. (浏览器槽位|OBS 原生源)：/).allTextContents()
+  const modelIndex = sourceOrder.findIndex((text) => text.includes('VTube Studio'))
+  expect(modelIndex).toBeGreaterThan(0)
+  expect(sourceOrder[modelIndex - 1]).toContain('浏览器槽位')
+  expect(sourceOrder[modelIndex + 1]).toContain('浏览器槽位')
+
+  const url = await layout.getByRole('textbox').first().inputValue()
+  expect(new URL(url).pathname).toBe('/obs/scene')
+  expect(new URL(url).searchParams.get('slot')).toBe('0')
+  await layout.getByRole('button', { name: '复制链接' }).first().click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(url)
+
+  await layout.getByRole('button', { name: '连接本地 OBS' }).click()
+  await expect(
+    guide.getByRole('tabpanel', { name: 'OBS 连接' }).getByText('OBS WebSocket 地址'),
+  ).toBeVisible()
+  await guide.getByRole('tab', { name: '模型捕获' }).click()
+  await expect(guide.getByText(/在 VTube Studio 的摄像头设置中启用 Spout2/)).toBeVisible()
+  await expect(guide.getByText('Veadotube 与 PNGTuber Plus')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(guide).toBeHidden()
+})

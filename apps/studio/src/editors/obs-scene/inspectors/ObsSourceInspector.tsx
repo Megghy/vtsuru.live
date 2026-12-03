@@ -24,7 +24,7 @@ import {
   ToggleGroupItem,
   toast,
 } from '@vtsuru/ui'
-import { Maximize2, RefreshCw, Upload } from 'lucide-react'
+import { BookOpen, Maximize2, RefreshCw, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 
 import { useAccountDemoMode } from '../../../auth/useAccount'
@@ -40,6 +40,7 @@ interface ObsSourceInspectorProps {
   obsBridge: ObsLocalBridgeHandle
   onUpdateLayer: (layerId: string, updater: (layer: ObsSceneLayer) => void, label?: string) => void
   onOpenObsLink: () => void
+  onOpenCaptureGuide: () => void
 }
 
 export function ObsSourceInspector({
@@ -49,6 +50,7 @@ export function ObsSourceInspector({
   obsBridge,
   onUpdateLayer,
   onOpenObsLink,
+  onOpenCaptureGuide,
 }: ObsSourceInspectorProps) {
   const isDemoMode = useAccountDemoMode()
   const refInputRef = useRef<HTMLInputElement | null>(null)
@@ -141,6 +143,15 @@ export function ObsSourceInspector({
           </SelectContent>
         </Select>
       </FormField>
+
+      <Button
+        variant="outline"
+        className="w-full"
+        onClick={onOpenCaptureGuide}
+      >
+        <BookOpen />
+        查看模型捕获指引
+      </Button>
 
       <FormField label="绑定本地 OBS 源名称">
         <div className="space-y-1.5">
