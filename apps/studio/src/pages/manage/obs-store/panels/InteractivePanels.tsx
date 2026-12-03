@@ -197,6 +197,16 @@ export function AlertBoxPanel({ state, patchState, sendAction }: WidgetPanelProp
         </SettingRow>
       </div>
 
+      <div className="flex justify-end">
+        <Button
+          variant="outline"
+          onClick={() => sendAction({ type: 'CLEAR_QUEUE' })}
+        >
+          <RotateCcw className="size-4" />
+          清空播报队列
+        </Button>
+      </div>
+
       <div className="pt-2 border-t border-border/60 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-medium text-muted-foreground">事件规则与测试推送</span>

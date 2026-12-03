@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { serveBuiltHosts } from './fixtures/hosts'
+import { mockRealtimeGateway, serveBuiltHosts } from './fixtures/hosts'
 
 const hostUrl = serveBuiltHosts(test)
 
@@ -79,6 +79,104 @@ test('the alert test button previews the event rule and its configured image', a
   const image = frame.locator(`img[src="${mediaUrl}"]`)
   await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(16)
   await page.screenshot({ path: test.info().outputPath('alert-box.png') })
+})
+
+test('alert box queues owner events, deduplicates delivery, and clears the active alert', async ({
+  page,
+}) => {
+  await page.evaluate(() => sessionStorage.removeItem('vtsuru:studio:demo-mode'))
+  await page.route('**/api/account/self', (route) =>
+    route.fulfill({
+      json: { code: 200, data: { id: 42, name: '提醒盒测试账号' } },
+    }),
+  )
+  await page.route('**/api/obs-store/sync/get-state?**', (route) =>
+    route.fulfill({
+      json: {
+        code: 200,
+        data: {
+          hash: 'alert-fixture',
+          changed: true,
+          updatedAt: 1,
+          data: JSON.stringify({
+            durationMs: 2500,
+            minGiftYuan: 25,
+            rules: {
+              point_redeem: { title: '兑换播报', template: '{user} 兑换 {item} {extra}' },
+              checkin: { title: '签到播报', template: '{user} {extra}' },
+            },
+          }),
+        },
+      },
+    }),
+  )
+  const publications: Array<Record<string, unknown>> = []
+  const ownerTopic = 'user:events:42'
+  const widgetTopic = 'obs-store:state:42:alert-box:default'
+  let widgetSubscribers = 0
+  await mockRealtimeGateway(page, (method, args) => {
+    if (method === 'Subscribe' && args[0] === widgetTopic) widgetSubscribers++
+    if (method === 'Subscribe' && args[0] === ownerTopic) {
+      return [
+        ownerTopic,
+        'PointOrderRedeemed',
+        {
+          OrderId: 7,
+          GoodsName: '点歌券',
+          BuyerName: '小满',
+          Point: 15,
+          SelectedSubItems: ['周末场'],
+          Remark: '唱晴天',
+        },
+      ]
+    }
+    if (method !== 'Publish' || args[0] !== widgetTopic || args[1] !== 'Action') return undefined
+    const action = args[2] as { payload?: Record<string, unknown> }
+    if (!action.payload) return undefined
+    publications.push(action.payload)
+    if (action.payload.kind === 'point_redeem') {
+      return [
+        ownerTopic,
+        'CheckInResult',
+        {
+          Status: 'Success',
+          Event: { UName: '夏至', Uid: 88 },
+          Points: 3,
+          ConsecutiveDays: 4,
+          TodayRank: 2,
+        },
+      ]
+    }
+    return [widgetTopic, 'Action', action]
+  })
+  await page.goto(`${hostUrl()}/manage/obs-store?token=local-alert-fixture`)
+  await page.getByRole('button', { name: /事件播报提醒盒/ }).click()
+  const frame = page.frameLocator('iframe[aria-label="事件播报提醒盒 preview"]')
+  await expect.poll(() => widgetSubscribers).toBeGreaterThanOrEqual(2)
+  await page.getByRole('button', { name: '连接实时弹幕流' }).click()
+  await expect.poll(() => publications[0]?.kind).toBe('point_redeem')
+  await expect(frame.getByText('小满 兑换 点歌券 周末场 · 备注：唱晴天')).toBeVisible()
+  await expect(frame.getByText('15 积分', { exact: true })).toBeVisible()
+  const progress = frame.locator('[style*="animation-duration"]')
+  await expect(progress).toHaveCSS('animation-duration', '2.5s')
+  await expect(frame.getByText(/夏至/)).toHaveCount(0)
+  await expect(frame.getByText('夏至 连续签到 4 天 · 今日第 2 名')).toBeVisible()
+  await expect
+    .poll(() => publications.map((payload) => payload.kind))
+    .toEqual(['point_redeem', 'checkin'])
+  await page.getByRole('button', { name: '清空播报队列' }).click()
+  await expect(frame.getByText(/夏至/)).toHaveCount(0)
+  await page.evaluate((duplicate) => {
+    const broadcast = new BroadcastChannel('vtsuru:obs:42:alert-box:default')
+    for (const payload of [duplicate, { id: 'new-follow', kind: 'follow', user: '雨水' }]) {
+      broadcast.postMessage({ type: 'action', action: { type: 'TRIGGER_ALERT', payload } })
+    }
+    broadcast.close()
+  }, publications[1])
+  await expect(frame.getByText(/雨水/)).toBeVisible({ timeout: 1800 })
+  await page.getByRole('button', { name: '模拟礼物 (￥10)' }).click()
+  await expect.poll(() => publications.some((payload) => payload.kind === 'gift')).toBe(true)
+  await expect(frame.getByText(/暖心投喂君/)).toHaveCount(0)
 })
 
 test('the hype test button raises the meter and emits a text particle', async ({ page }) => {

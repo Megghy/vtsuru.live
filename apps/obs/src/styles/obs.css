@@ -337,3 +337,12 @@ body,
 .obs-hype-particle {
   animation: obs-hype-fountain 1.7s linear both;
 }
+
+@keyframes obs-alert-countdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}

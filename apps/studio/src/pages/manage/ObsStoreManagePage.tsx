@@ -64,6 +64,7 @@ import { SongPickerPanel } from './obs-store/panels/SongPickerPanel'
 import { VoiceAvatarsPanel } from './obs-store/panels/VoiceAvatarsPanel'
 import { WheelPanel } from './obs-store/panels/WheelPanel'
 import { OBS_CATEGORIES, OBS_WIDGET_CATALOG, type ObsWidgetCategory } from './obs-store/types'
+import { useAlertBoxEvents } from './obs-store/useAlertBoxEvents'
 import { useMysteryBoxTracking } from './obs-store/useMysteryBoxTracking'
 
 function resolveWidgetFromRouteParam(rawParam?: string): string {
@@ -222,6 +223,12 @@ export default function ObsStoreManagePage() {
     sendAction,
   } = sync
 
+  const alertTopic =
+    selectedId === 'alert-box' && danmakuStreamEnabled && !isDemoMode && account?.id
+      ? `user:events:${account.id}`
+      : null
+  useAlertBoxEvents(alertTopic, sendAction)
+
   const trackingMysteryBox = selectedId === 'mystery-box' && danmakuStreamEnabled && !isDemoMode
   const mysteryBoxServerTopic =
     trackingMysteryBox && danmakuBridge.isServerFetcherOnline && account?.id
@@ -244,7 +251,7 @@ export default function ObsStoreManagePage() {
 
   const applySimulatedOrLiveEvent = useCallback(
     (evt: {
-      kind: 'danmaku' | 'gift' | 'sc' | 'guard' | 'checkin' | 'follow' | 'like'
+      kind: 'danmaku' | 'gift' | 'sc' | 'guard' | 'follow' | 'like'
       user: string
       message?: string
       item?: string
@@ -252,39 +259,35 @@ export default function ObsStoreManagePage() {
       priceYuan?: number
       guardLevel?: number
       emojiUrl?: string
+      id?: string
+      avatar?: string
     }) => {
       const cur = widgetState
       const count = evt.count ?? 1
       const price = evt.priceYuan ?? 0
 
       if (selectedId === 'alert-box') {
-        const alertType =
-          evt.kind === 'guard'
-            ? 'guard'
-            : evt.kind === 'sc'
-              ? 'sc'
-              : evt.kind === 'gift'
-                ? 'gift'
-                : evt.kind === 'checkin'
-                  ? 'checkin'
-                  : evt.kind === 'follow'
-                    ? 'follow'
-                    : null
-        if (alertType) {
-          sendAction({
-            type: 'TRIGGER_ALERT',
-            payload: {
-              id: crypto.randomUUID(),
-              kind: alertType,
-              user: evt.user,
-              item: evt.item || '礼物',
-              count,
-              price,
-              extra: evt.message || '',
-              timestamp: Date.now(),
-            },
-          })
-        }
+        if (
+          evt.kind !== 'guard' &&
+          evt.kind !== 'sc' &&
+          evt.kind !== 'gift' &&
+          evt.kind !== 'follow'
+        )
+          return
+        sendAction({
+          type: 'TRIGGER_ALERT',
+          payload: {
+            id: evt.id ? `live:${evt.kind}:${evt.id}` : crypto.randomUUID(),
+            kind: evt.kind,
+            user: evt.user,
+            avatar: evt.avatar,
+            item: evt.item || '礼物',
+            count,
+            price,
+            extra: evt.message || '',
+            timestamp: Date.now(),
+          },
+        })
       } else if (selectedId === 'emote-hype') {
         const action = hypeEventAction(cur, evt)
         if (action) sendAction(action)
@@ -351,7 +354,13 @@ export default function ObsStoreManagePage() {
     if (!danmakuStreamEnabled) return
     return danmakuBridge.onEvent((raw) => {
       if (raw.kind === 'like' || raw.kind === 'follow') {
-        applySimulatedOrLiveEvent({ kind: raw.kind, user: raw.uname, count: raw.num })
+        applySimulatedOrLiveEvent({
+          kind: raw.kind,
+          user: raw.uname,
+          id: raw.id,
+          avatar: raw.uface,
+          count: raw.num,
+        })
         return
       }
       if (raw.kind === 'danmaku') {
@@ -380,7 +389,9 @@ export default function ObsStoreManagePage() {
         }
         applySimulatedOrLiveEvent({
           kind: 'gift',
+          id: raw.id,
           user: raw.uname,
+          avatar: raw.uface,
           item: raw.giftName,
           count: raw.num,
           priceYuan: raw.price,
@@ -388,14 +399,18 @@ export default function ObsStoreManagePage() {
       } else if (raw.kind === 'sc') {
         applySimulatedOrLiveEvent({
           kind: 'sc',
+          id: raw.id,
           user: raw.uname,
+          avatar: raw.uface,
           message: raw.msg,
           priceYuan: raw.price,
         })
       } else if (raw.kind === 'guard') {
         applySimulatedOrLiveEvent({
           kind: 'guard',
+          id: raw.id,
           user: raw.uname,
+          avatar: raw.uface,
           item: raw.giftName || '舰长',
           count: raw.num,
           priceYuan: raw.price,
