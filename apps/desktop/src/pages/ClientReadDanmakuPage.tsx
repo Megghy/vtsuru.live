@@ -1,0 +1,196 @@
+import {
+  Button,
+  FormField,
+  Input,
+  NumberField,
+  PageHeader,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  SettingRow,
+  Switch,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  toast,
+} from '@vtsuru/ui'
+import { useState } from 'react'
+
+import { SectionCard } from '../components/SectionCard'
+import type { SpeechSettings } from '../stores/speechSettings'
+import { useSpeechStore } from '../stores/speechStore'
+import { SpeechRulesPanel, SpeechFilterPanel, SpeechQueuePanel } from './speechPanels'
+
+function SpeechEnginePanel({
+  settings,
+  updateSettings,
+}: {
+  settings: SpeechSettings
+  updateSettings: (patch: Partial<SpeechSettings>) => void
+}) {
+  const canSpeech = useSpeechStore((s) => s.canSpeech)
+  const voices = useSpeechStore((s) => s.voices)
+  const speakText = useSpeechStore((s) => s.speakText)
+  const [testLine, setTestLine] = useState('欢迎来到 VTsuru 桌面客户端语音测试')
+  return (
+    <SectionCard title="引擎与声线设置">
+      <div className="flex flex-col gap-3">
+        <FormField label="朗读引擎">
+          <Select
+            value={settings.provider}
+            onValueChange={(v) =>
+              (v === 'browser' || v === 'custom-api') && updateSettings({ provider: v })
+            }
+          >
+            <SelectTrigger aria-label="朗读引擎">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="browser">
+                系统语音库 ({canSpeech ? `${voices.length} 个可用音色` : '不可用'})
+              </SelectItem>
+              <SelectItem value="custom-api">外部自定义 HTTP 音频接口</SelectItem>
+            </SelectContent>
+          </Select>
+        </FormField>
+
+        {settings.provider === 'browser' ? (
+          <FormField label="系统语音音色">
+            <Select
+              value={settings.voiceName}
+              onValueChange={(v) => void updateSettings({ voiceName: v ?? '' })}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="默认中文语音" />
+              </SelectTrigger>
+              <SelectContent>
+                {voices.map((v) => (
+                  <SelectItem
+                    key={v.name}
+                    value={v.name}
+                  >
+                    {v.name} ({v.lang})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </FormField>
+        ) : (
+          <FormField label="HTTP API URL 模板 (含 {text})">
+            <Input
+              aria-label="HTTP API URL 模板"
+              value={settings.customApiUrl}
+              placeholder="http://127.0.0.1:9880/?text={text}"
+              onChange={(e) => void updateSettings({ customApiUrl: e.target.value })}
+            />
+          </FormField>
+        )}
+
+        <div className="grid grid-cols-3 gap-3">
+          <FormField label="语速">
+            <NumberField
+              min={0.5}
+              max={2}
+              step={0.1}
+              value={settings.rate}
+              onValueChange={(v) => void updateSettings({ rate: v ?? 1 })}
+            />
+          </FormField>
+          <FormField label="音调">
+            <NumberField
+              min={0.5}
+              max={2}
+              step={0.1}
+              value={settings.pitch}
+              onValueChange={(v) => void updateSettings({ pitch: v ?? 1 })}
+            />
+          </FormField>
+          <FormField label="音量">
+            <NumberField
+              min={0}
+              max={1}
+              step={0.1}
+              value={settings.volume}
+              onValueChange={(v) => void updateSettings({ volume: v ?? 0.9 })}
+            />
+          </FormField>
+        </div>
+
+        <div className="flex gap-2 pt-1">
+          <Input
+            aria-label="试听文本"
+            value={testLine}
+            onChange={(e) => setTestLine(e.target.value)}
+          />
+          <Button
+            size="sm"
+            onClick={() => speakText(testLine)}
+          >
+            试听朗读
+          </Button>
+        </div>
+      </div>
+    </SectionCard>
+  )
+}
+
+export function ClientReadDanmakuPage() {
+  const settings = useSpeechStore((s) => s.settings)
+  const save = useSpeechStore((s) => s.updateSettings)
+  function updateSettings(patch: Partial<SpeechSettings>) {
+    void save(patch).catch((error: unknown) => toast.error(String(error)))
+  }
+  return (
+    <div className="flex flex-col gap-4 p-4">
+      <PageHeader
+        title="弹幕语音朗读 (TTS)"
+        actions={
+          <SettingRow
+            title="自动朗读"
+            variant="none"
+          >
+            <Switch
+              aria-label="自动朗读"
+              checked={settings.enabled}
+              onCheckedChange={(enabled) => updateSettings({ enabled })}
+            />
+          </SettingRow>
+        }
+      />
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]">
+        <Tabs
+          defaultValue="engine"
+          className="min-w-0"
+        >
+          <TabsList>
+            <TabsTrigger value="engine">语音引擎</TabsTrigger>
+            <TabsTrigger value="rules">事件模板</TabsTrigger>
+            <TabsTrigger value="filters">过滤与队列规则</TabsTrigger>
+          </TabsList>
+          <TabsContent value="engine">
+            <SpeechEnginePanel
+              settings={settings}
+              updateSettings={updateSettings}
+            />
+          </TabsContent>
+          <TabsContent value="rules">
+            <SpeechRulesPanel
+              settings={settings}
+              updateSettings={updateSettings}
+            />
+          </TabsContent>
+          <TabsContent value="filters">
+            <SpeechFilterPanel
+              settings={settings}
+              updateSettings={updateSettings}
+            />
+          </TabsContent>
+        </Tabs>
+        <SpeechQueuePanel />
+      </div>
+    </div>
+  )
+}

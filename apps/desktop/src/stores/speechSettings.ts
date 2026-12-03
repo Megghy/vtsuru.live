@@ -1,0 +1,126 @@
+import { desktopKvGet, readPreviousDesktopKv } from '../tauri/storage'
+import { singleRule, type SpeechEvent, type SpeechPolicy } from './speechRules'
+
+export interface SpeechSettings extends SpeechPolicy {
+  enabled: boolean
+  provider: 'browser' | 'custom-api'
+  voiceName: string
+  rate: number
+  pitch: number
+  volume: number
+  customApiUrl: string
+  outputDeviceId: string
+}
+
+export const SPEECH_KEY = 'Setting.Speech'
+export const DEFAULT_SPEECH_SETTINGS: SpeechSettings = {
+  enabled: false,
+  provider: 'browser',
+  voiceName: '',
+  rate: 1.05,
+  pitch: 1,
+  volume: 0.9,
+  customApiUrl: '',
+  outputDeviceId: 'default',
+  enabledEvents: {
+    message: true,
+    gift: true,
+    joinFansClub: true,
+    sc: true,
+    guard: true,
+    enter: false,
+  },
+  templates: {
+    message: singleRule('{name} 说 {message}'),
+    gift: singleRule('感谢 {name} 赠送的 {count} 个 {gift_name}'),
+    joinFansClub: singleRule('欢迎 {name} 加入粉丝团'),
+    sc: singleRule('{name} 发送 {price} 元醒目留言 {message}'),
+    guard: singleRule('感谢 {name} 开通 {gift}'),
+    enter: singleRule('欢迎 {name} 来到直播间'),
+  },
+  blacklistUsers: [],
+  blacklistKeywords: [],
+  textReplacements: [],
+  minGiftPrice: 1,
+  maxTextLength: 0,
+  antiSpamInterval: 0,
+  deduplicateIdentical: true,
+  priorityEvents: ['sc', 'guard'],
+  maxQueueSize: 50,
+  queueFullStrategy: 'drop-oldest',
+}
+
+type LegacyFlatSettings = {
+  readDanmaku?: boolean
+  readGift?: boolean
+  readSc?: boolean
+  readGuard?: boolean
+  readEnter?: boolean
+  danmakuTemplate?: string
+  giftTemplate?: string
+  scTemplate?: string
+  guardTemplate?: string
+  enterTemplate?: string
+  blockWords?: string[]
+}
+type StoredSpeechSettings = Partial<Omit<SpeechSettings, 'templates' | 'enabledEvents'>> &
+  LegacyFlatSettings & {
+    templates?: Partial<SpeechSettings['templates']>
+    enabledEvents?: Partial<SpeechSettings['enabledEvents']>
+    speechInfo?: { voice?: string; rate?: number; pitch?: number; volume?: number }
+  }
+
+const legacyFields = [
+  ['message', 'readDanmaku', 'danmakuTemplate'],
+  ['gift', 'readGift', 'giftTemplate'],
+  ['sc', 'readSc', 'scTemplate'],
+  ['guard', 'readGuard', 'guardTemplate'],
+  ['enter', 'readEnter', 'enterTemplate'],
+] as const satisfies ReadonlyArray<
+  readonly [SpeechEvent, keyof LegacyFlatSettings, keyof LegacyFlatSettings]
+>
+
+export function migrateSpeechSettings(
+  saved: StoredSpeechSettings,
+  fromVue = false,
+): SpeechSettings {
+  const defaults = DEFAULT_SPEECH_SETTINGS
+  const templates = { ...defaults.templates, ...saved.templates }
+  const enabledEvents = { ...defaults.enabledEvents, ...saved.enabledEvents }
+  for (const [event, enabledKey, templateKey] of legacyFields) {
+    if (saved[enabledKey] !== undefined) enabledEvents[event] = saved[enabledKey]
+    if (saved[templateKey] !== undefined) templates[event] = singleRule(saved[templateKey])
+  }
+  return {
+    enabled: saved.enabled ?? defaults.enabled,
+    provider: !fromVue && saved.provider === 'custom-api' ? 'custom-api' : defaults.provider,
+    customApiUrl: saved.customApiUrl ?? defaults.customApiUrl,
+    outputDeviceId: saved.outputDeviceId ?? defaults.outputDeviceId,
+    voiceName: saved.voiceName ?? saved.speechInfo?.voice ?? defaults.voiceName,
+    rate: saved.rate ?? saved.speechInfo?.rate ?? defaults.rate,
+    pitch: saved.pitch ?? saved.speechInfo?.pitch ?? defaults.pitch,
+    volume: saved.volume ?? saved.speechInfo?.volume ?? defaults.volume,
+    templates,
+    enabledEvents,
+    blacklistUsers: saved.blacklistUsers ?? defaults.blacklistUsers,
+    blacklistKeywords: saved.blacklistKeywords ?? saved.blockWords ?? defaults.blacklistKeywords,
+    textReplacements: saved.textReplacements ?? defaults.textReplacements,
+    minGiftPrice: saved.minGiftPrice ?? (fromVue ? 0 : defaults.minGiftPrice),
+    maxTextLength: saved.maxTextLength ?? defaults.maxTextLength,
+    antiSpamInterval: saved.antiSpamInterval ?? defaults.antiSpamInterval,
+    deduplicateIdentical: saved.deduplicateIdentical ?? defaults.deduplicateIdentical,
+    priorityEvents: saved.priorityEvents ?? defaults.priorityEvents,
+    maxQueueSize: Math.max(
+      1,
+      Math.min(200, Math.round(saved.maxQueueSize || defaults.maxQueueSize)),
+    ),
+    queueFullStrategy: saved.queueFullStrategy ?? defaults.queueFullStrategy,
+  }
+}
+
+export async function readSpeechSettings() {
+  const saved = await desktopKvGet<StoredSpeechSettings>(SPEECH_KEY)
+  if (saved) return migrateSpeechSettings(saved)
+  const previous = await readPreviousDesktopKv<StoredSpeechSettings>('vtsuru:setting:speech')
+  return previous ? migrateSpeechSettings(previous, true) : DEFAULT_SPEECH_SETTINGS
+}

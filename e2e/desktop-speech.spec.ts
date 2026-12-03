@@ -1,0 +1,70 @@
+import { expect, test } from '@playwright/test'
+
+import { serveBuiltHosts } from './fixtures/hosts'
+import { silentWave } from './fixtures/media'
+
+const baseUrl = serveBuiltHosts(test)
+
+test('desktop speech filters events, moves waiting entries and skips to the next playable item', async ({
+  page,
+}, info) => {
+  const audioRequests: string[] = []
+  await page.route(/\/api\//, (route) => route.fulfill({ json: { code: 200, data: {} } }))
+  await page.route('**/speech-fixture.wav?*', (route) => {
+    const text = new URL(route.request().url()).searchParams.get('text') ?? ''
+    audioRequests.push(text)
+    return route.fulfill({
+      contentType: 'audio/wav',
+      body: silentWave(text === '即将跳过' ? 10 : 0.2),
+    })
+  })
+  await page.goto(`${baseUrl()}/client/read-danmaku?demo=1`)
+  await expect(page.getByRole('heading', { name: '弹幕语音朗读 (TTS)' })).toBeVisible()
+  await page.getByRole('button', { name: '暂停', exact: true }).click()
+  await page.getByRole('tab', { name: '事件模板' }).click()
+  await page.getByRole('textbox', { name: '模板 1' }).fill('播报：{message}')
+  await page.getByRole('tab', { name: '过滤与队列规则' }).click()
+  await page.getByLabel('用户黑名单').fill('夜风\n青柠气泡\n北极星\n小满\n阿橘')
+  await page.getByRole('switch', { name: '自动朗读' }).check()
+
+  const goToSpeech = () => page.getByRole('button', { name: 'TTS 读弹幕', exact: true }).click()
+  const emit = async () => {
+    await page.getByRole('button', { name: 'EventFetcher', exact: true }).click()
+    await page.getByRole('button', { name: '注入模拟弹幕' }).click()
+    await goToSpeech()
+  }
+  await emit()
+  await expect(
+    page.getByRole('list', { name: '处理记录' }).getByText('用户黑名单').first(),
+  ).toBeVisible()
+  await expect(page.getByText('暂无待播')).toBeVisible()
+  await page.getByRole('tab', { name: '过滤与队列规则' }).click()
+  await page.getByLabel('用户黑名单').fill('')
+  await emit()
+  await page.getByRole('switch', { name: '自动朗读' }).uncheck()
+
+  const queue = page.getByRole('list', { name: '待播列表' })
+  await expect(queue.getByText(/^播报：/).first()).toBeVisible()
+  await page.getByRole('tab', { name: '语音引擎' }).click()
+  await page.getByRole('combobox', { name: '朗读引擎' }).click()
+  await page.getByRole('option', { name: '外部自定义 HTTP 音频接口' }).click()
+  await page
+    .getByRole('textbox', { name: 'HTTP API URL 模板' })
+    .fill(`${baseUrl()}/speech-fixture.wav?text={text}`)
+  const preview = page.getByRole('textbox', { name: '试听文本' })
+  await preview.fill('后续音频')
+  await page.getByRole('button', { name: '试听朗读' }).click()
+  await preview.fill('即将跳过')
+  await page.getByRole('button', { name: '试听朗读' }).click()
+  await queue.getByRole('button', { name: '置顶 即将跳过' }).click()
+  await expect(queue.getByRole('listitem').first()).toContainText('即将跳过')
+  const emitted = queue.getByRole('button', { name: /^移除 播报：/ })
+  while (await emitted.count()) await emitted.first().click()
+  await page.screenshot({ path: info.outputPath('desktop-speech-queue.png') })
+  await page.getByRole('button', { name: '恢复', exact: true }).click()
+  await expect.poll(() => audioRequests).toContain('即将跳过')
+  await page.getByRole('button', { name: '跳过', exact: true }).click()
+  await expect.poll(() => audioRequests).toContain('后续音频')
+  await expect(page.getByRole('list', { name: '处理记录' }).getByText('已播报')).toBeVisible()
+  await expect(page.getByText('暂无待播')).toBeVisible()
+})

@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { danmakuClientStore, useDanmakuClientStore } from '../stores/danmakuClientStore'
 import { useDesktopAuth } from '../stores/desktopAuthStore'
 import { useDesktopInfo } from '../stores/infoStore'
-import { speechStore, useSpeechStore } from '../stores/speechAndMediaStore'
+import { speechStore, useSpeechStore } from '../stores/speechStore'
 import { useTranscriptionStore } from '../stores/transcriptionStore'
 
 export function DesktopLiveDashboardPage() {

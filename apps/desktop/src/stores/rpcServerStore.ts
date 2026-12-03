@@ -32,7 +32,8 @@ import { danmakuClientStore } from './danmakuClientStore'
 import { desktopAuthStore } from './desktopAuthStore'
 import { infoStore } from './infoStore'
 import { obsStore, subscribeObsSceneChanged, subscribeObsStatusChanged } from './obsStore'
-import { musicBridgeStore, speechStore } from './speechAndMediaStore'
+import { musicBridgeStore } from './speechAndMediaStore'
+import { speechStore } from './speechStore'
 import { subscribeVtsStatusChanged, vtsStore } from './vtsStore'
 
 interface RpcConnectionEntry {

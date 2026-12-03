@@ -14,7 +14,8 @@ import { overlayWindowStore } from '../stores/overlayWindowStore'
 import { pngtuberStore } from '../stores/pngtuberStore'
 import { rpcServerStore } from '../stores/rpcServerStore'
 import { settingsStore } from '../stores/settingsStore'
-import { musicBridgeStore, speechStore } from '../stores/speechAndMediaStore'
+import { musicBridgeStore } from '../stores/speechAndMediaStore'
+import { speechStore } from '../stores/speechStore'
 import { streamClipStore, reportStreamClipError } from '../stores/streamClipStore'
 import { transcriptionStore } from '../stores/transcriptionStore'
 import { vtsStore } from '../stores/vtsStore'
@@ -169,6 +170,7 @@ export async function initDesktopEcosystem(): Promise<() => void> {
   ])
 
   cleanupCallbacks.push(() => {
+    speechStore.getState().dispose()
     void pngtuberStore.getState().stop()
     void streamClipStore.getState().stop().catch(reportStreamClipError)
   })

@@ -18,18 +18,15 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-  Textarea,
   toast,
 } from '@vtsuru/ui'
 import {
   Download,
   History,
   Palette,
-  Pause,
   Play,
   Plus,
   RefreshCw,
-  SkipForward,
   Sparkles,
   Square,
   Trash2,
@@ -40,7 +37,6 @@ import { useEffect, useState } from 'react'
 import { SectionCard } from '../components/SectionCard'
 import { TranscriptionProfileFields } from '../components/TranscriptionProfileFields'
 import { useObsStore } from '../stores/obsStore'
-import { useSpeechStore } from '../stores/speechAndMediaStore'
 import { useTranscriptionStore } from '../stores/transcriptionStore'
 import { useVtsStore, type VtsMacro, type VtsPreset } from '../stores/vtsStore'
 import { createProfile } from '../transcription/settings'
@@ -777,212 +773,6 @@ export function ClientVtsPage() {
           </div>
         </TabsContent>
       </Tabs>
-    </div>
-  )
-}
-
-export function ClientReadDanmakuPage() {
-  const canSpeech = useSpeechStore((s) => s.canSpeech)
-  const isPaused = useSpeechStore((s) => s.isPaused)
-  const isSpeaking = useSpeechStore((s) => s.isSpeaking)
-  const speakingText = useSpeechStore((s) => s.speakingText)
-  const voices = useSpeechStore((s) => s.voices)
-  const queue = useSpeechStore((s) => s.queue)
-  const history = useSpeechStore((s) => s.history)
-  const settings = useSpeechStore((s) => s.settings)
-
-  const updateSettings = useSpeechStore((s) => s.updateSettings)
-  const speakText = useSpeechStore((s) => s.speakText)
-  const skipCurrent = useSpeechStore((s) => s.skipCurrent)
-  const togglePause = useSpeechStore((s) => s.togglePause)
-  const stopAndClear = useSpeechStore((s) => s.stopAndClear)
-
-  const [testLine, setTestLine] = useState('欢迎来到 VTsuru 桌面客户端语音测试')
-
-  return (
-    <div className="flex flex-col gap-4 p-4">
-      <PageHeader
-        title="弹幕语音朗读 (TTS)"
-        description="支持系统 SpeechSynthesis 与外部 TTS API 音频流，支持声卡设备定向输出与屏蔽词过滤"
-        actions={
-          <div className="flex items-center gap-2">
-            <StatusBadge tone={settings.enabled ? 'success' : 'neutral'}>
-              {isSpeaking ? `正在朗读: ${speakingText.slice(0, 14)}` : `排队 ${queue.length} 条`}
-            </StatusBadge>
-            <Button
-              size="xs"
-              variant="outline"
-              onClick={togglePause}
-            >
-              <Pause className="size-3.5 mr-1" />
-              {isPaused ? '恢复' : '暂停'}
-            </Button>
-            <Button
-              size="xs"
-              variant="outline"
-              onClick={skipCurrent}
-            >
-              <SkipForward className="size-3.5 mr-1" />
-              跳过当前
-            </Button>
-            <Button
-              size="xs"
-              variant="destructive"
-              onClick={stopAndClear}
-            >
-              <Square className="size-3.5 mr-1" />
-              清空停播
-            </Button>
-            <Switch
-              checked={settings.enabled}
-              onCheckedChange={(v) => void updateSettings({ enabled: v })}
-            />
-          </div>
-        }
-      />
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <SectionCard title="引擎与声线设置">
-          <div className="flex flex-col gap-3">
-            <FormField label="朗读引擎">
-              <Select
-                value={settings.provider}
-                onValueChange={(v) =>
-                  void updateSettings({ provider: v as 'browser' | 'custom-api' })
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="browser">
-                    系统语音库 ({canSpeech ? `${voices.length} 个可用音色` : '不可用'})
-                  </SelectItem>
-                  <SelectItem value="custom-api">外部自定义 HTTP 音频接口</SelectItem>
-                </SelectContent>
-              </Select>
-            </FormField>
-
-            {settings.provider === 'browser' ? (
-              <FormField label="系统语音音色">
-                <Select
-                  value={settings.voiceName}
-                  onValueChange={(v) => void updateSettings({ voiceName: v ?? '' })}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="默认中文语音" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {voices.map((v) => (
-                      <SelectItem
-                        key={v.name}
-                        value={v.name}
-                      >
-                        {v.name} ({v.lang})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </FormField>
-            ) : (
-              <FormField label="HTTP API URL 模板 (含 {text})">
-                <Input
-                  value={settings.customApiUrl}
-                  placeholder="http://127.0.0.1:9880/?text={text}"
-                  onChange={(e) => void updateSettings({ customApiUrl: e.target.value })}
-                />
-              </FormField>
-            )}
-
-            <div className="grid grid-cols-3 gap-3">
-              <FormField label="语速">
-                <NumberField
-                  min={0.5}
-                  max={2}
-                  step={0.1}
-                  value={settings.rate}
-                  onValueChange={(v) => void updateSettings({ rate: v ?? 1 })}
-                />
-              </FormField>
-              <FormField label="音调">
-                <NumberField
-                  min={0.5}
-                  max={2}
-                  step={0.1}
-                  value={settings.pitch}
-                  onValueChange={(v) => void updateSettings({ pitch: v ?? 1 })}
-                />
-              </FormField>
-              <FormField label="音量">
-                <NumberField
-                  min={0}
-                  max={1}
-                  step={0.1}
-                  value={settings.volume}
-                  onValueChange={(v) => void updateSettings({ volume: v ?? 0.9 })}
-                />
-              </FormField>
-            </div>
-
-            <div className="flex gap-2 pt-1">
-              <Input
-                value={testLine}
-                onChange={(e) => setTestLine(e.target.value)}
-              />
-              <Button
-                size="sm"
-                onClick={() => speakText(testLine)}
-              >
-                试听朗读
-              </Button>
-            </div>
-          </div>
-        </SectionCard>
-
-        <SectionCard title="触发过滤与模板">
-          <div className="flex flex-col gap-3">
-            <SettingRow title="朗读普通弹幕">
-              <Switch
-                checked={settings.readDanmaku}
-                onCheckedChange={(v) => void updateSettings({ readDanmaku: v })}
-              />
-            </SettingRow>
-            <SettingRow title="朗读礼物投喂">
-              <Switch
-                checked={settings.readGift}
-                onCheckedChange={(v) => void updateSettings({ readGift: v })}
-              />
-            </SettingRow>
-            <SettingRow title="朗读醒目留言 SC">
-              <Switch
-                checked={settings.readSc}
-                onCheckedChange={(v) => void updateSettings({ readSc: v })}
-              />
-            </SettingRow>
-            <SettingRow title="朗读开通大航海">
-              <Switch
-                checked={settings.readGuard}
-                onCheckedChange={(v) => void updateSettings({ readGuard: v })}
-              />
-            </SettingRow>
-            <FormField label="屏蔽关键词（逗号分隔）">
-              <Textarea
-                rows={2}
-                value={settings.blockWords.join(',')}
-                onChange={(e) =>
-                  void updateSettings({
-                    blockWords: e.target.value
-                      .split(',')
-                      .map((w) => w.trim())
-                      .filter(Boolean),
-                  })
-                }
-              />
-            </FormField>
-            <div className="text-xs text-muted-foreground">最近已播报记录：{history.length} 条</div>
-          </div>
-        </SectionCard>
-      </div>
     </div>
   )
 }

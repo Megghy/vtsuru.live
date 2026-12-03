@@ -164,10 +164,7 @@ const pngtuberRoute = createRoute({
 const readDanmakuRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: '/read-danmaku',
-  component: lazyNamedRoute(
-    () => import('./pages/ClientMediaAndSpeechPages'),
-    'ClientReadDanmakuPage',
-  ),
+  component: lazyNamedRoute(() => import('./pages/ClientReadDanmakuPage'), 'ClientReadDanmakuPage'),
 })
 
 const transcriptionRoute = createRoute({

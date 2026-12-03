@@ -19,7 +19,7 @@ import { obsStore } from './obsStore'
 import { overlayWindowStore } from './overlayWindowStore'
 import { runAudienceQueueShortcut, runSongQueueShortcut } from './queueShortcuts'
 import { settingsStore } from './settingsStore'
-import { speechStore } from './speechAndMediaStore'
+import { speechStore } from './speechStore'
 import { vtsStore } from './vtsStore'
 
 export type ShortcutActionId =
