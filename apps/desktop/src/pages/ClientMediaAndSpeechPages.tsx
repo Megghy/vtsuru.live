@@ -36,9 +36,10 @@ import { useEffect, useState } from 'react'
 
 import { SectionCard } from '../components/SectionCard'
 import { TranscriptionProfileFields } from '../components/TranscriptionProfileFields'
+import { VtsPresetLibrary } from '../components/VtsPresetLibrary'
 import { useObsStore } from '../stores/obsStore'
 import { useTranscriptionStore } from '../stores/transcriptionStore'
-import { useVtsStore, type VtsMacro, type VtsPreset } from '../stores/vtsStore'
+import { useVtsStore, type VtsMacro } from '../stores/vtsStore'
 import { createProfile } from '../transcription/settings'
 
 export function ClientVtsPage() {
@@ -72,9 +73,6 @@ export function ClientVtsPage() {
   const setExpression = useVtsStore((s) => s.setExpression)
   const clearExpressions = useVtsStore((s) => s.clearExpressions)
   const moveModel = useVtsStore((s) => s.moveModel)
-  const savePreset = useVtsStore((s) => s.savePreset)
-  const applyPreset = useVtsStore((s) => s.applyPreset)
-  const deletePreset = useVtsStore((s) => s.deletePreset)
   const saveMacro = useVtsStore((s) => s.saveMacro)
   const runMacro = useVtsStore((s) => s.runMacro)
   const stopMacro = useVtsStore((s) => s.stopMacro)
@@ -92,7 +90,6 @@ export function ClientVtsPage() {
   const updateObsLink = useVtsStore((s) => s.updateObsLink)
   const saveInstances = useVtsStore((s) => s.saveInstances)
 
-  const [presetName, setPresetName] = useState('')
   const [macroName, setMacroName] = useState('')
   const [dropFile, setDropFile] = useState('')
   const [tintHex, setTintHex] = useState('#ff88cc')
@@ -101,21 +98,6 @@ export function ClientVtsPage() {
   const [tileTitle, setTileTitle] = useState('')
   const [tileHotkey, setTileHotkey] = useState('')
   const obsScenes = useObsStore((s) => s.scenes)
-
-  const handleSaveCurrentPreset = async () => {
-    const p: VtsPreset = {
-      id: `vtp-${Date.now().toString(36)}`,
-      name: presetName.trim() || `机位 ${presets.length + 1}`,
-      positionX: currentModelTransform.positionX,
-      positionY: currentModelTransform.positionY,
-      size: currentModelTransform.size,
-      rotation: currentModelTransform.rotation,
-      timeInSeconds: 0.4,
-    }
-    await savePreset(p)
-    setPresetName('')
-    toast.success(`已保存模型机位「${p.name}」`)
-  }
 
   const handleCreateQuickMacro = async () => {
     const hotkeyId = hotkeys[0]?.hotkeyID
@@ -382,44 +364,7 @@ export function ClientVtsPage() {
                   </FormField>
                 </div>
 
-                <div className="flex gap-2">
-                  <Input
-                    value={presetName}
-                    placeholder="机位名称，例如: 右下角谈天"
-                    onChange={(e) => setPresetName(e.target.value)}
-                  />
-                  <Button
-                    size="sm"
-                    onClick={() => void handleSaveCurrentPreset()}
-                  >
-                    保存当前机位
-                  </Button>
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  {presets.map((p) => (
-                    <div
-                      key={p.id}
-                      className="flex items-center rounded border border-border bg-card"
-                    >
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        onClick={() => void applyPreset(p.id)}
-                      >
-                        {p.name}
-                      </Button>
-                      <Button
-                        size="icon-xs"
-                        variant="ghost"
-                        className="text-destructive"
-                        onClick={() => void deletePreset(p.id)}
-                      >
-                        <Trash2 className="size-3" />
-                      </Button>
-                    </div>
-                  ))}
-                </div>
+                <VtsPresetLibrary />
               </div>
             </SectionCard>
 
