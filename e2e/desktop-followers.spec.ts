@@ -4,7 +4,7 @@ import { serveBuiltHosts } from './fixtures/hosts'
 
 const baseUrl = serveBuiltHosts(test)
 
-test('desktop fans loads the next Bilibili page and filters by identity and relationship', async ({
+test('desktop fans paginates, filters, and resumes after stopping bulk loading', async ({
   page,
   context,
 }, info) => {
@@ -36,6 +36,7 @@ test('desktop fans loads the next Bilibili page and filters by identity and rela
       url.pathname === '/api/account/self' ? { id: 42, name: '验收主播', biliId: 70 } : null
     await route.fulfill({ json: { code: 200, data } })
   })
+  const thirdPage = Promise.withResolvers<void>()
   const fetched: string[] = []
   const now = Math.floor(Date.now() / 1000)
   await page.route('https://api.bilibili.com/**', async (route) => {
@@ -52,27 +53,22 @@ test('desktop fans loads the next Bilibili page and filters by identity and rela
     if (url.pathname === '/x/relation/followers') {
       const pageNumber = url.searchParams.get('pn')
       fetched.push(`${url.searchParams.get('vmid')}:${pageNumber}:${url.searchParams.get('ps')}`)
-      const list =
-        pageNumber === '1'
-          ? Array.from({ length: 50 }, (_, index) => ({
-              mid: index + 1000,
-              uname: index === 0 ? '第一页互关粉丝' : `粉丝 ${index}`,
-              face: '',
-              sign: '',
-              attribute: index === 0 ? 6 : 2,
-              mtime: now - index,
-            }))
-          : [
-              {
-                mid: 2001,
-                uname: '第二页待回关观众',
-                face: '',
-                sign: '',
-                attribute: 0,
-                mtime: now - 50,
-              },
-            ]
-      data = { total: 51, list }
+      const number = Number(pageNumber)
+      const list = Array.from({ length: number === 4 ? 1 : 50 }, (_, index) => ({
+        mid: number * 1000 + index,
+        uname:
+          number === 1 && index === 0
+            ? '第一页互关粉丝'
+            : number === 2 && index === 1
+              ? '第二页待回关观众'
+              : `第 ${number} 页粉丝 ${index}`,
+        face: '',
+        sign: '',
+        attribute: number === 1 && index === 0 ? 6 : number === 2 && index === 1 ? 0 : 2,
+        mtime: now - (number - 1) * 50 - index,
+      }))
+      if (number === 3) await thirdPage.promise
+      data = { total: 151, list }
     }
     await route.fulfill({
       json: { code: 0, data },
@@ -81,14 +77,13 @@ test('desktop fans loads the next Bilibili page and filters by identity and rela
   })
 
   await page.goto(`${baseUrl()}/client/fans-viewer`)
-  await page.getByRole('tab', { name: '粉丝列表 (51)' }).click()
-  const panel = page.getByRole('tabpanel', { name: '粉丝列表 (51)' })
+  await page.getByRole('tab', { name: '粉丝列表 (151)' }).click()
+  const panel = page.getByRole('tabpanel', { name: '粉丝列表 (151)' })
   await expect(panel.getByText('第一页互关粉丝')).toBeVisible()
   await expect(panel.getByText('第二页待回关观众')).toHaveCount(0)
   await panel.getByRole('button', { name: '加载更多' }).click()
   await expect(panel.getByText('第二页待回关观众')).toBeVisible()
   expect(fetched).toEqual(['70:1:50', '70:2:50'])
-  await expect(panel.getByRole('button', { name: '加载更多' })).toHaveCount(0)
 
   const search = panel.getByRole('textbox', { name: '搜索粉丝' })
   await search.fill('2001')
@@ -104,5 +99,16 @@ test('desktop fans loads the next Bilibili page and filters by identity and rela
   await page.getByRole('option', { name: '仅看未回关' }).click()
   await expect(panel.getByRole('listitem')).toHaveCount(1)
   await expect(panel.getByText('第二页待回关观众')).toBeVisible()
+  await panel.getByRole('button', { name: '拉取全部粉丝' }).click()
+  await expect.poll(() => fetched.at(-1)).toBe('70:3:50')
+  await panel.getByRole('button', { name: '停止拉取' }).click()
+  thirdPage.resolve()
+  await expect(panel.getByRole('status')).toContainText('150 / 151')
+  await expect(panel.getByRole('button', { name: '拉取全部粉丝' })).toBeEnabled()
+  expect(fetched).toEqual(['70:1:50', '70:2:50', '70:3:50'])
+  await panel.getByRole('button', { name: '拉取全部粉丝' }).click()
+  await expect(panel.getByRole('status')).toContainText('151 / 151')
+  await expect(panel.getByRole('button', { name: '加载更多' })).toHaveCount(0)
+  expect(fetched).toEqual(['70:1:50', '70:2:50', '70:3:50', '70:4:50'])
   await page.screenshot({ path: info.outputPath('desktop-followers-filter.png') })
 })

@@ -22,7 +22,7 @@ import { useState } from 'react'
 
 import { useBiliAccountStore } from '../stores/biliAccountStore'
 import { SectionCard } from './SectionCard'
-import type { useDesktopFollowers } from './useDesktopFollowers'
+import { useLoadAllFollowers, type useDesktopFollowers } from './useDesktopFollowers'
 
 type RelationFilter = 'all' | 'unreciprocated' | 'mutual'
 
@@ -73,6 +73,7 @@ export function DesktopFollowersPanel({
   query: ReturnType<typeof useDesktopFollowers>
   onToggleFollow: (mid: number, followed: boolean) => Promise<void>
 }) {
+  const loadAll = useLoadAllFollowers(query)
   const [search, setSearch] = useState('')
   const [relation, setRelation] = useState<RelationFilter>('all')
   const [working, setWorking] = useState<number | null>(null)
@@ -102,7 +103,27 @@ export function DesktopFollowersPanel({
     }
   }
   return (
-    <SectionCard title="粉丝列表">
+    <SectionCard
+      title="粉丝列表"
+      actions={
+        loadAll.running ? (
+          <Button
+            variant="outline"
+            onClick={loadAll.stop}
+          >
+            停止拉取
+          </Button>
+        ) : (
+          <Button
+            variant="outline"
+            disabled={query.isFetching || !query.hasNextPage}
+            onClick={() => void loadAll.loadAll()}
+          >
+            拉取全部粉丝
+          </Button>
+        )
+      }
+    >
       <div className="space-y-3">
         <FollowerFilters
           search={search}
@@ -171,10 +192,18 @@ export function DesktopFollowersPanel({
             })}
           </ul>
         )}
+        {query.data && (
+          <p
+            className="text-muted-foreground"
+            role="status"
+          >
+            已加载 {byId.size} / {query.data.pages.at(-1)?.total ?? 0} 位粉丝
+          </p>
+        )}
         {query.hasNextPage && (
           <Button
             variant="outline"
-            disabled={query.isFetching}
+            disabled={query.isFetching || loadAll.running}
             onClick={() => void query.fetchNextPage()}
           >
             加载更多

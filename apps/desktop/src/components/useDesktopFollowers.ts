@@ -1,4 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
 
 import { fetchBiliFollowers, type BiliFollowerItem } from '../api/biliLiveApi'
 
@@ -40,4 +41,30 @@ export function useDesktopFollowers({
       }
     },
   })
+}
+
+export function useLoadAllFollowers(query: ReturnType<typeof useDesktopFollowers>) {
+  const controller = useRef<AbortController | null>(null)
+  const [running, setRunning] = useState(false)
+  useEffect(() => () => controller.current?.abort(), [])
+
+  async function loadAll() {
+    if (controller.current || query.isFetching || !query.hasNextPage) return
+    const request = new AbortController()
+    controller.current = request
+    setRunning(true)
+    try {
+      while (!request.signal.aborted) {
+        const result = await query.fetchNextPage({ cancelRefetch: false })
+        if (result.isError || !result.hasNextPage) break
+        // Follow the existing client's interval between Bilibili list requests.
+        await new Promise((resolve) => setTimeout(resolve, 300))
+      }
+    } finally {
+      controller.current = null
+      setRunning(false)
+    }
+  }
+
+  return { running, loadAll, stop: () => controller.current?.abort() }
 }
