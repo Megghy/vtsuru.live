@@ -2,11 +2,6 @@ import {
   Badge,
   Button,
   cn,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   Table,
   TableBody,
   TableCell,
@@ -15,10 +10,10 @@ import {
   TableRow,
 } from '@vtsuru/ui'
 import { ArrowDown, ArrowUp, Pin } from 'lucide-react'
-import { useState } from 'react'
 
 import type { PublicSongItem } from '../../api/types'
 import { SongListActions, conditionLabels, type SongListActionProps } from './SongListCard'
+import type { SongSort } from './songSort'
 
 const columns = [
   ['name', '歌名'],
@@ -30,16 +25,8 @@ const columns = [
 ] as const
 
 type SortKey = (typeof columns)[number][0]
-type Sort = { key: SortKey; direction: 'ascending' | 'descending' }
-const collator = new Intl.Collator('zh-CN', { numeric: true })
 const cell =
   'block min-w-0 max-w-full whitespace-normal py-0.5 empty:hidden @min-[840px]/song-table:table-cell @min-[840px]/song-table:empty:table-cell @min-[840px]/song-table:px-3 @min-[840px]/song-table:py-2'
-
-function sortValue(song: PublicSongItem, key: SortKey): string {
-  if (key === 'options') return conditionLabels(song).join(' ')
-  const value = song[key]
-  return Array.isArray(value) ? value.join(' ') : (value ?? '')
-}
 
 function SongLabels({ items }: { items?: string[] | null }) {
   if (!items?.length) return null
@@ -167,6 +154,8 @@ export function TraditionalSongList({
   getStatus,
   selectedArtist,
   onArtist,
+  sort,
+  onSort,
 }: {
   songs: PublicSongItem[]
   fixedHeight: boolean
@@ -174,20 +163,9 @@ export function TraditionalSongList({
   getStatus: (song: PublicSongItem) => '演唱中' | '排队中' | undefined
   selectedArtist: string | null
   onArtist: (artist: string) => void
+  sort: SongSort
+  onSort: (key: SortKey) => void
 }) {
-  const [sort, setSort] = useState<Sort | null>(null)
-  const toggleSort = (key: SortKey) =>
-    setSort({
-      key,
-      direction: sort?.key === key && sort.direction === 'ascending' ? 'descending' : 'ascending',
-    })
-  const sorted = songs.toSorted((left, right) => {
-    if (!sort) return Number(Boolean(right.isPinned)) - Number(Boolean(left.isPinned))
-    const delta = collator.compare(sortValue(left, sort.key), sortValue(right, sort.key))
-    return (
-      (sort.direction === 'ascending' ? delta : -delta) || collator.compare(left.name, right.name)
-    )
-  })
   return (
     <div
       className={cn(
@@ -196,38 +174,6 @@ export function TraditionalSongList({
           '[&>[data-slot=table-container]]:max-h-[min(68dvh,44rem)] [&>[data-slot=table-container]]:scrollbar-thin',
       )}
     >
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-border p-2 @min-[840px]/song-table:hidden">
-        <Select
-          value={sort?.key ?? 'default'}
-          onValueChange={(value) =>
-            value === 'default' ? setSort(null) : value && toggleSort(value as SortKey)
-          }
-        >
-          <SelectTrigger aria-label="歌曲排序">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="default">默认排序</SelectItem>
-            {columns.map(([key, label]) => (
-              <SelectItem
-                key={key}
-                value={key}
-              >
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {sort && (
-          <Button
-            variant="ghost"
-            aria-label={sort.direction === 'ascending' ? '改为降序' : '改为升序'}
-            onClick={() => toggleSort(sort.key)}
-          >
-            {sort.direction === 'ascending' ? <ArrowUp /> : <ArrowDown />}
-          </Button>
-        )}
-      </div>
       <Table
         role="table"
         aria-label="歌曲列表"
@@ -242,17 +188,22 @@ export function TraditionalSongList({
               <TableHead
                 key={key}
                 scope="col"
-                aria-sort={sort?.key === key ? sort.direction : undefined}
+                aria-sort={
+                  sort.key === key
+                    ? sort.direction === 'asc'
+                      ? 'ascending'
+                      : 'descending'
+                    : undefined
+                }
                 className={key === 'name' ? 'w-[22%]' : undefined}
               >
                 <Button
                   variant="ghost"
                   aria-label={`按${label}排序`}
-                  onClick={() => toggleSort(key)}
+                  onClick={() => onSort(key)}
                 >
                   {label}
-                  {sort?.key === key &&
-                    (sort.direction === 'ascending' ? <ArrowUp /> : <ArrowDown />)}
+                  {sort.key === key && (sort.direction === 'asc' ? <ArrowUp /> : <ArrowDown />)}
                 </Button>
               </TableHead>
             ))}
@@ -268,7 +219,7 @@ export function TraditionalSongList({
           role="rowgroup"
           className="block @min-[840px]/song-table:table-row-group"
         >
-          {sorted.map((song) => (
+          {songs.map((song) => (
             <SongTableRow
               key={song.key}
               song={song}

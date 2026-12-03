@@ -68,6 +68,7 @@ import { SongListCard, type SongListActionProps } from './song-list/SongListCard
 import { SongListFilters, defaultSongFilters, type SongFilters } from './song-list/SongListFilters'
 import { previewAudioUrl } from './song-list/songPreview'
 import { SongRandomDraw } from './song-list/SongRandomDraw'
+import { chooseSongSort, sortSongs } from './song-list/songSort'
 import type { SongFacetProps, SongStatus } from './song-list/SongTemplateDetails'
 import { TraditionalSongList } from './song-list/TraditionalSongList'
 import { useSongFavorites } from './song-list/useSongFavorites'
@@ -216,7 +217,7 @@ function SongListPage() {
   const availableInitials = new Set(songs.map((s) => getSongInitial(s.name)))
   const kw = keyword.trim().toLowerCase()
 
-  const filteredSongs = songs.filter((song) => {
+  const matchingSongs = songs.filter((song) => {
     if (selectedArtist && !song.author.includes(selectedArtist)) return false
     if (onlyFavorites && !favorites.keys.has(song.key)) return false
     if (onlyPlayable && !previewAudioUrl(song)) return false
@@ -249,6 +250,7 @@ function SongListPage() {
     return true
   })
 
+  const filteredSongs = sortSongs(matchingSongs, filters.sort)
   const firstFilteredSong = filteredSongs[0]
   const hasActiveFilter =
     kw.length > 0 ||
@@ -261,7 +263,7 @@ function SongListPage() {
     onlyPlayable ||
     specialFilter !== 'all'
 
-  const resetFilters = () => setFilters(defaultSongFilters)
+  const resetFilters = () => setFilters({ ...defaultSongFilters, sort: filters.sort })
 
   const basePointCost = setting?.enablePointRequest ? Math.max(0, setting.pointRequestCost ?? 0) : 0
   const priorityPointCost = setting?.allowPointPriority
@@ -479,6 +481,7 @@ function SongListPage() {
     onlyFavorites,
     onlyPlayable,
     specialFilter,
+    filters.sort,
   ])
 
   const sidebar = templateId === 'simple'
@@ -664,6 +667,15 @@ function SongListPage() {
                 getStatus={(song) => songStatuses.get(song.key)}
                 selectedArtist={selectedArtist}
                 onArtist={toggleArtist}
+                sort={filters.sort}
+                onSort={(key) =>
+                  changeFilter(
+                    'sort',
+                    filters.sort.key === key
+                      ? { key, direction: filters.sort.direction === 'asc' ? 'desc' : 'asc' }
+                      : chooseSongSort(key),
+                  )
+                }
               />
             ) : templateId === 'immersive' ? (
               <ImmersiveSongList

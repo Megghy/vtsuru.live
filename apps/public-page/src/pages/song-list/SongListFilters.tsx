@@ -1,6 +1,21 @@
-import { Button, Input, SurfaceCard, Tabs, TabsList, TabsTrigger, cn } from '@vtsuru/ui'
-import { Heart, SlidersHorizontal, Volume2, X } from 'lucide-react'
+import {
+  Button,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  SurfaceCard,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  cn,
+} from '@vtsuru/ui'
+import { ArrowDown, ArrowUp, Heart, SlidersHorizontal, Volume2, X } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
+
+import { chooseSongSort, songSortOptions, type SongSort } from './songSort'
 
 const alphabet = [
   'A',
@@ -44,6 +59,7 @@ export const defaultSongFilters = {
   onlyFavorites: false,
   onlyPlayable: false,
   specialFilter: 'all' as RequestFilter,
+  sort: chooseSongSort('default'),
 }
 
 export type SongFilters = typeof defaultSongFilters
@@ -161,6 +177,51 @@ function FilterActions({
   )
 }
 
+function SongSortControls({
+  value,
+  onChange,
+}: {
+  value: SongSort
+  onChange: (sort: SongSort) => void
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <Select
+        value={value.key}
+        onValueChange={(key) => {
+          if (key) onChange(chooseSongSort(key))
+        }}
+      >
+        <SelectTrigger aria-label="歌曲排序">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {songSortOptions.map(([key, label]) => (
+            <SelectItem
+              key={key}
+              value={key}
+            >
+              {label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {value.key !== 'default' && (
+        <Button
+          variant="outline"
+          size="icon-sm"
+          aria-label={value.direction === 'asc' ? '改为降序' : '改为升序'}
+          onClick={() =>
+            onChange({ ...value, direction: value.direction === 'asc' ? 'desc' : 'asc' })
+          }
+        >
+          {value.direction === 'asc' ? <ArrowUp /> : <ArrowDown />}
+        </Button>
+      )}
+    </div>
+  )
+}
+
 export function SongListFilters({
   value,
   options,
@@ -208,6 +269,10 @@ export function SongListFilters({
         id={controlsId}
         className={cn('space-y-3', sidebar && !expanded && 'hidden @min-[800px]/song-layout:block')}
       >
+        <SongSortControls
+          value={value.sort}
+          onChange={(sort) => onChange('sort', sort)}
+        />
         {sidebar && (
           <FilterActions
             value={value}

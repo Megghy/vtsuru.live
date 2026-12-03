@@ -6,6 +6,7 @@ const hostUrl = serveBuiltHosts(test)
 const songs = Array.from({ length: 60 }, (_, id) => ({
   key: `gallery-${id}`,
   id,
+  requestCount: id,
   name: `曲目 ${String(id + 1).padStart(2, '0')}`,
   author: [id === 1 ? '另一歌手' : '画廊歌手'],
   externalUrl: id === 0 ? 'https://example.org/track' : undefined,
@@ -152,4 +153,17 @@ test('sidebar cards keep desktop filters beside the catalog and collapse them on
   await filters.getByRole('button', { name: '收起筛选' }).click()
   await expect(filters.getByRole('group', { name: '风格' })).toBeHidden()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+})
+
+test('catalog sorting controls share the same hot-song ranking across templates', async ({
+  page,
+}) => {
+  await page.goto(`${hostUrl()}/@cover-fixture/songs?songTemplate=gallery`)
+  const catalog = page.getByRole('region', { name: '封面画廊' })
+  await expect(catalog.getByRole('article').first()).toHaveAccessibleName('曲目 01')
+  await page.getByRole('combobox', { name: '歌曲排序' }).click()
+  await page.getByRole('option', { name: '按热度' }).click()
+  await expect(catalog.getByRole('article').first()).toHaveAccessibleName('曲目 60')
+  await page.getByRole('button', { name: '改为升序' }).click()
+  await expect(catalog.getByRole('article').first()).toHaveAccessibleName('曲目 01')
 })
