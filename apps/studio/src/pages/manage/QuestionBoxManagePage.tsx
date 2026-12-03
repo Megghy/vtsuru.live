@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
+import { useLocation, useNavigate } from '@tanstack/react-router'
 import { unwrapOk, getDefaultRealtimeBus, useSettingDraft } from '@vtsuru/api'
 import type {
   GetApiQaGetCurrentAndSettingsParams,
@@ -51,6 +51,7 @@ import {
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
+import { AssistantTrigger } from '../../assistant/AssistantHost'
 import { saveAccountSetting, studioGet, studioPost, withAsParam } from '../../auth/account'
 import { useAccount } from '../../auth/useAccount'
 import { buildObsUrl, getStudioOrigin } from './_helpers'
@@ -76,11 +77,14 @@ import { createDemoQaList } from './user-center/userDemoData'
 
 export default function QuestionBoxManagePage() {
   const navigate = useNavigate()
+  const searchStr = useLocation({ select: (location) => location.searchStr })
   const queryClient = useQueryClient()
   const { account, isDemoMode, patchLocalSettings } = useAccount()
   const accountId = account?.id
 
-  const [mainTab, setMainTab] = useState('inbox')
+  const [mainTab, setMainTab] = useState(() =>
+    new URLSearchParams(searchStr).has('send') ? 'sent' : 'inbox',
+  )
   const [shareOpen, setShareOpen] = useState(false)
   const [obsOpen, setObsOpen] = useState(false)
 
@@ -100,6 +104,7 @@ export default function QuestionBoxManagePage() {
   const [replySaving, setReplySaving] = useState(false)
   const [blockedDialogOpen, setBlockedDialogOpen] = useState(false)
   const [updatingBlocked, setUpdatingBlocked] = useState(false)
+  const [savingEmailKey, setSavingEmailKey] = useState<'recieveQA' | 'recieveQAReply' | null>(null)
 
   const receiveQuery = useQuery({
     queryKey: ['qa', 'receive', accountId, isDemoMode],
@@ -538,15 +543,25 @@ export default function QuestionBoxManagePage() {
     }
   }
 
-  const handleToggleEmailNotify = async (checked: boolean) => {
+  const handleToggleEmailNotify = async (key: 'recieveQA' | 'recieveQAReply', checked: boolean) => {
+    if (savingEmailKey) return
+    const current = account?.settings.sendEmail
     const next = {
-      recieveQA: checked,
-      recieveQAReply: account?.settings.sendEmail.recieveQAReply ?? true,
-      receiveOrder: account?.settings.sendEmail.receiveOrder ?? true,
+      recieveQA: current?.recieveQA ?? true,
+      recieveQAReply: current?.recieveQAReply ?? true,
+      receiveOrder: current?.receiveOrder ?? true,
+      [key]: checked,
     }
-    await saveAccountSetting('SendEmail', next, isDemoMode)
-    patchLocalSettings('sendEmail', next)
-    toast.success('邮件通知设置已保存')
+    setSavingEmailKey(key)
+    try {
+      await saveAccountSetting('SendEmail', next, isDemoMode)
+      patchLocalSettings('sendEmail', next)
+      toast.success('邮件通知设置已保存')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '通知设置保存失败')
+    } finally {
+      setSavingEmailKey(null)
+    }
   }
 
   const unreadCount = normalQuestions.filter((q) => !q.isReaded).length
@@ -565,6 +580,13 @@ export default function QuestionBoxManagePage() {
         }
         actions={
           <>
+            <AssistantTrigger
+              label="AI 整理/回复"
+              tooltip="让 AI 助手批量查看未回复提问、分类打标或起草回复"
+              docked
+              entity={{ entityType: 'qa', entityLabel: '提问箱' }}
+              prompt="帮我看看提问箱里还有哪些没回复的提问，按主题归类并给我起草回复建议"
+            />
             <Button
               variant="outline"
               onClick={() => setShareOpen(true)}
@@ -733,6 +755,8 @@ export default function QuestionBoxManagePage() {
             blockedSenders={blockedSenders}
             updatingBlocked={updatingBlocked}
             receiveQuestionEmail={account?.settings.sendEmail.recieveQA ?? true}
+            receiveQuestionReplyEmail={account?.settings.sendEmail.recieveQAReply ?? true}
+            savingEmailKey={savingEmailKey}
             onUpdateDraft={updateDraft}
             onSaveDraft={saveDraft}
             onResetDraft={resetDraft}
@@ -742,7 +766,7 @@ export default function QuestionBoxManagePage() {
             onOpenBlockedDialog={() => setBlockedDialogOpen(true)}
             onUnblockUid={handleUnblockUid}
             onClearAnonymousBlocked={handleClearAnonBlocked}
-            onToggleEmailNotify={handleToggleEmailNotify}
+            onToggleEmailNotify={(key, checked) => handleToggleEmailNotify(key, checked)}
           />
         </TabsContent>
       </Tabs>

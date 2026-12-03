@@ -39,6 +39,8 @@ export function useProposalAction(scope: number, conversationId: number | null) 
           void queryClient.invalidateQueries({ queryKey: ['account', 'self'] })
         if (updated.kind.startsWith('assistant.persona.'))
           void queryClient.invalidateQueries({ queryKey: [...assistantKey(scope), 'persona'] })
+        if (updated.kind === 'qa.reply' || updated.kind === 'qa.manage')
+          void queryClient.invalidateQueries({ queryKey: ['qa', 'receive'] })
         void queryClient.invalidateQueries({ queryKey: [...assistantKey(scope), 'digest'] })
       }
       return true

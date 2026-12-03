@@ -45,6 +45,8 @@ export function QuestionBoxSettingsTab({
   blockedSenders,
   updatingBlocked,
   receiveQuestionEmail,
+  receiveQuestionReplyEmail,
+  savingEmailKey,
   onUpdateDraft,
   onSaveDraft,
   onResetDraft,
@@ -63,6 +65,8 @@ export function QuestionBoxSettingsTab({
   blockedSenders: QABlockedSenders
   updatingBlocked: boolean
   receiveQuestionEmail: boolean
+  receiveQuestionReplyEmail: boolean
+  savingEmailKey: 'recieveQA' | 'recieveQAReply' | null
   onUpdateDraft: (updater: (d: FullQuestionBoxSettings) => void) => void
   onSaveDraft: () => Promise<boolean>
   onResetDraft: () => void
@@ -72,7 +76,7 @@ export function QuestionBoxSettingsTab({
   onOpenBlockedDialog: () => void
   onUnblockUid: (uid: number) => Promise<void>
   onClearAnonymousBlocked: () => Promise<void>
-  onToggleEmailNotify: (checked: boolean) => Promise<void>
+  onToggleEmailNotify: (key: 'recieveQA' | 'recieveQAReply', checked: boolean) => Promise<void>
 }) {
   const [newTagName, setNewTagName] = useState('')
   const [blockedKeywordsText, setBlockedKeywordsText] = useState(() =>
@@ -437,7 +441,19 @@ export function QuestionBoxSettingsTab({
               >
                 <Switch
                   checked={receiveQuestionEmail}
-                  onCheckedChange={(checked) => void onToggleEmailNotify(checked)}
+                  disabled={savingEmailKey !== null}
+                  onCheckedChange={(checked) => void onToggleEmailNotify('recieveQA', checked)}
+                />
+              </SettingRow>
+              <SettingRow
+                title="我发送的提问收到回复时发送邮件通知"
+                description="立即生效，无需点击底部保存"
+                variant="compact"
+              >
+                <Switch
+                  checked={receiveQuestionReplyEmail}
+                  disabled={savingEmailKey !== null}
+                  onCheckedChange={(checked) => void onToggleEmailNotify('recieveQAReply', checked)}
                 />
               </SettingRow>
             </CardContent>
