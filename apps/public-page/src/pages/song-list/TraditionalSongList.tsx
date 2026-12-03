@@ -18,7 +18,7 @@ import { ArrowDown, ArrowUp, Pin } from 'lucide-react'
 import { useState } from 'react'
 
 import type { PublicSongItem } from '../../api/types'
-import { SongListActions, type SongListActionProps } from './SongListCard'
+import { SongListActions, conditionLabels, type SongListActionProps } from './SongListCard'
 
 const columns = [
   ['name', '歌名'],
@@ -34,17 +34,6 @@ type Sort = { key: SortKey; direction: 'ascending' | 'descending' }
 const collator = new Intl.Collator('zh-CN', { numeric: true })
 const cell =
   'block min-w-0 max-w-full whitespace-normal py-0.5 empty:hidden @min-[840px]/song-table:table-cell @min-[840px]/song-table:empty:table-cell @min-[840px]/song-table:px-3 @min-[840px]/song-table:py-2'
-
-function conditionLabels(song: PublicSongItem) {
-  const options = song.options
-  return [
-    options?.needJianzhang ? '舰长' : null,
-    options?.needTidu ? '提督' : null,
-    options?.needZongdu ? '总督' : null,
-    options?.fanMedalMinLevel ? `粉丝牌 Lv${options.fanMedalMinLevel}` : null,
-    options?.scMinPrice ? `SC ¥${options.scMinPrice}` : null,
-  ].filter((label): label is string => label !== null)
-}
 
 function sortValue(song: PublicSongItem, key: SortKey): string {
   if (key === 'options') return conditionLabels(song).join(' ')

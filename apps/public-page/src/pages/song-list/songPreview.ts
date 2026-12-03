@@ -18,3 +18,17 @@ export function previewAudioUrl(song: PublicSongItem): string | undefined {
   }
   return undefined
 }
+
+export function songExternalUrl(song: PublicSongItem): string | undefined {
+  const external = song.externalUrl?.trim()
+  if (external && isSafeHttpUrl(external)) return external
+  if (song.from === SongPlatform.Netease && song.id > 0) {
+    return `https://music.163.com/#/song?id=${song.id}`
+  }
+  if (song.from === SongPlatform.FiveSing && song.id > 0) {
+    return `https://5sing.kugou.com/bz/${song.id}.html`
+  }
+  const source = song.url?.trim()
+  if (source && isSafeHttpUrl(source) && !previewAudioUrl(song)) return source
+  return undefined
+}

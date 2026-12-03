@@ -65,6 +65,7 @@ import {
 import type { PublicSongItem, PublicSongRequestItem, PublicSongRequestState } from '../api/types'
 import { usePublicPage } from '../context/public-page-context'
 import { useViewerAuth } from '../context/viewer-auth'
+import { ImmersiveSongList } from './song-list/ImmersiveSongList'
 import { SongFloatingPlayer } from './song-list/SongFloatingPlayer'
 import { SongListCard, type SongListActionProps } from './song-list/SongListCard'
 import { previewAudioUrl } from './song-list/songPreview'
@@ -272,6 +273,7 @@ function SongListPage() {
     return true
   })
 
+  const firstFilteredSong = filteredSongs[0]
   const hasActiveFilter =
     kw.length > 0 ||
     selectedArtist !== null ||
@@ -736,7 +738,7 @@ function SongListPage() {
         <div className="flex-center py-12">
           <Spin label="加载歌单..." />
         </div>
-      ) : filteredSongs.length === 0 ? (
+      ) : !firstFilteredSong ? (
         <Empty
           icon={<Music className="size-5" />}
           title="没有匹配的曲目"
@@ -762,6 +764,18 @@ function SongListPage() {
           getStatus={(song) => songStatuses.get(song.key)}
           selectedArtist={selectedArtist}
           onArtist={(artist) => setSelectedArtist(artist === selectedArtist ? null : artist)}
+        />
+      ) : templateId === 'immersive' ? (
+        <ImmersiveSongList
+          songs={filteredSongs}
+          firstSong={firstFilteredSong}
+          getActions={getActions}
+          getStatus={(song) => songStatuses.get(song.key)}
+          facets={{ language: selectedLang, tag: selectedTag }}
+          onFacet={(facet, value) => {
+            if (facet === 'language') setSelectedLang(value === selectedLang ? 'all' : value)
+            else setSelectedTag(value === selectedTag ? 'all' : value)
+          }}
         />
       ) : (
         <div

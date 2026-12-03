@@ -36,6 +36,17 @@ export function canRequestSongFromWeb(song: PublicSongItem, allowWebRequest: boo
   )
 }
 
+export function conditionLabels(song: PublicSongItem) {
+  const options = song.options
+  return [
+    options?.needJianzhang ? '舰长' : null,
+    options?.needTidu ? '提督' : null,
+    options?.needZongdu ? '总督' : null,
+    options?.fanMedalMinLevel ? `粉丝牌 Lv${options.fanMedalMinLevel}` : null,
+    options?.scMinPrice ? `SC ¥${options.scMinPrice}` : null,
+  ].filter((label): label is string => label !== null)
+}
+
 function requiredGuard(song: PublicSongItem): string | null {
   if (song.options?.needZongdu) return '总督'
   if (song.options?.needTidu) return '提督'
