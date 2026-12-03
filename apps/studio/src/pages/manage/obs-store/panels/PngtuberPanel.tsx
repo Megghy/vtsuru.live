@@ -305,46 +305,8 @@ export function PngtuberPanel({
   const handleExportZip = async () => {
     setZipBusy(true)
     try {
-      const { default: JSZip } = await import('jszip')
-      const zip = new JSZip()
-      const imagesFolder = zip.folder('images')
-      const clonedExprs: PngtuberExpression[] = structuredClone(expressions)
-
-      let imgIdx = 0
-      const packUrl = async (url: string): Promise<string> => {
-        if (!url) return ''
-        try {
-          const resp = await fetch(url)
-          if (!resp.ok) return url
-          const blob = await resp.blob()
-          const ext = blob.type.includes('gif')
-            ? 'gif'
-            : blob.type.includes('webp')
-              ? 'webp'
-              : 'png'
-          const filename = `asset_${++imgIdx}.${ext}`
-          imagesFolder?.file(filename, blob)
-          return `images/${filename}`
-        } catch {
-          return url
-        }
-      }
-
-      for (const expr of clonedExprs) {
-        for (const slot of IMAGE_SLOT_DEFS) {
-          if (expr[slot.key]) expr[slot.key] = await packUrl(expr[slot.key])
-        }
-        for (const acc of expr.accessories ?? []) {
-          if (acc.image) acc.image = await packUrl(acc.image)
-        }
-      }
-
-      zip.file(
-        'avatar-config.json',
-        JSON.stringify({ ...state, expressions: clonedExprs }, null, 2),
-      )
-
-      const blob = await zip.generateAsync({ type: 'blob' })
+      const { exportPngtuberPackage } = await import('./pngtuber-model-package')
+      const blob = await exportPngtuberPackage({ ...state, expressions })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
@@ -365,47 +327,11 @@ export function PngtuberPanel({
     if (!file) return
     setZipBusy(true)
     try {
-      const { default: JSZip } = await import('jszip')
-      const zip = await JSZip.loadAsync(file)
-      const configEntry = zip.file('avatar-config.json')
-      if (!configEntry) {
-        toast.error('压缩包内缺少 avatar-config.json')
-        return
-      }
-      const config = JSON.parse(await configEntry.async('string')) as Record<string, unknown>
-      const urlMap = new Map<string, string>()
-
-      const resolvePackedPath = async (path: string): Promise<string> => {
-        if (!path || path.startsWith('http') || path.startsWith('/') || path.startsWith('data:')) {
-          return path
-        }
-        const cached = urlMap.get(path)
-        if (cached) return cached
-        const entry = zip.file(path)
-        if (!entry) return path
-        const blob = await entry.async('blob')
-        const name = path.split('/').pop() || 'asset.png'
-        const uploadedUrl = await handleUploadDirect(
-          new File([blob], name, { type: blob.type || 'image/png' }),
-        )
-        urlMap.set(path, uploadedUrl)
-        return uploadedUrl
-      }
-
-      const importedExprs = Array.isArray(config.expressions)
-        ? (config.expressions as PngtuberExpression[])
-        : []
-      for (const expr of importedExprs) {
-        for (const slot of IMAGE_SLOT_DEFS) {
-          if (expr[slot.key]) expr[slot.key] = await resolvePackedPath(expr[slot.key])
-        }
-        for (const acc of expr.accessories ?? []) {
-          if (acc.image) acc.image = await resolvePackedPath(acc.image)
-        }
-      }
-
+      const { importPngtuberPackage } = await import('./pngtuber-model-package')
+      const config = await importPngtuberPackage(file, handleUploadDirect)
       patchState(config)
-      if (importedExprs[0]?.id) setEditingExprId(importedExprs[0].id)
+      const imported = arrVal<PngtuberExpression>(config, 'expressions')[0]
+      if (imported) setEditingExprId(imported.id)
       toast.success('已成功导入 PNGTuber 形象压缩包')
     } catch (err) {
       toast.error(`导入失败：${err instanceof Error ? err.message : String(err)}`)
