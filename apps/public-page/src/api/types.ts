@@ -413,6 +413,7 @@ export interface PublicForumPage<T> {
 
 interface PublicForumReply {
   id: number
+  authorId?: number
   authorName: string
   authorAvatar?: string
   contentHtml: string
@@ -423,6 +424,8 @@ interface PublicForumReply {
 
 export interface PublicForumComment {
   id: number
+  authorId?: number
+  isDeleted?: boolean
   authorName: string
   authorAvatar?: string
   contentHtml: string

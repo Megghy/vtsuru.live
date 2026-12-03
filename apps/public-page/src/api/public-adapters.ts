@@ -171,6 +171,8 @@ export function toPublicForumComment(comment: ResponseForumCommentBaseModel): Pu
   const replyingTo = new Map(comment.replies.map((reply) => [reply.id, reply.user.name]))
   return {
     id: comment.id,
+    authorId: comment.user.id,
+    isDeleted: comment.isDeleted,
     authorName: comment.user.name,
     authorAvatar: comment.user.faceUrl ? resolveFileUrl(comment.user.faceUrl) : undefined,
     contentHtml: comment.content,
@@ -179,6 +181,7 @@ export function toPublicForumComment(comment: ResponseForumCommentBaseModel): Pu
     liked: comment.isLiked,
     replies: comment.replies.map((reply) => ({
       id: reply.id,
+      authorId: reply.user.id,
       authorName: reply.user.name,
       authorAvatar: reply.user.faceUrl ? resolveFileUrl(reply.user.faceUrl) : undefined,
       contentHtml: reply.content,

@@ -38,6 +38,7 @@ import type { PublicForumComment, PublicForumPage, PublicForumTopic } from '../a
 import { SafeHtml } from '../components/SafeHtml'
 import { usePublicPage } from '../context/public-page-context'
 import { ForumAccessNotice, useForumAccess } from './forum/ForumAccess'
+import { ForumCommentAction, useForumCommentModeration } from './forum/ForumCommentActions'
 import { ForumTopicActions } from './forum/ForumTopicActions'
 
 function pad2(n: number): string {
@@ -116,6 +117,12 @@ function ForumTopicView({
     enabled: access.canView && Boolean(topic) && !topicQuery.isError,
   })
 
+  const moderation = useForumCommentModeration({
+    topicId: numericId,
+    credentialRevision: access.credentialRevision,
+    enabled: access.canView && access.canInteract && !isDemoFallback && Boolean(topic),
+    isAdmin: Boolean(topic?.isAdmin),
+  })
   const comments = commentsQuery.data?.items ?? []
   const totalCommentPages = Math.max(
     1,
@@ -475,6 +482,7 @@ function ForumTopicView({
                         </Avatar>
                         <span className="font-medium text-foreground">{comment.authorName}</span>
                         <span className="tabular-nums">{formatDateTime(comment.createAt)}</span>
+                        {comment.isDeleted && <Badge variant="secondary">评论已删除</Badge>}
                       </div>
                       <span className="text-[11px] tabular-nums">
                         #{(commentPage - 1) * FORUM_COMMENT_PAGE_SIZE + idx + 1}
@@ -486,12 +494,15 @@ function ForumTopicView({
                       className="prose prose-sm max-w-none break-words text-xs leading-relaxed text-foreground [&_a]:text-primary [&_a]:underline"
                     />
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Button
                         variant={comment.liked ? 'default' : 'ghost'}
                         size="xs"
                         disabled={
-                          !access.canInteract || topic.isDeleted || likeCommentMutation.isPending
+                          !access.canInteract ||
+                          topic.isDeleted ||
+                          comment.isDeleted ||
+                          likeCommentMutation.isPending
                         }
                         onClick={() =>
                           likeCommentMutation.mutate({ id: comment.id, like: !comment.liked })
@@ -500,21 +511,38 @@ function ForumTopicView({
                         <ThumbsUp className="size-3" />
                         <span>{comment.likeCount}</span>
                       </Button>
-                      {access.canInteract && !topic.isDeleted && !topic.isLocked && (
-                        <Button
-                          variant="ghost"
-                          size="xs"
-                          onClick={() =>
-                            setReplyTarget({
-                              commentId: comment.id,
-                              replyTo: null,
-                              targetName: comment.authorName,
-                            })
-                          }
-                        >
-                          <Reply className="size-3" />
-                          <span>回复</span>
-                        </Button>
+                      {access.canInteract &&
+                        !topic.isDeleted &&
+                        !comment.isDeleted &&
+                        !topic.isLocked && (
+                          <Button
+                            variant="ghost"
+                            size="xs"
+                            onClick={() =>
+                              setReplyTarget({
+                                commentId: comment.id,
+                                replyTo: null,
+                                targetName: comment.authorName,
+                              })
+                            }
+                          >
+                            <Reply className="size-3" />
+                            <span>回复</span>
+                          </Button>
+                        )}
+                      {moderation.isAdmin && comment.isDeleted && (
+                        <ForumCommentAction
+                          moderation={moderation}
+                          operation="restoreComment"
+                          id={comment.id}
+                        />
+                      )}
+                      {moderation.canManage(comment.authorId) && (
+                        <ForumCommentAction
+                          moderation={moderation}
+                          operation="deleteComment"
+                          id={comment.id}
+                        />
                       )}
                     </div>
 
@@ -533,21 +561,33 @@ function ForumTopicView({
                                 {rep.replyToName && <span>回复 {rep.replyToName}</span>}
                                 <span className="tabular-nums">{formatDateTime(rep.createAt)}</span>
                               </div>
-                              {access.canInteract && !topic.isDeleted && !topic.isLocked && (
-                                <Button
-                                  variant="ghost"
-                                  size="xs"
-                                  onClick={() =>
-                                    setReplyTarget({
-                                      commentId: comment.id,
-                                      replyTo: rep.id,
-                                      targetName: rep.authorName,
-                                    })
-                                  }
-                                >
-                                  回复
-                                </Button>
-                              )}
+                              <div className="flex flex-wrap items-center gap-1">
+                                {moderation.canManage(rep.authorId) && (
+                                  <ForumCommentAction
+                                    moderation={moderation}
+                                    operation="deleteReply"
+                                    id={rep.id}
+                                  />
+                                )}
+                                {access.canInteract &&
+                                  !topic.isDeleted &&
+                                  !comment.isDeleted &&
+                                  !topic.isLocked && (
+                                    <Button
+                                      variant="ghost"
+                                      size="xs"
+                                      onClick={() =>
+                                        setReplyTarget({
+                                          commentId: comment.id,
+                                          replyTo: rep.id,
+                                          targetName: rep.authorName,
+                                        })
+                                      }
+                                    >
+                                      回复
+                                    </Button>
+                                  )}
+                              </div>
                             </div>
                             <SafeHtml
                               html={rep.contentHtml}

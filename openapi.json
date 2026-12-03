@@ -36653,7 +36653,8 @@
           "content",
           "replies",
           "likeCount",
-          "sendAt"
+          "sendAt",
+          "isDeleted"
         ],
         "type": "object",
         "properties": {
@@ -36682,6 +36683,9 @@
             "format": "int64"
           },
           "isLiked": {
+            "type": "boolean"
+          },
+          "isDeleted": {
             "type": "boolean"
           }
         },
