@@ -9,6 +9,7 @@ import {
 export interface SongModel {
   key: string
   id: number
+  sourceId?: string | null
   name: string
   translateName?: string | null
   author: string[]
@@ -88,6 +89,7 @@ export function normalizeSongModel(
   return {
     key,
     id: raw.id ?? -1,
+    sourceId: raw.sourceId,
     name: raw.name,
     translateName: raw.translateName ?? null,
     author: Array.isArray(raw.author) ? raw.author : [],
@@ -128,6 +130,7 @@ export function songToAddPayload(song: SongModel): AddSongModel {
   return {
     id: song.from === SongPlatform.Custom ? -1 : song.id,
     from: song.from,
+    sourceId: song.sourceId,
     name: song.name,
     translateName: song.translateName ?? undefined,
     author: song.author,

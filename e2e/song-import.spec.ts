@@ -69,3 +69,66 @@ test('imports selected Bilibili collection videos into the song list and skips d
   await expect(page.getByRole('row').filter({ hasText: '直播高能片段合辑' })).toBeVisible()
   await expect(song).toHaveCount(1)
 })
+
+test('5sing import searches, resolves preview audio, and keeps the platform source ID', async ({
+  page,
+}) => {
+  const track = {
+    id: 123,
+    key: 'five-sing-candidate',
+    from: 2,
+    sourceId: 'bz/123',
+    name: '伴奏验收曲目',
+    author: ['验收歌手'],
+    tags: [],
+  }
+  await page.route(
+    (url) => url.pathname.startsWith('/api/'),
+    async (route) => {
+      const { pathname } = new URL(route.request().url())
+      const responses: Record<string, unknown> = {
+        '/api/account/self': { id: 42, name: '歌单验收主播' },
+        '/api/song-list/get': [],
+        '/api/music/search': [track],
+        '/api/music/resolve': {
+          playableUrl: `${hostUrl()}/fixture.ogg`,
+          requiresHeaders: false,
+          resolvedPlatform: 2,
+        },
+        '/api/song-list/add': [{ ...track, key: 'saved-song' }],
+      }
+      await route.fulfill({ json: { code: 200, message: null, data: responses[pathname] ?? null } })
+    },
+  )
+  await page.goto(`${hostUrl()}/manage/song-list?token=local-e2e-fixture`, {
+    waitUntil: 'domcontentloaded',
+  })
+  await page.getByRole('button', { name: '更多操作' }).click()
+  await page.getByRole('menuitem', { name: '5sing 搜索导入' }).click()
+  const dialog = page.getByRole('dialog', { name: '5sing 搜索导入' })
+  await dialog.getByRole('textbox', { name: '歌曲或伴奏' }).fill('伴奏')
+  const searchResponse = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === '/api/music/search',
+  )
+  await dialog.getByRole('button', { name: '搜索', exact: true }).click()
+  expect(Object.fromEntries(new URL((await searchResponse).url()).searchParams)).toMatchObject({
+    platform: '2',
+    keyword: '伴奏',
+    filter: '3',
+  })
+  await expect(dialog.getByText(track.name, { exact: true })).toBeVisible()
+  const resolveResponse = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === '/api/music/resolve',
+  )
+  await dialog.getByRole('button', { name: `试听 ${track.name}` }).click()
+  expect(new URL((await resolveResponse).url()).searchParams.get('sourceId')).toBe(track.sourceId)
+  await expect(dialog.locator('audio')).toHaveAttribute('src', `${hostUrl()}/fixture.ogg`)
+  const addResponse = page.waitForResponse('**/api/song-list/add')
+  await dialog.getByRole('button', { name: `添加 ${track.name}` }).click()
+  expect((await addResponse).request().postDataJSON()).toMatchObject([
+    { name: track.name, sourceId: track.sourceId, from: 2 },
+  ])
+  await expect(dialog.getByText('已添加', { exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: '关闭', exact: true }).click()
+  await expect(page.getByRole('row').filter({ hasText: track.name })).toContainText('验收歌手')
+})

@@ -73,6 +73,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { studioGet, studioPost } from '../../auth/account'
 import { useAccount } from '../../auth/useAccount'
 import { getStudioOrigin } from './_helpers'
+import { FiveSingImportDialog } from './song-list/FiveSingImportDialog'
 import { SongCsvImportDialog } from './song-list/SongCsvImportDialog'
 import {
   BatchEditSongsDialog,
@@ -157,6 +158,7 @@ export default function SongListManagePage() {
 
   const [neteaseOpen, setNeteaseOpen] = useState(false)
   const [csvImportOpen, setCsvImportOpen] = useState(false)
+  const [fiveSingOpen, setFiveSingOpen] = useState(false)
   const [biliImportOpen, setBiliImportOpen] = useState(false)
   const [textImportOpen, setTextImportOpen] = useState(false)
   const [duplicateOpen, setDuplicateOpen] = useState(false)
@@ -609,6 +611,10 @@ export default function SongListManagePage() {
                 <DropdownMenuItem onClick={() => setBiliImportOpen(true)}>
                   <CloudDownload className="size-3.5" />
                   从 B 站收藏夹 / 合集导入
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setFiveSingOpen(true)}>
+                  <Music className="size-3.5" />
+                  5sing 搜索导入
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setDuplicateOpen(true)}>
                   <GitMerge className="size-3.5" />
@@ -1278,6 +1284,15 @@ export default function SongListManagePage() {
           description="解析公开收藏夹或合集，将选中视频的标题和链接导入歌单。已有同名曲目会被跳过。"
           isDemoMode={isDemoMode}
           onConfirm={importBiliCollection}
+        />
+      )}
+
+      {fiveSingOpen && (
+        <FiveSingImportDialog
+          songs={songs}
+          isDemoMode={isDemoMode}
+          onAdded={(added) => applyImportedSongs({ added, updated: [] })}
+          onClose={() => setFiveSingOpen(false)}
         />
       )}
 
