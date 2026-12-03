@@ -13,6 +13,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  SettingRow,
   SimpleTooltip,
   StatusBadge,
   Switch,
@@ -39,6 +40,7 @@ import { useMemo, useState } from 'react'
 import { ActionNodeFields } from './ActionNodeFields'
 import { TRIGGER_PLACEHOLDERS } from './expressionEvaluator'
 import { validateWorkflow } from './flowMapper'
+import { TriggerNodeFields } from './TriggerNodeFields'
 import {
   ACTION_META,
   ActionType,
@@ -524,41 +526,30 @@ export default function FlowCanvasEditor({ workflow, onChange }: FlowCanvasEdito
                     />
                   </div>
 
-                  <FormField label="关键词过滤（逗号分隔）">
-                    <Input
-                      value={(selectedNode.data.triggerConfig?.keywords ?? []).join(',')}
-                      placeholder="例如: 晚安,打卡"
-                      onChange={(e) =>
+                  <SettingRow
+                    title="同一观众每场仅触发一次"
+                    variant="line"
+                  >
+                    <Switch
+                      aria-label="同一观众每场仅触发一次"
+                      checked={Boolean(selectedNode.data.triggerConfig?.preventRepeat)}
+                      onCheckedChange={(preventRepeat) =>
                         updateSelectedNodeData({
-                          triggerConfig: {
-                            ...selectedNode.data.triggerConfig,
-                            keywords: e.target.value
-                              .split(',')
-                              .map((s) => s.trim())
-                              .filter(Boolean),
-                          },
+                          triggerConfig: { ...selectedNode.data.triggerConfig, preventRepeat },
                         })
                       }
                     />
-                  </FormField>
-
-                  {selectedNode.data.triggerType === TriggerType.SCHEDULED && (
-                    <FormField label="触发间隔（秒）">
-                      <NumberField
-                        min={5}
-                        max={86400}
-                        value={selectedNode.data.triggerConfig?.intervalSeconds ?? 300}
-                        onValueChange={(v) =>
-                          updateSelectedNodeData({
-                            triggerConfig: {
-                              ...selectedNode.data.triggerConfig,
-                              intervalSeconds: v ?? 300,
-                            },
-                          })
-                        }
-                      />
-                    </FormField>
-                  )}
+                  </SettingRow>
+                  <TriggerNodeFields
+                    key={selectedNode.id}
+                    type={selectedNode.data.triggerType ?? TriggerType.DANMAKU}
+                    config={selectedNode.data.triggerConfig ?? {}}
+                    onChange={(patch) =>
+                      updateSelectedNodeData({
+                        triggerConfig: { ...selectedNode.data.triggerConfig, ...patch },
+                      })
+                    }
+                  />
                 </>
               )}
 

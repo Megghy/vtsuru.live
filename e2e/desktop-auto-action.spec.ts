@@ -173,3 +173,39 @@ test('desktop receives owner point orders while the automation page is closed', 
   await expect(page.getByText('小满兑换了纸飞机', { exact: true })).toBeVisible()
   expect(topics).toEqual(['user:events:42'])
 })
+
+test('trigger details keep point product filters and free redemption settings across reloads', async ({
+  page,
+}) => {
+  await page.addInitScript(() => sessionStorage.setItem('vtsuru.devAutoLoginSuppressed', '1'))
+  await page.goto(`${baseUrl()}/client`)
+  await page.getByRole('button', { name: '体验演示客户端' }).click()
+  await page.goto(`${baseUrl()}/client/auto-action`)
+  await page.getByRole('button', { name: /^积分兑换/ }).click()
+  await page.getByRole('button', { name: '新建规则', exact: true }).click()
+  await page.locator('.react-flow__node').filter({ hasText: '触发器' }).click()
+  await expect(page.getByLabel('触发关键词')).toHaveCount(0)
+  await page.getByLabel('指定商品 ID').fill('10, 12，15')
+  await page.getByLabel('商品名称关键词').fill('徽章, 徽章，纸飞机')
+  await page.getByRole('switch', { name: '包括免费兑换' }).click()
+  await expect
+    .poll(
+      async () =>
+        (await savedWorkflows(page))
+          .flatMap(({ nodes }) => nodes)
+          .find(({ data }) => data.triggerType === TriggerType.POINT_REDEEM)?.data.triggerConfig,
+    )
+    .toMatchObject({
+      pointGoodsIds: [10, 12, 15],
+      pointGoodsNameKeywords: ['徽章', '纸飞机'],
+      pointIncludeFree: false,
+    })
+
+  await page.reload()
+  await page.getByRole('button', { name: /^积分兑换/ }).click()
+  await page.getByRole('button', { name: '画布编辑' }).click()
+  await page.locator('.react-flow__node').filter({ hasText: '触发器' }).click()
+  await expect(page.getByLabel('指定商品 ID')).toHaveValue('10, 12, 15')
+  await expect(page.getByLabel('商品名称关键词')).toHaveValue('徽章, 纸飞机')
+  await expect(page.getByRole('switch', { name: '包括免费兑换' })).not.toBeChecked()
+})
