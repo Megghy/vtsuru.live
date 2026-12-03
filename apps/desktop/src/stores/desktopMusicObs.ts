@@ -1,5 +1,11 @@
 import { unwrapOk } from '@vtsuru/api'
-import { GuardLevel, SongPlatform, type WaitingMusicModel } from '@vtsuru/api/generated'
+import {
+  GuardLevel,
+  SongPlatform,
+  type PlaybackSyncState,
+  type WaitingMusicModel,
+} from '@vtsuru/api/generated'
+import { postApiLiveRequestPlaybackState } from '@vtsuru/api/generated/live-request'
 import { postApiMusicRequestUpdateWaiting } from '@vtsuru/api/generated/music-request'
 
 import { desktopAuthStore } from './desktopAuthStore'
@@ -37,37 +43,46 @@ function obsEntry(id: string, track: DesktopMusicTrack, entry?: QueueEntry): Wai
 
 export function startDesktopMusicObs() {
   let timer: ReturnType<typeof setTimeout> | undefined
-  let dirty = false
+  let queueDirty = false
+  let playbackDirty = false
   let sending = false
   let disposed = false
   let publishedAccount: number | undefined
+  let playbackAccount: number | undefined
   const controller = new AbortController()
 
-  function schedule() {
-    dirty = true
+  function schedule(queue: boolean, playback: boolean) {
+    queueDirty ||= queue
+    playbackDirty ||= playback
+    if (!queueDirty && !playbackDirty) return
     if (!disposed && !sending && timer === undefined) timer = setTimeout(() => void sync(), 250)
   }
 
   async function sync() {
     timer = undefined
-    dirty = false
+    const writeQueue = queueDirty
+    const writePlayback = playbackDirty
+    queueDirty = false
+    playbackDirty = false
     const { account, isDemoMode } = desktopAuthStore.getState()
     if (!account?.musicRequest || isDemoMode) return
     const settings = account.musicRequest
-    const { queue, current, currentRequest, playing } = desktopMusicPlayer.getState()
-    const active = currentRequest
-      ? obsEntry(currentRequest.id, currentRequest.track, currentRequest)
-      : settings.showIdlePlaybackInObs && playing && current
-        ? obsEntry('idle', current)
-        : undefined
-    if (!queue.length && !active && publishedAccount !== account.id) return
-    const waiting = queue
-      .filter(({ id }) => id !== currentRequest?.id)
-      .map((entry) => obsEntry(entry.id, entry.track, entry))
-    sending = true
-    try {
-      unwrapOk(
-        await postApiMusicRequestUpdateWaiting(
+    const { queue, current, currentRequest, playing, position, duration } =
+      desktopMusicPlayer.getState()
+    const showIdle =
+      settings.showIdlePlaybackInObs && (playing || (duration > 0 && position < duration))
+    const track = currentRequest?.track ?? (showIdle ? current : null)
+    const active = track
+      ? obsEntry(currentRequest?.id ?? 'idle', track, currentRequest ?? undefined)
+      : undefined
+    const options = { signal: controller.signal }
+    const writes: Promise<unknown>[] = []
+    if (writeQueue && (queue.length || active || publishedAccount === account.id)) {
+      const waiting = queue
+        .filter(({ id }) => id !== currentRequest?.id)
+        .map((entry) => obsEntry(entry.id, entry.track, entry))
+      writes.push(
+        postApiMusicRequestUpdateWaiting(
           {
             playing: active,
             waiting,
@@ -75,26 +90,63 @@ export function startDesktopMusicObs() {
             hideWhenEmpty: settings.hideWhenEmpty ?? false,
             maxDisplayCount: settings.obsMaxDisplayCount ?? 0,
           },
-          { signal: controller.signal },
-        ),
+          options,
+        ).then((response) => {
+          unwrapOk(response)
+          publishedAccount = account.id
+        }),
       )
-      publishedAccount = account.id
-    } catch (error) {
-      if (!disposed) console.warn('同步 OBS 点歌队列失败', error)
-    } finally {
-      sending = false
-      if (dirty) schedule()
     }
+    if (writePlayback && (track || playbackAccount === account.id)) {
+      const song = track?.source === 'library' ? track.song : undefined
+      const onlineId =
+        song && song.from !== SongPlatform.Local && song.from !== SongPlatform.Custom
+          ? song.sourceId
+          : undefined
+      const snapshot: PlaybackSyncState = {
+        source: 'music_request',
+        songId: onlineId ?? (active?.music.id ? String(active.music.id) : track?.title),
+        title: track?.title ?? '',
+        artist: track?.artist,
+        cover: song?.cover,
+        platform: active?.music.from,
+        positionMs: track ? Math.round(position * 1000) : 0,
+        durationMs: track ? Math.round(duration * 1000) || song?.durationMs || 0 : 0,
+        isPlaying: Boolean(track && playing),
+        lyricOffsetMs: song?.lyricOffsetMs ?? 0,
+        keyShiftSemitones: 0,
+        syncedAtUnixMs: Date.now(),
+      }
+      writes.push(
+        postApiLiveRequestPlaybackState(snapshot, options).then((response) => {
+          unwrapOk(response)
+          playbackAccount = track ? account.id : undefined
+        }),
+      )
+    }
+    sending = true
+    const results = await Promise.allSettled(writes)
+    sending = false
+    for (const result of results) {
+      if (!disposed && result.status === 'rejected')
+        console.warn('同步 OBS 点歌状态失败', result.reason)
+    }
+    schedule(false, false)
   }
 
   const unsubscribe = desktopMusicPlayer.subscribe((state, previous) => {
-    if (
-      state.queue !== previous.queue ||
-      state.currentRequest !== previous.currentRequest ||
-      state.current !== previous.current ||
-      state.playing !== previous.playing
+    const trackChanged =
+      state.current !== previous.current || state.currentRequest !== previous.currentRequest
+    const seeked = Math.abs(state.position - previous.position) >= 1
+    const ticked = Math.floor(state.position / 2) !== Math.floor(previous.position / 2)
+    schedule(
+      trackChanged || state.queue !== previous.queue || state.playing !== previous.playing,
+      trackChanged ||
+        seeked ||
+        ticked ||
+        state.playing !== previous.playing ||
+        state.duration !== previous.duration,
     )
-      schedule()
   })
   const unsubscribeAuth = desktopAuthStore.subscribe(({ account }, previous) => {
     const a = account?.musicRequest
@@ -106,9 +158,9 @@ export function startDesktopMusicObs() {
       a?.obsMaxDisplayCount !== b?.obsMaxDisplayCount ||
       a?.showIdlePlaybackInObs !== b?.showIdlePlaybackInObs
     )
-      schedule()
+      schedule(true, true)
   })
-  schedule()
+  schedule(true, true)
   return () => {
     disposed = true
     clearTimeout(timer)

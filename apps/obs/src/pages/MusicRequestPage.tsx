@@ -103,17 +103,11 @@ export default function MusicRequestPage({ params, embedded = false }: MusicRequ
 
   useObsRealtimeSync({
     topic: id ? `obs:display:music-request:${id}` : null,
+    eventName: 'Snapshot',
     enabled: Boolean(id),
     pollIntervalMs: 8000,
     onSync: (signal) => fetchWaiting(signal),
-    onEvent: (payload) => {
-      const next = parseMusicRequestSnapshot(payload)
-      if (next.waiting.length > 0 || next.playing || Array.isArray(payload)) {
-        setSnapshot(next)
-      } else {
-        void fetchWaiting()
-      }
-    },
+    onEvent: (payload) => setSnapshot(parseMusicRequestSnapshot(payload)),
   })
 
   if (!id) {

@@ -1,5 +1,6 @@
 import { expect, test, type Page, type WebSocketRoute } from '@playwright/test'
 
+import type { PlaybackSyncState } from '../packages/api/src/generated/model/playbackSyncState'
 import type { WitingListModel } from '../packages/api/src/generated/model/witingListModel'
 import { serveBuiltHosts } from './fixtures/hosts'
 import { silentWave } from './fixtures/media'
@@ -792,5 +793,64 @@ test('desktop publishes the queue and current requester to the OBS browser sourc
     })
   await Promise.all([obs.waitForResponse('**/api/music-request/get-waiting?*'), obs.reload()])
   await expect(obs.getByText(/^(直播点歌|点歌机)$/)).toHaveCount(0)
+  await obs.close()
+})
+
+test('OBS now-playing follows desktop playback, pause and seek', async ({ context, page }) => {
+  let playback: PlaybackSyncState | undefined
+  await page.route('**/api/live-request/playback-state', (route) => {
+    playback = route.request().postDataJSON() as PlaybackSyncState
+    return route.fulfill({ json: { code: 200, data: playback } })
+  })
+  const { connect, emit } = await prepareRoomRequests(page, true)
+  await connect()
+  emit(4, '唱 晚安', { guard: 3 })
+  await expect
+    .poll(() => playback)
+    .toMatchObject({
+      source: 'music_request',
+      title: '晚安',
+      isPlaying: true,
+      durationMs: 60000,
+    })
+  const obs = await context.newPage()
+  await obs.routeWebSocket(/\/hub\//, (socket) => socket.close())
+  await obs.route('**/api/obs-store/sync/get-state?*', (route) =>
+    route.fulfill({
+      json: {
+        code: 200,
+        data: {
+          hash: 'now-playing-config',
+          changed: true,
+          data: JSON.stringify({ config: { source: 'music_request', showProgress: true } }),
+        },
+      },
+    }),
+  )
+  await obs.route('**/api/music-request/get-waiting?*', (route) =>
+    route.fulfill({ json: { code: 200, data: { waiting: [] } } }),
+  )
+  await obs.route('**/api/live-request/playback-state?*', (route) =>
+    route.fulfill({ json: { code: 200, data: playback } }),
+  )
+  await obs.goto(`${baseUrl()}/obs-store/now-playing?id=42`)
+  await expect(obs.getByText('晚安', { exact: true })).toBeVisible()
+  const progress = obs.getByRole('progressbar', { name: '播放进度' })
+  await expect(progress).toHaveAttribute('aria-valuenow', /^[1-9]\d*$/)
+
+  await page.getByRole('button', { name: '点歌控制台' }).click()
+  await page.getByRole('button', { name: '暂停', exact: true }).click()
+  await expect.poll(() => playback?.isPlaying).toBe(false)
+  const slider = page.getByRole('slider', { name: '播放进度' })
+  await slider.press('Home')
+  await expect.poll(() => playback?.positionMs).toBe(0)
+  await obs.reload()
+  await expect(obs.getByText('晚安', { exact: true })).toBeVisible()
+  await expect(progress).toHaveAttribute('aria-valuenow', '0')
+
+  emit(4, '换一首')
+  await expect.poll(() => playback).toMatchObject({ title: '', isPlaying: false, positionMs: 0 })
+  await obs.reload()
+  await expect(obs.getByText('暂无播放', { exact: true })).toBeVisible()
   await obs.close()
 })

@@ -22,6 +22,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
+import { useMusicRequestPlayback } from '../hooks/use-music-request-playback'
 import { asRecord, readArray, readBool, readNum, readStr } from '../lib/obs-params'
 import {
   getWidgetThemeSurfaceClass,
@@ -406,6 +407,7 @@ export function NowPlayingWidget({
   const showVisualizer = readBool(config, ['showVisualizer'], true)
   const fontCss = useWidgetGoogleFont(readStr(config, ['fontFamily'], ''))
 
+  const livePlayback = useMusicRequestPlayback(source === 'music_request' ? userId : '')
   const [musicReqPlaying, setMusicReqPlaying] = useState<{
     title: string
     artist: string
@@ -451,22 +453,35 @@ export function NowPlayingWidget({
     }
   }, [source, userId])
 
-  const title =
-    (source === 'music_request' ? musicReqPlaying?.title : '') ||
-    readStr(config, ['title'], readStr(runtime, ['title', 'songName'], '夜に駆ける'))
+  const title = livePlayback
+    ? livePlayback.title || '暂无播放'
+    : (source === 'music_request' ? musicReqPlaying?.title : '') ||
+      readStr(config, ['title'], readStr(runtime, ['title', 'songName'], '夜に駆ける'))
   const artist =
-    (source === 'music_request' ? musicReqPlaying?.artist : '') ||
-    readStr(config, ['artist'], readStr(runtime, ['artist', 'singer'], 'YOASOBI'))
+    livePlayback?.artist ??
+    ((source === 'music_request' ? musicReqPlaying?.artist : '') ||
+      readStr(config, ['artist'], readStr(runtime, ['artist', 'singer'], 'YOASOBI')))
   const cover =
-    (source === 'music_request' ? musicReqPlaying?.cover : '') ||
-    readStr(config, ['coverUrl', 'cover'], readStr(runtime, ['cover'], ''))
+    livePlayback?.cover ??
+    ((source === 'music_request' ? musicReqPlaying?.cover : '') ||
+      readStr(config, ['coverUrl', 'cover'], readStr(runtime, ['cover'], '')))
   const requester =
-    (source === 'music_request' ? musicReqPlaying?.requester : '') ||
-    readStr(config, ['requester'], '')
+    source === 'music_request'
+      ? musicReqPlaying?.title === title
+        ? musicReqPlaying?.requester
+        : ''
+      : readStr(config, ['requester'], '')
   const playing =
-    playOverride ?? readBool(config, ['isPlaying'], readBool(runtime, ['playing'], true))
-  const durationSec = Math.max(1, readNum(config, ['durationSec'], 240))
-  const elapsedSec = readNum(config, ['elapsedSec'], 64)
+    livePlayback?.playing ??
+    playOverride ??
+    readBool(config, ['isPlaying'], readBool(runtime, ['playing'], true))
+  const durationSec = Math.max(
+    1,
+    livePlayback ? livePlayback.durationMs / 1000 : readNum(config, ['durationSec'], 240),
+  )
+  const elapsedSec = livePlayback
+    ? livePlayback.positionMs / 1000
+    : readNum(config, ['elapsedSec'], 64)
   const pct = Math.min(100, Math.max(0, (elapsedSec / durationSec) * 100))
   const lyricsText = readStr(config, ['lyricsText'], '')
   const firstLyric = lyricsText
@@ -540,7 +555,12 @@ export function NowPlayingWidget({
       )}
 
       {showProgress && (
-        <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
+        <div
+          className="h-1.5 overflow-hidden rounded-full bg-white/10"
+          role="progressbar"
+          aria-label="播放进度"
+          aria-valuenow={Math.round(pct)}
+        >
           <div
             className="h-full rounded-full"
             style={{ width: `${pct}%`, backgroundColor: accent }}
