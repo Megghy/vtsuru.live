@@ -23,7 +23,12 @@ import { FolderOpen, Keyboard, Play, Plus, RefreshCw, Square, Trash2, Wrench } f
 import { useEffect, useState } from 'react'
 
 import { SectionCard } from '../components/SectionCard'
-import { SHORTCUT_ACTION_META, useOpsStore, type ShortcutActionId } from '../stores/opsStore'
+import {
+  SHORTCUT_ACTION_META,
+  reportShortcutError,
+  useOpsStore,
+  type ShortcutActionId,
+} from '../stores/opsStore'
 import { useRpcServerStore } from '../stores/rpcServerStore'
 import { CLIENT_FEATURES, useClientRuntime } from '../tauri/runtime'
 
@@ -378,7 +383,11 @@ export function ClientToolsHubPage() {
                         <Button
                           size="xs"
                           variant="ghost"
-                          onClick={() => void executeShortcutAction(item.action, item.param)}
+                          onClick={() =>
+                            void executeShortcutAction(item.action, item.param).catch(
+                              reportShortcutError,
+                            )
+                          }
                         >
                           测试触发
                         </Button>

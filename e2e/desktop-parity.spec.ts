@@ -148,3 +148,187 @@ test('native IPC reads Vue settings and toggles overlay click-through with the R
   ).toHaveLength(1)
   await page.screenshot({ path: info.outputPath('desktop-native-diagnostics.png') })
 })
+
+interface QueueShortcutFixtureWindow extends Window {
+  fireQueueShortcut: (accelerator: string, state: 'Pressed' | 'Released') => boolean
+}
+
+test('native and test buttons run the song and audience queue shortcuts', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'vtsuru:cookie',
+      JSON.stringify({ cookie: 'fixture-token', refreshDate: Date.now() }),
+    )
+    const callbacks = new Map<number, (event: unknown) => void>()
+    const handlers = new Map<string, { id: number; index: number }>()
+    let callbackId = 0
+    const entries = new Map<string, unknown>([
+      ['settings', { enableEventFetcher: false, dev_disableDanmakuClient: true }],
+      [
+        'client.globalShortcuts',
+        [
+          'song_request_start_next',
+          'song_request_finish_and_next',
+          'queue_next_batch',
+          'queue_finish_and_next_batch',
+        ].map((action, index) => ({
+          action,
+          id: action,
+          accelerator: `Control+Shift+${index + 1}`,
+          enabled: true,
+        })),
+      ],
+    ])
+    Object.assign(window, {
+      isTauri: true,
+      fireQueueShortcut: (accelerator: string, state: string) => {
+        const handler = handlers.get(accelerator)
+        if (!handler) return false
+        callbacks.get(handler.id)?.({ index: handler.index++, message: { state } })
+        return true
+      },
+      __TAURI_INTERNALS__: {
+        metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main' } },
+        transformCallback: (callback: (event: unknown) => void) => {
+          callbacks.set(++callbackId, callback)
+          return callbackId
+        },
+        invoke: async (command: string, args: Record<string, unknown> = {}) => {
+          switch (command) {
+            case 'plugin:store|load':
+              return 1
+            case 'plugin:store|get':
+              return [entries.get(String(args.key)), entries.has(String(args.key))]
+            case 'plugin:store|set':
+              entries.set(String(args.key), args.value)
+              return null
+            case 'plugin:window|get_all_windows':
+              return ['main']
+            case 'plugin:event|listen':
+              return 1
+            case 'plugin:global-shortcut|unregister_all':
+              handlers.clear()
+              return null
+            case 'plugin:global-shortcut|register':
+              handlers.set((args.shortcuts as [string])[0], {
+                id: (args.handler as { id: number }).id,
+                index: 0,
+              })
+              return null
+            default:
+              return null
+          }
+        },
+      },
+      __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: () => {} },
+    })
+  })
+
+  const operations: string[] = []
+  const queueResponse = Promise.withResolvers<void>()
+  let rejectNext = false
+  await page.route(/\/api\//, async (route) => {
+    const url = new URL(route.request().url())
+    let data: unknown = null
+    switch (url.pathname) {
+      case '/api/account/self':
+        data = { id: 42, name: '快捷键验收主播' }
+        break
+      case '/api/live-request/get-active-and-settings':
+        operations.push(`${route.request().method()} ${url.pathname}${url.search}`)
+        await queueResponse.promise
+        data = {
+          songs: [
+            {
+              id: 1,
+              songName: '插队曲目',
+              status: 0,
+              isPinned: false,
+              sortOrder: 0,
+              priorityLevel: 9,
+              createAt: 1,
+            },
+            {
+              id: 2,
+              songName: '置顶曲目',
+              status: 0,
+              isPinned: true,
+              sortOrder: 1,
+              priorityLevel: 0,
+              createAt: 2,
+            },
+            { id: 3, songName: '已唱曲目', status: 2, isPinned: true, sortOrder: 0 },
+          ],
+          setting: { sortType: 2, isReverse: true },
+        }
+        break
+      case '/api/live-request/singing':
+        operations.push(`${route.request().method()} ${url.pathname}${url.search}`)
+        break
+      case '/api/live-request/finish-and-next':
+        operations.push(`${route.request().method()} ${url.pathname}`)
+        data = { finishedId: 2, next: { id: 1, songName: '插队曲目' } }
+        break
+      case '/api/queue/next-batch':
+        operations.push(`${route.request().method()} ${url.pathname}`)
+        if (rejectNext) {
+          await route.fulfill({ json: { code: 400, message: '当前直播间未开启叫号' } })
+          return
+        }
+        data = { finishedIds: [], started: [{ id: 31 }, { id: 32 }] }
+        break
+      case '/api/queue/finish-and-next-batch':
+        operations.push(`${route.request().method()} ${url.pathname}`)
+        data = { finishedIds: [31, 32], started: [{ id: 33 }] }
+        break
+    }
+    await route.fulfill({ json: { code: 200, data } })
+  })
+
+  await page.goto(`${baseUrl()}/client/tools`)
+  await page.getByRole('tab', { name: '全局快捷键 (4)' }).click()
+  const testAction = (label: string) =>
+    page
+      .getByText(label, { exact: true })
+      .locator('../..')
+      .getByRole('button', { name: '测试触发' })
+      .click()
+
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (window as unknown as QueueShortcutFixtureWindow).fireQueueShortcut(
+          'Control+Shift+1',
+          'Released',
+        ),
+      ),
+    )
+    .toBe(true)
+  await page.evaluate(() => {
+    const native = window as unknown as QueueShortcutFixtureWindow
+    native.fireQueueShortcut('Control+Shift+1', 'Pressed')
+    native.fireQueueShortcut('Control+Shift+1', 'Pressed')
+  })
+  await expect
+    .poll(() => operations.slice())
+    .toEqual(['GET /api/live-request/get-active-and-settings?id=42'])
+  queueResponse.resolve()
+  await expect(page.getByText('已开始演唱《置顶曲目》')).toBeVisible()
+  await testAction('完成点播并切下一首')
+  await expect(page.getByText('已切至《插队曲目》')).toBeVisible()
+  await testAction('叫号下一批观众')
+  await expect(page.getByText('已叫号 2 人', { exact: true })).toBeVisible()
+  await testAction('完成当前批并叫下一批')
+  await expect(page.getByText('已完成 2 人，已叫号 1 人')).toBeVisible()
+  rejectNext = true
+  await testAction('叫号下一批观众')
+  await expect(page.getByText('快捷键执行失败：当前直播间未开启叫号')).toBeVisible()
+  expect(operations).toEqual([
+    'GET /api/live-request/get-active-and-settings?id=42',
+    'POST /api/live-request/singing?id=2',
+    'POST /api/live-request/finish-and-next',
+    'POST /api/queue/next-batch',
+    'POST /api/queue/finish-and-next-batch',
+    'POST /api/queue/next-batch',
+  ])
+})

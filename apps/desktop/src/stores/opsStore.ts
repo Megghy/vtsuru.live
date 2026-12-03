@@ -21,6 +21,7 @@ import { biliAccountStore } from './biliAccountStore'
 import { desktopAuthStore } from './desktopAuthStore'
 import { obsStore } from './obsStore'
 import { overlayWindowStore } from './overlayWindowStore'
+import { runAudienceQueueShortcut, runSongQueueShortcut } from './queueShortcuts'
 import { settingsStore } from './settingsStore'
 import { speechStore } from './speechAndMediaStore'
 import { vtsStore } from './vtsStore'
@@ -123,6 +124,10 @@ export const SHORTCUT_ACTION_META: ReadonlyArray<{
   { action: 'queue_finish_and_next_batch', group: '排队', label: '完成当前批并叫下一批' },
   { action: 'queue_next_batch', group: '排队', label: '叫号下一批观众' },
 ]
+
+export function reportShortcutError(error: unknown): void {
+  toast.error(`快捷键执行失败：${error instanceof Error ? error.message : String(error)}`)
+}
 
 export interface LiveRoutineConfig {
   launchVts: boolean
@@ -350,7 +355,7 @@ export const opsStore = createStore<OpsState>((set, get) => ({
         if (!item.enabled || !item.accelerator.trim()) continue
         await register(item.accelerator.trim(), (ev) => {
           if (ev.state === 'Pressed') {
-            void get().executeShortcutAction(item.action, item.param)
+            void get().executeShortcutAction(item.action, item.param).catch(reportShortcutError)
           }
         }).catch(() => {})
       }
@@ -412,6 +417,18 @@ export const opsStore = createStore<OpsState>((set, get) => ({
         break
       case 'tts_toggle_pause':
         speechStore.getState().togglePause()
+        break
+      case 'song_request_start_next':
+        await runSongQueueShortcut('start')
+        break
+      case 'song_request_finish_and_next':
+        await runSongQueueShortcut('finish-and-next')
+        break
+      case 'queue_next_batch':
+        await runAudienceQueueShortcut('next')
+        break
+      case 'queue_finish_and_next_batch':
+        await runAudienceQueueShortcut('finish-and-next')
         break
       default:
         toast.info(`已触发快捷键动作: ${action}`)
