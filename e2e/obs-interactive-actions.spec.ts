@@ -10,9 +10,9 @@ test.beforeEach(async ({ page }) => {
   await page.route(/^https:\/\/(?:failover-)?api\.vtsuru\.suki\.club\//, (route) =>
     route.fulfill({ json: { code: 200, data: null } }),
   )
-  await page.goto(`${hostUrl()}/manage`)
+  await page.goto(`${hostUrl()}/manage`, { waitUntil: 'domcontentloaded' })
   await page.getByRole('button', { name: '使用演示账号体验工作台' }).click()
-  await page.goto(`${hostUrl()}/manage/obs-store`)
+  await page.goto(`${hostUrl()}/manage/obs-store`, { waitUntil: 'domcontentloaded' })
 })
 
 test('the alert test button previews the event rule and its configured image', async ({ page }) => {
@@ -123,4 +123,66 @@ test('the wheel shows the selected sector, restores the result on reload, and re
   await page.getByRole('button', { name: '重置角度' }).click()
   await expect(result).toHaveCount(0)
   await expect(face).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)')
+})
+
+test('song picker filters the demo library, reveals a random draw, and restores it on reload', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: /曲库展示与盲抽翻牌/ }).click()
+  const frame = page.frameLocator('iframe[aria-label="曲库展示与盲抽翻牌 preview"]')
+  await expect(frame.getByText('10 首曲目')).toBeVisible()
+  await page.getByRole('combobox').filter({ hasText: '横屏歌单滚动条 (Marquee)' }).click()
+  await page.getByRole('option', { name: '随机盲抽选歌器 (Gacha)' }).click()
+  await page.getByRole('combobox').filter({ hasText: '不限' }).first().click()
+  await page.getByRole('option', { name: '日语', exact: true }).click()
+  await page.getByRole('combobox').filter({ hasText: '不限' }).click()
+  await page.getByRole('option', { name: '动漫', exact: true }).click()
+  await expect(page.getByText('可抽取 3 首')).toBeVisible()
+  await page.getByRole('button', { name: '盲抽一首歌' }).click()
+  await expect(frame.getByText('抽中曲目', { exact: true })).toBeVisible({ timeout: 6000 })
+  const name = frame.locator('h2')
+  await expect(name).toHaveText(/打上花火|アイドル \(Idol\)|紅蓮華/)
+  await expect(frame.getByText('日语', { exact: true })).toBeVisible()
+  const result = await name.textContent()
+  await page.locator('iframe[aria-label="曲库展示与盲抽翻牌 preview"]').evaluate((element) => {
+    ;(element as HTMLIFrameElement).contentWindow?.location.reload()
+  })
+  await expect(name).toHaveText(result!)
+  await expect(frame.getByText('抽中曲目', { exact: true })).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('song-picker.png') })
+  await page.getByRole('button', { name: '清除展示' }).click()
+  await expect(frame.getByText('等待抽取下一首演唱曲目')).toBeVisible()
+  await expect(name).toHaveCount(0)
+})
+
+test('song picker reads the site song list in a standalone OBS source', async ({ page }) => {
+  await page.route('**/api/song-list/get?id=42', (route) =>
+    route.fulfill({
+      json: {
+        code: 200,
+        data: [
+          {
+            id: 1,
+            key: 'active',
+            name: '开放曲目',
+            author: ['歌手'],
+            language: ['国语'],
+            tags: [],
+          },
+          {
+            id: 2,
+            key: 'disabled',
+            name: '停唱曲目',
+            author: [],
+            language: [],
+            tags: [],
+            isDisabled: true,
+          },
+        ],
+      },
+    }),
+  )
+  await page.goto(`${hostUrl()}/obs-store/song-picker?id=42`, { waitUntil: 'domcontentloaded' })
+  await expect(page.getByText('开放曲目', { exact: true })).toBeVisible()
+  await expect(page.getByText('停唱曲目', { exact: true })).toHaveCount(0)
 })

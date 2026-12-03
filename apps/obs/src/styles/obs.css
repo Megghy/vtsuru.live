@@ -274,3 +274,19 @@ body,
   animation-iteration-count: 2;
   animation-fill-mode: none;
 }
+
+@keyframes obs-song-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.obs-song-marquee {
+  animation: obs-song-marquee 24s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .obs-song-marquee {
+    animation-play-state: paused;
+  }
+}

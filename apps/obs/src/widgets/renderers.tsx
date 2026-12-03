@@ -18,12 +18,12 @@ import {
   EmoteHypeWidget,
   GoalWidget,
   MysteryBoxWidget,
-  SongPickerWidget,
   VoiceAvatarsWidget,
 } from './interactive-widgets'
 import { KeycastWidget } from './keycast-widget'
 import { PngTuberCollabWidget } from './pngtuber-collab-widget'
 import { PngTuberWidget } from './pngtuber-widget'
+import { SongPickerWidget } from './song-picker-widget'
 import { TypingCatWidget } from './typing-cat-widget'
 import { WheelWidget } from './wheel-widget'
 import type { ObsWidgetRenderProps } from './widget-types'

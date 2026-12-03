@@ -16,7 +16,7 @@ import {
   Switch,
   Textarea,
 } from '@vtsuru/ui'
-import { Flame, Music, Package, Plus, RotateCcw, Send, Trash2 } from 'lucide-react'
+import { Flame, Package, Plus, RotateCcw, Send, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 
 import { OBS_WIDGET_THEME_OPTIONS } from '../types'
@@ -624,136 +624,6 @@ export function EmoteHypePanel({ state, patchState, sendAction }: WidgetPanelPro
         >
           <Flame className="w-4 h-4 mr-1" />
           触发一次高能热浪
-        </Button>
-      </div>
-    </div>
-  )
-}
-
-export function SongPickerPanel({ state, patchState, sendAction }: WidgetPanelProps) {
-  return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <FormField label="展示模式">
-          <Select
-            value={strVal(state, 'mode', 'marquee')}
-            onValueChange={(v) => {
-              if (v) patchState({ mode: v })
-            }}
-          >
-            <SelectTrigger className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="marquee">横屏歌单滚动条 (Marquee)</SelectItem>
-              <SelectItem value="gacha">随机盲抽选歌器 (Gacha)</SelectItem>
-            </SelectContent>
-          </Select>
-        </FormField>
-        <FormField label="标题">
-          <Input
-            value={strVal(state, 'title', '歌单曲库')}
-            onChange={(e) => patchState({ title: e.target.value })}
-          />
-        </FormField>
-        <FormField label="筛选语种（留空不限）">
-          <Input
-            value={strVal(state, 'selectedLanguage', '')}
-            onChange={(e) => patchState({ selectedLanguage: e.target.value })}
-            placeholder="例如：国语 / 日语 / 英语"
-          />
-        </FormField>
-        <FormField label="筛选标签（留空不限）">
-          <Input
-            value={strVal(state, 'selectedTag', '')}
-            onChange={(e) => patchState({ selectedTag: e.target.value })}
-            placeholder="例如：古风 / 燃向"
-          />
-        </FormField>
-        <FormField label="滚动倍率">
-          <NumberField
-            value={numVal(state, 'scrollSpeed', 1)}
-            min={0.2}
-            max={4}
-            step={0.2}
-            onValueChange={(v) => patchState({ scrollSpeed: v ?? 1 })}
-          />
-        </FormField>
-        <FormField label="防重复最近曲目数">
-          <NumberField
-            value={numVal(state, 'avoidRecentCount', 5)}
-            min={0}
-            max={30}
-            onValueChange={(v) => patchState({ avoidRecentCount: v ?? 5 })}
-          />
-        </FormField>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <FormField label="视觉主题">
-          <Select
-            value={strVal(state, 'theme', 'card')}
-            onValueChange={(v) => {
-              if (v) patchState({ theme: v })
-            }}
-          >
-            <SelectTrigger className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {OBS_WIDGET_THEME_OPTIONS.map((opt) => (
-                <SelectItem
-                  key={opt.value}
-                  value={opt.value}
-                >
-                  {opt.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </FormField>
-        <FormField label="强调色">
-          <ColorPicker
-            value={strVal(state, 'accentColor', '#38bdf8')}
-            onChange={(v) => patchState({ accentColor: v })}
-          />
-        </FormField>
-        <FormField label="字体">
-          <GoogleFontPicker
-            value={strVal(state, 'fontFamily', '')}
-            onChange={(v) => patchState({ fontFamily: v })}
-          />
-        </FormField>
-      </div>
-
-      <div className="space-y-1 pt-2 border-t border-border/60">
-        <SettingRow
-          title="跳过已停唱/未开放歌曲"
-          variant="compact"
-        >
-          <Switch
-            checked={boolVal(state, 'skipDisabled', true)}
-            onCheckedChange={(v) => patchState({ skipDisabled: v })}
-          />
-        </SettingRow>
-        <SettingRow
-          title="歌单为空时展示演示曲库"
-          variant="compact"
-        >
-          <Switch
-            checked={boolVal(state, 'useDemoSongs', true)}
-            onCheckedChange={(v) => patchState({ useDemoSongs: v })}
-          />
-        </SettingRow>
-      </div>
-
-      <div className="flex justify-end pt-2 border-t border-border/60">
-        <Button
-          variant="default"
-          onClick={() => sendAction({ type: 'DRAW_SONG' })}
-        >
-          <Music className="w-4 h-4 mr-1" />
-          盲抽一首歌
         </Button>
       </div>
     </div>

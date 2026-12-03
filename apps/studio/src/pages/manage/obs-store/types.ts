@@ -1,4 +1,8 @@
-import { DEFAULT_WHEEL_SEGMENTS, type WheelSegment } from '@vtsuru/shared'
+import {
+  DEFAULT_SONG_PICKER_STATE,
+  DEFAULT_WHEEL_SEGMENTS,
+  type WheelSegment,
+} from '@vtsuru/shared'
 import type { LucideIcon } from 'lucide-react'
 import {
   Bell,
@@ -690,19 +694,7 @@ export const DEFAULT_WIDGET_STATES: Record<string, Record<string, unknown>> = {
     manualMessage: '从头笑到尾，强烈建议开声音一起看！',
     manualIndexLabel: '1 / 12',
   },
-  'song-picker': {
-    mode: 'marquee',
-    title: '歌单曲库',
-    theme: 'card',
-    accentColor: '#38bdf8',
-    fontFamily: '',
-    selectedLanguage: '',
-    selectedTag: '',
-    skipDisabled: true,
-    useDemoSongs: true,
-    scrollSpeed: 1,
-    avoidRecentCount: 5,
-  },
+  'song-picker': { ...DEFAULT_SONG_PICKER_STATE },
   'voice-avatars': {
     theme: 'minimal',
     fontFamily: '',

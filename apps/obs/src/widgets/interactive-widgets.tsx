@@ -1,6 +1,6 @@
 import { isSafeHttpUrl } from '@vtsuru/shared'
 import { Badge, cn, OverlaySurface } from '@vtsuru/ui/lite'
-import { Bell, Gift, Mic, Music2, Package, Sparkles, Target, Timer, TrendingUp } from 'lucide-react'
+import { Bell, Gift, Mic, Package, Sparkles, Target, Timer, TrendingUp } from 'lucide-react'
 import { useEffect, useState, type CSSProperties } from 'react'
 
 import { asRecord, readArray, readBool, readNum, readStr } from '../lib/obs-params'
@@ -618,89 +618,6 @@ export function MysteryBoxWidget({ config, runtime, subscribeAction }: ObsWidget
             </Badge>
           ))}
         </div>
-      )}
-    </div>
-  )
-}
-
-export function SongPickerWidget({ config, runtime, subscribeAction }: ObsWidgetRenderProps) {
-  const theme = parseWidgetTheme(config.theme)
-  const title = readStr(config, ['title'], '随机歌单抽选')
-  const mode = readStr(config, ['mode'], 'marquee')
-  const accent = readStr(config, ['accentColor'], '#38bdf8')
-  const fontCss = useWidgetGoogleFont(readStr(config, ['fontFamily'], ''))
-
-  const initialLastDraw = asRecord(config.lastDraw)
-  const initialSong = asRecord(initialLastDraw?.song)
-  const [drawn, setDrawn] = useState<{ name: string; artist: string }>(() => ({
-    name: readStr(initialSong, ['name'], readStr(runtime, ['picked', 'songName'], '')),
-    artist: readArray(initialSong, ['author']).join(' / ') || readStr(runtime, ['artist'], ''),
-  }))
-  const [rolling, setRolling] = useState(false)
-
-  useEffect(() => {
-    let rollTimer = 0
-    const unsub = subscribeAction?.((action) => {
-      const t = readStr(action, ['type'])
-      if (t === 'CLEAR_DRAW') {
-        setDrawn({ name: '', artist: '' })
-      } else if (t === 'DRAW_SONG') {
-        const song = asRecord(action.song)
-        if (!song) return
-        setRolling(true)
-        window.clearTimeout(rollTimer)
-        rollTimer = window.setTimeout(() => {
-          setRolling(false)
-          setDrawn({
-            name: readStr(song, ['name'], '未知曲目'),
-            artist: readArray(song, ['author']).join(' / '),
-          })
-        }, 900)
-      }
-    })
-    return () => {
-      window.clearTimeout(rollTimer)
-      unsub?.()
-    }
-  }, [subscribeAction])
-
-  return (
-    <div
-      className={cn(
-        'w-full max-w-[380px] rounded-2xl border p-3.5 text-slate-50',
-        getWidgetThemeSurfaceClass(theme),
-      )}
-      style={fontCss ? { fontFamily: fontCss } : undefined}
-    >
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs font-bold">
-          <Music2
-            className="size-4 shrink-0"
-            style={{ color: accent }}
-          />
-          <span>{title}</span>
-        </div>
-        <Badge
-          variant="secondary"
-          className="border-white/15 bg-white/10 text-[10px] text-slate-200"
-        >
-          {mode === 'gacha' ? '盲抽揭晓' : '滚动曲库'}
-        </Badge>
-      </div>
-      {rolling ? (
-        <div
-          className="animate-pulse text-base font-bold"
-          style={{ color: accent }}
-        >
-          正在抽取曲目…
-        </div>
-      ) : drawn.name ? (
-        <div>
-          <div className="text-base font-bold">{drawn.name}</div>
-          {drawn.artist && <div className="mt-0.5 text-xs text-slate-400">{drawn.artist}</div>}
-        </div>
-      ) : (
-        <div className="text-xs text-slate-400">等待抽取下一首演唱曲目</div>
       )}
     </div>
   )

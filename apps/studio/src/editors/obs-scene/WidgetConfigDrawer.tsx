@@ -38,11 +38,11 @@ import {
   AlertBoxPanel,
   EmoteHypePanel,
   MysteryBoxPanel,
-  SongPickerPanel,
   VoiceAvatarsPanel,
 } from '../../pages/manage/obs-store/panels/InteractivePanels'
 import type { WidgetPanelProps } from '../../pages/manage/obs-store/panels/panel-utils'
 import { PngtuberPanel } from '../../pages/manage/obs-store/panels/PngtuberPanel'
+import { SongPickerPanel } from '../../pages/manage/obs-store/panels/SongPickerPanel'
 import { WheelPanel } from '../../pages/manage/obs-store/panels/WheelPanel'
 import { OBS_WIDGET_CATALOG } from '../../pages/manage/obs-store/types'
 import { useObsStoreSync } from '../../pages/manage/obs-store/useObsStoreSync'

@@ -52,11 +52,11 @@ import {
   AlertBoxPanel,
   EmoteHypePanel,
   MysteryBoxPanel,
-  SongPickerPanel,
   VoiceAvatarsPanel,
 } from './obs-store/panels/InteractivePanels'
 import type { WidgetPanelProps } from './obs-store/panels/panel-utils'
 import { PngtuberPanel } from './obs-store/panels/PngtuberPanel'
+import { SongPickerPanel } from './obs-store/panels/SongPickerPanel'
 import { WheelPanel } from './obs-store/panels/WheelPanel'
 import { OBS_CATEGORIES, OBS_WIDGET_CATALOG, type ObsWidgetCategory } from './obs-store/types'
 import {
