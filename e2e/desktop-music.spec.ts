@@ -1,5 +1,6 @@
 import { expect, test, type Page, type WebSocketRoute } from '@playwright/test'
 
+import type { WitingListModel } from '../packages/api/src/generated/model/witingListModel'
 import { serveBuiltHosts } from './fixtures/hosts'
 import { silentWave } from './fixtures/media'
 
@@ -521,6 +522,9 @@ async function prepareRoomRequests(page: Page, orderMusicFirst = false) {
               cancelPrefix: '撤回',
               allowSkipCommand: true,
               skipPrefix: '换一首',
+              obsTitle: '直播点歌',
+              hideWhenEmpty: true,
+              obsMaxDisplayCount: 1,
             },
           },
         },
@@ -732,3 +736,61 @@ for (const scenario of [
     await expect(page.getByRole('list', { name: '播放历史' })).toHaveCount(0)
   })
 }
+
+test('desktop publishes the queue and current requester to the OBS browser source', async ({
+  context,
+  page,
+}) => {
+  let snapshot: WitingListModel | undefined
+  await page.route('**/api/music-request/update-waiting', (route) => {
+    snapshot = route.request().postDataJSON() as WitingListModel
+    return route.fulfill({ json: { code: 200, data: snapshot } })
+  })
+  const { connect, emit } = await prepareRoomRequests(page)
+  await page.getByRole('button', { name: '播放 本地伴奏.wav' }).click()
+  await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
+  expect(snapshot).toBeUndefined()
+  await connect()
+  emit(2, '唱 晴天', { medal: 3 })
+  emit(4, '唱 晚安', { guard: 3 })
+  await expect
+    .poll(() => snapshot?.waiting.map(({ music }) => music.name))
+    .toEqual(['晚安', '晴天'])
+  expect(snapshot?.playing).toBeUndefined()
+  expect(snapshot?.waiting[0]).toMatchObject({ from: { name: '观众 4' }, isPinned: true })
+
+  const obs = await context.newPage()
+  await obs.routeWebSocket(/\/hub\//, (socket) => socket.close())
+  await obs.route('**/api/music-request/get-waiting?*', (route) =>
+    route.fulfill({ json: { code: 200, data: snapshot } }),
+  )
+  await obs.goto(`${baseUrl()}/obs/music-request?id=42&speed=0`)
+  await expect(obs.getByText('直播点歌')).toBeVisible()
+  await expect(obs.getByText('待播 2 首')).toBeVisible()
+  await expect(obs.getByText('观众 4', { exact: true }).first()).toBeVisible()
+  await expect(obs.getByText('置顶', { exact: true }).first()).toBeVisible()
+  await expect(obs.getByText('晴天')).toHaveCount(0)
+
+  await page.getByRole('button', { name: '点歌控制台' }).click()
+  const queue = page.getByRole('list', { name: '待播队列' })
+  await queue.getByRole('button', { name: '播放 晚安' }).click()
+  await expect.poll(() => snapshot?.playing?.music.name).toBe('晚安')
+  await obs.reload()
+  await expect(obs.getByText('观众 4', { exact: true }).first()).toBeVisible()
+  await expect(obs.getByText('待播 1 首')).toBeVisible()
+  await expect(obs.getByText('晴天', { exact: true }).first()).toBeVisible()
+
+  emit(2, '撤回')
+  emit(4, '换一首')
+  await expect
+    .poll(() => snapshot)
+    .toEqual({
+      waiting: [],
+      obsTitle: '直播点歌',
+      hideWhenEmpty: true,
+      maxDisplayCount: 1,
+    })
+  await Promise.all([obs.waitForResponse('**/api/music-request/get-waiting?*'), obs.reload()])
+  await expect(obs.getByText(/^(直播点歌|点歌机)$/)).toHaveCount(0)
+  await obs.close()
+})
