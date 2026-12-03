@@ -660,3 +660,75 @@ test('prioritized desktop requests interrupt background audio and advance in que
   await expect(history).toContainText('晚安')
   await expect(rows).toHaveCount(0)
 })
+
+for (const scenario of [
+  {
+    name: 'plays enabled songs once in order',
+    repeat: 'no-repeat',
+    shuffle: false,
+    first: '42',
+    next: '44',
+  },
+  {
+    name: 'repeats the current library song',
+    repeat: 'repeat-one',
+    shuffle: false,
+    first: '42',
+    next: '42',
+  },
+  { name: 'shuffles without immediately repeating', repeat: 'repeat-all', shuffle: true },
+]) {
+  test(`desktop idle library ${scenario.name}`, async ({ page }) => {
+    await page.route('**/api/account/self', (route) =>
+      route.fulfill({
+        json: {
+          code: 200,
+          data: {
+            id: 42,
+            name: '闲置曲库主播',
+            settings: {
+              musicRequest: {
+                playMusicWhenFree: true,
+                repeat: scenario.repeat,
+                shuffle: scenario.shuffle,
+              },
+            },
+          },
+        },
+      }),
+    )
+    await page.route('**/api/music-request/get', (route) =>
+      route.fulfill({
+        json: {
+          code: 200,
+          data: [
+            { key: 'a', name: '晴天', from: 1, id: 42, author: [] },
+            { key: 'b', name: '已停用', from: 1, id: 43, author: [], isDisabled: true },
+            { key: 'c', name: '晚安', from: 1, id: 44, author: [] },
+          ],
+        },
+      }),
+    )
+    const resolved: string[] = []
+    await page.route('**/music-fixture/idle.wav', (route) =>
+      route.fulfill({ contentType: 'audio/wav', body: silentWave(1.5) }),
+    )
+    await page.route('**/api/music/resolve?*', (route) => {
+      resolved.push(new URL(route.request().url()).searchParams.get('id') ?? '')
+      const proxyStreamUrl = new URL('/music-fixture/idle.wav', page.url()).href
+      return route.fulfill({ json: { code: 200, data: { proxyStreamUrl } } })
+    })
+    await page.reload()
+    const play = page.getByRole('button', { name: '播放', exact: true })
+    await expect(play).toBeEnabled()
+    await play.click()
+    await expect.poll(() => resolved.length).toBeGreaterThanOrEqual(2)
+    if (scenario.first) expect(resolved.slice(0, 2)).toEqual([scenario.first, scenario.next])
+    else expect(resolved.slice(0, 2).toSorted()).toEqual(['42', '44'])
+    if (scenario.repeat === 'no-repeat') {
+      await expect(play).toBeVisible()
+      expect(resolved).toEqual(['42', '44'])
+    }
+    await expect(page.getByRole('list', { name: '播放历史' })).toHaveCount(0)
+  })
+}

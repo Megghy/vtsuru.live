@@ -1,5 +1,9 @@
 import { getDefaultApiEndpoints, unwrapOk } from '@vtsuru/api'
-import { SongPlatform, type ResponseSongModel } from '@vtsuru/api/generated'
+import {
+  SongPlatform,
+  type ResponseSongModel,
+  type SettingMusicRequest,
+} from '@vtsuru/api/generated'
 import { getApiMusicResolve } from '@vtsuru/api/generated/music'
 import { getApiMusicRequestGet } from '@vtsuru/api/generated/music-request'
 
@@ -19,6 +23,23 @@ export function isPlayableLibrarySong(song: ResponseSongModel): boolean {
   if (song.from === SongPlatform.Local) return Boolean(song.sourceId?.trim())
   if (song.from === SongPlatform.Custom) return Boolean(song.url && /^https?:\/\//i.test(song.url))
   return Boolean(song.sourceId?.trim() || song.id > 0 || song.url?.trim())
+}
+
+export function pickIdleSong(
+  songs: ResponseSongModel[],
+  previous: ResponseSongModel | undefined,
+  settings: SettingMusicRequest | undefined,
+  advance: boolean,
+): ResponseSongModel | undefined {
+  const playable = songs.filter(isPlayableLibrarySong)
+  const index = previous ? playable.findIndex((song) => song.key === previous.key) : -1
+  if (!advance && settings?.repeat === 'repeat-one' && index >= 0) return playable[index]
+  if (settings?.shuffle && playable.length > 1) {
+    const pool = playable.filter((_, i) => i !== index)
+    return pool[Math.floor(Math.random() * pool.length)]
+  }
+  const next = playable[index + 1]
+  return next ?? (advance || settings?.repeat !== 'no-repeat' ? playable[0] : undefined)
 }
 
 function toPlaybackUrl(value: string): string {

@@ -1,13 +1,16 @@
+import { useQuery } from '@tanstack/react-query'
 import { Badge, Button, confirm, Empty, Slider } from '@vtsuru/ui'
 import { History, Pause, Play, Plus, RotateCcw, SkipForward, Trash2 } from 'lucide-react'
 
 import { SectionCard } from '../components/SectionCard'
+import { useDesktopAuth } from '../stores/desktopAuthStore'
 import {
   desktopMusicPlayer,
   reportMusicError,
   type DesktopMusicTrack,
   useDesktopMusicPlayer,
 } from '../stores/musicPlayerStore'
+import { isPlayableLibrarySong, siteMusicLibraryOptions } from '../stores/musicSiteLibrary'
 
 function formatPosition(seconds: number): string {
   const wholeSeconds = Math.floor(seconds)
@@ -76,6 +79,13 @@ export function MusicTrackRow({
 }
 
 export function MusicPlayerSection() {
+  const accountId = useDesktopAuth((state) => state.account?.id)
+  const demo = useDesktopAuth((state) => state.isDemoMode)
+  const { data: hasIdleSongs } = useQuery({
+    ...siteMusicLibraryOptions(accountId),
+    enabled: Boolean(accountId && !demo),
+    select: (songs) => songs?.some(isPlayableLibrarySong) ?? false,
+  })
   const {
     current,
     queue,
@@ -104,7 +114,7 @@ export function MusicPlayerSection() {
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <Button
-              disabled={loading || (!current && !queue.length)}
+              disabled={loading || (!current && !queue.length && !hasIdleSongs)}
               onClick={() => void toggle().catch(reportMusicError)}
             >
               {playing ? <Pause /> : <Play />}
@@ -112,7 +122,7 @@ export function MusicPlayerSection() {
             </Button>
             <Button
               variant="outline"
-              disabled={!queue.length}
+              disabled={!queue.length && !hasIdleSongs}
               onClick={() => void next().catch(reportMusicError)}
             >
               <SkipForward /> 下一首

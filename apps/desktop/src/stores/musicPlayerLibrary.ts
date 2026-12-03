@@ -57,7 +57,7 @@ interface VueQueueEntry {
 type Library = { queue: QueueEntry[]; history: MusicHistoryEntry[] }
 type SavedLibrary = Library & { importedVueQueue?: true }
 
-function libraryTrack(song: ResponseSongModel): DesktopMusicTrack {
+export function libraryTrack(song: ResponseSongModel): DesktopMusicTrack {
   return { source: 'library', song, title: song.name, artist: song.author?.join(' / ') }
 }
 

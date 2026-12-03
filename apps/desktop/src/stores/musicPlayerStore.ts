@@ -2,15 +2,18 @@ import { toast } from '@vtsuru/ui'
 import { useStore } from 'zustand'
 import { createStore, type StoreApi } from 'zustand/vanilla'
 
+import { desktopQueryClient } from '../api/queryClient'
 import { dispatchInternalAction, resolveAuthorizedFileUrl } from '../rpc/internalActionRegistry'
+import { desktopAuthStore } from './desktopAuthStore'
 import {
   createMusicLibrary,
+  libraryTrack,
   type DesktopMusicTrack,
   type MusicHistoryEntry,
   type QueueEntry,
   type RequestMetadata,
 } from './musicPlayerLibrary'
-import { resolveLibraryTrack } from './musicSiteLibrary'
+import { pickIdleSong, resolveLibraryTrack, siteMusicLibraryOptions } from './musicSiteLibrary'
 import { musicBridgeStore } from './speechAndMediaStore'
 
 export type { DesktopMusicTrack } from './musicPlayerLibrary'
@@ -74,6 +77,7 @@ function createAudioPlayer(
   set: PlayerStore['setState'],
   get: PlayerStore['getState'],
   finishEntry: ReturnType<typeof createMusicLibrary>['finishEntry'],
+  onEnd: (previous: DesktopMusicTrack | null, isCurrent: () => boolean) => Promise<boolean>,
 ) {
   let active: HTMLAudioElement | null = null
   let revision = 0
@@ -123,12 +127,20 @@ function createAudioPlayer(
     return audio
   }
 
-  function watchEnd(audio: HTMLAudioElement, track: DesktopMusicTrack, advance: boolean) {
+  function watchEnd(
+    audio: HTMLAudioElement,
+    track: DesktopMusicTrack,
+    wasQueued: boolean,
+    advance: boolean,
+  ) {
     const ended = () => {
       if (active !== audio) return
       set({ currentRequest: null })
       syncPlaying(track, false)
-      if (advance && get().queue.length) void get().next().catch(reportMusicError)
+      if (advance)
+        void onEnd(wasQueued ? null : track, () => active === audio && audio.ended).catch(
+          reportMusicError,
+        )
     }
     if (audio.ended) ended()
     else audio.addEventListener('ended', ended, { once: true })
@@ -170,7 +182,7 @@ function createAudioPlayer(
       if (started === revision) {
         set({ loading: false })
         // Do not advance until the current entry has been removed from storage.
-        if (audio) watchEnd(audio, track, currentQueueId === undefined)
+        if (audio) watchEnd(audio, track, Boolean(entry), currentQueueId === undefined)
       }
     }
   }
@@ -196,16 +208,59 @@ function createAudioPlayer(
     }
   }
 
-  return { play, clearCurrent, toggleActive, seek, getCurrentQueueId: () => currentQueueId }
+  function isCurrentPlayback() {
+    const captured = revision
+    return () => captured === revision
+  }
+
+  return {
+    play,
+    clearCurrent,
+    toggleActive,
+    seek,
+    isCurrentPlayback,
+    getCurrentQueueId: () => currentQueueId,
+  }
 }
 
 export const desktopMusicPlayer = createStore<MusicPlayerState>((set, get) => {
   const { init, readQueue, append, finishEntry, clearHistory } = createMusicLibrary(set, get)
-  const { play, clearCurrent, toggleActive, seek, getCurrentQueueId } = createAudioPlayer(
-    set,
-    get,
-    finishEntry,
-  )
+  const { play, clearCurrent, toggleActive, seek, isCurrentPlayback, getCurrentQueueId } =
+    createAudioPlayer(set, get, finishEntry, (previous, isCurrent) =>
+      playNext(previous, false, isCurrent),
+    )
+
+  async function playNext(
+    previous: DesktopMusicTrack | null,
+    manual: boolean,
+    isCurrent: () => boolean,
+  ): Promise<boolean> {
+    const [queued] = await readQueue()
+    if (!isCurrent()) return false
+    if (queued) {
+      await play(queued.track, queued)
+      return true
+    }
+    const { account, isDemoMode } = desktopAuthStore.getState()
+    if (!account || isDemoMode || (!manual && !account.musicRequest?.playMusicWhenFree))
+      return false
+    const songs = await desktopQueryClient.fetchQuery(siteMusicLibraryOptions(account.id))
+    const [added] = await readQueue()
+    if (!isCurrent() || desktopAuthStore.getState().account?.id !== account.id) return false
+    if (added) {
+      await play(added.track, added)
+      return true
+    }
+    const song = pickIdleSong(
+      songs ?? [],
+      previous?.source === 'library' ? previous.song : undefined,
+      account.musicRequest,
+      manual,
+    )
+    if (!song) return false
+    await play(libraryTrack(song))
+    return true
+  }
 
   return {
     queue: [],
@@ -225,9 +280,9 @@ export const desktopMusicPlayer = createStore<MusicPlayerState>((set, get) => {
       if (entry) await play(entry.track, entry)
     },
     async next() {
-      const [entry] = await readQueue()
-      if (!entry) throw new Error('待播队列为空')
-      await play(entry.track, entry)
+      const { current, currentRequest } = get()
+      const started = await playNext(currentRequest ? null : current, true, isCurrentPlayback())
+      if (!started) throw new Error('待播队列与闲置曲库均为空')
     },
     async startWaitingRequest(prioritize, isCurrentAccount) {
       const [entry] = await readQueue()
@@ -237,10 +292,9 @@ export const desktopMusicPlayer = createStore<MusicPlayerState>((set, get) => {
       }
     },
     async skipRequest(request) {
-      const [entry] = await readQueue()
-      if (get().currentRequest !== request || get().loading) return
-      if (entry) await play(entry.track, entry)
-      else clearCurrent()
+      const isCurrent = () => get().currentRequest === request && !get().loading
+      const started = await playNext(null, false, isCurrent)
+      if (!started && isCurrent()) clearCurrent()
     },
     async toggle() {
       const queue = await readQueue()
@@ -251,9 +305,8 @@ export const desktopMusicPlayer = createStore<MusicPlayerState>((set, get) => {
       const retry = queue.find((entry) => entry.id === getCurrentQueueId())
       if (retry) return play(retry.track, retry)
       if (current) return play(current)
-      const [first] = queue
-      if (first) return play(first.track, first)
-      throw new Error('请先添加待播曲目')
+      if (!(await playNext(null, true, isCurrentPlayback())))
+        throw new Error('待播队列与闲置曲库均为空')
     },
     seek,
     clearHistory,

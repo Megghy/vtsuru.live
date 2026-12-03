@@ -5,6 +5,7 @@ import { useId, useState } from 'react'
 
 import { SectionCard } from '../components/SectionCard'
 import { useDesktopAuth } from '../stores/desktopAuthStore'
+import { libraryTrack } from '../stores/musicPlayerLibrary'
 import { isPlayableLibrarySong, siteMusicLibraryOptions } from '../stores/musicSiteLibrary'
 import { MusicTrackRow } from './MusicPlayerSection'
 
@@ -74,12 +75,7 @@ export function SiteMusicLibrarySection() {
             {matching.slice(0, limit).map((song) => (
               <MusicTrackRow
                 key={song.key}
-                track={{
-                  source: 'library',
-                  song,
-                  title: song.name,
-                  artist: song.author?.join(' / '),
-                }}
+                track={libraryTrack(song)}
               />
             ))}
           </ul>
