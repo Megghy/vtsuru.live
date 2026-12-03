@@ -142,3 +142,57 @@ test('desktop thanks uses the current live ranking and online viewers in priorit
   await expect(panel.getByText('本场暂无打赏记录')).toBeVisible()
   await expect(panel.getByText('打赏时昵称')).toHaveCount(0)
 })
+
+test('gift overlay switches between four ranking views and remembers the selected view', async ({
+  page,
+  context,
+}, info) => {
+  await context.grantPermissions(['notifications', 'clipboard-read', 'clipboard-write'])
+  await page.goto(`${baseUrl()}/client/gift-window-manage?demo=1`)
+  await expect(page.getByText('采集中', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '打开礼物窗' }).click()
+  const overlay = await context.newPage()
+  await overlay.setViewportSize({ width: 400, height: 560 })
+  await overlay.goto(`${baseUrl()}/client/gift-window`)
+  const navigation = overlay.getByRole('tablist', { name: '礼物窗排行' })
+  await expect(navigation.getByRole('tab')).toHaveCount(4)
+  await page.getByRole('button', { name: '发送测试礼物' }).click()
+  await expect(page.getByText('小花花 ×5')).toBeVisible()
+  await expect(overlay.getByText('小花花 ×5')).toBeVisible()
+  await expect(navigation.getByRole('tab', { name: '感谢名单' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+  await expect(overlay.getByRole('tabpanel', { name: '感谢名单' }).getByText('提督')).toBeVisible()
+  await navigation.getByRole('tab', { name: '本场打赏' }).click()
+  await expect(
+    overlay.getByRole('tabpanel', { name: '本场打赏' }).getByText('¥30', { exact: true }),
+  ).toBeVisible()
+  await navigation.getByRole('tab', { name: '在场大航海' }).click()
+  await expect(
+    overlay.getByRole('tabpanel', { name: '在场大航海' }).getByText('提督'),
+  ).toBeVisible()
+  await navigation.getByRole('tab', { name: '在场观众' }).click()
+  await expect(
+    overlay.getByRole('tabpanel', { name: '在场观众' }).getByText('青柠气泡', { exact: true }),
+  ).toHaveCount(1)
+  await overlay.reload()
+  await expect(navigation.getByRole('tab', { name: '在场观众' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+  await overlay.screenshot({ path: info.outputPath('gift-overlay-rank-tabs.png') })
+  await overlay.getByRole('button', { name: '复制感谢名单' }).click()
+  const copied = await overlay.evaluate(() => navigator.clipboard.readText())
+  expect(copied.match(/北极星/g)).toHaveLength(1)
+
+  await page.getByRole('tab', { name: '浮窗外观' }).click()
+  const switchRanking = page.getByRole('switch', { name: '显示排行与在场名单' })
+  await switchRanking.click()
+  await expect(navigation).toHaveCount(0)
+  await switchRanking.click()
+  await expect(navigation.getByRole('tab', { name: '在场观众' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+})

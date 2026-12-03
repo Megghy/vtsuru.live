@@ -5,7 +5,9 @@ import { Avatar, AvatarFallback, AvatarImage, Badge, Button, SimpleTooltip } fro
 import { Copy, Coins, Lock, MessageSquare, Unlock, Users } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
+import { GiftOverlayRankings, useGiftRankingSnapshot } from '../components/GiftOverlayRankings'
 import { useGiftOverlayEntries } from '../stores/giftOverlayPresentation'
+import { dedupeGiftThanks, formatGiftThanks } from '../stores/giftThanks'
 import type { OfficialStatsSnapshot } from '../stores/infoStore'
 import {
   DANMAKU_OVERLAY_CHANNEL,
@@ -222,6 +224,7 @@ export function GiftOverlayWindowPage() {
   const [gifts, setGifts] = useState<AggregatedGiftEntry[]>([])
   const [settings, setSettings] = useState(DEFAULT_GIFT_SETTINGS)
   const { clock, displayedGifts } = useGiftOverlayEntries(gifts, settings)
+  const ranking = useGiftRankingSnapshot()
   const channelRef = useRef<BroadcastChannel | null>(null)
   const lockBtnRef = useRef<HTMLDivElement | null>(null)
 
@@ -297,7 +300,7 @@ export function GiftOverlayWindowPage() {
       onMouseDown={(e) => {
         if (!isTauriRuntime() || e.buttons !== 1 || !settings.interactive) return
         const target = e.target as HTMLElement
-        if (target.closest('button, [role="button"]')) return
+        if (target.closest('button, [role="button"], [role="tab"]')) return
         void getCurrentWindow()
           .startDragging()
           .catch(() => {})
@@ -317,10 +320,18 @@ export function GiftOverlayWindowPage() {
             <Button
               size="icon-xs"
               variant="ghost"
+              className="text-current hover:text-current"
               onClick={() => {
-                const txt = displayedGifts
-                  .map((g) => `${g.uname} (${g.name} x${g.count})`)
-                  .join('、')
+                const txt =
+                  ranking && settings.showRanking
+                    ? formatGiftThanks(
+                        settings.dedupeThankList
+                          ? dedupeGiftThanks(ranking.sections)
+                          : ranking.sections,
+                        ranking.hideIncome || !settings.showPrice,
+                        settings.dedupeThankList,
+                      )
+                    : displayedGifts.map((g) => `${g.uname} (${g.name} x${g.count})`).join('、')
                 void navigator.clipboard.writeText(txt)
               }}
               aria-label="复制感谢名单"
@@ -332,6 +343,7 @@ export function GiftOverlayWindowPage() {
             <Button
               size="icon-xs"
               variant="ghost"
+              className="text-current hover:text-current"
               onClick={() => channelRef.current?.postMessage({ type: 'toggle-interactive' })}
               aria-label="切换礼物浮窗交互"
             >
@@ -345,25 +357,39 @@ export function GiftOverlayWindowPage() {
         </div>
       </div>
 
-      {settings.showGiftList && (
-        <div
-          className={`flex flex-1 flex-col overflow-y-auto p-2.5 ${settings.showScrollbar ? 'scrollbar-thin' : 'no-scrollbar'}`}
-          style={{ gap: settings.itemSpacing }}
-        >
-          {displayedGifts.length === 0 ? (
-            <div className="h-full flex-center opacity-60">暂无本场打赏记录</div>
-          ) : (
-            displayedGifts.map((gift) => (
-              <GiftOverlayEntry
-                key={gift.id}
-                gift={gift}
-                settings={settings}
-                now={clock}
-              />
-            ))
-          )}
-        </div>
-      )}
+      <div
+        className={`flex min-h-0 flex-1 flex-col overflow-y-auto ${settings.showScrollbar ? 'scrollbar-thin' : 'no-scrollbar'}`}
+      >
+        {settings.showGiftList && (
+          <div
+            className="flex flex-col p-2.5"
+            style={{ gap: settings.itemSpacing }}
+          >
+            {displayedGifts.length === 0 ? (
+              <div className="py-3 text-center opacity-60">暂无本场打赏记录</div>
+            ) : (
+              displayedGifts.map((gift) => (
+                <GiftOverlayEntry
+                  key={gift.id}
+                  gift={gift}
+                  settings={settings}
+                  now={clock}
+                />
+              ))
+            )}
+          </div>
+        )}
+        {settings.showRanking && ranking && (
+          <GiftOverlayRankings
+            snapshot={ranking}
+            settings={settings}
+            onModeChange={(mode) => {
+              setSettings((current) => ({ ...current, rankViewMode: mode }))
+              channelRef.current?.postMessage({ type: 'rank-view-mode', mode })
+            }}
+          />
+        )}
+      </div>
     </main>
   )
 }

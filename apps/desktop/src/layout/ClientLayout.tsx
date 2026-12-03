@@ -49,6 +49,7 @@ import {
 } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 
+import { GiftOverlayRankingBridge } from '../components/GiftOverlayRankingBridge'
 import { useBiliAccountStore } from '../stores/biliAccountStore'
 import { useDesktopAuth } from '../stores/desktopAuthStore'
 import { useOverlayWindowStore } from '../stores/overlayWindowStore'
@@ -310,6 +311,7 @@ export function ClientLayout({
   const fetcherState = useWebFetcherStore((s) => s.state)
   const danmakuOpen = useOverlayWindowStore((s) => s.danmakuOpen)
   const giftOpen = useOverlayWindowStore((s) => s.giftOpen)
+  const giftShowRanking = useOverlayWindowStore((s) => s.giftSettings.showRanking)
 
   useEffect(() => {
     void initAuth()
@@ -458,6 +460,7 @@ export function ClientLayout({
             </div>
           </div>
 
+          {giftOpen && giftShowRanking && <GiftOverlayRankingBridge />}
           <SpeechMiniController
             currentPath={currentPath}
             onNavigate={onNavigate}

@@ -101,6 +101,7 @@ export interface GiftWindowSettings {
   showTime: boolean
   compactMode: boolean
   showGiftList: boolean
+  showRanking: boolean
   showScrollbar: boolean
   minPrice: number
   mergeWindowSeconds: number
@@ -195,6 +196,7 @@ export const DEFAULT_GIFT_SETTINGS: GiftWindowSettings = {
   showTime: false,
   compactMode: false,
   showGiftList: true,
+  showRanking: true,
   showScrollbar: true,
   minPrice: 0,
   mergeWindowSeconds: 8,
@@ -351,9 +353,13 @@ export const overlayWindowStore = createStore<OverlayWindowState>((set, get) => 
       }
       if (!giftBc) {
         giftBc = new BroadcastChannel(GIFT_OVERLAY_CHANNEL)
-        giftBc.onmessage = (ev: MessageEvent<{ type: string }>) => {
+        giftBc.onmessage = (
+          ev: MessageEvent<{ type: string; mode?: GiftWindowSettings['rankViewMode'] }>,
+        ) => {
           if (ev.data?.type === 'toggle-interactive') {
             void get().toggleInteractive('gift')
+          } else if (ev.data?.type === 'rank-view-mode' && ev.data.mode) {
+            void get().updateGiftSettings({ rankViewMode: ev.data.mode })
           } else if (ev.data?.type === 'request-sync') {
             giftBc?.postMessage({
               type: 'sync-state',
@@ -575,9 +581,9 @@ export const overlayWindowStore = createStore<OverlayWindowState>((set, get) => 
     const roomId = auth.account.biliRoomId
     if (auth.isDemoMode) {
       const sample = [
-        { uid: 10001, name: '北极星', score: 198, guard_level: 3 },
-        { uid: 10002, name: '青柠气泡', score: 66, guard_level: 0 },
-        { uid: 10003, name: '阿橘', score: 30, guard_level: 2 },
+        { uid: 100002, name: '北极星', score: 198, guard_level: 3 },
+        { uid: 100001, name: '青柠气泡', score: 66, guard_level: 0 },
+        { uid: 100004, name: '阿橘', score: 30, guard_level: 2 },
       ]
       const now = Date.now()
       set({ giftGoldViewers: { roomId, viewers: sample.map((user) => goldViewer(user, now)) } })

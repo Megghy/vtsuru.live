@@ -98,6 +98,8 @@ export function mergeGiftViewer(previous: GiftViewer, incoming: GiftViewer): Gif
     id: identified.id,
     uid: identified.uid,
     face: latest.face || other.face,
+    action: latest.passive && !other.passive ? other.action : latest.action,
+    passive: latest.passive && other.passive,
     guardLevel: latest.passive ? latest.guardLevel : latest.guardLevel || other.guardLevel,
     formerGuard: previous.formerGuard || incoming.formerGuard || other.guardLevel > 0,
     medal: latest.medal || other.medal,
@@ -156,15 +158,31 @@ export function buildGiftThanks(
       b.medalLevel - a.medalLevel ||
       b.timestamp - a.timestamp,
   )
-  const guards = viewers
-    .filter((viewer) => viewer.guardLevel > 0 && viewer.timestamp >= cutoff)
-    .filter((viewer) => !dedupe || !ranking.some((entry) => sameViewer(entry, viewer)))
-  const audience = dedupe
-    ? viewers.filter(
-        (viewer) => !ranking.some((entry) => sameViewer(entry, viewer)) && !guards.includes(viewer),
-      )
-    : viewers
+  const guards = viewers.filter((viewer) => viewer.guardLevel > 0 && viewer.timestamp >= cutoff)
+  const sections = { ranking, guards, audience: viewers }
+  return dedupe ? dedupeGiftThanks(sections) : sections
+}
+
+export function dedupeGiftThanks(sections: {
+  ranking: RankedViewer[]
+  guards: GiftViewer[]
+  audience: GiftViewer[]
+}) {
+  const { ranking } = sections
+  const guards = sections.guards.filter(
+    (viewer) => !ranking.some((entry) => sameViewer(entry, viewer)),
+  )
+  const audience = sections.audience.filter(
+    (viewer) => !ranking.some((entry) => sameViewer(entry, viewer)) && !guards.includes(viewer),
+  )
   return { ranking, guards, audience }
+}
+
+export function giftThankSummary({ ranking, guards }: ReturnType<typeof buildGiftThanks>) {
+  return [
+    ...ranking,
+    ...guards.filter((viewer) => !ranking.some((entry) => sameViewer(entry, viewer))),
+  ]
 }
 
 export function giftGuardLabel(level: number): string | undefined {

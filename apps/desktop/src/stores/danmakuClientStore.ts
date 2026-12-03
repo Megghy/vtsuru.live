@@ -231,7 +231,7 @@ export const danmakuClientStore = createStore<DanmakuClientState>((set, get) => 
     const names = ['夜风', '青柠气泡', '北极星', '小满', '阿橘']
     const msgs = ['打卡签到！', '今天唱得真好听', '点歌 青花瓷', '66666', '老板大气~']
     const uname = names[seq % names.length] ?? '夜风'
-    const uid = 100000 + (seq % 20)
+    const uid = 100000 + (seq % names.length)
 
     if (kind === 'enter' || kind === 'follow') {
       ingestPacket(

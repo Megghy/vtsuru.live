@@ -28,6 +28,7 @@ const dimensions = [
 
 const switches = [
   { key: 'showGiftList', title: '显示礼物流水' },
+  { key: 'showRanking', title: '显示排行与在场名单' },
   { key: 'showAvatar', title: '显示头像' },
   { key: 'showPrice', title: '显示金额' },
   { key: 'showTime', title: '显示收到时间' },
