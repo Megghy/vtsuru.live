@@ -8,7 +8,6 @@ import {
   DanmakuEventEmitter,
   DEFAULT_DANMUJI_CONFIG,
   normalizeRawDanmakuPacket,
-  type DanmakuEmoteInfo,
   type DanmakuEventModel,
   type DanmujiConfig,
 } from '@vtsuru/danmaku'
@@ -29,6 +28,7 @@ import { Crown, Gift, Shield, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { ObsMissingParam } from '../components/ObsMissingParam'
+import { useDanmujiEmoticons } from '../lib/danmuji-emoticons'
 import {
   asRecord,
   parseBoolParam,
@@ -250,7 +250,6 @@ export default function DanmujiPage({ params }: DanmujiPageProps) {
   const [cloudConfig, setCloudConfig] = useState<Partial<ExtendedDanmujiConfig>>({})
   const [messages, setMessages] = useState<RenderedDanmakuMessage[]>([])
   const [pinnedScs, setPinnedScs] = useState<PinnedSuperChat[]>([])
-  const [emoticons, setEmoticons] = useState<ReadonlyMap<string, DanmakuEmoteInfo>>(() => new Map())
   const dictRef = useRef<Map<string, string> | null>(null)
   const listRef = useRef<HTMLDivElement | null>(null)
   const configHashRef = useRef<string | null>(null)
@@ -270,6 +269,7 @@ export default function DanmujiPage({ params }: DanmujiPageProps) {
   }
 
   const configRef = useRef(config)
+  const emoticons = useDanmujiEmoticons(cloudConfig.emoticons, uidParam, token, demoMode)
   useEffect(() => {
     configRef.current = config
   })
@@ -278,17 +278,6 @@ export default function DanmujiPage({ params }: DanmujiPageProps) {
     if (!config.fontFamily) return
     return acquireGoogleFont(config.fontFamily)
   }, [config.fontFamily])
-
-  useEffect(() => {
-    const map = new Map<string, DanmakuEmoteInfo>()
-    for (const item of config.emoticons) {
-      map.set(item.keyword, { id: item.keyword, url: item.url })
-    }
-    const timer = window.setTimeout(() => {
-      setEmoticons(map)
-    }, 0)
-    return () => window.clearTimeout(timer)
-  }, [config.emoticons])
 
   // Cloud config polling (`danmuji-config`)
   useEffect(() => {
