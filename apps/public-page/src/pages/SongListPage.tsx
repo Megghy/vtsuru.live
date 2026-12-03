@@ -45,6 +45,7 @@ import {
   Search,
   Sparkles,
   Undo2,
+  Volume2,
   X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -63,7 +64,9 @@ import {
 import type { PublicSongItem, PublicSongRequestItem, PublicSongRequestState } from '../api/types'
 import { usePublicPage } from '../context/public-page-context'
 import { useViewerAuth } from '../context/viewer-auth'
+import { SongFloatingPlayer } from './song-list/SongFloatingPlayer'
 import { SongListCard } from './song-list/SongListCard'
+import { previewAudioUrl } from './song-list/songPreview'
 import { SongRandomDraw } from './song-list/SongRandomDraw'
 import { useSongFavorites } from './song-list/useSongFavorites'
 
@@ -196,6 +199,9 @@ function SongListPage() {
   const [selectedProficiency, setSelectedProficiency] = useState('all')
   const [selectedInitial, setSelectedInitial] = useState('all')
   const [onlyFavorites, setOnlyFavorites] = useState(false)
+  const [onlyPlayable, setOnlyPlayable] = useState(false)
+  const [preview, setPreview] = useState<{ song: PublicSongItem; url: string } | null>(null)
+  const [previewMinimized, setPreviewMinimized] = useState(false)
   const favorites = useSongFavorites(userInfo.id)
   const [specialFilter, setSpecialFilter] = useState<'all' | 'sc' | 'guard'>('all')
   const [queueOpen, setQueueOpen] = useState(() => location.pathname.endsWith('/live-request'))
@@ -232,6 +238,7 @@ function SongListPage() {
 
   const filteredSongs = songs.filter((song) => {
     if (onlyFavorites && !favorites.keys.has(song.key)) return false
+    if (onlyPlayable && !previewAudioUrl(song)) return false
     if (kw) {
       const haystack = [
         song.name,
@@ -268,6 +275,7 @@ function SongListPage() {
     selectedProficiency !== 'all' ||
     selectedInitial !== 'all' ||
     onlyFavorites ||
+    onlyPlayable ||
     specialFilter !== 'all'
 
   const resetFilters = () => {
@@ -277,6 +285,7 @@ function SongListPage() {
     setSelectedProficiency('all')
     setSelectedInitial('all')
     setOnlyFavorites(false)
+    setOnlyPlayable(false)
     setSpecialFilter('all')
   }
 
@@ -564,6 +573,14 @@ function SongListPage() {
             <Heart className={cn(onlyFavorites && 'fill-current')} />
             我的收藏
           </Button>
+          <Button
+            variant={onlyPlayable ? 'secondary' : 'outline'}
+            aria-pressed={onlyPlayable}
+            onClick={() => setOnlyPlayable(!onlyPlayable)}
+          >
+            <Volume2 />
+            可试听
+          </Button>
           <SongRandomDraw
             songs={filteredSongs}
             orderPrefix={orderPrefix}
@@ -717,6 +734,10 @@ function SongListPage() {
               favoriteDisabled={favorites.loading || favorites.savingKey === song.key}
               favoriteUnavailable={favorites.unavailable}
               onFavorite={() => favorites.toggle(song.key)}
+              onPreview={(url) => {
+                setPreviewMinimized(false)
+                setPreview({ song, url })
+              }}
               onRequest={() => handleRequestSong(song)}
             />
           ))}
@@ -846,6 +867,17 @@ function SongListPage() {
       </Dialog>
 
       {/* 待唱队列侧栏抽屉 */}
+      {preview && (
+        <SongFloatingPlayer
+          key={preview.song.key}
+          song={preview.song}
+          url={preview.url}
+          minimized={previewMinimized}
+          onMinimize={() => setPreviewMinimized(!previewMinimized)}
+          onClose={() => setPreview(null)}
+        />
+      )}
+
       <Sheet
         open={queueOpen}
         onOpenChange={setQueueOpen}

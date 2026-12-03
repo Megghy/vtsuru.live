@@ -40,3 +40,4 @@ export {
   type SongDrawRecord,
   type SongPickerState,
 } from './song-picker'
+export { findActiveLyricIndex, parseLrc, type ParsedLyricLine } from './lyrics'

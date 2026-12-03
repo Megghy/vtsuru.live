@@ -4,8 +4,6 @@ import { appendOrMergeMessage, tokenizeRichContent } from './blivechat'
 import { DanmakuEventEmitter, normalizeRawDanmakuPacket } from './emitter'
 import {
   computeVoteStandings,
-  findActiveLyricIndex,
-  parseLrc,
   resolveObsSyncChannel,
   sortByQueueType,
 } from './engines'
@@ -81,12 +79,6 @@ describe('packages/danmaku engines & blivechat', () => {
       'guard',
     )
     expect(sorted.map((x) => x.id)).toEqual([3, 2, 1])
-
-    const lines = parseLrc('[00:05.00]第一句\n[00:12.50]第二句', '[00:05.00]Line 1')
-    expect(lines).toHaveLength(2)
-    expect(lines[0]?.translation).toBe('Line 1')
-    expect(findActiveLyricIndex(lines, 6000)).toBe(0)
-    expect(findActiveLyricIndex(lines, 13000)).toBe(1)
 
     const { totalVotes, standings } = computeVoteStandings([
       { id: 'a', label: 'A', votes: 3 },

@@ -1,9 +1,18 @@
-import { Badge, Button, CopyButton, SurfaceCard, cn, songListTemplates } from '@vtsuru/ui'
-import { Disc3 } from 'lucide-react'
+import {
+  Badge,
+  Button,
+  CopyButton,
+  SimpleTooltip,
+  SurfaceCard,
+  cn,
+  songListTemplates,
+} from '@vtsuru/ui'
+import { Disc3, Play } from 'lucide-react'
 
 import { resolveFileUrl } from '../../api/public-queries'
 import type { PublicSongItem } from '../../api/types'
 import { FavoriteSongButton } from './FavoriteSongButton'
+import { previewAudioUrl } from './songPreview'
 
 type Template = (typeof songListTemplates)[keyof typeof songListTemplates]
 
@@ -16,6 +25,7 @@ interface SongListCardProps {
   favoriteDisabled: boolean
   favoriteUnavailable: boolean
   onFavorite: () => void
+  onPreview: (url: string) => void
   onRequest: () => void
 }
 
@@ -44,10 +54,12 @@ export function SongListCard({
   favoriteDisabled,
   favoriteUnavailable,
   onFavorite,
+  onPreview,
   onRequest,
 }: SongListCardProps) {
   const command = `${orderPrefix} ${song.name}`.trim()
   const guardRequired = requiredGuard(song)
+  const audioUrl = previewAudioUrl(song)
   const webEligible = canRequestSongFromWeb(song, allowWebRequest)
   return (
     <SurfaceCard
@@ -126,6 +138,18 @@ export function SongListCard({
           unavailable={favoriteUnavailable}
           onClick={onFavorite}
         />
+        {audioUrl && (
+          <SimpleTooltip content="试听">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`试听：${song.name}`}
+              onClick={() => onPreview(audioUrl)}
+            >
+              <Play className="size-3.5" />
+            </Button>
+          </SimpleTooltip>
+        )}
         <CopyButton
           text={command}
           iconOnly

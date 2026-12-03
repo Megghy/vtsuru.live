@@ -5,7 +5,7 @@ import {
   getApiLiveRequestPlaybackState,
 } from '@vtsuru/api/generated/live-request'
 import { getApiMusicLyric } from '@vtsuru/api/generated/music'
-import { findActiveLyricIndex, parseLrc, type ParsedLyricLine } from '@vtsuru/danmaku/engines'
+import { findActiveLyricIndex, parseLrc, type ParsedLyricLine } from '@vtsuru/shared'
 import { cn, OverlaySurface } from '@vtsuru/ui/lite'
 import { Music } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
