@@ -3,8 +3,6 @@ import {
   enable as enableAutostart,
 } from '@tauri-apps/plugin-autostart'
 import {
-  Alert,
-  AlertDescription,
   Avatar,
   AvatarFallback,
   AvatarImage,
@@ -36,26 +34,24 @@ import {
   Activity,
   Bell,
   Cloud,
-  Download,
   Play,
   QrCode,
   RefreshCw,
   ShieldCheck,
   Square,
   Trash2,
-  Upload,
   UserCheck,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { generateBiliQrLogin, pollBiliQrLogin } from '../api/biliAuthApi'
+import { ClientBackupPanel } from '../components/ClientBackupPanel'
 import { ClientDiagnosticsPanel } from '../components/ClientDiagnosticsPanel'
 import { SectionCard } from '../components/SectionCard'
 import { useBiliAccountStore } from '../stores/biliAccountStore'
 import { useDanmakuClientStore } from '../stores/danmakuClientStore'
 import { useDesktopAuth } from '../stores/desktopAuthStore'
 import { useDesktopInfo } from '../stores/infoStore'
-import { useOpsStore } from '../stores/opsStore'
 import { useDesktopSettings } from '../stores/settingsStore'
 import { useWebFetcherStore } from '../stores/webFetcherStore'
 import { checkClientAppUpdate } from '../tauri/lifecycle'
@@ -470,11 +466,8 @@ export function ClientSettingsPage() {
   const settings = useDesktopSettings((s) => s.settings)
   const updateSettings = useDesktopSettings((s) => s.updateSettings)
   const updateNotification = useDesktopSettings((s) => s.updateNotification)
-  const updateBackup = useDesktopSettings((s) => s.updateBackup)
 
-  const ops = useOpsStore((s) => s)
   const version = useClientRuntime((s) => s.version)
-  const restoreInputRef = useRef<HTMLInputElement>(null)
 
   const handleToggleAutostart = async (checked: boolean) => {
     await updateSettings({ autostart: checked })
@@ -494,8 +487,8 @@ export function ClientSettingsPage() {
   return (
     <div className="flex flex-col gap-4 p-4">
       <PageHeader
-        title="客户端系统设置、备份与诊断"
-        description={`VTsuru Desktop 宿主版本 v${version ?? 'Web'} · 支持脱敏加密备份包导入导出与全链路诊断导出`}
+        title="客户端系统设置"
+        description={version ? `VTsuru Desktop v${version}` : 'VTsuru Desktop 浏览器预览'}
         actions={
           <Button
             size="sm"
@@ -646,70 +639,7 @@ export function ClientSettingsPage() {
           value="backup"
           className="mt-4"
         >
-          <SectionCard title="本地设置 ZIP 备份与系统诊断包">
-            <div className="flex flex-col gap-3">
-              <SettingRow
-                title="备份中包含敏感凭据"
-                description="默认脱敏剔除 Cookie / Token 等字段；仅在同设备完整迁移时开启"
-              >
-                <Switch
-                  checked={settings.backup.includeSensitiveCredentials}
-                  onCheckedChange={(v) => void updateBackup({ includeSensitiveCredentials: v })}
-                />
-              </SettingRow>
-
-              <Alert>
-                <AlertDescription className="text-xs">
-                  导出的备份包包含 `AutoAction` 规则、快捷键、OBS/VTS 预设与浮窗配置。
-                </AlertDescription>
-              </Alert>
-
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  onClick={() =>
-                    void ops.exportBackupZip().then((blob) => {
-                      const url = URL.createObjectURL(blob)
-                      const a = document.createElement('a')
-                      a.href = url
-                      a.download = `vtsuru-desktop-backup-${Date.now()}.zip`
-                      a.click()
-                      URL.revokeObjectURL(url)
-                      toast.success('已导出桌面配置备份 ZIP')
-                    })
-                  }
-                >
-                  <Download className="size-3.5 mr-1.5" />
-                  导出配置 ZIP
-                </Button>
-
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => restoreInputRef.current?.click()}
-                >
-                  <Upload className="size-3.5 mr-1.5" />
-                  从 ZIP 恢复配置
-                </Button>
-                <input
-                  ref={restoreInputRef}
-                  type="file"
-                  accept=".zip,application/zip"
-                  className="sr-only"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0]
-                    if (file) {
-                      void ops
-                        .importBackupZip(file)
-                        .then((r) => toast.success(`已成功恢复 ${r.importedKeys} 项配置`))
-                        .catch((err) => toast.error(String(err)))
-                    }
-                    e.target.value = ''
-                  }}
-                />
-              </div>
-            </div>
-          </SectionCard>
+          <ClientBackupPanel />
         </TabsContent>
         <TabsContent
           value="diagnostics"

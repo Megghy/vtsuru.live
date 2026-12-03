@@ -20,6 +20,7 @@ import { streamClipStore, reportStreamClipError } from '../stores/streamClipStor
 import { transcriptionStore } from '../stores/transcriptionStore'
 import { vtsStore } from '../stores/vtsStore'
 import { webFetcherStore } from '../stores/webFetcherStore'
+import { startDesktopBackupSchedule } from './desktopBackup'
 import { ensureSystemNotificationPermission, dispatchDesktopNotification } from './notifications'
 import { clientRuntimeStore, isTauriRuntime, safeInvoke } from './runtime'
 
@@ -174,6 +175,8 @@ export async function initDesktopEcosystem(): Promise<() => void> {
     void pngtuberStore.getState().stop()
     void streamClipStore.getState().stop().catch(reportStreamClipError)
   })
+
+  cleanupCallbacks.push(startDesktopBackupSchedule())
 
   const stopInfoPoll = infoStore.getState().startPolling()
   cleanupCallbacks.push(stopInfoPoll)

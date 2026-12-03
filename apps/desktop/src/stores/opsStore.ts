@@ -4,6 +4,7 @@ import superjson from 'superjson'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 
+import { buildDesktopBackupArchive, restoreLocalCredentials } from '../tauri/backupArchive'
 import { createOwnedShortcuts } from '../tauri/ownedShortcuts'
 import {
   isTauriRuntime,
@@ -11,7 +12,7 @@ import {
   strictInvoke,
   type ManagedToolSnapshot,
 } from '../tauri/runtime'
-import { desktopKvGet, desktopKvSet, exportDesktopKvEntries } from '../tauri/storage'
+import { desktopKvGet, desktopKvSet } from '../tauri/storage'
 import { desktopAuthStore } from './desktopAuthStore'
 import { desktopMusicPlayer } from './musicPlayerStore'
 import { obsStore } from './obsStore'
@@ -492,39 +493,8 @@ export const opsStore = createStore<OpsState>((set, get) => ({
   },
 
   async exportBackupZip() {
-    const entries = await exportDesktopKvEntries()
     const includeSensitive = settingsStore.getState().settings.backup.includeSensitiveCredentials
-    const sanitizedEntries: Record<string, unknown> = {}
-
-    for (const [k, v] of Object.entries(entries)) {
-      if (!includeSensitive) {
-        if (
-          k.startsWith('user.bilibili.') ||
-          k === 'webfetcher.rtmpInfo' ||
-          /cookie|token|password|secret|credential/i.test(k)
-        ) {
-          continue
-        }
-      }
-      sanitizedEntries[k] = v
-    }
-
-    const zip = new JSZip()
-    zip.file(
-      'manifest.json',
-      JSON.stringify(
-        {
-          schemaVersion: 1,
-          app: 'vtsuru-client',
-          encoding: 'superjson',
-          includesSensitiveCredentials: includeSensitive,
-          createdAt: Date.now(),
-        },
-        null,
-        2,
-      ),
-    )
-    zip.file('tauri-store.json', superjson.stringify(sanitizedEntries))
+    const zip = await buildDesktopBackupArchive(includeSensitive)
     return zip.generateAsync({ type: 'blob' })
   },
 
@@ -536,9 +506,12 @@ export const opsStore = createStore<OpsState>((set, get) => ({
     }
     const text = await storeFile.async('string')
     const parsed = superjson.parse<Record<string, unknown>>(text)
+    const manifest = await zip.file('manifest.json')?.async('string')
+    const includesSensitive = manifest && JSON.parse(manifest).includesSensitiveCredentials === true
     let count = 0
     for (const [k, v] of Object.entries(parsed)) {
-      await desktopKvSet(k, v)
+      const value = includesSensitive ? v : restoreLocalCredentials(v, await desktopKvGet(k))
+      await desktopKvSet(k, value)
       count += 1
     }
     await settingsStore.getState().init()

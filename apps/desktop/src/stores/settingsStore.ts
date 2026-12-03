@@ -22,11 +22,11 @@ interface DesktopNotificationSettings {
   update: boolean
 }
 
-interface DesktopBackupSettings {
+export interface DesktopBackupSettings {
   directory: string
   scheduleEnabled: boolean
   presetHours: 6 | 12 | 24 | 72 | 0
-  customHours: number
+  customHours: number | null
   keepCount: number
   includeSensitiveCredentials: boolean
   lastBackupAt?: number
@@ -84,7 +84,7 @@ const DEFAULT_DESKTOP_SETTINGS: DesktopClientSettings = {
     directory: '',
     scheduleEnabled: false,
     presetHours: 24,
-    customHours: 24,
+    customHours: null,
     keepCount: 10,
     includeSensitiveCredentials: false,
   },
