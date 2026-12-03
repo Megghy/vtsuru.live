@@ -532,6 +532,8 @@ export async function fetchPublicForumInfo(
     isAdmin: data.isAdmin,
     requireApply: data.settings.requireApply,
     allowedViewerLevel: data.settings.allowedViewerLevel,
+    allowPost: data.settings.allowPost,
+    allowedPostLevel: data.settings.allowedPostLevel,
   }
 }
 

@@ -615,6 +615,9 @@ export const DEMO_FORUM_INFO: PublicForumInfo = {
   level: 1,
   requireApply: false,
   allowedViewerLevel: 0,
+  isApplied: false,
+  allowPost: true,
+  allowedPostLevel: 1,
 }
 
 const DEMO_TOPIC_101_COMMENTS: PublicForumComment[] = [

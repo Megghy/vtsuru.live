@@ -1,4 +1,9 @@
-import type { QueueFrom, QueueStatus, ShippingAddressInfo } from '@vtsuru/api/generated'
+import type {
+  ForumUserLevels,
+  QueueFrom,
+  QueueStatus,
+  ShippingAddressInfo,
+} from '@vtsuru/api/generated'
 import type { UserPagesSettings } from '@vtsuru/scene-core/user-page'
 
 interface PublicStreamerInfo {
@@ -386,16 +391,18 @@ export interface PublicVideoCollectItem {
 }
 
 export interface PublicForumInfo {
-  ownerId?: number
+  ownerId: number
   name: string
   description?: string
   topicCount?: number
-  level?: number
-  isApplied?: boolean
+  level: ForumUserLevels
+  isApplied: boolean
   isMember?: boolean
   isAdmin?: boolean
-  requireApply?: boolean
-  allowedViewerLevel?: number
+  requireApply: boolean
+  allowedViewerLevel: ForumUserLevels
+  allowPost: boolean
+  allowedPostLevel: ForumUserLevels
 }
 
 export interface PublicForumPage<T> {

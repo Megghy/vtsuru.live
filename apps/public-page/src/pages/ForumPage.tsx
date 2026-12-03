@@ -1,8 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ForumTopicSortTypes } from '@vtsuru/api/generated'
 import {
-  Alert,
-  AlertDescription,
   Badge,
   Button,
   Dialog,
@@ -32,18 +30,14 @@ import {
   Plus,
   Send,
   ThumbsUp,
-  UserCheck,
 } from 'lucide-react'
 import { useState } from 'react'
 
-import { applyToForum, postForumTopic } from '../api/public-mutations'
-import {
-  fetchPublicForumInfo,
-  fetchPublicForumTopics,
-  FORUM_TOPIC_PAGE_SIZE,
-} from '../api/public-queries'
-import type { PublicForumInfo, PublicForumPage, PublicForumTopic } from '../api/types'
+import { postForumTopic } from '../api/public-mutations'
+import { fetchPublicForumTopics, FORUM_TOPIC_PAGE_SIZE } from '../api/public-queries'
+import type { PublicForumPage, PublicForumTopic } from '../api/types'
 import { usePublicPage } from '../context/public-page-context'
+import { ForumAccessNotice, useForumAccess } from './forum/ForumAccess'
 
 function pad2(n: number): string {
   return String(n).padStart(2, '0')
@@ -67,10 +61,8 @@ function ForumPage() {
   const [captchaToken, setCaptchaToken] = useState('')
   const [captchaRefreshSeed, setCaptchaRefreshSeed] = useState(0)
 
-  const infoQuery = useQuery({
-    queryKey: ['public-page', 'forum-info', userInfo.id, isDemoFallback],
-    queryFn: ({ signal }) => fetchPublicForumInfo(userInfo.id, isDemoFallback, signal),
-  })
+  const access = useForumAccess()
+  const { info, canView, canPost, credentialRevision } = access
   const topicSort = sortBy === 'hot' ? ForumTopicSortTypes.Like : ForumTopicSortTypes.Time
   const topicsKey = [
     'public-page',
@@ -79,34 +71,13 @@ function ForumPage() {
     isDemoFallback,
     page,
     isDemoFallback ? null : topicSort,
+    credentialRevision,
   ]
   const topicsQuery = useQuery({
     queryKey: topicsKey,
+    enabled: canView,
     queryFn: ({ signal }) =>
       fetchPublicForumTopics(userInfo.id, isDemoFallback, page, topicSort, signal),
-  })
-
-  const applyMutation = useMutation({
-    mutationFn: () => applyToForum(userInfo.id, isDemoFallback),
-    onSuccess: () => {
-      toast.success('已加入讨论区')
-      if (isDemoFallback) {
-        queryClient.setQueryData<PublicForumInfo | null>(
-          ['public-page', 'forum-info', userInfo.id, isDemoFallback],
-          (prev) => (prev ? { ...prev, isApplied: true } : prev),
-        )
-      } else {
-        void queryClient.invalidateQueries({
-          queryKey: ['public-page', 'forum-info', userInfo.id],
-        })
-        void queryClient.invalidateQueries({
-          queryKey: ['public-page', 'forum-topics', userInfo.id],
-        })
-      }
-    },
-    onError: (err) => {
-      toast.error(err instanceof Error ? err.message : '申请加入讨论区失败')
-    },
   })
 
   const createTopicMutation = useMutation({
@@ -143,7 +114,7 @@ function ForumPage() {
           hasMore: false,
         }))
         queryClient.setQueryData<PublicForumTopic>(
-          ['public-page', 'forum-topic', res.id, isDemoFallback],
+          ['public-page', 'forum-topic', res.id, isDemoFallback, credentialRevision],
           created,
         )
       } else {
@@ -167,11 +138,9 @@ function ForumPage() {
     },
   })
 
-  const info = infoQuery.data
   const topics = topicsQuery.data?.items ?? []
   const totalPages = Math.max(1, Math.ceil((topicsQuery.data?.total ?? 0) / FORUM_TOPIC_PAGE_SIZE))
   const kw = keyword.trim().toLowerCase()
-  const needsApply = Boolean(info?.requireApply && !info?.isApplied)
 
   const filteredTopics = topics
     .filter((t) => {
@@ -190,6 +159,8 @@ function ForumPage() {
       }
       return b.createAt - a.createAt
     })
+
+  if (!canView) return <ForumAccessNotice access={access} />
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -210,7 +181,7 @@ function ForumPage() {
           >
             共 {topicsQuery.data?.total ?? info?.topicCount ?? topics.length} 个话题
           </Badge>
-          {!needsApply && (
+          {canPost && (
             <Button
               size="sm"
               onClick={() => setCreateOpen(true)}
@@ -221,22 +192,6 @@ function ForumPage() {
           )}
         </div>
       </div>
-
-      {needsApply && (
-        <Alert>
-          <AlertDescription className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span>加入当前讨论区成员后，即可发帖参与话题讨论。</span>
-            <Button
-              size="xs"
-              disabled={applyMutation.isPending}
-              onClick={() => applyMutation.mutate()}
-            >
-              <UserCheck className="size-3" />
-              <span>{applyMutation.isPending ? '提交中...' : '申请加入讨论区'}</span>
-            </Button>
-          </AlertDescription>
-        </Alert>
-      )}
 
       <SurfaceCard className="flex flex-wrap items-center justify-between gap-2.5">
         <Input
@@ -266,6 +221,18 @@ function ForumPage() {
         <div className="flex-center py-12">
           <Spin label="加载讨论区话题..." />
         </div>
+      ) : topicsQuery.isError ? (
+        <Empty
+          title="无法获取话题列表"
+          action={
+            <Button
+              variant="outline"
+              onClick={() => void topicsQuery.refetch()}
+            >
+              重试
+            </Button>
+          }
+        />
       ) : filteredTopics.length === 0 ? (
         <Empty
           icon={<MessagesSquare className="size-5" />}
@@ -292,7 +259,9 @@ function ForumPage() {
                         <span>置顶</span>
                       </Badge>
                     )}
-                    <h2 className="m-0 text-sm font-semibold text-foreground">{topic.title}</h2>
+                    <h2 className="m-0 min-w-0 wrap-anywhere text-sm font-semibold text-foreground">
+                      {topic.title}
+                    </h2>
                   </div>
                   {topic.summary && (
                     <p className="m-0 line-clamp-2 text-xs text-muted-foreground">
@@ -366,7 +335,7 @@ function ForumPage() {
       )}
 
       <Dialog
-        open={createOpen}
+        open={canPost && createOpen}
         onOpenChange={setCreateOpen}
       >
         <DialogContent className="sm:max-w-lg">
@@ -386,8 +355,8 @@ function ForumPage() {
               <Input
                 value={topicTitle}
                 onChange={(e) => setTopicTitle(e.target.value)}
-                placeholder="输入简明清晰的标题（最多 80 字）"
-                maxLength={80}
+                placeholder="输入简明清晰的标题（最多 50 字）"
+                maxLength={50}
               />
             </FormField>
 

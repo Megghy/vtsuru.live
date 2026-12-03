@@ -37,6 +37,7 @@ import {
 import type { PublicForumComment, PublicForumPage, PublicForumTopic } from '../api/types'
 import { SafeHtml } from '../components/SafeHtml'
 import { usePublicPage } from '../context/public-page-context'
+import { ForumAccessNotice, useForumAccess } from './forum/ForumAccess'
 
 function pad2(n: number): string {
   return String(n).padStart(2, '0')
@@ -60,6 +61,7 @@ interface ReplyTarget {
 function ForumTopicPage({ topicId }: ForumTopicPageProps) {
   const queryClient = useQueryClient()
   const { isDemoFallback, navigateTo } = usePublicPage()
+  const access = useForumAccess()
   const numericId = Number(topicId)
 
   const [commentPage, setCommentPage] = useState(1)
@@ -72,20 +74,34 @@ function ForumTopicPage({ topicId }: ForumTopicPageProps) {
   const [replyCaptcha, setReplyCaptcha] = useState('')
   const [replySeed, setReplySeed] = useState(0)
 
+  const topicKey = [
+    'public-page',
+    'forum-topic',
+    numericId,
+    isDemoFallback,
+    access.credentialRevision,
+  ] as const
   const topicQuery = useQuery({
-    queryKey: ['public-page', 'forum-topic', numericId, isDemoFallback],
+    queryKey: topicKey,
     queryFn: ({ signal }) => fetchPublicForumTopic(numericId, isDemoFallback, signal),
-    enabled: Number.isFinite(numericId) && numericId > 0,
+    enabled: access.canView && Number.isSafeInteger(numericId) && numericId > 0,
   })
 
-  const commentsKey = ['public-page', 'forum-comments', numericId, commentPage, isDemoFallback]
+  const commentsKey = [
+    'public-page',
+    'forum-comments',
+    numericId,
+    commentPage,
+    isDemoFallback,
+    access.credentialRevision,
+  ] as const
+  const topic = topicQuery.data
   const commentsQuery = useQuery({
     queryKey: commentsKey,
     queryFn: ({ signal }) => fetchForumComments(numericId, isDemoFallback, commentPage, signal),
-    enabled: Number.isFinite(numericId) && numericId > 0,
+    enabled: access.canView && Boolean(topic) && !topicQuery.isError,
   })
 
-  const topic = topicQuery.data
   const comments = commentsQuery.data?.items ?? []
   const totalCommentPages = Math.max(
     1,
@@ -103,16 +119,14 @@ function ForumTopicPage({ topicId }: ForumTopicPageProps) {
     mutationFn: (like: boolean) => likeForumTopic(numericId, like, isDemoFallback),
     onSuccess: (_, like) => {
       if (isDemoFallback) {
-        queryClient.setQueryData<PublicForumTopic | null>(
-          ['public-page', 'forum-topic', numericId, isDemoFallback],
-          (prev) =>
-            prev
-              ? {
-                  ...prev,
-                  liked: like,
-                  likeCount: prev.likeCount + (like ? 1 : -1),
-                }
-              : prev,
+        queryClient.setQueryData<PublicForumTopic | null>(topicKey, (prev) =>
+          prev
+            ? {
+                ...prev,
+                liked: like,
+                likeCount: prev.likeCount + (like ? 1 : -1),
+              }
+            : prev,
         )
       } else {
         void queryClient.invalidateQueries({
@@ -169,9 +183,8 @@ function ForumTopicPage({ topicId }: ForumTopicPageProps) {
           replies: [],
         }
         updateDemoComments((items) => [...items, added])
-        queryClient.setQueryData<PublicForumTopic | null>(
-          ['public-page', 'forum-topic', numericId, isDemoFallback],
-          (prev) => (prev ? { ...prev, replyCount: prev.replyCount + 1 } : prev),
+        queryClient.setQueryData<PublicForumTopic | null>(topicKey, (prev) =>
+          prev ? { ...prev, replyCount: prev.replyCount + 1 } : prev,
         )
       } else {
         void queryClient.invalidateQueries({
@@ -256,7 +269,21 @@ function ForumTopicPage({ topicId }: ForumTopicPageProps) {
         </Button>
       </div>
 
-      {topicQuery.isLoading ? (
+      {!access.canView ? (
+        <ForumAccessNotice access={access} />
+      ) : topicQuery.isError ? (
+        <Empty
+          title={topicQuery.error.message}
+          action={
+            <Button
+              variant="outline"
+              onClick={() => void topicQuery.refetch()}
+            >
+              重试
+            </Button>
+          }
+        />
+      ) : topicQuery.isLoading ? (
         <div className="flex-center py-12">
           <Spin label="加载话题详情..." />
         </div>
@@ -391,6 +418,18 @@ function ForumTopicPage({ topicId }: ForumTopicPageProps) {
               <div className="flex-center py-8">
                 <Spin />
               </div>
+            ) : commentsQuery.isError ? (
+              <Empty
+                title="无法获取评论"
+                action={
+                  <Button
+                    variant="outline"
+                    onClick={() => void commentsQuery.refetch()}
+                  >
+                    重试
+                  </Button>
+                }
+              />
             ) : comments.length === 0 ? (
               <Empty title="暂无评论" />
             ) : (
