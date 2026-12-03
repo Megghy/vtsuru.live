@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url'
+
 import type { Plugin } from 'vite'
 
 import { createAppViteConfig } from '../../tooling/vite.shared.ts'
@@ -16,10 +18,13 @@ const obsStoreWidgetDevPlugin: Plugin = {
   },
 }
 
-export default createAppViteConfig({
-  host: 'obs',
-  base: '/obs/',
-  outDir: 'dist/obs',
-  port: 5201,
-  extraPlugins: [obsStoreWidgetDevPlugin],
-})
+export default {
+  ...createAppViteConfig({
+    host: 'obs',
+    base: '/obs/',
+    outDir: 'dist/obs',
+    port: 5201,
+    extraPlugins: [obsStoreWidgetDevPlugin],
+  }),
+  publicDir: fileURLToPath(new URL('public', import.meta.url)),
+}

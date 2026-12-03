@@ -1,3 +1,4 @@
+import { normalizeStoredGamepadViewBox, resolveGamepadBody } from '@vtsuru/scene-core/obs-scene'
 import {
   Badge,
   Button,
@@ -45,6 +46,8 @@ import { boolVal, numVal, recVal, strVal, type WidgetPanelProps } from './panel-
 export function GamepadPanel({ state, patchState, sendAction }: WidgetPanelProps) {
   const controllerType = strVal(state, 'type', 'xbox') as 'xbox' | 'ps' | 'nintendo'
   const bodyId = strVal(state, 'bodyId', 'xsx-black')
+  const selectedBody = resolveGamepadBody(controllerType, bodyId)
+  const viewBox = normalizeStoredGamepadViewBox(selectedBody, strVal(state, 'viewBox', ''))
   const [connectedName, setConnectedName] = useState<string>('')
 
   const skinsForType = GAMEPAD_BODY_OPTIONS.filter((s) => s.type === controllerType)
@@ -148,7 +151,8 @@ export function GamepadPanel({ state, patchState, sendAction }: WidgetPanelProps
         </FormField>
         <FormField label="SVG ViewBox">
           <Input
-            value={strVal(state, 'viewBox', '0 0 1534.73 954.01')}
+            value={viewBox}
+            placeholder={selectedBody.defaultViewBox}
             onChange={(e) => patchState({ viewBox: e.target.value })}
           />
         </FormField>

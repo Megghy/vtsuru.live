@@ -115,7 +115,7 @@ export default function ObsWidgetHost({ componentId, widgetId, params }: ObsWidg
   const stickSensitivityRaw = params.get('stickSensitivity')
   const stickSensitivity =
     stickSensitivityRaw !== null && stickSensitivityRaw.trim() !== ''
-      ? parseNumParam(params, 'stickSensitivity', 1, 0.1, 4)
+      ? parseNumParam(params, 'stickSensitivity', 15, 1, 100)
       : undefined
   const deadzoneRaw = params.get('deadzone')
   const deadzone =
