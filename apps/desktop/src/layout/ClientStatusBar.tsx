@@ -23,7 +23,7 @@ import {
 import { useDanmakuClientStore } from '../stores/danmakuClientStore'
 import { useDesktopInfo } from '../stores/infoStore'
 import { useObsStore } from '../stores/obsStore'
-import { useOverlayWindowStore } from '../stores/overlayWindowStore'
+import { sumGiftIncome, useOverlayWindowStore } from '../stores/overlayWindowStore'
 import { useRpcServerStore } from '../stores/rpcServerStore'
 import { useDesktopSettings } from '../stores/settingsStore'
 import { useVtsStore } from '../stores/vtsStore'
@@ -48,9 +48,7 @@ export function ClientStatusBar({ onNavigate }: { onNavigate: (to: string) => vo
   const dmInteractive = useOverlayWindowStore((s) => s.danmakuSettings.interactive)
   const giftOpen = useOverlayWindowStore((s) => s.giftOpen)
   const giftInteractive = useOverlayWindowStore((s) => s.giftSettings.interactive)
-  const giftIncomeTotal = useOverlayWindowStore((s) =>
-    s.giftList.reduce((sum, g) => sum + g.totalPrice, 0),
-  )
+  const giftIncomeTotal = useOverlayWindowStore((s) => sumGiftIncome(s.giftList))
   const toggleWindow = useOverlayWindowStore((s) => s.toggleWindow)
   const toggleInteractive = useOverlayWindowStore((s) => s.toggleInteractive)
 

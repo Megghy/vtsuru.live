@@ -12,7 +12,6 @@ import {
   SelectTrigger,
   SelectValue,
   SettingRow,
-  StatusBadge,
   Switch,
   Tabs,
   TabsContent,
@@ -21,17 +20,23 @@ import {
 } from '@vtsuru/ui'
 import { Coins, Lock, MessageSquare, RotateCcw, Sparkles, Unlock } from 'lucide-react'
 
+import { DanmakuOverlayEntry, useVisibleDanmaku } from '../components/DanmakuOverlayEntry'
+import { DanmakuWindowAppearancePanel } from '../components/DanmakuWindowAppearancePanel'
 import { GiftWindowAppearancePanel } from '../components/GiftWindowAppearancePanel'
 import { GiftWindowHistoryPanel } from '../components/GiftWindowHistoryPanel'
 import { GiftWindowThankPanel } from '../components/GiftWindowThankPanel'
 import { SectionCard } from '../components/SectionCard'
 import { useGiftOverlayEntries } from '../stores/giftOverlayPresentation'
 import { useOverlayWindowStore } from '../stores/overlayWindowStore'
+import { useDesktopSettings } from '../stores/settingsStore'
 
 export function DanmakuWindowManagerPage() {
   const open = useOverlayWindowStore((s) => s.danmakuOpen)
   const cfg = useOverlayWindowStore((s) => s.danmakuSettings)
   const feed = useOverlayWindowStore((s) => s.danmakuFeed)
+  const shown = useVisibleDanmaku(feed, cfg)
+  const preview = cfg.reverseOrder ? shown.slice(0, 15) : shown.slice(-15)
+  const hideIncome = useDesktopSettings((state) => state.settings.hideIncomeAmount)
   const toggleWindow = useOverlayWindowStore((s) => s.toggleWindow)
   const toggleInteractive = useOverlayWindowStore((s) => s.toggleInteractive)
   const resetPosition = useOverlayWindowStore((s) => s.resetPosition)
@@ -154,27 +159,51 @@ export function DanmakuWindowManagerPage() {
           </div>
         </SectionCard>
 
-        <SectionCard title="弹幕预览流（前 15 条）">
-          {feed.length === 0 ? (
-            <Empty description="暂无收到弹幕，点击上方「发送测试弹幕」查看效果" />
-          ) : (
-            <div className="flex flex-col gap-1.5 max-h-[360px] overflow-y-auto">
-              {feed.slice(0, 15).map((item, idx) => (
-                <div
-                  key={`${item.uid}-${item.timestamp}-${idx}`}
-                  className="rounded border border-border px-2.5 py-1.5 text-xs flex items-center justify-between gap-2"
+        <SectionCard title="弹幕预览">
+          <FormField label="事件类型">
+            <div className="mb-3 flex flex-wrap gap-3">
+              {(
+                [
+                  ['danmaku', '弹幕'],
+                  ['gift', '礼物'],
+                  ['sc', 'SC'],
+                  ['guard', '大航海'],
+                  ['enter', '进场'],
+                  ['like', '点赞'],
+                ] as const
+              ).map(([kind, label]) => (
+                <label
+                  key={kind}
+                  className="flex items-center gap-2"
                 >
-                  <span className="truncate">
-                    <strong className="text-brand mr-1">{item.uname}:</strong>
-                    {item.msg || item.giftName || item.kind}
-                  </span>
-                  <StatusBadge tone="neutral">{item.kind}</StatusBadge>
-                </div>
+                  <Checkbox
+                    checked={cfg.filterTypes[kind]}
+                    onCheckedChange={(checked) =>
+                      void update({ filterTypes: { ...cfg.filterTypes, [kind]: checked } })
+                    }
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </FormField>
+          {preview.length === 0 ? (
+            <Empty description="暂无收到弹幕" />
+          ) : (
+            <div className="flex max-h-90 flex-col gap-1.5 overflow-y-auto scrollbar-thin">
+              {preview.map((event) => (
+                <DanmakuOverlayEntry
+                  key={event.id}
+                  event={event}
+                  settings={cfg}
+                  hideIncome={hideIncome}
+                />
               ))}
             </div>
           )}
         </SectionCard>
       </div>
+      <DanmakuWindowAppearancePanel />
     </div>
   )
 }

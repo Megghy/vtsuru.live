@@ -22,6 +22,7 @@ import {
 } from './giftThanks'
 import { infoStore, type OfficialStatsSnapshot } from './infoStore'
 import { migrateDanmakuSettings, migrateGiftSettings } from './legacyOverlaySettings'
+import { settingsStore } from './settingsStore'
 
 async function loadCurrentGiftEvents() {
   const { live } = unwrapOk(await getApiLiveCurrent())
@@ -57,12 +58,30 @@ export interface DanmakuWindowSettings {
   interactive: boolean
   contentProtected: boolean
   showStatusBar: boolean
+  showWatchedCount: boolean
+  showLikeCount: boolean
+  showOnlineCount: boolean
+  showIncome: boolean
   hideIncomeAmount: boolean
+  showUsername: boolean
   showAvatar: boolean
   showMedal: boolean
   showGuardBadge: boolean
   autoDisappearSeconds: number
   maxDanmakuCount: number
+  reverseOrder: boolean
+  backgroundColor: string
+  windowBackgroundColor: string
+  textColor: string
+  borderRadius: number
+  itemSpacing: number
+  enableShadow: boolean
+  shadowColor: string
+  enableAnimation: boolean
+  animationDuration: number
+  textStyleCompact: boolean
+  textStyleShowType: boolean
+  textStyleNameSeparator: string
   filterTypes: {
     danmaku: boolean
     gift: boolean
@@ -125,6 +144,10 @@ export interface AggregatedGiftEntry {
   timestamp: number
 }
 
+export function sumGiftIncome(gifts: AggregatedGiftEntry[]) {
+  return gifts.reduce((sum, gift) => sum + gift.totalPrice, 0)
+}
+
 export interface OverlayInteractiveRect {
   x: number
   y: number
@@ -132,13 +155,14 @@ export interface OverlayInteractiveRect {
   height: number
 }
 
+export const DANMAKU_FEED_LIMIT = 300
 export const DANMAKU_OVERLAY_CHANNEL = 'channel.danmaku.window'
 export const GIFT_OVERLAY_CHANNEL = 'channel.gift.window'
 
 const DANMAKU_SETTINGS_KEY = 'Setting.DanmakuWindow'
 const GIFT_SETTINGS_KEY = 'Setting.GiftWindow'
 
-const DEFAULT_DANMAKU_SETTINGS: DanmakuWindowSettings = {
+export const DEFAULT_DANMAKU_SETTINGS: DanmakuWindowSettings = {
   x: 100,
   y: 100,
   width: 380,
@@ -152,12 +176,30 @@ const DEFAULT_DANMAKU_SETTINGS: DanmakuWindowSettings = {
   interactive: true,
   contentProtected: false,
   showStatusBar: true,
+  showWatchedCount: true,
+  showLikeCount: true,
+  showOnlineCount: true,
+  showIncome: true,
   hideIncomeAmount: false,
+  showUsername: true,
   showAvatar: true,
   showMedal: true,
   showGuardBadge: true,
   autoDisappearSeconds: 0,
   maxDanmakuCount: 80,
+  reverseOrder: false,
+  backgroundColor: '',
+  windowBackgroundColor: '',
+  textColor: '',
+  borderRadius: 8,
+  itemSpacing: 6,
+  enableShadow: false,
+  shadowColor: 'rgba(0,0,0,0.5)',
+  enableAnimation: false,
+  animationDuration: 180,
+  textStyleCompact: false,
+  textStyleShowType: true,
+  textStyleNameSeparator: ': ',
   filterTypes: {
     danmaku: true,
     gift: true,
@@ -345,7 +387,9 @@ export const overlayWindowStore = createStore<OverlayWindowState>((set, get) => 
             danmakuBc?.postMessage({
               type: 'sync-state',
               settings: get().danmakuSettings,
-              feed: get().danmakuFeed.slice(-60),
+              feed: get().danmakuFeed,
+              income: sumGiftIncome(get().giftList),
+              hideIncome: settingsStore.getState().settings.hideIncomeAmount,
               stats: infoStore.getState().officialStats,
             })
           }
@@ -386,10 +430,8 @@ export const overlayWindowStore = createStore<OverlayWindowState>((set, get) => 
           viewers.set(viewer.id, previous ? mergeGiftViewer(previous, viewer) : viewer)
           set({ giftActivity: { roomId: event.roomId, viewers } })
         }
-        const { filterTypes, maxDanmakuCount } = get().danmakuSettings
-        const kind = event.kind
-        if (kind in filterTypes && filterTypes[kind as keyof typeof filterTypes]) {
-          set((s) => ({ danmakuFeed: [...s.danmakuFeed, event].slice(-maxDanmakuCount) }))
+        if (event.kind in DEFAULT_DANMAKU_SETTINGS.filterTypes) {
+          set((s) => ({ danmakuFeed: [...s.danmakuFeed, event].slice(-DANMAKU_FEED_LIMIT) }))
           danmakuBc?.postMessage({ type: 'event', event })
         }
 
@@ -442,6 +484,7 @@ export const overlayWindowStore = createStore<OverlayWindowState>((set, get) => 
             }
             const trimmed = list.slice(0, 300)
             giftBc?.postMessage({ type: 'gifts', gifts: trimmed })
+            danmakuBc?.postMessage({ type: 'income', income: sumGiftIncome(trimmed) })
             return { giftList: trimmed }
           })
         }
@@ -454,6 +497,12 @@ export const overlayWindowStore = createStore<OverlayWindowState>((set, get) => 
       }, 30_000)
     }
 
+    settingsStore.subscribe((state, previous) => {
+      const hideIncome = state.settings.hideIncomeAmount
+      if (hideIncome !== previous.settings.hideIncomeAmount) {
+        danmakuBc?.postMessage({ type: 'privacy', hideIncome })
+      }
+    })
     infoStore.subscribe((st) => {
       set({ stats: st.officialStats })
       danmakuBc?.postMessage({ type: 'stats', stats: st.officialStats })
@@ -566,6 +615,7 @@ export const overlayWindowStore = createStore<OverlayWindowState>((set, get) => 
   clearGiftFeed() {
     set({ giftList: [] })
     giftBc?.postMessage({ type: 'clear' })
+    danmakuBc?.postMessage({ type: 'income', income: 0 })
   },
 
   pushTestEvent(kind) {
@@ -639,6 +689,7 @@ export const overlayWindowStore = createStore<OverlayWindowState>((set, get) => 
         }))
         set({ giftList: seeded })
         giftBc?.postMessage({ type: 'gifts', gifts: seeded })
+        danmakuBc?.postMessage({ type: 'income', income: sumGiftIncome(seeded) })
       }
     } catch {
       // ignore poll error
