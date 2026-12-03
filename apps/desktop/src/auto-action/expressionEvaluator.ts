@@ -29,7 +29,7 @@ export const TRIGGER_PLACEHOLDERS: Record<TriggerType, TemplatePlaceholderDoc[]>
     { token: '{{user.name}}', description: '上舰观众昵称' },
     { token: '{{gift.name}}', description: '舰长/提督/总督等级名' },
     { token: '{{gift.price}}', description: '上舰金额（元）' },
-    { token: '{{gift.code}}', description: '自动消耗的礼品码（如配置）' },
+    { token: '{{guard.giftCode}}', description: '按大航海等级分配的私信礼品码' },
   ],
   [TriggerType.SUPER_CHAT]: [
     { token: '{{user.name}}', description: 'SC 发送者昵称' },
@@ -89,7 +89,8 @@ export function buildExecutionContext(
   const variables: Record<string, unknown> = {
     user: { name: uName, uid, medalName, medalLevel, guardLevel },
     danmaku: { msg },
-    gift: { name: giftName, count: giftCount, price, code: extraVars.giftCode ?? '' },
+    gift: { name: giftName, count: giftCount, price, code: '' },
+    guard: { name: giftName, level: guardLevel, count: giftCount, price, giftCode: '' },
     time: { hour, minute, timestamp: now.getTime() },
     room: extraVars.room ?? { title: '直播中' },
     hasMedal: Boolean(event?.fansMedalWearing || medalLevel > 0),

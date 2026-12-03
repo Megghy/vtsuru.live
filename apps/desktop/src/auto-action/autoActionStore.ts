@@ -22,6 +22,7 @@ import {
   type ExecutionContext,
 } from './expressionEvaluator'
 import { createDefaultAutoActionItem, flowToRule, ruleToFlow } from './flowMapper'
+import { pickGuardCode, sequenceGuardCode } from './guardGiftCodes'
 import {
   defaultCheckInConfig,
   migrateCheckInConfig,
@@ -220,11 +221,70 @@ function matchTriggerConfig(
   return true
 }
 
+function executeGuardPrivateMessage(
+  workflow: AutoActionWorkflow,
+  node: FlowGraphNode,
+  context: ExecutionContext,
+  sequential: boolean,
+) {
+  const readWorkflow = () =>
+    autoActionStore.getState().workflows.find(({ id }) => id === workflow.id)
+  const run = async () => {
+    const current = readWorkflow() ?? workflow
+    const trigger = current.nodes.find(({ type }) => type === 'trigger')
+    const config = trigger?.data.triggerConfig ?? {}
+    const level = Number(context.event?.guardLevel ?? 0)
+    const simulated = context.dryRun || desktopAuthStore.getState().isDemoMode
+    const code = simulated
+      ? config.giftCodes?.some(({ codes }) => codes.length)
+        ? { level, code: 'GUARD-DEMO' }
+        : undefined
+      : level > 0
+        ? pickGuardCode(config, level)
+        : undefined
+    const gift = context.variables.gift as Record<string, unknown>
+    const ctx = {
+      ...context,
+      variables: {
+        ...context.variables,
+        gift: { ...gift, code: code?.code ?? '' },
+        guard: {
+          ...(context.variables.guard as Record<string, unknown>),
+          giftCode: code?.code ?? '',
+        },
+      },
+    }
+    return executeActionNode(workflow, node, ctx, sequential, {
+      missingGuardCode: !code,
+      async onDelivered(rendered) {
+        if (simulated || !config.consumeGiftCode || !code || !rendered.includes(code.code)) return
+        const latest = readWorkflow()
+        if (!latest) return
+        const nodes = latest.nodes.map((entry) => {
+          const cfg = entry.data.triggerConfig
+          if (entry.id !== trigger?.id || !cfg?.giftCodes) return entry
+          const giftCodes = cfg.giftCodes.map((group) => ({
+            ...group,
+            codes:
+              group.level === code.level
+                ? group.codes.filter((value) => value !== code.code)
+                : group.codes,
+          }))
+          return { ...entry, data: { ...entry.data, triggerConfig: { ...cfg, giftCodes } } }
+        })
+        await autoActionStore.getState().saveWorkflow({ ...latest, nodes })
+      },
+    })
+  }
+  return context.dryRun ? run() : sequenceGuardCode(workflow.id, run)
+}
+
 async function executeActionNode(
   workflow: AutoActionWorkflow,
   node: FlowGraphNode,
   ctx: ExecutionContext,
   sequential: boolean,
+  delivery?: { missingGuardCode: boolean; onDelivered: (rendered: string) => Promise<void> },
 ): Promise<{ rendered: string; ok: boolean; error?: string }> {
   const actionType = node.data.actionType ?? ActionType.SEND_DANMAKU
   const cfg = node.data.actionConfig ?? {}
@@ -248,6 +308,12 @@ async function executeActionNode(
   }
 
   try {
+    if (
+      delivery?.missingGuardCode &&
+      /\{\{\s*(?:guard\.giftCode|gift\.code)\s*\}\}/.test(pickedLine)
+    ) {
+      throw new Error('当前大航海等级无可用礼品码')
+    }
     const result =
       (await executeConfiguredAction(actionType, {
         cfg,
@@ -258,6 +324,7 @@ async function executeActionNode(
         uname,
         workflowName: workflow.name,
       })) ?? rendered
+    await delivery?.onDelivered(rendered)
 
     await appendHistoryRecord({
       category: resolveHistoryCategory(actionType),
@@ -760,12 +827,12 @@ export const autoActionStore = createStore<AutoActionState>((set, get) => ({
           }
           return
         } else if (node.type === 'action') {
-          const res = await executeActionNode(
-            wf,
-            node,
-            ctx,
-            trigCfg.schedulingMode === 'sequential',
-          )
+          const sequential = trigCfg.schedulingMode === 'sequential'
+          const guardPrivate =
+            trigger === TriggerType.GUARD && node.data.actionType === ActionType.SEND_PRIVATE_MSG
+          const res = await (guardPrivate
+            ? executeGuardPrivateMessage(wf, node, ctx, sequential)
+            : executeActionNode(wf, node, ctx, sequential))
           results.push({ workflowId: wf.id, nodeId: node.id, ...res })
         }
 

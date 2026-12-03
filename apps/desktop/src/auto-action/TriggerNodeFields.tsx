@@ -10,6 +10,7 @@ import {
   SelectValue,
   SettingRow,
   Switch,
+  Textarea,
 } from '@vtsuru/ui'
 import { useId } from 'react'
 
@@ -293,6 +294,77 @@ const guardLevels = [
   [3, '舰长'],
 ] as const
 
+function GuardFields({ config, onChange }: FieldProps) {
+  const groups = config.giftCodes ?? []
+  return (
+    <>
+      <FormField
+        label="大航海等级"
+        description="未选择时接受所有等级"
+      >
+        {guardLevels.map(([level, name]) => (
+          <label
+            key={level}
+            className="flex items-center gap-2"
+          >
+            <Checkbox
+              checked={config.guardLevels?.includes(level) ?? false}
+              onCheckedChange={(checked) => {
+                const selected = new Set(config.guardLevels)
+                if (checked) selected.add(level)
+                else selected.delete(level)
+                onChange({ guardLevels: [...selected] })
+              }}
+            />
+            {name}
+          </label>
+        ))}
+      </FormField>
+      <SettingRow
+        title="私信发送成功后移除礼品码"
+        variant="line"
+      >
+        <Switch
+          aria-label="私信发送成功后移除礼品码"
+          checked={config.consumeGiftCode ?? false}
+          onCheckedChange={(consumeGiftCode) => onChange({ consumeGiftCode })}
+        />
+      </SettingRow>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {([...guardLevels, [0, '通用']] as const).map(([level, name]) => (
+          <FormField
+            key={level}
+            label={`${name}礼品码`}
+            description="每行一个，可在私信中使用 {{guard.giftCode}}"
+          >
+            <Textarea
+              aria-label={`${name}礼品码`}
+              key={JSON.stringify(groups.find((group) => group.level === level)?.codes ?? [])}
+              defaultValue={groups.find((group) => group.level === level)?.codes.join('\n') ?? ''}
+              rows={2}
+              onBlur={(event) => {
+                const codes = [
+                  ...new Set(
+                    event.target.value
+                      .split(/\r?\n/)
+                      .map((value) => value.trim())
+                      .filter(Boolean),
+                  ),
+                ]
+                const previous = groups.find((group) => group.level === level)?.codes ?? []
+                if (codes.join('\n') === previous.join('\n')) return
+                onChange({
+                  giftCodes: [...groups.filter((group) => group.level !== level), { level, codes }],
+                })
+              }}
+            />
+          </FormField>
+        ))}
+      </div>
+    </>
+  )
+}
+
 export function TriggerNodeFields({ type, config, onChange }: FieldProps & { type: TriggerType }) {
   switch (type) {
     case TriggerType.DANMAKU:
@@ -314,28 +386,10 @@ export function TriggerNodeFields({ type, config, onChange }: FieldProps & { typ
       )
     case TriggerType.GUARD:
       return (
-        <FormField
-          label="大航海等级"
-          description="未选择时接受所有等级"
-        >
-          {guardLevels.map(([level, name]) => (
-            <label
-              key={level}
-              className="flex items-center gap-2"
-            >
-              <Checkbox
-                checked={config.guardLevels?.includes(level) ?? false}
-                onCheckedChange={(checked) => {
-                  const selected = new Set(config.guardLevels)
-                  if (checked) selected.add(level)
-                  else selected.delete(level)
-                  onChange({ guardLevels: [...selected] })
-                }}
-              />
-              {name}
-            </label>
-          ))}
-        </FormField>
+        <GuardFields
+          config={config}
+          onChange={onChange}
+        />
       )
     case TriggerType.SUPER_CHAT:
       return (

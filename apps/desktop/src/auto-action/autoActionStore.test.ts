@@ -20,6 +20,7 @@ const fixture = vi.hoisted(() => ({
   },
   notify: vi.fn(),
   sendDanmaku: vi.fn(),
+  sendPrivateMessage: vi.fn(),
   songSnapshot: vi.fn(),
   queueSnapshot: vi.fn(),
   handlers: new Map<string, (data?: unknown) => void>(),
@@ -71,6 +72,7 @@ vi.mock('../stores/biliAccountStore', () => ({
     getState: () => ({
       getMainAccount: () => fixture.account,
       sendLiveDanmaku: fixture.sendDanmaku,
+      sendPrivateMessage: fixture.sendPrivateMessage,
     }),
   },
   subscribeCookieInvalid: () => () => {},
@@ -423,4 +425,55 @@ it('loads Vue workspaces and preserves their check-in actions, schedule, and exi
     expect.objectContaining({ title: '直播助手', body: '收到小满的签到', showDesktop: false }),
   )
   expect(fixture.sendDanmaku).not.toHaveBeenCalled()
+})
+
+it('assigns guard codes by level, waits for delivery, and does not consume a failed send', async () => {
+  fixture.auth.isDemoMode = false
+  const state = autoActionStore.getState()
+  const rule = createDefaultAutoActionItem(TriggerType.GUARD, ActionType.SEND_PRIVATE_MSG)
+  rule.ignoreCooldown = true
+  rule.template = '兑换码 {{guard.giftCode}} / {{gift.code}}'
+  rule.triggerConfig.consumeGiftCode = true
+  rule.triggerConfig.giftCodes = [
+    { level: 3, codes: ['CAPTAIN'] },
+    { level: 0, codes: ['COMMON'] },
+  ]
+  const workflow = await state.createFromRule(rule)
+  const runGuard = (uid: number, dryRun = false) =>
+    state.runTrigger(TriggerType.GUARD, { uid, guardLevel: 3 }, { workflowId: workflow.id, dryRun })
+  const [preview] = await runGuard(1, true)
+  expect(preview).toMatchObject({ rendered: '兑换码 GUARD-DEMO / GUARD-DEMO' })
+  expect(fixture.sendPrivateMessage).not.toHaveBeenCalled()
+
+  const fail = Promise.withResolvers<void>()
+  fixture.sendPrivateMessage.mockReturnValueOnce(fail.promise).mockResolvedValue(undefined)
+  const first = runGuard(1)
+  const second = runGuard(2)
+  await vi.waitFor(() => expect(fixture.sendPrivateMessage).toHaveBeenCalledTimes(1))
+  fail.reject(new Error('私信失败'))
+  expect(await first).toEqual([expect.objectContaining({ ok: false, error: '私信失败' })])
+  expect(await second).toEqual([expect.objectContaining({ ok: true })])
+  expect(fixture.sendPrivateMessage.mock.calls).toEqual([
+    [1, '兑换码 CAPTAIN / CAPTAIN'],
+    [2, '兑换码 CAPTAIN / CAPTAIN'],
+  ])
+  expect(await runGuard(3)).toEqual([
+    expect.objectContaining({ rendered: '兑换码 COMMON / COMMON', ok: true }),
+  ])
+  expect(await runGuard(4)).toEqual([
+    expect.objectContaining({ ok: false, error: '当前大航海等级无可用礼品码' }),
+  ])
+  expect(fixture.sendPrivateMessage).toHaveBeenCalledTimes(3)
+  expect(fixture.storage.get('autoAction.workflows.v2')).toEqual([
+    expect.objectContaining({
+      legacyRule: expect.objectContaining({
+        triggerConfig: expect.objectContaining({
+          giftCodes: [
+            { level: 3, codes: [] },
+            { level: 0, codes: [] },
+          ],
+        }),
+      }),
+    }),
+  ])
 })
