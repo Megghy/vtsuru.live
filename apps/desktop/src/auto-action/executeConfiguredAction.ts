@@ -50,9 +50,10 @@ const handlers: Record<Exclude<ActionType, ActionType.EXECUTE_COMMAND>, ActionHa
     if (!rendered.trim()) throw new Error('私信内容不能为空')
     await biliAccountStore.getState().sendPrivateMessage(uid, rendered)
   },
-  [ActionType.SEND_NOTIFICATION]: async ({ cfg, rendered, workflowName }) => {
+  [ActionType.SEND_NOTIFICATION]: async ({ cfg, ctx, rendered, workflowName }) => {
+    const title = cfg.notificationTitle ? await renderTemplate(cfg.notificationTitle, ctx) : ''
     await dispatchDesktopNotification({
-      title: cfg.notificationTitle || workflowName,
+      title: title.trim() || workflowName,
       body: rendered || workflowName,
       level: cfg.notificationToastLevel ?? 'info',
       showDesktop: cfg.notificationShowDesktop !== false,
@@ -89,17 +90,32 @@ const handlers: Record<Exclude<ActionType, ActionType.EXECUTE_COMMAND>, ActionHa
     const body = cfg.webhookBodyTemplate
       ? await renderTemplate(cfg.webhookBodyTemplate, ctx)
       : JSON.stringify({ workflow: workflowName, message: rendered, event: ctx.event })
-    await fetch(cfg.webhookUrl.trim(), {
+    const response = await fetch(cfg.webhookUrl.trim(), {
       method: cfg.webhookMethod ?? 'POST',
       headers,
       body,
     })
+    if (!response.ok) throw new Error(`Webhook 请求失败（HTTP ${response.status}）`)
   },
   [ActionType.PLAY_AUDIO]: async ({ cfg }) => {
     if (!cfg.audioSource) throw new Error('未选择音频源')
     const audio = new Audio(cfg.audioSource)
-    audio.volume = cfg.audioVolume ?? 0.8
-    await audio.play()
+    audio.volume = Math.max(0, Math.min(1, cfg.audioVolume ?? 0.8))
+    if (!cfg.audioWaitForEnd) {
+      await audio.play()
+      return
+    }
+    const controller = new AbortController()
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const options = { once: true, signal: controller.signal }
+        audio.addEventListener('ended', () => resolve(), options)
+        audio.addEventListener('error', () => reject(new Error('音频播放中断')), options)
+        void audio.play().catch(reject)
+      })
+    } finally {
+      controller.abort()
+    }
   },
   [ActionType.PNGTUBER_EXPRESSION]: async ({ cfg }) => {
     if (!cfg.pngtuberExpressionId) throw new Error('请选择 PNGtuber 表情')

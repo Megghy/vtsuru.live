@@ -13,6 +13,7 @@ import {
 import { useId } from 'react'
 
 import { useVtsStore } from '../stores/vtsStore'
+import { StandardActionFields } from './StandardActionFields'
 import { ActionType, type ActionConfig } from './types'
 
 function AccessoryField({ value, onChange }: { value: string; onChange: (id: string) => void }) {
@@ -211,6 +212,12 @@ export function ActionNodeFields({
         </>
       )
     default:
-      return null
+      return (
+        <StandardActionFields
+          type={type ?? ActionType.SEND_DANMAKU}
+          config={config}
+          onChange={onChange}
+        />
+      )
   }
 }

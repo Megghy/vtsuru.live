@@ -132,7 +132,10 @@ beforeEach(() => {
   autoActionStore.setState({ workflows: [], history: { danmaku: [], privateMsg: [], command: [] } })
 })
 
-afterEach(() => autoActionStore.getState().dispose())
+afterEach(() => {
+  autoActionStore.getState().dispose()
+  vi.unstubAllGlobals()
+})
 
 async function run(type: ActionType, config: ActionConfig, template = '') {
   const rule = createDefaultAutoActionItem(TriggerType.DANMAKU, type)
@@ -335,4 +338,29 @@ it('filters and deduplicates point orders and uses signed-in check-in responses'
     [34, '已签到'],
     [34, '小满签到，5分'],
   ])
+})
+
+it('keeps an audio action running until its configured end event and preserves mute volume', async () => {
+  class FakeAudio extends EventTarget {
+    volume = 1
+    async play() {}
+  }
+  const audio = new FakeAudio()
+  vi.spyOn(audio, 'play')
+  vi.stubGlobal(
+    'Audio',
+    vi.fn(function createAudio() {
+      return audio
+    }),
+  )
+  const result = run(ActionType.PLAY_AUDIO, {
+    audioSource: '/alert.wav',
+    audioVolume: 0,
+    audioWaitForEnd: true,
+  })
+  await vi.waitFor(() => expect(audio.play).toHaveBeenCalledOnce())
+  expect(autoActionStore.getState().history.command).toHaveLength(0)
+  expect(audio.volume).toBe(0)
+  audio.dispatchEvent(new Event('ended'))
+  await expect(result).resolves.toMatchObject({ ok: true })
 })

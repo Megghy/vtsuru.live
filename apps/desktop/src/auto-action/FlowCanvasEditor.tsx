@@ -700,57 +700,6 @@ export default function FlowCanvasEditor({ workflow, onChange }: FlowCanvasEdito
                     </div>
                   )}
 
-                  {selectedNode.data.actionType === ActionType.SEND_WEBHOOK && (
-                    <FormField label="Webhook URL">
-                      <Input
-                        value={selectedNode.data.actionConfig?.webhookUrl ?? ''}
-                        placeholder="https://example.com/hook"
-                        onChange={(e) =>
-                          updateSelectedNodeData({
-                            actionConfig: {
-                              ...selectedNode.data.actionConfig,
-                              webhookUrl: e.target.value,
-                            },
-                          })
-                        }
-                      />
-                    </FormField>
-                  )}
-
-                  {selectedNode.data.actionType === ActionType.OBS_SWITCH_SCENE && (
-                    <FormField label="OBS 场景名">
-                      <Input
-                        value={selectedNode.data.actionConfig?.obsSceneName ?? ''}
-                        placeholder="例如: 主场景"
-                        onChange={(e) =>
-                          updateSelectedNodeData({
-                            actionConfig: {
-                              ...selectedNode.data.actionConfig,
-                              obsSceneName: e.target.value,
-                            },
-                          })
-                        }
-                      />
-                    </FormField>
-                  )}
-
-                  {selectedNode.data.actionType === ActionType.VTS_HOTKEY && (
-                    <FormField label="VTS 热键 ID / 名称">
-                      <Input
-                        value={selectedNode.data.actionConfig?.vtsHotkeyId ?? ''}
-                        placeholder="输入 VTS 热键 ID"
-                        onChange={(e) =>
-                          updateSelectedNodeData({
-                            actionConfig: {
-                              ...selectedNode.data.actionConfig,
-                              vtsHotkeyId: e.target.value,
-                            },
-                          })
-                        }
-                      />
-                    </FormField>
-                  )}
-
                   <ActionNodeFields
                     type={selectedNode.data.actionType}
                     config={selectedNode.data.actionConfig ?? {}}

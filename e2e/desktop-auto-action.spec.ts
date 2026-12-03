@@ -209,3 +209,47 @@ test('trigger details keep point product filters and free redemption settings ac
   await expect(page.getByLabel('商品名称关键词')).toHaveValue('徽章, 纸飞机')
   await expect(page.getByRole('switch', { name: '包括免费兑换' })).not.toBeChecked()
 })
+
+test('webhook action saves the method and renders the request body, then records HTTP failure', async ({
+  page,
+}) => {
+  await page.addInitScript(() => sessionStorage.setItem('vtsuru.devAutoLoginSuppressed', '1'))
+  await page.goto(`${baseUrl()}/client`)
+  await page.getByRole('button', { name: '体验演示客户端' }).click()
+  await page.goto(`${baseUrl()}/client/auto-action`)
+  await page.getByRole('button', { name: '新建规则', exact: true }).click()
+  await page.locator('.react-flow__node').filter({ hasText: '执行动作' }).click()
+  await page.getByRole('combobox').last().click()
+  await page.getByRole('option', { name: /发送 Webhook/ }).click()
+  const endpoint = `${baseUrl()}/webhook-fixture`
+  await page.getByLabel('Webhook URL').fill(endpoint)
+  await page.getByRole('combobox', { name: 'HTTP 方法' }).click()
+  await page.getByRole('option', { name: 'PUT', exact: true }).click()
+  await page.getByLabel('请求头 JSON').fill('{"X-Source":"automation"}')
+  await page.getByLabel('请求体模板').fill('{"name":"{{user.name}}"}')
+  await expect
+    .poll(
+      async () =>
+        (await savedWorkflows(page))
+          .flatMap(({ nodes }) => nodes)
+          .find(({ data }) => data.actionType === ActionType.SEND_WEBHOOK)?.data.actionConfig,
+    )
+    .toMatchObject({
+      webhookUrl: endpoint,
+      webhookMethod: 'PUT',
+      webhookBodyTemplate: '{"name":"{{user.name}}"}',
+    })
+
+  await page.route(endpoint, (route) => route.fulfill({ status: 422, body: 'fixture' }))
+  await page.reload()
+  await page.getByRole('button', { name: '测试', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('switch').last().click()
+  const requestPromise = page.waitForRequest(endpoint)
+  await dialog.getByRole('button', { name: '立即真实执行' }).click()
+  const request = await requestPromise
+  expect(request.method()).toBe('PUT')
+  expect(request.headers()['x-source']).toBe('automation')
+  expect(request.postDataJSON()).toEqual({ name: '测试舰长' })
+  await expect(dialog.getByText('Webhook 请求失败（HTTP 422）')).toBeVisible()
+})
