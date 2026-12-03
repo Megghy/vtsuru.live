@@ -25,6 +25,14 @@ export interface SongModel {
   sortOrder?: number | null
   proficiency?: string | null
   keyShift?: string | null
+  durationMs?: number | null
+  keyShiftSemitones?: number | null
+  instrumentalUrl?: string | null
+  instrumentalPlatform?: SongPlatform
+  instrumentalSourceId?: string | null
+  lyricSource?: string | null
+  lyricSourceId?: string | null
+  lyricOffsetMs?: number
   aliases: string[]
   options?: SongRequestOption
   requestCount?: number | null
@@ -105,6 +113,14 @@ export function normalizeSongModel(
     sortOrder: raw.sortOrder ?? null,
     proficiency: raw.proficiency ?? null,
     keyShift: raw.keyShift ?? null,
+    durationMs: raw.durationMs,
+    keyShiftSemitones: raw.keyShiftSemitones,
+    instrumentalUrl: raw.instrumentalUrl,
+    instrumentalPlatform: raw.instrumentalPlatform,
+    instrumentalSourceId: raw.instrumentalSourceId,
+    lyricSource: raw.lyricSource,
+    lyricSourceId: raw.lyricSourceId,
+    lyricOffsetMs: raw.lyricOffsetMs,
     aliases: Array.isArray(raw.aliases) ? raw.aliases : [],
     options: raw.options
       ? {
@@ -145,6 +161,14 @@ export function songToAddPayload(song: SongModel): AddSongModel {
     sortOrder: song.sortOrder ?? undefined,
     proficiency: song.proficiency ?? undefined,
     keyShift: song.keyShift ?? undefined,
+    durationMs: song.durationMs,
+    keyShiftSemitones: song.keyShiftSemitones,
+    instrumentalUrl: song.instrumentalUrl,
+    instrumentalPlatform: song.instrumentalPlatform,
+    instrumentalSourceId: song.instrumentalSourceId,
+    lyricSource: song.lyricSource,
+    lyricSourceId: song.lyricSourceId,
+    lyricOffsetMs: song.lyricOffsetMs,
     aliases: song.aliases,
     options: song.options,
   }

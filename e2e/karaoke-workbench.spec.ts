@@ -32,6 +32,7 @@ test('karaoke plays accompaniment and sends the adjusted lyric timeline to OBS',
     lyricOffsetMs: number
   }[] = []
   const resolves: string[] = []
+  const songUpdates: { key: string; song: Record<string, unknown> }[] = []
   await page.route('**/test-accompaniment/*.wav', (route) => {
     const range = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range ?? '')
     const headers = { 'accept-ranges': 'bytes' }
@@ -79,6 +80,12 @@ test('karaoke plays accompaniment and sends the adjusted lyric timeline to OBS',
         resolves.push(url.searchParams.get('sourceId') ?? '')
         data = { requiresHeaders: false, playableUrl: `${origin}/test-accompaniment/search.wav` }
         break
+      case '/api/song-list/update': {
+        const update = request.postDataJSON()
+        songUpdates.push(update)
+        data = { ...song, ...update.song }
+        break
+      }
       case '/api/live-request/playback-state':
         if (request.method() === 'POST') writes.push(request.postDataJSON())
         data = writes.at(-1) ?? null
@@ -129,4 +136,84 @@ test('karaoke plays accompaniment and sends the adjusted lyric timeline to OBS',
   await page.getByRole('tab', { name: '实时队列' }).click()
   await expect(audio).toHaveAttribute('src', /^blob:/)
   await expect(second).toHaveAttribute('aria-current', 'true')
+  await page.getByRole('button', { name: '保存到常驻歌单' }).click()
+  await expect(page.getByText('已保存到常驻歌单')).toBeVisible()
+  expect(songUpdates).toMatchObject([
+    {
+      key: 'fixture-song',
+      song: {
+        name: '演唱曲目',
+        author: ['演唱者'],
+        instrumentalUrl: `${origin}/test-accompaniment/bound.wav`,
+        lyricOffsetMs: 0,
+      },
+    },
+  ])
+})
+
+test('retrying a failed karaoke request link reuses the song already saved', async ({ page }) => {
+  const origin = hostUrl()
+  const item = { id: 77, songName: '尚未收录的曲目', status: 1, from: 0, createAt: Date.now() }
+  const created = {
+    id: 0,
+    key: 'created-song',
+    from: 0,
+    author: [],
+    name: item.songName,
+    lyricOffsetMs: 0,
+  }
+  const inserted: unknown[] = []
+  const linked: unknown[] = []
+  await page.route('**/api/**', (route) => {
+    const request = route.request()
+    const { pathname } = new URL(request.url())
+    const headers = {
+      'access-control-allow-origin': origin,
+      'access-control-allow-credentials': 'true',
+      'access-control-allow-methods': 'GET, POST, OPTIONS',
+      'access-control-allow-headers': '*',
+    }
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
+    let data: unknown = null
+    switch (pathname) {
+      case '/api/account/self':
+        data = { id: 42, name: 'karaoke-fixture', settings: {} }
+        break
+      case '/api/live-request/get-all':
+        data = [item]
+        break
+      case '/api/song-list/add':
+        inserted.push(request.postDataJSON())
+        data = [created]
+        break
+      case '/api/song-list/update':
+        data = created
+        break
+      case '/api/live-request/update-item':
+        linked.push(request.postDataJSON())
+        if (linked.length === 1)
+          return route.fulfill({
+            headers,
+            json: { code: 400, message: '绑定暂时失败', data: null },
+          })
+        data = { ...item, song: created }
+        break
+    }
+    return route.fulfill({ headers, json: { code: 200, message: null, data } })
+  })
+  await page.goto(`${origin}/manage/live-request?token=local-karaoke-fixture`, {
+    waitUntil: 'domcontentloaded',
+  })
+  await page.getByRole('button', { name: '保存到常驻歌单' }).click()
+  await expect(page.getByText('曲目已加入歌单，绑定点播失败：绑定暂时失败')).toBeVisible()
+  await page.getByRole('button', { name: '重试绑定点播' }).click()
+  await expect(page.getByText('已保存到常驻歌单')).toBeVisible()
+  expect(inserted).toMatchObject([[{ name: item.songName, lyricOffsetMs: 0 }]])
+  expect(linked).toEqual(
+    Array.from({ length: 2 }, () => ({
+      id: item.id,
+      songListKey: created.key,
+      clearSongListKey: false,
+    })),
+  )
 })

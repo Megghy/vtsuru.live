@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import type { ResponseSongModel } from '@vtsuru/api/generated'
 import { findActiveLyricIndex } from '@vtsuru/shared'
 import {
   Badge,
@@ -17,6 +18,7 @@ import { AudioLines, FolderOpen, Pause, Play, RotateCcw, Search } from 'lucide-r
 import { useEffect, useId, useRef, useState } from 'react'
 
 import type { LiveRequestItem } from '../types'
+import { KaraokeSongSave } from './KaraokeSongSave'
 import {
   boundAccompaniment,
   platformLabels,
@@ -294,10 +296,12 @@ export function KaraokeWorkbench({
   request,
   userId,
   isDemoMode,
+  onSaved,
 }: {
   request: LiveRequestItem
   userId: number
   isDemoMode: boolean
+  onSaved: (song: ResponseSongModel) => void
 }) {
   const player = useKaraokePlayback(request, userId, isDemoMode)
   function publish(element: HTMLAudioElement) {
@@ -309,9 +313,20 @@ export function KaraokeWorkbench({
       padding="md"
       className="min-w-0 space-y-3"
     >
-      <h2 className="flex items-center gap-2 text-sm font-semibold">
-        <AudioLines className="size-4 text-brand" /> 伴奏演唱台
-      </h2>
+      <div className="flex-between flex-wrap gap-2">
+        <h2 className="flex items-center gap-2 text-sm font-semibold">
+          <AudioLines className="size-4 text-brand" /> 伴奏演唱台
+        </h2>
+        <KaraokeSongSave
+          request={request}
+          source={player.source}
+          offset={player.offset}
+          lyricSource={player.lyricsQuery.data?.source}
+          userId={userId}
+          isDemoMode={isDemoMode}
+          onSaved={onSaved}
+        />
+      </div>
       <audio
         ref={player.audio}
         onTimeUpdate={(event) => player.updateClock(event.currentTarget)}

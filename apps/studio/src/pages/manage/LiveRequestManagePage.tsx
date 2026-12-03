@@ -922,6 +922,13 @@ export default function LiveRequestManagePage() {
                   request={singingItem}
                   userId={accountId}
                   isDemoMode={isDemoMode}
+                  onSaved={(song) =>
+                    setItems((previous) =>
+                      previous.map((item) =>
+                        item.id === singingItem.id ? { ...item, song } : item,
+                      ),
+                    )
+                  }
                 />
               )}
 
