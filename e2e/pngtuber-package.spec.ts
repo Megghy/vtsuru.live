@@ -17,7 +17,7 @@ async function packageFixture(format: 'vue' | 'react', corrupted = false) {
     expressions: [
       {
         id: 'imported',
-        name: '迁移模型',
+        name: format === 'vue' ? '迁移模型' : '早期 React 模型',
         idleImage: path,
         playback: 'restart',
         accessories: [{ id: 'hat', name: '帽子', image: path, x: 12, rotation: 18, front: false }],
@@ -86,7 +86,9 @@ test('Studio imports both PNGTuber package formats and exports a Vue-compatible 
   expect(expr.idleImage).toMatch(/^assets\/[a-f0-9]{64}\.gif$/)
   expect(expr.accessories[0].image).toBe(expr.idleImage)
   expect(await zip.file(expr.idleImage)!.async('nodebuffer')).toEqual(gif)
-  await page.getByText('已成功导入 PNGTuber 形象压缩包').first().waitFor({ state: 'hidden' })
   await load('react')
-  await expect(page.getByText('已成功导入 PNGTuber 形象压缩包')).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: '早期 React 模型 (默认)', exact: true }),
+  ).toBeVisible()
+  await expect(page.getByRole('button', { name: '迁移模型 (默认)', exact: true })).toHaveCount(0)
 })
