@@ -743,6 +743,16 @@ export function TypingCatPanel({ state, patchState, sendAction }: WidgetPanelPro
               />
             </SettingRow>
             <SettingRow
+              title="显示按键标签"
+              variant="compact"
+            >
+              <Switch
+                aria-label="显示按键标签"
+                checked={boolVal(state, 'showKeyChips', true)}
+                onCheckedChange={(v) => patchState({ showKeyChips: v })}
+              />
+            </SettingRow>
+            <SettingRow
               title="显示每分钟按键数"
               variant="compact"
             >
@@ -895,6 +905,7 @@ export function TypingCatPanel({ state, patchState, sendAction }: WidgetPanelPro
               variant="compact"
             >
               <Switch
+                aria-label="双手跟随按键区定位"
                 checked={boolVal(state, 'followKeys', true)}
                 onCheckedChange={(v) => patchState({ followKeys: v })}
               />

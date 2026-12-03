@@ -67,6 +67,40 @@ test('keycast renders and responds to simulated input in both display modes', as
 })
 
 test.describe('3D typing cat', () => {
+  test('projects held key labels onto the keyboard and honors the preview controls', async ({
+    page,
+  }, info) => {
+    await page.getByRole('button', { name: /小猫打字/ }).click()
+    const frame = page.frameLocator('iframe[aria-label="小猫打字 (3D 桌宠) preview"]')
+    const canvas = frame.locator('canvas')
+    await expect(canvas).toBeVisible()
+    const label = (code: string) => frame.locator(`[data-typing-cat-key="${code}"]`)
+    await canvas.dispatchEvent('keydown', { code: 'KeyF', key: 'f' })
+    await canvas.dispatchEvent('keydown', { code: 'Enter', key: 'Enter' })
+    await expect(label('KeyF')).toHaveText('F')
+    await expect(label('Enter')).toHaveText('⏎')
+    await expect(label('Enter')).toHaveCSS('opacity', '1')
+    const left = (await label('KeyF').boundingBox())!
+    const right = (await label('Enter').boundingBox())!
+    expect(left.x).toBeLessThan(right.x)
+    await page.screenshot({ path: info.outputPath('typing-cat-key-labels.png') })
+    await canvas.dispatchEvent('keyup', { code: 'KeyF', key: 'f' })
+    await expect(label('KeyF')).toHaveCount(0)
+    await expect(label('Enter')).toBeVisible()
+    const show = page.getByRole('switch', { name: '显示按键标签' })
+    await show.click()
+    await expect(label('Enter')).toHaveCount(0)
+    await canvas.dispatchEvent('keydown', { code: 'Digit3', key: '3' })
+    await expect(label('Digit3')).toHaveCount(0)
+    await canvas.dispatchEvent('keyup', { code: 'Digit3', key: '3' })
+    await show.click()
+    await canvas.dispatchEvent('keydown', { code: 'Digit3', key: '3' })
+    await expect(label('Digit3')).toHaveText('3')
+    await page.getByRole('tab', { name: '行为与直播联动' }).click()
+    await page.getByRole('switch', { name: '双手跟随按键区定位' }).click()
+    await expect(label('Digit3')).toHaveCount(0)
+  })
+
   test('plays a three-tap burst and gates simulated danmaku on the live reaction switch', async ({
     page,
   }) => {

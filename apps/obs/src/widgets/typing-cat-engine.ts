@@ -1,5 +1,8 @@
 import * as THREE from 'three'
 
+import { createTypingCatKeyChips } from './typing-cat-key-chips'
+import { createTypingCatKeyboard } from './typing-cat-keyboard'
+
 export type TypingCatCoatId = 'tuxedo' | 'orange' | 'tabby' | 'calico' | 'white' | 'blue'
 export type TypingCatDeskThemeId = 'classic' | 'dark' | 'sakura' | 'mint' | 'cyber'
 
@@ -146,6 +149,8 @@ export interface TypingCatOptions {
   coat: TypingCatCoatId
   deskTheme: TypingCatDeskThemeId
   showKeyboard: boolean
+  followKeys: boolean
+  showKeyChips: boolean
   showMouse: boolean
   leftMouse: boolean
   showOutline: boolean
@@ -169,7 +174,9 @@ export interface TypingCatOptions {
 
 export interface TypingCatController {
   setOptions: (opts: TypingCatOptions) => void
-  tapKey: (code?: string) => void
+  tapKey: (code: string) => void
+  keyDown: (code: string) => void
+  keyUp: (code: string) => void
   mouseHit: (button?: string) => void
   triggerAction: (type: string) => void
   destroy: () => void
@@ -355,26 +362,10 @@ export function mountTypingCatScene(
   tailGroup.add(tailMesh)
   catGroup.add(tailGroup)
 
-  // Desk & Keyboard & Mouse
-  const keyboardGroup = new THREE.Group()
-  const kbBase = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.12, 0.85), deskMat)
-  kbBase.position.set(-0.18, 0.06, 0.78)
-  keyboardGroup.add(kbBase)
-
-  const keyMeshes: THREE.Mesh[] = []
-  for (let row = 0; row < 4; row += 1) {
-    for (let col = 0; col < 10; col += 1) {
-      const isAccent = (row === 0 && col === 0) || (row === 3 && col === 4)
-      const km = new THREE.Mesh(
-        new THREE.BoxGeometry(0.17, 0.06, 0.15),
-        isAccent ? keyAccentMat : keyMat,
-      )
-      km.position.set(-1.12 + col * 0.21, 0.14, 0.5 + row * 0.18)
-      keyboardGroup.add(km)
-      keyMeshes.push(km)
-    }
-  }
-  rootGroup.add(keyboardGroup)
+  const keyboard = createTypingCatKeyboard(deskMat, keyMat, keyAccentMat)
+  const keyChips = createTypingCatKeyChips(container)
+  const heldKeys = new Map<string, number>()
+  rootGroup.add(keyboard.group)
 
   const mouseGroup = new THREE.Group()
   const mouseMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.24, 8, 14), mouseMat)
@@ -420,11 +411,12 @@ export function mountTypingCatScene(
     glassesGroup.visible = next.accessories.glasses
     crownGroup.visible = next.accessories.crown
 
-    keyboardGroup.visible = next.showKeyboard
+    keyboard.group.visible = next.showKeyboard
     mouseGroup.visible = next.showMouse
     mouseGroup.position.x = next.leftMouse ? -2.5 : 0
     rootGroup.scale.x = next.mirror ? -1 : 1
     rootGroup.rotation.y = (next.cameraYaw * Math.PI) / 180
+    if (!next.showKeyChips || !next.followKeys) keyChips.clear()
   }
 
   applyOptions(initialOpts)
@@ -439,15 +431,34 @@ export function mountTypingCatScene(
   let lastInputAt = performance.now()
   let lastAutoTapAt = 0
   const hitTimes: number[] = []
-  let activeKeyIdx = 0
+  let leftKey: THREE.Mesh | undefined
+  let rightKey: THREE.Mesh | undefined
 
-  const recordTap = (side: 'L' | 'R') => {
+  const recordTap = (code: string, hold = false) => {
+    if (!code) return
+    const now = performance.now()
+    if (hold) {
+      if ((heldKeys.get(code) ?? 0) > now) return
+      heldKeys.set(code, now + 1400)
+    }
     sleeping = false
-    lastInputAt = performance.now()
-    hitTimes.push(lastInputAt)
-    activeKeyIdx = (activeKeyIdx + 1) % keyMeshes.length
-    if (side === 'L') leftTap = 1
-    else rightTap = 1
+    lastInputAt = now
+    hitTimes.push(now)
+    const key = keyboard.keys.get(code)
+    const isRight = /Key[YUIOHJKLMNP]|Enter|Backspace|ShiftRight/i.test(code)
+    if (isRight) {
+      rightTap = 1
+      rightKey = opts.followKeys ? key?.mesh : undefined
+    } else {
+      leftTap = 1
+      leftKey = opts.followKeys ? key?.mesh : undefined
+    }
+    if (key && opts.followKeys && opts.showKeyChips) keyChips.show(code, key.label, key.mesh, hold)
+  }
+
+  const releaseKey = (code: string) => {
+    heldKeys.delete(code)
+    keyChips.release(code)
   }
 
   const onResize = () => {
@@ -469,10 +480,10 @@ export function mountTypingCatScene(
   let lastTs = performance.now()
   let lastKpmEmit = 0
   const burstTimers = new Set<number>()
-  const scheduleBurstTap = (side: 'L' | 'R', delay: number) => {
+  const scheduleBurstTap = (code: string, delay: number) => {
     const timer = window.setTimeout(() => {
       burstTimers.delete(timer)
-      recordTap(side)
+      recordTap(code)
     }, delay)
     burstTimers.add(timer)
   }
@@ -486,7 +497,7 @@ export function mountTypingCatScene(
       const interval = opts.autoTyping === 'fast' ? 110 : opts.autoTyping === 'normal' ? 220 : 420
       if (now - lastAutoTapAt >= interval) {
         lastAutoTapAt = now
-        recordTap(Math.random() > 0.5 ? 'L' : 'R')
+        recordTap(Math.random() > 0.5 ? 'KeyF' : 'KeyJ')
       }
     }
 
@@ -515,13 +526,22 @@ export function mountTypingCatScene(
 
     pawL.position.y = 0.42 - leftTap * 0.22
     pawR.position.y = 0.42 - (rightTap || mouseTap) * 0.22
-    pawR.position.x = mouseTap > 0.05 ? (opts.leftMouse ? -1.1 : 1.1) : 0.42
-
-    // Key depression
-    keyMeshes.forEach((km, idx) => {
-      const down = (leftTap > 0.2 || rightTap > 0.2) && idx === activeKeyIdx
-      km.position.y = down ? 0.11 : 0.14
-    })
+    pawL.position.x = THREE.MathUtils.lerp(-0.42, leftKey?.position.x ?? -0.42, leftTap)
+    pawL.position.z = THREE.MathUtils.lerp(0.48, leftKey?.position.z ?? 0.48, leftTap)
+    pawR.position.x =
+      mouseTap > 0.05
+        ? opts.leftMouse
+          ? -1.1
+          : 1.1
+        : THREE.MathUtils.lerp(0.42, rightKey?.position.x ?? 0.42, rightTap)
+    pawR.position.z = THREE.MathUtils.lerp(0.48, rightKey?.position.z ?? 0.48, rightTap)
+    for (const { mesh } of keyboard.keys.values()) {
+      const tapped = (leftTap > 0.2 && mesh === leftKey) || (rightTap > 0.2 && mesh === rightKey)
+      mesh.position.y = tapped ? 0.11 : 0.14
+    }
+    for (const [code, expiresAt] of heldKeys) {
+      if (now >= expiresAt) heldKeys.delete(code)
+    }
 
     // Head / idle / sleep motion
     if (sleeping) {
@@ -547,6 +567,7 @@ export function mountTypingCatScene(
     tailGroup.rotation.z = Math.sin(t * (isTurbo ? 12 : 3.2)) * (isTurbo ? 0.48 : 0.25)
 
     renderer.render(scene, camera)
+    keyChips.update(now, camera, renderer)
     rafId = requestAnimationFrame(animate)
   }
 
@@ -554,10 +575,9 @@ export function mountTypingCatScene(
 
   return {
     setOptions: applyOptions,
-    tapKey: (code?: string) => {
-      const isRight = Boolean(code && /Key[YUIOHJKLMNP]|Enter|Backspace|ShiftRight/i.test(code))
-      recordTap(isRight ? 'R' : 'L')
-    },
+    tapKey: (code) => recordTap(code),
+    keyDown: (code) => recordTap(code, true),
+    keyUp: releaseKey,
     mouseHit: () => {
       sleeping = false
       lastInputAt = performance.now()
@@ -575,11 +595,13 @@ export function mountTypingCatScene(
         sleeping = false
         lastInputAt = performance.now()
       } else if (type === 'BURST') {
-        recordTap('L')
-        scheduleBurstTap('R', 90)
-        scheduleBurstTap('L', 180)
+        recordTap('KeyF')
+        scheduleBurstTap('KeyJ', 90)
+        scheduleBurstTap('KeyD', 180)
       } else if (type === 'CLEAR') {
         hitTimes.length = 0
+        heldKeys.clear()
+        keyChips.clear()
         sleeping = false
       }
     },
@@ -588,6 +610,8 @@ export function mountTypingCatScene(
       for (const timer of burstTimers) window.clearTimeout(timer)
       ro.disconnect()
       renderer.domElement.removeEventListener('click', onClick)
+      keyChips.clear()
+      keyboard.dispose()
       renderer.dispose()
       container.innerHTML = ''
     },

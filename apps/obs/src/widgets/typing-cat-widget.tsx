@@ -17,6 +17,8 @@ export function TypingCatWidget({ config, subscribeFrame, subscribeAction }: Obs
   const coat = readStr(config, ['coat'], 'tuxedo') as TypingCatCoatId
   const deskTheme = readStr(config, ['deskTheme'], 'classic') as TypingCatDeskThemeId
   const showKeyboard = readBool(config, ['showKeyboard'], true)
+  const followKeys = readBool(config, ['followKeys'], true)
+  const showKeyChips = readBool(config, ['showKeyChips'], true)
   const showMouse = readBool(config, ['showMouse'], true)
   const leftMouse = readBool(config, ['leftMouse'], false)
   const showSpeedBadge = readBool(config, ['showSpeedBadge'], false)
@@ -39,6 +41,8 @@ export function TypingCatWidget({ config, subscribeFrame, subscribeAction }: Obs
     coat,
     deskTheme,
     showKeyboard,
+    followKeys,
+    showKeyChips,
     showMouse,
     leftMouse,
     showOutline,
@@ -81,13 +85,17 @@ export function TypingCatWidget({ config, subscribeFrame, subscribeAction }: Obs
     void init()
 
     const onKeyDown = (e: KeyboardEvent) => {
-      ctrl?.tapKey(e.code || e.key)
+      if (!e.repeat) ctrl?.keyDown(e.code || e.key)
+    }
+    const onKeyUp = (e: KeyboardEvent) => {
+      ctrl?.keyUp(e.code || e.key)
     }
     const onMouseDown = (e: MouseEvent) => {
       ctrl?.mouseHit(String(e.button))
     }
 
     window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
     window.addEventListener('mousedown', onMouseDown)
 
     const unsubFrame = subscribeFrame?.((payload) => {
@@ -97,7 +105,11 @@ export function TypingCatWidget({ config, subscribeFrame, subscribeAction }: Obs
 
     const unsubAction = subscribeAction?.((action) => {
       const type = readStr(action, ['type'])
-      if (type === 'KEY_DOWN' || type === 'KEY_TAP') {
+      if (type === 'KEY_DOWN') {
+        ctrl?.keyDown(readStr(action, ['code']))
+      } else if (type === 'KEY_UP') {
+        ctrl?.keyUp(readStr(action, ['code']))
+      } else if (type === 'KEY_TAP') {
         ctrl?.tapKey(readStr(action, ['code']))
       } else if (type === 'MOUSE_DOWN') {
         ctrl?.mouseHit(readStr(action, ['button']))
@@ -109,6 +121,7 @@ export function TypingCatWidget({ config, subscribeFrame, subscribeAction }: Obs
     return () => {
       disposed = true
       window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('mousedown', onMouseDown)
       unsubFrame?.()
       unsubAction?.()
@@ -127,7 +140,7 @@ export function TypingCatWidget({ config, subscribeFrame, subscribeAction }: Obs
     >
       <div
         ref={containerRef}
-        className="size-full"
+        className="relative size-full"
       />
       {showSpeedBadge && (
         <Badge
