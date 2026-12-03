@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 
 import { asRecord, readArray, readBool, readNum, readStr } from '../lib/obs-params'
 import { PngTuberCollabWidget } from './pngtuber-collab-widget'
+import { PngtuberLayers } from './pngtuber-layers'
 import { usePngtuberSignals } from './use-pngtuber-signals'
 import type { ObsWidgetRenderProps } from './widget-types'
 
@@ -19,7 +20,7 @@ interface PngtuberAccessorySpec {
   front: boolean
 }
 
-interface PngtuberExpressionSpec {
+export interface PngtuberExpressionSpec {
   id: string
   name: string
   idleImage: string
@@ -200,6 +201,7 @@ export function PngtuberStage({
   muted,
   away,
   fallbackName = 'PNGTuber',
+  onAssetError,
 }: {
   cfg: NormalizedPngtuberConfig
   isSpeaking: boolean
@@ -208,6 +210,7 @@ export function PngtuberStage({
   muted: boolean
   away: boolean
   fallbackName?: string
+  onAssetError?: (error: string) => void
 }) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const [containerSize, setContainerSize] = useState({ w: cfg.canvasWidth, h: cfg.canvasHeight })
@@ -258,16 +261,12 @@ export function PngtuberStage({
     cfg.expressions.find((e) => e.id === cfg.defaultExpressionId) ??
     cfg.expressions[0]!
 
-  const selectSlotUrl = (): string => {
-    if (speaking && expr.shoutImage && volume >= cfg.shoutThreshold) return expr.shoutImage
-    const base = speaking
-      ? expr.speakingImage || expr.idleImage
-      : expr.idleImage || expr.speakingImage
-    const blinkUrl = blinking ? (speaking ? expr.speakingBlinkImage : expr.idleBlinkImage) : ''
-    return blinkUrl || base
-  }
-
-  const activeUrl = selectSlotUrl()
+  const shout = speaking && volume >= cfg.shoutThreshold ? expr.shoutImage : ''
+  const base =
+    shout ||
+    (speaking ? expr.speakingImage || expr.idleImage : expr.idleImage || expr.speakingImage)
+  const blink = blinking && !shout ? (speaking ? expr.speakingBlinkImage : expr.idleBlinkImage) : ''
+  const activeUrl = blink || base
   const speakAnim = expr.speakingAnimation || cfg.speakingAnimation
   const idleAnim = expr.idleAnimation || cfg.idleAnimation
   const motionClass = speaking
@@ -330,50 +329,26 @@ export function PngtuberStage({
               motionClass,
             )}
           >
-            {activeUrl ? (
-              <img
-                src={activeUrl}
-                alt={expr.name}
-                draggable={false}
-                className={cn(
-                  'absolute inset-0 z-[2] size-full object-contain object-bottom',
-                  cfg.pixelated && '[image-rendering:pixelated]',
-                )}
-              />
-            ) : (
-              <div
-                className={cn(
-                  'm-auto flex size-40 items-center justify-center rounded-full border-4 bg-gradient-to-br from-slate-800/90 to-slate-950/95 text-2xl font-bold text-slate-50 shadow-xl',
-                  speaking ? 'border-emerald-400' : 'border-slate-500/35',
-                )}
-              >
-                {fallbackName.slice(0, 2).toUpperCase()}
-              </div>
-            )}
-
-            {expr.accessories.map((acc) => {
-              const vis =
-                acc.visible === 'always' ||
-                (acc.visible === 'speaking' && speaking) ||
-                (acc.visible === 'idle' && !speaking)
-              if (!vis) return null
-              return (
-                <img
-                  key={acc.id}
-                  src={acc.image}
-                  alt={acc.name}
-                  draggable={false}
+            <PngtuberLayers
+              expressions={cfg.expressions}
+              expression={expr}
+              selected={activeUrl}
+              base={base}
+              speaking={speaking}
+              duration={cfg.transitionMs}
+              pixelated={cfg.pixelated}
+              onError={onAssetError}
+              fallback={
+                <div
                   className={cn(
-                    'absolute inset-0 size-full origin-bottom object-contain object-bottom',
-                    cfg.pixelated && '[image-rendering:pixelated]',
+                    'm-auto flex size-40 items-center justify-center rounded-full border-4 bg-slate-950/95 text-2xl font-bold text-slate-50 shadow-xl',
+                    speaking ? 'border-emerald-400' : 'border-slate-500/35',
                   )}
-                  style={{
-                    zIndex: acc.front ? 3 : 1,
-                    transform: `translate(${acc.x}px, ${acc.y}px) rotate(${acc.rotation}deg) scale(${acc.scale})`,
-                  }}
-                />
-              )
-            })}
+                >
+                  {fallbackName.slice(0, 2).toUpperCase()}
+                </div>
+              }
+            />
           </div>
         </div>
       </div>
@@ -399,6 +374,7 @@ function PngTuberSoloWidget(props: ObsWidgetRenderProps) {
   const fallbackName = readStr(config, ['name', 'label'], 'PNGTuber')
   const signals = usePngtuberSignals(props, cfg.threshold, cfg.shoutThreshold)
   const rtState = signals.runtime
+  const [assetError, setAssetError] = useState('')
   const [micSample, setMicSample] = useState({ volume: 0, speaking: false, error: '' })
 
   // Local microphone VAD when inputMode === 'microphone'
@@ -525,6 +501,7 @@ function PngTuberSoloWidget(props: ObsWidgetRenderProps) {
         muted={rtState.muted ?? false}
         away={rtState.away ?? false}
         fallbackName={fallbackName}
+        onAssetError={setAssetError}
       />
 
       {debug && (
@@ -549,6 +526,7 @@ function PngTuberSoloWidget(props: ObsWidgetRenderProps) {
                     ? '说话中'
                     : '安静'}
             </div>
+            {assetError && <div className="text-amber-300">{assetError}</div>}
             {micSample.error && <div className="text-amber-300">{micSample.error}</div>}
           </CardContent>
         </Card>

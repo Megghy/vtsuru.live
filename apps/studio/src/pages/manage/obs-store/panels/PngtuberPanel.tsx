@@ -738,6 +738,26 @@ export function PngtuberPanel({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-border/60">
+                <FormField
+                  label="动图播放"
+                  description="重播和单次播放仅支持已上传的站内素材。"
+                >
+                  <Select
+                    value={activeExpr.playback || 'continue'}
+                    onValueChange={(value) => {
+                      if (value) updateExpression(activeExpr.id, { playback: value })
+                    }}
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="continue">继续播放</SelectItem>
+                      <SelectItem value="restart">激活时重播</SelectItem>
+                      <SelectItem value="once">播放一次</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </FormField>
                 <FormField label="该表情专属说话动画">
                   <Select
                     value={activeExpr.speakingAnimation || '__inherit__'}
@@ -1117,6 +1137,15 @@ export function PngtuberPanel({
               <ColorPicker
                 value={strVal(state, 'glowColor', '#38bdf8')}
                 onChange={(v) => patchState({ glowColor: v })}
+              />
+            </FormField>
+            <FormField label="切图过渡 (ms)">
+              <NumberField
+                value={numVal(state, 'transitionMs', 0)}
+                min={0}
+                max={1000}
+                step={10}
+                onValueChange={(value) => patchState({ transitionMs: value ?? 0 })}
               />
             </FormField>
             <FormField label="画布参考宽度 (px)">
