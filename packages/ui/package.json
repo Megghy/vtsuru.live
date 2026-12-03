@@ -10,6 +10,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./lite": "./src/lite.ts",
+    "./obs-diagnostics": "./src/obs-diagnostics.ts",
     "./schedule": "./src/schedule/index.ts",
     "./styles.css": "./src/styles/tokens.css"
   },

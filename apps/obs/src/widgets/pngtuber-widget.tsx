@@ -1,10 +1,11 @@
 import { isSafeHttpUrl } from '@vtsuru/shared'
 import { Badge, Card, CardContent, CardHeader, CardTitle, cn } from '@vtsuru/ui/lite'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react'
 
 import { asRecord, readArray, readBool, readNum, readStr } from '../lib/obs-params'
 import { PngTuberCollabWidget } from './pngtuber-collab-widget'
 import { PngtuberLayers } from './pngtuber-layers'
+import { usePngtuberMicrophone } from './use-pngtuber-microphone'
 import { usePngtuberSignals } from './use-pngtuber-signals'
 import type { ObsWidgetRenderProps } from './widget-types'
 
@@ -368,6 +369,8 @@ export function PngTuberWidget(props: ObsWidgetRenderProps) {
   )
 }
 
+const PngtuberMicrophoneControls = lazy(() => import('./pngtuber-microphone-controls'))
+
 function PngTuberSoloWidget(props: ObsWidgetRenderProps) {
   const { userId = '', channel = 'default', config, runtime, debug, isReady } = props
   const cfg = normalizePngtuberConfig(config)
@@ -375,113 +378,14 @@ function PngTuberSoloWidget(props: ObsWidgetRenderProps) {
   const signals = usePngtuberSignals(props, cfg.threshold, cfg.shoutThreshold)
   const rtState = signals.runtime
   const [assetError, setAssetError] = useState('')
-  const [micSample, setMicSample] = useState({ volume: 0, speaking: false, error: '' })
-
-  // Local microphone VAD when inputMode === 'microphone'
-  useEffect(() => {
-    if (cfg.inputMode !== 'microphone' || !isReady) return
-    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) return
-
-    let disposed = false
-    let stream: MediaStream | null = null
-    let audioCtx: AudioContext | null = null
-    let rafId = 0
-
-    const startMic = async () => {
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            noiseSuppression: cfg.noiseSuppression,
-            echoCancellation: true,
-            autoGainControl: false,
-          },
-        })
-        if (disposed) {
-          stream.getTracks().forEach((t) => t.stop())
-          return
-        }
-        audioCtx = new AudioContext()
-        const src = audioCtx.createMediaStreamSource(stream)
-        const analyser = audioCtx.createAnalyser()
-        analyser.fftSize = 512
-        src.connect(analyser)
-        const data = new Uint8Array(analyser.frequencyBinCount)
-
-        let speaking = false
-        let aboveSince = 0
-        let belowSince = 0
-
-        const tick = () => {
-          if (disposed) return
-          analyser.getByteTimeDomainData(data)
-          let sum = 0
-          for (let i = 0; i < data.length; i += 1) {
-            const v = ((data[i] ?? 128) - 128) / 128
-            sum += v * v
-          }
-          const rms = Math.sqrt(sum / data.length)
-          const vol = Math.min(100, rms * 260 * cfg.gain)
-          const now = performance.now()
-
-          if (!speaking) {
-            if (vol >= cfg.threshold) {
-              if (!aboveSince) aboveSince = now
-              if (now - aboveSince >= cfg.attackDelay) {
-                speaking = true
-                belowSince = 0
-              }
-            } else {
-              aboveSince = 0
-            }
-          } else if (vol < cfg.closeThreshold) {
-            if (!belowSince) belowSince = now
-            if (now - belowSince >= cfg.releaseDelay) {
-              speaking = false
-              aboveSince = 0
-            }
-          } else {
-            belowSince = 0
-          }
-
-          setMicSample({ volume: vol, speaking, error: '' })
-          rafId = requestAnimationFrame(tick)
-        }
-
-        rafId = requestAnimationFrame(tick)
-      } catch (err) {
-        if (!disposed) {
-          setMicSample((prev) => ({
-            ...prev,
-            error: err instanceof Error ? err.message : '麦克风不可用',
-          }))
-        }
-      }
-    }
-
-    void startMic()
-
-    return () => {
-      disposed = true
-      cancelAnimationFrame(rafId)
-      stream?.getTracks().forEach((t) => t.stop())
-      void audioCtx?.close().catch(() => {})
-    }
-  }, [
-    cfg.attackDelay,
-    cfg.closeThreshold,
-    cfg.gain,
-    cfg.inputMode,
-    cfg.noiseSuppression,
-    cfg.releaseDelay,
-    cfg.threshold,
-    isReady,
-  ])
+  const localMic = cfg.inputMode === 'microphone' && !props.mock
+  const microphone = usePngtuberMicrophone(localMic && Boolean(isReady), Boolean(debug), cfg)
 
   const voice =
     signals.testVoice ??
     signals.audio ??
     (cfg.inputMode === 'microphone'
-      ? micSample
+      ? microphone.sample
       : {
           speaking: rtState.isSpeaking ?? readBool(runtime, ['speaking', 'isTalking']),
           volume: rtState.volume ?? readNum(runtime, ['volume']),
@@ -527,7 +431,14 @@ function PngTuberSoloWidget(props: ObsWidgetRenderProps) {
                     : '安静'}
             </div>
             {assetError && <div className="text-amber-300">{assetError}</div>}
-            {micSample.error && <div className="text-amber-300">{micSample.error}</div>}
+            {microphone.error && localMic && (
+              <div className="text-amber-300">{microphone.error}</div>
+            )}
+            {localMic && isReady && (
+              <Suspense>
+                <PngtuberMicrophoneControls microphone={microphone} />
+              </Suspense>
+            )}
           </CardContent>
         </Card>
       )}
