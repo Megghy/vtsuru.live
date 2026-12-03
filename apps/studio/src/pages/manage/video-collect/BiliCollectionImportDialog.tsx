@@ -99,6 +99,7 @@ export function BiliCollectionImportDialog({
 }: BiliCollectionImportDialogProps) {
   const [urlInput, setUrlInput] = useState('')
   const [parsing, setParsing] = useState(false)
+  const [importing, setImporting] = useState(false)
   const [sourceTitle, setSourceTitle] = useState('')
   const [items, setItems] = useState<BiliCollectionVideoItem[]>([])
   const [selectedBvids, setSelectedBvids] = useState<Set<string>>(new Set())
@@ -109,6 +110,7 @@ export function BiliCollectionImportDialog({
   )
 
   const handleParse = async () => {
+    if (parsing || importing) return
     const trimmed = urlInput.trim()
     if (!trimmed) {
       toast.error('请粘贴 B 站公开收藏夹、合集链接或 BV 号')
@@ -171,19 +173,25 @@ export function BiliCollectionImportDialog({
     }
   }
 
-  const handleConfirm = () => {
-    if (selectedItems.length === 0) {
-      toast.warning('请至少勾选一个视频')
-      return
+  const handleConfirm = async () => {
+    if (!selectedItems.length || importing || parsing) return
+    setImporting(true)
+    try {
+      await onConfirm(selectedItems)
+      onOpenChange(false)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '批量导入失败')
+    } finally {
+      setImporting(false)
     }
-    void onConfirm(selectedItems)
-    onOpenChange(false)
   }
 
   return (
     <Dialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => {
+        if (!importing) onOpenChange(next)
+      }}
     >
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
@@ -312,6 +320,7 @@ export function BiliCollectionImportDialog({
           <Button
             type="button"
             variant="outline"
+            disabled={importing}
             onClick={() => onOpenChange(false)}
           >
             取消
@@ -319,11 +328,11 @@ export function BiliCollectionImportDialog({
           <Button
             type="button"
             variant="brand"
-            disabled={selectedItems.length === 0}
-            onClick={handleConfirm}
+            disabled={selectedItems.length === 0 || importing || parsing}
+            onClick={() => void handleConfirm()}
           >
             <Download className="size-3.5" />
-            {confirmLabel || `确认导入 (${selectedItems.length})`}
+            {importing ? '导入中…' : confirmLabel || `确认导入 (${selectedItems.length})`}
           </Button>
         </DialogFooter>
       </DialogContent>

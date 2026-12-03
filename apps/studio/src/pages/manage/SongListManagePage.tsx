@@ -1,9 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import type {
-  AddSongModel,
-  PostApiSongListDeleteParams,
-  ResponseSongModel,
-  UpdateSongModel,
+import {
+  SongPlatform,
+  type AddSongModel,
+  type BiliCollectionVideoItem,
+  type PostApiSongListDeleteParams,
+  type ResponseSongModel,
+  type UpdateSongModel,
 } from '@vtsuru/api/generated'
 import {
   Badge,
@@ -90,6 +92,8 @@ import {
   type SongFormValues,
   type SongModel,
 } from './song-list/types'
+import { BiliCollectionImportDialog } from './video-collect/BiliCollectionImportDialog'
+import { normalizeBiliCoverUrl } from './video-collect/utils'
 
 function escapeCsvCell(v: string): string {
   return `"${v.replaceAll('"', '""')}"`
@@ -153,6 +157,7 @@ export default function SongListManagePage() {
 
   const [neteaseOpen, setNeteaseOpen] = useState(false)
   const [csvImportOpen, setCsvImportOpen] = useState(false)
+  const [biliImportOpen, setBiliImportOpen] = useState(false)
   const [textImportOpen, setTextImportOpen] = useState(false)
   const [duplicateOpen, setDuplicateOpen] = useState(false)
   const [batchEditOpen, setBatchEditOpen] = useState(false)
@@ -201,6 +206,45 @@ export default function SongListManagePage() {
           : song
       }),
     ])
+  }
+
+  async function importBiliCollection(items: BiliCollectionVideoItem[]) {
+    const names = new Set(songs.map(({ name }) => name.trim().toLowerCase()))
+    const payload: AddSongModel[] = []
+    for (const item of items) {
+      const name = item.title.trim()
+      const key = name.toLowerCase()
+      if (!name || names.has(key)) continue
+      names.add(key)
+      payload.push({
+        id: -1,
+        name,
+        from: SongPlatform.Custom,
+        author: item.ownerName ? [item.ownerName] : [],
+        url: `https://www.bilibili.com/video/${item.bvid}`,
+        cover: normalizeBiliCoverUrl(item.cover) || undefined,
+        tags: item.tags.slice(0, 5),
+        language: [],
+      })
+    }
+    if (payload.length === 0) {
+      toast.info('所选视频标题均已在歌单中')
+      return
+    }
+    const added = isDemoMode
+      ? payload.map((song) =>
+          normalizeSongModel({
+            ...song,
+            tags: song.tags ?? [],
+            aliases: [],
+            lyricOffsetMs: undefined,
+          }),
+        )
+      : (await studioPost<ResponseSongModel[]>('/api/song-list/add', payload)).map(
+          normalizeSongModel,
+        )
+    applyImportedSongs({ added, updated: [] })
+    toast.success(`已从 B 站收藏夹 / 合集导入 ${added.length} 首曲目`)
   }
 
   const publicSongListUrl = `${getStudioOrigin()}/@${encodeURIComponent(account?.name || 'demo')}/songs`
@@ -561,6 +605,10 @@ export default function SongListManagePage() {
                 <DropdownMenuItem onClick={() => setCsvImportOpen(true)}>
                   <Upload className="size-3.5" />
                   从 CSV 导入 / 回导更新
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setBiliImportOpen(true)}>
+                  <CloudDownload className="size-3.5" />
+                  从 B 站收藏夹 / 合集导入
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setDuplicateOpen(true)}>
                   <GitMerge className="size-3.5" />
@@ -1219,6 +1267,17 @@ export default function SongListManagePage() {
           songs={songs}
           isDemoMode={isDemoMode}
           onImported={applyImportedSongs}
+        />
+      )}
+
+      {biliImportOpen && (
+        <BiliCollectionImportDialog
+          open
+          onOpenChange={setBiliImportOpen}
+          title="从 B 站收藏夹 / 合集导入歌单"
+          description="解析公开收藏夹或合集，将选中视频的标题和链接导入歌单。已有同名曲目会被跳过。"
+          isDemoMode={isDemoMode}
+          onConfirm={importBiliCollection}
         />
       )}
 
