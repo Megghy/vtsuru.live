@@ -115,6 +115,7 @@ export interface BiliFetchOptions {
   bodyForm?: Record<string, string | number | boolean | null | undefined>
   bodyJson?: unknown
   timeoutMs?: number
+  captureSetCookie?: boolean
 }
 
 export interface BiliFetchResult {
@@ -122,6 +123,7 @@ export interface BiliFetchResult {
   ok: boolean
   url: string
   headers: Record<string, string>
+  setCookies: string[]
   text: string
   json: unknown
 }
@@ -190,17 +192,13 @@ export async function biliFetchRaw(
     ok: resp.ok,
     url: resp.url || url.toString(),
     headers: respHeaders,
+    setCookies: options.captureSetCookie ? resp.headers.getSetCookie() : [],
     text,
     json,
   }
 }
 
-export async function biliGetJson<T = unknown>(
-  url: string,
-  cookie?: string,
-  query?: Record<string, string | number | boolean | null | undefined>,
-): Promise<T> {
-  const res = await biliFetchRaw(url, { method: 'GET', cookie, query })
+export function readBiliResponseData<T>(res: BiliFetchResult): T {
   const payload = res.json as
     | { code?: number; message?: string; msg?: string; data?: T }
     | undefined
@@ -211,6 +209,15 @@ export async function biliGetJson<T = unknown>(
     throw new Error(payload.message || payload.msg || `B站接口错误 (${payload.code ?? res.status})`)
   }
   return payload.data as T
+}
+
+export async function biliGetJson<T = unknown>(
+  url: string,
+  cookie?: string,
+  query?: Record<string, string | number | boolean | null | undefined>,
+): Promise<T> {
+  const res = await biliFetchRaw(url, { method: 'GET', cookie, query })
+  return readBiliResponseData<T>(res)
 }
 
 export async function biliPostFormJson<T = unknown>(
@@ -230,16 +237,7 @@ export async function biliPostFormJson<T = unknown>(
       ...(csrf && form.csrf_token === undefined ? { csrf_token: csrf } : {}),
     },
   })
-  const payload = res.json as
-    | { code?: number; message?: string; msg?: string; data?: T }
-    | undefined
-  if (!payload || typeof payload !== 'object') {
-    throw new Error(`B站接口返回异常 (HTTP ${res.status})`)
-  }
-  if (payload.code !== 0) {
-    throw new Error(payload.message || payload.msg || `B站接口错误 (${payload.code ?? res.status})`)
-  }
-  return payload.data as T
+  return readBiliResponseData<T>(res)
 }
 
 export interface CookieCloudConfig {

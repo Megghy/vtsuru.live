@@ -1,9 +1,9 @@
 import {
   biliFetchRaw,
   biliGetJson,
-  biliPostFormJson,
   extractCookieValue,
   normalizeBiliCookie,
+  readBiliResponseData,
 } from './biliHttp'
 
 export interface BiliQrGenerateResult {
@@ -158,75 +158,95 @@ async function computeCorrespondPath(timestamp: number): Promise<string> {
     .join('')
 }
 
+const loginCookieNames = ['DedeUserID', 'DedeUserID__ckMd5', 'SESSDATA', 'bili_jct', 'sid']
+const loginCookiePattern =
+  /(?:^|,\s*)(DedeUserID|DedeUserID__ckMd5|SESSDATA|bili_jct|sid)=([^;,]+)/g
+
+function readRefreshedCookie(responseCookies: string[], redirectUrl?: string) {
+  const cookies = new Map<string, string>()
+  if (redirectUrl) {
+    const params = new URL(redirectUrl).searchParams
+    for (const name of loginCookieNames) {
+      const value = params.get(name)
+      if (value) cookies.set(name, value)
+    }
+  }
+  for (const header of responseCookies) {
+    for (const [, name, value] of header.matchAll(loginCookiePattern)) {
+      if (name && value) cookies.set(name, value.trim())
+    }
+  }
+  if (!cookies.get('SESSDATA') || !cookies.get('bili_jct')) {
+    throw new Error('刷新接口未返回完整的新 Cookie')
+  }
+  return [...cookies].map(([name, value]) => `${name}=${value}`).join('; ')
+}
+
 export async function refreshBiliCookieToken(
   rawCookie: string,
   refreshToken: string,
-  force = false,
-): Promise<{ refreshed: boolean; cookie?: string; refreshToken?: string; message?: string }> {
+  force: boolean,
+) {
   const cookie = normalizeBiliCookie(rawCookie)
   const csrf = extractCookieValue(cookie, 'bili_jct')
-  if (!cookie || !csrf || !refreshToken) {
-    return { refreshed: false, message: '缺少 refreshToken 或 bili_jct，无法自动续期' }
-  }
+  if (!csrf) throw new Error('Cookie 缺少 bili_jct，请重新登录 B 站账号')
 
-  const infoRes = await biliGetJson<{ refresh?: boolean; timestamp?: number }>(
+  const status = await biliFetchRaw(
     'https://passport.bilibili.com/x/passport-login/web/cookie/info',
-    cookie,
-    { csrf },
-  )
-  if (!force && !infoRes?.refresh) {
-    return { refreshed: false, message: '当前 Cookie 尚未到续期窗口' }
-  }
-
-  const ts = infoRes?.timestamp || Date.now()
-  const correspondPath = await computeCorrespondPath(ts)
-  const correspondRes = await biliFetchRaw(
-    `https://www.bilibili.com/correspond/1/${correspondPath}`,
-    { cookie },
-  )
-  const match = correspondRes.text.match(/<div id="1-name">([^<]+)<\/div>/)
-  const refreshCsrf = match?.[1]?.trim()
-  if (!refreshCsrf) {
-    throw new Error('未能解析 refresh_csrf')
-  }
-
-  const refreshRes = await biliPostFormJson<{
-    url?: string
-    refresh_token?: string
-  }>('https://passport.bilibili.com/x/passport-login/web/cookie/refresh', cookie, {
-    csrf,
-    refresh_csrf: refreshCsrf,
-    source: 'main_web',
-    refresh_token: refreshToken,
-  })
-
-  let nextCookie = cookie
-  if (refreshRes?.url) {
-    const parsedUrl = new URL(refreshRes.url)
-    const parts: string[] = []
-    for (const k of ['DedeUserID', 'DedeUserID__ckMd5', 'SESSDATA', 'bili_jct', 'sid']) {
-      const val = parsedUrl.searchParams.get(k)
-      if (val) parts.push(`${k}=${val}`)
-    }
-    if (parts.length > 0) {
-      nextCookie = normalizeBiliCookie(`${cookie}; ${parts.join('; ')}`)
-    }
-  }
-
-  const nextCsrf = extractCookieValue(nextCookie, 'bili_jct') || csrf
-  await biliPostFormJson(
-    'https://passport.bilibili.com/x/passport-login/web/confirm/refresh',
-    nextCookie,
     {
-      csrf: nextCsrf,
-      refresh_token: refreshToken,
+      cookie,
+      query: { csrf },
+      timeoutMs: 8000,
     },
-  ).catch(() => {})
+  )
+  const info = readBiliResponseData<{ refresh: boolean; timestamp: number }>(status)
+  if (!Number.isFinite(info?.timestamp)) throw new Error('未获取到有效的续期状态')
+  if (!force && !info.refresh) return null
 
+  const correspondPath = await computeCorrespondPath(info.timestamp)
+  const correspondence = await biliFetchRaw(
+    `https://www.bilibili.com/correspond/1/${correspondPath}`,
+    { cookie, timeoutMs: 8000 },
+  )
+  const refreshCsrf = correspondence.text.match(/<div id="1-name">([^<]+)<\/div>/)?.[1]?.trim()
+  if (!correspondence.ok || !refreshCsrf) throw new Error('未能取得续期校验凭据')
+
+  const response = await biliFetchRaw(
+    'https://passport.bilibili.com/x/passport-login/web/cookie/refresh',
+    {
+      method: 'POST',
+      cookie,
+      timeoutMs: 8000,
+      captureSetCookie: true,
+      bodyForm: {
+        csrf,
+        refresh_csrf: refreshCsrf,
+        source: 'main_web',
+        refresh_token: refreshToken,
+      },
+    },
+  )
+  const data = readBiliResponseData<{ url?: string; refresh_token?: string }>(response)
+  if (!data?.refresh_token) throw new Error('刷新接口未下发新的续期令牌')
+  const nextCookie = readRefreshedCookie(response.setCookies, data.url)
   return {
-    refreshed: true,
-    cookie: nextCookie,
-    refreshToken: refreshRes?.refresh_token ?? refreshToken,
-    message: 'Cookie 续期成功',
+    cookie: normalizeBiliCookie(`${cookie}; ${nextCookie}`),
+    refreshToken: data.refresh_token,
   }
+}
+
+export async function confirmBiliCookieRefresh(cookie: string, previousRefreshToken: string) {
+  const response = await biliFetchRaw(
+    'https://passport.bilibili.com/x/passport-login/web/confirm/refresh',
+    {
+      method: 'POST',
+      cookie,
+      timeoutMs: 8000,
+      bodyForm: {
+        csrf: extractCookieValue(cookie, 'bili_jct'),
+        refresh_token: previousRefreshToken,
+      },
+    },
+  )
+  readBiliResponseData(response)
 }

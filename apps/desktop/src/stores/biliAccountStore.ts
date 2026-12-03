@@ -2,7 +2,11 @@ import { toast } from '@vtsuru/ui'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 
-import { refreshBiliCookieToken, verifyBiliCookieAccount } from '../api/biliAuthApi'
+import {
+  confirmBiliCookieRefresh,
+  refreshBiliCookieToken,
+  verifyBiliCookieAccount,
+} from '../api/biliAuthApi'
 import {
   biliPostFormJson,
   encWbi,
@@ -13,7 +17,8 @@ import {
 } from '../api/biliHttp'
 import { banLiveRoomUser } from '../api/biliLiveApi'
 import { dispatchDesktopNotification } from '../tauri/notifications'
-import { desktopKvSet, readPreviousDesktopKv } from '../tauri/storage'
+import { isTauriRuntime } from '../tauri/runtime'
+import { desktopKvSet, flushDesktopKv, readPreviousDesktopKv } from '../tauri/storage'
 import { desktopAuthStore } from './desktopAuthStore'
 import { settingsStore } from './settingsStore'
 
@@ -65,6 +70,7 @@ interface BiliAccountState {
   cookieCloud: CookieCloudConfig | null
   loaded: boolean
   checkingAll: boolean
+  refreshingAccountIds: ReadonlySet<string>
   danmakuQueue: QueuedMessageTask[]
   pmQueue: QueuedMessageTask[]
   isDanmakuProcessing: boolean
@@ -89,7 +95,10 @@ interface BiliAccountState {
   setFallbackToMain: (fallback: boolean) => Promise<void>
   checkAccount: (id: string) => Promise<boolean | null>
   checkAllAccounts: () => Promise<void>
-  refreshAccountCookie: (id: string, force?: boolean) => Promise<boolean>
+  refreshAccountCookie: (
+    id: string,
+    force?: boolean,
+  ) => Promise<'unchanged' | 'refreshed' | 'unconfirmed'>
   syncFromCookieCloud: (override?: CookieCloudConfig) => Promise<number>
   saveCookieCloud: (config: CookieCloudConfig | null) => Promise<void>
   sendLiveDanmaku: (roomId: number, message: string, color?: number, mode?: number) => Promise<void>
@@ -137,6 +146,7 @@ export const biliAccountStore = createStore<BiliAccountState>((set, get) => ({
   cookieCloud: null,
   loaded: false,
   checkingAll: false,
+  refreshingAccountIds: new Set(),
   danmakuQueue: [],
   pmQueue: [],
   isDanmakuProcessing: false,
@@ -249,7 +259,8 @@ export const biliAccountStore = createStore<BiliAccountState>((set, get) => ({
       name,
       face,
       cookie,
-      refreshToken: refreshToken ?? existing?.refreshToken,
+      refreshToken:
+        refreshToken ?? (cookie === existing?.cookie ? existing.refreshToken : undefined),
       isValid: true,
       alias: alias ?? existing?.alias,
       lastCheckedAt: Date.now(),
@@ -312,22 +323,21 @@ export const biliAccountStore = createStore<BiliAccountState>((set, get) => ({
     if (desktopAuthStore.getState().isDemoMode) return true
 
     const result = await verifyBiliCookieAccount(target.cookie)
-    if (result.valid === null) {
-      return null
-    }
+    const current = get().accounts.find((account) => account.id === id)
+    if (result.valid === null || current?.cookie !== target.cookie) return null
 
-    const wasValid = target.isValid
+    const wasValid = current.isValid
     const updated: BiliAccountItem =
       result.valid === true
         ? {
-            ...target,
+            ...current,
             isValid: true,
             name: result.profile.name,
             face: result.profile.face,
             lastCheckedAt: Date.now(),
           }
         : {
-            ...target,
+            ...current,
             isValid: false,
             lastCheckedAt: Date.now(),
           }
@@ -359,6 +369,13 @@ export const biliAccountStore = createStore<BiliAccountState>((set, get) => ({
     set({ checkingAll: true })
     try {
       for (const acc of get().accounts) {
+        if (acc.refreshToken && isTauriRuntime() && !desktopAuthStore.getState().isDemoMode) {
+          await get()
+            .refreshAccountCookie(acc.id)
+            .catch(() => {
+              console.warn('B 站账号自动续期失败，将继续检查当前 Cookie 状态')
+            })
+        }
         await get().checkAccount(acc.id)
       }
     } finally {
@@ -367,12 +384,39 @@ export const biliAccountStore = createStore<BiliAccountState>((set, get) => ({
   },
 
   async refreshAccountCookie(id, force = false) {
-    const target = get().accounts.find((a) => a.id === id)
-    if (!target?.refreshToken) return false
-    const res = await refreshBiliCookieToken(target.cookie, target.refreshToken, force)
-    if (!res.refreshed || !res.cookie) return false
-    await get().addOrUpdateAccount(res.cookie, res.refreshToken, target.alias)
-    return true
+    const target = get().accounts.find((account) => account.id === id)
+    if (!target?.refreshToken || get().refreshingAccountIds.has(id)) return 'unchanged'
+    if (!isTauriRuntime()) throw new Error('Cookie 续期仅在桌面客户端中可用')
+
+    set({ refreshingAccountIds: new Set([...get().refreshingAccountIds, id]) })
+    try {
+      const refreshed = await refreshBiliCookieToken(target.cookie, target.refreshToken, force)
+      if (!refreshed) return 'unchanged'
+      const current = get().accounts.find((account) => account.id === id)
+      if (current?.cookie !== target.cookie || current.refreshToken !== target.refreshToken) {
+        throw new Error('账号凭据已变更，本次续期结果未应用')
+      }
+      const refreshedMid = Number(extractCookieValue(refreshed.cookie, 'DedeUserID'))
+      if (refreshedMid && current.mid && refreshedMid !== current.mid) {
+        throw new Error('续期返回的账号与当前账号不一致')
+      }
+
+      const updated = { ...current, ...refreshed, isValid: true, lastCheckedAt: Date.now() }
+      const accounts = get().accounts.map((account) => (account.id === id ? updated : account))
+      set({ accounts })
+      await persistPool(accounts)
+      await flushDesktopKv()
+      try {
+        await confirmBiliCookieRefresh(refreshed.cookie, target.refreshToken)
+        return 'refreshed'
+      } catch {
+        return 'unconfirmed'
+      }
+    } finally {
+      const active = new Set(get().refreshingAccountIds)
+      active.delete(id)
+      set({ refreshingAccountIds: active })
+    }
   },
 
   async syncFromCookieCloud(override) {

@@ -231,6 +231,16 @@ export function ClientAccountManagePage() {
     return () => clearInterval(timer)
   }, [bili, qrData])
 
+  async function renewCookie(id: string) {
+    try {
+      const result = await bili.refreshAccountCookie(id, true)
+      if (result === 'refreshed') toast.success('B 站 Cookie 已续期')
+      if (result === 'unconfirmed') toast.warning('新 Cookie 已保存，B 站暂未确认旧令牌失效')
+    } catch (error) {
+      toast.error(`Cookie 续期失败：${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+
   return (
     <div className="flex flex-col gap-4 p-4">
       <PageHeader
@@ -308,7 +318,7 @@ export function ClientAccountManagePage() {
                 return (
                   <div
                     key={acc.id}
-                    className="flex items-center justify-between gap-2 rounded-md border border-border p-2.5 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-2.5 text-xs"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <Avatar className="size-8">
@@ -327,6 +337,16 @@ export function ClientAccountManagePage() {
                       <StatusBadge tone={acc.isValid ? 'success' : 'danger'}>
                         {acc.isValid ? '有效' : '失效'}
                       </StatusBadge>
+                      {isTauriRuntime() && acc.refreshToken && (
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          disabled={bili.refreshingAccountIds.has(acc.id)}
+                          onClick={() => void renewCookie(acc.id)}
+                        >
+                          {bili.refreshingAccountIds.has(acc.id) ? '续期中' : '手动续期'}
+                        </Button>
+                      )}
                       {!isMain && (
                         <Button
                           size="xs"

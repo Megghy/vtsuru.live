@@ -46,6 +46,10 @@ export async function desktopKvSet<T>(key: string, value: T): Promise<void> {
   await getFallbackStorage().set(key, value)
 }
 
+export async function flushDesktopKv(): Promise<void> {
+  if (isTauriRuntime()) await getLazyStore().save()
+}
+
 export async function desktopKvRemove(key: string): Promise<void> {
   if (isTauriRuntime()) {
     await getLazyStore().delete(key)
