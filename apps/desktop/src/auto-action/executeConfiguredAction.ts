@@ -233,7 +233,7 @@ const handlers: Record<Exclude<ActionType, ActionType.EXECUTE_COMMAND>, ActionHa
     return `已发布动态 ${await publishLiveDynamic(rendered, cfg)}`
   },
   [ActionType.DELETE_LIVE_DYNAMIC]: async () => {
-    return `已删除开播动态 ${await deleteLiveDynamic()}`
+    return deleteLiveDynamic()
   },
   [ActionType.SAVE_STREAM_CLIP]: async ({ cfg, workflowName }) => {
     await streamClipStore

@@ -19,6 +19,7 @@ export interface BiliAreaOption {
 export interface BiliStartLiveResult {
   ok: boolean
   needFaceAuth?: boolean
+  changed?: boolean
   faceAuthQrUrl?: string
   rtmpAddr?: string
   rtmpCode?: string
@@ -76,10 +77,12 @@ export async function startBiliLive(
     message?: string
     data?: {
       qr?: string
+      change?: number
+      need_face_auth?: boolean
       rtmp?: { addr?: string; code?: string }
     }
   }
-  if (resp?.code === 60024) {
+  if (resp?.code === 60024 || resp?.data?.need_face_auth) {
     return {
       ok: false,
       needFaceAuth: true,
@@ -92,6 +95,7 @@ export async function startBiliLive(
   }
   return {
     ok: true,
+    changed: resp.data?.change === undefined ? undefined : resp.data.change !== 0,
     rtmpAddr: resp.data?.rtmp?.addr,
     rtmpCode: resp.data?.rtmp?.code,
     message: '开播成功',
@@ -331,7 +335,7 @@ export async function deleteBiliDynamic(cookie: string, dynId: string): Promise<
     {
       method: 'POST',
       cookie,
-      bodyJson: { dyn_id_str: dynId },
+      bodyJson: { dyn_id_str: dynId, dyn_type: 1, rid_str: dynId },
     },
   )
   const payload = res.json as { code?: number; message?: string }
@@ -352,7 +356,7 @@ export async function toggleTopBiliDynamic(
   const res = await biliFetchRaw(`${endpoint}?csrf=${encodeURIComponent(csrf)}`, {
     method: 'POST',
     cookie,
-    bodyJson: { dyn_id_str: dynId },
+    bodyJson: { dyn_str: dynId },
   })
   const payload = res.json as { code?: number; message?: string }
   if (payload?.code !== 0) {

@@ -25,7 +25,6 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-  Textarea,
   toast,
 } from '@vtsuru/ui'
 import {
@@ -34,7 +33,6 @@ import {
   EyeOff,
   Gift,
   MessageSquareOff,
-  Pin,
   Play,
   Radio,
   RefreshCw,
@@ -52,26 +50,24 @@ import {
   banLiveRoomUser,
   checkTianxuanStatus,
   createTianxuanLottery,
-  deleteBiliDynamic,
   deleteShieldKeyword,
   fetchBiliLiveAreas,
-  fetchMyRecentDynamics,
   fetchRoomAdmins,
   fetchShieldKeywords,
   fetchSilentUsers,
-  publishBiliTextDynamic,
   removeRoomAdmin,
   setRoomSilentMode,
   startBiliLive,
   stopBiliLive,
-  toggleTopBiliDynamic,
   unbanLiveRoomUser,
   updateBiliRoomInfo,
   updateBiliRoomNews,
   type BiliAreaOption,
   type BiliSilentUserItem,
 } from '../api/biliLiveApi'
+import { cleanupLiveDynamic, publishOnLiveStart } from '../auto-action/liveDynamicActions'
 import { invalidateTianxuanCheck } from '../auto-action/tianxuanTracking'
+import { LiveDynamicComposer, LiveDynamicPanel } from '../components/LiveDynamicPanel'
 import { LivePreflightPanel } from '../components/LivePreflightPanel'
 import { SectionCard } from '../components/SectionCard'
 import { useBiliAccountStore } from '../stores/biliAccountStore'
@@ -114,10 +110,7 @@ export function ClientLiveManagePage() {
   const [newKeyword, setNewKeyword] = useState('')
   const [silentMinutes, setSilentMinutes] = useState(0)
 
-  const [dynText, setDynText] = useState('')
-  const [dynamics, setDynamics] = useState<
-    Array<{ id: string; text: string; isTop: boolean; pubTime: string }>
-  >([])
+  const [liveControlBusy, setLiveControlBusy] = useState(false)
 
   const [txAwardName, setTxAwardName] = useState('舰长小周边')
   const [txDanmaku, setTxDanmaku] = useState('参加抽奖！')
@@ -126,7 +119,6 @@ export function ClientLiveManagePage() {
   const [txStatusText, setTxStatusText] = useState('')
 
   const cookie = mainAccount?.cookie ?? ''
-  const accountMid = mainAccount?.mid ?? 0
   const roomId = roomInfo?.roomId ?? 0
 
   const loadAreas = useCallback(async () => {
@@ -154,12 +146,6 @@ export function ClientLiveManagePage() {
     setKeywords(kw)
   }, [cookie, isDemoMode, roomId])
 
-  const loadDynamics = useCallback(async () => {
-    if (isDemoMode || !cookie || !accountMid) return
-    const list = await fetchMyRecentDynamics(cookie, accountMid).catch(() => [])
-    setDynamics(list)
-  }, [accountMid, cookie, isDemoMode])
-
   useEffect(() => {
     const timer = window.setTimeout(() => void loadAreas(), 0)
     return () => window.clearTimeout(timer)
@@ -174,10 +160,11 @@ export function ClientLiveManagePage() {
       toast.success('演示模式：已获取模拟推流码')
       return
     }
-    if (!cookie || !roomId) {
+    if (!mainAccount?.isValid || !roomId) {
       toast.warning('请先登录有效 B 站主账号')
       return
     }
+    setLiveControlBusy(true)
     try {
       const res = await startBiliLive(cookie, roomId, Number(selectedAreaId) || 371)
       if (res.needFaceAuth) {
@@ -185,17 +172,58 @@ export function ClientLiveManagePage() {
         toast.warning('需要通过 B 站 App 扫码完成开播人脸认证')
         return
       }
+      if (!res.ok) throw new Error(res.message)
+      setFaceAuthUrl(null)
       if (res.rtmpAddr && res.rtmpCode) {
         setRtmpResult({ addr: res.rtmpAddr, code: res.rtmpCode })
         if (obs.connected) {
-          await obs.setStreamServiceSettings(res.rtmpAddr, res.rtmpCode)
-          toast.success('已开播并自动将推流码写入本地 OBS')
-        } else {
-          toast.success('B 站开播成功，已生成 RTMP 推流地址')
+          try {
+            await obs.setStreamServiceSettings(res.rtmpAddr, res.rtmpCode)
+            toast.success('已将推流码写入本地 OBS')
+          } catch (error) {
+            toast.error(`写入 OBS 推流码失败：${(error as Error).message}`)
+          }
         }
       }
+      if (res.changed !== false) {
+        try {
+          const published = await publishOnLiveStart(mainAccount, titleInput, roomId)
+          if (published) toast.success('已自动发布开播动态')
+        } catch (error) {
+          toast.error(`开播动态：${(error as Error).message}`)
+        }
+      }
+      toast.success('B 站开播成功')
     } catch (err) {
       toast.error(`开播失败: ${err instanceof Error ? err.message : String(err)}`)
+    } finally {
+      setLiveControlBusy(false)
+    }
+  }
+
+  const handleStopLive = async () => {
+    if (isDemoMode) {
+      toast.info('演示模式：已下播')
+      return
+    }
+    if (!mainAccount?.isValid || !roomId) {
+      toast.warning('请先登录有效 B 站主账号')
+      return
+    }
+    setLiveControlBusy(true)
+    try {
+      await stopBiliLive(cookie, roomId)
+      toast.success('已停止直播')
+      const result = await cleanupLiveDynamic(mainAccount, true).catch((error: Error) => {
+        toast.error(`开播动态：${error.message}`)
+        return null
+      })
+      if (result?.restoredId) toast.success('已恢复置顶动态')
+      else if (result?.deletedId) toast.success('已清理开播动态')
+    } catch (error) {
+      toast.error(`下播失败：${(error as Error).message}`)
+    } finally {
+      setLiveControlBusy(false)
     }
   }
 
@@ -238,12 +266,7 @@ export function ClientLiveManagePage() {
           >
             场控与屏蔽词
           </TabsTrigger>
-          <TabsTrigger
-            value="dynamic"
-            onClick={() => void loadDynamics()}
-          >
-            动态联动
-          </TabsTrigger>
+          <TabsTrigger value="dynamic">动态联动</TabsTrigger>
           <TabsTrigger value="tianxuan">天选时刻</TabsTrigger>
           <TabsTrigger value="clip">高能录制切片</TabsTrigger>
         </TabsList>
@@ -336,6 +359,7 @@ export function ClientLiveManagePage() {
                 <div className="flex items-center gap-2 pt-2">
                   <Button
                     size="sm"
+                    disabled={liveControlBusy}
                     onClick={() => void handleStartLive()}
                   >
                     <Play className="size-3.5 mr-1.5" />
@@ -344,14 +368,8 @@ export function ClientLiveManagePage() {
                   <Button
                     size="sm"
                     variant="destructive"
-                    onClick={() => {
-                      if (isDemoMode) {
-                        toast.info('演示模式：已下播')
-                        return
-                      }
-                      if (!cookie || !roomId) return
-                      void stopBiliLive(cookie, roomId).then(() => toast.success('已停止直播'))
-                    }}
+                    disabled={liveControlBusy}
+                    onClick={() => void handleStopLive()}
                   >
                     <Square className="size-3.5 mr-1.5" />
                     停止 B 站直播
@@ -831,77 +849,20 @@ export function ClientLiveManagePage() {
           value="dynamic"
           className="mt-4"
         >
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <SectionCard title="发布直播间动态">
-              <div className="flex flex-col gap-3">
-                <Textarea
-                  rows={4}
-                  value={dynText}
-                  placeholder="主播已经开播啦，欢迎大家来看~"
-                  onChange={(e) => setDynText(e.target.value)}
-                />
-                <Button
-                  size="sm"
-                  disabled={!dynText.trim()}
-                  onClick={() => {
-                    if (isDemoMode) {
-                      toast.success('演示模式：动态已发布')
-                      return
-                    }
-                    if (!cookie) return
-                    void publishBiliTextDynamic(cookie, dynText.trim()).then(() => {
-                      setDynText('')
-                      toast.success('动态发布成功')
-                      void loadDynamics()
-                    })
-                  }}
-                >
-                  发布纯文本动态
-                </Button>
-              </div>
-            </SectionCard>
-
-            <SectionCard title="最近已发布动态">
-              <div className="flex flex-col gap-2">
-                {dynamics.length === 0 ? (
-                  <Empty description="暂无动态记录" />
-                ) : (
-                  dynamics.map((d) => (
-                    <div
-                      key={d.id}
-                      className="rounded border border-border px-3 py-2 text-xs flex items-center justify-between gap-2"
-                    >
-                      <span className="truncate">{d.text}</span>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <Button
-                          size="xs"
-                          variant={d.isTop ? 'secondary' : 'ghost'}
-                          onClick={() => {
-                            if (!cookie) return
-                            void toggleTopBiliDynamic(cookie, d.id, !d.isTop).then(loadDynamics)
-                          }}
-                        >
-                          <Pin className="size-3 mr-1" />
-                          {d.isTop ? '取消置顶' : '置顶'}
-                        </Button>
-                        <Button
-                          size="icon-xs"
-                          variant="ghost"
-                          className="text-destructive"
-                          onClick={() => {
-                            if (!cookie) return
-                            void deleteBiliDynamic(cookie, d.id).then(loadDynamics)
-                          }}
-                        >
-                          <Trash2 className="size-3.5" />
-                        </Button>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </SectionCard>
-          </div>
+          {isDemoMode ? (
+            <LiveDynamicComposer
+              onPublish={() => {
+                toast.success('演示模式：动态已发布')
+              }}
+            />
+          ) : !mainAccount?.isValid ? (
+            <Empty description="请先登录有效 B 站主账号" />
+          ) : (
+            <LiveDynamicPanel
+              key={mainAccount.mid}
+              account={mainAccount}
+            />
+          )}
         </TabsContent>
 
         <TabsContent

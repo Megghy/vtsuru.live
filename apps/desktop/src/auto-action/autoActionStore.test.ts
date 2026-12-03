@@ -4,6 +4,11 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { autoActionStore } from './autoActionStore'
 import { createDefaultAutoActionItem } from './flowMapper'
+import {
+  cleanupLiveDynamic,
+  publishOnLiveStart,
+  readLiveDynamicSettings,
+} from './liveDynamicActions'
 import { createCheckInReply } from './migrateAutomation'
 import { ActionType, TriggerType, type ActionConfig } from './types'
 
@@ -24,9 +29,17 @@ const fixture = vi.hoisted(() => ({
   songSnapshot: vi.fn(),
   queueSnapshot: vi.fn(),
   handlers: new Map<string, (data?: unknown) => void>(),
-  auth: { isDemoMode: true, account: { id: 12, biliRoomId: 34 } },
+  auth: { isDemoMode: true, account: { id: 12, biliRoomId: 34, biliUserId: 100, name: '小满' } },
   storage: new Map<string, unknown>(),
-  account: { isValid: true, mid: 100, cookie: 'fixture' },
+  account: {
+    id: 'main',
+    name: 'B 站主播',
+    face: '',
+    addedAt: 0,
+    isValid: true,
+    mid: 100,
+    cookie: 'fixture',
+  },
   publish: vi.fn(),
   filter: vi.fn(),
   scene: vi.fn(),
@@ -124,7 +137,7 @@ vi.mock('../stores/vtsStore', () => ({
 }))
 vi.mock('../tauri/notifications', () => ({ dispatchDesktopNotification: fixture.notify }))
 vi.mock('../tauri/storage', () => ({
-  desktopKvGet: async (key: string) => fixture.storage.get(key),
+  desktopKvGet: async (key: string) => fixture.storage.get(key) ?? null,
   readPreviousDesktopKv: async (key: string) => fixture.storage.get(key),
   desktopKvSet: async (key: string, value: unknown) => fixture.storage.set(key, value),
   desktopKvRemove: async (key: string) => fixture.storage.delete(key),
@@ -503,4 +516,50 @@ it('ignores only the active Tianxuan keyword and shares status checks across wor
   fixture.checkTianxuan.mockResolvedValueOnce({ status: 2, danmu: '我要参加' })
   const after = await state.runTrigger(TriggerType.DANMAKU, { ...event('我要参加'), roomId: 73 })
   expect(after.map(({ rendered }) => rendered)).toEqual(['过滤规则 我要参加', '普通规则 我要参加'])
+})
+
+it('migrates the linked account’s live dynamic settings and retries pinning independently after deletion', async () => {
+  fixture.storage.set('Client.BiliDynamicAutomation', {
+    autoPublishOnLiveStart: true,
+    liveStartTemplate: '{uname} 在 {roomId} 开播：{title}',
+    pinLiveStartDynamic: true,
+    autoDeleteOnLiveEnd: true,
+    restoreTopDynamicId: '778899',
+    lastLiveDynamicId: '5500',
+  })
+  const another = { ...fixture.account, mid: 999 }
+  expect(await readLiveDynamicSettings(another)).toMatchObject({
+    autoPublishOnLiveStart: false,
+    lastLiveDynamicId: '',
+  })
+  expect(await readLiveDynamicSettings(fixture.account)).toMatchObject({
+    lastLiveDynamicId: '5500',
+  })
+
+  fixture.publishDynamic.mockResolvedValueOnce('9900')
+  await expect(publishOnLiveStart(fixture.account, '声音包含 $& 与 {uname}', 34)).resolves.toBe(
+    '9900',
+  )
+  expect(fixture.publishDynamic).toHaveBeenCalledWith(
+    'fixture',
+    '小满 在 34 开播：声音包含 $& 与 {uname}',
+  )
+  expect(fixture.pinDynamic).toHaveBeenCalledWith('fixture', '9900', true)
+
+  fixture.pinDynamic.mockRejectedValueOnce(new Error('稍后再试'))
+  await expect(cleanupLiveDynamic(fixture.account, true)).rejects.toThrow('恢复置顶失败')
+  expect(await readLiveDynamicSettings(fixture.account)).toMatchObject({
+    lastLiveDynamicId: '',
+    pendingTopDynamicId: '778899',
+  })
+  await expect(cleanupLiveDynamic(fixture.account)).resolves.toEqual({
+    deletedId: '',
+    restoredId: '778899',
+  })
+  expect(fixture.deleteDynamic.mock.calls).toEqual([['fixture', '9900']])
+  expect(fixture.pinDynamic.mock.calls.slice(-2)).toEqual([
+    ['fixture', '778899', true],
+    ['fixture', '778899', true],
+  ])
+  await expect(cleanupLiveDynamic(fixture.account)).resolves.toBeNull()
 })
