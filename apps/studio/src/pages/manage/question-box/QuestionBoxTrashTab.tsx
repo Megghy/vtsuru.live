@@ -1,77 +1,10 @@
 import { Badge, Button, confirm, Empty, Skeleton, SurfaceCard } from '@vtsuru/ui'
-import { Ban, CheckCircle2, MessageSquareHeart, Trash2 } from 'lucide-react'
+import { Ban, CheckCircle2, Trash2 } from 'lucide-react'
 
 import { formatRelativeTime, getQuestionSenderLabel, type QAItem } from './types'
 
 function canBlacklistQuestion(item: QAItem): boolean {
   return (!item.isAnonymous && Boolean(item.sender?.id)) || Boolean(item.canBlacklistAnonymous)
-}
-
-export function QuestionBoxSentTab({
-  questions,
-  isLoading,
-}: {
-  questions: QAItem[]
-  isLoading: boolean
-}) {
-  if (isLoading && questions.length === 0) {
-    return (
-      <div className="space-y-3">
-        {Array.from({ length: 3 }, (_, i) => (
-          <Skeleton
-            key={i}
-            className="h-24 w-full rounded-lg"
-          />
-        ))}
-      </div>
-    )
-  }
-
-  if (questions.length === 0) {
-    return (
-      <SurfaceCard>
-        <Empty
-          icon={<MessageSquareHeart className="size-7" />}
-          title="暂无发出的提问"
-          description="你在其他主播提问箱发送的提问与收到回复会显示在这里。"
-        />
-      </SurfaceCard>
-    )
-  }
-
-  return (
-    <div className="space-y-3">
-      {questions.map((item) => (
-        <SurfaceCard
-          key={item.id}
-          padding="md"
-          className="space-y-2"
-        >
-          <div className="flex-between text-xs">
-            <div className="flex items-center gap-1.5">
-              <Badge variant="outline">发给</Badge>
-              <span className="font-semibold text-foreground">{item.target?.name || '主播'}</span>
-              {item.tag ? <Badge variant="secondary">#{item.tag}</Badge> : null}
-            </div>
-            <span className="text-[11px] text-muted-foreground tabular-nums">
-              {formatRelativeTime(item.sendAt)}
-            </span>
-          </div>
-          <p className="text-xs text-foreground leading-relaxed whitespace-pre-wrap break-words">
-            {item.question.message}
-          </p>
-          {item.answer ? (
-            <div className="rounded-md border border-border/70 bg-muted/35 p-2.5 space-y-1 text-xs">
-              <div className="font-medium text-muted-foreground">对方回复</div>
-              <p className="text-foreground whitespace-pre-wrap break-words">
-                {item.answer.message}
-              </p>
-            </div>
-          ) : null}
-        </SurfaceCard>
-      ))}
-    </div>
-  )
 }
 
 export function QuestionBoxTrashTab({

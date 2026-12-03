@@ -1,16 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { unwrapOk } from '@vtsuru/api'
-import type { APIFileModel, RequestSendQuestion, ResponseQAInfo } from '@vtsuru/api/generated'
-import { postApiQaSend } from '@vtsuru/api/generated/qa'
+import type { ResponseQAInfo } from '@vtsuru/api/generated'
 import {
   Avatar,
   AvatarFallback,
   AvatarImage,
   Badge,
   Button,
-  CaptchaWidget,
   Empty,
-  ImageLightbox,
   Input,
   PageHeader,
   Select,
@@ -22,323 +18,17 @@ import {
   StatMetric,
   StatusBadge,
   SurfaceCard,
-  Textarea,
-  toast,
-  type LightboxImageItem,
 } from '@vtsuru/ui'
-import {
-  ImagePlus,
-  MessageCircle,
-  MessageSquareHeart,
-  RefreshCw,
-  Search,
-  Send,
-  X,
-} from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react'
+import { MessageSquareHeart, RefreshCw, Search } from 'lucide-react'
+import { useMemo, useState } from 'react'
 
-import { biliGet, buildBiliAuthHeaders } from '../../../auth/biliAuth'
+import { biliGet } from '../../../auth/biliAuth'
 import { useAccount } from '../../../auth/useAccount'
+import { QuestionFollowUpComposer } from '../question-box/QuestionFollowUpComposer'
+import { QuestionThreadEntries } from '../question-box/QuestionThreadEntries'
+import { groupQuestionThreads } from '../question-box/questionThreads'
 import { extractErrorMessage, formatRelativeTime } from './userCenterApi'
 import { createDemoQaList } from './userDemoData'
-
-const MAX_FOLLOWUP_IMAGES = 9
-const MAX_IMAGE_SIZE = 10 * 1024 * 1024
-
-interface PendingImage {
-  file: File
-  previewUrl: string
-}
-
-interface QuestionThread {
-  root: ResponseQAInfo
-  followUps: ResponseQAInfo[]
-}
-
-function groupQuestionThreads(list: ResponseQAInfo[]): QuestionThread[] {
-  const ids = new Set(list.map((q) => q.id))
-  const followUpsMap = new Map<number, ResponseQAInfo[]>()
-  for (const item of list) {
-    if (item.threadRootId && ids.has(item.threadRootId)) {
-      const existing = followUpsMap.get(item.threadRootId) ?? []
-      existing.push(item)
-      followUpsMap.set(item.threadRootId, existing)
-    }
-  }
-  return list
-    .filter((q) => !q.threadRootId || !ids.has(q.threadRootId))
-    .map((root) => ({
-      root,
-      followUps: (followUpsMap.get(root.id) ?? []).toSorted((a, b) => a.sendAt - b.sendAt),
-    }))
-}
-
-function FollowUpComposer({
-  root,
-  isDemoMode,
-  hasStationSession,
-  onSent,
-  onCancel,
-}: {
-  root: ResponseQAInfo
-  isDemoMode: boolean
-  hasStationSession: boolean
-  onSent: (created?: ResponseQAInfo) => void
-  onCancel: () => void
-}) {
-  const [content, setContent] = useState('')
-  const [captchaToken, setCaptchaToken] = useState('')
-  const [resetSignal, setResetSignal] = useState(0)
-  const [sending, setSending] = useState(false)
-  const [pendingImages, setPendingImages] = useState<PendingImage[]>([])
-  const fileInputRef = useRef<HTMLInputElement | null>(null)
-  const pendingRef = useRef<PendingImage[]>([])
-
-  useEffect(() => {
-    pendingRef.current = pendingImages
-  }, [pendingImages])
-
-  useEffect(() => {
-    return () => {
-      for (const item of pendingRef.current) {
-        URL.revokeObjectURL(item.previewUrl)
-      }
-    }
-  }, [])
-
-  const appendFiles = (fileList: FileList | File[]) => {
-    const incoming = Array.from(fileList)
-    setPendingImages((prev) => {
-      const next = [...prev]
-      for (const file of incoming) {
-        if (!file.type.startsWith('image/')) continue
-        if (file.size > MAX_IMAGE_SIZE) {
-          toast.warning(`图片「${file.name}」不能超过 10MB`)
-          continue
-        }
-        if (next.length >= MAX_FOLLOWUP_IMAGES) {
-          toast.warning(`最多只能上传 ${MAX_FOLLOWUP_IMAGES} 张图片`)
-          break
-        }
-        next.push({ file, previewUrl: URL.createObjectURL(file) })
-      }
-      return next
-    })
-  }
-
-  const removeImage = (idx: number) => {
-    setPendingImages((prev) => {
-      const target = prev[idx]
-      if (target) URL.revokeObjectURL(target.previewUrl)
-      return prev.filter((_, i) => i !== idx)
-    })
-  }
-
-  const handlePaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
-    const items = e.clipboardData?.items
-    if (!items) return
-    const files: File[] = []
-    for (const item of items) {
-      if (item.kind === 'file' && item.type.startsWith('image/')) {
-        const f = item.getAsFile()
-        if (f) files.push(f)
-      }
-    }
-    if (files.length > 0) appendFiles(files)
-  }
-
-  const handleSend = async () => {
-    const text = content.trim()
-    if (!text || !captchaToken || sending) return
-    setSending(true)
-    try {
-      if (isDemoMode) {
-        const created: ResponseQAInfo = {
-          id: Date.now(),
-          threadRootId: root.id,
-          canFollowUp: false,
-          sender: root.sender,
-          target: root.target,
-          question: { message: text, createdAt: Date.now() },
-          isEdited: false,
-          sendAt: Date.now(),
-          isAnonymous: root.isAnonymous,
-          isSenderBiliAuthed: true,
-          isPinned: false,
-          likeCount: 0,
-          isLiked: false,
-        }
-        for (const item of pendingImages) {
-          URL.revokeObjectURL(item.previewUrl)
-        }
-        setPendingImages([])
-        setContent('')
-        toast.success('追问已发送')
-        onSent(created)
-        return
-      }
-
-      const question: RequestSendQuestion = {
-        target: root.target.id,
-        isAnonymous: root.isAnonymous,
-        message: text,
-        threadRootId: root.id,
-      }
-      const response = await postApiQaSend(
-        {
-          data: JSON.stringify(question),
-          files: pendingImages.map(({ file }) => file),
-        },
-        { headers: { ...buildBiliAuthHeaders(hasStationSession), Turnstile: captchaToken } },
-      )
-      const created = unwrapOk(response, '提交失败')
-      for (const item of pendingImages) {
-        URL.revokeObjectURL(item.previewUrl)
-      }
-      setPendingImages([])
-      setContent('')
-      toast.success('追问已发送')
-      onSent(created)
-    } catch (err) {
-      toast.error(`追问失败：${extractErrorMessage(err)}`)
-    } finally {
-      setSending(false)
-      setCaptchaToken('')
-      setResetSignal((s) => s + 1)
-    }
-  }
-
-  return (
-    <div className="space-y-2.5 pt-3 border-t border-border/60">
-      <Textarea
-        rows={2}
-        maxLength={10000}
-        value={content}
-        onChange={(e) => setContent(e.target.value)}
-        onPaste={handlePaste}
-        placeholder="继续追问（支持粘贴图片）..."
-      />
-
-      {pendingImages.length > 0 ? (
-        <div className="flex items-center gap-2 flex-wrap">
-          {pendingImages.map((item, idx) => (
-            <div
-              key={item.previewUrl}
-              className="relative rounded-md overflow-hidden border border-border size-14 bg-muted/40"
-            >
-              <img
-                src={item.previewUrl}
-                alt="待上传附图"
-                className="size-full object-cover"
-              />
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon-xs"
-                aria-label="移除图片"
-                className="absolute top-0.5 right-0.5 rounded-full"
-                onClick={() => removeImage(idx)}
-              >
-                <X className="size-2.5" />
-              </Button>
-            </div>
-          ))}
-        </div>
-      ) : null}
-
-      <div className="flex-between gap-2 flex-wrap">
-        <div className="flex items-center gap-2 flex-wrap">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            multiple
-            className="sr-only"
-            onChange={(e) => {
-              if (e.target.files?.length) appendFiles(e.target.files)
-              e.target.value = ''
-            }}
-          />
-          <Button
-            type="button"
-            size="xs"
-            variant="outline"
-            disabled={pendingImages.length >= MAX_FOLLOWUP_IMAGES}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <ImagePlus className="size-3.5" />
-            附图 ({pendingImages.length}/{MAX_FOLLOWUP_IMAGES})
-          </Button>
-          <CaptchaWidget
-            token={captchaToken}
-            onTokenChange={setCaptchaToken}
-            isDemoFallback={isDemoMode}
-            action="qa_followup"
-            resetSignal={resetSignal}
-          />
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            size="xs"
-            variant="ghost"
-            onClick={onCancel}
-          >
-            收起
-          </Button>
-          <Button
-            type="button"
-            size="xs"
-            variant="brand"
-            disabled={!content.trim() || !captchaToken || sending}
-            onClick={() => void handleSend()}
-          >
-            <Send className="size-3" />
-            {sending ? '发送中...' : '发送追问'}
-          </Button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function ImageGalleryThumbnails({
-  images,
-  altPrefix,
-  onOpen,
-}: {
-  images: APIFileModel[]
-  altPrefix: string
-  onOpen: (items: LightboxImageItem[], idx: number) => void
-}) {
-  if (!images.length) return null
-  const lightboxItems: LightboxImageItem[] = images.map((img, i) => ({
-    src: img.path ?? '',
-    alt: img.name || `${altPrefix} ${i + 1}`,
-  }))
-
-  return (
-    <div className="flex items-center gap-2 flex-wrap">
-      {images.map((img, idx) => (
-        <Button
-          key={img.id || idx}
-          type="button"
-          variant="ghost"
-          className="h-16 w-20 p-0 overflow-hidden rounded-md border border-border/70"
-          onClick={() => onOpen(lightboxItems, idx)}
-          aria-label={img.name || `查看${altPrefix}`}
-        >
-          <img
-            src={img.path ?? ''}
-            alt={img.name || altPrefix}
-            className="size-full object-cover"
-          />
-        </Button>
-      ))}
-    </div>
-  )
-}
 
 export function UserQaPage() {
   const { account, biliAuth, isDemoMode } = useAccount()
@@ -348,11 +38,6 @@ export function UserQaPage() {
   const [keyword, setKeyword] = useState('')
   const [replyFilter, setReplyFilter] = useState<'all' | 'replied' | 'pending'>('all')
   const [composingRootId, setComposingRootId] = useState<number | null>(null)
-  const [lightboxState, setLightboxState] = useState<{
-    images: LightboxImageItem[]
-    index: number | null
-  }>({ images: [], index: null })
-
   const qaQuery = useQuery({
     queryKey: ['user-center', 'qa-send', account?.id ?? 0, biliAuth?.id ?? 0, isDemoMode],
     queryFn: async () => {
@@ -546,64 +231,11 @@ export function UserQaPage() {
                   </span>
                 </div>
 
-                {entries.map((entry, idx) => (
-                  <div
-                    key={entry.id}
-                    className={`space-y-2 ${idx > 0 ? 'pt-3 border-t border-border/60' : ''}`}
-                  >
-                    {idx > 0 ? (
-                      <div className="flex-between text-xs text-muted-foreground">
-                        <span className="font-medium">追问 {idx}</span>
-                        <span className="font-mono tabular-nums">
-                          {formatRelativeTime(entry.sendAt)}
-                        </span>
-                      </div>
-                    ) : null}
-
-                    <p className="text-xs text-foreground leading-relaxed whitespace-pre-wrap break-words bg-muted/30 rounded-md p-2.5">
-                      {entry.question?.message}
-                    </p>
-
-                    {entry.questionImages?.length ? (
-                      <ImageGalleryThumbnails
-                        images={entry.questionImages}
-                        altPrefix="提问附图"
-                        onOpen={(images, index) => setLightboxState({ images, index })}
-                      />
-                    ) : null}
-
-                    {entry.answer ? (
-                      <div className="p-3 rounded-md bg-muted/40 border border-border/60 space-y-1.5">
-                        <div className="flex-between text-xs text-muted-foreground">
-                          <span className="font-medium flex items-center gap-1">
-                            <MessageCircle className="size-3.5 text-brand" />
-                            主播回复
-                            {entry.isEdited ? <span className="font-normal">(已编辑)</span> : null}
-                          </span>
-                          {entry.answer.createdAt ? (
-                            <span className="font-mono tabular-nums">
-                              {formatRelativeTime(entry.answer.createdAt)}
-                            </span>
-                          ) : null}
-                        </div>
-                        <p className="text-xs text-foreground leading-relaxed whitespace-pre-wrap break-words">
-                          {entry.answer.message}
-                        </p>
-                        {entry.answerImages?.length ? (
-                          <ImageGalleryThumbnails
-                            images={entry.answerImages}
-                            altPrefix="回复附图"
-                            onOpen={(images, index) => setLightboxState({ images, index })}
-                          />
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </div>
-                ))}
+                <QuestionThreadEntries entries={entries} />
 
                 {thread.root.canFollowUp ? (
                   composingRootId === thread.root.id ? (
-                    <FollowUpComposer
+                    <QuestionFollowUpComposer
                       root={thread.root}
                       isDemoMode={isDemoMode}
                       hasStationSession={hasStationSession}
@@ -627,12 +259,6 @@ export function UserQaPage() {
           })}
         </div>
       )}
-
-      <ImageLightbox
-        images={lightboxState.images}
-        index={lightboxState.index}
-        onOpenChange={(nextIndex) => setLightboxState((prev) => ({ ...prev, index: nextIndex }))}
-      />
     </div>
   )
 }

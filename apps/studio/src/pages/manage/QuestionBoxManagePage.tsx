@@ -56,8 +56,9 @@ import { useAccount } from '../../auth/useAccount'
 import { buildObsUrl, getStudioOrigin } from './_helpers'
 import { BlockedSendersDialog, QuestionReplyDialog } from './question-box/QuestionBoxDialogs'
 import { QuestionBoxInboxTab } from './question-box/QuestionBoxInboxTab'
-import { QuestionBoxSentTab, QuestionBoxTrashTab } from './question-box/QuestionBoxSentAndTrashTabs'
+import { QuestionBoxSentTab } from './question-box/QuestionBoxSentTab'
 import { QuestionBoxSettingsTab } from './question-box/QuestionBoxSettingsTab'
+import { QuestionBoxTrashTab } from './question-box/QuestionBoxTrashTab'
 import { QuestionExportCardDialog } from './question-box/QuestionExportCardDialog'
 import { QuestionObsDialog, QuestionShareDialog } from './question-box/QuestionShareDialogs'
 import {
@@ -71,6 +72,7 @@ import {
   toQuestionItem,
   type QuestionInbox,
 } from './question-box/types'
+import { createDemoQaList } from './user-center/userDemoData'
 
 export default function QuestionBoxManagePage() {
   const navigate = useNavigate()
@@ -83,7 +85,7 @@ export default function QuestionBoxManagePage() {
   const [obsOpen, setObsOpen] = useState(false)
 
   const [demoQuestions, setDemoQuestions] = useState<QAItem[]>(createDemoReceiveQuestions)
-  const [demoSentQuestions] = useState<QAItem[]>([])
+  const [demoSentQuestions, setDemoSentQuestions] = useState(createDemoQaList)
   const [demoTags, setDemoTags] = useState<QATagInfo[]>(DEMO_QA_TAGS)
   const [demoBlocked, setDemoBlocked] = useState<QABlockedSenders>({
     anonymousHashCount: 1,
@@ -115,8 +117,7 @@ export default function QuestionBoxManagePage() {
     queryKey: ['qa', 'send', accountId, isDemoMode],
     queryFn: async () => {
       if (isDemoMode) return demoSentQuestions
-      const list = await studioGet<ResponseQAInfo[]>('/api/qa/get-send')
-      return list.map(toQuestionItem)
+      return studioGet<ResponseQAInfo[]>('/api/qa/get-send')
     },
     enabled: mainTab === 'sent' && Boolean(accountId || isDemoMode),
     staleTime: 30_000,
@@ -698,6 +699,12 @@ export default function QuestionBoxManagePage() {
           <QuestionBoxSentTab
             questions={isDemoMode ? demoSentQuestions : (sentQuery.data ?? [])}
             isLoading={sentQuery.isLoading}
+            error={sentQuery.error}
+            isDemoMode={isDemoMode}
+            onSent={(created) => {
+              if (isDemoMode) setDemoSentQuestions((previous) => [...previous, created])
+              else void sentQuery.refetch()
+            }}
           />
         </TabsContent>
 
