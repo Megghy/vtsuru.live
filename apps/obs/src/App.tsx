@@ -67,7 +67,13 @@ function resolveObsRoute(pathname: string, params: URLSearchParams) {
     case '/obs/danmaku-vote':
       return <DanmakuVotePage params={params} />
     case '/obs/question-display':
-      return <QuestionDisplayPage params={params} />
+      return (
+        <QuestionDisplayPage
+          params={params}
+          scenePreview={params.get('preview') === 'scene'}
+          embedded={params.get('embedded') === 'true'}
+        />
+      )
     case '/obs/web-fetcher':
       return <WebFetcherPage params={params} />
     case '/obs/scene':

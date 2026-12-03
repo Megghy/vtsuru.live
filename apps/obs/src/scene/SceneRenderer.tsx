@@ -438,6 +438,7 @@ function ObsModuleLayerView({
       ) : mod.moduleId === 'question-display' ? (
         <QuestionDisplayPage
           params={params}
+          borderRadiusOverride={layer.maskShape && layer.maskShape !== 'none' ? 0 : undefined}
           embedded
         />
       ) : (

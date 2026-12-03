@@ -78,6 +78,10 @@ const DEFAULT_QA_SETTINGS: QuestionDisplaySettings = {
   showBrand: true,
 }
 
+function cssColor(value: string) {
+  return /^[\da-f]{6}$/i.test(value) ? `#${value}` : value
+}
+
 function parseSettings(raw: unknown): QuestionDisplaySettings {
   const rec = asRecord(raw)
   if (!rec) return DEFAULT_QA_SETTINGS
@@ -104,17 +108,19 @@ function parseSettings(raw: unknown): QuestionDisplaySettings {
 
   return {
     fontSize: Math.max(12, readNum(rec, ['fontSize'], DEFAULT_QA_SETTINGS.fontSize)),
-    fontColor: readStr(rec, ['fontColor'], DEFAULT_QA_SETTINGS.fontColor),
+    fontColor: cssColor(readStr(rec, ['fontColor'], DEFAULT_QA_SETTINGS.fontColor)),
     nameFontSize: Math.max(11, readNum(rec, ['nameFontSize'], DEFAULT_QA_SETTINGS.nameFontSize)),
-    nameFontColor: readStr(rec, ['nameFontColor'], ''),
+    nameFontColor: cssColor(readStr(rec, ['nameFontColor'], '')),
     font: readStr(rec, ['font'], ''),
     nameFont: readStr(rec, ['nameFont'], ''),
-    backgroundColor: readStr(rec, ['backgroundColor'], DEFAULT_QA_SETTINGS.backgroundColor),
+    backgroundColor: cssColor(
+      readStr(rec, ['backgroundColor'], DEFAULT_QA_SETTINGS.backgroundColor),
+    ),
     backgroundOpacity: Math.max(0, Math.min(100, readNum(rec, ['backgroundOpacity'], 86))),
-    borderColor: readStr(rec, ['borderColor'], DEFAULT_QA_SETTINGS.borderColor),
+    borderColor: cssColor(readStr(rec, ['borderColor'], DEFAULT_QA_SETTINGS.borderColor)),
     borderWidth: Math.max(0, readNum(rec, ['borderWidth'], 1)),
     borderRadius: Math.max(0, readNum(rec, ['borderRadius'], 16)),
-    contentPadding: Math.max(8, readNum(rec, ['contentPadding'], 20)),
+    contentPadding: Math.max(0, readNum(rec, ['contentPadding'], 20)),
     contentMaxWidth: Math.max(0, readNum(rec, ['contentMaxWidth'], 34)),
     imageMaxHeight: Math.max(80, readNum(rec, ['imageMaxHeight'], 320)),
     imageLayout,
@@ -160,10 +166,11 @@ function parseQuestionSnapshot(raw: unknown): {
   }
 
   const numId = readNum(container, ['id'], readNum(innerQuestion, ['id'], Number.NaN))
-  const sender =
-    readStr(container, ['senderName', 'sender', 'uname']) ||
-    readStr(asRecord(container.sender), ['name', 'uname']) ||
-    readStr(innerQuestion, ['senderName', 'sender', 'uname'], '匿名提问')
+  const sender = readBool(container, ['isAnonymous'])
+    ? readStr(container, ['anonymousName'], '匿名提问')
+    : readStr(container, ['senderName', 'sender', 'uname']) ||
+      readStr(asRecord(container.sender), ['name', 'uname']) ||
+      readStr(innerQuestion, ['senderName', 'sender', 'uname'], '匿名提问')
 
   return {
     question: {
@@ -182,16 +189,18 @@ function parseQuestionSnapshot(raw: unknown): {
 export interface QuestionDisplayPageProps {
   params: URLSearchParams
   embedded?: boolean
+  scenePreview?: boolean
   borderRadiusOverride?: number
 }
 
 export default function QuestionDisplayPage({
   params,
   embedded = false,
+  scenePreview = false,
   borderRadiusOverride,
 }: QuestionDisplayPageProps) {
-  const id = parseStrParam(params, 'id') || parseStrParam(params, 'uid')
-  const token = parseStrParam(params, 'token')
+  const id = scenePreview ? '' : parseStrParam(params, 'id') || parseStrParam(params, 'uid')
+  const token = scenePreview ? '' : parseStrParam(params, 'token')
   const queryBorderRadius = params.get('borderRadius')
   const effectiveRadiusOverride =
     borderRadiusOverride ??
@@ -221,6 +230,22 @@ export default function QuestionDisplayPage({
       for (const cleanup of cleanups) cleanup()
     }
   }, [setting.font, setting.nameFont])
+
+  useEffect(() => {
+    if (!scenePreview || window.parent === window) return
+    const origin = window.location.origin
+    const onMessage = (event: MessageEvent<unknown>) => {
+      if (event.origin !== origin || event.source !== window.parent) return
+      const message = asRecord(event.data)
+      if (message?.type !== 'vtsuru:scene:question-preview') return
+      const parsed = parseQuestionSnapshot(message)
+      setQuestion(parsed.question)
+      setSetting(parsed.setting ?? DEFAULT_QA_SETTINGS)
+    }
+    window.addEventListener('message', onMessage)
+    window.parent.postMessage({ type: 'vtsuru:scene:question-preview-ready' }, origin)
+    return () => window.removeEventListener('message', onMessage)
+  }, [scenePreview])
 
   const fetchCurrent = async (signal?: AbortSignal, force = false) => {
     if (!id && !token) return
@@ -362,7 +387,7 @@ export default function QuestionDisplayPage({
     },
   })
 
-  if (!id && !token) {
+  if (!id && !token && !scenePreview) {
     return (
       <ObsMissingParam
         moduleName="提问箱展示"
@@ -410,14 +435,14 @@ export default function QuestionDisplayPage({
     <div
       className={cn(
         'relative flex h-full w-full items-center justify-center',
-        embedded ? 'p-0' : 'p-3.5',
+        embedded || scenePreview ? 'p-0' : 'p-3.5',
       )}
     >
       {question ? (
         <OverlaySurface
           overlayStyle="classic"
           padding="none"
-          className="obs-anim-scale flex h-full max-h-full w-full max-w-3xl flex-col overflow-hidden"
+          className="obs-anim-scale flex h-full max-h-full w-full flex-col overflow-hidden"
           style={frameStyle}
         >
           {setting.showUserName && (

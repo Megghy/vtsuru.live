@@ -33,6 +33,7 @@ import { useState } from 'react'
 import { GAMEPAD_BODY_OPTIONS } from '../../../pages/manage/obs-store/types'
 import { isBridgeWidget, WIDGET_COMPONENT_OPTIONS } from '../layerFactories'
 import { SceneDanmujiConfig } from '../SceneDanmujiConfig'
+import { SceneQuestionDisplayConfig } from '../SceneQuestionDisplayConfig'
 
 interface WidgetInspectorProps {
   layer: VtsuruWidgetLayer
@@ -340,6 +341,22 @@ export function ObsModuleInspector({ layer, onUpdateLayer }: ObsModuleInspectorP
           </SelectContent>
         </Select>
       </FormField>
+
+      {mod.moduleId === 'question-display' && (
+        <SceneQuestionDisplayConfig
+          layer={layer}
+          onSaveRadius={(radius) => {
+            if (radius === layer.borderRadius) return
+            onUpdateLayer(
+              layer.id,
+              (next) => {
+                next.borderRadius = radius
+              },
+              '同步提问箱投屏圆角',
+            )
+          }}
+        />
+      )}
 
       {mod.moduleId === 'danmuji' ? (
         <>
