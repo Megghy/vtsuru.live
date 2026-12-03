@@ -2,6 +2,7 @@ import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import type { DeleteGuardEventRequest, GetApiEventGetParams } from '@vtsuru/api/generated'
 import { EventDataTypes, type EventModel } from '@vtsuru/api/generated'
+import { DateRangeBar, GuardReconcileSheet, type DatePresetOption } from '@vtsuru/live-dashboard'
 import {
   Avatar,
   AvatarFallback,
@@ -33,12 +34,10 @@ import { useMemo, useState } from 'react'
 
 import { studioGet, studioPost } from '../../../auth/account'
 import { useAccount } from '../../../auth/useAccount'
-import { DateRangeBar, type DatePresetOption } from '../../../components/DateRangeBar'
 import { CurrentCaptainsTab } from './CurrentCaptainsTab'
 import { objectsToCsv } from './danmakuUtils'
 import { DEMO_EVENTS } from './demoData'
 import { GuardManualAddBar, parseUserFilter } from './GuardManualAddBar'
-import { GuardReconcileSheet } from './GuardReconcileSheet'
 import {
   AVATAR_URL,
   downloadTextFile,
@@ -643,6 +642,10 @@ export function GuardScEventManagePage() {
         initialStartDate={startDate}
         initialEndDate={endDate}
         isDemoMode={isDemoMode}
+        reconcile={(request, signal) =>
+          studioPost('/api/event/guard/reconcile', request, { signal })
+        }
+        sync={(request) => studioPost('/api/event/guard/reconcile-sync', request)}
         onSynced={() => void queryClient.invalidateQueries({ queryKey: eventsQueryKey })}
       />
     </div>

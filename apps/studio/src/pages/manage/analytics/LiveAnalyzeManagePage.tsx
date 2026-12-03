@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import type { AnalyzeAllResponse, AnalyzePeriodSummary } from '@vtsuru/api/generated'
+import { DateRangeBar, type DatePresetOption } from '@vtsuru/live-dashboard'
 import { Badge, Button, Empty, PageHeader, Skeleton, SurfaceCard, toast } from '@vtsuru/ui'
 import {
   Clock,
@@ -16,7 +17,6 @@ import { useMemo, useState } from 'react'
 
 import { studioGet } from '../../../auth/account'
 import { useAccount } from '../../../auth/useAccount'
-import { DateRangeBar, type DatePresetOption } from '../../../components/DateRangeBar'
 import { AnalyzeDailyTable } from './AnalyzeDailyTable'
 import { AnalyzeInsightsGrid } from './AnalyzeInsightsGrid'
 import {

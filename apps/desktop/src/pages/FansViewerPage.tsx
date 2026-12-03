@@ -1,3 +1,10 @@
+import { unwrapOk } from '@vtsuru/api'
+import {
+  postApiEventGuardReconcile,
+  postApiEventGuardReconcileSync,
+} from '@vtsuru/api/generated/event'
+import { GuardReconcileSheet } from '@vtsuru/live-dashboard'
+import { dayjs } from '@vtsuru/shared'
 import {
   Badge,
   Button,
@@ -17,6 +24,7 @@ import {
 import { Pause, Play, RefreshCw, RotateCcw, Send, Square, Trash2, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 
+import { fetchDesktopGuardStream } from '../api/biliGuardStream'
 import { modifyBiliRelation } from '../api/biliLiveApi'
 import { DesktopFanMedalsPanel } from '../components/DesktopFanMedalsPanel'
 import { DesktopFollowersPanel } from '../components/DesktopFollowersPanel'
@@ -51,12 +59,15 @@ export function FansViewerPage() {
   const stopBatchPm = useBiliAccountStore((s) => s.stopBatchPm)
   const retryFailedBatchPm = useBiliAccountStore((s) => s.retryFailedBatchPm)
 
+  const [reconcileOpen, setReconcileOpen] = useState(false)
   const [manualUid, setManualUid] = useState('')
   const [manualName, setManualName] = useState('')
 
   const accountCookie = mainAccount?.cookie ?? ''
   const accountMid = mainAccount?.mid ?? 0
-  const broadcasterMid = useDesktopAuth((state) => state.account?.biliUserId) || accountMid
+  const boundMid = useDesktopAuth((state) => state.account?.biliUserId)
+  const broadcasterMid = boundMid || accountMid
+  const canReconcile = isDemoMode || Boolean(accountCookie && boundMid && boundMid === accountMid)
   const followers = useDesktopFollowers({
     cookie: accountCookie,
     mid: broadcasterMid,
@@ -90,18 +101,32 @@ export function FansViewerPage() {
         title="粉丝与大航海名册"
         description="同步 B 站最新关注列表、实时大航海名册及节流批量私信触达（最小间隔 ≥ 3000ms）"
         actions={
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={guards.isFetching || followers.isFetching}
-            onClick={() => {
-              if (guards.isEnabled) void guards.refetch()
-              if (isDemoMode || accountCookie) void followers.refetch()
-            }}
-          >
-            <RefreshCw className="size-3.5 mr-1.5" />
-            刷新列表
-          </Button>
+          <>
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (!canReconcile) {
+                  toast.warning('请先将与站内绑定一致的 B 站主播账号设为主账号')
+                  return
+                }
+                setReconcileOpen(true)
+              }}
+            >
+              舰长流水对账
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={guards.isFetching || followers.isFetching}
+              onClick={() => {
+                if (guards.isEnabled) void guards.refetch()
+                if (isDemoMode || accountCookie) void followers.refetch()
+              }}
+            >
+              <RefreshCw className="size-3.5 mr-1.5" />
+              刷新列表
+            </Button>
+          </>
         }
       />
 
@@ -300,6 +325,51 @@ export function FansViewerPage() {
           </div>
         </TabsContent>
       </Tabs>
+      {canReconcile && reconcileOpen && (
+        <DesktopGuardReconcile
+          key={`${ownerId}:${boundMid}:${mainAccount?.id}:${isDemoMode}`}
+          cookie={accountCookie}
+          isDemoMode={isDemoMode}
+          onClose={() => setReconcileOpen(false)}
+          onSynced={() => {
+            if (guards.isEnabled) void guards.refetch()
+          }}
+        />
+      )}
     </div>
+  )
+}
+
+function DesktopGuardReconcile({
+  cookie,
+  isDemoMode,
+  onClose,
+  onSynced,
+}: {
+  cookie: string
+  isDemoMode: boolean
+  onClose: () => void
+  onSynced: () => void
+}) {
+  const [range] = useState(() => {
+    const today = dayjs()
+    return { start: today.startOf('month').format('YYYY-MM-DD'), end: today.format('YYYY-MM-DD') }
+  })
+  return (
+    <GuardReconcileSheet
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+      initialStartDate={range.start}
+      initialEndDate={range.end}
+      isDemoMode={isDemoMode}
+      loadStream={(options) => fetchDesktopGuardStream({ ...options, cookie })}
+      reconcile={async (request, signal) =>
+        unwrapOk(await postApiEventGuardReconcile(request, { signal }))
+      }
+      sync={async (request) => unwrapOk(await postApiEventGuardReconcileSync(request))}
+      onSynced={onSynced}
+    />
   )
 }

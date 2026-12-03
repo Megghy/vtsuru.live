@@ -161,6 +161,9 @@ test('desktop fans, guard expiry, and medal sync use the bound broadcaster', asy
   })
 
   await page.goto(`${baseUrl()}/client/fans-viewer`)
+  await page.getByRole('button', { name: '舰长流水对账' }).click()
+  await expect(page.getByText('请先将与站内绑定一致的 B 站主播账号设为主账号')).toBeVisible()
+  await expect(page.getByRole('dialog', { name: '舰长事件对账与补录' })).toHaveCount(0)
   const guards = page.getByRole('tabpanel', { name: '大航海名册 (3)' })
   await expect(guards.getByRole('listitem').filter({ hasText: '即将到期提督' })).toContainText(
     '还有 2 天到期',

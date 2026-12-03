@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import type { ResponseAllHistoryModel, ResponseHistoryModel } from '@vtsuru/api/generated'
+import { DateRangeBar, type DatePresetOption } from '@vtsuru/live-dashboard'
 import {
   Alert,
   AlertDescription,
@@ -19,7 +20,6 @@ import { useMemo, useState } from 'react'
 
 import { studioGet } from '../../../auth/account'
 import { useAccount } from '../../../auth/useAccount'
-import { DateRangeBar, type DatePresetOption } from '../../../components/DateRangeBar'
 import { EChartBox } from '../../../components/EChartBox'
 import { DEMO_HISTORY_DATA } from './demoData'
 import { formatDateYmd, formatRelativeTime, useIsDarkTheme } from './utils'

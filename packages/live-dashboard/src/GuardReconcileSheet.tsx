@@ -35,6 +35,7 @@ import {
   Textarea,
   toast,
 } from '@vtsuru/ui'
+import dayjs from 'dayjs'
 import {
   AlertTriangle,
   ArrowRightLeft,
@@ -45,11 +46,13 @@ import {
   ShieldAlert,
   UploadCloud,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { studioPost } from '../../../auth/account'
-import { DateRangeBar, type DatePresetOption } from '../../../components/DateRangeBar'
-import { AVATAR_URL, formatDateTime, formatDateYmd } from './utils'
+import { DateRangeBar, type DatePresetOption } from './DateRangeBar'
+
+const AVATAR_URL = 'https://workers.vrp.moe/api/bilibili/avatar/'
+const formatDateTime = (time: number) => dayjs(time).format('YYYY-MM-DD HH:mm:ss')
+const formatDateYmd = (date: Date) => dayjs(date).format('YYYY-MM-DD')
 
 export interface GuardReconcileSheetProps {
   open: boolean
@@ -58,6 +61,14 @@ export interface GuardReconcileSheetProps {
   initialEndDate: string
   isDemoMode: boolean
   onSynced: () => void
+  reconcile: (request: ReconcileRequest, signal?: AbortSignal) => Promise<ReconcileResponse>
+  sync: (request: SyncRequest) => Promise<SyncResponse>
+  loadStream?: (options: {
+    startDate: string
+    endDate: string
+    signal: AbortSignal
+    onProgress: (text: string) => void
+  }) => Promise<StreamItemInput[]>
 }
 
 const RECONCILE_PRESETS: DatePresetOption[] = [
@@ -177,6 +188,9 @@ export function GuardReconcileSheet({
   initialEndDate,
   isDemoMode,
   onSynced,
+  reconcile,
+  sync,
+  loadStream,
 }: GuardReconcileSheetProps) {
   const [preset, setPreset] = useState('thisMonth')
   const [startDate, setStartDate] = useState(initialStartDate)
@@ -187,6 +201,10 @@ export function GuardReconcileSheet({
 
   const [reconciling, setReconciling] = useState(false)
   const [syncing, setSyncing] = useState(false)
+  const [progress, setProgress] = useState('')
+  const pendingRequest = useRef<AbortController | null>(null)
+  const [lastRequest, setLastRequest] = useState<ReconcileRequest | null>(null)
+  useEffect(() => () => pendingRequest.current?.abort(), [])
   const [result, setResult] = useState<ReconcileResponse | null>(null)
   const [confirmDecisions, setConfirmDecisions] = useState<Record<string, 'same' | 'missing'>>({})
   const [selectedKeys, setSelectedKeys] = useState<Record<string, boolean>>({})
@@ -232,6 +250,7 @@ export function GuardReconcileSheet({
   }
 
   const handleRunReconcile = async () => {
+    if (pendingRequest.current || syncing) return
     if (!startDate || !endDate) {
       toast.warning('请先选择对账日期范围')
       return
@@ -261,21 +280,34 @@ export function GuardReconcileSheet({
       }
     }
 
+    const controller = new AbortController()
+    const { signal } = controller
+    pendingRequest.current = controller
     setReconciling(true)
+    setResult(null)
+    setLastRequest(null)
     try {
-      const data = await studioPost<ReconcileResponse>('/api/event/guard/reconcile', {
+      if (loadStream)
+        items = await loadStream({ startDate, endDate, signal, onProgress: setProgress })
+      signal.throwIfAborted()
+      const request = {
         start: startMs,
         end: endMs,
-        timeWindowSeconds: Number(timeWindowSec) || 120,
+        timeWindowSeconds: Number(timeWindowSec),
         items,
-      } satisfies ReconcileRequest)
+      }
+      const data = await reconcile(request, signal)
+      signal.throwIfAborted()
+      setLastRequest(request)
       applyResultState(data)
       toast.success(
         `核对完成：缺失 ${data.missing.length} 条，待确认 ${data.needsConfirm.length} 条`,
       )
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '对账失败')
+      if (!signal.aborted) toast.error(err instanceof Error ? err.message : '对账失败')
     } finally {
+      pendingRequest.current = null
+      setProgress('')
       setReconciling(false)
     }
   }
@@ -310,7 +342,7 @@ export function GuardReconcileSheet({
   )
 
   const handleSyncSelected = async () => {
-    if (selectedSyncEntries.length === 0 || syncing) return
+    if (selectedSyncEntries.length === 0 || reconciling || syncing) return
     setSyncing(true)
     try {
       if (isDemoMode) {
@@ -319,7 +351,7 @@ export function GuardReconcileSheet({
         onOpenChange(false)
         return
       }
-      const res = await studioPost<SyncResponse>('/api/event/guard/reconcile-sync', {
+      const res = await sync({
         items: selectedSyncEntries.map((entry) => ({
           uid: entry.streamItem.uid,
           uname: entry.streamItem.uname,
@@ -330,7 +362,7 @@ export function GuardReconcileSheet({
         })),
         grantPoints,
         grantRewards,
-      } satisfies SyncRequest)
+      })
       const extras: string[] = []
       if (res.skippedCount > 0) extras.push(`跳过重复 ${res.skippedCount} 条`)
       if (res.guardMembersRefreshedCount > 0)
@@ -341,7 +373,18 @@ export function GuardReconcileSheet({
         `已同步 ${res.insertedCount} 条舰长事件${extras.length ? `（${extras.join(' · ')}）` : ''}`,
       )
       onSynced()
-      await handleRunReconcile()
+      setResult(null)
+      if (lastRequest) {
+        const controller = new AbortController()
+        pendingRequest.current = controller
+        try {
+          const next = await reconcile(lastRequest, controller.signal)
+          controller.signal.throwIfAborted()
+          applyResultState(next)
+        } finally {
+          pendingRequest.current = null
+        }
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '同步舰长事件失败')
     } finally {
@@ -352,7 +395,11 @@ export function GuardReconcileSheet({
   return (
     <Sheet
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => {
+        if (!next && syncing) return
+        if (!next) pendingRequest.current?.abort()
+        onOpenChange(next)
+      }}
     >
       <SheetContent className="sm:max-w-3xl w-full overflow-y-auto scrollbar-thin">
         <SheetHeader className="mb-3">
@@ -366,13 +413,15 @@ export function GuardReconcileSheet({
         </SheetHeader>
 
         <div className="space-y-3 px-4 pb-6">
-          <Alert>
-            <AlertDescription className="text-xs leading-relaxed">
-              浏览器端受限于 B 站跨域与 Cookie
-              隔离策略，无法直接拉取主播后台收礼流水。请使用桌面客户端（Tauri）自动拉取对账，或粘贴由桌面端导出的流水
-              JSON 进行对账同步。
-            </AlertDescription>
-          </Alert>
+          {!loadStream && (
+            <Alert>
+              <AlertDescription className="text-xs leading-relaxed">
+                浏览器端受限于 B 站跨域与 Cookie
+                隔离策略，无法直接拉取主播后台收礼流水。请使用桌面客户端（Tauri）自动拉取对账，或粘贴由桌面端导出的流水
+                JSON 进行对账同步。
+              </AlertDescription>
+            </Alert>
+          )}
 
           <SurfaceCard
             padding="sm"
@@ -380,6 +429,7 @@ export function GuardReconcileSheet({
           >
             <div className="flex-between flex-wrap gap-2">
               <DateRangeBar
+                disabled={reconciling || syncing}
                 preset={preset}
                 presets={RECONCILE_PRESETS}
                 startDate={startDate}
@@ -395,6 +445,7 @@ export function GuardReconcileSheet({
               <div className="flex items-center gap-2">
                 <span className="text-[11px] text-muted-foreground">时间容差</span>
                 <Select
+                  disabled={reconciling || syncing}
                   value={timeWindowSec}
                   onValueChange={(v) => {
                     if (v) setTimeWindowSec(v)
@@ -416,12 +467,29 @@ export function GuardReconcileSheet({
                   {reconciling ? <Loader2 className="animate-spin" /> : <CloudDownload />}
                   开始对账
                 </Button>
+                {reconciling && (
+                  <Button
+                    variant="outline"
+                    onClick={() => pendingRequest.current?.abort()}
+                  >
+                    取消对账
+                  </Button>
+                )}
               </div>
             </div>
+            {progress && (
+              <p
+                role="status"
+                className="text-muted-foreground"
+              >
+                {progress}
+              </p>
+            )}
 
-            {!isDemoMode ? (
+            {!isDemoMode && !loadStream ? (
               <FormField label="流水 JSON 数据（可选，用于浏览器端手动导入比对）">
                 <Textarea
+                  disabled={reconciling || syncing}
                   value={rawItemsJson}
                   onChange={(e) => setRawItemsJson(e.target.value)}
                   rows={3}

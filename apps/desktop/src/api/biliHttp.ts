@@ -115,6 +115,7 @@ export interface BiliFetchOptions {
   bodyForm?: Record<string, string | number | boolean | null | undefined>
   bodyJson?: unknown
   timeoutMs?: number
+  signal?: AbortSignal
   captureSetCookie?: boolean
 }
 
@@ -172,7 +173,12 @@ export async function biliFetchRaw(
     method: options.method ?? 'GET',
     headers,
     body,
-    signal: options.timeoutMs ? AbortSignal.timeout(options.timeoutMs) : undefined,
+    signal: options.timeoutMs
+      ? AbortSignal.any([
+          AbortSignal.timeout(options.timeoutMs),
+          ...(options.signal ? [options.signal] : []),
+        ])
+      : options.signal,
   })
   const text = await resp.text()
   let json: unknown = undefined
@@ -215,8 +221,9 @@ export async function biliGetJson<T = unknown>(
   url: string,
   cookie?: string,
   query?: Record<string, string | number | boolean | null | undefined>,
+  options?: Pick<BiliFetchOptions, 'signal' | 'headers' | 'timeoutMs'>,
 ): Promise<T> {
-  const res = await biliFetchRaw(url, { method: 'GET', cookie, query })
+  const res = await biliFetchRaw(url, { ...options, method: 'GET', cookie, query })
   return readBiliResponseData<T>(res)
 }
 
@@ -225,9 +232,11 @@ export async function biliPostFormJson<T = unknown>(
   cookie: string,
   form: Record<string, string | number | boolean | null | undefined>,
   query?: Record<string, string | number | boolean | null | undefined>,
+  options?: Pick<BiliFetchOptions, 'signal' | 'headers' | 'timeoutMs'>,
 ): Promise<T> {
   const csrf = extractCookieValue(cookie, 'bili_jct')
   const res = await biliFetchRaw(url, {
+    ...options,
     method: 'POST',
     cookie,
     query,
