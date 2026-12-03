@@ -25,8 +25,6 @@ const ALLOWED_TAURI_COMMANDS = new Set([
   'read_obs_websocket_config',
   'read_vts_api_config',
   'get_media_server_info',
-  'list_local_audio_files',
-  'get_local_music_dirs',
   'host_get_authorized_dirs',
   'host_scan_authorized_dirs',
   'host_resolve_authorized_file_url',
@@ -209,49 +207,74 @@ export async function executeHostStreamProxy(
   return legacyRes
 }
 
+let pendingDirectoryOperation: Promise<unknown> = Promise.resolve()
+const indexedScopes = new Set<string>()
+
+function runDirectoryOperation<T>(action: () => Promise<T>): Promise<T> {
+  // Scoped directory grants share one persisted record, and a scan changes the native index.
+  const result = pendingDirectoryOperation.then(action, action)
+  pendingDirectoryOperation = result
+  return result
+}
+
+async function readSavedDirectories(scope: string): Promise<string[] | undefined> {
+  if (scope === 'music') return (await desktopKvGet<string[]>(MUSIC_DIRS_KEY)) ?? undefined
+  const scopes = await desktopKvGet<Record<string, string[]>>(AUTH_DIRS_KEY)
+  return scopes?.[scope]
+}
+
 export async function getAuthorizedDirsForScope(scope = 'music'): Promise<string[]> {
+  if (!isTauriRuntime()) return []
+  scope = scope.trim().toLowerCase()
+  const saved = await readSavedDirectories(scope)
+  return saved ?? strictInvoke<string[]>('host_get_authorized_dirs', { scope })
+}
+
+async function replaceAuthorizedDirectories(scope: string, dirs: string[]): Promise<string[]> {
+  const approved = await strictInvoke<string[]>('host_set_authorized_dirs', { scope, dirs })
+  indexedScopes.delete(scope)
   if (scope === 'music') {
-    const dirs = await safeInvoke<string[]>('get_local_music_dirs')
-    if (dirs) return dirs
-    return (await desktopKvGet<string[]>(MUSIC_DIRS_KEY)) ?? []
+    await desktopKvSet(MUSIC_DIRS_KEY, approved)
+  } else {
+    const scopes = (await desktopKvGet<Record<string, string[]>>(AUTH_DIRS_KEY)) ?? {}
+    await desktopKvSet(AUTH_DIRS_KEY, { ...scopes, [scope]: approved })
   }
-  const hostDirs = await safeInvoke<string[]>('host_get_authorized_dirs', { scope })
-  if (hostDirs) return hostDirs
-  const map = (await desktopKvGet<Record<string, string[]>>(AUTH_DIRS_KEY)) ?? {}
-  return map[scope] ?? []
+  return approved
 }
 
 export async function pickAndAuthorizeDirForScope(scope = 'music'): Promise<string | null> {
   if (!isTauriRuntime()) return null
+  scope = scope.trim().toLowerCase()
   const picked = await open({ directory: true, multiple: false, title: `选择授权目录 (${scope})` })
-  if (!picked || typeof picked !== 'string') return null
-  const current = await getAuthorizedDirsForScope(scope)
-  if (!current.includes(picked)) {
-    const next = [...current, picked]
-    if (scope === 'music') {
-      await safeInvoke('set_local_music_dirs', { dirs: next })
-      await desktopKvSet(MUSIC_DIRS_KEY, next)
-    } else {
-      await safeInvoke('host_set_authorized_dirs', { scope, dirs: next })
-      const map = (await desktopKvGet<Record<string, string[]>>(AUTH_DIRS_KEY)) ?? {}
-      await desktopKvSet(AUTH_DIRS_KEY, { ...map, [scope]: next })
-    }
-  }
-  return picked
+  if (typeof picked !== 'string' || !picked) return null
+  return runDirectoryOperation(async () => {
+    const current = await getAuthorizedDirsForScope(scope)
+    if (!current.includes(picked)) await replaceAuthorizedDirectories(scope, [...current, picked])
+    return picked
+  })
 }
 
 export async function removeAuthorizedDirForScope(dir: string, scope = 'music'): Promise<string[]> {
-  const current = await getAuthorizedDirsForScope(scope)
-  const next = current.filter((d) => d !== dir)
-  if (scope === 'music') {
-    await safeInvoke('set_local_music_dirs', { dirs: next })
-    await desktopKvSet(MUSIC_DIRS_KEY, next)
-  } else {
-    await safeInvoke('host_set_authorized_dirs', { scope, dirs: next })
-    const map = (await desktopKvGet<Record<string, string[]>>(AUTH_DIRS_KEY)) ?? {}
-    await desktopKvSet(AUTH_DIRS_KEY, { ...map, [scope]: next })
-  }
-  return next
+  if (!isTauriRuntime()) return []
+  scope = scope.trim().toLowerCase()
+  return runDirectoryOperation(async () => {
+    const current = await getAuthorizedDirsForScope(scope)
+    return replaceAuthorizedDirectories(
+      scope,
+      current.filter((value) => value !== dir),
+    )
+  })
+}
+
+async function indexAuthorizedFiles(scope: string, extensions?: string[]) {
+  const dirs = await readSavedDirectories(scope)
+  const files = await strictInvoke<RpcLocalFileEntry[]>('host_scan_authorized_dirs', {
+    scope,
+    dirs,
+    extensions,
+  })
+  indexedScopes.add(scope)
+  return files
 }
 
 export async function scanAuthorizedDirsForScope(
@@ -259,27 +282,23 @@ export async function scanAuthorizedDirsForScope(
   extensions?: string[],
 ): Promise<RpcLocalFileEntry[]> {
   if (!isTauriRuntime()) return []
-  const res = await safeInvoke<RpcLocalFileEntry[]>('host_scan_authorized_dirs', {
-    scope,
-    extensions,
-  })
-  if (res) return res
-  if (scope === 'music') {
-    const legacy = await safeInvoke<RpcLocalFileEntry[]>('list_local_audio_files')
-    return legacy ?? []
-  }
-  return []
+  scope = scope.trim().toLowerCase()
+  return runDirectoryOperation(() => indexAuthorizedFiles(scope, extensions))
 }
 
 export async function resolveAuthorizedFileUrl(query: RpcFsResolveQuery): Promise<string | null> {
   if (!isTauriRuntime()) return null
   const { scope = 'music', fileId, relativePath, fingerprint, fileName } = query
-  return strictInvoke<string | null>('host_resolve_authorized_file_url', {
-    scope,
-    fileId,
-    relativePath,
-    fingerprint,
-    fileName,
+  const scopeKey = scope.trim().toLowerCase()
+  return runDirectoryOperation(async () => {
+    if (!indexedScopes.has(scopeKey)) await indexAuthorizedFiles(scopeKey)
+    return strictInvoke<string | null>('host_resolve_authorized_file_url', {
+      scope: scopeKey,
+      fileId,
+      relativePath,
+      fingerprint,
+      fileName,
+    })
   })
 }
 

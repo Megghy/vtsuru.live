@@ -28,6 +28,7 @@ test.beforeEach(async ({ page }) => {
     const vueQueueKey = 'vtsuru:setting:music-request:waiting'
     const entries = new Map<string, unknown>([
       ['settings', { enableEventFetcher: false, dev_disableDanmakuClient: true }],
+      ['client.music.localDirs', ['C:\\Music']],
       [
         'client.songRequest.nowPlaying',
         { enabled: true, path: 'C:\\Broadcast\\now_playing.txt', template: '{title} / {artist}' },
@@ -108,9 +109,14 @@ test.beforeEach(async ({ page }) => {
                 throw new Error('native stream requires Referer')
               }
               return { url: '/music-fixture/online.wav', expiresAt: Date.now() + 60000 }
-            case 'get_local_music_dirs':
-              return ['C:\\Music']
+            case 'host_get_authorized_dirs':
+              return []
             case 'host_scan_authorized_dirs':
+              if (
+                args.scope !== 'music' ||
+                (args.dirs as string[] | undefined)?.[0] !== 'C:\\Music'
+              )
+                return []
               return [
                 {
                   fileId: 'local-01',
