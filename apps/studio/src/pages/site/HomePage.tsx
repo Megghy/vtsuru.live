@@ -1,14 +1,11 @@
 import './home/home.css'
 import { useQuery } from '@tanstack/react-query'
+import { unwrapOk } from '@vtsuru/api'
+import { getApiVtsuruGetIndexData } from '@vtsuru/api/generated/vtsuru'
 
-import { studioGet } from '../../auth/account'
+import { withAsParam } from '../../auth/account'
 import { IndexAmbientBackdrop } from './home/IndexAmbientBackdrop'
-import {
-  FALLBACK_STREAMERS,
-  FALLBACK_USER_COUNT,
-  type IndexDataModel,
-  type IndexStreamerModel,
-} from './home/indexData'
+import { FALLBACK_STREAMERS, FALLBACK_USER_COUNT, type IndexStreamerModel } from './home/indexData'
 import { IndexFeatureBento } from './home/IndexFeatureBento'
 import { IndexFlagshipShowcase } from './home/IndexFlagshipShowcase'
 import { IndexFooter } from './home/IndexFooter'
@@ -31,7 +28,7 @@ export default function HomePage() {
     queryKey: ['site', 'index-data'],
     queryFn: async () => {
       try {
-        const res = await studioGet<Partial<IndexDataModel>>('/api/vtsuru/get-index-data')
+        const res = unwrapOk(await getApiVtsuruGetIndexData(withAsParam()))
         const list = Array.isArray(res?.streamers) ? res.streamers : []
         const userCount =
           typeof res?.userCount === 'number' && res.userCount > 0

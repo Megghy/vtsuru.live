@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import type { GetApiPointServiceOrderUserParams } from '@vtsuru/api/generated'
 import {
   PointOrderStatus,
   ServiceTimelineActor,
@@ -102,7 +103,7 @@ function ServiceOrderDrawerBody({
       if (isDemoMode) return order
       return biliGet<ResponsePointOrder2UserModel>(
         '/api/point/service-order/user',
-        { params: { id: order.id } },
+        { params: { id: order.id } satisfies GetApiPointServiceOrderUserParams },
         hasStationSession,
       )
     },
@@ -181,7 +182,7 @@ function ServiceOrderDrawerBody({
       }
       const updated = await biliPost<ResponsePointOrder2UserModel>(
         '/api/point/service-order/user/update',
-        payload,
+        payload satisfies ServiceUserUpdateRequest,
         undefined,
         hasStationSession,
       )

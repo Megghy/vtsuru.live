@@ -1,3 +1,8 @@
+import type {
+  GetApiHistoryGuardsListParams,
+  GuardMemberModel,
+  ManualGrantRequest,
+} from '@vtsuru/api/generated'
 import {
   Badge,
   Button,
@@ -123,8 +128,8 @@ function PointManualGrantDialogBody({
     try {
       const list = isDemoMode
         ? createDemoActiveGuards()
-        : await studioGet<ActiveGuardMemberItem[]>('/api/history/guards-list', {
-            params: { activeOnly: true },
+        : await studioGet<GuardMemberModel[]>('/api/history/guards-list', {
+            params: { activeOnly: true } satisfies GetApiHistoryGuardsListParams,
           })
       setGuards(Array.isArray(list) ? list : [])
       setGuardLoaded(true)
@@ -244,7 +249,7 @@ function PointManualGrantDialogBody({
           expireDays: expireDays > 0 ? expireDays : null,
           remark: remark.trim() || undefined,
           recipients,
-        })
+        } satisfies ManualGrantRequest)
       }
 
       const okCount = created.filter((r) => r.status === RewardGrantStatus.Unclaimed).length

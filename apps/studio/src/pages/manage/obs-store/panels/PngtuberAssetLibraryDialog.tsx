@@ -1,11 +1,15 @@
 import { getDefaultApiClient } from '@vtsuru/api'
 import type {
+  DeleteApiObsStorePngtuberAssetsAssetIdParams,
   AvatarAssetItem,
-  ResponseResultOfAvatarAsset,
   ResponseResultOfAvatarCleanupResult,
   ResponseResultOfBoolean,
   ResponseResultOfListOfAvatarAssetItem,
 } from '@vtsuru/api/generated'
+import {
+  getGetApiObsStorePngtuberAssetsUserIdAssetIdUrl,
+  postApiObsStorePngtuberAssets,
+} from '@vtsuru/api/generated/obs-store'
 import {
   Badge,
   Button,
@@ -136,16 +140,14 @@ export function PngtuberAssetLibraryDialog({
 
     setUploading(true)
     try {
-      const formData = new FormData()
-      formData.append('file', file)
-      const res = await getDefaultApiClient().request<ResponseResultOfAvatarAsset>(
-        '/api/obs-store/pngtuber/assets',
-        { method: 'POST', body: formData },
-      )
+      const res = await postApiObsStorePngtuberAssets({ file })
       if (res.code === 200 && res.data) {
         toast.success('已上传立绘素材')
         await refreshAssets()
-        const url = `/api/obs-store/pngtuber/assets/${res.data.userId}/${res.data.assetId}`
+        const url = getGetApiObsStorePngtuberAssetsUserIdAssetIdUrl(
+          res.data.userId,
+          res.data.assetId,
+        )
         if (onSelectUrl) {
           onSelectUrl(url)
           onOpenChange(false)
@@ -168,7 +170,10 @@ export function PngtuberAssetLibraryDialog({
     try {
       const res = await getDefaultApiClient().request<ResponseResultOfBoolean>(
         `/api/obs-store/pngtuber/assets/${encodeURIComponent(assetId)}`,
-        { method: 'DELETE', params: { force } },
+        {
+          method: 'DELETE',
+          params: { force } satisfies DeleteApiObsStorePngtuberAssetsAssetIdParams,
+        },
       )
       if (res.code === 200) {
         toast.success('已删除素材')

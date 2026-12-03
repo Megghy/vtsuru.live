@@ -1,15 +1,21 @@
+import { unwrapOk } from '@vtsuru/api'
 import type {
   FanDashboardActivityItem,
-  FanDashboardIndexResponse,
-  FanDetailResponse,
   FanProfileDashboardItem,
   FanReminderItem,
-  ImportLocalNotesResponse,
 } from '@vtsuru/api/generated'
+import {
+  getApiFanProfileDashboardIndex,
+  postApiFanProfileAiSummarize,
+  postApiFanProfileImportNotes,
+  postApiFanProfileMemoryAdd,
+  postApiFanProfileQuickNote,
+  postApiFanProfileStar,
+} from '@vtsuru/api/generated/fan-profile'
 import { toast } from '@vtsuru/ui'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { apiGet, apiPost, hasAuthToken } from './api'
+import { hasAuthToken } from './api'
 import { loadUserNotes } from './db'
 import { userKeyOf, type DashboardEvent } from './types'
 
@@ -203,7 +209,7 @@ export function useFanProfiles(isDemoMode: boolean) {
       return
     }
     try {
-      const data = await apiGet<FanDashboardIndexResponse>('/api/fan-profile/dashboard-index')
+      const data = unwrapOk(await getApiFanProfileDashboardIndex())
       const nextProfiles = data?.profiles ?? []
       setProfiles(nextProfiles)
       setRecentActivity(data?.recentActivity ?? [])
@@ -464,12 +470,15 @@ export function useFanProfiles(isDemoMode: boolean) {
       }
 
       try {
-        const saved = await apiPost<FanProfileDashboardItem>('/api/fan-profile/quick-note', {
-          oUId: event.ouid || undefined,
-          uId: event.uid > 0 ? event.uid : undefined,
-          latestKnownName: event.username || undefined,
-          ...patch,
-        })
+        const saved = unwrapOk(
+          await postApiFanProfileQuickNote({
+            ouId: event.ouid || undefined,
+            uId: event.uid > 0 ? event.uid : undefined,
+            latestKnownName: event.username || undefined,
+            ...patch,
+            asTodo: patch.asTodo ?? false,
+          }),
+        )
         if (saved) upsertProfileLocal(saved)
         return saved
       } catch (err) {
@@ -495,12 +504,14 @@ export function useFanProfiles(isDemoMode: boolean) {
       }
 
       try {
-        await apiPost<boolean>('/api/fan-profile/star', {
-          oUId: event.ouid || undefined,
-          uId: event.uid > 0 ? event.uid : undefined,
-          latestKnownName: event.username || undefined,
-          isStarred: nextStar,
-        })
+        unwrapOk(
+          await postApiFanProfileStar({
+            ouId: event.ouid || undefined,
+            uId: event.uid > 0 ? event.uid : undefined,
+            latestKnownName: event.username || undefined,
+            isStarred: nextStar,
+          }),
+        )
         if (existing) {
           upsertProfileLocal({ ...existing, isStarred: nextStar })
         } else {
@@ -535,14 +546,16 @@ export function useFanProfiles(isDemoMode: boolean) {
       }
 
       try {
-        await apiPost('/api/fan-profile/memory/add', {
-          oUId: event.ouid || undefined,
-          uId: event.uid > 0 ? event.uid : undefined,
-          latestKnownName: event.username || undefined,
-          content,
-          context: `中控台收藏 · ${event.username}`,
-          price: event.price && event.price > 0 ? event.price : undefined,
-        })
+        unwrapOk(
+          await postApiFanProfileMemoryAdd({
+            ouId: event.ouid || undefined,
+            uId: event.uid > 0 ? event.uid : undefined,
+            latestKnownName: event.username || undefined,
+            content,
+            context: `中控台收藏 · ${event.username}`,
+            price: event.price && event.price > 0 ? event.price : undefined,
+          }),
+        )
         toast.success('已收藏为粉丝记忆片段')
         return true
       } catch (err) {
@@ -566,11 +579,13 @@ export function useFanProfiles(isDemoMode: boolean) {
       }
 
       try {
-        const detail = await apiPost<FanDetailResponse>('/api/fan-profile/ai/summarize', {
-          oUId: event.ouid || undefined,
-          uId: event.uid > 0 ? event.uid : undefined,
-          latestKnownName: event.username || undefined,
-        })
+        const detail = unwrapOk(
+          await postApiFanProfileAiSummarize({
+            ouId: event.ouid || undefined,
+            uId: event.uid > 0 ? event.uid : undefined,
+            latestKnownName: event.username || undefined,
+          }),
+        )
         if (detail?.profileId) {
           upsertProfileLocal({
             profileId: detail.profileId,
@@ -632,9 +647,11 @@ export function useFanProfiles(isDemoMode: boolean) {
         setUnsyncedLocalNoteCount(0)
         return
       }
-      const res = await apiPost<ImportLocalNotesResponse>('/api/fan-profile/import-notes', {
-        entries,
-      })
+      const res = unwrapOk(
+        await postApiFanProfileImportNotes({
+          entries,
+        }),
+      )
       toast.success(`已同步本地备注到云端：新增 ${res.imported}，更新 ${res.updated}`)
       setUnsyncedLocalNoteCount(0)
       await loadProfiles()

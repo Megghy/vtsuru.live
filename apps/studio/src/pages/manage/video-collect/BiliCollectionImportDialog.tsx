@@ -1,4 +1,8 @@
-import type { BiliCollectionParseResult, BiliCollectionVideoItem } from '@vtsuru/api/generated'
+import type {
+  ParseCollectionRequest,
+  BiliCollectionParseResult,
+  BiliCollectionVideoItem,
+} from '@vtsuru/api/generated'
 import {
   Badge,
   Button,
@@ -116,7 +120,7 @@ export function BiliCollectionImportDialog({
         ? buildDemoParsedCollection(trimmed)
         : await studioPost<BiliCollectionParseResult>('/api/bili/parse-collection', {
             input: trimmed,
-          })
+          } satisfies ParseCollectionRequest)
       setSourceTitle(res.title)
       setItems(res.items)
       const limit = maxSelect > 0 ? maxSelect : res.items.length

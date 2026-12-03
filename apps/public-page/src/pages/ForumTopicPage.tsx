@@ -29,8 +29,12 @@ import {
   postForumComment,
   postForumReply,
 } from '../api/public-mutations'
-import { fetchForumComments, fetchPublicForumTopic } from '../api/public-queries'
-import type { PublicForumComment, PublicForumTopic } from '../api/types'
+import {
+  fetchForumComments,
+  fetchPublicForumTopic,
+  FORUM_COMMENT_PAGE_SIZE,
+} from '../api/public-queries'
+import type { PublicForumComment, PublicForumPage, PublicForumTopic } from '../api/types'
 import { SafeHtml } from '../components/SafeHtml'
 import { usePublicPage } from '../context/public-page-context'
 
@@ -74,30 +78,30 @@ function ForumTopicPage({ topicId }: ForumTopicPageProps) {
     enabled: Number.isFinite(numericId) && numericId > 0,
   })
 
+  const commentsKey = ['public-page', 'forum-comments', numericId, commentPage, isDemoFallback]
   const commentsQuery = useQuery({
-    queryKey: ['public-page', 'forum-comments', numericId, commentPage, isDemoFallback],
+    queryKey: commentsKey,
     queryFn: ({ signal }) => fetchForumComments(numericId, isDemoFallback, commentPage, signal),
     enabled: Number.isFinite(numericId) && numericId > 0,
   })
 
   const topic = topicQuery.data
-  const comments: PublicForumComment[] =
-    commentsQuery.data && commentsQuery.data.length > 0
-      ? commentsQuery.data
-      : (topic?.comments ??
-        (topic?.replies ?? []).map((r) => ({
-          id: r.id,
-          authorName: r.authorName,
-          authorAvatar: r.authorAvatar,
-          contentHtml: r.contentHtml,
-          createAt: r.createAt,
-          likeCount: r.likeCount ?? 0,
-          replies: [],
-        })))
+  const comments = commentsQuery.data?.items ?? []
+  const totalCommentPages = Math.max(
+    1,
+    Math.ceil((commentsQuery.data?.total ?? 0) / FORUM_COMMENT_PAGE_SIZE),
+  )
+
+  function updateDemoComments(update: (items: PublicForumComment[]) => PublicForumComment[]) {
+    queryClient.setQueryData<PublicForumPage<PublicForumComment>>(commentsKey, (prev) => {
+      const items = update(prev?.items ?? comments)
+      return { items, total: items.length, hasMore: false }
+    })
+  }
 
   const likeTopicMutation = useMutation({
-    mutationFn: () => likeForumTopic(numericId, isDemoFallback),
-    onSuccess: () => {
+    mutationFn: (like: boolean) => likeForumTopic(numericId, like, isDemoFallback),
+    onSuccess: (_, like) => {
       if (isDemoFallback) {
         queryClient.setQueryData<PublicForumTopic | null>(
           ['public-page', 'forum-topic', numericId, isDemoFallback],
@@ -105,8 +109,8 @@ function ForumTopicPage({ topicId }: ForumTopicPageProps) {
             prev
               ? {
                   ...prev,
-                  liked: !prev.liked,
-                  likeCount: prev.likeCount + (prev.liked ? -1 : 1),
+                  liked: like,
+                  likeCount: prev.likeCount + (like ? 1 : -1),
                 }
               : prev,
         )
@@ -122,21 +126,16 @@ function ForumTopicPage({ topicId }: ForumTopicPageProps) {
   })
 
   const likeCommentMutation = useMutation({
-    mutationFn: (commentId: number) => likeForumComment(commentId, isDemoFallback),
-    onSuccess: (_, commentId) => {
+    mutationFn: ({ id, like }: { id: number; like: boolean }) =>
+      likeForumComment(id, like, isDemoFallback),
+    onSuccess: (_, { id, like }) => {
       if (isDemoFallback) {
-        queryClient.setQueryData<PublicForumComment[]>(
-          ['public-page', 'forum-comments', numericId, commentPage, isDemoFallback],
-          (prev) =>
-            (prev ?? comments).map((c) =>
-              c.id === commentId
-                ? {
-                    ...c,
-                    liked: !c.liked,
-                    likeCount: c.likeCount + (c.liked ? -1 : 1),
-                  }
-                : c,
-            ),
+        updateDemoComments((items) =>
+          items.map((comment) =>
+            comment.id === id
+              ? { ...comment, liked: like, likeCount: comment.likeCount + (like ? 1 : -1) }
+              : comment,
+          ),
         )
       } else {
         void queryClient.invalidateQueries({
@@ -169,10 +168,7 @@ function ForumTopicPage({ topicId }: ForumTopicPageProps) {
           likeCount: 0,
           replies: [],
         }
-        queryClient.setQueryData<PublicForumComment[]>(
-          ['public-page', 'forum-comments', numericId, commentPage, isDemoFallback],
-          (prev) => [...(prev ?? comments), added],
-        )
+        updateDemoComments((items) => [...items, added])
         queryClient.setQueryData<PublicForumTopic | null>(
           ['public-page', 'forum-topic', numericId, isDemoFallback],
           (prev) => (prev ? { ...prev, replyCount: prev.replyCount + 1 } : prev),
@@ -211,26 +207,24 @@ function ForumTopicPage({ topicId }: ForumTopicPageProps) {
       toast.success('回复已发送')
       if (isDemoFallback && replyTarget) {
         const content = replyText.trim()
-        queryClient.setQueryData<PublicForumComment[]>(
-          ['public-page', 'forum-comments', numericId, commentPage, isDemoFallback],
-          (prev) =>
-            (prev ?? comments).map((c) =>
-              c.id === replyTarget.commentId
-                ? {
-                    ...c,
-                    replies: [
-                      ...c.replies,
-                      {
-                        id: Date.now(),
-                        authorName: '演示访客',
-                        contentHtml: `<p>${content.replace(/\n/g, '<br />')}</p>`,
-                        createAt: Date.now(),
-                        replyToName: replyTarget.targetName,
-                      },
-                    ],
-                  }
-                : c,
-            ),
+        updateDemoComments((items) =>
+          items.map((c) =>
+            c.id === replyTarget.commentId
+              ? {
+                  ...c,
+                  replies: [
+                    ...c.replies,
+                    {
+                      id: Date.now(),
+                      authorName: '演示访客',
+                      contentHtml: `<p>${content.replace(/\n/g, '<br />')}</p>`,
+                      createAt: Date.now(),
+                      replyToName: replyTarget.targetName,
+                    },
+                  ],
+                }
+              : c,
+          ),
         )
       } else {
         void queryClient.invalidateQueries({
@@ -333,7 +327,7 @@ function ForumTopicPage({ topicId }: ForumTopicPageProps) {
                     variant={topic.liked ? 'default' : 'outline'}
                     size="xs"
                     disabled={likeTopicMutation.isPending}
-                    onClick={() => likeTopicMutation.mutate()}
+                    onClick={() => likeTopicMutation.mutate(!topic.liked)}
                   >
                     <ThumbsUp className="size-3" />
                     <span>{topic.likeCount}</span>
@@ -423,7 +417,7 @@ function ForumTopicPage({ topicId }: ForumTopicPageProps) {
                         <span className="tabular-nums">{formatDateTime(comment.createAt)}</span>
                       </div>
                       <span className="text-[11px] tabular-nums">
-                        #{(commentPage - 1) * 20 + idx + 1}
+                        #{(commentPage - 1) * FORUM_COMMENT_PAGE_SIZE + idx + 1}
                       </span>
                     </div>
 
@@ -437,7 +431,9 @@ function ForumTopicPage({ topicId }: ForumTopicPageProps) {
                         variant={comment.liked ? 'default' : 'ghost'}
                         size="xs"
                         disabled={likeCommentMutation.isPending}
-                        onClick={() => likeCommentMutation.mutate(comment.id)}
+                        onClick={() =>
+                          likeCommentMutation.mutate({ id: comment.id, like: !comment.liked })
+                        }
                       >
                         <ThumbsUp className="size-3" />
                         <span>{comment.likeCount}</span>
@@ -504,7 +500,7 @@ function ForumTopicPage({ topicId }: ForumTopicPageProps) {
               </div>
             )}
 
-            {topic.replyCount > 20 && (
+            {(commentPage > 1 || commentsQuery.data?.hasMore) && (
               <div className="flex items-center justify-center gap-2 pt-2">
                 <Button
                   variant="outline"
@@ -515,15 +511,13 @@ function ForumTopicPage({ topicId }: ForumTopicPageProps) {
                   上一页
                 </Button>
                 <span className="text-xs text-muted-foreground tabular-nums">
-                  {commentPage} / {Math.max(1, Math.ceil(topic.replyCount / 20))}
+                  {commentPage} / {totalCommentPages}
                 </span>
                 <Button
                   variant="outline"
                   size="xs"
-                  disabled={commentPage >= Math.ceil(topic.replyCount / 20)}
-                  onClick={() =>
-                    setCommentPage((p) => Math.min(Math.ceil(topic.replyCount / 20), p + 1))
-                  }
+                  disabled={!commentsQuery.data?.hasMore}
+                  onClick={() => setCommentPage((p) => p + 1)}
                 >
                   下一页
                 </Button>

@@ -24,7 +24,7 @@ export default function DanmujiManagePage() {
     queryFn: () =>
       isDemoMode
         ? Promise.resolve(DEFAULT_DANMUJI_FULL_CONFIG)
-        : getUserConfig<unknown>('danmuji-config', DEFAULT_DANMUJI_FULL_CONFIG),
+        : getUserConfig('danmuji-config', DEFAULT_DANMUJI_FULL_CONFIG),
     staleTime: 60_000,
   })
 

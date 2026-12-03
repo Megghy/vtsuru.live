@@ -14,7 +14,8 @@
     path /obs /obs/*
   }
   @obs_store_widget {
-    path_regexp ^/obs-store/(?!.*-manage/?$)[^/]+/?$
+    path_regexp ^/obs-store/[^/]+/?$
+    not path_regexp ^/obs-store/[^/]+-manage/?$
   }
   handle @obs_host {
     try_files {path} /obs/index.html

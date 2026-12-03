@@ -7,6 +7,7 @@ import {
   unwrapOk,
 } from '@vtsuru/api'
 import type {
+  GetApiObsStoreSyncGetStateParams,
   RequestObsSyncUpdate,
   ResponseResultOfResponseObsSyncState,
 } from '@vtsuru/api/generated'
@@ -49,6 +50,7 @@ export interface ObsStoreSyncController {
   updateLocal: (updater: (previous: StateData) => StateData) => void
   pushState: (overrideState?: StateData, silent?: boolean) => Promise<void>
   resetDefault: () => Promise<void>
+  refreshState: () => Promise<void>
   sendAction: (action: StateData) => void
 }
 
@@ -78,7 +80,10 @@ function defaults(scope: Scope): StateData {
 export function initialObsStoreState(
   scope: Scope,
   draft = readDraft(scope),
-): Omit<ObsStoreSyncController, 'updateLocal' | 'pushState' | 'resetDefault' | 'sendAction'> {
+): Omit<
+  ObsStoreSyncController,
+  'updateLocal' | 'pushState' | 'resetDefault' | 'refreshState' | 'sendAction'
+> {
   const cached = { ...defaults(scope), ...readObsStoreCache(scope.transport.storageKeys) }
   return {
     state: applyObsStoreEdits(cached, draft.through()),
@@ -103,7 +108,10 @@ async function readRemote(scope: Scope, signal: AbortSignal): Promise<Snapshot> 
   const { widgetId: component, channel, userId: id } = scope
   const response = await getDefaultApiClient().request<ResponseResultOfResponseObsSyncState>(
     '/api/obs-store/sync/get-state',
-    { params: { component, channel, id }, signal },
+    {
+      params: { component, channel, id: Number(id) } satisfies GetApiObsStoreSyncGetStateParams,
+      signal,
+    },
   )
   const snapshot = parseSnapshot(unwrapOk(response))
   if (!snapshot) throw new Error('服务端未返回完整配置')
@@ -299,6 +307,14 @@ function createSession(scope: Scope) {
     async pushState(overrideState?: StateData, silent = false) {
       if (overrideState) draft.update(store.getState().state, overrideState)
       await enqueuePush(silent)
+    },
+    async refreshState() {
+      if (!remote) return
+      await ready
+      await previousPush
+      if (signal.aborted) return
+      await reload()
+      broadcastObsStore(transport.broadcast, { type: 'refresh' })
     },
     async resetDefault() {
       draft.replace(defaults(scope))

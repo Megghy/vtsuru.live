@@ -1,9 +1,22 @@
+import { unwrapOk } from '@vtsuru/api'
 import {
   VoteMultiMode,
   VoteResultMode,
   type ResponseVoteSession,
   type VoteConfig,
 } from '@vtsuru/api/generated'
+import {
+  getApiVoteGetActive,
+  getApiVoteGetConfig,
+  getApiVoteHistory,
+  postApiVoteCreate,
+  postApiVoteEnd,
+  postApiVoteExtend,
+  postApiVotePause,
+  postApiVoteResume,
+  postApiVoteTiebreakDraw,
+  postApiVoteTiebreakOvertime,
+} from '@vtsuru/api/generated/bullet-vote'
 import {
   Badge,
   Button,
@@ -25,7 +38,7 @@ import {
 import { Dices, ExternalLink, Pause, Play, RefreshCw, RotateCcw, Square, Timer } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { apiGet, apiPost, hasAuthToken } from '../api'
+import { hasAuthToken } from '../api'
 import { INITIAL_VOTE_OPTIONS } from '../demoStream'
 import type { DashboardEvent } from '../types'
 
@@ -99,21 +112,26 @@ export function VotePanel({
     if (isLocalOffline) return
     try {
       const [active, cfg] = await Promise.all([
-        apiGet<ResponseVoteSession | null>('/api/vote/get-active').catch(() => null),
-        apiGet<VoteConfig | null>('/api/vote/get-config').catch(() => null),
+        getApiVoteGetActive()
+          .then(unwrapOk)
+          .catch(() => null),
+        getApiVoteGetConfig()
+          .then(unwrapOk)
+          .catch(() => null),
       ])
       if (cfg) setConfig(cfg)
       if (active) {
         setSession(active)
       } else {
-        const hist = await apiGet<ResponseVoteSession[]>('/api/vote/history', { limit: 1 }).catch(
-          () => [],
-        )
+        const histList =
+          (await getApiVoteHistory({ limit: 1 })
+            .then(unwrapOk)
+            .catch(() => [])) ?? []
         setSession((prev) => {
           if (prev?.isActive) {
-            return hist[0]?.id === prev.id ? hist[0] : { ...prev, isActive: false }
+            return histList[0]?.id === prev.id ? histList[0] : { ...prev, isActive: false }
           }
-          return prev ?? hist[0] ?? null
+          return prev ?? histList[0] ?? null
         })
       }
       setPollError(null)
@@ -223,12 +241,15 @@ export function VotePanel({
     }
     setBusy(true)
     try {
-      const created = await apiPost<ResponseVoteSession>('/api/vote/create', {
-        title: title.trim(),
-        options: draftOptions,
-        multiVoteMode,
-        durationSeconds: duration > 0 ? duration : null,
-      })
+      const created = unwrapOk(
+        await postApiVoteCreate({
+          title: title.trim(),
+          options: draftOptions,
+          allowMultipleVotes: multiVoteMode !== VoteMultiMode.Single,
+          multiVoteMode,
+          durationSeconds: duration > 0 ? duration : null,
+        }),
+      )
       setSession(created)
       toast.success('投票已发起')
     } catch (err) {
@@ -358,10 +379,7 @@ export function VotePanel({
                   disabled={busy}
                   onClick={() =>
                     void runAction(
-                      () =>
-                        apiPost<ResponseVoteSession>(
-                          paused ? '/api/vote/resume' : '/api/vote/pause',
-                        ),
+                      () => (paused ? postApiVoteResume() : postApiVotePause()).then(unwrapOk),
                       (prev) => ({ ...prev, isPaused: !prev.isPaused }),
                       paused ? '投票已恢复' : '投票已暂停',
                     )
@@ -376,7 +394,7 @@ export function VotePanel({
                   disabled={busy}
                   onClick={() =>
                     void runAction(
-                      () => apiPost<ResponseVoteSession>('/api/vote/extend', { seconds: 30 }),
+                      () => postApiVoteExtend({ seconds: 30 }).then(unwrapOk),
                       (prev) => ({
                         ...prev,
                         endTime: (prev.endTime ?? Date.now()) + 30_000,
@@ -392,9 +410,9 @@ export function VotePanel({
                   onConfirm={() =>
                     void runAction(
                       () =>
-                        apiPost<ResponseVoteSession>('/api/vote/end', undefined, {
+                        postApiVoteEnd({
                           id: session.id,
-                        }),
+                        }).then(unwrapOk),
                       (prev) => ({ ...prev, isActive: false }),
                       '投票已结束',
                     )
@@ -419,9 +437,9 @@ export function VotePanel({
                   onClick={() =>
                     void runAction(
                       () =>
-                        apiPost<ResponseVoteSession>('/api/vote/tiebreak-draw', {
+                        postApiVoteTiebreakDraw({
                           sessionId: session.id,
-                        }),
+                        }).then(unwrapOk),
                       (prev) => {
                         const picked =
                           prev.options[Math.floor(Math.random() * prev.options.length)]?.text ?? ''
@@ -441,9 +459,9 @@ export function VotePanel({
                   onClick={() =>
                     void runAction(
                       () =>
-                        apiPost<ResponseVoteSession>('/api/vote/tiebreak-overtime', {
+                        postApiVoteTiebreakOvertime({
                           seconds: 60,
-                        }),
+                        }).then(unwrapOk),
                       (prev) => ({ ...prev, isActive: true, endTime: Date.now() + 60_000 }),
                       '已开启 60s 加时赛',
                     )

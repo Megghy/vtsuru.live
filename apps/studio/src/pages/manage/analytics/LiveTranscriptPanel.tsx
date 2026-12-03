@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import type {
+  GetApiLiveGetTranscriptSegmentsParams,
+  GetApiLiveGetTranscriptSessionsParams,
   ResponseLiveTranscriptSegmentModel,
   ResponseLiveTranscriptSegmentPage,
   ResponseLiveTranscriptSessionModel,
@@ -54,7 +56,7 @@ export function LiveTranscriptPanel({ liveId, enabled, isDemoMode }: LiveTranscr
       if (isDemoMode) return DEMO_TRANSCRIPT_SESSIONS
       const data = await studioGet<ResponseLiveTranscriptSessionModel[]>(
         '/api/live/get-transcript-sessions',
-        { params: { liveId } },
+        { params: { liveId } satisfies GetApiLiveGetTranscriptSessionsParams },
       )
       return (data ?? []).toReversed()
     },
@@ -81,7 +83,7 @@ export function LiveTranscriptPanel({ liveId, enabled, isDemoMode }: LiveTranscr
               sessionId: effectiveSessionId,
               page,
               pageSize: 1000,
-            },
+            } satisfies GetApiLiveGetTranscriptSegmentsParams,
           },
         )
         result.push(...(data?.segments ?? []))

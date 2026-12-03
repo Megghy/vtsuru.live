@@ -1,5 +1,15 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from '@tanstack/react-router'
+import type {
+  GetApiVideoCollectGetParams,
+  PostApiVideoCollectDeleteParams,
+  PostApiVideoCollectFinishParams,
+  PostApiVideoCollectRemoveVideoParams,
+  PostApiVideoCollectSetStatusParams,
+  RequestBatchImportVideos,
+  RequestBatchSetStatus,
+  RequestRemoveSender,
+} from '@vtsuru/api/generated'
 import {
   VideoStatus,
   type BiliCollectionVideoItem,
@@ -101,7 +111,7 @@ export default function VideoCollectDetailPage() {
     queryKey: ['video-collect', 'detail', id],
     queryFn: () =>
       studioGet<ResponseVideoCollectDetail>('/api/video-collect/get', {
-        params: { id },
+        params: { id } satisfies GetApiVideoCollectGetParams,
       }),
     enabled: !useDemoData && Boolean(id),
     staleTime: 15_000,
@@ -225,7 +235,7 @@ export default function VideoCollectDetailPage() {
             bvid,
             status,
             reason: reason || undefined,
-          },
+          } satisfies PostApiVideoCollectSetStatusParams,
         })
         queryClient.setQueryData<ResponseVideoCollectDetail>(
           ['video-collect', 'detail', id],
@@ -281,7 +291,7 @@ export default function VideoCollectDetailPage() {
             bvids,
             status,
             rejectReason: rejectReason || undefined,
-          })
+          } satisfies RequestBatchSetStatus)
       setSelectedBvids([])
       if (res.failed.length === 0) {
         toast.success(`已批量更新 ${res.updated} 条`)
@@ -333,7 +343,7 @@ export default function VideoCollectDetailPage() {
         setDemoRevision((v) => v + 1)
       } else {
         await studioPost('/api/video-collect/remove-video', undefined, {
-          params: { id: table.id, bvid },
+          params: { id: table.id, bvid } satisfies PostApiVideoCollectRemoveVideoParams,
         })
         await refreshDetail()
       }
@@ -359,7 +369,7 @@ export default function VideoCollectDetailPage() {
           id: table.id,
           bvid,
           senderIndex,
-        })
+        } satisfies RequestRemoveSender)
         await refreshDetail()
       }
       toast.success('推荐记录已移除')
@@ -380,7 +390,7 @@ export default function VideoCollectDetailPage() {
         : await studioPost<ResponseBatchImportVideos>('/api/video-collect/batch-import', {
             tableId: table.id,
             bvids,
-          })
+          } satisfies RequestBatchImportVideos)
       const parts = [`新增 ${res.imported} 个`]
       if (res.skipped > 0) parts.push(`跳过重复 ${res.skipped} 个`)
       if (res.failed.length > 0) parts.push(`失败 ${res.failed.length} 个`)
@@ -404,7 +414,7 @@ export default function VideoCollectDetailPage() {
       } else {
         const updated = await studioPost<ResponseVideoCollectModel>(
           '/api/video-collect/update',
-          payload,
+          payload satisfies RequestVideoTable,
         )
         queryClient.setQueryData<ResponseVideoCollectDetail>(
           ['video-collect', 'detail', id],
@@ -429,7 +439,7 @@ export default function VideoCollectDetailPage() {
         setDemoRevision((v) => v + 1)
       } else {
         await studioPost('/api/video-collect/finish', undefined, {
-          params: { id: table.id, finish },
+          params: { id: table.id, finish } satisfies PostApiVideoCollectFinishParams,
         })
         queryClient.setQueryData<ResponseVideoCollectDetail>(
           ['video-collect', 'detail', id],
@@ -456,7 +466,7 @@ export default function VideoCollectDetailPage() {
         demoDeleteTable(table.id)
       } else {
         await studioPost('/api/video-collect/delete', undefined, {
-          params: { id: table.id },
+          params: { id: table.id } satisfies PostApiVideoCollectDeleteParams,
         })
       }
       toast.success('征集已删除')

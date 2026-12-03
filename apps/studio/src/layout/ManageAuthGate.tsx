@@ -1,7 +1,8 @@
-import { useNavigate } from '@tanstack/react-router'
+import { useLocation, useNavigate } from '@tanstack/react-router'
 import {
   Badge,
   Button,
+  CaptchaWidget,
   FormField,
   Input,
   Separator,
@@ -17,16 +18,21 @@ import { LogIn, Sparkles, UserCheck, UserPlus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 
 import { loginWithPassword, registerAccount } from '../auth/account'
+import { useStudioIsDark } from '../auth/theme'
 import { useAccount } from '../auth/useAccount'
 
 export function ManageAuthGate() {
   const navigate = useNavigate()
+  const href = useLocation({ select: (location) => location.href })
   const { enterDemoMode, refreshAccount } = useAccount()
+  const isDark = useStudioIsDark()
   const [tab, setTab] = useState<'login' | 'register'>('login')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [captchaToken, setCaptchaToken] = useState('')
+  const [captchaResetSignal, setCaptchaResetSignal] = useState(0)
 
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault()
@@ -52,15 +58,21 @@ export function ManageAuthGate() {
       toast.warning('请填写完整信息，密码至少 6 位')
       return
     }
+    if (!captchaToken) {
+      toast.warning('请完成人机验证')
+      return
+    }
     setSubmitting(true)
     try {
-      await registerAccount({ name: name.trim(), email: email.trim(), password })
+      await registerAccount({ name: name.trim(), email: email.trim(), password }, captchaToken)
       await refreshAccount()
       toast.success('注册成功，请查收邮箱验证链接')
     } catch (error) {
       toast.error(error instanceof Error ? error.message : '注册失败')
     } finally {
       setSubmitting(false)
+      setCaptchaToken('')
+      setCaptchaResetSignal((value) => value + 1)
     }
   }
 
@@ -92,7 +104,12 @@ export function ManageAuthGate() {
         <SurfaceCard className="p-5 sm:p-6 rounded-xl shadow-[var(--shadow-2)]">
           <Tabs
             value={tab}
-            onValueChange={(v) => setTab(v as 'login' | 'register')}
+            onValueChange={(value) => {
+              if (value === 'login' || value === 'register') {
+                setTab(value)
+                setCaptchaToken('')
+              }
+            }}
           >
             <TabsList className="w-full grid grid-cols-2 mb-4">
               <TabsTrigger value="login">账号登录</TabsTrigger>
@@ -180,11 +197,17 @@ export function ManageAuthGate() {
                     autoComplete="new-password"
                   />
                 </FormField>
+                <CaptchaWidget
+                  token={captchaToken}
+                  onTokenChange={setCaptchaToken}
+                  isDark={isDark}
+                  resetSignal={captchaResetSignal}
+                />
                 <Button
                   type="submit"
                   variant="brand"
                   className="w-full"
-                  disabled={submitting}
+                  disabled={submitting || !captchaToken}
                 >
                   <UserPlus className="size-3.5" />
                   {submitting ? '正在创建...' : '创建账号'}
@@ -199,7 +222,7 @@ export function ManageAuthGate() {
             <Button
               variant="outline"
               className="w-full"
-              onClick={() => void navigate({ to: '/bili-auth' })}
+              onClick={() => void navigate({ to: '/bili-auth', search: { redirect: href } })}
             >
               <UserCheck className="size-3.5" />
               使用 B 站弹幕快捷认证

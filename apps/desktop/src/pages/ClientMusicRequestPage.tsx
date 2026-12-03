@@ -1,0 +1,305 @@
+import type { RpcLocalFileEntry } from '@vtsuru/platform/rpc'
+import {
+  Badge,
+  Button,
+  Empty,
+  FormField,
+  Input,
+  PageHeader,
+  QrCodeCanvas,
+  SettingRow,
+  StatusBadge,
+  Switch,
+  Textarea,
+  toast,
+} from '@vtsuru/ui'
+import { FolderPlus, Music, Play, QrCode, Search, Trash2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
+
+import { SectionCard } from '../components/SectionCard'
+import {
+  getAuthorizedDirsForScope,
+  pickAndAuthorizeDirForScope,
+  removeAuthorizedDirForScope,
+  scanAuthorizedDirsForScope,
+} from '../rpc/internalActionRegistry'
+import { useMusicBridgeStore } from '../stores/speechAndMediaStore'
+
+export function ClientMusicRequestPage() {
+  const netease = useMusicBridgeStore((s) => s.netease)
+  const checkingNetease = useMusicBridgeStore((s) => s.checkingNetease)
+  const nowPlayingEnabled = useMusicBridgeStore((s) => s.nowPlayingEnabled)
+  const nowPlayingPath = useMusicBridgeStore((s) => s.nowPlayingPath)
+  const nowPlayingTemplate = useMusicBridgeStore((s) => s.nowPlayingTemplate)
+  const lastNowPlayingText = useMusicBridgeStore((s) => s.lastNowPlayingText)
+  const refreshNeteaseStatus = useMusicBridgeStore((s) => s.refreshNeteaseStatus)
+  const createNeteaseQr = useMusicBridgeStore((s) => s.createNeteaseQr)
+  const checkNeteaseQr = useMusicBridgeStore((s) => s.checkNeteaseQr)
+  const importNeteaseCookie = useMusicBridgeStore((s) => s.importNeteaseCookie)
+  const logoutNetease = useMusicBridgeStore((s) => s.logoutNetease)
+  const searchNetease = useMusicBridgeStore((s) => s.searchNetease)
+  const syncNowPlayingFile = useMusicBridgeStore((s) => s.syncNowPlayingFile)
+  const updateNowPlayingConfig = useMusicBridgeStore((s) => s.updateNowPlayingConfig)
+
+  const [musicDirs, setMusicDirs] = useState<string[]>([])
+  const [localFiles, setLocalFiles] = useState<RpcLocalFileEntry[]>([])
+  const [qrState, setQrState] = useState<{ key: string; qrUrl: string } | null>(null)
+  const [cookieInput, setCookieInput] = useState('')
+  const [searchKw, setSearchKw] = useState('')
+  const [songs, setSongs] = useState<
+    Array<{ id: number; name: string; artists: string; duration: number }>
+  >([])
+
+  const reloadLocalLibrary = async () => {
+    const dirs = await getAuthorizedDirsForScope('music')
+    setMusicDirs(dirs)
+    const files = await scanAuthorizedDirsForScope('music')
+    setLocalFiles(files)
+  }
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void refreshNeteaseStatus()
+      void reloadLocalLibrary()
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [refreshNeteaseStatus])
+
+  const handleSearch = async () => {
+    if (!searchKw.trim()) return
+    const list = await searchNetease(searchKw.trim())
+    setSongs(list)
+  }
+
+  return (
+    <div className="flex flex-col gap-4 p-4">
+      <PageHeader
+        title="点歌与媒体桥接"
+        description="原生网易云账号管理、本地授权音乐曲库扫描，以及 OBS now_playing.txt 实时文本同步"
+      />
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <SectionCard
+          title="网易云音乐原生接口"
+          description="绕过 CORS 直接通过客户端宿主的网易云协议栈进行登录与曲目检索"
+          actions={
+            <StatusBadge tone={netease.loggedIn ? 'success' : 'neutral'}>
+              {netease.loggedIn
+                ? `${netease.nickname || '已登录'}${netease.hasVip ? ' (VIP)' : ''}`
+                : '未登录'}
+            </StatusBadge>
+          }
+        >
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={checkingNetease}
+                onClick={() => void refreshNeteaseStatus()}
+              >
+                刷新状态
+              </Button>
+              <Button
+                size="xs"
+                onClick={() =>
+                  void createNeteaseQr().then((res) => {
+                    if (!res) {
+                      toast.warning('请在 Tauri 桌面客户端内扫码')
+                      return
+                    }
+                    setQrState(res)
+                  })
+                }
+              >
+                <QrCode className="size-3.5 mr-1" />
+                扫码登录
+              </Button>
+              {netease.loggedIn && (
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  onClick={() => void logoutNetease()}
+                >
+                  退出登录
+                </Button>
+              )}
+            </div>
+
+            {qrState && (
+              <div className="flex items-center gap-3 rounded border border-border p-3 bg-muted/20">
+                <QrCodeCanvas
+                  value={qrState.qrUrl}
+                  size={112}
+                />
+                <div className="flex flex-col gap-2 text-xs">
+                  <span>使用网易云音乐 App 扫码确认登录</span>
+                  <Button
+                    size="xs"
+                    variant="secondary"
+                    onClick={() =>
+                      void checkNeteaseQr(qrState.key).then((r) => {
+                        toast.info(r.message)
+                        if (r.code === 803) setQrState(null)
+                      })
+                    }
+                  >
+                    检查扫码状态
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            <FormField label="或手动导入网易云 Cookie (MUSIC_U)">
+              <div className="flex gap-2">
+                <Input
+                  type="password"
+                  value={cookieInput}
+                  placeholder="MUSIC_U=..."
+                  onChange={(e) => setCookieInput(e.target.value)}
+                />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    void importNeteaseCookie(cookieInput).then(() => {
+                      setCookieInput('')
+                      toast.success('Cookie 已导入')
+                    })
+                  }
+                >
+                  导入
+                </Button>
+              </div>
+            </FormField>
+
+            <div className="flex gap-2 pt-1">
+              <Input
+                value={searchKw}
+                placeholder="输入歌名或歌手试搜"
+                onChange={(e) => setSearchKw(e.target.value)}
+              />
+              <Button
+                size="sm"
+                onClick={() => void handleSearch()}
+              >
+                <Search className="size-3.5 mr-1" />
+                搜索
+              </Button>
+            </div>
+
+            {songs.length > 0 && (
+              <div className="flex flex-col gap-1.5 max-h-48 overflow-y-auto">
+                {songs.map((song) => (
+                  <div
+                    key={song.id}
+                    className="flex items-center justify-between rounded border border-border px-2.5 py-1.5 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-medium truncate">{song.name}</div>
+                      <div className="text-muted-foreground truncate">{song.artists}</div>
+                    </div>
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      onClick={() =>
+                        void syncNowPlayingFile({
+                          title: song.name,
+                          artist: song.artists,
+                          playing: true,
+                        }).then(() => toast.success(`已同步正在播放：${song.name}`))
+                      }
+                    >
+                      <Play className="size-3 mr-1" />
+                      同步歌名
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </SectionCard>
+
+        <div className="flex flex-col gap-4">
+          <SectionCard
+            title="OBS 正在播放文本同步 (now_playing.txt)"
+            description="在 OBS 添加「文本 (GDI+)」并勾选从文件读取即可实时滚动歌名"
+          >
+            <div className="flex flex-col gap-3">
+              <SettingRow title="启用实时写入">
+                <Switch
+                  checked={nowPlayingEnabled}
+                  onCheckedChange={(v) => void updateNowPlayingConfig({ enabled: v })}
+                />
+              </SettingRow>
+              <FormField label="输出文件路径">
+                <Input
+                  value={nowPlayingPath}
+                  placeholder="例如: C:\Stream\now_playing.txt"
+                  onChange={(e) => void updateNowPlayingConfig({ path: e.target.value })}
+                />
+              </FormField>
+              <FormField label="显示模板">
+                <Textarea
+                  rows={2}
+                  value={nowPlayingTemplate}
+                  onChange={(e) => void updateNowPlayingConfig({ template: e.target.value })}
+                />
+              </FormField>
+              {lastNowPlayingText && (
+                <div className="text-xs text-muted-foreground">
+                  最近写入内容：<Badge variant="outline">{lastNowPlayingText}</Badge>
+                </div>
+              )}
+            </div>
+          </SectionCard>
+
+          <SectionCard
+            title="本地授权曲库目录"
+            actions={
+              <Button
+                size="xs"
+                onClick={() =>
+                  void pickAndAuthorizeDirForScope('music').then((p) => {
+                    if (p) void reloadLocalLibrary()
+                  })
+                }
+              >
+                <FolderPlus className="size-3.5 mr-1" />
+                授权目录
+              </Button>
+            }
+          >
+            {musicDirs.length === 0 ? (
+              <Empty description="尚未授权本地音频文件夹" />
+            ) : (
+              <div className="flex flex-col gap-2">
+                {musicDirs.map((dir) => (
+                  <div
+                    key={dir}
+                    className="flex items-center justify-between gap-2 rounded border border-border px-2.5 py-1.5 text-xs"
+                  >
+                    <span className="font-mono truncate">{dir}</span>
+                    <Button
+                      size="icon-xs"
+                      variant="ghost"
+                      onClick={() =>
+                        void removeAuthorizedDirForScope(dir, 'music').then(reloadLocalLibrary)
+                      }
+                    >
+                      <Trash2 className="size-3.5 text-destructive" />
+                    </Button>
+                  </div>
+                ))}
+                <div className="text-xs text-muted-foreground flex items-center gap-1.5 pt-1">
+                  <Music className="size-3.5" />
+                  已索引音频文件：{localFiles.length} 首
+                </div>
+              </div>
+            )}
+          </SectionCard>
+        </div>
+      </div>
+    </div>
+  )
+}

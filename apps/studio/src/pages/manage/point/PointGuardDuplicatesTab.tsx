@@ -1,3 +1,8 @@
+import type {
+  GetApiPointGetDuplicateGuardDetailParams,
+  GetApiPointScanDuplicateGuardsParams,
+  RequestApplyPointGuardDuplicateFixModel,
+} from '@vtsuru/api/generated'
 import {
   Alert,
   AlertDescription,
@@ -128,7 +133,7 @@ export function PointGuardDuplicatesTab({
                 includeLiving,
                 includeFinished,
                 excludeFixed,
-              },
+              } satisfies GetApiPointScanDuplicateGuardsParams,
             },
           )
       setScanResult(result)
@@ -159,7 +164,7 @@ export function PointGuardDuplicatesTab({
                 includeLiving,
                 includeFinished,
                 excludeFixed,
-              },
+              } satisfies GetApiPointGetDuplicateGuardDetailParams,
             },
           )
       setDetailResult(detail)
@@ -227,9 +232,9 @@ export function PointGuardDuplicatesTab({
           deleteEvents,
           cleanLiveData,
           useManualPointValues: pointMode === 'manual',
-          manualPointValues: pointMode === 'manual' ? manualPoints : null,
+          manualPointValues: pointMode === 'manual' ? manualPoints : undefined,
           guardOuIds: applyAll ? null : [...selectedRowKeys],
-        },
+        } satisfies RequestApplyPointGuardDuplicateFixModel,
       )
       setApplyResult(res)
       toast.success(

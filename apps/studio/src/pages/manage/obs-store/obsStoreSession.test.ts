@@ -19,6 +19,10 @@ vi.mock('@vtsuru/api', async (importOriginal) => ({
   getDefaultRealtimeBus: () => ({ subscribe: mocks.subscribe }),
 }))
 vi.mock('@vtsuru/ui', () => ({ toast: { success: mocks.success, error: mocks.error } }))
+vi.mock('@vtsuru/api/generated/obs-store', () => ({
+  getApiObsStoreSyncGetState: (params: unknown, options: RequestInit) =>
+    mocks.request('/api/obs-store/sync/get-state', { ...options, params }),
+}))
 
 const get = '/api/obs-store/sync/get-state'
 const post = '/api/obs-store/sync/update-state'

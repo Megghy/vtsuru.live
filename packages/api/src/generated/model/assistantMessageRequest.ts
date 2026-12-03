@@ -6,6 +6,7 @@
  * OpenAPI spec version: v1
  */
 import type { AssistantContextDto } from './assistantContextDto.ts';
+import type { AssistantTextAttachmentDto } from './assistantTextAttachmentDto.ts';
 
 /**
  * 前端发来的助手消息请求
@@ -28,4 +29,9 @@ export interface AssistantMessageRequest {
      * @nullable
      */
   images?: string[] | null;
+  /**
+     * 随消息附带的文本/表格文件 (CSV/TXT/MD/JSON 等), 服务端将作为不可信外部文本注入本轮上下文。
+     * @nullable
+     */
+  attachments?: AssistantTextAttachmentDto[] | null;
 }

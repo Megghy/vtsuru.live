@@ -1,6 +1,21 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { getDefaultApiEndpoints, getDefaultRealtimeBus, useSettingDraft } from '@vtsuru/api'
+import {
+  unwrapOk,
+  getDefaultApiEndpoints,
+  getDefaultRealtimeBus,
+  useSettingDraft,
+} from '@vtsuru/api'
+import type {
+  GetApiQaGetCurrentAndSettingsParams,
+  GetApiQaGetTagsParams,
+  PostApiQaFavoriteParams,
+  PostApiQaReadParams,
+  PostApiQaSetCurrentParams,
+  ResponseCurrentQuestionAndSettingModel,
+  TempResponseRecievedQuestions,
+} from '@vtsuru/api/generated'
+import { postApiQaReply } from '@vtsuru/api/generated/qa'
 import {
   Badge,
   Button,
@@ -33,7 +48,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { saveAccountSetting, studioGet, studioPost } from '../../../auth/account'
+import { saveAccountSetting, studioGet, studioPost, withAsParam } from '../../../auth/account'
 import { useAccount } from '../../../auth/useAccount'
 import { buildObsUrl } from '../_helpers'
 import { QuestionReplyDialog } from './QuestionBoxDialogs'
@@ -48,6 +63,8 @@ import {
   type FullQuestionDisplaySetting,
   type QAItem,
   type QATagInfo,
+  toQuestionItem,
+  type QuestionInbox,
 } from './types'
 
 const STORAGE_CARD_SIZE = 'vtsuru:studio:qa-display:card-size'
@@ -139,9 +156,9 @@ export default function QuestionDisplayPage() {
   const receiveQuery = useQuery({
     queryKey: ['qa', 'receive', accountId, isDemoMode],
     queryFn: async () => {
-      if (isDemoMode) return demoQuestions
-      const resp = await studioGet<{ questions?: QAItem[] }>('/api/qa/get-receive')
-      return Array.isArray(resp?.questions) ? resp.questions : []
+      if (isDemoMode) return { questions: demoQuestions, reviewCount: 0 }
+      const resp = await studioGet<TempResponseRecievedQuestions>('/api/qa/get-receive')
+      return { questions: resp.questions.map(toQuestionItem), reviewCount: resp.reviewCount }
     },
     enabled: Boolean(accountId || isDemoMode),
     staleTime: 20_000,
@@ -153,7 +170,7 @@ export default function QuestionDisplayPage() {
       if (isDemoMode) return DEMO_QA_TAGS
       if (!accountId) return []
       const list = await studioGet<QATagInfo[]>('/api/qa/get-tags', {
-        params: { id: String(accountId) },
+        params: { id: String(accountId) } satisfies GetApiQaGetTagsParams,
       })
       return Array.isArray(list) ? list : []
     },
@@ -165,9 +182,8 @@ export default function QuestionDisplayPage() {
   const currentQuery = useQuery({
     queryKey: ['qa', 'current-and-settings', accountId, isDemoMode],
     queryFn: async () => {
-      if (isDemoMode) return { current: demoQuestions[0] ?? null }
-      return studioGet<{ current?: QAItem | null }>('/api/qa/get-current-and-settings', {
-        params: { id: String(accountId ?? '') },
+      return studioGet<ResponseCurrentQuestionAndSettingModel>('/api/qa/get-current-and-settings', {
+        params: { id: accountId ?? 0 } satisfies GetApiQaGetCurrentAndSettingsParams,
       })
     },
     enabled: Boolean(accountId && !isDemoMode),
@@ -179,10 +195,10 @@ export default function QuestionDisplayPage() {
       ? selectedDisplayId
       : isDemoMode
         ? 1
-        : (currentQuery.data?.current?.id ?? null)
+        : (currentQuery.data?.question?.id ?? null)
 
   const questions = useMemo(
-    () => (isDemoMode ? demoQuestions : (receiveQuery.data ?? [])),
+    () => (isDemoMode ? demoQuestions : (receiveQuery.data?.questions ?? [])),
     [demoQuestions, isDemoMode, receiveQuery.data],
   )
   const tags = isDemoMode ? DEMO_QA_TAGS : (tagsQuery.data ?? [])
@@ -233,20 +249,11 @@ export default function QuestionDisplayPage() {
 
   const { draft, isDirty, isSaving, updateDraft, resetDraft, saveDraft } =
     useSettingDraft<FullQuestionDisplaySetting>({
-      source: account?.settings.questionDisplay as unknown as
-        | FullQuestionDisplaySetting
-        | undefined,
+      source: normalizeQuestionDisplaySetting(account?.settings.questionDisplay),
       normalize: normalizeQuestionDisplaySetting,
       onSave: async (normalized) => {
         await saveAccountSetting('QuestionDisplay', normalized, isDemoMode)
-        patchLocalSettings(
-          'questionDisplay',
-          normalized as unknown as typeof account extends { settings: infer S }
-            ? S extends { questionDisplay: infer D }
-              ? D
-              : never
-            : never,
-        )
+        patchLocalSettings('questionDisplay', normalized)
         toast.success('投屏样式设置已保存并同步')
         return true
       },
@@ -281,16 +288,13 @@ export default function QuestionDisplayPage() {
         setDemoQuestions((prev) => prev.map((q) => (q.id === id ? { ...q, ...patch } : q)))
         return
       }
-      queryClient.setQueryData<{ questions?: QAItem[] }>(
-        ['qa', 'receive', accountId, isDemoMode],
-        (prev) => {
-          if (!prev?.questions) return prev
-          return {
-            ...prev,
-            questions: prev.questions.map((q) => (q.id === id ? { ...q, ...patch } : q)),
-          }
-        },
-      )
+      queryClient.setQueryData<QuestionInbox>(['qa', 'receive', accountId, isDemoMode], (prev) => {
+        if (!prev?.questions) return prev
+        return {
+          ...prev,
+          questions: prev.questions.map((q) => (q.id === id ? { ...q, ...patch } : q)),
+        }
+      })
     },
     [accountId, isDemoMode, queryClient],
   )
@@ -299,7 +303,7 @@ export default function QuestionDisplayPage() {
     async (item: QAItem, read: boolean) => {
       if (!isDemoMode) {
         await studioPost('/api/qa/read', undefined, {
-          params: { id: item.id, read: read ? 'true' : 'false' },
+          params: { id: item.id, read } satisfies PostApiQaReadParams,
         })
       }
       updateLocalQuestion(item.id, { isReaded: read })
@@ -311,7 +315,7 @@ export default function QuestionDisplayPage() {
     async (item: QAItem, fav: boolean) => {
       if (!isDemoMode) {
         await studioPost('/api/qa/favorite', undefined, {
-          params: { id: item.id, favorite: fav },
+          params: { id: item.id, favorite: fav } satisfies PostApiQaFavoriteParams,
         })
       }
       updateLocalQuestion(item.id, { isFavorite: fav })
@@ -324,9 +328,9 @@ export default function QuestionDisplayPage() {
       setDisplayId(item.id)
       setActiveImageIndex(null)
       if (!isDemoMode) {
-        await studioPost('/api/qa/set-current', undefined, { params: { id: item.id } }).catch(
-          () => {},
-        )
+        await studioPost('/api/qa/set-current', undefined, {
+          params: { id: item.id } satisfies PostApiQaSetCurrentParams,
+        }).catch(() => {})
       }
       publishRealtimeEvent('SetCurrent', item)
       if (autoMarkRead && !item.isReaded) {
@@ -341,7 +345,9 @@ export default function QuestionDisplayPage() {
     setDisplayId(null)
     setActiveImageIndex(null)
     if (!isDemoMode) {
-      await studioPost('/api/qa/set-current', undefined, { params: { id: 0 } }).catch(() => {})
+      await studioPost('/api/qa/set-current', undefined, {
+        params: { id: 0 } satisfies PostApiQaSetCurrentParams,
+      }).catch(() => {})
     }
     publishRealtimeEvent('SetCurrent', null)
   }, [isDemoMode, publishRealtimeEvent])
@@ -517,12 +523,11 @@ export default function QuestionDisplayPage() {
       toast.success('回复已保存')
       return true
     }
-    const formData = new FormData()
-    formData.append('id', String(id))
-    formData.append('message', message)
-    for (const f of files) formData.append('files', f)
-    const updated = await studioPost<QAItem>('/api/qa/reply', formData)
-    updateLocalQuestion(id, updated?.answer ? updated : { answer: { message }, isReaded: true })
+    const updated = unwrapOk(
+      await postApiQaReply({ id, message, files }, withAsParam()),
+      '回复失败',
+    )
+    updateLocalQuestion(id, toQuestionItem(updated))
     toast.success('回复已保存')
     return true
   }

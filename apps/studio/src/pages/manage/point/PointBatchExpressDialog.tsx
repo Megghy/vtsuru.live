@@ -1,3 +1,7 @@
+import type {
+  RequestBatchUpdateExpressModel,
+  ResponseBatchUpdateExpressResult,
+} from '@vtsuru/api/generated'
 import {
   Badge,
   Button,
@@ -137,11 +141,10 @@ function BatchExpressDialogBody({
       let updatedOrderIds = items.map((i) => i.orderId)
       let errors: string[] = []
       if (!isDemoMode) {
-        const res = await studioPost<{
-          updatedCount: number
-          updatedOrderIds: number[]
-          errors?: string[]
-        }>('/api/point/batch-update-express', { items, markShipped })
+        const res = await studioPost<ResponseBatchUpdateExpressResult>(
+          '/api/point/batch-update-express',
+          { items, markShipped } satisfies RequestBatchUpdateExpressModel,
+        )
         updatedOrderIds = res.updatedOrderIds ?? updatedOrderIds
         errors = res.errors ?? []
       }

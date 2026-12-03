@@ -47,6 +47,9 @@ export function createMemoryStorage(): AsyncKeyValueStorage {
     async remove(key: string) {
       store.delete(key)
     },
+    async keys(prefix) {
+      return Array.from(store.keys()).filter((key) => !prefix || key.startsWith(prefix))
+    },
   }
 }
 
@@ -83,6 +86,12 @@ export function createIndexedDbStorage(dbName = 'vtsuru.v2'): AsyncKeyValueStora
     async remove(key: string) {
       const table = await getTable()
       await table.delete(key)
+    },
+    async keys(prefix) {
+      const table = await getTable()
+      return prefix
+        ? table.where(':id').startsWith(prefix).primaryKeys()
+        : table.toCollection().primaryKeys()
     },
   }
 }

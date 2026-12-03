@@ -3,6 +3,7 @@ import { expect, test, type Page, type WebSocketRoute } from '@playwright/test'
 import { EventDataTypes } from '../packages/api/src/generated/model/eventDataTypes'
 import type { RequestObsSyncUpdate } from '../packages/api/src/generated/model/requestObsSyncUpdate'
 import type { RequestSaveDraft } from '../packages/api/src/generated/model/requestSaveDraft'
+import type { RequestStartOpenLiveModel } from '../packages/api/src/generated/model/requestStartOpenLiveModel'
 import { mockRealtimeGateway, serveBuiltHosts } from './fixtures/hosts'
 
 const hostUrl = serveBuiltHosts(test)
@@ -400,8 +401,8 @@ async function mockOpenLiveAnchors(page: Page) {
     const isStart = new URL(route.request().url()).pathname === '/api/open-live/start'
     let data = null
     if (isStart) {
-      const { Code } = route.request().postDataJSON() as { Code: string }
-      const uid = Code.startsWith('anchor-a') ? 87601 : Code === 'anchor-b' ? 87602 : null
+      const { code }: RequestStartOpenLiveModel = route.request().postDataJSON()
+      const uid = code.startsWith('anchor-a') ? 87601 : code === 'anchor-b' ? 87602 : null
       if (uid) {
         data = {
           game_info: { game_id: `game-${uid}` },

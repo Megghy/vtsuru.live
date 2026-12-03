@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getDefaultApiClient, unwrapOk } from '@vtsuru/api'
 import type {
+  QqBotUnbindRequest,
   QqBotBindCodeModel,
   QqBotGroupModel,
   QqBotGroupNotifyModel,
@@ -188,7 +189,7 @@ export function QqBotConsole() {
       }
       const res = await getDefaultApiClient().request<ResponseResult>('/api/qq-bot/groups/notify', {
         method: 'POST',
-        body: payload,
+        body: payload satisfies QqBotNotifyRequest,
       })
       unwrapOk(res)
       queryClient.setQueryData<QqBotGroupModel[]>(['qq-bot', 'groups', isDemoMode], (old) =>
@@ -213,7 +214,7 @@ export function QqBotConsole() {
       }
       const res = await getDefaultApiClient().request<ResponseResult>('/api/qq-bot/groups/unbind', {
         method: 'POST',
-        body: { groupOpenId: group.groupOpenId },
+        body: { groupOpenId: group.groupOpenId } satisfies QqBotUnbindRequest,
       })
       unwrapOk(res)
       queryClient.setQueryData<QqBotGroupModel[]>(['qq-bot', 'groups', isDemoMode], (old) =>

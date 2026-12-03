@@ -8,6 +8,19 @@ import {
   type ResponseUserBasicInfo,
 } from '@vtsuru/api/generated'
 import {
+  getApiForumGetForum,
+  getApiForumGetManagedForums,
+  postApiForumCreate,
+  postApiForumManageAddAdmin,
+  postApiForumManageBan,
+  postApiForumManageConfirmApply,
+  postApiForumManageDeleteAdmin,
+  postApiForumManageDeleteMember,
+  postApiForumManageUnban,
+  postApiForumManageUpdateSetting,
+} from '@vtsuru/api/generated/forum'
+import { getApiUserBasicValue } from '@vtsuru/api/generated/user'
+import {
   Alert,
   AlertDescription,
   AlertTitle,
@@ -66,19 +79,6 @@ import {
 import { useEffect, useMemo, useState } from 'react'
 
 import { useAccount, useAccountDemoMode } from '../../../../auth/useAccount'
-import {
-  getApiForumGetForum,
-  getApiForumGetManagedForums,
-  getApiUserBasicValue,
-  postApiForumCreate,
-  postApiForumManageAddAdmin,
-  postApiForumManageBan,
-  postApiForumManageConfirmApply,
-  postApiForumManageDeleteAdmin,
-  postApiForumManageDeleteMember,
-  postApiForumManageUnban,
-  postApiForumManageUpdateSetting,
-} from './api'
 
 const FORUM_LEVEL_OPTIONS: ReadonlyArray<{ label: string; value: string; level: ForumUserLevels }> =
   [
@@ -199,7 +199,7 @@ function UserLookupCard({
         return
       }
       setLoading(true)
-      void getApiUserBasicValue(q)
+      void getApiUserBasicValue(encodeURIComponent(q))
         .then((res) => {
           onResolved(unwrapOk(res))
         })

@@ -1,5 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import type { GuardMemberModel, GuardStatsModel } from '@vtsuru/api/generated'
+import type {
+  GetApiHistoryGuardsListParams,
+  GuardMemberModel,
+  GuardStatsModel,
+} from '@vtsuru/api/generated'
 import {
   Button,
   StatMetric,
@@ -38,7 +42,9 @@ export function CurrentCaptainsTab({
         return { list: DEMO_GUARD_LIST, stats: DEMO_GUARD_STATS }
       }
       const [list, stats] = await Promise.all([
-        studioGet<GuardMemberModel[]>('/api/history/guards-list', { params: { activeOnly: true } }),
+        studioGet<GuardMemberModel[]>('/api/history/guards-list', {
+          params: { activeOnly: true } satisfies GetApiHistoryGuardsListParams,
+        }),
         studioGet<GuardStatsModel>('/api/history/guards/stats'),
       ])
       return {

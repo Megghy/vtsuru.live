@@ -1,5 +1,21 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useSettingDraft } from '@vtsuru/api'
+import { unwrapOk, useSettingDraft } from '@vtsuru/api'
+import type {
+  AddSongModel,
+  GetApiMusicResolveParams,
+  SongPlatform,
+  GetApiSongListGetNeteaseListParams,
+  MusicStreamResolveResult,
+  PlaybackSyncState,
+  PostApiAccountBlackListAddBiliParams,
+  ResponseSongModel,
+  WitingListModel,
+} from '@vtsuru/api/generated'
+import { getApiMusicSearch } from '@vtsuru/api/generated/music'
+import {
+  getApiMusicRequestSearchKugouList,
+  getApiMusicRequestSearchNeteaseList,
+} from '@vtsuru/api/generated/music-request'
 import {
   Button,
   CopyButton,
@@ -25,7 +41,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { saveAccountSetting, studioGet, studioPost } from '../../auth/account'
+import { saveAccountSetting, studioGet, studioPost, withAsParam } from '../../auth/account'
 import { useAccount } from '../../auth/useAccount'
 import { buildObsUrl } from './_helpers'
 import { MusicHistoryTab, MusicLibraryTab } from './music-request/MusicLibraryAndHistoryTabs'
@@ -75,7 +91,7 @@ function writeJsonStorage<T>(key: string, value: T): void {
   }
 }
 
-function platformToEnum(platform: MusicSearchPlatform): number {
+function platformToEnum(platform: MusicSearchPlatform): SongPlatform {
   switch (platform) {
     case 'kugou':
       return SONG_PLATFORM.Kugou
@@ -128,18 +144,11 @@ export default function MusicRequestManagePage() {
 
   const { draft, isDirty, isSaving, updateDraft, resetDraft, saveDraft } =
     useSettingDraft<FullMusicRequestSettings>({
-      source: account?.settings.musicRequest as unknown as FullMusicRequestSettings | undefined,
+      source: normalizeFullMusicRequestSettings(account?.settings.musicRequest),
       normalize: normalizeFullMusicRequestSettings,
       onSave: async (normalized) => {
         await saveAccountSetting('MusicRequest', normalized, isDemoMode)
-        patchLocalSettings(
-          'musicRequest',
-          normalized as unknown as typeof account extends { settings: infer S }
-            ? S extends { musicRequest: infer M }
-              ? M
-              : never
-            : never,
-        )
+        patchLocalSettings('musicRequest', normalized)
         toast.success('点歌机规则配置已保存')
         return true
       },
@@ -163,8 +172,7 @@ export default function MusicRequestManagePage() {
     queryKey: ['music-request', 'library', account?.id, isDemoMode],
     queryFn: async () => {
       if (isDemoMode) return demoLibrary
-      const list =
-        await studioGet<Array<Partial<SongModel> & { name: string }>>('/api/music-request/get')
+      const list = await studioGet<ResponseSongModel[]>('/api/music-request/get')
       return (Array.isArray(list) ? list : []).map(normalizeSongModel)
     },
     enabled: Boolean(account?.id || isDemoMode),
@@ -206,7 +214,7 @@ export default function MusicRequestManagePage() {
             }
           : undefined
 
-      void studioPost('/api/music-request/update-waiting', {
+      void studioPost<WitingListModel>('/api/music-request/update-waiting', {
         playing,
         waiting: waitingList.map((w) => ({
           from: w.from,
@@ -216,7 +224,7 @@ export default function MusicRequestManagePage() {
         obsTitle: draft.obsTitle || '点歌机',
         hideWhenEmpty: draft.hideWhenEmpty,
         maxDisplayCount: draft.obsMaxDisplayCount,
-      }).catch(() => {})
+      } satisfies WitingListModel).catch(() => {})
     }, 300)
     return () => window.clearTimeout(timer)
   }, [
@@ -234,7 +242,7 @@ export default function MusicRequestManagePage() {
   const syncPlaybackState = useCallback(
     (playingState: boolean, song: SongModel | null, posSec: number, durSec: number) => {
       if (isDemoMode || !account?.id || !song) return
-      void studioPost('/api/live-request/playback-state', {
+      void studioPost<PlaybackSyncState>('/api/live-request/playback-state', {
         source: 'music_request',
         songId: song.sourceId ?? (song.id > 0 ? String(song.id) : song.name),
         title: song.name,
@@ -250,7 +258,7 @@ export default function MusicRequestManagePage() {
         lyricOffsetMs: song.lyricOffsetMs ?? 0,
         keyShiftSemitones: 0,
         syncedAtUnixMs: Date.now(),
-      }).catch(() => {})
+      } satisfies PlaybackSyncState).catch(() => {})
     },
     [account?.id, isDemoMode],
   )
@@ -279,17 +287,17 @@ export default function MusicRequestManagePage() {
       let playableUrl = resolveSongFallbackUrl(song)
       if (!isDemoMode && song.from !== SONG_PLATFORM.Custom) {
         try {
-          const resolved = await studioGet<{ url?: string | null }>('/api/music/resolve', {
+          const resolved = await studioGet<MusicStreamResolveResult>('/api/music/resolve', {
             params: {
               platform: song.from,
               sourceId: song.sourceId ?? undefined,
               id: song.id > 0 ? song.id : undefined,
               name: song.name,
               artist: song.author[0],
-            },
+            } satisfies GetApiMusicResolveParams,
           })
           if (seq !== resolveSeqRef.current) return
-          if (resolved?.url) playableUrl = resolved.url
+          if (resolved.playableUrl) playableUrl = resolved.playableUrl
         } catch {
           // 回退外链 URL
         }
@@ -491,23 +499,21 @@ export default function MusicRequestManagePage() {
       ]
     }
     try {
-      const list = await studioGet<Array<Partial<SongModel> & { name: string }>>(
-        '/api/music/search',
-        {
-          params: { keyword, platform: platformToEnum(platform), limit: 10 },
-        },
+      const response = await getApiMusicSearch(
+        { keyword, platform: platformToEnum(platform), limit: 10 },
+        withAsParam(),
       )
-      return (Array.isArray(list) ? list : []).map(normalizeSongModel)
+      return (unwrapOk(response) ?? []).map(normalizeSongModel)
     } catch {
       if (platform === 'netease' || platform === 'kugou') {
-        const endpoint =
+        const search =
           platform === 'netease'
-            ? '/api/music-request/search-netease-list'
-            : '/api/music-request/search-kugou-list'
-        const list = await studioGet<Array<Partial<SongModel> & { name: string }>>(endpoint, {
-          params: { name: keyword },
-        }).catch(() => [])
-        return (Array.isArray(list) ? list : []).map(normalizeSongModel)
+            ? getApiMusicRequestSearchNeteaseList
+            : getApiMusicRequestSearchKugouList
+        const list = await search({ keyword }, withAsParam())
+          .then((response) => unwrapOk(response))
+          .catch(() => [])
+        return (list ?? []).map(normalizeSongModel)
       }
       return []
     }
@@ -581,7 +587,7 @@ export default function MusicRequestManagePage() {
     if (!isDemoMode) {
       try {
         await studioPost('/api/account/black-list/add-bili', undefined, {
-          params: { id: ouid, name: item.from.name },
+          params: { id: ouid, name: item.from.name } satisfies PostApiAccountBlackListAddBiliParams,
         })
       } catch (err) {
         toast.error(err instanceof Error ? err.message : '拉黑失败')
@@ -664,7 +670,10 @@ export default function MusicRequestManagePage() {
       toast.success(`已收录 ${added} 首曲目到演示曲库`)
       return added
     }
-    const res = await studioPost<SongModel[]>('/api/music-request/add', songs)
+    const res = await studioPost<ResponseSongModel[]>(
+      '/api/music-request/add',
+      songs satisfies AddSongModel[],
+    )
     const count = Array.isArray(res) ? res.length : songs.length
     toast.success(`已成功添加 ${count} 首歌曲到闲置曲库`)
     await queryClient.invalidateQueries({ queryKey: ['music-request', 'library'] })
@@ -677,7 +686,7 @@ export default function MusicRequestManagePage() {
       toast.success(`已删除《${song.name}》`)
       return
     }
-    await studioPost('/api/music-request/delete', [song.key])
+    await studioPost<number>('/api/music-request/delete', [song.key] satisfies string[])
     toast.success(`已删除《${song.name}》`)
     await queryClient.invalidateQueries({ queryKey: ['music-request', 'library'] })
   }
@@ -698,8 +707,7 @@ export default function MusicRequestManagePage() {
       toast.info('演示模式下已预置曲库，无需从我的歌单同步')
       return
     }
-    const songs =
-      await studioGet<Array<Partial<SongModel> & { name: string }>>('/api/song-list/get')
+    const songs = await studioGet<ResponseSongModel[]>('/api/song-list/get')
     const playable = (Array.isArray(songs) ? songs : [])
       .map(normalizeSongModel)
       .filter(
@@ -716,10 +724,9 @@ export default function MusicRequestManagePage() {
 
   const handleFetchNeteasePlaylist = async (playlistId: number): Promise<SongModel[]> => {
     if (isDemoMode) return DEMO_LIBRARY_SONGS
-    const list = await studioGet<Array<Partial<SongModel> & { name: string }>>(
-      '/api/song-list/get-netease-list',
-      { params: { id: playlistId } },
-    )
+    const list = await studioGet<ResponseSongModel[]>('/api/song-list/get-netease-list', {
+      params: { id: playlistId } satisfies GetApiSongListGetNeteaseListParams,
+    })
     return (Array.isArray(list) ? list : []).map(normalizeSongModel)
   }
 

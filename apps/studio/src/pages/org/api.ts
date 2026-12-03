@@ -1,4 +1,4 @@
-import { getDefaultApiClient, unwrapOk, type PaginationResponse } from '@vtsuru/api'
+import { unwrapOk } from '@vtsuru/api'
 import type {
   CreateOrgInviteModel,
   CreateOrgModel,
@@ -49,287 +49,290 @@ import type {
   UpdateOrgStreamerModel,
   UpdateStreamerSelfPermissionModel,
 } from '@vtsuru/api/generated'
+import {
+  getApiOrgInvitePreview,
+  getApiOrgMy,
+  getApiOrgMyAuthorized,
+  getApiOrgOrgId,
+  getApiOrgOrgIdAnalyze,
+  getApiOrgOrgIdAudit,
+  getApiOrgOrgIdInvitesMember,
+  getApiOrgOrgIdInvitesStreamer,
+  getApiOrgOrgIdLives,
+  getApiOrgOrgIdMembers,
+  getApiOrgOrgIdPointsGoods,
+  getApiOrgOrgIdPointsOrders,
+  getApiOrgOrgIdPointsSettingsDetail,
+  getApiOrgOrgIdPointsStats,
+  getApiOrgOrgIdStreamers,
+  getApiOrgOrgIdStreamersStreamerUserIdDetail,
+  postApiOrgCreate,
+  postApiOrgInviteMemberAccept,
+  postApiOrgInviteMemberReject,
+  postApiOrgInviteStreamerAccept,
+  postApiOrgInviteStreamerReject,
+  postApiOrgOrgIdDissolve,
+  postApiOrgOrgIdInvitesMember,
+  postApiOrgOrgIdInvitesRevoke,
+  postApiOrgOrgIdInvitesStreamer,
+  postApiOrgOrgIdLeave,
+  postApiOrgOrgIdMemberPermission,
+  postApiOrgOrgIdMemberRemove,
+  postApiOrgOrgIdMemberRole,
+  postApiOrgOrgIdPointsOrdersExpress,
+  postApiOrgOrgIdPointsOrdersServiceUpdate,
+  postApiOrgOrgIdPointsOrdersStatus,
+  postApiOrgOrgIdPointsSettingsUpdate,
+  postApiOrgOrgIdStreamerRemove,
+  postApiOrgOrgIdStreamerRevokeSelf,
+  postApiOrgOrgIdStreamerSelfPermission,
+  postApiOrgOrgIdStreamerUpdate,
+  postApiOrgOrgIdTransferOwner,
+  postApiOrgOrgIdUpdate,
+} from '@vtsuru/api/generated/org'
+import { getApiUserAutocomplete } from '@vtsuru/api/generated/user'
 
-import { studioGet, studioPost } from '../../auth/account'
+import { withAsParam } from '../../auth/account'
 
-type QueryParams = Record<string, string | number | boolean | null | undefined>
-
-export function orgGetMy(): Promise<OrgInfoModel[]> {
-  return studioGet<OrgInfoModel[]>('/api/org/my')
+export async function orgGetMy(): Promise<OrgInfoModel[]> {
+  return unwrapOk(await getApiOrgMy(withAsParam())) ?? []
 }
 
-export function orgGetMyAuthorized(): Promise<ResponseMyAuthorizedOrgModel[]> {
-  return studioGet<ResponseMyAuthorizedOrgModel[]>('/api/org/my-authorized')
+export async function orgGetMyAuthorized(): Promise<ResponseMyAuthorizedOrgModel[]> {
+  return unwrapOk(await getApiOrgMyAuthorized(withAsParam())) ?? []
 }
 
-export function orgCreate(payload: CreateOrgModel): Promise<OrgInfoModel> {
-  return studioPost<OrgInfoModel>('/api/org/create', payload)
+export async function orgCreate(payload: CreateOrgModel): Promise<OrgInfoModel> {
+  return unwrapOk(await postApiOrgCreate(payload, withAsParam()))
 }
 
-export function orgGetInfo(orgId: number): Promise<OrgInfoModel> {
-  return studioGet<OrgInfoModel>(`/api/org/${orgId}`)
+export async function orgGetInfo(orgId: number): Promise<OrgInfoModel> {
+  return unwrapOk(await getApiOrgOrgId(orgId, withAsParam()))
 }
 
-export function orgUpdate(orgId: number, payload: UpdateOrgModel): Promise<unknown> {
-  return studioPost<unknown>(`/api/org/${orgId}/update`, payload)
+export async function orgUpdate(orgId: number, payload: UpdateOrgModel): Promise<void> {
+  unwrapOk(await postApiOrgOrgIdUpdate(orgId, payload, withAsParam()))
 }
 
-export function orgLeave(orgId: number): Promise<unknown> {
-  return studioPost<unknown>(`/api/org/${orgId}/leave`)
+export async function orgLeave(orgId: number): Promise<void> {
+  unwrapOk(await postApiOrgOrgIdLeave(orgId, withAsParam()))
 }
 
-export function orgDissolve(orgId: number): Promise<unknown> {
-  return studioPost<unknown>(`/api/org/${orgId}/dissolve`)
+export async function orgDissolve(orgId: number): Promise<void> {
+  unwrapOk(await postApiOrgOrgIdDissolve(orgId, withAsParam()))
 }
 
-export function orgStreamerSelfPermission(
+export async function orgStreamerSelfPermission(
   orgId: number,
   payload: UpdateStreamerSelfPermissionModel,
-): Promise<unknown> {
-  return studioPost<unknown>(`/api/org/${orgId}/streamer/self-permission`, payload)
+): Promise<void> {
+  unwrapOk(await postApiOrgOrgIdStreamerSelfPermission(orgId, payload, withAsParam()))
 }
 
-export function orgStreamerRevokeSelf(orgId: number): Promise<unknown> {
-  return studioPost<unknown>(`/api/org/${orgId}/streamer/revoke-self`)
+export async function orgStreamerRevokeSelf(orgId: number): Promise<void> {
+  unwrapOk(await postApiOrgOrgIdStreamerRevokeSelf(orgId, withAsParam()))
 }
 
-export function orgGetAnalyze(
+export async function orgGetAnalyze(
   orgId: number,
   params?: GetApiOrgOrgIdAnalyzeParams,
 ): Promise<OrgAnalyzeResponse> {
-  return studioGet<OrgAnalyzeResponse>(`/api/org/${orgId}/analyze`, {
-    params: params as QueryParams,
-  })
+  return unwrapOk(await getApiOrgOrgIdAnalyze(orgId, params, withAsParam()))
 }
 
-export function orgGetLives(
+export async function orgGetLives(
   orgId: number,
   params?: GetApiOrgOrgIdLivesParams,
 ): Promise<ResponseOrgLiveInfoModel[]> {
-  return studioGet<ResponseOrgLiveInfoModel[]>(`/api/org/${orgId}/lives`, {
-    params: params as QueryParams,
-  })
+  return unwrapOk(await getApiOrgOrgIdLives(orgId, params, withAsParam())) ?? []
 }
 
-export function orgGetStreamers(
+export async function orgGetStreamers(
   orgId: number,
   params?: GetApiOrgOrgIdStreamersParams,
 ): Promise<ResponseOrgStreamerModel[]> {
-  return studioGet<ResponseOrgStreamerModel[]>(`/api/org/${orgId}/streamers`, {
-    params: params as QueryParams,
-  })
+  return unwrapOk(await getApiOrgOrgIdStreamers(orgId, params, withAsParam())) ?? []
 }
 
-export function orgGetStreamerDetail(
+export async function orgGetStreamerDetail(
   orgId: number,
   streamerUserId: number,
   params?: GetApiOrgOrgIdStreamersStreamerUserIdDetailParams,
 ): Promise<ResponseOrgStreamerDetailModel> {
-  return studioGet<ResponseOrgStreamerDetailModel>(
-    `/api/org/${orgId}/streamers/${streamerUserId}/detail`,
-    { params: params as QueryParams },
+  return unwrapOk(
+    await getApiOrgOrgIdStreamersStreamerUserIdDetail(orgId, streamerUserId, params, withAsParam()),
   )
 }
 
-export function orgUpdateStreamer(
+export async function orgUpdateStreamer(
   orgId: number,
   payload: UpdateOrgStreamerModel,
-): Promise<unknown> {
-  return studioPost<unknown>(`/api/org/${orgId}/streamer/update`, payload)
+): Promise<void> {
+  unwrapOk(await postApiOrgOrgIdStreamerUpdate(orgId, payload, withAsParam()))
 }
 
-export function orgRemoveStreamer(
+export async function orgRemoveStreamer(
   orgId: number,
   payload: RemoveOrgStreamerModel,
-): Promise<unknown> {
-  return studioPost<unknown>(`/api/org/${orgId}/streamer/remove`, payload)
+): Promise<void> {
+  unwrapOk(await postApiOrgOrgIdStreamerRemove(orgId, payload, withAsParam()))
 }
 
-export function orgGetMembers(orgId: number): Promise<ResponseOrgMemberModel[]> {
-  return studioGet<ResponseOrgMemberModel[]>(`/api/org/${orgId}/members`)
+export async function orgGetMembers(orgId: number): Promise<ResponseOrgMemberModel[]> {
+  return unwrapOk(await getApiOrgOrgIdMembers(orgId, withAsParam())) ?? []
 }
 
-export function orgUpdateMemberRole(
+export async function orgUpdateMemberRole(
   orgId: number,
   payload: UpdateOrgMemberRoleModel,
-): Promise<unknown> {
-  return studioPost<unknown>(`/api/org/${orgId}/member/role`, payload)
+): Promise<void> {
+  unwrapOk(await postApiOrgOrgIdMemberRole(orgId, payload, withAsParam()))
 }
 
-export function orgUpdateMemberPermission(
+export async function orgUpdateMemberPermission(
   orgId: number,
   payload: UpdateOrgMemberPermissionModel,
-): Promise<unknown> {
-  return studioPost<unknown>(`/api/org/${orgId}/member/permission`, payload)
+): Promise<void> {
+  unwrapOk(await postApiOrgOrgIdMemberPermission(orgId, payload, withAsParam()))
 }
 
-export function orgRemoveMember(orgId: number, payload: RemoveOrgMemberModel): Promise<unknown> {
-  return studioPost<unknown>(`/api/org/${orgId}/member/remove`, payload)
+export async function orgRemoveMember(orgId: number, payload: RemoveOrgMemberModel): Promise<void> {
+  unwrapOk(await postApiOrgOrgIdMemberRemove(orgId, payload, withAsParam()))
 }
 
-export function orgTransferOwner(orgId: number, payload: TransferOrgOwnerModel): Promise<unknown> {
-  return studioPost<unknown>(`/api/org/${orgId}/transfer-owner`, payload)
+export async function orgTransferOwner(
+  orgId: number,
+  payload: TransferOrgOwnerModel,
+): Promise<void> {
+  unwrapOk(await postApiOrgOrgIdTransferOwner(orgId, payload, withAsParam()))
 }
 
-export function orgGetMemberInvites(orgId: number): Promise<OrgInviteMemberListItem[]> {
-  return studioGet<OrgInviteMemberListItem[]>(`/api/org/${orgId}/invites/member`)
+export async function orgGetMemberInvites(orgId: number): Promise<OrgInviteMemberListItem[]> {
+  return unwrapOk(await getApiOrgOrgIdInvitesMember(orgId, withAsParam())) ?? []
 }
 
-export function orgCreateMemberInvite(
+export async function orgCreateMemberInvite(
   orgId: number,
   payload: CreateOrgInviteModel,
 ): Promise<OrgInviteResponseModel> {
-  return studioPost<OrgInviteResponseModel>(`/api/org/${orgId}/invites/member`, payload)
+  return unwrapOk(await postApiOrgOrgIdInvitesMember(orgId, payload, withAsParam()))
 }
 
-export function orgGetStreamerInvites(orgId: number): Promise<OrgInviteStreamerListItem[]> {
-  return studioGet<OrgInviteStreamerListItem[]>(`/api/org/${orgId}/invites/streamer`)
+export async function orgGetStreamerInvites(orgId: number): Promise<OrgInviteStreamerListItem[]> {
+  return unwrapOk(await getApiOrgOrgIdInvitesStreamer(orgId, withAsParam())) ?? []
 }
 
-export function orgCreateStreamerInvite(
+export async function orgCreateStreamerInvite(
   orgId: number,
   payload: CreateOrgStreamerInviteModel,
 ): Promise<OrgInviteResponseModel> {
-  return studioPost<OrgInviteResponseModel>(`/api/org/${orgId}/invites/streamer`, payload)
+  return unwrapOk(await postApiOrgOrgIdInvitesStreamer(orgId, payload, withAsParam()))
 }
 
-export function orgRevokeInvite(
+export async function orgRevokeInvite(
   orgId: number,
   params: PostApiOrgOrgIdInvitesRevokeParams,
-): Promise<unknown> {
-  return studioPost<unknown>(`/api/org/${orgId}/invites/revoke`, undefined, {
-    params: params as QueryParams,
-  })
+): Promise<void> {
+  unwrapOk(await postApiOrgOrgIdInvitesRevoke(orgId, params, withAsParam()))
 }
 
-export function orgGetInvitePreview(
+export async function orgGetInvitePreview(
   params: GetApiOrgInvitePreviewParams,
 ): Promise<OrgInvitePreviewModel> {
-  return studioGet<OrgInvitePreviewModel>('/api/org/invite/preview', {
-    params: params as QueryParams,
-  })
+  return unwrapOk(await getApiOrgInvitePreview(params, withAsParam()))
 }
 
-export function orgAcceptMemberInvite(
+export async function orgAcceptMemberInvite(
   params: PostApiOrgInviteMemberAcceptParams,
 ): Promise<OrgJoinResponseModel> {
-  return studioPost<OrgJoinResponseModel>('/api/org/invite/member/accept', undefined, {
-    params: params as QueryParams,
-  })
+  return unwrapOk(await postApiOrgInviteMemberAccept(params, withAsParam()))
 }
 
-export function orgRejectMemberInvite(
+export async function orgRejectMemberInvite(
   params: PostApiOrgInviteMemberRejectParams,
 ): Promise<OrgJoinResponseModel> {
-  return studioPost<OrgJoinResponseModel>('/api/org/invite/member/reject', undefined, {
-    params: params as QueryParams,
-  })
+  return unwrapOk(await postApiOrgInviteMemberReject(params, withAsParam()))
 }
 
-export function orgAcceptStreamerInvite(
+export async function orgAcceptStreamerInvite(
   params: PostApiOrgInviteStreamerAcceptParams,
 ): Promise<OrgJoinResponseModel> {
-  return studioPost<OrgJoinResponseModel>('/api/org/invite/streamer/accept', undefined, {
-    params: params as QueryParams,
-  })
+  return unwrapOk(await postApiOrgInviteStreamerAccept(params, withAsParam()))
 }
 
-export function orgRejectStreamerInvite(
+export async function orgRejectStreamerInvite(
   params: PostApiOrgInviteStreamerRejectParams,
 ): Promise<OrgJoinResponseModel> {
-  return studioPost<OrgJoinResponseModel>('/api/org/invite/streamer/reject', undefined, {
-    params: params as QueryParams,
-  })
+  return unwrapOk(await postApiOrgInviteStreamerReject(params, withAsParam()))
 }
 
-export function orgGetPointsStats(
+export async function orgGetPointsStats(
   orgId: number,
   params?: GetApiOrgOrgIdPointsStatsParams,
 ): Promise<OrgPointStatsModel> {
-  return studioGet<OrgPointStatsModel>(`/api/org/${orgId}/points/stats`, {
-    params: params as QueryParams,
-  })
+  return unwrapOk(await getApiOrgOrgIdPointsStats(orgId, params, withAsParam()))
 }
 
 export async function orgGetPointsGoods(
   orgId: number,
   params?: GetApiOrgOrgIdPointsGoodsParams,
 ): Promise<OrgPointGoodsItem[]> {
-  const client = getDefaultApiClient()
-  const res = await client.request<PaginationResponse<OrgPointGoodsItem[]>>(
-    `/api/org/${orgId}/points/goods`,
-    { method: 'GET', params: params as QueryParams },
-  )
+  const res = await getApiOrgOrgIdPointsGoods(orgId, params)
   return unwrapOk(res, '加载积分商品失败') ?? []
 }
 
-export function orgGetPointsSettingsDetail(
+export async function orgGetPointsSettingsDetail(
   orgId: number,
   params: GetApiOrgOrgIdPointsSettingsDetailParams,
 ): Promise<SettingPoint> {
-  return studioGet<SettingPoint>(`/api/org/${orgId}/points/settings/detail`, {
-    params: params as QueryParams,
-  })
+  return unwrapOk(await getApiOrgOrgIdPointsSettingsDetail(orgId, params, withAsParam()))
 }
 
-export function orgUpdatePointsSettings(
+export async function orgUpdatePointsSettings(
   orgId: number,
   payload: SettingPoint,
   params: PostApiOrgOrgIdPointsSettingsUpdateParams,
-): Promise<unknown> {
-  return studioPost<unknown>(`/api/org/${orgId}/points/settings/update`, payload, {
-    params: params as QueryParams,
-  })
+): Promise<void> {
+  unwrapOk(await postApiOrgOrgIdPointsSettingsUpdate(orgId, payload, params, withAsParam()))
 }
 
 export async function orgGetPointsOrders(
   orgId: number,
   params?: GetApiOrgOrgIdPointsOrdersParams,
 ): Promise<{ items: ResponsePointOrder2OwnerModel[]; total: number }> {
-  const client = getDefaultApiClient()
-  const res = await client.request<PaginationResponse<ResponsePointOrder2OwnerModel[]>>(
-    `/api/org/${orgId}/points/orders`,
-    { method: 'GET', params: params as QueryParams },
-  )
+  const res = await getApiOrgOrgIdPointsOrders(orgId, params)
   const items = unwrapOk(res, '获取组织订单失败') ?? []
   return { items, total: res.total ?? items.length }
 }
 
-export function orgUpdateOrderExpress(
+export async function orgUpdateOrderExpress(
   orgId: number,
   payload: UpdateOrgOrderExpressModel,
-): Promise<unknown> {
-  return studioPost<unknown>(`/api/org/${orgId}/points/orders/express`, payload)
+): Promise<void> {
+  unwrapOk(await postApiOrgOrgIdPointsOrdersExpress(orgId, payload, withAsParam()))
 }
 
-export function orgUpdateOrdersStatus(
+export async function orgUpdateOrdersStatus(
   orgId: number,
   payload: UpdateOrgOrdersStatusModel,
 ): Promise<number[]> {
-  return studioPost<number[]>(`/api/org/${orgId}/points/orders/status`, payload)
+  return unwrapOk(await postApiOrgOrgIdPointsOrdersStatus(orgId, payload, withAsParam())) ?? []
 }
 
-export function orgUpdateServiceOrder(
+export async function orgUpdateServiceOrder(
   orgId: number,
   payload: UpdateOrgServiceOrderModel,
 ): Promise<ResponsePointOrder2OwnerModel> {
-  return studioPost<ResponsePointOrder2OwnerModel>(
-    `/api/org/${orgId}/points/orders/service-update`,
-    payload,
-  )
+  return unwrapOk(await postApiOrgOrgIdPointsOrdersServiceUpdate(orgId, payload, withAsParam()))
 }
 
-export function orgGetAudit(
+export async function orgGetAudit(
   orgId: number,
   params?: GetApiOrgOrgIdAuditParams,
 ): Promise<ResponseOrgAuditListModel> {
-  return studioGet<ResponseOrgAuditListModel>(`/api/org/${orgId}/audit`, {
-    params: params as QueryParams,
-  })
+  return unwrapOk(await getApiOrgOrgIdAudit(orgId, params, withAsParam()))
 }
 
-export function searchUserAutocomplete(q: string): Promise<ResponseUserAutocompleteInfo[]> {
-  return studioGet<ResponseUserAutocompleteInfo[]>('/api/user/autocomplete', {
-    params: { q },
-  })
+export async function searchUserAutocomplete(q: string): Promise<ResponseUserAutocompleteInfo[]> {
+  return unwrapOk(await getApiUserAutocomplete({ q }, withAsParam())) ?? []
 }

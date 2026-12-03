@@ -3,8 +3,12 @@
  * 严禁硬编码亮暗灰阶，全部基于 shadcn 语义变量与 color-mix() 派生
  * ============================================================================ */
 
-.page-root {
+.page-root,
+.page-root .viewer-scroll {
   font-family: var(--vtsuru-page-font-family, system-ui, -apple-system, sans-serif);
+}
+
+.page-root {
   color: var(--foreground);
   background-color: var(--background);
 }
@@ -13,31 +17,50 @@
   background-color: var(--user-page-bg-color, var(--background));
 }
 
-.page-root__bg-layer {
+.page-root__background {
   position: fixed;
   inset: 0;
-  z-index: 0;
   pointer-events: none;
+}
+
+.content-bg-host > .page-root__background {
+  position: absolute;
+  overflow: hidden;
+}
+
+.page-root__bg-layer,
+.page-root__scrim-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.page-root__bg-layer {
   background-color: var(--user-page-bg-color, transparent);
   background-image: var(--user-page-bg-image, none);
   background-size: var(--user-page-bg-size, cover);
   background-position: center;
   background-repeat: no-repeat;
+}
+
+.bg-blur > .page-root__background > .page-root__bg-layer {
+  inset: calc(-2 * var(--user-page-bg-blur, 0px));
   filter: blur(var(--user-page-bg-blur, 0px));
-  transform: scale(1.03);
 }
 
 .page-root__scrim-layer {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
   background: var(--user-page-bg-scrim, transparent);
 }
 
-.page-root.bg-host.glass .page-root__scrim-layer {
-  background: var(--glass-surface-bg, color-mix(in srgb, var(--popover) 70%, transparent));
-  backdrop-filter: blur(var(--user-page-bg-blur, 0px));
+.page-root.bg-host .layout-header,
+.page-root.bg-host .user-sider {
+  background-color: var(--card);
+  backdrop-filter: blur(12px);
+}
+
+.page-root.bg-host.glass .layout-header,
+.page-root.bg-host.glass .user-sider {
+  background-color: var(--glass-surface-bg, var(--card));
+  backdrop-filter: blur(var(--user-page-bg-blur, 12px));
 }
 
 /* 直播脉动点 */

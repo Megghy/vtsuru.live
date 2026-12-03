@@ -1,4 +1,7 @@
-import { type APIRoot, getDefaultApiClient, getDefaultAuthSession, unwrapOk } from '@vtsuru/api'
+import { getDefaultAuthSession, unwrapOk } from '@vtsuru/api'
+import type { ResponseBiliAuthStatusV2 } from '@vtsuru/api/generated'
+import { postApiAccountBiliAuthExchange } from '@vtsuru/api/generated/account'
+import { getApiBiliAuthStatus, postApiBiliAuthStart } from '@vtsuru/api/generated/bili-auth-v2'
 import {
   Avatar,
   AvatarFallback,
@@ -26,13 +29,6 @@ import {
 import { useEffect, useRef, useState } from 'react'
 
 import type { ViewerBiliIdentity } from '../api/types'
-
-interface AuthStartState {
-  code: string
-  endAt: number
-  startAt: number
-  targetRoomId: number
-}
 
 export interface ViewerAuthDialogProps {
   open: boolean
@@ -67,7 +63,7 @@ export function ViewerAuthDialog({
   onDemoToggle,
   onLogout,
 }: ViewerAuthDialogProps) {
-  const [startData, setStartData] = useState<AuthStartState | null>(null)
+  const [startData, setStartData] = useState<ResponseBiliAuthStatusV2 | null>(null)
   const [isStarting, setIsStarting] = useState(false)
   const [isExchanging, setIsExchanging] = useState(false)
   const [remainingMs, setRemainingMs] = useState(0)
@@ -97,13 +93,7 @@ export function ViewerAuthDialog({
     setIsExchanging(true)
     setErrorMsg('')
     try {
-      const resp = await getDefaultApiClient().request<APIRoot<{ token?: string }>>(
-        '/api/account/bili-auth/exchange',
-        {
-          method: 'POST',
-          body: { key },
-        },
-      )
+      const resp = await postApiAccountBiliAuthExchange({ key })
       const data = unwrapOk(resp, '认证交换凭据失败')
       if (!data?.token) {
         throw new Error('未能获取有效登录凭据')
@@ -132,10 +122,7 @@ export function ViewerAuthDialog({
     }, 1000)
 
     pollTimerRef.current = window.setInterval(() => {
-      void getDefaultApiClient()
-        .request<APIRoot<AuthStartState>>('/api/bili-auth/status', {
-          params: { key },
-        })
+      void getApiBiliAuthStatus({ key })
         .then((res) => {
           if (res.code === 200) {
             void completeExchange(key)
@@ -156,13 +143,7 @@ export function ViewerAuthDialog({
     setTimedOut(false)
     setErrorMsg('')
     try {
-      const resp = await getDefaultApiClient().request<APIRoot<AuthStartState>>(
-        '/api/bili-auth/start',
-        {
-          method: 'POST',
-          params: { key },
-        },
-      )
+      const resp = await postApiBiliAuthStart({ key })
       const data = unwrapOk(resp, '无法发起认证流程')
       setStartData(data)
       startPolling(key, data.endAt)

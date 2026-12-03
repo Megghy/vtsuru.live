@@ -1,3 +1,4 @@
+import type { RequestTestPointModel, ResponseTestPointModel } from '@vtsuru/api/generated'
 import {
   Alert,
   AlertDescription,
@@ -171,7 +172,7 @@ export function PointTestTab({ goodsList, pointSetting, isDemoMode }: PointTestT
         return
       }
 
-      const payload: Record<string, unknown> = { type: eventType }
+      const payload: RequestTestPointModel = { type: eventType }
       if (eventType === EventDataTypes.Gift) {
         payload.giftName = giftName.trim()
         payload.giftPrice = giftPrice
@@ -182,10 +183,7 @@ export function PointTestTab({ goodsList, pointSetting, isDemoMode }: PointTestT
         payload.giftPrice = giftPrice
       }
 
-      const res = await studioPost<{ success: boolean; message: string }>(
-        '/api/point/test-point',
-        payload,
-      )
+      const res = await studioPost<ResponseTestPointModel>('/api/point/test-point', payload)
       if (res.success) {
         toast.success(res.message)
         await fetchTestPoint()

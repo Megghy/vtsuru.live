@@ -1,4 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
+import type {
+  GetApiVideoCollectMyAllSubmissionsParams,
+  PostApiVideoCollectWithdrawParams,
+} from '@vtsuru/api/generated'
 import { VideoStatus, type ResponseMyVideoSubmissionModel } from '@vtsuru/api/generated'
 import {
   Avatar,
@@ -85,8 +89,8 @@ export function UserVideoCollectPage() {
         {
           pageNum: page - 1,
           pageSize,
-          status: statusFilter === 'all' ? undefined : Number(statusFilter),
-        },
+          status: statusFilter === 'all' ? undefined : (Number(statusFilter) as VideoStatus),
+        } satisfies GetApiVideoCollectMyAllSubmissionsParams,
         hasStationSession,
       )
     },
@@ -117,7 +121,7 @@ export function UserVideoCollectPage() {
       await biliPost(
         '/api/video-collect/withdraw',
         undefined,
-        { params: { id: item.tableId, bvid } },
+        { params: { id: item.tableId, bvid } satisfies PostApiVideoCollectWithdrawParams },
         hasStationSession,
       )
       toast.success('已撤回投稿')

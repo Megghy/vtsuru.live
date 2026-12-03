@@ -1,3 +1,11 @@
+import type {
+  GetApiPointGrantsParams,
+  GrantIdRequest,
+  GrantRuleResponseModel,
+  RuleIdRequest,
+  SaveGrantRuleRequest,
+  ToggleGrantRuleRequest,
+} from '@vtsuru/api/generated'
 import {
   Badge,
   Button,
@@ -193,7 +201,7 @@ export function PointGrantsTab({
       if (isDemoMode) {
         setRules((prev) => (prev.length > 0 ? prev : createDemoGrantRules()))
       } else {
-        const list = await studioGet<GrantRuleModel[]>('/api/point/grant-rules')
+        const list = await studioGet<GrantRuleResponseModel[]>('/api/point/grant-rules')
         setRules(Array.isArray(list) ? list : [])
       }
     } catch (err) {
@@ -221,12 +229,14 @@ export function PointGrantsTab({
       try {
         const data = await studioGet<OwnerGrantListResponse>('/api/point/grants', {
           params: {
-            status: statusFilter === 'all' ? undefined : Number(statusFilter),
-            source: sourceFilter === 'all' ? undefined : Number(sourceFilter),
+            status:
+              statusFilter === 'all' ? undefined : (Number(statusFilter) as RewardGrantStatus),
+            source:
+              sourceFilter === 'all' ? undefined : (Number(sourceFilter) as RewardGrantSource),
             keyword: keyword.trim() || undefined,
             page,
             pageSize,
-          },
+          } satisfies GetApiPointGrantsParams,
         })
         setServerGrantsData(data)
         onStatsChange({ unclaimed: data.unclaimedCount, failed: data.failedCount })
@@ -253,7 +263,7 @@ export function PointGrantsTab({
     let cancelled = false
     const fetchRules = async () => {
       try {
-        const list = await studioGet<GrantRuleModel[]>('/api/point/grant-rules')
+        const list = await studioGet<GrantRuleResponseModel[]>('/api/point/grant-rules')
         if (!cancelled) {
           setRules(Array.isArray(list) ? list : [])
         }
@@ -276,12 +286,14 @@ export function PointGrantsTab({
       try {
         const data = await studioGet<OwnerGrantListResponse>('/api/point/grants', {
           params: {
-            status: statusFilter === 'all' ? undefined : Number(statusFilter),
-            source: sourceFilter === 'all' ? undefined : Number(sourceFilter),
+            status:
+              statusFilter === 'all' ? undefined : (Number(statusFilter) as RewardGrantStatus),
+            source:
+              sourceFilter === 'all' ? undefined : (Number(sourceFilter) as RewardGrantSource),
             keyword: keyword.trim() || undefined,
             page: currentPage,
             pageSize,
-          },
+          } satisfies GetApiPointGrantsParams,
         })
         if (cancelled) return
         setServerGrantsData(data)
@@ -389,7 +401,7 @@ export function PointGrantsTab({
             : [nextRule, ...prev],
         )
       } else {
-        await studioPost('/api/point/grant-rules', {
+        await studioPost<GrantRuleResponseModel>('/api/point/grant-rules', {
           id: ruleForm.id,
           name: ruleForm.name.trim() || undefined,
           enabled: ruleForm.enabled,
@@ -402,7 +414,7 @@ export function PointGrantsTab({
           limitMode: ruleForm.limitMode,
           expireDays: ruleForm.expireDays > 0 ? ruleForm.expireDays : null,
           remark: ruleForm.remark.trim() || undefined,
-        })
+        } satisfies SaveGrantRuleRequest)
         await loadRules()
       }
       toast.success(ruleForm.id ? '已更新自动发放规则' : '已创建自动发放规则')
@@ -417,7 +429,10 @@ export function PointGrantsTab({
   const handleToggleRule = async (rule: GrantRuleModel, enabled: boolean) => {
     try {
       if (!isDemoMode) {
-        await studioPost('/api/point/grant-rules/toggle', { id: rule.id, enabled })
+        await studioPost<boolean>('/api/point/grant-rules/toggle', {
+          id: rule.id,
+          enabled,
+        } satisfies ToggleGrantRuleRequest)
       }
       setRules((prev) => prev.map((r) => (r.id === rule.id ? { ...r, enabled } : r)))
       toast.success(enabled ? '已启用该发放规则' : '已停用该发放规则')
@@ -429,7 +444,9 @@ export function PointGrantsTab({
   const handleDeleteRule = async (rule: GrantRuleModel) => {
     try {
       if (!isDemoMode) {
-        await studioPost('/api/point/grant-rules/delete', { id: rule.id })
+        await studioPost<boolean>('/api/point/grant-rules/delete', {
+          id: rule.id,
+        } satisfies RuleIdRequest)
       }
       setRules((prev) => prev.filter((r) => r.id !== rule.id))
       toast.success('已删除发放规则')
@@ -446,7 +463,7 @@ export function PointGrantsTab({
           prev.map((r) => (r.id === record.id ? { ...r, status: RewardGrantStatus.Revoked } : r)),
         )
       } else {
-        await studioPost('/api/point/grants/revoke', { id: record.id })
+        await studioPost('/api/point/grants/revoke', { id: record.id } satisfies GrantIdRequest)
         await loadGrants()
       }
       toast.success('已撤回该发放记录并归还库存')
@@ -470,7 +487,7 @@ export function PointGrantsTab({
           ),
         )
       } else {
-        await studioPost('/api/point/grants/retry', { id: record.id })
+        await studioPost('/api/point/grants/retry', { id: record.id } satisfies GrantIdRequest)
         await loadGrants()
       }
       toast.success('已重新发放至观众待领取列表')

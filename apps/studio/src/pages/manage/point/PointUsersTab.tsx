@@ -1,3 +1,10 @@
+import type {
+  GivePointResult,
+  PostApiPointGivePointParams,
+  RequestSeasonResetModel,
+  ResponseSeasonResetResult,
+  TempRequestDelUserModel,
+} from '@vtsuru/api/generated'
 import {
   Alert,
   Badge,
@@ -246,17 +253,13 @@ export function PointUsersTab({
       let totalPoint: number | undefined
       let userName = presetTargetUser?.info?.name || `UID ${parsedManualUid}`
       if (!isDemoMode) {
-        const res = await studioPost<{ totalPoint?: number; userName?: string }>(
-          '/api/point/give-point',
-          undefined,
-          {
-            params: {
-              ...targetParams,
-              count: addPointCount,
-              reason: addPointReason.trim(),
-            },
-          },
-        )
+        const res = await studioPost<GivePointResult>('/api/point/give-point', undefined, {
+          params: {
+            ...targetParams,
+            count: addPointCount,
+            reason: addPointReason.trim(),
+          } satisfies PostApiPointGivePointParams,
+        })
         totalPoint = res?.totalPoint
         if (res?.userName) userName = res.userName
       }
@@ -351,7 +354,10 @@ export function PointUsersTab({
     try {
       let deletedCount = payloads.length
       if (!isDemoMode) {
-        deletedCount = await studioPost<number>('/api/point/batch-delete-user', payloads)
+        deletedCount = await studioPost<number>(
+          '/api/point/batch-delete-user',
+          payloads satisfies TempRequestDelUserModel[],
+        )
       }
       const removeKeys = new Set(targets.map(getPointUserKey))
       setUsers((prev) => prev.filter((u) => !removeKeys.has(getPointUserKey(u))))
@@ -394,15 +400,11 @@ export function PointUsersTab({
           `赛季结算完成：影响 ${users.length} 人，结算前 ${before} -> 结算后 ${estimatedSeasonAfter}`,
         )
       } else {
-        const res = await studioPost<{
-          affectedUsers: number
-          totalBefore: number
-          totalAfter: number
-        }>('/api/point/season-reset', {
+        const res = await studioPost<ResponseSeasonResetResult>('/api/point/season-reset', {
           carryOverRate: rate,
           seasonName: seasonNameInput.trim() || undefined,
           updateSeasonSetting: seasonUpdateSetting,
-        })
+        } satisfies RequestSeasonResetModel)
         toast.success(
           `赛季结算完成：影响 ${res.affectedUsers} 人，结算前 ${Number(res.totalBefore.toFixed(1))} -> 结算后 ${Number(res.totalAfter.toFixed(1))}`,
         )

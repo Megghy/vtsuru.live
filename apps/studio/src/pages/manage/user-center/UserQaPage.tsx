@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import type { APIFileModel, ResponseQAInfo } from '@vtsuru/api/generated'
+import { unwrapOk } from '@vtsuru/api'
+import type { APIFileModel, RequestSendQuestion, ResponseQAInfo } from '@vtsuru/api/generated'
+import { postApiQaSend } from '@vtsuru/api/generated/qa'
 import {
   Avatar,
   AvatarFallback,
@@ -35,9 +37,9 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react'
 
-import { biliGet } from '../../../auth/biliAuth'
+import { biliGet, buildBiliAuthHeaders } from '../../../auth/biliAuth'
 import { useAccount } from '../../../auth/useAccount'
-import { biliPostForm, extractErrorMessage, formatRelativeTime } from './userCenterApi'
+import { extractErrorMessage, formatRelativeTime } from './userCenterApi'
 import { createDemoQaList } from './userDemoData'
 
 const MAX_FOLLOWUP_IMAGES = 9
@@ -176,26 +178,20 @@ function FollowUpComposer({
         return
       }
 
-      const formData = new FormData()
-      formData.append(
-        'data',
-        JSON.stringify({
-          Target: root.target.id,
-          IsAnonymous: root.isAnonymous,
-          Message: text,
-          ThreadRootId: root.id,
-        }),
-      )
-      for (const item of pendingImages) {
-        formData.append('files', item.file)
+      const question: RequestSendQuestion = {
+        target: root.target.id,
+        isAnonymous: root.isAnonymous,
+        message: text,
+        threadRootId: root.id,
       }
-
-      const created = await biliPostForm<ResponseQAInfo>(
-        '/api/qa/send',
-        formData,
-        { Turnstile: captchaToken },
-        hasStationSession,
+      const response = await postApiQaSend(
+        {
+          data: JSON.stringify(question),
+          files: pendingImages.map(({ file }) => file),
+        },
+        { headers: { ...buildBiliAuthHeaders(hasStationSession), Turnstile: captchaToken } },
       )
+      const created = unwrapOk(response, '提交失败')
       for (const item of pendingImages) {
         URL.revokeObjectURL(item.previewUrl)
       }

@@ -14,6 +14,7 @@ export interface UseObsRealtimeSyncOptions {
   enabled?: boolean
   /** Callback executed when a SignalR event arrives */
   onEvent?: RealtimeEventHandler
+  refreshOnEvent?: boolean
   /** HTTP fetcher called on mount, on reconnect, and during polling fallback */
   onSync?: (signal: AbortSignal) => void | Promise<void>
   /** Base polling interval in ms when SignalR is not connected (default 8000ms) */
@@ -43,6 +44,7 @@ export function useObsRealtimeSync(options: UseObsRealtimeSyncOptions): ObsRealt
     topicKey = null,
     enabled = true,
     onEvent,
+    refreshOnEvent = false,
     onSync,
     pollIntervalMs = 8_000,
     connectedRefreshMs = 60_000,
@@ -83,6 +85,19 @@ export function useObsRealtimeSync(options: UseObsRealtimeSyncOptions): ObsRealt
     const bus = getDefaultRealtimeBus()
     const abortController = new AbortController()
 
+    let fetching = false
+    let pending = false
+    const refresh = async () => {
+      pending = true
+      if (fetching) return
+      fetching = true
+      while (pending && !abortController.signal.aborted) {
+        pending = false
+        await runSync(abortController.signal)
+      }
+      fetching = false
+    }
+
     let unsubscribe: (() => void) | null = null
     if (topic) {
       unsubscribe = bus.subscribe(
@@ -90,6 +105,7 @@ export function useObsRealtimeSync(options: UseObsRealtimeSyncOptions): ObsRealt
         eventName,
         (payload, rawEvent) => {
           handleEvent(payload, rawEvent)
+          if (refreshOnEvent) void refresh()
         },
         topicKey,
       )
@@ -97,7 +113,7 @@ export function useObsRealtimeSync(options: UseObsRealtimeSyncOptions): ObsRealt
 
     // Initial sync scheduled asynchronously to avoid synchronous setState inside effect
     const initTimer = window.setTimeout(() => {
-      void runSync(abortController.signal)
+      void refresh()
     }, 0)
 
     const isHidden = throttleWhenHidden && !running
@@ -119,7 +135,7 @@ export function useObsRealtimeSync(options: UseObsRealtimeSyncOptions): ObsRealt
 
       if (Date.now() - lastPollAt >= targetInterval) {
         lastPollAt = Date.now()
-        void runSync(abortController.signal)
+        void refresh()
       }
     }, checkIntervalMs)
 
@@ -135,6 +151,7 @@ export function useObsRealtimeSync(options: UseObsRealtimeSyncOptions): ObsRealt
     enabled,
     eventName,
     pollIntervalMs,
+    refreshOnEvent,
     throttleWhenHidden,
     topic,
     topicKey,

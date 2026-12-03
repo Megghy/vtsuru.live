@@ -1,3 +1,4 @@
+import type { ShippingAddressInfo } from '@vtsuru/api/generated'
 import type { UserPagesSettings } from '@vtsuru/scene-core/user-page'
 
 interface PublicStreamerInfo {
@@ -5,12 +6,15 @@ interface PublicStreamerInfo {
   uId?: number
   faceUrl?: string
   coverUrl?: string
+  frameUrl?: string
   title?: string
   isStreaming?: boolean
   roomId?: number
+  parentArea?: string
   area?: string
   areaName?: string
   online?: number
+  lastStreamAt?: number
   lastLiveTime?: number
 }
 
@@ -28,6 +32,7 @@ export interface PublicLiveReserve {
 
 interface PublicUserInfoExtra {
   enableFunctions?: number[]
+  templateTypes?: { schedule?: string | null }
   allowQuestionBoxUploadImage?: boolean
   allowQuestionBoxAnonymous?: boolean
   allowQuestionBoxUnregistedUser?: boolean
@@ -304,16 +309,7 @@ export interface PublicPointCategory {
   count?: number
 }
 
-export interface ViewerShippingAddress {
-  id?: string | null
-  province: string
-  city: string
-  district: string
-  street: string
-  address: string
-  phone: number
-  name: string
-}
+export type ViewerShippingAddress = ShippingAddressInfo
 
 export interface PublicPointOrderResult {
   id: number
@@ -427,20 +423,25 @@ export interface PublicVideoSubmission {
 }
 
 export interface PublicForumInfo {
-  id: number
   ownerId?: number
   name: string
   description?: string
   topicCount?: number
-  allowAnonymous?: boolean
   level?: number
   isApplied?: boolean
+  isMember?: boolean
   isAdmin?: boolean
   requireApply?: boolean
   allowedViewerLevel?: number
 }
 
-export interface PublicForumReply {
+export interface PublicForumPage<T> {
+  items: T[]
+  total: number
+  hasMore: boolean
+}
+
+interface PublicForumReply {
   id: number
   authorName: string
   authorAvatar?: string
@@ -512,8 +513,8 @@ export interface PublicBiliDynamic {
   text: string
   images: string[]
   publishTime: number
-  likes: number
-  comments: number
+  likes?: number
+  comments?: number
   url: string
 }
 

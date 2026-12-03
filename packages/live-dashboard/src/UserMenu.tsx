@@ -1,4 +1,5 @@
-import type { GivePointResult, ResponsePointHistoryModel } from '@vtsuru/api/generated'
+import { unwrapOk } from '@vtsuru/api'
+import { getApiPointGetUserHistories, postApiPointGivePoint } from '@vtsuru/api/generated/point'
 import { transformImageUrl } from '@vtsuru/shared'
 import {
   Badge,
@@ -44,7 +45,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
-import { apiGet, apiPost, hasAuthToken } from './api'
+import { hasAuthToken } from './api'
 import { EventBadges } from './DanmakuMessageContent'
 import { queryUserHistoryInDb } from './db'
 import { EVENT_TYPE_LABELS, userKeyOf, type DashboardEvent } from './types'
@@ -176,9 +177,11 @@ function UserPointsSection({ event, isDemoMode }: { event: DashboardEvent; isDem
       setLoading(true)
       setError(null)
       try {
-        const list = await apiGet<ResponsePointHistoryModel[]>('/api/point/get-user-histories', {
-          uId: event.ouid,
-        })
+        const list = unwrapOk(
+          await getApiPointGetUserHistories({
+            id: event.ouid,
+          }),
+        )
         if (active) {
           const sum = Array.isArray(list) ? list.reduce((acc, row) => acc + row.point, 0) : 0
           setTotal(sum)
@@ -208,11 +211,13 @@ function UserPointsSection({ event, isDemoMode }: { event: DashboardEvent; isDem
     }
     setSubmitting(true)
     try {
-      const res = await apiPost<GivePointResult>('/api/point/give-point', undefined, {
-        uId: event.ouid,
-        count: sign * delta,
-        reason: reason.trim() || '中控台手动调整',
-      })
+      const res = unwrapOk(
+        await postApiPointGivePoint({
+          oId: event.ouid,
+          count: sign * delta,
+          reason: reason.trim() || '中控台手动调整',
+        }),
+      )
       setTotal(res.totalPoint)
       toast.success(`${sign > 0 ? '已增加' : '已扣除'} ${delta} 积分`)
       setReason('')

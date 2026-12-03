@@ -1,6 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { useRealtimeTopic } from '@vtsuru/api'
+import type {
+  ExtractLiveFactsRequest,
+  FanDetailResponse,
+  GetApiBiliRoomEmoticonsParams,
+  GetApiLiveGetParams,
+  ResolveCandidateFactRequest,
+} from '@vtsuru/api/generated'
 import {
   EventDataTypes,
   type BiliRoomEmoticonsResult,
@@ -85,7 +92,7 @@ export function LiveDetailManagePage() {
           id: liveId,
           useEmoji: true,
           includeDanmakus: true,
-        },
+        } satisfies GetApiLiveGetParams,
       })
     },
   })
@@ -100,7 +107,9 @@ export function LiveDetailManagePage() {
       const [baseRes, roomRes] = await Promise.allSettled([
         studioGet<LiveEmojiResponse>('/api/vtsuru/client/live-emoji'),
         roomId > 0
-          ? studioGet<BiliRoomEmoticonsResult>('/api/bili/room-emoticons', { params: { roomId } })
+          ? studioGet<BiliRoomEmoticonsResult>('/api/bili/room-emoticons', {
+              params: { roomId } satisfies GetApiBiliRoomEmoticonsParams,
+            })
           : Promise.resolve(null),
       ])
       const map: EmojiMap = {}
@@ -180,7 +189,7 @@ export function LiveDetailManagePage() {
       }
       const data = await studioPost<ExtractLiveFactsResponse>('/api/fan-profile/ai/extract-live', {
         liveId: liveInfo.live.liveId,
-      })
+      } satisfies ExtractLiveFactsRequest)
       if (data) {
         setExtractResult(data)
         if (data.newFactsCount > 0) {
@@ -201,7 +210,11 @@ export function LiveDetailManagePage() {
   const handleResolveExtractedFact = async (ouid: string, factId: string, accept: boolean) => {
     try {
       if (!isDemoMode) {
-        await studioPost('/api/fan-profile/fact/resolve', { ouId: ouid, factId, accept })
+        await studioPost<FanDetailResponse>('/api/fan-profile/fact/resolve', {
+          ouId: ouid,
+          factId,
+          accept,
+        } satisfies ResolveCandidateFactRequest)
       }
       setExtractResult((prev) =>
         prev ? { ...prev, items: prev.items.filter((item) => item.fact.id !== factId) } : prev,

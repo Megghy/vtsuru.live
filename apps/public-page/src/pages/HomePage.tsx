@@ -3,6 +3,7 @@ import { FileQuestion } from 'lucide-react'
 import { lazy, Suspense } from 'react'
 
 import { usePublicPage } from '../context/public-page-context'
+import { ContribPage } from '../contrib/ContribPage'
 import { HomeStageTemplates } from './HomeStageTemplates'
 
 const LazyBlockPageRenderer = lazy(() =>
@@ -52,6 +53,8 @@ function HomePage({ isCustomSlug = false }: HomePageProps) {
       </Suspense>
     )
   }
+
+  if (mode === 'contrib') return <ContribPage page={activePageConfig?.contrib} />
 
   if (mode === 'custom') {
     return (

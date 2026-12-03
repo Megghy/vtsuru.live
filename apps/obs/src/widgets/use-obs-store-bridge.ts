@@ -1,4 +1,5 @@
-import { getDefaultApiClient, getDefaultRealtimeBus } from '@vtsuru/api'
+import { getDefaultRealtimeBus, unwrapOk } from '@vtsuru/api'
+import { getApiObsStoreSyncGetState } from '@vtsuru/api/generated/obs-store'
 import { resolveObsSyncChannel } from '@vtsuru/danmaku/engines'
 import {
   normalizeObsStoreUserId,
@@ -10,7 +11,7 @@ import {
 import { useEffect, useEffectEvent, useMemo } from 'react'
 import { create } from 'zustand'
 
-import { asRecord, unwrapApiPayload } from '../lib/obs-params'
+import { asRecord } from '../lib/obs-params'
 
 type Payload = Record<string, unknown>
 type Unsubscribe = () => void
@@ -138,12 +139,12 @@ function connectWidget(scope: WidgetScope, listeners: Set<WidgetListener>): Unsu
     fetching = true
     const requestedRevision = getRevision()
     try {
-      const response = await getDefaultApiClient().request<unknown>(
-        '/api/obs-store/sync/get-state',
-        { params: { component, channel, id: userId }, signal: controller.signal },
+      const response = await getApiObsStoreSyncGetState(
+        { component, channel, id: Number(userId) },
+        { signal: controller.signal },
       )
       if (!controller.signal.aborted && !refreshRequested && requestedRevision === getRevision()) {
-        apply(unwrapApiPayload(response), 'server')
+        apply(unwrapOk(response), 'server')
       }
     } catch {
       // Realtime and local preview can still supply the current state.

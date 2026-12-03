@@ -1,4 +1,6 @@
 import { Link, useLocation, useNavigate } from '@tanstack/react-router'
+import { unwrapOk, useAuthCredentialRevision } from '@vtsuru/api'
+import { postApiAccountSendVerifyEmail } from '@vtsuru/api/generated/account'
 import { readLocalPref, writeLocalPref } from '@vtsuru/platform'
 import {
   Alert,
@@ -62,7 +64,8 @@ import {
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 
-import { studioPost } from '../auth/account'
+import { AssistantHost, AssistantTrigger } from '../assistant/AssistantHost'
+import { withAsParam } from '../auth/account'
 import { useStudioTheme } from '../auth/theme'
 import { useAccount } from '../auth/useAccount'
 import { CommandPalette } from './CommandPalette'
@@ -124,6 +127,7 @@ export interface ManageLayoutProps {
 
 export function ManageLayout({ children }: ManageLayoutProps) {
   const location = useLocation()
+  const authRevision = useAuthCredentialRevision()
   const navigate = useNavigate()
   const {
     account,
@@ -246,7 +250,7 @@ export function ManageLayout({ children }: ManageLayoutProps) {
   const handleResendEmail = async () => {
     setResendingEmail(true)
     try {
-      await studioPost('/api/account/send-verify-email')
+      unwrapOk(await postApiAccountSendVerifyEmail(withAsParam()))
       toast.success('验证邮件已发送，请查收邮箱')
     } catch (error) {
       toast.error(error instanceof Error ? error.message : '发送失败，请稍后重试')
@@ -402,7 +406,7 @@ export function ManageLayout({ children }: ManageLayoutProps) {
                   variant="ghost"
                   size="xs"
                   className="justify-start px-2 border-border/60 bg-inset/50 hover:bg-muted/80 text-muted-foreground hover:text-foreground"
-                  onClick={() => handleQuickGo('/feedback')}
+                  onClick={() => handleQuickGo('/manage/feedback')}
                 >
                   <MessageSquare className="size-3.5 shrink-0" />
                   <span className="truncate">反馈</span>
@@ -623,7 +627,7 @@ export function ManageLayout({ children }: ManageLayoutProps) {
               variant="ghost"
               size="xs"
               className="px-1 text-muted-foreground hover:text-foreground"
-              onClick={() => handleQuickGo('/feedback')}
+              onClick={() => handleQuickGo('/manage/feedback')}
             >
               反馈
             </Button>
@@ -715,7 +719,9 @@ export function ManageLayout({ children }: ManageLayoutProps) {
             </p>
             <Button
               variant="brand"
-              onClick={() => void navigate({ to: '/bili-auth' })}
+              onClick={() =>
+                void navigate({ to: '/bili-auth', search: { redirect: location.href } })
+              }
             >
               前往 B 站快捷认证
             </Button>
@@ -727,7 +733,7 @@ export function ManageLayout({ children }: ManageLayoutProps) {
     return children
   }
 
-  return (
+  const shell = (
     <div
       data-scope="manage"
       className="min-h-screen h-screen flex flex-col overflow-hidden bg-background text-foreground"
@@ -811,6 +817,7 @@ export function ManageLayout({ children }: ManageLayoutProps) {
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          <AssistantTrigger compact />
           <SimpleTooltip content="快捷跳转与命令面板 (Ctrl+K)">
             <Button
               variant="outline"
@@ -1060,5 +1067,19 @@ export function ManageLayout({ children }: ManageLayoutProps) {
         publicPageHref={publicPageHref}
       />
     </div>
+  )
+
+  return (
+    <AssistantHost
+      identity={
+        account && !isDemoMode && !impersonatingAs && !('as' in location.search)
+          ? `${account.id}:${authRevision}`
+          : null
+      }
+      path={pathname}
+      label={pageTitle ?? '管理后台'}
+    >
+      {shell}
+    </AssistantHost>
   )
 }

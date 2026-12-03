@@ -1,6 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import type { RequestVideoTable, ResponseVideoCollectModel } from '@vtsuru/api/generated'
+import type {
+  PostApiVideoCollectDeleteParams,
+  PostApiVideoCollectFinishParams,
+  RequestVideoTable,
+  ResponseVideoCollectModel,
+} from '@vtsuru/api/generated'
 import {
   Button,
   confirm,
@@ -167,7 +172,7 @@ export default function VideoCollectManagePage() {
       } else {
         const created = await studioPost<ResponseVideoCollectModel>(
           '/api/video-collect/create',
-          model,
+          model satisfies RequestVideoTable,
         )
         queryClient.setQueryData<ResponseVideoCollectModel[]>(
           ['video-collect', 'all', account?.id ?? 0],
@@ -194,7 +199,7 @@ export default function VideoCollectManagePage() {
       } else {
         const updated = await studioPost<ResponseVideoCollectModel>(
           '/api/video-collect/update',
-          payload,
+          payload satisfies RequestVideoTable,
         )
         queryClient.setQueryData<ResponseVideoCollectModel[]>(
           ['video-collect', 'all', account?.id ?? 0],
@@ -218,7 +223,7 @@ export default function VideoCollectManagePage() {
         setDemoTables(getDemoTables())
       } else {
         await studioPost('/api/video-collect/finish', undefined, {
-          params: { id: table.id, finish },
+          params: { id: table.id, finish } satisfies PostApiVideoCollectFinishParams,
         })
         queryClient.setQueryData<ResponseVideoCollectModel[]>(
           ['video-collect', 'all', account?.id ?? 0],
@@ -245,7 +250,7 @@ export default function VideoCollectManagePage() {
         setDemoTables(getDemoTables())
       } else {
         await studioPost('/api/video-collect/delete', undefined, {
-          params: { id: table.id },
+          params: { id: table.id } satisfies PostApiVideoCollectDeleteParams,
         })
         queryClient.setQueryData<ResponseVideoCollectModel[]>(
           ['video-collect', 'all', account?.id ?? 0],

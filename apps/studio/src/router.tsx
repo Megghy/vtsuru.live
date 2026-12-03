@@ -2,6 +2,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  notFound,
   Outlet,
   redirect,
   retainSearchParams,
@@ -66,6 +67,27 @@ function wrapNamedLazy<K extends string>(
       />
     )
   }
+}
+
+function parseStudioSearch(searchStr: string): Record<string, string | string[]> {
+  const params = new URLSearchParams(searchStr)
+  return Object.fromEntries(
+    [...new Set(params.keys())].map((key) => {
+      const values = params.getAll(key)
+      return [key, values.length === 1 ? params.get(key)! : values]
+    }),
+  )
+}
+
+function stringifyStudioSearch(search: Record<string, unknown>): string {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(search)) {
+    for (const entry of Array.isArray(value) ? value : [value]) {
+      if (entry != null) params.append(key, String(entry))
+    }
+  }
+  const result = params.toString()
+  return result ? `?${result}` : ''
 }
 
 const rootRoute = createRootRoute({
@@ -139,13 +161,31 @@ const downloadRoute = createRoute({
   component: wrapNamedLazy(() => import('./pages/site/AccountActionPages'), 'DownloadPage'),
 })
 
+function replaceLegacyPath(
+  path: string,
+  location: { searchStr: string; hash: string },
+  reloadDocument = false,
+): never {
+  throw redirect({
+    href: `${path}${location.searchStr}${location.hash ? `#${location.hash}` : ''}`,
+    replace: true,
+    reloadDocument,
+  })
+}
+
 const clientDownloadAliasRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/client-download',
-  beforeLoad: () => {
-    throw redirect({ to: '/download' })
-  },
+  beforeLoad: ({ location }) => replaceLegacyPath('/download', location),
 })
+
+const desktopOverlayAliasRoutes = (['/danmaku-window', '/gift-window'] as const).map((path) =>
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path,
+    beforeLoad: ({ location }) => replaceLegacyPath(`/client${path}`, location, true),
+  }),
+)
 
 const aboutRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -153,10 +193,24 @@ const aboutRoute = createRoute({
   component: wrapNamedLazy(() => import('./pages/site/AccountActionPages'), 'AboutPage'),
 })
 
+function feedbackView(withManageLayout = false) {
+  return wrapNamedLazy(
+    () => import('./pages/site/account/FeedbackPage'),
+    'FeedbackPage',
+    withManageLayout,
+  )
+}
+
 const feedbackRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: '/feedback',
-  component: wrapNamedLazy(() => import('./pages/site/AccountActionPages'), 'FeedbackPage'),
+  path: '/feedback/{-$id}',
+  component: feedbackView(),
+})
+
+const manageFeedbackRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/manage/feedback/{-$id}',
+  component: feedbackView(true),
 })
 
 const joinRoute = createRoute({
@@ -180,6 +234,13 @@ const obsStoreRootRoute = createRoute({
 const obsStoreLegacyManageRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/obs-store/$widgetManage',
+  beforeLoad: ({ params, location }) => {
+    const legacy = /^(gamepad|counter|clock|pngtuber)-manage$/.exec(params.widgetManage)
+    if (!legacy?.[1]) return
+    const search = new URLSearchParams(location.searchStr)
+    search.set('component', legacy[1])
+    replaceLegacyPath('/manage/obs-store', { searchStr: `?${search}`, hash: location.hash })
+  },
   component: wrapLazy(() => import('./pages/manage/ObsStoreManagePage'), true),
 })
 
@@ -431,6 +492,29 @@ const manageUserPageBuilderRoute = createRoute({
 })
 
 // --- 观众个人中心 (/manage/user/*) ---
+const biliUserSections = new Set([
+  'points',
+  'grants',
+  'orders',
+  'history',
+  'qa',
+  'video-collect',
+  'requests',
+  'forum',
+  'fan-card',
+  'settings',
+])
+
+const legacyBiliUserRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/bili-user/{-$section}',
+  beforeLoad: ({ params, location }) => {
+    const section = params.section?.toLowerCase() ?? 'points'
+    if (!biliUserSections.has(section)) throw notFound()
+    replaceLegacyPath(`/manage/user/${section}`, location)
+  },
+})
+
 const userIndexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/manage/user',
@@ -567,8 +651,10 @@ const routeTree = rootRoute.addChildren([
   resetPasswordRoute,
   downloadRoute,
   clientDownloadAliasRoute,
+  ...desktopOverlayAliasRoutes,
   aboutRoute,
   feedbackRoute,
+  manageFeedbackRoute,
   joinRoute,
   orgJoinRoute,
   obsStoreRootRoute,
@@ -605,6 +691,7 @@ const routeTree = rootRoute.addChildren([
   manageObsStoreRoute,
   manageObsSceneEditorRoute,
   manageUserPageBuilderRoute,
+  legacyBiliUserRoute,
   userIndexRoute,
   userPointsRoute,
   userGrantsRoute,
@@ -627,6 +714,8 @@ const routeTree = rootRoute.addChildren([
 
 export const studioRouter = createRouter({
   routeTree,
+  parseSearch: parseStudioSearch,
+  stringifySearch: stringifyStudioSearch,
   defaultPreload: 'intent',
   scrollRestoration: true,
 })

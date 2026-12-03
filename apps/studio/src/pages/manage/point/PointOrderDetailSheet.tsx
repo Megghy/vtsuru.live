@@ -1,3 +1,7 @@
+import type {
+  RequestBatchUpdateOrderStatusModel,
+  RequestUpdateOrderExpressModel,
+} from '@vtsuru/api/generated'
 import {
   Alert,
   AlertDescription,
@@ -154,10 +158,10 @@ function OrderDetailSheetBody({
     setBusy(true)
     try {
       if (!isDemoMode) {
-        await studioPost('/api/point/batch-update-order-status', {
+        await studioPost<number[]>('/api/point/batch-update-order-status', {
           orderIds: [order.id],
           status,
-        })
+        } satisfies RequestBatchUpdateOrderStatusModel)
       }
       onOrderUpdated({ ...order, status, updateAt: Date.now() })
       toast.success('订单状态已更新')
@@ -182,12 +186,12 @@ function OrderDetailSheetBody({
           id: order.id,
           trackingNumber: tn,
           expressCompany: company,
-        })
+        } satisfies RequestUpdateOrderExpressModel)
         if (andMarkShipped && order.status === PointOrderStatus.Pending) {
-          await studioPost('/api/point/batch-update-order-status', {
+          await studioPost<number[]>('/api/point/batch-update-order-status', {
             orderIds: [order.id],
             status: PointOrderStatus.Shipped,
-          })
+          } satisfies RequestBatchUpdateOrderStatusModel)
         }
       }
       onOrderUpdated({

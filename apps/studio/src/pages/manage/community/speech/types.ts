@@ -6,16 +6,6 @@ export interface VoiceOption {
   meta?: Record<string, unknown>
 }
 
-export interface MimoCustomVoiceInfo {
-  id: number
-  name: string
-  type: 'clone' | 'design'
-  description?: string
-  directorNote?: string
-  audioUrl?: string
-  createdAt?: string
-}
-
 interface SpeechInfo {
   volume: number
   pitch: number

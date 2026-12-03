@@ -1,5 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import type {
+  GetApiLiveReplayChaptersParams,
+  GetApiLiveReplayMatchParams,
+  GetApiLiveReplayParams,
   RequestSaveLiveReplay,
   ResponseLiveReplayInfo,
   ResponseLiveReplayMatchCandidate,
@@ -49,7 +52,9 @@ export function LiveReplayPanel({ liveId, isDemoMode }: LiveReplayPanelProps) {
     queryFn: async (): Promise<ResponseLiveReplayInfo | null> => {
       if (isDemoMode) return DEMO_REPLAY_INFO
       try {
-        return await studioGet<ResponseLiveReplayInfo>('/api/live/replay', { params: { liveId } })
+        return await studioGet<ResponseLiveReplayInfo>('/api/live/replay', {
+          params: { liveId } satisfies GetApiLiveReplayParams,
+        })
       } catch {
         return null
       }
@@ -90,7 +95,10 @@ export function LiveReplayPanel({ liveId, isDemoMode }: LiveReplayPanelProps) {
           replayTitle: title || undefined,
           replayOffsetSeconds: effectiveOffset,
         }
-        const saved = await studioPost<ResponseLiveReplayInfo>('/api/live/replay', payload)
+        const saved = await studioPost<ResponseLiveReplayInfo>(
+          '/api/live/replay',
+          payload satisfies RequestSaveLiveReplay,
+        )
         setReplayBvid(saved?.replayBvid ?? bvid)
         setReplayAid(saved?.replayAid ?? aid)
         setReplayTitle(saved?.replayTitle ?? title)
@@ -115,7 +123,7 @@ export function LiveReplayPanel({ liveId, isDemoMode }: LiveReplayPanelProps) {
         return
       }
       const list = await studioGet<ResponseLiveReplayMatchCandidate[]>('/api/live/replay/match', {
-        params: { liveId },
+        params: { liveId } satisfies GetApiLiveReplayMatchParams,
       })
       const safeList = list ?? []
       setCandidates(safeList)
@@ -138,7 +146,7 @@ export function LiveReplayPanel({ liveId, isDemoMode }: LiveReplayPanelProps) {
         return
       }
       const data = await studioGet<ResponseLiveTimelineChapters>('/api/live/replay/chapters', {
-        params: { liveId },
+        params: { liveId } satisfies GetApiLiveReplayChaptersParams,
       })
       setChapters(data?.chapters ?? [])
       setCommentDraft(data?.commentText ?? '')

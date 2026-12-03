@@ -1,3 +1,4 @@
+import type { GetApiPointHistoriesParams } from '@vtsuru/api/generated'
 import {
   Badge,
   Button,
@@ -148,11 +149,11 @@ export function PointGlobalHistoryView({ isDemoMode }: { isDemoMode: boolean }) 
         params: {
           page,
           pageSize,
-          from: fromFilter === 'all' ? undefined : Number(fromFilter),
+          from: fromFilter === 'all' ? undefined : (Number(fromFilter) as PointFrom),
           keyword: searchKeyword.trim() || undefined,
           startTime: startMs && Number.isFinite(startMs) ? startMs : undefined,
           endTime: endMs && Number.isFinite(endMs) ? endMs : undefined,
-        },
+        } satisfies GetApiPointHistoriesParams,
       })
       setResult(data)
     } catch (err) {

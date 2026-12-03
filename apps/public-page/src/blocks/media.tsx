@@ -1,9 +1,10 @@
-import { Button, Empty, ImageLightbox, type LightboxImageItem, ZoomableImage } from '@vtsuru/ui'
+import { Button, cn, Empty, ZoomableImage } from '@vtsuru/ui'
 import { QrCodeCanvas } from '@vtsuru/ui'
-import { ExternalLink, Image as ImageIcon, Music2, Pause, Play, Volume2 } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { ExternalLink, Music2, Pause, Play, Volume2 } from 'lucide-react'
+import { type CSSProperties, useRef, useState } from 'react'
 
 import { BlockCard } from './BlockCard'
+import { imageSize } from './image-size'
 import {
   arrProp,
   asRecord,
@@ -15,33 +16,51 @@ import {
   strProp,
 } from './types'
 
+export { ImageGalleryBlock } from './image-gallery-block'
+
 export function ImageBlock({ node }: BlockRendererProps) {
   const p = asRecord(node.props)
-  const src = resolveBlockImage(p.imageFile ?? p.file ?? p.src ?? p.url)
-  const alt = strProp(p, 'alt') || strProp(p, 'caption') || '图片'
-  const caption = strProp(p, 'caption')
-  const href = safeExternalHref(strProp(p, 'link') || strProp(p, 'href'))
+  const src = resolveBlockImage(p.imageFile ?? p.file) || resolveBlockImage(p.src ?? p.url)
+  if (!src) return null
 
-  if (!src) {
-    return (
-      <BlockCard
-        framed={boolProp(p, 'framed', true)}
-        backgrounded={boolProp(p, 'backgrounded', true)}
-      >
-        <Empty
-          icon={<ImageIcon className="size-5" />}
-          title="未设置图片"
-        />
-      </BlockCard>
-    )
-  }
+  const caption = strProp(p, 'caption')
+  const alt = strProp(p, 'alt') || caption || '图片'
+  const href = safeExternalHref(strProp(p, 'link') || strProp(p, 'href'))
+  const maxWidth = imageSize(p.maxWidth)
+  const maxHeight = imageSize(p.maxHeight)
+  const constrained = Boolean(maxWidth || maxHeight)
+  const shape = strProp(p, 'shape')
+  const radius =
+    shape === 'square'
+      ? 'rounded-none'
+      : shape === 'circle'
+        ? 'rounded-full'
+        : 'rounded-[var(--radius)]'
+  const imageClass = cn(
+    'mx-auto block h-auto max-w-full max-h-[var(--vtsuru-block-image-height,none)]',
+    constrained ? 'w-auto' : 'w-full',
+    shape === 'circle' ? 'object-cover' : 'object-contain',
+    radius,
+  )
 
   return (
     <BlockCard
-      framed={boolProp(p, 'framed', false)}
-      backgrounded={boolProp(p, 'backgrounded', false)}
+      framed={boolProp(p, 'framed', true)}
+      backgrounded={boolProp(p, 'backgrounded', true)}
+      className={
+        constrained
+          ? 'mx-auto h-auto w-fit max-w-[min(100%,var(--vtsuru-block-image-width,100%))]'
+          : undefined
+      }
+      contentClassName="p-0"
+      style={
+        {
+          '--vtsuru-block-image-width': maxWidth,
+          '--vtsuru-block-image-height': maxHeight,
+        } as CSSProperties
+      }
     >
-      <figure className="m-0 space-y-2">
+      <figure className="m-0 min-w-0">
         {href ? (
           <a
             href={href}
@@ -53,7 +72,7 @@ export function ImageBlock({ node }: BlockRendererProps) {
               src={src}
               alt={alt}
               loading="lazy"
-              className="block max-h-[540px] w-full rounded-[var(--radius)] object-cover"
+              className={imageClass}
             />
           </a>
         ) : (
@@ -61,92 +80,16 @@ export function ImageBlock({ node }: BlockRendererProps) {
             src={src}
             alt={alt}
             caption={caption}
-            imgClassName="max-h-[540px] w-full rounded-[var(--radius)] object-cover"
+            imgClassName={imageClass}
+            className={cn('h-auto!', radius)}
           />
         )}
         {caption && (
-          <figcaption className="text-center text-xs text-muted-foreground">{caption}</figcaption>
+          <figcaption className="p-2 text-center text-xs text-muted-foreground">
+            {caption}
+          </figcaption>
         )}
       </figure>
-    </BlockCard>
-  )
-}
-
-export function ImageGalleryBlock({ node }: BlockRendererProps) {
-  const p = asRecord(node.props)
-  const title = strProp(p, 'title')
-  const columns = Math.min(4, Math.max(1, numProp(p, 'columns', 3)))
-  const rawImages =
-    arrProp<unknown>(p, 'images').length > 0
-      ? arrProp<unknown>(p, 'images')
-      : arrProp<unknown>(p, 'items')
-  const [previewIndex, setPreviewIndex] = useState<number | null>(null)
-
-  const images: LightboxImageItem[] = rawImages
-    .map((item, idx) => {
-      if (typeof item === 'string')
-        return { src: resolveBlockImage(item), alt: `图片 ${idx + 1}`, caption: '' }
-      const obj = asRecord(item)
-      const caption = strProp(obj, 'caption') || strProp(obj, 'title')
-      return {
-        src: resolveBlockImage(obj.file ?? obj.imageFile ?? obj.src ?? obj.url),
-        alt: caption || `图片 ${idx + 1}`,
-        caption,
-      }
-    })
-    .filter((item) => item.src.length > 0)
-
-  const colClass =
-    columns === 1
-      ? 'grid-cols-1'
-      : columns === 2
-        ? 'grid-cols-2'
-        : columns === 3
-          ? 'grid-cols-2 sm:grid-cols-3'
-          : 'grid-cols-2 sm:grid-cols-4'
-
-  return (
-    <BlockCard
-      framed={boolProp(p, 'framed', true)}
-      backgrounded={boolProp(p, 'backgrounded', true)}
-      header={title ? <div className="text-sm font-semibold">{title}</div> : undefined}
-    >
-      {images.length === 0 ? (
-        <Empty
-          icon={<ImageIcon className="size-5" />}
-          title="画廊暂无图片"
-        />
-      ) : (
-        <div className={`grid gap-2.5 ${colClass}`}>
-          {images.map((item, idx) => (
-            <Button
-              key={idx}
-              variant="ghost"
-              onClick={() => setPreviewIndex(idx)}
-              className="group relative aspect-square h-auto w-full overflow-hidden rounded-[var(--radius)] border border-border bg-muted p-0 text-left hover:bg-muted"
-              aria-label={item.caption ? `查看大图：${item.caption}` : `查看大图 ${idx + 1}`}
-            >
-              <img
-                src={item.src}
-                alt={item.alt ?? `图片 ${idx + 1}`}
-                loading="lazy"
-                className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
-              />
-              {item.caption && (
-                <div className="absolute inset-x-0 bottom-0 truncate bg-black/55 px-2 py-1 text-[11px] font-normal text-white">
-                  {item.caption}
-                </div>
-              )}
-            </Button>
-          ))}
-        </div>
-      )}
-
-      <ImageLightbox
-        images={images}
-        index={previewIndex}
-        onOpenChange={setPreviewIndex}
-      />
     </BlockCard>
   )
 }

@@ -1,8 +1,14 @@
+import { unwrapOk } from '@vtsuru/api'
 import {
   GoodsTypes,
   PointOrderStatus,
   type ResponsePointOrder2OwnerModel,
 } from '@vtsuru/api/generated'
+import {
+  getApiPointGetOrders,
+  postApiPointBatchUpdateOrderStatus,
+  postApiPointServiceOrderOwnerUpdate,
+} from '@vtsuru/api/generated/point'
 import { transformImageUrl } from '@vtsuru/shared'
 import {
   Badge,
@@ -28,7 +34,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { apiGet, apiPost, hasAuthToken } from '../api'
+import { hasAuthToken } from '../api'
 import { INITIAL_REDEEMS } from '../demoStream'
 
 const STATUS_LABELS: Record<number, string> = {
@@ -94,7 +100,7 @@ export function PointRedeemPanel({
     if (isLocalOffline) return
     setLoading(true)
     try {
-      const list = await apiGet<DashboardPointOrder[]>('/api/point/get-orders')
+      const list = unwrapOk(await getApiPointGetOrders())
       const sorted = Array.isArray(list) ? list.toSorted((a, b) => b.createAt - a.createAt) : []
       setOrders(sorted)
     } catch (err) {
@@ -141,16 +147,20 @@ export function PointRedeemPanel({
     setBusyId(order.id)
     try {
       if (order.type === GoodsTypes.Service) {
-        await apiPost('/api/point/service-order/owner/update', {
-          orderId: order.id,
-          status,
-          reason,
-        })
+        unwrapOk(
+          await postApiPointServiceOrderOwnerUpdate({
+            orderId: order.id,
+            status,
+            reason,
+          }),
+        )
       } else {
-        await apiPost('/api/point/batch-update-order-status', {
-          orderIds: [order.id],
-          status,
-        })
+        unwrapOk(
+          await postApiPointBatchUpdateOrderStatus({
+            orderIds: [order.id],
+            status,
+          }),
+        )
       }
       toast.success(`订单已更新为「${STATUS_LABELS[status] ?? '已处理'}」`)
       await refresh()

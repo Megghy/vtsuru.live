@@ -1,5 +1,6 @@
 import { useNavigate } from '@tanstack/react-router'
-import { getDefaultApiClient, getDefaultAuthSession, type APIRoot } from '@vtsuru/api'
+import { getDefaultAuthSession } from '@vtsuru/api'
+import { getApiAccountVerify } from '@vtsuru/api/generated/account'
 import { Badge, Button, Spin, SurfaceCard } from '@vtsuru/ui'
 import { ArrowRight, CheckCircle2, Mail, ShieldAlert } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
@@ -52,10 +53,7 @@ export function VerifyEmailPage() {
 
     const verify = async () => {
       try {
-        const res = await getDefaultApiClient().request<APIRoot<unknown>>('/api/account/verify', {
-          method: 'GET',
-          params: { target },
-        })
+        const res = await getApiAccountVerify({ target })
         if (!active) return
         if (res.code === 200) {
           if (getDefaultAuthSession().token) {

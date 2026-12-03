@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
-import { getDefaultApiEndpoints } from '@vtsuru/api'
+import { useLocation, useNavigate, useParams } from '@tanstack/react-router'
+import { getDefaultApiEndpoints, useAuthCredentialRevision } from '@vtsuru/api'
 import {
   SupportTicketAuthorType,
   SupportTicketStatus,
@@ -89,18 +89,6 @@ function sortTickets(list: readonly SupportTicketModel[]): SupportTicketModel[] 
   })
 }
 
-function syncUrlParams(nextView: 'mine' | 'public', nextId: number | null) {
-  if (typeof window === 'undefined') return
-  const url = new URL(window.location.href)
-  url.searchParams.set('view', nextView)
-  if (nextId) {
-    url.searchParams.set('id', String(nextId))
-  } else {
-    url.searchParams.delete('id')
-  }
-  window.history.replaceState(null, '', url.toString())
-}
-
 function handleAddFiles(
   event: ChangeEvent<HTMLInputElement>,
   setter: React.Dispatch<React.SetStateAction<PendingTicketImage[]>>,
@@ -135,31 +123,27 @@ function removePendingImage(
 
 export function FeedbackPage() {
   const navigate = useNavigate()
-  const { account, isDemoMode } = useAccount()
+  const location = useLocation()
+  const { id: routeId } = useParams({ strict: false })
+  const { account, isDemoMode, isLoading } = useAccount()
+  const authRevision = useAuthCredentialRevision()
   const isLoggedIn = Boolean(account)
+  const inManage = location.pathname.startsWith('/manage/')
+  const listPath = inManage ? '/manage/feedback' : '/feedback'
+  const effectiveView = isLoggedIn && location.search.view !== 'public' ? 'mine' : 'public'
+  const requestedId = Number(routeId ?? location.search.id)
+  const selectedId = Number.isSafeInteger(requestedId) && requestedId > 0 ? requestedId : null
 
-  const initialQuery = useMemo(() => {
-    if (typeof window === 'undefined') return { view: 'public' as const, id: null as number | null }
-    const params = new URLSearchParams(window.location.search)
-    const rawView = params.get('view')
-    const rawId = Number(params.get('id'))
-    return {
-      view:
-        rawView === 'public'
-          ? ('public' as const)
-          : rawView === 'mine' && isLoggedIn
-            ? ('mine' as const)
-            : isLoggedIn
-              ? ('mine' as const)
-              : ('public' as const),
-      id: Number.isSafeInteger(rawId) && rawId > 0 ? rawId : null,
-    }
-  }, [isLoggedIn])
+  function navigateToTicket(view: 'mine' | 'public', ticketId: number | null) {
+    const search = { ...location.search, view, id: undefined }
+    return navigate({
+      to: `${listPath}/{-$id}`,
+      params: { id: ticketId === null ? undefined : String(ticketId) },
+      search,
+      hash: location.hash,
+    })
+  }
 
-  const [view, setView] = useState<'mine' | 'public'>(initialQuery.view)
-  const effectiveView: 'mine' | 'public' = isLoggedIn ? view : 'public'
-
-  const [selectedId, setSelectedId] = useState<number | null>(initialQuery.id)
   const [keyword, setKeyword] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [typeFilter, setTypeFilter] = useState<string>('all')
@@ -189,7 +173,14 @@ export function FeedbackPage() {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
 
   const ticketsQuery = useQuery<SupportTicketModel[]>({
-    queryKey: ['site', 'support-tickets', effectiveView, account?.id ?? 0, isDemoMode],
+    queryKey: [
+      'site',
+      'support-tickets',
+      effectiveView,
+      authRevision,
+      account?.id ?? 0,
+      isDemoMode,
+    ],
     queryFn: async () => {
       if (isDemoMode) {
         return sortTickets(
@@ -223,7 +214,14 @@ export function FeedbackPage() {
   )
 
   const detailQuery = useQuery<SupportTicketModel | undefined>({
-    queryKey: ['site', 'support-ticket-detail', selectedId, isDemoMode],
+    queryKey: [
+      'site',
+      'support-ticket-detail',
+      selectedId,
+      authRevision,
+      account?.id ?? 0,
+      isDemoMode,
+    ],
     queryFn: async () => {
       if (!selectedId) return undefined
       if (isDemoMode) {
@@ -231,7 +229,7 @@ export function FeedbackPage() {
       }
       return getSupportTicketDetail(selectedId)
     },
-    enabled: Boolean(selectedId),
+    enabled: Boolean(selectedId) && !isLoading,
     retry: false,
   })
 
@@ -250,21 +248,10 @@ export function FeedbackPage() {
     tickets.some((ticket) => ticket.id === selectedId),
   )
 
-  const openTicket = (id: number) => {
-    setSelectedId(id)
-    syncUrlParams(effectiveView, id)
-  }
-
-  const closeDetail = () => {
-    setSelectedId(null)
-    syncUrlParams(effectiveView, null)
-  }
-
-  const handleViewChange = (nextVal: string) => {
-    const nextView = nextVal === 'mine' && isLoggedIn ? 'mine' : 'public'
-    setView(nextView)
-    setSelectedId(null)
-    syncUrlParams(nextView, null)
+  const openTicket = (ticketId: number) => void navigateToTicket(effectiveView, ticketId)
+  const closeDetail = () => void navigateToTicket(effectiveView, null)
+  const handleViewChange = (view: string) => {
+    void navigateToTicket(view === 'mine' && isLoggedIn ? 'mine' : 'public', null)
   }
 
   const handleCreateTicket = async () => {
@@ -308,9 +295,7 @@ export function FeedbackPage() {
         setDraftTitle('')
         setDraftContent('')
         setDraftImages([])
-        setView('mine')
-        setSelectedId(newId)
-        syncUrlParams('mine', newId)
+        await navigateToTicket('mine', newId)
         toast.success(`演示工单 #${newId} 已创建`)
         return
       }
@@ -331,10 +316,8 @@ export function FeedbackPage() {
       setDraftContent('')
       setDraftImages([])
       setShowCreate(false)
-      setView('mine')
       await ticketsQuery.refetch()
-      setSelectedId(created.id)
-      syncUrlParams('mine', created.id)
+      await navigateToTicket('mine', created.id)
       toast.success(`工单 #${created.id} 已创建`)
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '创建工单失败')
@@ -490,8 +473,10 @@ export function FeedbackPage() {
   )
 
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground">
-      <PublicSiteHeader />
+    <div
+      className={inManage ? undefined : 'min-h-screen flex flex-col bg-background text-foreground'}
+    >
+      {!inManage && <PublicSiteHeader />}
 
       <div className="max-w-5xl mx-auto w-full px-4 py-8 space-y-5">
         <div className="space-y-1">

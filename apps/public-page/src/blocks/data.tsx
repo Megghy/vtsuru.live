@@ -1,27 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import {
-  Badge,
-  Button,
-  CopyButton,
-  Empty,
-  Progress,
-  Spin,
-  StatMetric,
-  SurfaceCard,
-} from '@vtsuru/ui'
-import {
-  BarChart3,
-  Disc3,
-  ExternalLink,
-  Gift,
-  Music,
-  PlayCircle,
-  Radio,
-  Trophy,
-  Tv,
-  Users,
-  Video,
-} from 'lucide-react'
+import { Badge, Button, CopyButton, Empty, Progress, Spin, SurfaceCard } from '@vtsuru/ui'
+import { BarChart3, Disc3, Gift, Music, PlayCircle, Trophy, Users, Video } from 'lucide-react'
 
 import {
   fetchBiliSpaceDynamics,
@@ -31,11 +10,9 @@ import {
   fetchPublicQueueState,
   fetchPublicVideoCollects,
   fetchPublicVoteData,
-  scheduleQueryOptions,
   songListQueryOptions,
   songRequestStateQueryOptions,
 } from '../api/public-queries'
-import { ScheduleWeekBoard } from '../components/ScheduleWeekBoard'
 import { usePublicPage } from '../context/public-page-context'
 import { BlockCard, ShowcaseItemCard } from './BlockCard'
 import {
@@ -48,85 +25,9 @@ import {
   strProp,
 } from './types'
 
-export function LiveStatusBlock({ node }: BlockRendererProps) {
-  const { userInfo } = usePublicPage()
-  const p = asRecord(node.props)
-  const title = strProp(p, 'title', '直播间状态')
-  const isStreaming = userInfo.streamerInfo?.isStreaming === true
-  const roomUrl = userInfo.biliRoomId ? `https://live.bilibili.com/${userInfo.biliRoomId}` : ''
-
-  return (
-    <BlockCard
-      framed={boolProp(p, 'framed', true)}
-      backgrounded={boolProp(p, 'backgrounded', true)}
-      header={
-        <div className="flex items-center gap-1.5 text-sm font-semibold">
-          <Radio className={`size-4 ${isStreaming ? 'text-primary' : 'text-muted-foreground'}`} />
-          <span>{title}</span>
-        </div>
-      }
-      headerExtra={
-        <Badge variant={isStreaming ? 'default' : 'secondary'}>
-          {isStreaming ? '正在直播' : '未开播'}
-        </Badge>
-      }
-    >
-      <div className="space-y-2">
-        <div className="text-sm font-medium text-foreground">
-          {userInfo.streamerInfo?.title || '暂无直播间标题'}
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          {userInfo.streamerInfo?.areaName && <span>分区：{userInfo.streamerInfo.areaName}</span>}
-          {userInfo.biliRoomId && (
-            <span className="tabular-nums">房间号：{userInfo.biliRoomId}</span>
-          )}
-        </div>
-        {roomUrl && (
-          <div className="pt-1">
-            <a
-              href={roomUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-            >
-              <span>前往 B站直播间</span>
-              <ExternalLink className="size-3" />
-            </a>
-          </div>
-        )}
-      </div>
-    </BlockCard>
-  )
-}
-
-export function StreamScheduleBlock({ node }: BlockRendererProps) {
-  const { userInfo, isDemoFallback } = usePublicPage()
-  const p = asRecord(node.props)
-  const title = strProp(p, 'title', '本周直播日程')
-  const query = useQuery(scheduleQueryOptions(userInfo.id, isDemoFallback))
-
-  return (
-    <BlockCard
-      framed={boolProp(p, 'framed', true)}
-      backgrounded={boolProp(p, 'backgrounded', true)}
-      header={<div className="text-sm font-semibold">{title}</div>}
-    >
-      {query.isLoading ? (
-        <div className="flex-center py-6">
-          <Spin label="加载日程表..." />
-        </div>
-      ) : (
-        <ScheduleWeekBoard
-          weeks={query.data ?? []}
-          reserve={userInfo.liveReserve}
-          streamerName={userInfo.streamerInfo?.name || userInfo.name}
-          compact
-          showIcsAction={boolProp(p, 'showIcsAction', false)}
-        />
-      )}
-    </BlockCard>
-  )
-}
+export { BiliInfoBlock } from './bili-info-block'
+export { LiveStatusBlock } from './live-status-block'
+export { StreamScheduleBlock } from './stream-schedule-block'
 
 export function SongListBlock({ node }: BlockRendererProps) {
   const { userInfo, isDemoFallback, navigateTo } = usePublicPage()
@@ -427,42 +328,6 @@ export function VideoCollectBlock({ node }: BlockRendererProps) {
           ))}
         </div>
       )}
-    </BlockCard>
-  )
-}
-
-export function BiliInfoBlock({ node }: BlockRendererProps) {
-  const { userInfo, biliInfo } = usePublicPage()
-  const p = asRecord(node.props)
-  const title = strProp(p, 'title', 'B站频道概览')
-  const stats = [
-    { label: '粉丝数', value: biliInfo?.fans ?? biliInfo?.follower ?? userInfo.followers ?? 0 },
-    { label: '投稿数', value: biliInfo?.archive_count ?? biliInfo?.video ?? 0 },
-    { label: '获赞数', value: biliInfo?.likes ?? biliInfo?.like_num ?? 0 },
-  ]
-
-  return (
-    <BlockCard
-      framed={boolProp(p, 'framed', true)}
-      backgrounded={boolProp(p, 'backgrounded', true)}
-      header={
-        <div className="flex items-center gap-1.5 text-sm font-semibold">
-          <Tv className="size-4 text-primary" />
-          <span>{title}</span>
-        </div>
-      }
-    >
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-        {stats.map((s) => (
-          <StatMetric
-            key={s.label}
-            label={s.label}
-            value={
-              s.value >= 10000 ? `${(s.value / 10000).toFixed(1)}万` : s.value.toLocaleString()
-            }
-          />
-        ))}
-      </div>
     </BlockCard>
   )
 }

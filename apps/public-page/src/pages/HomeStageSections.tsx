@@ -206,7 +206,7 @@ export function HomeLiveActions({
         </a>
       )}
       <Button
-        variant={isFollowing ? 'secondary' : 'outline'}
+        variant={isFollowing ? 'secondary' : 'default'}
         disabled={followMutation.isPending}
         onClick={handleFollow}
         className="gap-1.5"

@@ -1,3 +1,4 @@
+import type { UpdateTemplateSettingsRequest } from '@vtsuru/api/generated'
 import {
   Badge,
   Button,
@@ -52,7 +53,7 @@ export function SongTemplateSheet({
           updateSongListTemplate: true,
           scheduleTemplate: null,
           updateScheduleTemplate: false,
-        })
+        } satisfies UpdateTemplateSettingsRequest)
       }
       onSaved(selected)
       setDraftSelected(null)

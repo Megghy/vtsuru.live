@@ -128,6 +128,24 @@ describe('packages/scene-core obs-scene & user-page', () => {
     expect(migrated.home?.custom?.tsxSource).toContain('export default')
   })
 
+  it('keeps community page references and settings across save and reload', () => {
+    const homeRef = {
+      scope: 'streamer',
+      streamerId: 42,
+      pageId: 'members',
+      config: { tags: ['直播'], active: true },
+    }
+    const blockRef = { scope: 'global', pageId: '' }
+    const settings = migrateUserPagesSettings({
+      version: 2,
+      home: { mode: 'contrib', contrib: homeRef },
+      pages: { about: { mode: 'block', contrib: blockRef } },
+    })
+    const reloaded = migrateUserPagesSettings(JSON.parse(JSON.stringify(settings)))
+    expect(reloaded.home).toMatchObject({ mode: 'contrib', contrib: homeRef })
+    expect(reloaded.pages?.about).toMatchObject({ mode: 'block', contrib: blockRef })
+  })
+
   it('builds idempotent [VTsuru] OBS native filter payloads and round-trips draft previews', () => {
     const payloads = buildObsFilterPayloads({
       color: {

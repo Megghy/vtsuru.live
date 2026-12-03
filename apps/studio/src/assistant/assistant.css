@@ -1,0 +1,3 @@
+[data-slot='sheet-overlay']:has(~ [data-assistant-dock]) {
+  display: none;
+}

@@ -1,4 +1,7 @@
-import type { ShippingAddressInfo } from '@vtsuru/api/generated'
+import type {
+  PostApiPointUserDeleteAddressParams,
+  ShippingAddressInfo,
+} from '@vtsuru/api/generated'
 import { Button, Empty, Popconfirm, SurfaceCard, toast } from '@vtsuru/ui'
 import { MapPin, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
@@ -36,7 +39,7 @@ export function UserSettingsAddressTab({ onOpenAgreement }: { onOpenAgreement: (
       await biliPost(
         '/api/point/user/delete-address',
         undefined,
-        { params: { id: addr.id } },
+        { params: { id: addr.id } satisfies PostApiPointUserDeleteAddressParams },
         hasStationSession,
       )
       await refreshBiliAuth()

@@ -1,10 +1,8 @@
 import type { BlockNode, BlockPageProject } from '@vtsuru/scene-core/user-page'
-import { getUserPageThemeCssVars, mergeThemeWithSiteTemplate } from '@vtsuru/scene-core/user-page'
 import { Empty } from '@vtsuru/ui'
 import { LayoutGrid } from 'lucide-react'
-import type { ComponentType, CSSProperties, ReactNode } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 
-import { usePublicPage } from '../context/public-page-context'
 import {
   DividerBlock,
   FooterBlock,
@@ -41,11 +39,11 @@ import {
   VideoCollectBlock,
   VideoListBlock,
 } from './data'
+import { FeedbackBlock } from './feedback'
 import {
   ButtonsBlock,
   CommissionBlock,
   FeatureNavBlock,
-  FeedbackBlock,
   LinksBlock,
   SectionNavBlock,
   SingleButtonBlock,
@@ -122,15 +120,7 @@ export interface BlockPageRendererProps {
 }
 
 export function BlockPageRenderer({ project }: BlockPageRendererProps) {
-  const { templateId, pagesSettings, isDark } = usePublicPage()
   const blocks = project?.blocks ?? []
-
-  const blockScopeVars = project?.theme
-    ? getUserPageThemeCssVars(
-        mergeThemeWithSiteTemplate(templateId, pagesSettings.theme, project.theme),
-        isDark,
-      )
-    : undefined
 
   const maxWidth = project?.theme?.maxWidth
     ? `${Math.min(1440, Math.max(480, project.theme.maxWidth))}px`
@@ -145,8 +135,9 @@ export function BlockPageRenderer({ project }: BlockPageRendererProps) {
       <div
         key={node.id}
         id={node.anchorId || node.id}
+        data-block-id={node.id}
         data-block-type={node.type}
-        className="min-w-0"
+        className="block relative min-w-0"
       >
         <Renderer
           node={node}
@@ -168,18 +159,10 @@ export function BlockPageRenderer({ project }: BlockPageRendererProps) {
     )
   }
 
-  const containerStyle: CSSProperties | undefined =
-    blockScopeVars || maxWidth
-      ? ({
-          ...blockScopeVars,
-          ...(maxWidth ? { maxWidth } : {}),
-        } as CSSProperties)
-      : undefined
-
   return (
     <div
-      className="mx-auto flex w-full min-w-0 flex-col gap-[var(--vtsuru-page-spacing,16px)]"
-      style={containerStyle}
+      className="page mx-auto flex w-full min-w-0 flex-col gap-[var(--vtsuru-page-spacing,16px)]"
+      style={maxWidth ? { maxWidth } : undefined}
     >
       {blocks.map((block) => renderNode(block, 0))}
     </div>

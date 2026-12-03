@@ -1,4 +1,5 @@
-import { getDefaultApiClient } from '@vtsuru/api'
+import { unwrapOk } from '@vtsuru/api'
+import { getApiQaGetHash, getApiQaGetCurrentAndSettings } from '@vtsuru/api/generated/qa'
 import { acquireGoogleFont, getGoogleFontFamilyCss, hexToRgba, isSafeHttpUrl } from '@vtsuru/shared'
 import { cn, OverlaySurface } from '@vtsuru/ui/lite'
 import { MessageSquareQuote, Tag, User } from 'lucide-react'
@@ -223,29 +224,20 @@ export default function QuestionDisplayPage({
 
   const fetchCurrent = async (signal?: AbortSignal, force = false) => {
     if (!id && !token) return
-    const client = getDefaultApiClient()
-    const query: Record<string, string> = {}
-    if (id) query.id = id
-    if (token) query.token = token
+    const query = { id: id ? Number(id) : undefined }
+    const options = { signal, headers: token ? { Authorization: `Bearer ${token}` } : undefined }
 
     if (!force && hashRef.current) {
       try {
-        const hashRaw = await client.request<unknown>('/api/qa/get-hash', {
-          params: query,
-          signal,
-        })
-        const nextHash = String(unwrapApiPayload(hashRaw) ?? '')
+        const nextHash = unwrapOk(await getApiQaGetHash(query, options))
         if (nextHash && nextHash === hashRef.current) return
-        hashRef.current = nextHash
+        hashRef.current = nextHash ?? ''
       } catch {
         // Proceed to fetch full question
       }
     }
 
-    const res = await client.request<unknown>('/api/qa/get-current-and-settings', {
-      params: query,
-      signal,
-    })
+    const res = unwrapOk(await getApiQaGetCurrentAndSettings(query, options))
     const parsed = parseQuestionSnapshot(res)
     setQuestion(parsed.question)
     if (parsed.setting) setSetting(parsed.setting)

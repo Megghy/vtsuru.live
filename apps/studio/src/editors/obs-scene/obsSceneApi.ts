@@ -1,7 +1,6 @@
-import { getDefaultApiClient, unwrapOk, type APIRoot } from '@vtsuru/api'
+import { unwrapOk } from '@vtsuru/api'
 import type {
   RequestCreateSceneProject,
-  RequestObsSyncUpdate,
   RequestPublishScene,
   RequestSaveDraft,
   RequestSwitchScene,
@@ -12,92 +11,66 @@ import type {
   ResponseUploadedSceneAsset,
   ResponseUploadedSceneVfxAsset,
 } from '@vtsuru/api/generated'
+import {
+  deleteApiObsSceneId,
+  getApiObsSceneId,
+  getApiObsSceneList,
+  postApiObsSceneAssetsUpload,
+  postApiObsSceneAssetsUploadVfx,
+  postApiObsSceneCreate,
+  postApiObsSceneIdDraft,
+  postApiObsSceneIdPublish,
+  postApiObsSceneIdRotateKey,
+  postApiObsSceneIdSwitchScene,
+} from '@vtsuru/api/generated/obs-scene'
+import {
+  getApiObsStoreSyncGetState,
+  postApiObsStoreSyncUpdateState,
+} from '@vtsuru/api/generated/obs-store'
 
-import { getImpersonationTarget } from '../../auth/account'
-
-function asParams(): Record<string, string> | undefined {
-  const asTarget = getImpersonationTarget()
-  return asTarget ? { as: asTarget } : undefined
-}
-
-async function requestOk<T>(
-  path: string,
-  options: {
-    method: 'GET' | 'POST' | 'PUT' | 'DELETE'
-    body?: unknown
-    params?: Record<string, string | number | boolean | undefined>
-  },
-): Promise<T> {
-  const client = getDefaultApiClient()
-  const asExtra = asParams()
-  const mergedParams = asExtra || options.params ? { ...asExtra, ...options.params } : undefined
-  const res = await client.request<APIRoot<T> | T>(path, {
-    method: options.method,
-    body: options.body,
-    params: mergedParams,
-  })
-  if (res && typeof res === 'object' && 'code' in res && 'data' in res) {
-    return unwrapOk(res as APIRoot<T>)
-  }
-  return res as T
-}
+import { withAsParam } from '../../auth/account'
 
 export async function listObsSceneProjects(): Promise<ResponseSceneProjectSummary[]> {
-  return requestOk<ResponseSceneProjectSummary[]>('/api/obs-scene/list', { method: 'GET' })
+  return unwrapOk(await getApiObsSceneList(withAsParam())) ?? []
 }
 
 export async function getObsSceneProject(id: number): Promise<ResponseSceneProjectDetail> {
-  return requestOk<ResponseSceneProjectDetail>(`/api/obs-scene/${id}`, { method: 'GET' })
+  return unwrapOk(await getApiObsSceneId(id, withAsParam()))
 }
 
 export async function createObsSceneProject(
   payload: RequestCreateSceneProject,
 ): Promise<ResponseSceneProjectDetail> {
-  return requestOk<ResponseSceneProjectDetail>('/api/obs-scene/create', {
-    method: 'POST',
-    body: payload,
-  })
+  return unwrapOk(await postApiObsSceneCreate(payload, withAsParam()))
 }
 
 export async function saveObsSceneDraft(
   id: number,
   payload: RequestSaveDraft,
 ): Promise<ResponseSceneProjectDetail> {
-  return requestOk<ResponseSceneProjectDetail>(`/api/obs-scene/${id}/draft`, {
-    method: 'POST',
-    body: payload,
-  })
+  return unwrapOk(await postApiObsSceneIdDraft(id, payload, withAsParam()))
 }
 
 export async function publishObsSceneProject(
   id: number,
-  payload?: RequestPublishScene,
+  payload: RequestPublishScene = {},
 ): Promise<ResponseSceneProjectDetail> {
-  return requestOk<ResponseSceneProjectDetail>(`/api/obs-scene/${id}/publish`, {
-    method: 'POST',
-    body: payload ?? {},
-  })
+  return unwrapOk(await postApiObsSceneIdPublish(id, payload, withAsParam()))
 }
 
 export async function rotateObsSceneShareKey(id: number): Promise<ResponseSceneProjectSummary> {
-  return requestOk<ResponseSceneProjectSummary>(`/api/obs-scene/${id}/rotate-key`, {
-    method: 'POST',
-    body: {},
-  })
+  return unwrapOk(await postApiObsSceneIdRotateKey(id, withAsParam()))
 }
 
 export async function switchObsActiveScene(
   id: number,
   payload: RequestSwitchScene,
 ): Promise<ResponseSwitchSceneResult> {
-  return requestOk<ResponseSwitchSceneResult>(`/api/obs-scene/${id}/switch-scene`, {
-    method: 'POST',
-    body: payload,
-  })
+  return unwrapOk(await postApiObsSceneIdSwitchScene(id, payload, withAsParam()))
 }
 
 export async function deleteObsSceneProject(id: number): Promise<void> {
-  await requestOk<null>(`/api/obs-scene/${id}`, { method: 'DELETE' })
+  unwrapOk(await deleteApiObsSceneId(id, withAsParam()))
 }
 
 function readFileAsDataUrl(file: File): Promise<string> {
@@ -131,12 +104,7 @@ export async function uploadObsSceneAsset(
     const dims = await probeImageDimensions(url)
     return { url, width: dims.width, height: dims.height, size: file.size }
   }
-  const form = new FormData()
-  form.append('file', file)
-  return requestOk<ResponseUploadedSceneAsset>('/api/obs-scene/assets/upload', {
-    method: 'POST',
-    body: form,
-  })
+  return unwrapOk(await postApiObsSceneAssetsUpload({ file }, withAsParam()))
 }
 
 export async function uploadObsSceneVfxAsset(
@@ -149,12 +117,7 @@ export async function uploadObsSceneVfxAsset(
     const ext = dotIdx >= 0 ? file.name.slice(dotIdx).toLowerCase() : ''
     return { url, fileName: file.name, ext, size: file.size }
   }
-  const form = new FormData()
-  form.append('file', file)
-  return requestOk<ResponseUploadedSceneVfxAsset>('/api/obs-scene/assets/upload-vfx', {
-    method: 'POST',
-    body: form,
-  })
+  return unwrapOk(await postApiObsSceneAssetsUploadVfx({ file }, withAsParam()))
 }
 
 export async function getObsWidgetSyncState(
@@ -163,14 +126,11 @@ export async function getObsWidgetSyncState(
   userId?: number,
 ): Promise<ResponseObsSyncState | null> {
   try {
-    return await requestOk<ResponseObsSyncState>('/api/obs-store/sync/get-state', {
-      method: 'GET',
-      params: {
-        component,
-        channel,
-        id: userId && userId > 0 ? userId : undefined,
-      },
-    })
+    const response = await getApiObsStoreSyncGetState(
+      { component, channel, id: userId && userId > 0 ? userId : undefined },
+      withAsParam(),
+    )
+    return unwrapOk(response)
   } catch {
     return null
   }
@@ -182,9 +142,7 @@ export async function updateObsWidgetSyncState(
   data: string,
   expectedHash = '',
 ): Promise<ResponseObsSyncState | null> {
-  const body: RequestObsSyncUpdate = { component, channel, data, expectedHash }
-  return requestOk<ResponseObsSyncState>('/api/obs-store/sync/update-state', {
-    method: 'POST',
-    body,
-  })
+  return unwrapOk(
+    await postApiObsStoreSyncUpdateState({ component, channel, data, expectedHash }, withAsParam()),
+  )
 }

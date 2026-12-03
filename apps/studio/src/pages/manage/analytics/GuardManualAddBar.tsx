@@ -1,4 +1,4 @@
-import type { EventModel } from '@vtsuru/api/generated'
+import type { ManualGuardEventRequest, EventModel } from '@vtsuru/api/generated'
 import { EventDataTypes } from '@vtsuru/api/generated'
 import {
   Button,
@@ -108,7 +108,7 @@ export function GuardManualAddBar({
           ouId: ouid,
         })
       } else {
-        await studioPost('/api/event/guard/manual', {
+        await studioPost<EventModel>('/api/event/guard/manual', {
           uid,
           ouid,
           uname,
@@ -116,7 +116,7 @@ export function GuardManualAddBar({
           time: timeVal,
           num: manualNum,
           price: manualPrice ?? undefined,
-        })
+        } satisfies ManualGuardEventRequest)
         await onServerAdded()
       }
       setManualUname('')

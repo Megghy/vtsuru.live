@@ -1,13 +1,12 @@
-import {
-  getDefaultApiClient,
-  getDefaultApiEndpoints,
-  unwrapOk,
-  type APIRoot,
-  type PaginationResponse,
-} from '@vtsuru/api'
+import { getDefaultApiEndpoints, unwrapOk } from '@vtsuru/api'
 import { FileKind, type APIFileModel } from '@vtsuru/api/generated'
+import {
+  deleteApiFilesDeleteId,
+  getApiFilesList,
+  postApiFilesUpload,
+} from '@vtsuru/api/generated/file'
 
-import { getImpersonationTarget } from '../../auth/account'
+import { withAsParam } from '../../auth/account'
 
 const DEMO_FILES: APIFileModel[] = [
   {
@@ -62,19 +61,14 @@ export async function listBuilderFiles(options: {
   if (options.isDemoMode) {
     return { items: [...demoSessionFiles], total: demoSessionFiles.length }
   }
-  const asTarget = getImpersonationTarget()
-  const resp = await getDefaultApiClient().request<PaginationResponse<APIFileModel[]>>(
-    '/api/files/list',
+  const resp = await getApiFilesList(
     {
-      method: 'GET',
-      params: {
-        kind: options.kind,
-        store: options.store,
-        page: options.page ?? 1,
-        pageSize: options.pageSize ?? 60,
-        ...(asTarget ? { as: asTarget } : {}),
-      },
+      kind: options.kind,
+      store: options.store,
+      page: options.page ?? 1,
+      pageSize: options.pageSize ?? 60,
     },
+    withAsParam(),
   )
   const items = unwrapOk(resp, '加载资源列表失败') ?? []
   return { items, total: resp.total ?? items.length }
@@ -101,17 +95,10 @@ export async function uploadBuilderFiles(
     })
     return uploaded
   }
-  const formData = new FormData()
-  for (const file of files) {
-    formData.append('files', file)
-  }
-  formData.append('store', options?.store ?? 'user-page')
-  const asTarget = getImpersonationTarget()
-  const resp = await getDefaultApiClient().request<APIRoot<APIFileModel[]>>('/api/files/upload', {
-    method: 'POST',
-    params: asTarget ? { as: asTarget } : undefined,
-    body: formData,
-  })
+  const resp = await postApiFilesUpload(
+    { files, store: options?.store ?? 'user-page' },
+    withAsParam(),
+  )
   return unwrapOk(resp, '上传文件失败') ?? []
 }
 
@@ -124,11 +111,7 @@ export async function deleteBuilderFile(
     if (idx >= 0) demoSessionFiles.splice(idx, 1)
     return
   }
-  const asTarget = getImpersonationTarget()
-  const resp = await getDefaultApiClient().request<APIRoot<unknown>>(`/api/files/delete/${id}`, {
-    method: 'DELETE',
-    params: asTarget ? { as: asTarget } : undefined,
-  })
+  const resp = await deleteApiFilesDeleteId(id, withAsParam())
   unwrapOk(resp, '删除资源失败')
 }
 

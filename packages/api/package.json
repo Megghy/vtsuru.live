@@ -6,7 +6,8 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
-    "./generated": "./src/generated/index.ts"
+    "./generated": "./src/generated/index.ts",
+    "./generated/*": "./src/generated/*/*.ts"
   },
   "dependencies": {
     "@microsoft/signalr": "^10.0.11",

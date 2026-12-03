@@ -1,3 +1,10 @@
+import type {
+  RequestDeleteGoodsCategoryModel,
+  RequestReorderGoodsCategoriesModel,
+  RequestSaveGoodsCategoryModel,
+  ResponseDeleteGoodsCategoryResult,
+  ResponseGoodsCategoryModel,
+} from '@vtsuru/api/generated'
 import {
   Badge,
   Button,
@@ -93,7 +100,10 @@ export function PointGoodsCategorySheet({
     try {
       const created: GoodsCategoryModel = isDemoMode
         ? { id: Date.now(), name, parentId: null, sort: tree.length }
-        : await studioPost<GoodsCategoryModel>('/api/point/categories', { name, parentId: null })
+        : await studioPost<ResponseGoodsCategoryModel>('/api/point/categories', {
+            name,
+            parentId: null,
+          } satisfies RequestSaveGoodsCategoryModel)
       onCategoriesChange([...categories, created])
       setNewRootName('')
       toast.success(`已添加一级分类「${created.name}」`)
@@ -127,7 +137,10 @@ export function PointGoodsCategorySheet({
             parentId,
             sort: categories.filter((c) => c.parentId === parentId).length,
           }
-        : await studioPost<GoodsCategoryModel>('/api/point/categories', { name, parentId })
+        : await studioPost<ResponseGoodsCategoryModel>('/api/point/categories', {
+            name,
+            parentId,
+          } satisfies RequestSaveGoodsCategoryModel)
       onCategoriesChange([...categories, created])
       cancelAddChild()
       toast.success(`已添加子分类「${created.name}」`)
@@ -163,12 +176,12 @@ export function PointGoodsCategorySheet({
     try {
       const updated: GoodsCategoryModel = isDemoMode
         ? { ...cat, name }
-        : await studioPost<GoodsCategoryModel>('/api/point/categories', {
+        : await studioPost<ResponseGoodsCategoryModel>('/api/point/categories', {
             id: cat.id,
             name,
             parentId: cat.parentId ?? null,
             sort: cat.sort,
-          })
+          } satisfies RequestSaveGoodsCategoryModel)
       onCategoriesChange(categories.map((c) => (c.id === updated.id ? updated : c)))
       cancelEdit()
       toast.success('分类名称已更新')
@@ -195,13 +208,16 @@ export function PointGoodsCategorySheet({
           categories.map((c) => (sortMap.has(c.id) ? { ...c, sort: sortMap.get(c.id)! } : c)),
         )
       } else {
-        const latest = await studioPost<GoodsCategoryModel[]>('/api/point/categories/reorder', {
-          items: reordered.map((item, idx) => ({
-            id: item.id,
-            parentId: item.parentId ?? null,
-            sort: idx,
-          })),
-        })
+        const latest = await studioPost<ResponseGoodsCategoryModel[]>(
+          '/api/point/categories/reorder',
+          {
+            items: reordered.map((item, idx) => ({
+              id: item.id,
+              parentId: item.parentId ?? null,
+              sort: idx,
+            })),
+          } satisfies RequestReorderGoodsCategoriesModel,
+        )
         onCategoriesChange(latest)
       }
     } catch (err) {
@@ -227,9 +243,12 @@ export function PointGoodsCategorySheet({
           fallbackCategoryId,
         }
       } else {
-        result = await studioPost<DeleteGoodsCategoryResult>('/api/point/categories/delete', {
-          id: cat.id,
-        })
+        result = await studioPost<ResponseDeleteGoodsCategoryResult>(
+          '/api/point/categories/delete',
+          {
+            id: cat.id,
+          } satisfies RequestDeleteGoodsCategoryModel,
+        )
       }
       const removedSet = new Set(result.deletedCategoryIds)
       onCategoriesChange(categories.filter((c) => !removedSet.has(c.id)))

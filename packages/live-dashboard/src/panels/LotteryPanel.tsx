@@ -1,8 +1,10 @@
+import { unwrapOk } from '@vtsuru/api'
 import {
   LiveLotteryTypes,
   type LiveLotteryUserInfo,
   type UpdateLiveLotteryUsersModel,
 } from '@vtsuru/api/generated'
+import { postApiLotteryLiveUpdateUsers } from '@vtsuru/api/generated/lottery'
 import {
   Badge,
   Button,
@@ -17,7 +19,7 @@ import {
 import { Dices, ExternalLink, Play, RotateCcw, Square, Trophy, Users } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { apiPost, hasAuthToken } from '../api'
+import { hasAuthToken } from '../api'
 import { userKeyOf, type DashboardEvent } from '../types'
 
 export function LotteryPanel({
@@ -55,7 +57,7 @@ export function LotteryPanel({
       resultUsers,
     }
     try {
-      await apiPost('/api/lottery/live/update-users', payload)
+      unwrapOk(await postApiLotteryLiveUpdateUsers(payload))
     } catch {
       // OBS 同步失败不阻断本地开奖
     }

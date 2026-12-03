@@ -1850,6 +1850,52 @@
         ]
       }
     },
+    "/api/assistant/actions/{id}/rollback": {
+      "post": {
+        "tags": [
+          "Assistant"
+        ],
+        "summary": "一键回滚已执行完成的提案 (仅支持回滚快照的类型)。",
+        "operationId": "postApiAssistantActionsIdRollback",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "提案Id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfAssistantProposalDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfAssistantProposalDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfAssistantProposalDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
     "/api/assistant/actions/{id}/schedule": {
       "post": {
         "tags": [
@@ -2261,6 +2307,125 @@
         ]
       }
     },
+    "/api/assistant/persona": {
+      "get": {
+        "tags": [
+          "Assistant"
+        ],
+        "summary": "获取当前主播的人设与表达风格偏好。",
+        "operationId": "getApiAssistantPersona",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfAssistantPersonaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfAssistantPersonaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfAssistantPersonaDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Assistant"
+        ],
+        "summary": "保存当前主播的人设与表达风格偏好。",
+        "operationId": "postApiAssistantPersona",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantPersonaDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantPersonaDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantPersonaDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfAssistantPersonaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfAssistantPersonaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfAssistantPersonaDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/assistant/quota": {
+      "get": {
+        "tags": [
+          "Assistant"
+        ],
+        "summary": "获取当前用户的 AI 助手每日对话配额使用情况。",
+        "operationId": "getApiAssistantQuota",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfAssistantQuotaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfAssistantQuotaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfAssistantQuotaDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
     "/api/bili-auth/cancel": {
       "post": {
         "tags": [
@@ -2514,17 +2679,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResponseResult"
+                  "$ref": "#/components/schemas/ResponseResultOfResponseBiliAuthStatusV2"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResponseResult"
+                  "$ref": "#/components/schemas/ResponseResultOfResponseBiliAuthStatusV2"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResponseResult"
+                  "$ref": "#/components/schemas/ResponseResultOfResponseBiliAuthStatusV2"
                 }
               }
             }
@@ -9513,8 +9678,8 @@
             "in": "query",
             "description": "动态Id",
             "schema": {
-              "type": "integer",
-              "format": "int64"
+              "pattern": "^-?[0-9]+$",
+              "type": "string"
             }
           }
         ],
@@ -9557,8 +9722,8 @@
             "in": "query",
             "description": "动态Id",
             "schema": {
-              "type": "integer",
-              "format": "int64"
+              "pattern": "^-?[0-9]+$",
+              "type": "string"
             }
           }
         ],
@@ -11545,17 +11710,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResponseResultOfObject"
+                  "$ref": "#/components/schemas/ResponseResultOfResponsePngtuberCollabCreateRoom"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResponseResultOfObject"
+                  "$ref": "#/components/schemas/ResponseResultOfResponsePngtuberCollabCreateRoom"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResponseResultOfObject"
+                  "$ref": "#/components/schemas/ResponseResultOfResponsePngtuberCollabCreateRoom"
                 }
               }
             }
@@ -11587,17 +11752,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResponseResultOfObject"
+                  "$ref": "#/components/schemas/ResponseResultOfResponsePngtuberCollabRoomInfo"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResponseResultOfObject"
+                  "$ref": "#/components/schemas/ResponseResultOfResponsePngtuberCollabRoomInfo"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResponseResultOfObject"
+                  "$ref": "#/components/schemas/ResponseResultOfResponsePngtuberCollabRoomInfo"
                 }
               }
             }
@@ -17984,7 +18149,8 @@
                 "type": "object",
                 "properties": {
                   "data": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "使用 RequestSendQuestion 序列化后的 JSON 字符串。"
                   },
                   "files": {
                     "type": "array",
@@ -21889,7 +22055,24 @@
         "operationId": "getApiTtsHealth",
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseTtsHealth"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseTtsHealth"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseTtsHealth"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -22133,7 +22316,24 @@
         "operationId": "getApiTtsMimoVoicesCustom",
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfResponseMimoCustomVoice"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfResponseMimoCustomVoice"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfResponseMimoCustomVoice"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -22191,7 +22391,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseCreatedMimoCustomVoice"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseCreatedMimoCustomVoice"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseCreatedMimoCustomVoice"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -22218,7 +22435,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -22275,7 +22509,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -22349,7 +22600,33 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TtsVoiceInfo"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TtsVoiceInfo"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TtsVoiceInfo"
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -24760,7 +25037,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/BiliUserApiResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BiliUserApiResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BiliUserApiResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -26007,10 +26301,33 @@
           "path": {
             "type": "string",
             "nullable": true
+          },
+          "entityType": {
+            "type": "string",
+            "description": "聚焦实体类型, 如 live / fan / qa / goods / video_collect / user_page / obs_store / auto_action",
+            "nullable": true
+          },
+          "entityId": {
+            "type": "string",
+            "description": "聚焦实体标识 (如 liveId / ouid / questionId / goodsId / componentId)",
+            "nullable": true
+          },
+          "entityLabel": {
+            "type": "string",
+            "description": "聚焦实体人类可读标签 (如场次标题 / 粉丝称呼 / 商品名)",
+            "nullable": true
+          },
+          "extra": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "附加键值对上下文 (如日期、筛选范围、当前标签页等)",
+            "nullable": true
           }
         },
         "additionalProperties": false,
-        "description": "当前页面上下文"
+        "description": "当前页面上下文 (含可选聚焦实体, 供页面内情境引导按钮透传)"
       },
       "AssistantConversationDto": {
         "required": [
@@ -26162,10 +26479,57 @@
             },
             "description": "随消息附带的图片 (base64 data URL, 形如 data:image/png;base64,xxxx)。需视觉模型支持。",
             "nullable": true
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistantTextAttachmentDto"
+            },
+            "description": "随消息附带的文本/表格文件 (CSV/TXT/MD/JSON 等), 服务端将作为不可信外部文本注入本轮上下文。",
+            "nullable": true
           }
         },
         "additionalProperties": false,
         "description": "前端发来的助手消息请求"
+      },
+      "AssistantPersonaDto": {
+        "required": [
+          "style",
+          "fanTitle",
+          "catchphrases",
+          "taboos",
+          "signature",
+          "customNotes"
+        ],
+        "type": "object",
+        "properties": {
+          "style": {
+            "type": "string",
+            "description": "整体说话风格/人设定位 (如 温柔元气、毒舌搞笑、克制书面)"
+          },
+          "fanTitle": {
+            "type": "string",
+            "description": "对粉丝的统一称呼 (如 小伙伴、宝子、舰长大人)"
+          },
+          "catchphrases": {
+            "type": "string",
+            "description": "常用口癖/梗 (逗号或换行分隔)"
+          },
+          "taboos": {
+            "type": "string",
+            "description": "表达禁用词或雷区"
+          },
+          "signature": {
+            "type": "string",
+            "description": "常用结尾签名/落款"
+          },
+          "customNotes": {
+            "type": "string",
+            "description": "其它长期偏好说明"
+          }
+        },
+        "additionalProperties": false,
+        "description": "主播人设与表达风格偏好 (用于起草回复/感谢信/文案时保持一致口吻)。"
       },
       "AssistantPreviewItem": {
         "required": [
@@ -26244,7 +26608,8 @@
           "summary",
           "risk",
           "status",
-          "preview"
+          "preview",
+          "canRollback"
         ],
         "type": "object",
         "properties": {
@@ -26281,10 +26646,52 @@
             "description": "定时执行的目标时间 (Unix 毫秒); 仅 Status=scheduled 时有值。",
             "format": "int64",
             "nullable": true
+          },
+          "targetRoute": {
+            "type": "string",
+            "description": "关联的管理后台路由路径 (如 /manage/song-list), 供前端卡片提供\"前往查看\"跳转。",
+            "nullable": true
+          },
+          "canRollback": {
+            "type": "boolean",
+            "description": "执行完成后是否支持一键回滚到执行前状态。"
           }
         },
         "additionalProperties": false,
         "description": "返回给前端的提案 (审批卡片)"
+      },
+      "AssistantQuotaDto": {
+        "required": [
+          "dailyMessageLimit",
+          "usedToday",
+          "remainingToday",
+          "resetsAt"
+        ],
+        "type": "object",
+        "properties": {
+          "dailyMessageLimit": {
+            "type": "integer",
+            "description": "每日上限 (0 表示不限)",
+            "format": "int32"
+          },
+          "usedToday": {
+            "type": "integer",
+            "description": "今日已使用次数 (北京时间)",
+            "format": "int32"
+          },
+          "remainingToday": {
+            "type": "integer",
+            "description": "今日剩余次数 (-1 表示不限)",
+            "format": "int32"
+          },
+          "resetsAt": {
+            "type": "integer",
+            "description": "下次重置时间 (Unix 毫秒)",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false,
+        "description": "当前用户的 AI 助手每日对话配额状态。"
       },
       "AssistantScheduleRequest": {
         "required": [
@@ -26299,6 +26706,27 @@
         },
         "additionalProperties": false,
         "description": "定时执行提案请求: ScheduledTime 为目标执行时间 (Unix 毫秒, UTC)。"
+      },
+      "AssistantTextAttachmentDto": {
+        "required": [
+          "name",
+          "content"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "mimeType": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "文本类附件 (如歌单 CSV、发货单、排班文本)"
       },
       "AssistantTokenUsageDto": {
         "required": [
@@ -27153,6 +27581,33 @@
             "type": "integer",
             "format": "int32"
           }
+        },
+        "additionalProperties": false
+      },
+      "BiliUserApiResponse": {
+        "required": [
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "data": {
+            "$ref": "#/components/schemas/BiliUserApiResponseData"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BiliUserApiResponseData": {
+        "type": "object",
+        "properties": {
+          "card": { }
         },
         "additionalProperties": false
       },
@@ -34794,6 +35249,56 @@
         },
         "additionalProperties": false
       },
+      "RequestSendQuestion": {
+        "required": [
+          "target",
+          "isAnonymous",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isAnonymous": {
+            "type": "boolean"
+          },
+          "message": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "tag": {
+            "type": "string",
+            "nullable": true
+          },
+          "anonymousName": {
+            "maxLength": 20,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true
+          },
+          "anonymousEmail": {
+            "maxLength": 100,
+            "minLength": 0,
+            "type": "string",
+            "format": "email",
+            "nullable": true
+          },
+          "allowPublic": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "threadRootId": {
+            "type": "integer",
+            "description": "追问时指向首条提问, 身份/标签/公开意愿沿用首条",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "RequestSetOrderStatusModel": {
         "required": [
           "ids",
@@ -35977,6 +36482,32 @@
         },
         "additionalProperties": false
       },
+      "ResponseCreatedMimoCustomVoice": {
+        "required": [
+          "id",
+          "name",
+          "type",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
       "ResponseCurrentLiveModel": {
         "type": "object",
         "properties": {
@@ -36981,6 +37512,49 @@
         },
         "additionalProperties": false
       },
+      "ResponseMimoCustomVoice": {
+        "required": [
+          "id",
+          "name",
+          "type",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "directorNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "fileId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "audioUrl": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "ResponseMyAuthorizedOrgModel": {
         "required": [
           "orgId",
@@ -37571,6 +38145,120 @@
           "addedByUserId": {
             "type": "integer",
             "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResponsePngtuberCollabCreateRoom": {
+        "required": [
+          "roomCode",
+          "hostUserId",
+          "createdAt",
+          "isLocked",
+          "hasPasscode"
+        ],
+        "type": "object",
+        "properties": {
+          "roomCode": {
+            "type": "string"
+          },
+          "hostUserId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "isLocked": {
+            "type": "boolean"
+          },
+          "hasPasscode": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResponsePngtuberCollabMember": {
+        "required": [
+          "userId",
+          "name",
+          "avatar",
+          "isSpeaking",
+          "volume",
+          "expressionId",
+          "muted",
+          "away"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "avatar": {
+            "type": "string"
+          },
+          "isSpeaking": {
+            "type": "boolean"
+          },
+          "volume": {
+            "type": "number",
+            "format": "double"
+          },
+          "expressionId": {
+            "type": "string"
+          },
+          "muted": {
+            "type": "boolean"
+          },
+          "away": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResponsePngtuberCollabRoomInfo": {
+        "required": [
+          "roomCode",
+          "hostUserId",
+          "createdAt",
+          "isLocked",
+          "hasPasscode",
+          "memberCount",
+          "members"
+        ],
+        "type": "object",
+        "properties": {
+          "roomCode": {
+            "type": "string"
+          },
+          "hostUserId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "isLocked": {
+            "type": "boolean"
+          },
+          "hasPasscode": {
+            "type": "boolean"
+          },
+          "memberCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResponsePngtuberCollabMember"
+            }
           }
         },
         "additionalProperties": false
@@ -38990,6 +39678,28 @@
         "additionalProperties": false,
         "description": "统一响应信封：code / message / data"
       },
+      "ResponseResultOfAssistantPersonaDto": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AssistantPersonaDto"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
       "ResponseResultOfAssistantProposalDto": {
         "required": [
           "code",
@@ -39007,6 +39717,28 @@
           },
           "data": {
             "$ref": "#/components/schemas/AssistantProposalDto"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfAssistantQuotaDto": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AssistantQuotaDto"
           }
         },
         "additionalProperties": false,
@@ -40383,7 +41115,14 @@
           "data": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ResponseBasePointGoodsModel"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ResponseBasePointGoodsModel"
+                },
+                {
+                  "$ref": "#/components/schemas/ResponsePointGoodsModel"
+                }
+              ]
             },
             "nullable": true
           }
@@ -40592,6 +41331,32 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ResponseLiveTranscriptSessionModel"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfListOfResponseMimoCustomVoice": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResponseMimoCustomVoice"
             },
             "nullable": true
           }
@@ -42013,6 +42778,28 @@
         "additionalProperties": false,
         "description": "统一响应信封：code / message / data"
       },
+      "ResponseResultOfResponseCreatedMimoCustomVoice": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ResponseCreatedMimoCustomVoice"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
       "ResponseResultOfResponseCurrentLiveModel": {
         "required": [
           "code",
@@ -42514,6 +43301,50 @@
           },
           "data": {
             "$ref": "#/components/schemas/ResponseOrgStreamerDetailModel"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfResponsePngtuberCollabCreateRoom": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ResponsePngtuberCollabCreateRoom"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfResponsePngtuberCollabRoomInfo": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ResponsePngtuberCollabRoomInfo"
           }
         },
         "additionalProperties": false,
@@ -44478,6 +45309,25 @@
             "type": "number",
             "format": "double",
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResponseTtsHealth": {
+        "required": [
+          "status",
+          "providers"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TtsProviderInfo"
+            }
           }
         },
         "additionalProperties": false
@@ -47945,6 +48795,22 @@
         },
         "additionalProperties": false
       },
+      "TtsProviderInfo": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "TtsSynthesizeRequest": {
         "required": [
           "provider",
@@ -47998,6 +48864,30 @@
           },
           "streaming": {
             "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TtsVoiceInfo": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string",
+            "nullable": true
+          },
+          "gender": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false

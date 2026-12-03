@@ -1,11 +1,18 @@
+import { unwrapOk } from '@vtsuru/api'
 import {
   DuplicateVideoPolicy,
   VideoFrom,
   VideoStatus,
   type ReponseVideoCollectVideo,
-  type ResponseVideoCollectDetail,
   type ResponseVideoCollectModel,
 } from '@vtsuru/api/generated'
+import {
+  getApiVideoCollectGet,
+  getApiVideoCollectGetAll,
+  postApiVideoCollectSetStatus,
+  postApiVideoCollectSetWatched,
+} from '@vtsuru/api/generated/video-collect'
+import { parseObsStoreData } from '@vtsuru/shared'
 import {
   Button,
   CopyButton,
@@ -36,8 +43,9 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { apiGet, apiPost, hasAuthToken } from '../api'
+import { hasAuthToken } from '../api'
 import { INITIAL_VIDEOS } from '../demoStream'
+import { patchObsStoreRuntime, updateObsStoreState } from '../obs-store-sync'
 
 function demoTables(): ResponseVideoCollectModel[] {
   const now = Date.now()
@@ -144,9 +152,11 @@ export function VideoCollectPanel({
       if (!tableId || isLocalOffline) return
       setLoading(true)
       try {
-        const detail = await apiGet<ResponseVideoCollectDetail>('/api/video-collect/get', {
-          id: tableId,
-        })
+        const detail = unwrapOk(
+          await getApiVideoCollectGet({
+            id: tableId,
+          }),
+        )
         setVideos(detail?.videos ?? [])
       } catch (err) {
         toast.error(err instanceof Error ? err.message : '获取投稿视频失败')
@@ -161,7 +171,7 @@ export function VideoCollectPanel({
     if (isLocalOffline) return
     setLoading(true)
     try {
-      const list = await apiGet<ResponseVideoCollectModel[]>('/api/video-collect/get-all')
+      const list = unwrapOk(await getApiVideoCollectGetAll())
       const sorted = Array.isArray(list)
         ? list.toSorted(
             (a, b) => Number(a.isFinish) - Number(b.isFinish) || b.createAt - a.createAt,
@@ -219,11 +229,13 @@ export function VideoCollectPanel({
     )
     if (isLocalOffline || !selectedTableId) return
     try {
-      await apiPost('/api/video-collect/set-watched', {
-        id: selectedTableId,
-        bvids: [bvid],
-        watched: next,
-      })
+      unwrapOk(
+        await postApiVideoCollectSetWatched({
+          id: selectedTableId,
+          bvids: [bvid],
+          watched: next,
+        }),
+      )
     } catch (err) {
       setVideos((prev) =>
         prev.map((v) => (v.info.bvid === bvid ? { ...v, info: { ...v.info, watched: !next } } : v)),
@@ -243,11 +255,13 @@ export function VideoCollectPanel({
       return
     }
     try {
-      await apiPost('/api/video-collect/set-status', undefined, {
-        id: selectedTableId,
-        bvid,
-        status,
-      })
+      unwrapOk(
+        await postApiVideoCollectSetStatus({
+          id: selectedTableId,
+          bvid,
+          status,
+        }),
+      )
       toast.success(status === VideoStatus.Accepted ? '已通过投稿' : '已驳回投稿')
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '更新审核状态失败')
@@ -266,11 +280,13 @@ export function VideoCollectPanel({
       return
     }
     try {
-      await apiPost('/api/video-collect/set-watched', {
-        id: selectedTableId,
-        bvids,
-        watched: false,
-      })
+      unwrapOk(
+        await postApiVideoCollectSetWatched({
+          id: selectedTableId,
+          bvids,
+          watched: false,
+        }),
+      )
       toast.success('已重置本表观看进度')
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '重置失败')
@@ -297,10 +313,21 @@ export function VideoCollectPanel({
       return
     }
     try {
-      await apiPost('/api/obs-store/sync/update-state', {
-        component: 'video-collect',
-        channel: 'default',
-        data: JSON.stringify(statePayload),
+      const sender = item.info.senders[0]
+      const currentVideo = {
+        bvid,
+        title: item.video.title,
+        sender: sender?.sender ?? '',
+        upName: item.video.ownerName,
+        message: sender?.description ?? '',
+        indexLabel: `${index + 1} / ${acceptedVideos.length}`,
+      }
+      await updateObsStoreState('video-collect', 'default', (state) => {
+        const config = parseObsStoreData(state.config ?? state.settings)
+        const next = config
+          ? { ...state, config: { ...config, ...statePayload } }
+          : { ...state, ...statePayload }
+        return patchObsStoreRuntime(next, { currentVideo })
       })
       toast.success(`已同步到 OBS 角标：${item.video.title}`)
     } catch (err) {

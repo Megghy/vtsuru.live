@@ -1,4 +1,4 @@
-import { useParams } from '@tanstack/react-router'
+import { useLocation, useParams } from '@tanstack/react-router'
 import {
   Badge,
   Button,
@@ -27,6 +27,8 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
+import { AssistantTrigger } from '../../assistant/AssistantHost'
+import { subscribeToAssistantChanges } from '../../assistant/proposal-events'
 import { useAccount } from '../../auth/useAccount'
 import { useStudioDanmakuBridge } from '../../realtime/useStudioDanmakuBridge'
 import { ObsWidgetPreview } from './obs-store/ObsWidgetPreview'
@@ -123,15 +125,19 @@ function renderWidgetConfigPanel(widgetId: string, props: WidgetPanelProps) {
 
 export default function ObsStoreManagePage() {
   const { widgetManage } = useParams({ strict: false }) as { widgetManage?: string }
+  const searchStr = useLocation({ select: (location) => location.searchStr })
+  const search = new URLSearchParams(searchStr)
   const { account, isDemoMode } = useAccount()
   const userId = String(account?.id ?? 0)
 
   const [selectedId, setSelectedId] = useState<string>(() =>
-    resolveWidgetFromRouteParam(widgetManage),
+    resolveWidgetFromRouteParam(widgetManage ?? search.get('component') ?? undefined),
   )
   const [category, setCategory] = useState<ObsWidgetCategory>('all')
   const [searchText, setSearchText] = useState('')
-  const [channelInput, setChannelInput] = useState('default')
+  const [channelInput, setChannelInput] = useState(() =>
+    normalizeObsChannel(search.get('channel') ?? 'default'),
+  )
   const [danmakuStreamEnabled, setDanmakuStreamEnabled] = useState(false)
 
   const channelValid = isValidObsChannel(channelInput)
@@ -145,6 +151,16 @@ export default function ObsStoreManagePage() {
   })
 
   const danmakuBridge = useStudioDanmakuBridge({ autoConnect: false })
+
+  const refreshState = sync.refreshState
+  useEffect(
+    () =>
+      subscribeToAssistantChanges((proposal) => {
+        if (!proposal.kind.startsWith('obs.')) return
+        void refreshState().catch(() => toast.error('OBS 云端配置已更新，读取最新配置失败'))
+      }),
+    [refreshState],
+  )
 
   const activeWidget = useMemo(
     () => OBS_WIDGET_CATALOG.find((w) => w.id === selectedId) ?? OBS_WIDGET_CATALOG[0]!,
@@ -381,6 +397,16 @@ export default function ObsStoreManagePage() {
         description="共 21 款独立 OBS 浏览器源挂件，支持多通道隔离配置、实时画布预览与状态云端同步"
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <AssistantTrigger
+              label="AI 配转盘/盲盒/目标"
+              docked
+              entity={{
+                entityType: 'obs_store',
+                entityLabel: 'OBS 组件商店',
+                extra: { channel: activeChannel },
+              }}
+              prompt={`请帮我设计并配置一个 OBS 互动组件（大转盘、盲盒或目标进度），频道为「${activeChannel}」，我的直播主题是：`}
+            />
             <StatusBadge tone={isDemoMode ? 'neutral' : realtimeReady ? 'success' : 'warning'}>
               {syncStatus}
             </StatusBadge>
@@ -461,6 +487,19 @@ export default function ObsStoreManagePage() {
                   <h2 className="text-base font-semibold">{activeWidget.name}</h2>
                   <Badge variant="outline">{activeWidget.id}</Badge>
                   {activeWidget.urlOnly ? <Badge variant="secondary">纯 URL 参数驱动</Badge> : null}
+                  {['wheel', 'mystery-box', 'goal'].includes(activeWidget.id) && channelValid && (
+                    <AssistantTrigger
+                      label="AI 配组件"
+                      docked
+                      entity={{
+                        entityType: 'obs_store',
+                        entityId: activeWidget.id,
+                        entityLabel: activeWidget.name,
+                        extra: { channel: activeChannel },
+                      }}
+                      prompt={`请先读取「${activeWidget.name}」（${activeWidget.id}）在「${activeChannel}」频道的配置，我想按下面的需求调整：`}
+                    />
+                  )}
                 </div>
                 <p className="text-xs text-muted-foreground">{activeWidget.desc}</p>
               </div>

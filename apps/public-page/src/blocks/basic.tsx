@@ -1,8 +1,10 @@
-import { Avatar, AvatarFallback, AvatarImage, Badge, Separator } from '@vtsuru/ui'
+import { Avatar, AvatarFallback, AvatarImage, Badge, cn, Separator } from '@vtsuru/ui'
 import { Radio } from 'lucide-react'
 
 import { usePublicPage } from '../context/public-page-context'
 import { BlockCard } from './BlockCard'
+
+import './button-appearance.css'
 import {
   asRecord,
   type BlockRendererProps,
@@ -15,75 +17,69 @@ import {
 export function ProfileBlock({ node }: BlockRendererProps) {
   const { userInfo, biliInfo } = usePublicPage()
   const p = asRecord(node.props)
-  const displayName =
-    strProp(p, 'displayName') ||
-    strProp(p, 'name') ||
-    userInfo.streamerInfo?.name ||
-    biliInfo?.name ||
-    userInfo.name
-  const subtitle = strProp(p, 'subtitle') || strProp(p, 'tagline') || `@${userInfo.name}`
+  const displayName = strProp(p, 'displayName') || strProp(p, 'name') || userInfo.name
   const bio =
-    strProp(p, 'bio') || strProp(p, 'description') || biliInfo?.sign || userInfo.description || ''
+    strProp(p, 'bio') || strProp(p, 'description') || biliInfo?.sign || userInfo.description
+  const subtitle = strProp(p, 'subtitle') || strProp(p, 'tagline')
   const avatarUrl =
     resolveBlockImage(p.avatarFile ?? p.avatar ?? p.avatarUrl) ||
     userInfo.streamerInfo?.faceUrl ||
     userInfo.faceUrl ||
-    biliInfo?.face ||
-    ''
+    biliInfo?.face
   const bannerUrl = resolveBlockImage(p.bannerFile ?? p.banner ?? p.bannerUrl)
-  const align = strProp(p, 'align', 'left')
+  const centered = strProp(p, 'align', 'center') !== 'left'
   const showLiveBadge =
-    boolProp(p, 'showLiveBadge', true) && userInfo.streamerInfo?.isStreaming === true
-
-  const centered = align === 'center'
+    boolProp(p, 'showLiveBadge', false) && userInfo.streamerInfo?.isStreaming === true
 
   return (
     <BlockCard
       framed={boolProp(p, 'framed', true)}
       backgrounded={boolProp(p, 'backgrounded', true)}
+      contentClassName="p-0"
     >
       {bannerUrl && (
-        <div className="-mx-4 -mt-4 mb-4 aspect-[3.6/1] overflow-hidden border-b border-border bg-muted">
-          <img
-            src={bannerUrl}
-            alt={displayName}
-            className="h-full w-full object-cover"
-          />
-        </div>
+        <img
+          src={bannerUrl}
+          alt=""
+          className="aspect-[3.6/1] w-full object-cover"
+        />
       )}
       <div
-        className={`flex min-w-0 gap-4 ${
-          centered
-            ? 'flex-col items-center text-center'
-            : 'flex-col items-start sm:flex-row sm:items-center'
-        }`}
+        className={cn(
+          'flex min-w-0 flex-col gap-6 px-4 py-8',
+          centered ? 'items-center text-center' : 'items-start sm:flex-row sm:items-center',
+        )}
       >
-        <Avatar className="size-16 shrink-0 border-2 border-primary/30">
-          {avatarUrl && (
+        {avatarUrl && (
+          <Avatar className="size-28 shrink-0 rounded-full border-4 border-muted shadow-[var(--vtsuru-page-shadow)]">
             <AvatarImage
               src={avatarUrl}
               alt={displayName}
+              referrerPolicy="no-referrer"
+              loading="lazy"
+              decoding="async"
             />
-          )}
-          <AvatarFallback className="text-lg font-semibold">
-            {displayName.slice(0, 1).toUpperCase()}
-          </AvatarFallback>
-        </Avatar>
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className={`flex flex-wrap items-center gap-2 ${centered ? 'justify-center' : ''}`}>
-            <h2 className="m-0 text-lg font-bold text-foreground">{displayName}</h2>
+            <AvatarFallback className="text-xl font-bold">{displayName.slice(0, 1)}</AvatarFallback>
+          </Avatar>
+        )}
+        <div className="min-w-0 space-y-3">
+          <div className={cn('flex flex-wrap items-center gap-2', centered && 'justify-center')}>
+            <h1 className="m-0 text-[32px] leading-tight font-extrabold break-words text-foreground">
+              {displayName}
+            </h1>
             {showLiveBadge && (
-              <Badge
-                variant="default"
-                className="gap-1"
-              >
+              <Badge>
                 <Radio className="size-3" />
-                <span>直播中</span>
+                直播中
               </Badge>
             )}
           </div>
           {subtitle && <div className="text-xs text-muted-foreground">{subtitle}</div>}
-          {bio && <p className="m-0 pt-1 text-xs leading-relaxed text-foreground/90">{bio}</p>}
+          {bio && (
+            <p className="m-0 max-w-[500px] text-[15px] leading-relaxed break-words whitespace-pre-wrap text-muted-foreground">
+              {bio}
+            </p>
+          )}
         </div>
       </div>
     </BlockCard>
@@ -95,21 +91,34 @@ export function HeadingBlock({ node }: BlockRendererProps) {
   const text = strProp(p, 'text') || strProp(p, 'title') || '标题'
   const subtitle = strProp(p, 'subtitle')
   const level = numProp(p, 'level', 2)
-  const align = strProp(p, 'align', 'left')
-  const alignClass =
-    align === 'center' ? 'text-center' : align === 'right' ? 'text-right' : 'text-left'
-  const sizeClass =
-    level <= 1
-      ? 'text-2xl font-bold'
-      : level === 2
-        ? 'text-lg font-bold'
-        : 'text-base font-semibold'
+  const align = strProp(p, 'align')
+  const Heading = level === 1 ? 'h1' : level === 3 ? 'h3' : 'h2'
 
   return (
-    <div className={`min-w-0 space-y-1 py-1 ${alignClass}`}>
-      <h2 className={`m-0 text-foreground ${sizeClass}`}>{text}</h2>
-      {subtitle && <p className="m-0 text-xs text-muted-foreground">{subtitle}</p>}
-    </div>
+    <BlockCard
+      framed={boolProp(p, 'framed', true)}
+      backgrounded={boolProp(p, 'backgrounded', true)}
+    >
+      <div
+        className={cn(
+          'heading-accent min-w-0 border-s-4 border-primary/35 ps-2.5',
+          align === 'center' && 'text-center',
+          align === 'right' && 'text-right',
+        )}
+      >
+        <Heading
+          data-user-page-section="true"
+          className={cn(
+            'm-0 leading-tight font-bold break-words text-foreground',
+            Heading === 'h1' ? 'text-[28px]' : Heading === 'h2' ? 'text-[22px]' : 'text-lg',
+            strProp(p, 'textEffect') === 'rainbow' && 'vtsuru-text-fx vtsuru-text-fx--rainbow',
+          )}
+        >
+          {text}
+        </Heading>
+        {subtitle && <p className="m-0 pt-1 text-xs text-muted-foreground">{subtitle}</p>}
+      </div>
+    </BlockCard>
   )
 }
 

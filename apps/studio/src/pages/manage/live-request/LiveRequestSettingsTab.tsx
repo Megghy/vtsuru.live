@@ -1,4 +1,5 @@
 import { useSettingDraft } from '@vtsuru/api'
+import type { QueueSortType } from '@vtsuru/api/generated'
 import {
   Badge,
   Button,
@@ -24,25 +25,7 @@ import { Plus, X } from 'lucide-react'
 import { useState } from 'react'
 
 import { saveAccountSetting } from '../../../auth/account'
-import { createDefaultFullSongRequestSettings, type FullSongRequestSettings } from './types'
-
-function normalizeFullSongRequest(
-  raw: Partial<FullSongRequestSettings> | null | undefined,
-): FullSongRequestSettings {
-  const base = createDefaultFullSongRequestSettings()
-  return {
-    ...base,
-    ...raw,
-    orderPrefix: (raw?.orderPrefix ?? base.orderPrefix).trim() || '点歌',
-    queueMaxSize: Math.max(1, raw?.queueMaxSize ?? base.queueMaxSize),
-    maxSongsPerUserInQueue: Math.max(0, raw?.maxSongsPerUserInQueue ?? base.maxSongsPerUserInQueue),
-    fanMedalMinLevel: Math.max(0, raw?.fanMedalMinLevel ?? base.fanMedalMinLevel),
-    scMinPrice: Math.max(0, raw?.scMinPrice ?? base.scMinPrice),
-    minGiftPrice: Math.max(0, raw?.minGiftPrice ?? base.minGiftPrice),
-    cooldownSecond: Math.max(0, raw?.cooldownSecond ?? base.cooldownSecond),
-    songNameBlacklist: [...(raw?.songNameBlacklist ?? base.songNameBlacklist)],
-  }
-}
+import { normalizeFullSongRequest, type FullSongRequestSettings } from './types'
 
 export function LiveRequestSettingsTab({
   source,
@@ -161,7 +144,7 @@ export function LiveRequestSettingsTab({
                 onValueChange={(v) => {
                   if (v !== null)
                     updateDraft((d) => {
-                      d.sortType = Number(v)
+                      d.sortType = Number(v) as QueueSortType
                     })
                 }}
               >

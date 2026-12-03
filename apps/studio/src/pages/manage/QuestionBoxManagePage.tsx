@@ -1,6 +1,31 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { getDefaultRealtimeBus, useSettingDraft } from '@vtsuru/api'
+import { unwrapOk, getDefaultRealtimeBus, useSettingDraft } from '@vtsuru/api'
+import type {
+  GetApiQaGetCurrentAndSettingsParams,
+  GetApiQaGetTagsParams,
+  PostApiQaAddTagParams,
+  PostApiQaApproveParams,
+  PostApiQaBlacklistSenderParams,
+  PostApiQaDeleteParams,
+  PostApiQaDeleteTagParams,
+  PostApiQaFavoriteParams,
+  PostApiQaMarkAsNormalParams,
+  PostApiQaPinParams,
+  PostApiQaPublicParams,
+  PostApiQaReadParams,
+  PostApiQaSetCurrentParams,
+  PostApiQaUnblockBiliUidParams,
+  PostApiQaUpdateTagParams,
+  PostApiQaUpdateTagVisibleParams,
+  RequestBatchQAOperation,
+  ResponseBatchQAOperationResult,
+  ResponseCurrentQuestionAndSettingModel,
+  ResponseQABlockedSenders,
+  ResponseQAInfo,
+  TempResponseRecievedQuestions,
+} from '@vtsuru/api/generated'
+import { postApiQaReply } from '@vtsuru/api/generated/qa'
 import {
   Badge,
   Button,
@@ -32,7 +57,7 @@ import {
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
-import { saveAccountSetting, studioGet, studioPost } from '../../auth/account'
+import { saveAccountSetting, studioGet, studioPost, withAsParam } from '../../auth/account'
 import { useAccount } from '../../auth/useAccount'
 import { buildObsUrl, getStudioOrigin } from './_helpers'
 import { BlockedSendersDialog, QuestionReplyDialog } from './question-box/QuestionBoxDialogs'
@@ -47,6 +72,8 @@ import {
   type QABlockedSenders,
   type QAItem,
   type QATagInfo,
+  toQuestionItem,
+  type QuestionInbox,
 } from './question-box/types'
 
 export default function QuestionBoxManagePage() {
@@ -78,7 +105,9 @@ export default function QuestionBoxManagePage() {
     queryKey: ['qa', 'receive', accountId, isDemoMode],
     queryFn: async () => {
       if (isDemoMode) return { questions: demoQuestions, reviewCount: 0 }
-      return studioGet<{ questions: QAItem[]; reviewCount: number }>('/api/qa/get-receive')
+      const { questions, reviewCount } =
+        await studioGet<TempResponseRecievedQuestions>('/api/qa/get-receive')
+      return { questions: questions.map(toQuestionItem), reviewCount }
     },
     enabled: Boolean(accountId || isDemoMode),
     staleTime: 20_000,
@@ -88,8 +117,8 @@ export default function QuestionBoxManagePage() {
     queryKey: ['qa', 'send', accountId, isDemoMode],
     queryFn: async () => {
       if (isDemoMode) return demoSentQuestions
-      const list = await studioGet<QAItem[]>('/api/qa/get-send')
-      return Array.isArray(list) ? list : []
+      const list = await studioGet<ResponseQAInfo[]>('/api/qa/get-send')
+      return list.map(toQuestionItem)
     },
     enabled: mainTab === 'sent' && Boolean(accountId || isDemoMode),
     staleTime: 30_000,
@@ -101,7 +130,7 @@ export default function QuestionBoxManagePage() {
       if (isDemoMode) return demoTags
       if (!accountId) return []
       const list = await studioGet<QATagInfo[]>('/api/qa/get-tags', {
-        params: { id: String(accountId) },
+        params: { id: String(accountId) } satisfies GetApiQaGetTagsParams,
       })
       return Array.isArray(list) ? list : []
     },
@@ -113,7 +142,7 @@ export default function QuestionBoxManagePage() {
     queryKey: ['qa', 'blocked-senders', accountId, isDemoMode],
     queryFn: async () => {
       if (isDemoMode) return demoBlocked
-      return studioGet<QABlockedSenders>('/api/qa/blocked-senders')
+      return studioGet<ResponseQABlockedSenders>('/api/qa/blocked-senders')
     },
     enabled: Boolean(accountId || isDemoMode),
     staleTime: 30_000,
@@ -122,9 +151,8 @@ export default function QuestionBoxManagePage() {
   const currentDisplayQuery = useQuery({
     queryKey: ['qa', 'current-and-settings', accountId, isDemoMode],
     queryFn: async () => {
-      if (isDemoMode) return { current: null as QAItem | null }
-      return studioGet<{ current?: QAItem | null }>('/api/qa/get-current-and-settings', {
-        params: { id: String(accountId ?? '') },
+      return studioGet<ResponseCurrentQuestionAndSettingModel>('/api/qa/get-current-and-settings', {
+        params: { id: accountId ?? 0 } satisfies GetApiQaGetCurrentAndSettingsParams,
       })
     },
     enabled: Boolean(accountId && !isDemoMode),
@@ -150,22 +178,15 @@ export default function QuestionBoxManagePage() {
 
   const displayQuestionId = isDemoMode
     ? demoDisplayId
-    : (liveDisplayId ?? currentDisplayQuery.data?.current?.id ?? null)
+    : (liveDisplayId ?? currentDisplayQuery.data?.question?.id ?? null)
 
   const { draft, isDirty, isSaving, updateDraft, resetDraft, saveDraft } =
     useSettingDraft<FullQuestionBoxSettings>({
-      source: account?.settings.questionBox as unknown as FullQuestionBoxSettings | undefined,
+      source: normalizeQuestionBoxSettings(account?.settings.questionBox),
       normalize: normalizeQuestionBoxSettings,
       onSave: async (normalized) => {
         await saveAccountSetting('QuestionBox', normalized, isDemoMode)
-        patchLocalSettings(
-          'questionBox',
-          normalized as unknown as typeof account extends { settings: infer S }
-            ? S extends { questionBox: infer Q }
-              ? Q
-              : never
-            : never,
-        )
+        patchLocalSettings('questionBox', normalized)
         toast.success('提问箱规则设置已保存')
         return true
       },
@@ -187,16 +208,13 @@ export default function QuestionBoxManagePage() {
       setDemoQuestions((prev) => prev.map((q) => (q.id === id ? { ...q, ...patch } : q)))
       return
     }
-    queryClient.setQueryData<{ questions: QAItem[]; reviewCount: number }>(
-      ['qa', 'receive', accountId, isDemoMode],
-      (prev) => {
-        if (!prev) return prev
-        return {
-          ...prev,
-          questions: prev.questions.map((q) => (q.id === id ? { ...q, ...patch } : q)),
-        }
-      },
-    )
+    queryClient.setQueryData<QuestionInbox>(['qa', 'receive', accountId, isDemoMode], (prev) => {
+      if (!prev) return prev
+      return {
+        ...prev,
+        questions: prev.questions.map((q) => (q.id === id ? { ...q, ...patch } : q)),
+      }
+    })
   }
 
   const removeQuestionFromCache = (ids: number[]) => {
@@ -205,16 +223,13 @@ export default function QuestionBoxManagePage() {
       setDemoQuestions((prev) => prev.filter((q) => !idSet.has(q.id)))
       return
     }
-    queryClient.setQueryData<{ questions: QAItem[]; reviewCount: number }>(
-      ['qa', 'receive', accountId, isDemoMode],
-      (prev) => {
-        if (!prev) return prev
-        return {
-          ...prev,
-          questions: prev.questions.filter((q) => !idSet.has(q.id)),
-        }
-      },
-    )
+    queryClient.setQueryData<QuestionInbox>(['qa', 'receive', accountId, isDemoMode], (prev) => {
+      if (!prev) return prev
+      return {
+        ...prev,
+        questions: prev.questions.filter((q) => !idSet.has(q.id)),
+      }
+    })
   }
 
   const publishQaDisplay = (payload: QAItem | null) => {
@@ -234,7 +249,9 @@ export default function QuestionBoxManagePage() {
     if (isDemoMode) {
       setDemoDisplayId(item.id)
     } else {
-      await studioPost('/api/qa/set-current', undefined, { params: { id: item.id } })
+      await studioPost('/api/qa/set-current', undefined, {
+        params: { id: item.id } satisfies PostApiQaSetCurrentParams,
+      })
       setLiveDisplayId(item.id)
     }
     publishQaDisplay(item)
@@ -245,7 +262,9 @@ export default function QuestionBoxManagePage() {
     if (isDemoMode) {
       setDemoDisplayId(null)
     } else {
-      await studioPost('/api/qa/set-current', undefined, { params: { id: 0 } })
+      await studioPost('/api/qa/set-current', undefined, {
+        params: { id: 0 } satisfies PostApiQaSetCurrentParams,
+      })
       setLiveDisplayId(0)
     }
     publishQaDisplay(null)
@@ -263,12 +282,11 @@ export default function QuestionBoxManagePage() {
         toast.success('回复已保存')
         return true
       }
-      const formData = new FormData()
-      formData.append('id', String(id))
-      formData.append('message', message)
-      for (const f of files) formData.append('files', f)
-      const updated = await studioPost<QAItem>('/api/qa/reply', formData)
-      updateQuestionInCache(id, updated?.answer ? updated : { answer: { message }, isReaded: true })
+      const updated = unwrapOk(
+        await postApiQaReply({ id, message, files }, withAsParam()),
+        '回复失败',
+      )
+      updateQuestionInCache(id, toQuestionItem(updated))
       toast.success('回复已保存')
       return true
     } catch (err) {
@@ -282,7 +300,7 @@ export default function QuestionBoxManagePage() {
   const handleRead = async (item: QAItem, read: boolean) => {
     if (!isDemoMode) {
       await studioPost('/api/qa/read', undefined, {
-        params: { id: item.id, read: read ? 'true' : 'false' },
+        params: { id: item.id, read } satisfies PostApiQaReadParams,
       })
     }
     updateQuestionInCache(item.id, { isReaded: read })
@@ -290,23 +308,27 @@ export default function QuestionBoxManagePage() {
 
   const handleFavorite = async (item: QAItem, favorite: boolean) => {
     if (!isDemoMode) {
-      await studioPost('/api/qa/favorite', undefined, { params: { id: item.id, favorite } })
+      await studioPost('/api/qa/favorite', undefined, {
+        params: { id: item.id, favorite } satisfies PostApiQaFavoriteParams,
+      })
     }
     updateQuestionInCache(item.id, { isFavorite: favorite })
   }
 
   const handlePin = async (item: QAItem, pin: boolean) => {
     if (!isDemoMode) {
-      await studioPost('/api/qa/pin', undefined, { params: { id: item.id, pin } })
+      await studioPost('/api/qa/pin', undefined, {
+        params: { id: item.id, pin } satisfies PostApiQaPinParams,
+      })
     }
     updateQuestionInCache(item.id, { isPinned: pin })
     toast.success(pin ? '已置顶提问' : '已取消置顶')
   }
 
-  const handleSetPublic = async (item: QAItem, isPublic: boolean) => {
+  const handleSetPublic = async (item: QAItem, isPublic: boolean, force: boolean) => {
     if (!isDemoMode) {
       await studioPost('/api/qa/public', undefined, {
-        params: { id: item.id, isPublic },
+        params: { id: item.id, public: isPublic, force } satisfies PostApiQaPublicParams,
       })
     }
     updateQuestionInCache(item.id, { isPublic })
@@ -316,7 +338,7 @@ export default function QuestionBoxManagePage() {
   const handleUpdateTag = async (item: QAItem, tag: string | null) => {
     if (!isDemoMode) {
       await studioPost('/api/qa/update-tag', undefined, {
-        params: { id: item.id, tag: tag ?? '' },
+        params: { id: item.id, tag: tag ?? '' } satisfies PostApiQaUpdateTagParams,
       })
     }
     updateQuestionInCache(item.id, { tag })
@@ -326,7 +348,7 @@ export default function QuestionBoxManagePage() {
   const handleApprove = async (item: QAItem, approve: boolean) => {
     if (!isDemoMode) {
       await studioPost('/api/qa/approve', undefined, {
-        params: { id: item.id, approve },
+        params: { id: item.id, approve } satisfies PostApiQaApproveParams,
       })
     }
     updateQuestionInCache(item.id, {
@@ -337,7 +359,9 @@ export default function QuestionBoxManagePage() {
 
   const handleMarkNormal = async (item: QAItem) => {
     if (!isDemoMode) {
-      await studioPost('/api/qa/mark-as-normal', undefined, { params: { id: item.id } })
+      await studioPost('/api/qa/mark-as-normal', undefined, {
+        params: { id: item.id } satisfies PostApiQaMarkAsNormalParams,
+      })
     }
     updateQuestionInCache(item.id, { reviewResult: { isApproved: true } })
     toast.success('已标记为正常提问')
@@ -355,7 +379,9 @@ export default function QuestionBoxManagePage() {
             : prev.blockedBiliUids,
       }))
     } else {
-      await studioPost('/api/qa/blacklist-sender', undefined, { params: { id: item.id } })
+      await studioPost('/api/qa/blacklist-sender', undefined, {
+        params: { id: item.id } satisfies PostApiQaBlacklistSenderParams,
+      })
       await queryClient.invalidateQueries({ queryKey: ['qa', 'blocked-senders'] })
     }
     removeQuestionFromCache([item.id])
@@ -364,7 +390,9 @@ export default function QuestionBoxManagePage() {
 
   const handleDelete = async (item: QAItem) => {
     if (!isDemoMode) {
-      await studioPost('/api/qa/delete', undefined, { params: { id: item.id } })
+      await studioPost('/api/qa/delete', undefined, {
+        params: { id: item.id } satisfies PostApiQaDeleteParams,
+      })
     }
     removeQuestionFromCache([item.id])
     if (displayQuestionId === item.id) {
@@ -390,40 +418,47 @@ export default function QuestionBoxManagePage() {
   ) => {
     if (ids.length === 0) return
     if (!isDemoMode) {
-      const opMap: Record<string, { operation: number; value?: string }> = {
-        read: { operation: 0, value: 'true' },
-        unread: { operation: 0, value: 'false' },
-        public: { operation: 1, value: 'true' },
-        private: { operation: 1, value: 'false' },
-        favorite: { operation: 2, value: 'true' },
-        unfavorite: { operation: 2, value: 'false' },
-        delete: { operation: 3 },
-        reject: { operation: 4 },
-        tag: { operation: 5, value: tag ?? '' },
-      }
-      const mapped = opMap[action]
-      if (mapped) {
-        await studioPost('/api/qa/batch', {
-          ids,
-          operation: mapped.operation,
-          value: mapped.value,
-        })
-      }
+      const { affected, skipped } = await studioPost<ResponseBatchQAOperationResult>(
+        '/api/qa/batch',
+        { ids, action, tag } satisfies RequestBatchQAOperation,
+      )
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['qa', 'receive', accountId, isDemoMode] }),
+        queryClient.invalidateQueries({
+          queryKey: ['qa', 'current-and-settings', accountId, isDemoMode],
+        }),
+      ])
+      if (skipped) toast.warning(`已批量处理 ${affected} 条提问，跳过 ${skipped} 条`)
+      else toast.success(`已批量处理 ${affected} 条提问`)
+      return
     }
+
+    const selected = new Set(ids)
     if (action === 'delete') {
       removeQuestionFromCache(ids)
+      if (demoDisplayId !== null && selected.has(demoDisplayId)) setDemoDisplayId(null)
     } else {
-      for (const id of ids) {
-        if (action === 'read') updateQuestionInCache(id, { isReaded: true })
-        else if (action === 'unread') updateQuestionInCache(id, { isReaded: false })
-        else if (action === 'public') updateQuestionInCache(id, { isPublic: true })
-        else if (action === 'private') updateQuestionInCache(id, { isPublic: false })
-        else if (action === 'favorite') updateQuestionInCache(id, { isFavorite: true })
-        else if (action === 'unfavorite') updateQuestionInCache(id, { isFavorite: false })
-        else if (action === 'reject')
-          updateQuestionInCache(id, { reviewResult: { isApproved: false } })
-        else if (action === 'tag') updateQuestionInCache(id, { tag: tag ?? null })
-      }
+      const patches = {
+        read: { isReaded: true },
+        unread: { isReaded: false },
+        public: { isPublic: true },
+        private: { isPublic: false },
+        favorite: { isFavorite: true },
+        unfavorite: { isFavorite: false },
+        reject: { reviewResult: { isApproved: false } },
+        tag: { tag: tag ?? null },
+      } satisfies Record<typeof action, Partial<QAItem>>
+      const eligible = demoQuestions.filter(
+        (q) => selected.has(q.id) && (action !== 'public' || q.senderAllowsPublic !== false),
+      )
+      const eligibleIds = new Set(eligible.map((q) => q.id))
+      setDemoQuestions((prev) =>
+        prev.map((q) => (eligibleIds.has(q.id) ? { ...q, ...patches[action] } : q)),
+      )
+      const skipped = ids.length - eligible.length
+      if (skipped) toast.warning(`已批量处理 ${eligible.length} 条提问，跳过 ${skipped} 条`)
+      else toast.success(`已批量处理 ${eligible.length} 条提问`)
+      return
     }
     toast.success(`已批量处理 ${ids.length} 条提问`)
   }
@@ -438,7 +473,9 @@ export default function QuestionBoxManagePage() {
       toast.success(`已添加话题 #${name}`)
       return
     }
-    await studioPost('/api/qa/add-tag', undefined, { params: { tag: name } })
+    await studioPost('/api/qa/add-tag', undefined, {
+      params: { tag: name } satisfies PostApiQaAddTagParams,
+    })
     toast.success(`已添加话题 #${name}`)
     await queryClient.invalidateQueries({ queryKey: ['qa', 'tags'] })
   }
@@ -448,7 +485,9 @@ export default function QuestionBoxManagePage() {
       setDemoTags((prev) => prev.map((t) => (t.name === name ? { ...t, visiable } : t)))
       return
     }
-    await studioPost('/api/qa/update-tag-visible', undefined, { params: { tag: name, visiable } })
+    await studioPost('/api/qa/update-tag-visible', undefined, {
+      params: { tag: name, visiable } satisfies PostApiQaUpdateTagVisibleParams,
+    })
     await queryClient.invalidateQueries({ queryKey: ['qa', 'tags'] })
   }
 
@@ -458,7 +497,9 @@ export default function QuestionBoxManagePage() {
       toast.success(`已删除话题 #${name}`)
       return
     }
-    await studioPost('/api/qa/delete-tag', undefined, { params: { tag: name } })
+    await studioPost('/api/qa/delete-tag', undefined, {
+      params: { tag: name } satisfies PostApiQaDeleteTagParams,
+    })
     toast.success(`已删除话题 #${name}`)
     await queryClient.invalidateQueries({ queryKey: ['qa', 'tags'] })
   }
@@ -474,9 +515,13 @@ export default function QuestionBoxManagePage() {
         toast.success(`已解除 UID ${uid} 的拉黑`)
         return
       }
-      const next = await studioPost<QABlockedSenders>('/api/qa/unblock-bili-uid', undefined, {
-        params: { uid },
-      })
+      const next = await studioPost<ResponseQABlockedSenders>(
+        '/api/qa/unblock-bili-uid',
+        undefined,
+        {
+          params: { uid } satisfies PostApiQaUnblockBiliUidParams,
+        },
+      )
       queryClient.setQueryData(['qa', 'blocked-senders', accountId, isDemoMode], next)
       toast.success(`已解除 UID ${uid} 的拉黑`)
     } finally {
@@ -492,7 +537,7 @@ export default function QuestionBoxManagePage() {
         toast.success('已清空匿名来源黑名单')
         return
       }
-      const next = await studioPost<QABlockedSenders>('/api/qa/clear-blocked-senders')
+      const next = await studioPost<ResponseQABlockedSenders>('/api/qa/clear-blocked-senders')
       queryClient.setQueryData(['qa', 'blocked-senders', accountId, isDemoMode], next)
       toast.success('已清空匿名来源黑名单')
     } finally {
@@ -501,17 +546,13 @@ export default function QuestionBoxManagePage() {
   }
 
   const handleToggleEmailNotify = async (checked: boolean) => {
-    if (!isDemoMode) {
-      await saveAccountSetting(
-        'SendEmail',
-        { ...account?.settings.sendEmail, receiveQuestion: checked },
-        isDemoMode,
-      )
-    }
-    patchLocalSettings('sendEmail', {
+    const next = {
+      recieveQA: checked,
+      recieveQAReply: account?.settings.sendEmail.recieveQAReply ?? true,
       receiveOrder: account?.settings.sendEmail.receiveOrder ?? true,
-      receiveQuestion: checked,
-    })
+    }
+    await saveAccountSetting('SendEmail', next, isDemoMode)
+    patchLocalSettings('sendEmail', next)
     toast.success('邮件通知设置已保存')
   }
 
@@ -674,7 +715,7 @@ export default function QuestionBoxManagePage() {
             onRead={(item, read) => void handleRead(item, read)}
             onFavorite={(item, fav) => void handleFavorite(item, fav)}
             onPin={(item, pin) => void handlePin(item, pin)}
-            onSetPublic={(item, isPublic) => void handleSetPublic(item, isPublic)}
+            onSetPublic={(item, isPublic, force) => void handleSetPublic(item, isPublic, force)}
             onUpdateTag={(item, tag) => void handleUpdateTag(item, tag)}
             onApprove={(item, approve) => void handleApprove(item, approve)}
             onBlacklist={(item) => void handleBlacklist(item)}
@@ -717,7 +758,7 @@ export default function QuestionBoxManagePage() {
             tags={tags}
             blockedSenders={blockedSenders}
             updatingBlocked={updatingBlocked}
-            receiveQuestionEmail={account?.settings.sendEmail.receiveQuestion ?? true}
+            receiveQuestionEmail={account?.settings.sendEmail.recieveQA ?? true}
             onUpdateDraft={updateDraft}
             onSaveDraft={saveDraft}
             onResetDraft={resetDraft}

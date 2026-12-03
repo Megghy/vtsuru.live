@@ -1,15 +1,26 @@
-import { getDefaultApiClient, getDefaultApiEndpoints, unwrapOk, type APIRoot } from '@vtsuru/api'
+import { getDefaultApiEndpoints, unwrapOk } from '@vtsuru/api'
 import {
   EventDataTypes,
   GoodsStatus,
   GoodsTypes,
   GuardLevel,
+  GrantLimitMode,
+  GuardLevelMatchMode,
+  GuardQuantityMode,
+  RewardGrantSource,
+  RewardGrantStatus,
   PointFrom,
   PointOrderStatus,
   ServiceFieldType,
   ServiceTimelineActor,
   VirtualKeySelectionMode,
   type APIFileModel,
+  type ResponseGoodsCategoryModel,
+  type ResponseDeleteGoodsCategoryResult,
+  type GrantRuleResponseModel,
+  type GuardMemberModel,
+  type OwnerGrantListResponse,
+  type OwnerGrantRecordModel,
   type PointGuardDuplicateApplyResult,
   type RequestPointGoodsModel,
   type ResponseGlobalPointHistoriesResult,
@@ -30,6 +41,7 @@ import {
   type TempSubPointGoodsModel,
   type VirtualAttachmentModel,
 } from '@vtsuru/api/generated'
+import { postApiFilesUpload } from '@vtsuru/api/generated/file'
 
 export type {
   APIFileModel,
@@ -52,10 +64,17 @@ export type {
   TempGuardFreeDate,
   TempSubPointGoodsModel,
   VirtualAttachmentModel,
+  OwnerGrantListResponse,
+  OwnerGrantRecordModel,
 }
 
 export {
   EventDataTypes,
+  GrantLimitMode,
+  GuardLevelMatchMode,
+  GuardQuantityMode,
+  RewardGrantSource,
+  RewardGrantStatus,
   GoodsStatus,
   GoodsTypes,
   GuardLevel,
@@ -85,122 +104,17 @@ export const POINT_MAIN_TABS = new Set<PointMainTab>([
   'guard-duplicates',
 ])
 
-export interface GoodsCategoryModel {
-  id: number
-  name: string
-  parentId?: number | null
-  sort: number
-}
+export type GoodsCategoryModel = ResponseGoodsCategoryModel
+export type DeleteGoodsCategoryResult = ResponseDeleteGoodsCategoryResult
+export type GrantRuleModel = GrantRuleResponseModel
+export type ActiveGuardMemberItem = GuardMemberModel
 
-export interface GoodsCategoryTreeNode extends GoodsCategoryModel {
-  children: GoodsCategoryModel[]
-}
-
-export interface DeleteGoodsCategoryResult {
-  deletedCategoryIds: number[]
-  affectedGoodsCount: number
-  fallbackCategoryId?: number | null
+export interface GoodsCategoryTreeNode extends ResponseGoodsCategoryModel {
+  children: ResponseGoodsCategoryModel[]
 }
 
 export const CATEGORY_FILTER_ALL = 'all'
 export const CATEGORY_FILTER_UNCATEGORIZED = 'uncategorized'
-
-export const GuardLevelMatchMode = {
-  Exact: 0,
-  AtLeast: 1,
-} as const
-export type GuardLevelMatchMode = (typeof GuardLevelMatchMode)[keyof typeof GuardLevelMatchMode]
-
-export const GuardQuantityMode = {
-  Fixed: 0,
-  PerMonth: 1,
-} as const
-export type GuardQuantityMode = (typeof GuardQuantityMode)[keyof typeof GuardQuantityMode]
-
-export const GrantLimitMode = {
-  Unlimited: 0,
-  OncePerMonth: 1,
-  OnceForever: 2,
-} as const
-export type GrantLimitMode = (typeof GrantLimitMode)[keyof typeof GrantLimitMode]
-
-export const RewardGrantStatus = {
-  Unclaimed: 0,
-  Claimed: 1,
-  Expired: 2,
-  Revoked: 3,
-  Failed: 4,
-} as const
-export type RewardGrantStatus = (typeof RewardGrantStatus)[keyof typeof RewardGrantStatus]
-
-export const RewardGrantSource = {
-  GuardAuto: 0,
-  Manual: 1,
-} as const
-export type RewardGrantSource = (typeof RewardGrantSource)[keyof typeof RewardGrantSource]
-
-export interface GrantRuleModel {
-  id: number
-  name: string
-  enabled: boolean
-  triggerType: number
-  guardLevel: GuardLevel
-  guardMatchMode: GuardLevelMatchMode
-  goodsId: number
-  subItemId?: number | null
-  goodsName: string
-  subItemName?: string | null
-  goodsType: GoodsTypes
-  goodsStatus: GoodsStatus
-  remainingStock?: number | null
-  quantityMode: GuardQuantityMode
-  quantity: number
-  limitMode: GrantLimitMode
-  expireDays?: number | null
-  remark?: string | null
-  createAt: number
-}
-
-export interface OwnerGrantRecordModel {
-  id: number
-  ruleId?: number | null
-  source: RewardGrantSource
-  ouId: string
-  uId?: number | null
-  authId?: number | null
-  isAuthed: boolean
-  receiverName: string
-  goodsId: number
-  subItemId?: number | null
-  goodsName: string
-  subItemName?: string | null
-  goodsType: GoodsTypes
-  quantity: number
-  status: RewardGrantStatus
-  failReason?: string | null
-  remark?: string | null
-  createAt: number
-  expireAt?: number | null
-  claimedAt?: number | null
-  orderId?: number | null
-}
-
-export interface OwnerGrantListResponse {
-  items: OwnerGrantRecordModel[]
-  total: number
-  unclaimedCount: number
-  claimedCount: number
-  failedCount: number
-}
-
-export interface ActiveGuardMemberItem {
-  guardOUId: string
-  username: string
-  guardLevel: string
-  accompanyDays: number
-  isActive: boolean
-  lastUpdateTime: string
-}
 
 export interface OrderStatsBadge {
   total: number
@@ -235,16 +149,8 @@ export async function uploadPointFiles(
   store: 'goods' | 'goods-private',
 ): Promise<APIFileModel[]> {
   if (files.length === 0) return []
-  const formData = new FormData()
-  for (const file of files) {
-    formData.append('files', file)
-  }
-  formData.append('store', store)
-  const res = await getDefaultApiClient().request<APIRoot<APIFileModel[]>>('/api/files/upload', {
-    method: 'POST',
-    body: formData,
-  })
-  return unwrapOk(res, '文件上传失败')
+  const res = await postApiFilesUpload({ files, store })
+  return unwrapOk(res, '文件上传失败') ?? []
 }
 
 export function buildGoodsCategoryTree(categories: GoodsCategoryModel[]): GoodsCategoryTreeNode[] {

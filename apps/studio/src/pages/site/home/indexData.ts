@@ -1,3 +1,4 @@
+import type { TempResponseSimpleStreamerModel } from '@vtsuru/api/generated'
 import type { LucideIcon } from 'lucide-react'
 import {
   Activity,
@@ -36,25 +37,8 @@ import {
   Wrench,
 } from 'lucide-react'
 
-export interface IndexStreamerModel {
-  name: string
-  uname: string
-  avatar: string
-  uid: number
-  roomId: number
-  title: string
-  cover: string
-  isStreaming: boolean
-  parentArea: string
-  area: string
-  liveStartedAt: number
-  reserveTitle?: string
+export type IndexStreamerModel = Omit<TempResponseSimpleStreamerModel, 'reserveAt'> & {
   reserveAt?: number
-}
-
-export interface IndexDataModel {
-  userCount: number
-  streamers: IndexStreamerModel[]
 }
 
 export type FeatureCategory = 'all' | 'live' | 'page' | 'data' | 'efficiency'

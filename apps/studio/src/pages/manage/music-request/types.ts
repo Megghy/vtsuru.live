@@ -1,15 +1,13 @@
+import {
+  SongPlatform,
+  type DanmakuUserInfo,
+  type GuardLevel,
+  type ResponseSongModel,
+  type SettingMusicRequest,
+} from '@vtsuru/api/generated'
 import type { OverlaySurfaceStyle } from '@vtsuru/ui'
 
-export const SONG_PLATFORM = {
-  Custom: 0,
-  Netease: 1,
-  FiveSing: 2,
-  Kugou: 3,
-  Bilibili: 4,
-  Kuwo: 5,
-  Migu: 6,
-  Local: 7,
-} as const
+export const SONG_PLATFORM = SongPlatform
 
 export type MusicSearchPlatform = 'netease' | 'kugou' | 'bilibili' | 'fivesing'
 
@@ -29,35 +27,9 @@ export const OBS_STYLE_OPTIONS: ReadonlyArray<{ value: OverlaySurfaceStyle; labe
   { value: 'transparent', label: '纯透明描边 (transparent)' },
 ]
 
-export interface SongModel {
-  key: string
-  id: number
-  sourceId?: string | null
-  name: string
-  translateName?: string | null
-  author: string[]
-  from: number
-  url?: string | null
-  cover?: string | null
-  durationMs?: number | null
-  isDisabled?: boolean | null
-  aliases: string[]
-  tags: string[]
-  lyricOffsetMs: number
-  createTime: number
-  updateTime: number
-}
+export type SongModel = ResponseSongModel
 
-export interface DanmakuRequester {
-  name: string
-  uid?: number | null
-  oid?: string | null
-  guard_level: number
-  fans_medal_level: number
-  fans_medal_name: string
-  fans_medal_wearing_status: boolean
-  face: string
-}
+export type DanmakuRequester = DanmakuUserInfo
 
 export interface WaitingMusicItem {
   requestId: string
@@ -157,7 +129,7 @@ function normalizeMusicSearchPlatform(
 }
 
 export function normalizeFullMusicRequestSettings(
-  raw: Partial<FullMusicRequestSettings> | Record<string, unknown> | null | undefined,
+  raw: Partial<SettingMusicRequest> | Record<string, unknown> | null | undefined,
 ): FullMusicRequestSettings {
   const base = createDefaultFullMusicRequestSettings()
   if (!raw || typeof raw !== 'object') return base
@@ -259,13 +231,16 @@ export function normalizeFullMusicRequestSettings(
   }
 }
 
-export function normalizeSongModel(raw: Partial<SongModel> & { name: string }): SongModel {
+export function normalizeSongModel(
+  raw: Pick<ResponseSongModel, 'name'> & Partial<ResponseSongModel>,
+): SongModel {
   const from = typeof raw.from === 'number' ? raw.from : SONG_PLATFORM.Netease
   const id = typeof raw.id === 'number' ? raw.id : 0
   const key =
     raw.key ||
     `song-${from}-${raw.sourceId || id || Date.now()}-${Math.random().toString(36).slice(2, 6)}`
   return {
+    ...raw,
     key,
     id,
     sourceId: raw.sourceId ?? (id > 0 ? String(id) : null),
@@ -334,7 +309,7 @@ export function isSameSong(
   return a.name.trim().toLowerCase() === b.name.trim().toLowerCase()
 }
 
-export function createDemoRequester(name: string, guardLevel = 0): DanmakuRequester {
+export function createDemoRequester(name: string, guardLevel: GuardLevel = 0): DanmakuRequester {
   return {
     name,
     uid: 100000 + Math.floor(Math.random() * 90000),

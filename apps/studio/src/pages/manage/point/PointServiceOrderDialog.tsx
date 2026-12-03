@@ -1,3 +1,7 @@
+import type {
+  GetApiPointServiceOrderOwnerParams,
+  ServiceOwnerUpdateRequest,
+} from '@vtsuru/api/generated'
 import { ServiceTimelineType } from '@vtsuru/api/generated'
 import {
   Alert,
@@ -98,7 +102,7 @@ function ServiceOrderDialogBody({
       try {
         const detail = await studioGet<ResponsePointOrder2OwnerModel>(
           '/api/point/service-order/owner',
-          { params: { id: order.id } },
+          { params: { id: order.id } satisfies GetApiPointServiceOrderOwnerParams },
         )
         if (cancelled) return
         setCurrent(detail)
@@ -179,7 +183,7 @@ function ServiceOrderDialogBody({
             ...(appointmentTs ? { appointmentAt: appointmentTs } : {}),
             ...(deliveryUrl.trim() ? { deliveryUrl: deliveryUrl.trim() } : {}),
             ...(note.trim() ? { message: note.trim() } : {}),
-          },
+          } satisfies ServiceOwnerUpdateRequest,
         )
       }
       setCurrent(updated)

@@ -8,6 +8,7 @@
 import type {
   GetApiScheduleBiliReserveParams,
   GetApiScheduleGetParams,
+  GetApiScheduleIdIcsParams,
   PostApiScheduleBiliReserveAutoSyncParams,
   PostApiScheduleDeleteItemParams,
   PostApiScheduleDeleteParams,
@@ -21,6 +22,35 @@ import type {
 } from '../model';
 
 import { vtsuruMutator } from '../../client.ts';
+
+export const getGetApiScheduleIdIcsUrl = (id: string,
+    params?: GetApiScheduleIdIcsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/schedule/${id}.ics?${stringifiedParams}` : `/api/schedule/${id}.ics`
+}
+
+export const getApiScheduleIdIcs = async (id: string,
+    params?: GetApiScheduleIdIcsParams, options?: Parameters<typeof vtsuruMutator>[1]): Promise<Blob> => {
+
+  return vtsuruMutator<Blob>(getGetApiScheduleIdIcsUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
 
 export const getPostApiScheduleAddBatchUrl = () => {
 

@@ -24,11 +24,13 @@ import {
   Moon,
   Radio,
   Search,
+  Sparkles,
   Sun,
   UserCheck,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 
+import { useOpenAssistant } from '../assistant/AssistantHost'
 import { useStudioTheme } from '../auth/theme'
 import { STREAMER_NAV_GROUPS, STREAMER_TOP_ACTIONS, USER_NAV_GROUPS } from './navigation'
 
@@ -98,6 +100,7 @@ export function CommandPalette({
   publicPageHref,
 }: CommandPaletteProps) {
   const navigate = useNavigate()
+  const openAssistant = useOpenAssistant()
   const mode = useStudioTheme((state) => state.mode)
   const cycleTheme = useStudioTheme((state) => state.cycleTheme)
   const [query, setQuery] = useState('')
@@ -251,8 +254,21 @@ export function CommandPalette({
       },
     ]
 
+    if (openAssistant) {
+      topCommands.unshift({
+        id: 'action-assistant',
+        label: '打开 AI 助手',
+        group: '快捷操作',
+        keywords: 'assistant ai bot 助手',
+        icon: Sparkles,
+        action: () => {
+          onOpenChange(false)
+          openAssistant()
+        },
+      })
+    }
     return [...topCommands, ...streamerCommands, ...userCommands, ...siteCommands]
-  }, [publicPageHref, themeLabel, ThemeIcon, cycleTheme, onOpenChange])
+  }, [publicPageHref, themeLabel, ThemeIcon, cycleTheme, onOpenChange, openAssistant])
 
   const filteredCommands = useMemo(() => {
     const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean)

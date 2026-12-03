@@ -1,10 +1,15 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from '@tanstack/react-router'
+import { unwrapOk } from '@vtsuru/api'
 import {
   VideoStatus,
   type ReponseVideoCollectVideo,
   type ResponseVideoCollectDetail,
 } from '@vtsuru/api/generated'
+import {
+  getApiVideoCollectGet,
+  postApiVideoCollectSetWatched,
+} from '@vtsuru/api/generated/video-collect'
 import {
   Button,
   Empty,
@@ -34,7 +39,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { studioGet, studioPost } from '../../auth/account'
+import { withAsParam } from '../../auth/account'
 import { useAccount } from '../../auth/useAccount'
 import { PublicSiteHeader } from '../../layout/PublicSiteHeader'
 import { attachObsStoreSession, createObsStoreScope } from '../manage/obs-store/obsStoreSession'
@@ -120,10 +125,8 @@ export default function VideoCollectListPage() {
 
   const detailQuery = useQuery({
     queryKey: ['video-collect', 'list', id],
-    queryFn: () =>
-      studioGet<ResponseVideoCollectDetail>('/api/video-collect/get', {
-        params: { id },
-      }),
+    queryFn: async ({ signal }) =>
+      unwrapOk(await getApiVideoCollectGet({ id }, withAsParam({ signal }))),
     enabled: !useDemoData && Boolean(id),
     staleTime: 15_000,
     retry: false,
@@ -284,11 +287,9 @@ export default function VideoCollectListPage() {
           demoSetWatched(table.id, bvids, watched)
           setDemoRevision((v) => v + 1)
         } else {
-          await studioPost('/api/video-collect/set-watched', {
-            id: table.id,
-            bvids,
-            watched,
-          })
+          unwrapOk(
+            await postApiVideoCollectSetWatched({ id: table.id, bvids, watched }, withAsParam()),
+          )
           queryClient.setQueryData<ResponseVideoCollectDetail>(
             ['video-collect', 'list', id],
             (prev) => {

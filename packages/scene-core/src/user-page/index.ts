@@ -27,6 +27,7 @@ export {
   type BlockPageTheme,
   type BlockType,
   type BlockVisibility,
+  type ContribPageRef,
   type CustomTsxAsset,
   type CustomTsxProps,
   type UserFeatureDefinition,

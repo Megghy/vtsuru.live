@@ -4,6 +4,7 @@ import {
   normalizeCustomTsxProps,
   type BlockNode,
   type BlockVisibility,
+  type ContribPageRef,
   type UserPageConfig,
   type UserPageRenderMode,
   type UserPagesSettings,
@@ -78,6 +79,52 @@ function datetimeLocalToUnix(raw: string): number | undefined {
   if (!s) return undefined
   const ms = Date.parse(s)
   return Number.isFinite(ms) && ms > 0 ? Math.floor(ms / 1000) : undefined
+}
+
+const DEFAULT_CONTRIB_PAGE = { scope: 'global', pageId: '' } satisfies ContribPageRef
+
+function ContribPageFields({
+  reference,
+  onChange,
+}: {
+  reference: ContribPageRef
+  onChange: (changes: Partial<ContribPageRef>) => void
+}) {
+  return (
+    <div className="space-y-3">
+      <FormField label="投稿范围">
+        <Select
+          value={reference.scope}
+          onValueChange={(scope) => {
+            if (scope) onChange({ scope })
+          }}
+        >
+          <SelectTrigger className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="global">全部主播</SelectItem>
+            <SelectItem value="streamer">指定主播</SelectItem>
+          </SelectContent>
+        </Select>
+      </FormField>
+      <FormField label="投稿页面 ID">
+        <Input
+          value={reference.pageId}
+          onChange={(event) => onChange({ pageId: event.target.value.trim() })}
+        />
+      </FormField>
+      {reference.scope === 'streamer' && (
+        <FormField label="主播 ID">
+          <NumberField
+            min={1}
+            value={reference.streamerId}
+            onValueChange={(streamerId) => onChange({ streamerId: streamerId ?? undefined })}
+          />
+        </FormField>
+      )}
+    </div>
+  )
 }
 
 const UNFRAMED_BY_DEFAULT = new Set([
@@ -492,6 +539,9 @@ export function BlockInspector({
                     if (nextMode === 'block' && !page.block) {
                       page.block = { version: 1, blocks: [] }
                     }
+                    if (nextMode === 'contrib' && !page.contrib) {
+                      page.contrib = { ...DEFAULT_CONTRIB_PAGE }
+                    }
                     if (nextMode === 'custom' && !page.custom) {
                       page.custom = normalizeCustomTsxProps({
                         tsxSource: DEFAULT_CUSTOM_TSX_TEMPLATE,
@@ -513,6 +563,17 @@ export function BlockInspector({
                 </SelectContent>
               </Select>
             </FormField>
+
+            {activePage.mode === 'contrib' && (
+              <ContribPageFields
+                reference={activePage.contrib ?? DEFAULT_CONTRIB_PAGE}
+                onChange={(changes) =>
+                  onUpdateActivePage((page) => {
+                    page.contrib = { ...(page.contrib ?? DEFAULT_CONTRIB_PAGE), ...changes }
+                  }, '更新社区投稿页面')
+                }
+              />
+            )}
 
             {activePage.mode === 'custom' ? (
               <div className="rounded-lg border border-border bg-muted/30 p-3 space-y-2.5">

@@ -1,5 +1,16 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiBusinessError, getDefaultApiEndpoints } from '@vtsuru/api'
+import type {
+  GetApiScheduleBiliReserveParams,
+  GetApiScheduleGetParams,
+  PostApiScheduleBiliReserveAutoSyncParams,
+  PostApiScheduleDeleteParams,
+  RequestCopyScheduleModel,
+  RequestUpdateScheduleModel,
+  ResponseBiliLiveReserveModel,
+  ResponseScheduleModel,
+} from '@vtsuru/api/generated'
+import { getGetApiScheduleIdIcsUrl } from '@vtsuru/api/generated/schedule'
 import {
   Badge,
   Button,
@@ -107,8 +118,8 @@ export default function ScheduleManagePage() {
     queryFn: async () => {
       if (isDemoMode) return demoSchedules
       if (!account?.id) return []
-      const list = await studioGet<ScheduleWeekModel[]>('/api/schedule/get', {
-        params: { id: String(account.id) },
+      const list = await studioGet<ResponseScheduleModel[]>('/api/schedule/get', {
+        params: { id: String(account.id) } satisfies GetApiScheduleGetParams,
       })
       return sortSchedules((Array.isArray(list) ? list : []).map(normalizeScheduleWeek))
     },
@@ -121,8 +132,8 @@ export default function ScheduleManagePage() {
     queryFn: async () => {
       if (isDemoMode) return demoReserve
       if (!account?.id) return createDemoBiliReserve()
-      return studioGet<BiliLiveReserveState>('/api/schedule/bili-reserve', {
-        params: { id: String(account.id) },
+      return studioGet<ResponseBiliLiveReserveModel>('/api/schedule/bili-reserve', {
+        params: { id: String(account.id) } satisfies GetApiScheduleBiliReserveParams,
       })
     },
     enabled: Boolean(account?.id || isDemoMode),
@@ -169,7 +180,10 @@ export default function ScheduleManagePage() {
   }, [schedules])
 
   const publicUrl = `${getStudioOrigin()}/@${encodeURIComponent(account?.name || 'demo')}/schedule`
-  const icalUrl = `${getDefaultApiEndpoints().origin}api/schedule/${account?.id || 10001}.ics`
+  const icalUrl = new URL(
+    getGetApiScheduleIdIcsUrl(String(account?.id || 10001)),
+    getDefaultApiEndpoints().origin,
+  ).toString()
 
   const updateScheduleStore = (nextWeek: ScheduleWeekModel) => {
     if (isDemoMode) {
@@ -211,12 +225,12 @@ export default function ScheduleManagePage() {
       return true
     }
     try {
-      const updated = await studioPost<ScheduleWeekModel>('/api/schedule/update', {
+      const updated = await studioPost<ResponseScheduleModel>('/api/schedule/update', {
         year,
         week,
         days: sanitized,
         expectedVersion,
-      })
+      } satisfies RequestUpdateScheduleModel)
       updateScheduleStore(normalizeScheduleWeek(updated))
       return true
     } catch (err) {
@@ -351,12 +365,12 @@ export default function ScheduleManagePage() {
       return
     }
     try {
-      await studioPost('/api/schedule/delete', undefined, {
+      await studioPost<ResponseScheduleModel>('/api/schedule/delete', undefined, {
         params: {
           year: selectedYear,
           week: selectedWeek,
           expectedVersion: activeSchedule.version ?? '',
-        },
+        } satisfies PostApiScheduleDeleteParams,
       })
       toast.success('已删除本周日程')
       await queryClient.invalidateQueries({ queryKey: ['schedule', 'list'] })
@@ -401,7 +415,7 @@ export default function ScheduleManagePage() {
         toast.success(`已复制到 ${targetYear} 年第 ${targetWeek} 周`)
         return
       }
-      const copied = await studioPost<ScheduleWeekModel>('/api/schedule/copy', {
+      const copied = await studioPost<ResponseScheduleModel>('/api/schedule/copy', {
         sourceYear: activeSchedule.year,
         sourceWeek: activeSchedule.week,
         targetYear,
@@ -409,7 +423,7 @@ export default function ScheduleManagePage() {
         sourceVersion: activeSchedule.version ?? '',
         targetVersion: target?.version ?? '',
         mode,
-      })
+      } satisfies RequestCopyScheduleModel)
       updateScheduleStore(normalizeScheduleWeek(copied))
       setSelectedYear(targetYear)
       setSelectedWeek(targetWeek)
@@ -470,7 +484,9 @@ export default function ScheduleManagePage() {
         toast.success('已刷新 B 站直播预约列表')
         return
       }
-      const res = await studioPost<BiliLiveReserveState>('/api/schedule/bili-reserve/refresh')
+      const res = await studioPost<ResponseBiliLiveReserveModel>(
+        '/api/schedule/bili-reserve/refresh',
+      )
       queryClient.setQueryData(['schedule', 'bili-reserve', account?.id, isDemoMode], res)
       toast.success('已刷新 B 站直播预约列表')
     } catch (err) {
@@ -488,10 +504,10 @@ export default function ScheduleManagePage() {
         toast.success(enable ? '已开启预约自动写入日程表' : '已关闭预约自动写入日程表')
         return
       }
-      const res = await studioPost<BiliLiveReserveState>(
+      const res = await studioPost<ResponseBiliLiveReserveModel>(
         '/api/schedule/bili-reserve/auto-sync',
         undefined,
-        { params: { enable } },
+        { params: { enable } satisfies PostApiScheduleBiliReserveAutoSyncParams },
       )
       queryClient.setQueryData(['schedule', 'bili-reserve', account?.id, isDemoMode], res)
       toast.success(enable ? '已开启预约自动写入日程表' : '已关闭预约自动写入日程表')
@@ -777,9 +793,9 @@ export default function ScheduleManagePage() {
                   className="flex-between gap-2 rounded-md border border-border bg-muted/30 px-3 py-2 text-xs"
                 >
                   <div className="min-w-0 space-y-0.5">
-                    <div className="font-medium text-foreground truncate">{item.name}</div>
+                    <div className="font-medium text-foreground truncate">{item.title}</div>
                     <div className="text-[11px] text-muted-foreground tabular-nums">
-                      预计开播：{formatReserveTime(item.startTime)} · {item.reserveTotal} 人预约
+                      预计开播：{formatReserveTime(item.planStart)} · {item.total} 人预约
                     </div>
                   </div>
                   <Badge variant="outline">B 站预约</Badge>

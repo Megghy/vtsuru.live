@@ -1,5 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
+import type {
+  GetApiForumMyActivityParams,
+  ResponseMyForumActivityItem,
+} from '@vtsuru/api/generated'
 import {
   Avatar,
   AvatarFallback,
@@ -18,12 +22,7 @@ import { ExternalLink, FileText, Heart, Lock, MessageSquare, Pin, RefreshCw } fr
 import { useState } from 'react'
 
 import { useAccount } from '../../../auth/useAccount'
-import {
-  biliGetPaginated,
-  extractErrorMessage,
-  formatDateTime,
-  type MyForumActivityRecord,
-} from './userCenterApi'
+import { biliGetPaginated, extractErrorMessage, formatDateTime } from './userCenterApi'
 import { PaginationBar } from './UserCenterPrimitives'
 import { createDemoForumActivities } from './userDemoData'
 
@@ -46,13 +45,13 @@ export function UserForumPage() {
           total: list.length,
         }
       }
-      return biliGetPaginated<MyForumActivityRecord>(
+      return biliGetPaginated<ResponseMyForumActivityItem>(
         '/api/forum/my-activity',
         {
           type: activeType,
           pageNum: page - 1,
           pageSize,
-        },
+        } satisfies GetApiForumMyActivityParams,
         hasStationSession,
       )
     },

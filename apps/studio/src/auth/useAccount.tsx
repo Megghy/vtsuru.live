@@ -6,9 +6,11 @@ import {
   getSelectedBiliCredential,
   useAuthCredentialRevision,
   useSelectedBiliCredential,
+  unwrapOk,
   writeSelectedBiliToken,
 } from '@vtsuru/api'
 import type { ResponseBiliAuthModel } from '@vtsuru/api/generated'
+import { getApiPointUserGrantsCount } from '@vtsuru/api/generated/point'
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react'
 import { useStore } from 'zustand'
 
@@ -21,7 +23,7 @@ import {
 } from './account'
 import { createAccountStore } from './account-store'
 import {
-  biliGet,
+  buildBiliAuthHeaders,
   captureBiliAuthHash,
   fetchStandaloneBiliInfo,
   migrateStandaloneBiliToken,
@@ -132,16 +134,11 @@ function useAccountQueries() {
   const biliAuth = useMemo(() => normalizeBiliAuth(biliAuthRaw, account), [biliAuthRaw, account])
   const grants = useQuery({
     queryKey: [...GRANTS, authRevision, biliRevision, account?.id ?? 0, biliAuth?.id ?? 0],
-    queryFn: ({ signal }) =>
-      biliGet<number>(
-        '/api/point/user/grants/count',
-        {
-          signal,
-          headers:
-            !hasStationSession && biliSelectedToken ? { 'Bili-Auth': biliSelectedToken } : {},
-        },
-        hasStationSession,
-      ),
+    queryFn: async ({ signal }) => {
+      const headers = buildBiliAuthHeaders(hasStationSession)
+      if (!hasStationSession && biliSelectedToken) headers['Bili-Auth'] = biliSelectedToken
+      return unwrapOk(await getApiPointUserGrantsCount({ signal, headers }))
+    },
     enabled: !isDemoMode && Boolean(biliAuth?.isAuthed),
     staleTime: 30_000,
     retry: false,

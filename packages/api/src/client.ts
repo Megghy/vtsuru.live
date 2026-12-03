@@ -180,10 +180,22 @@ export class ApiClient {
         this.onUnauthorized?.()
       }
 
-      const contentType = response.headers.get('content-type') ?? ''
-      const payload = contentType.includes('application/json')
-        ? await response.json()
-        : await response.text()
+      const contentType =
+        response.headers.get('content-type')?.split(';', 1)[0]?.toLowerCase() ?? ''
+      let payload: unknown
+      if (contentType === 'application/json' || contentType.endsWith('+json')) {
+        payload = await response.json()
+      } else if (
+        response.ok &&
+        (contentType.startsWith('audio/') ||
+          contentType.startsWith('image/') ||
+          contentType === 'application/octet-stream' ||
+          contentType === 'text/calendar')
+      ) {
+        payload = await response.blob()
+      } else {
+        payload = await response.text()
+      }
 
       if (!response.ok) {
         throw new ApiHttpError(response.status, url.toString(), payload)
@@ -222,7 +234,10 @@ export function getDefaultApiClient(): ApiClient {
   return defaultClient
 }
 
-export function vtsuruMutator<TResponse>(url: string, options?: RequestInit): Promise<TResponse> {
+export function vtsuruMutator<TResponse>(
+  url: string,
+  options?: RequestInit & Pick<ApiRequestOptions, 'params'>,
+): Promise<TResponse> {
   const headers: Record<string, string> = {}
   if (options?.headers) {
     new Headers(options.headers).forEach((value, key) => {
@@ -232,6 +247,7 @@ export function vtsuruMutator<TResponse>(url: string, options?: RequestInit): Pr
   return getDefaultApiClient().request<TResponse>(url, {
     method: (options?.method as ApiRequestOptions['method']) ?? 'GET',
     headers,
+    params: options?.params,
     body: options?.body ?? undefined,
     signal: options?.signal ?? undefined,
   })

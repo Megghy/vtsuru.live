@@ -1,4 +1,9 @@
-import { getDefaultApiClient, getDefaultRealtimeBus } from '@vtsuru/api'
+import { getDefaultRealtimeBus, unwrapOk } from '@vtsuru/api'
+import {
+  getApiUserConfigGet,
+  getApiUserConfigGetHash,
+  getApiUserConfigGetUser,
+} from '@vtsuru/api/generated/config'
 import {
   DanmakuEventEmitter,
   DEFAULT_DANMUJI_CONFIG,
@@ -33,7 +38,6 @@ import {
   readBool,
   readNum,
   readStr,
-  unwrapApiPayload,
 } from '../lib/obs-params'
 
 export interface DanmujiPageProps {
@@ -290,25 +294,18 @@ export default function DanmujiPage({ params }: DanmujiPageProps) {
   useEffect(() => {
     if (demoMode || (!token && !uidParam)) return
     let disposed = false
-    const client = getDefaultApiClient()
+    const options = { headers: token ? { Authorization: `Bearer ${token}` } : undefined }
+    const configQuery = { name: 'danmuji-config' }
 
     const pollConfig = async () => {
       try {
-        const hashParams: Record<string, string> = { name: 'danmuji-config' }
-        if (token) hashParams.token = token
-        const hashRes = await client.request<unknown>('/api/user-config/get-hash', {
-          params: hashParams,
-        })
-        const nextHash = String(unwrapApiPayload(hashRes) ?? '')
+        const nextHash = unwrapOk(await getApiUserConfigGetHash(configQuery, options))
         if (!disposed && nextHash && nextHash !== configHashRef.current) {
-          const cfgPath = uidParam ? '/api/user-config/get-user' : '/api/user-config/get'
-          const cfgParams: Record<string, string> = { name: 'danmuji-config' }
-          if (uidParam) cfgParams.id = uidParam
-          if (token) cfgParams.token = token
-          const cfgRes = await client.request<unknown>(cfgPath, { params: cfgParams })
-          const rawStr = unwrapApiPayload(cfgRes)
-          const parsedObj =
-            typeof rawStr === 'string' && rawStr.trim() ? JSON.parse(rawStr) : rawStr
+          const cfgRes = uidParam
+            ? await getApiUserConfigGetUser({ ...configQuery, id: Number(uidParam) }, options)
+            : await getApiUserConfigGet(configQuery, options)
+          const rawConfig = unwrapOk(cfgRes)
+          const parsedObj = rawConfig?.trim() ? JSON.parse(rawConfig) : null
           if (!disposed) {
             setCloudConfig(parseCloudDanmujiConfig(parsedObj))
             configHashRef.current = nextHash

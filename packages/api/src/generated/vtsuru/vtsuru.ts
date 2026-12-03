@@ -6,6 +6,8 @@
  * OpenAPI spec version: v1
  */
 import type {
+  BiliUserApiResponse,
+  GetApiVtsuruGenFaceValueParams,
   GetApiVtsuruUserFaceIdParams,
   ResponseResult,
   ResponseResultOfIEnumerableOfTempResponseEmoiconModel,
@@ -26,9 +28,9 @@ export const getGetApiVtsuruBiliUserInfoUIdUrl = (uId: number,) => {
   return `/api/vtsuru/bili-user-info/${uId}`
 }
 
-export const getApiVtsuruBiliUserInfoUId = async (uId: number, options?: Parameters<typeof vtsuruMutator>[1]): Promise<void> => {
+export const getApiVtsuruBiliUserInfoUId = async (uId: number, options?: Parameters<typeof vtsuruMutator>[1]): Promise<BiliUserApiResponse> => {
 
-  return vtsuruMutator<void>(getGetApiVtsuruBiliUserInfoUIdUrl(uId),
+  return vtsuruMutator<BiliUserApiResponse>(getGetApiVtsuruBiliUserInfoUIdUrl(uId),
   {
     ...options,
     method: 'GET'
@@ -129,6 +131,35 @@ export const getGetApiVtsuruFaceIdUrl = (id: string,) => {
 export const getApiVtsuruFaceId = async (id: string, options?: Parameters<typeof vtsuruMutator>[1]): Promise<void> => {
 
   return vtsuruMutator<void>(getGetApiVtsuruFaceIdUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+export const getGetApiVtsuruGenFaceValueUrl = (value: string,
+    params?: GetApiVtsuruGenFaceValueParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/vtsuru/gen-face/${value}?${stringifiedParams}` : `/api/vtsuru/gen-face/${value}`
+}
+
+export const getApiVtsuruGenFaceValue = async (value: string,
+    params?: GetApiVtsuruGenFaceValueParams, options?: Parameters<typeof vtsuruMutator>[1]): Promise<Blob> => {
+
+  return vtsuruMutator<Blob>(getGetApiVtsuruGenFaceValueUrl(value,params),
   {
     ...options,
     method: 'GET'

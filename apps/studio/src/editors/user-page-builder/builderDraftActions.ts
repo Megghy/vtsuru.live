@@ -1,8 +1,15 @@
-import type { MyUserPagesStateResponse } from '@vtsuru/api/generated'
+import { unwrapOk } from '@vtsuru/api'
+import {
+  getApiUserPagesGetMy,
+  postApiUserPagesClearDraft,
+  postApiUserPagesPublish,
+  postApiUserPagesRollback,
+  postApiUserPagesSaveDraft,
+} from '@vtsuru/api/generated/user-pages'
 import { migrateUserPagesSettings, type UserPagesSettings } from '@vtsuru/scene-core/user-page'
 import { toast } from '@vtsuru/ui'
 
-import { studioGet, studioPost } from '../../auth/account'
+import { withAsParam } from '../../auth/account'
 import { createDemoUserPagesSettings } from './blockCatalog'
 import { resolveBuilderFileUrl } from './fileResources'
 import {
@@ -130,7 +137,7 @@ export function createBuilderDraftActions(
 
   async function fetchAndSyncRemote(signal: AbortSignal, skipConflictCheck = false) {
     const [rawState, localDraft] = await Promise.all([
-      studioGet<MyUserPagesStateResponse>('/api/user-pages/get-my', { signal }),
+      getApiUserPagesGetMy(withAsParam({ signal })).then((response) => unwrapOk(response)),
       skipConflictCheck ? null : readLocalUserPagesDraft(accountId),
     ])
     if (signal.aborted) return
@@ -212,10 +219,11 @@ export function createBuilderDraftActions(
       }
       let baseSnapshot = submitted.baseSnapshot
       if (!isDemoMode) {
-        const raw = await studioPost<string>(
-          '/api/user-pages/save-draft',
-          { json: JSON.stringify(payload) },
-          { signal },
+        const raw = unwrapOk(
+          await postApiUserPagesSaveDraft(
+            { json: JSON.stringify(payload) },
+            withAsParam({ signal }),
+          ),
         )
         baseSnapshot = JSON.stringify(raw?.trim() ? parseUserPagesJson(raw) : payload)
       }
@@ -238,7 +246,7 @@ export function createBuilderDraftActions(
       }
       const raw = isDemoMode
         ? null
-        : await studioPost<string>('/api/user-pages/publish', { json }, { signal })
+        : unwrapOk(await postApiUserPagesPublish({ json }, withAsParam({ signal })))
       if (signal.aborted) return
       const persisted = raw?.trim() ? parseUserPagesJson(raw) : payload
       get().finishPublish(
@@ -267,7 +275,10 @@ export function createBuilderDraftActions(
       rollback ? 'isRollingBack' : 'isClearingDraft',
       rollback ? '回滚失败' : '清空草稿失败',
       async (signal) => {
-        if (!isDemoMode) await studioPost(`/api/user-pages/${kind}`, undefined, { signal })
+        if (!isDemoMode) {
+          const operation = rollback ? postApiUserPagesRollback : postApiUserPagesClearDraft
+          unwrapOk(await operation(withAsParam({ signal })))
+        }
         if (signal.aborted) return
         await queueLocal(() => clearLocalUserPagesDraft(accountId))
         if (signal.aborted) return

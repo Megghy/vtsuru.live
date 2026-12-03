@@ -1,3 +1,9 @@
+import type {
+  ResponseUserBasicInfo,
+  PostApiAccountBlackListAddBiliParams,
+  PostApiAccountBlackListDeleteBiliParams,
+  PostApiAccountBlackListDeleteParams,
+} from '@vtsuru/api/generated'
 import {
   Alert,
   AlertDescription,
@@ -19,10 +25,7 @@ import { useMemo, useState } from 'react'
 
 import { studioPost } from '../../../auth/account'
 
-export interface SiteBlacklistUser {
-  id: number
-  name: string
-}
+export type SiteBlacklistUser = ResponseUserBasicInfo
 
 /** 将 B 站数字 UID 编码为后端约定 OUId (与旧站 GuidUtils.numToGuid 对齐) */
 function uidToOuid(uid: number): string {
@@ -132,7 +135,7 @@ export function BlacklistTab({
     try {
       if (!isDemoMode) {
         await studioPost('/api/account/black-list/add-bili', undefined, {
-          params: { id: ouid, name: displayName },
+          params: { id: ouid, name: displayName } satisfies PostApiAccountBlackListAddBiliParams,
         })
       }
       onBiliBlackListChange({ ...biliBlackList, [ouid]: displayName })
@@ -159,7 +162,7 @@ export function BlacklistTab({
     try {
       if (!isDemoMode) {
         await studioPost('/api/account/black-list/delete-bili', undefined, {
-          params: { id: ouid },
+          params: { id: ouid } satisfies PostApiAccountBlackListDeleteBiliParams,
         })
       }
       const next = { ...biliBlackList }
@@ -191,7 +194,7 @@ export function BlacklistTab({
         await Promise.all(
           selectedOuids.map((ouid) =>
             studioPost('/api/account/black-list/delete-bili', undefined, {
-              params: { id: ouid },
+              params: { id: ouid } satisfies PostApiAccountBlackListDeleteBiliParams,
             }),
           ),
         )
@@ -222,7 +225,7 @@ export function BlacklistTab({
     try {
       if (!isDemoMode) {
         await studioPost('/api/account/black-list/delete', undefined, {
-          params: { id: user.id },
+          params: { id: user.id } satisfies PostApiAccountBlackListDeleteParams,
         })
       }
       onSiteBlackListChange(siteBlackList.filter((item) => item.id !== user.id))

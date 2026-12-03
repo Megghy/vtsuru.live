@@ -123,8 +123,8 @@ export function FeedbackDetailPanel({
         <div className="flex-1 flex-center py-16">
           <Empty
             icon={<MessageSquarePlus className="size-8" />}
-            title="选择一个工单查看详情"
-            description="点击左侧列表或公开工单卡片以阅读回复记录。"
+            title={selectedId ? '该工单不可访问或已被删除' : '选择一个工单查看详情'}
+            description={selectedId ? undefined : '点击左侧列表或公开工单卡片以阅读回复记录。'}
           />
         </div>
       ) : (

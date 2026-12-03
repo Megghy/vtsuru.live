@@ -1,20 +1,9 @@
-import { Badge, Button, FormField, Input, Textarea, toast } from '@vtsuru/ui'
-import {
-  ArrowRight,
-  Compass,
-  ExternalLink,
-  Heart,
-  Link2,
-  ListTree,
-  MessageSquarePlus,
-  Send,
-  Sparkles,
-} from 'lucide-react'
-import { useState } from 'react'
+import { Badge, Button } from '@vtsuru/ui'
+import { ArrowRight, Compass, ExternalLink, Heart, Link2, ListTree, Sparkles } from 'lucide-react'
 
-import { sendPublicQuestion } from '../api/public-mutations'
 import { usePublicPage } from '../context/public-page-context'
 import { BlockCard } from './BlockCard'
+export { ButtonsBlock, SingleButtonBlock } from './button-blocks'
 import {
   arrProp,
   asRecord,
@@ -83,63 +72,6 @@ export function LinksBlock({ node }: BlockRendererProps) {
         })}
       </div>
     </BlockCard>
-  )
-}
-
-export function SingleButtonBlock({ node }: BlockRendererProps) {
-  const { navigateTo } = usePublicPage()
-  const p = asRecord(node.props)
-  const label = strProp(p, 'label') || strProp(p, 'text') || '立即前往'
-  const url = strProp(p, 'url') || strProp(p, 'href') || strProp(p, 'target')
-  const align = strProp(p, 'align', 'left')
-  const fullWidth = boolProp(p, 'fullWidth', false)
-  const variant = strProp(p, 'variant', 'default') as 'default' | 'outline' | 'secondary'
-
-  const alignClass =
-    align === 'center' ? 'justify-center' : align === 'right' ? 'justify-end' : 'justify-start'
-
-  return (
-    <div className={`flex ${alignClass}`}>
-      <Button
-        variant={variant === 'outline' || variant === 'secondary' ? variant : 'default'}
-        className={fullWidth ? 'w-full' : undefined}
-        onClick={() => openHrefOrRoute(url, navigateTo)}
-      >
-        <span>{label}</span>
-        <ArrowRight className="size-3.5" />
-      </Button>
-    </div>
-  )
-}
-
-export function ButtonsBlock({ node }: BlockRendererProps) {
-  const { navigateTo } = usePublicPage()
-  const p = asRecord(node.props)
-  const items =
-    arrProp<Record<string, unknown>>(p, 'items').length > 0
-      ? arrProp<Record<string, unknown>>(p, 'items')
-      : arrProp<Record<string, unknown>>(p, 'buttons')
-  const align = strProp(p, 'align', 'left')
-  const alignClass =
-    align === 'center' ? 'justify-center' : align === 'right' ? 'justify-end' : 'justify-start'
-
-  return (
-    <div className={`flex flex-wrap gap-2 ${alignClass}`}>
-      {items.map((item, idx) => {
-        const label = strProp(item, 'label') || strProp(item, 'text') || `按钮 ${idx + 1}`
-        const url = strProp(item, 'url') || strProp(item, 'href') || strProp(item, 'target')
-        const variant = strProp(item, 'variant', idx === 0 ? 'default' : 'outline')
-        return (
-          <Button
-            key={idx}
-            variant={variant === 'outline' || variant === 'secondary' ? variant : 'default'}
-            onClick={() => openHrefOrRoute(url, navigateTo)}
-          >
-            <span>{label}</span>
-          </Button>
-        )
-      })}
-    </div>
   )
 }
 
@@ -218,84 +150,6 @@ export function SectionNavBlock({ node, allBlocks }: BlockRendererProps) {
           </Button>
         ))}
       </div>
-    </BlockCard>
-  )
-}
-
-export function FeedbackBlock({ node }: BlockRendererProps) {
-  const { userInfo, isDemoFallback } = usePublicPage()
-  const p = asRecord(node.props)
-  const title = strProp(p, 'title', '快速留言 / 提问')
-  const placeholder = strProp(p, 'placeholder', '写下想说的话或建议...')
-  const [message, setMessage] = useState('')
-  const [senderName, setSenderName] = useState('')
-  const [submitting, setSubmitting] = useState(false)
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!message.trim()) {
-      toast.warning('请输入留言内容')
-      return
-    }
-    setSubmitting(true)
-    try {
-      await sendPublicQuestion({
-        userId: userInfo.id,
-        message: message.trim(),
-        anonymousName: senderName.trim() || undefined,
-        isAnonymous: true,
-        isDemo: isDemoFallback,
-      })
-      toast.success(isDemoFallback ? '演示模式下已模拟提交留言' : '留言已发送')
-      setMessage('')
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : '提交失败')
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  return (
-    <BlockCard
-      framed={boolProp(p, 'framed', true)}
-      backgrounded={boolProp(p, 'backgrounded', true)}
-      header={
-        <div className="flex items-center gap-1.5 text-sm font-semibold">
-          <MessageSquarePlus className="size-4 text-primary" />
-          <span>{title}</span>
-        </div>
-      }
-    >
-      <form
-        onSubmit={handleSubmit}
-        className="space-y-3"
-      >
-        <FormField label="昵称（可选）">
-          <Input
-            value={senderName}
-            onChange={(e) => setSenderName(e.target.value)}
-            placeholder="留空则匿名发送"
-          />
-        </FormField>
-        <FormField
-          label="内容"
-          required
-        >
-          <Textarea
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            placeholder={placeholder}
-            rows={3}
-          />
-        </FormField>
-        <Button
-          type="submit"
-          disabled={submitting}
-        >
-          <Send className="size-3.5" />
-          <span>{submitting ? '发送中...' : '提交留言'}</span>
-        </Button>
-      </form>
     </BlockCard>
   )
 }

@@ -1,3 +1,4 @@
+import type { ViolationTypes } from '@vtsuru/api/generated'
 import {
   Badge,
   Button,
@@ -81,7 +82,7 @@ export function QuestionBoxSettingsTab({
   const sortedTags = [...tags].toSorted((a, b) => b.createAt - a.createAt)
   const currentSafetyDesc = SAFETY_LEVELS.find((l) => l.level === draft.saftyLevel)?.desc ?? ''
 
-  const isViolationChecked = (type: number): boolean => {
+  const isViolationChecked = (type: ViolationTypes): boolean => {
     const list = draft.blockedTags
     if (!list || list.length === 0) {
       return VIOLATION_TAG_OPTIONS.find((t) => t.type === type)?.defaultChecked ?? false
@@ -89,7 +90,7 @@ export function QuestionBoxSettingsTab({
     return list.includes(type)
   }
 
-  const toggleViolation = (type: number) => {
+  const toggleViolation = (type: ViolationTypes) => {
     onUpdateDraft((d) => {
       const current = d.blockedTags
         ? [...d.blockedTags]

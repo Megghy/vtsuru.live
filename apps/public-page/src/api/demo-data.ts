@@ -612,12 +612,10 @@ export const DEMO_VIDEO_SUBMISSIONS: PublicVideoSubmission[] = [
 ]
 
 export const DEMO_FORUM_INFO: PublicForumInfo = {
-  id: 1,
   ownerId: 10001,
   name: '星野遥公开讨论区',
   description: '直播反馈、歌单推荐、二创分享与活动公告汇总。',
   topicCount: 2,
-  allowAnonymous: false,
   level: 1,
   requireApply: false,
   allowedViewerLevel: 0,

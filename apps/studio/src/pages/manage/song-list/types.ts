@@ -1,10 +1,10 @@
-interface SongRequestOption {
-  needJianzhang: boolean
-  needTidu: boolean
-  needZongdu: boolean
-  scMinPrice?: number | null
-  fanMedalMinLevel?: number | null
-}
+import {
+  SongPlatform,
+  type AddSongModel,
+  type ResponseSongModel,
+  type SongRequestOption,
+  type UpdateSongModel,
+} from '@vtsuru/api/generated'
 
 export interface SongModel {
   key: string
@@ -15,7 +15,7 @@ export interface SongModel {
   language: string[]
   tags: string[]
   description?: string | null
-  from: number
+  from: SongPlatform
   url?: string | null
   externalUrl?: string | null
   cover?: string | null
@@ -81,7 +81,9 @@ export const EMPTY_SONG_FORM: SongFormValues = {
   url: '',
 }
 
-export function normalizeSongModel(raw: Partial<SongModel> & { name: string }): SongModel {
+export function normalizeSongModel(
+  raw: Pick<ResponseSongModel, 'name'> & Partial<ResponseSongModel>,
+): SongModel {
   const key = raw.key || `song-${raw.id ?? Date.now()}-${Math.random().toString(36).slice(2, 7)}`
   return {
     key,
@@ -118,31 +120,13 @@ export function normalizeSongModel(raw: Partial<SongModel> & { name: string }): 
   }
 }
 
-export function songToUpdatePayload(song: SongModel) {
-  return {
-    key: song.key,
-    name: song.name,
-    translateName: song.translateName ?? undefined,
-    author: song.author,
-    language: song.language,
-    tags: song.tags,
-    description: song.description ?? undefined,
-    url: song.url ?? undefined,
-    externalUrl: song.externalUrl ?? undefined,
-    cover: song.cover ?? undefined,
-    isPinned: song.isPinned,
-    isDisabled: song.isDisabled,
-    sortOrder: song.sortOrder ?? undefined,
-    proficiency: song.proficiency ?? undefined,
-    keyShift: song.keyShift ?? undefined,
-    aliases: song.aliases,
-    options: song.options,
-  }
+export function songToUpdatePayload(song: SongModel): UpdateSongModel {
+  return { key: song.key, song: songToAddPayload(song) }
 }
 
-export function songToAddPayload(song: SongModel) {
+export function songToAddPayload(song: SongModel): AddSongModel {
   return {
-    id: song.from === 0 ? -1 : song.id,
+    id: song.from === SongPlatform.Custom ? -1 : song.id,
     from: song.from,
     name: song.name,
     translateName: song.translateName ?? undefined,
@@ -157,6 +141,7 @@ export function songToAddPayload(song: SongModel) {
     isDisabled: song.isDisabled,
     sortOrder: song.sortOrder ?? undefined,
     proficiency: song.proficiency ?? undefined,
+    keyShift: song.keyShift ?? undefined,
     aliases: song.aliases,
     options: song.options,
   }

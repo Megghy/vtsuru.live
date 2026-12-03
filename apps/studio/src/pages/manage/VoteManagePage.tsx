@@ -1,5 +1,17 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getDefaultApiClient, useSettingDraft, type APIRoot } from '@vtsuru/api'
+import type {
+  GetApiVoteHistoryParams,
+  PostApiVoteDeleteParams,
+  PostApiVoteEndParams,
+  RequestCreateBulletVote,
+  RequestExtendVote,
+  RequestMergeVoteOption,
+  RequestProcessVoteEvent,
+  RequestRemoveVoteOption,
+  RequestTiebreakDraw,
+  RequestTiebreakOvertime,
+} from '@vtsuru/api/generated'
 import {
   VoteMultiMode,
   type ResponseVoteSession,
@@ -102,7 +114,7 @@ export default function VoteManagePage() {
           limit: HISTORY_PAGE_SIZE,
           offset: 0,
           ...(historyKeyword.trim() ? { keyword: historyKeyword.trim() } : {}),
-        },
+        } satisfies GetApiVoteHistoryParams,
       })
       const items = Array.isArray(list) ? list : []
       setHistoryExtra([])
@@ -144,7 +156,7 @@ export default function VoteManagePage() {
         if (isDemoMode) {
           setDemoConfig(payload)
         } else {
-          await studioPost('/api/vote/save-config', payload)
+          await studioPost('/api/vote/save-config', payload satisfies VoteConfig)
           queryClient.setQueryData(['vote', 'config', accountId], payload)
         }
         toast.success('投票配置已保存并同步')
@@ -205,7 +217,7 @@ export default function VoteManagePage() {
                 fans_medal_level: backendEvent.fans_medal_level ?? 0,
                 fans_medal_name: backendEvent.fans_medal_name ?? '',
                 fans_medal_wearing_status: Boolean(backendEvent.fans_medal_wearing_status),
-              },
+              } satisfies RequestProcessVoteEvent,
             },
           )
           if (res.code !== 200) return
@@ -280,7 +292,7 @@ export default function VoteManagePage() {
         multiVoteMode: payload.multiVoteMode,
         durationSeconds:
           payload.durationSeconds && payload.durationSeconds > 0 ? payload.durationSeconds : null,
-      })
+      } satisfies RequestCreateBulletVote)
       setActiveSessionCache(created)
       toast.success('弹幕投票已发起')
       void queryClient.invalidateQueries({ queryKey: ['vote', 'history', accountId] })
@@ -310,7 +322,9 @@ export default function VoteManagePage() {
         toast.success(`已延长 ${seconds} 秒`)
         return
       }
-      const updated = await studioPost<ResponseVoteSession>('/api/vote/extend', { seconds })
+      const updated = await studioPost<ResponseVoteSession>('/api/vote/extend', {
+        seconds,
+      } satisfies RequestExtendVote)
       setActiveSessionCache(updated)
       toast.success(`已延长 ${seconds} 秒`)
     } catch (err) {
@@ -384,7 +398,9 @@ export default function VoteManagePage() {
         toast.success('投票已结束，OBS 正在展示结算结果')
         return
       }
-      await studioPost('/api/vote/end', undefined, { params: { id } })
+      await studioPost<ResponseVoteSession>('/api/vote/end', undefined, {
+        params: { id } satisfies PostApiVoteEndParams,
+      })
       setActiveSessionCache(null)
       toast.success('投票已结束，OBS 正在展示结算结果')
       void queryClient.invalidateQueries({ queryKey: ['vote', 'history', accountId] })
@@ -414,7 +430,7 @@ export default function VoteManagePage() {
       }
       const updated = await studioPost<ResponseVoteSession>('/api/vote/remove-option', {
         optionText,
-      })
+      } satisfies RequestRemoveVoteOption)
       setActiveSessionCache(updated)
       toast.success(`已移除选项「${optionText}」`)
     } catch (err) {
@@ -451,7 +467,7 @@ export default function VoteManagePage() {
       const updated = await studioPost<ResponseVoteSession>('/api/vote/merge-option', {
         sourceOptionText,
         targetOptionText,
-      })
+      } satisfies RequestMergeVoteOption)
       setActiveSessionCache(updated)
       toast.success(`已将「${sourceOptionText}」并入「${targetOptionText}」`)
     } catch (err) {
@@ -486,7 +502,7 @@ export default function VoteManagePage() {
 
       const res = await getDefaultApiClient().request<APIRoot<ResponseVoteSession>>(
         '/api/vote/tiebreak-draw',
-        { method: 'POST', body: { sessionId } },
+        { method: 'POST', body: { sessionId } satisfies RequestTiebreakDraw },
       )
       if (res.code !== 200 || !res.data) {
         throw new Error(res.message || '平票抽签失败')
@@ -530,7 +546,9 @@ export default function VoteManagePage() {
         toast.success(`已开启 ${seconds} 秒平票加时赛`)
         return
       }
-      const next = await studioPost<ResponseVoteSession>('/api/vote/tiebreak-overtime', { seconds })
+      const next = await studioPost<ResponseVoteSession>('/api/vote/tiebreak-overtime', {
+        seconds,
+      } satisfies RequestTiebreakOvertime)
       setActiveSessionCache(next)
       toast.success(`已开启 ${seconds} 秒平票加时赛`)
       void queryClient.invalidateQueries({ queryKey: ['vote', 'history', accountId] })
@@ -547,7 +565,7 @@ export default function VoteManagePage() {
       if (isDemoMode) {
         setDemoConfig(next)
       } else {
-        await studioPost('/api/vote/save-config', next)
+        await studioPost('/api/vote/save-config', next satisfies VoteConfig)
         queryClient.setQueryData(['vote', 'config', accountId], next)
       }
       toast.success('已更新默认 OBS 主题与位置')
@@ -571,7 +589,7 @@ export default function VoteManagePage() {
       return
     }
     try {
-      await studioPost('/api/vote/save-config', nextCfg)
+      await studioPost('/api/vote/save-config', nextCfg satisfies VoteConfig)
       queryClient.setQueryData(['vote', 'config', accountId], nextCfg)
       toast.success(`模板「${template.name}」已保存并同步云端`)
     } catch {
@@ -591,7 +609,7 @@ export default function VoteManagePage() {
       return
     }
     try {
-      await studioPost('/api/vote/save-config', nextCfg)
+      await studioPost('/api/vote/save-config', nextCfg satisfies VoteConfig)
       queryClient.setQueryData(['vote', 'config', accountId], nextCfg)
       toast.success('模板已删除')
     } catch {
@@ -607,7 +625,9 @@ export default function VoteManagePage() {
         toast.success('已删除历史记录')
         return
       }
-      await studioPost('/api/vote/delete', undefined, { params: { id } })
+      await studioPost('/api/vote/delete', undefined, {
+        params: { id } satisfies PostApiVoteDeleteParams,
+      })
       setHistoryExtra((prev) => prev.filter((item) => item.id !== id))
       void queryClient.invalidateQueries({ queryKey: ['vote', 'history', accountId] })
       toast.success('已删除历史记录')
@@ -626,7 +646,7 @@ export default function VoteManagePage() {
         limit: HISTORY_PAGE_SIZE,
         offset,
         ...(historyKeyword.trim() ? { keyword: historyKeyword.trim() } : {}),
-      },
+      } satisfies GetApiVoteHistoryParams,
     })
     const items = Array.isArray(list) ? list : []
     setHistoryExtra((prev) => [...prev, ...items])

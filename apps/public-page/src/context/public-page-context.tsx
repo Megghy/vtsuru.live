@@ -15,7 +15,7 @@ import {
   type UserPagesSettings,
   type UserPageThemeConfig,
 } from '@vtsuru/scene-core/user-page'
-import { createContext, type ReactNode, useContext } from 'react'
+import { createContext, type ReactNode, useContext, useLayoutEffect } from 'react'
 import { create } from 'zustand'
 
 import { resolveFileUrl } from '../api/public-queries'
@@ -23,11 +23,12 @@ import type { BiliProfile, PublicUserInfo } from '../api/types'
 import { ViewerAuthProvider } from './viewer-auth'
 
 export interface PublicSearchParams {
-  as?: string
+  as?: string | number
   draftPreview?: string
   preview?: string
   template?: string
   mode?: string
+  'fan-card'?: 1
 }
 
 export interface PublicNavItem {
@@ -55,7 +56,8 @@ export interface PublicPageContextValue {
   themeLocked: boolean
   toggleDark: () => void
   mergedTheme: UserPageThemeConfig
-  themeCssVars: Record<string, string>
+  themeCssVars: ReturnType<typeof getUserPageThemeCssVars>
+  blockThemeCssVars: ReturnType<typeof getUserPageThemeCssVars> | undefined
   resolvedBg: ResolvedPageBackground | null
   bgCssVars: Record<string, string>
   navItems: PublicNavItem[]
@@ -105,7 +107,7 @@ function resolveRouteSlice(
   pathname: string,
   routePrefix: string,
 ): { menuKey: string; slug: string | null } {
-  const cleanPath = pathname.replace(/^\/_public(?=\/|$)/, '')
+  const cleanPath = pathname.replace(/^\/_public(?=\/|$)/, '').replace(/^\/%40/i, '/@')
   const normalizedPrefix = routePrefix.replace(/\/+$/, '')
   let rest = cleanPath
   if (cleanPath.startsWith(normalizedPrefix)) {
@@ -143,6 +145,23 @@ export interface PublicPageProviderProps {
   children: ReactNode
 }
 
+function usePublicDocumentTheme(
+  cssVars: ReturnType<typeof getUserPageThemeCssVars>,
+  isDark: boolean,
+) {
+  // This host owns the document, so overlays portaled to the body inherit the same theme.
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    root.classList.add('vtsuru-userpage-host')
+    root.classList.toggle('dark', isDark)
+    for (const [name, value] of Object.entries(cssVars)) root.style.setProperty(name, value)
+    return () => {
+      root.classList.remove('vtsuru-userpage-host', 'dark')
+      for (const name of Object.keys(cssVars)) root.style.removeProperty(name)
+    }
+  }, [cssVars, isDark])
+}
+
 export function PublicPageProvider({
   routeId,
   routePrefix,
@@ -174,12 +193,8 @@ export function PublicPageProvider({
   const shellMode = templateDef.shellMode
 
   const blockTheme = activePageConfig?.mode === 'block' ? activePageConfig.block?.theme : undefined
-  const mergedTheme = mergeThemeWithSiteTemplate(
-    templateId,
-    pagesSettings.theme,
-    activePageConfig?.theme,
-    blockTheme,
-  )
+  const pageTheme = activePageConfig?.theme
+  const mergedTheme = mergeThemeWithSiteTemplate(templateId, pagesSettings.theme, pageTheme)
 
   const explicitMode =
     blockTheme?.pageThemeMode && blockTheme.pageThemeMode !== 'auto'
@@ -206,15 +221,21 @@ export function PublicPageProvider({
     setManualDark(!isDark)
   }
 
-  const resolvedBg = resolvePageBackground(
-    (activePageConfig?.mode === 'block' ? activePageConfig.block?.theme : undefined) ??
-      activePageConfig?.background ??
-      pagesSettings.background,
-    resolveFileUrl,
-  )
+  const resolvedBg =
+    resolvePageBackground(activePageConfig?.background, resolveFileUrl) ??
+    resolvePageBackground(pagesSettings.background, resolveFileUrl) ??
+    resolvePageBackground(blockTheme, resolveFileUrl)
 
   const canvasColor = resolvedBg?.type === 'color' ? resolvedBg.color : undefined
   const themeCssVars = getUserPageThemeCssVars(mergedTheme, isDark, canvasColor)
+  usePublicDocumentTheme(themeCssVars, isDark)
+  const blockThemeCssVars = blockTheme
+    ? getUserPageThemeCssVars(
+        mergeThemeWithSiteTemplate(templateId, pagesSettings.theme, pageTheme, blockTheme),
+        isDark,
+        canvasColor,
+      )
+    : undefined
   const bgCssVars = resolvedBg ? getPageBackgroundCssVars(resolvedBg, isDark) : {}
 
   const enabledFunctions = userInfo.enabledFunctions
@@ -265,9 +286,8 @@ export function PublicPageProvider({
   }
 
   const navigateTo = (subPath?: string) => {
-    const target = buildPath(subPath)
     void navigate({
-      to: target,
+      to: buildPath(subPath),
       search: (prev: Record<string, unknown>) => prev,
     })
   }
@@ -290,6 +310,7 @@ export function PublicPageProvider({
     toggleDark,
     mergedTheme,
     themeCssVars,
+    blockThemeCssVars,
     resolvedBg,
     bgCssVars,
     navItems,

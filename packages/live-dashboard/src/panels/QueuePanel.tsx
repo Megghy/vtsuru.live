@@ -1,5 +1,14 @@
-import { useRealtimeTopic } from '@vtsuru/api'
+import { unwrapOk, useRealtimeTopic } from '@vtsuru/api'
 import { QueueFrom, QueueStatus, type ResponseQueueModel } from '@vtsuru/api/generated'
+import {
+  getApiQueueGetActiveAndSettings,
+  postApiQueueAdd,
+  postApiQueueFinishAndNextBatch,
+  postApiQueueNextBatch,
+  postApiQueuePin,
+  postApiQueueReplaceMember,
+  postApiQueueSetStatus,
+} from '@vtsuru/api/generated/queue'
 import { Badge, Button, Empty, Input, SimpleTooltip, cn, toast } from '@vtsuru/ui'
 import {
   ArrowRight,
@@ -18,13 +27,8 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { apiGet, apiPost, hasAuthToken } from '../api'
+import { hasAuthToken } from '../api'
 import { INITIAL_QUEUE } from '../demoStream'
-
-interface QueueActivePayload {
-  queues?: ResponseQueueModel[]
-  setting?: { teamSize?: number }
-}
 
 function demoQueueToModel(): ResponseQueueModel[] {
   return INITIAL_QUEUE.map((q, idx) => ({
@@ -78,17 +82,9 @@ export function QueuePanel({
     if (isLocalOffline || !accountId) return
     setLoading(true)
     try {
-      const data = await apiGet<QueueActivePayload | ResponseQueueModel[]>(
-        '/api/queue/get-active-and-settings',
-        { id: accountId },
-      )
-      if (Array.isArray(data)) {
-        setItems(data)
-      } else {
-        setItems(Array.isArray(data?.queues) ? data.queues : [])
-        const ts = Number(data?.setting?.teamSize ?? 1)
-        setTeamSize(Math.max(1, Math.min(20, ts || 1)))
-      }
+      const data = unwrapOk(await getApiQueueGetActiveAndSettings({ id: accountId }))
+      setItems(data?.queue ?? [])
+      setTeamSize(Math.max(1, Math.min(20, data?.setting.teamSize ?? 1)))
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '获取排队队列失败')
     } finally {
@@ -151,10 +147,12 @@ export function QueuePanel({
     }
     setBusy(true)
     try {
-      await apiPost('/api/queue/add', undefined, {
-        name,
-        content: quickNote.trim() || undefined,
-      })
+      unwrapOk(
+        await postApiQueueAdd({
+          name,
+          content: quickNote.trim() || undefined,
+        }),
+      )
       setQuickName('')
       setQuickNote('')
       await refresh()
@@ -185,7 +183,7 @@ export function QueuePanel({
     }
     setBusy(true)
     try {
-      await apiPost('/api/queue/finish-and-next-batch', undefined, { count: teamSize })
+      unwrapOk(await postApiQueueFinishAndNextBatch({ count: teamSize }))
       await refresh()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '切换下一批失败')
@@ -211,7 +209,7 @@ export function QueuePanel({
     }
     setBusy(true)
     try {
-      await apiPost('/api/queue/next-batch', undefined, { count: remainingSlots || teamSize })
+      unwrapOk(await postApiQueueNextBatch({ count: remainingSlots || teamSize }))
       await refresh()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '补位失败')
@@ -226,7 +224,7 @@ export function QueuePanel({
       return
     }
     try {
-      await apiPost('/api/queue/set-status', undefined, { id: item.id, status })
+      unwrapOk(await postApiQueueSetStatus({ id: item.id, status }))
       await refresh()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '更新状态失败')
@@ -254,11 +252,14 @@ export function QueuePanel({
       return
     }
     try {
-      await apiPost('/api/queue/replace-member', {
-        id: item.id,
-        action,
-        autoFill: true,
-      })
+      unwrapOk(
+        await postApiQueueReplaceMember({
+          id: item.id,
+          action,
+          refundPoint: false,
+          pullNext: true,
+        }),
+      )
       await refresh()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '顺延/补位失败')
@@ -275,7 +276,7 @@ export function QueuePanel({
       return
     }
     try {
-      await apiPost('/api/queue/pin', { id: item.id, isPinned: !item.isPinned })
+      unwrapOk(await postApiQueuePin({ id: item.id, isPinned: !item.isPinned }))
       await refresh()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '置顶失败')

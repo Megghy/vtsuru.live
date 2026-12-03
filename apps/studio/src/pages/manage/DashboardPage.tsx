@@ -1,6 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { getDefaultApiEndpoints, useSettingDraft, type ApiEndpointKey } from '@vtsuru/api'
+import { getDefaultApiEndpoints, unwrapOk, useSettingDraft, type ApiEndpointKey } from '@vtsuru/api'
+import type { PostApiAccountChangeNameParams, ResponseAccountInfo } from '@vtsuru/api/generated'
+import { postApiAccountBindBili, postApiAccountChangeBili } from '@vtsuru/api/generated/account'
 import {
   Alert,
   AlertDescription,
@@ -61,7 +63,12 @@ import {
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
-import { saveAccountSetting, studioPost, updateEnableFunctions } from '../../auth/account'
+import {
+  saveAccountSetting,
+  studioPost,
+  updateEnableFunctions,
+  withAsParam,
+} from '../../auth/account'
 import { useAccount } from '../../auth/useAccount'
 import { getStudioOrigin } from './_helpers'
 import { BlacklistTab, type SiteBlacklistUser } from './dashboard/BlacklistTab'
@@ -72,27 +79,6 @@ interface SendEmailDraft {
   recieveQA: boolean
   recieveQAReply: boolean
   receiveOrder: boolean
-}
-
-interface RawSelfExtras {
-  bindEmail?: string | null
-  hasPassword?: boolean
-  createAt?: number
-  biliAuthCodeStatus?: number
-  isServerFetcherOnline?: boolean
-  biliRoomId?: number | null
-  biliBlackList?: Record<string, string>
-  blackList?: SiteBlacklistUser[]
-  eventFetcherState?: {
-    online?: boolean
-    type?: number
-    version?: string | null
-    todayReceive?: number
-    status?: Record<string, string>
-  }
-  settings?: {
-    sendEmail?: Partial<SendEmailDraft>
-  }
 }
 
 const FUNCTION_TOGGLES = [
@@ -115,7 +101,9 @@ const DEMO_BILI_BLACKLIST: Record<string, string> = {
   '00000000-0000-0000-0000-000002705739': '刷屏广告号示例',
 }
 
-const DEMO_SITE_BLACKLIST: SiteBlacklistUser[] = [{ id: 88210, name: '匿名骚扰账号示例' }]
+const DEMO_SITE_BLACKLIST: SiteBlacklistUser[] = [
+  { id: 88210, isBiliAuthed: false, name: '匿名骚扰账号示例' },
+]
 
 function normalizeSendEmail(raw: Partial<SendEmailDraft> | null | undefined): SendEmailDraft {
   return {
@@ -179,7 +167,7 @@ export default function DashboardPage() {
 
   const selfExtrasQuery = useQuery({
     queryKey: ['account', 'self-extras', account?.id],
-    queryFn: () => studioPost<RawSelfExtras>('/api/account/self'),
+    queryFn: () => studioPost<ResponseAccountInfo>('/api/account/self'),
     enabled: !isDemoMode && Boolean(account?.id),
     staleTime: 30_000,
     retry: false,
@@ -208,8 +196,9 @@ export default function DashboardPage() {
       isDemoMode
         ? demoSendEmail
         : normalizeSendEmail({
-            recieveQA: extrasSendEmail?.recieveQA ?? accountSendEmail?.receiveQuestion ?? true,
-            recieveQAReply: extrasSendEmail?.recieveQAReply ?? true,
+            recieveQA: extrasSendEmail?.recieveQA ?? accountSendEmail?.recieveQA ?? true,
+            recieveQAReply:
+              extrasSendEmail?.recieveQAReply ?? accountSendEmail?.recieveQAReply ?? true,
             receiveOrder: extrasSendEmail?.receiveOrder ?? accountSendEmail?.receiveOrder ?? true,
           }),
     [isDemoMode, demoSendEmail, extrasSendEmail, accountSendEmail],
@@ -223,7 +212,7 @@ export default function DashboardPage() {
       if (isDemoMode) {
         setDemoSendEmail(normalized)
       } else {
-        queryClient.setQueryData<RawSelfExtras | undefined>(
+        queryClient.setQueryData<ResponseAccountInfo | undefined>(
           ['account', 'self-extras', account?.id],
           (prev) =>
             prev
@@ -234,10 +223,7 @@ export default function DashboardPage() {
               : prev,
         )
       }
-      patchLocalSettings('sendEmail', {
-        receiveQuestion: normalized.recieveQA,
-        receiveOrder: normalized.receiveOrder,
-      })
+      patchLocalSettings('sendEmail', normalized)
       toast.success('邮件通知设置已保存')
       return true
     },
@@ -273,7 +259,9 @@ export default function DashboardPage() {
     setIsMutating(true)
     try {
       if (!isDemoMode) {
-        await studioPost('/api/account/change-name', undefined, { params: { name: trimmed } })
+        await studioPost('/api/account/change-name', undefined, {
+          params: { name: trimmed } satisfies PostApiAccountChangeNameParams,
+        })
         await refreshAccount()
       } else {
         patchLocalAccount({ name: trimmed })
@@ -298,8 +286,8 @@ export default function DashboardPage() {
     setIsMutating(true)
     try {
       if (!isDemoMode) {
-        const endpoint = isUpdate ? '/api/account/change-bili' : '/api/account/bind-bili'
-        await studioPost(endpoint, undefined, { params: { code } })
+        const updateBili = isUpdate ? postApiAccountChangeBili : postApiAccountBindBili
+        unwrapOk(await updateBili({ code }, withAsParam()))
         await refreshAccount()
         await queryClient.invalidateQueries({ queryKey: ['account', 'self-extras'] })
       } else {
@@ -910,7 +898,7 @@ export default function DashboardPage() {
               if (isDemoMode) {
                 setDemoBiliBlackList(next)
               } else {
-                queryClient.setQueryData<RawSelfExtras | undefined>(
+                queryClient.setQueryData<ResponseAccountInfo | undefined>(
                   ['account', 'self-extras', account?.id],
                   (prev) => (prev ? { ...prev, biliBlackList: next } : prev),
                 )
@@ -920,9 +908,12 @@ export default function DashboardPage() {
               if (isDemoMode) {
                 setDemoSiteBlackList(next)
               } else {
-                queryClient.setQueryData<RawSelfExtras | undefined>(
+                queryClient.setQueryData<ResponseAccountInfo | undefined>(
                   ['account', 'self-extras', account?.id],
-                  (prev) => (prev ? { ...prev, blackList: next } : prev),
+                  (prev) =>
+                    prev
+                      ? { ...prev, blackList: next.map((u) => ({ ...u, isBiliAuthed: false })) }
+                      : prev,
                 )
               }
             }}

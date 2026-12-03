@@ -82,8 +82,9 @@ function CheckInPage() {
       ),
   })
 
+  const statusKey = ['public-page', 'checkin-status', userInfo.id, viewer?.id, isDemoFallback]
   const statusQuery = useQuery({
-    queryKey: ['public-page', 'checkin-status', userInfo.id, isAuthed, isDemoFallback],
+    queryKey: statusKey,
     queryFn: ({ signal }) => fetchViewerCheckInStatus(userInfo.id, isDemoFallback, signal),
     enabled: isAuthed && userInfo.id > 0,
   })
@@ -96,17 +97,14 @@ function CheckInPage() {
         return
       }
       if (isDemoFallback) {
-        queryClient.setQueryData<ViewerCheckInStatus>(
-          ['public-page', 'checkin-status', userInfo.id, isAuthed, isDemoFallback],
-          {
-            hasCheckedInToday: true,
-            consecutiveDays: res.consecutiveDays,
-            totalDays: 25,
-            points: res.points,
-            todayRank: res.todayRank,
-            lastCheckInTime: Date.now(),
-          },
-        )
+        queryClient.setQueryData<ViewerCheckInStatus>(statusKey, {
+          hasCheckedInToday: true,
+          consecutiveDays: res.consecutiveDays,
+          totalDays: 25,
+          points: res.points,
+          todayRank: res.todayRank,
+          lastCheckInTime: Date.now(),
+        })
         queryClient.setQueryData<PublicCheckInRankItem[]>(
           ['public-page', 'checkin-ranking', userInfo.id, period === 'month', isDemoFallback],
           (prev) => {

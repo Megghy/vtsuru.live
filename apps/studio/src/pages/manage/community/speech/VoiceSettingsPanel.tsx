@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import type { ResponseMimoCustomVoice } from '@vtsuru/api/generated'
 import {
   Alert,
   AlertDescription,
@@ -55,17 +56,11 @@ import {
   removeMimoCustomVoice,
   updateMimoCustomVoice,
 } from './providers'
-import {
-  DEFAULT_MIMO_VOICE,
-  PROVIDER_CARDS,
-  type MimoCustomVoiceInfo,
-  type SpeechSettings,
-  type VoiceOption,
-} from './types'
+import { DEFAULT_MIMO_VOICE, PROVIDER_CARDS, type SpeechSettings, type VoiceOption } from './types'
 
 interface VoiceSettingsPanelProps {
   settings: SpeechSettings
-  mimoCustomVoices: MimoCustomVoiceInfo[]
+  mimoCustomVoices: ResponseMimoCustomVoice[]
   onRefreshMimoCustomVoices: () => Promise<void>
   onUpdateSettings: (updater: (prev: SpeechSettings) => SpeechSettings) => void
   onTestSpeak: (text: string) => void
@@ -74,12 +69,12 @@ interface VoiceSettingsPanelProps {
 function MimoCustomVoiceDialog(props: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  editing: MimoCustomVoiceInfo | null
+  editing: ResponseMimoCustomVoice | null
   onSaved: () => Promise<void>
 }) {
   const { open, onOpenChange, editing, onSaved } = props
   const [name, setName] = useState(editing?.name ?? '')
-  const [voiceType, setVoiceType] = useState<'clone' | 'design'>(editing?.type ?? 'clone')
+  const [voiceType, setVoiceType] = useState<'clone' | 'design'>('clone')
   const [description, setDescription] = useState(editing?.description ?? '')
   const [directorNote, setDirectorNote] = useState(editing?.directorNote ?? '')
   const [audioFile, setAudioFile] = useState<File | null>(null)
@@ -115,9 +110,8 @@ function MimoCustomVoiceDialog(props: {
     try {
       if (editing) {
         await updateMimoCustomVoice(editing.id, {
-          name: trimmedName,
-          description: description.trim() || undefined,
-          directorNote: directorNote.trim() || undefined,
+          description: editing.type === 'design' ? description.trim() : undefined,
+          directorNote: directorNote.trim(),
         })
         toast.success('已更新自定义音色')
       } else {
@@ -159,6 +153,7 @@ function MimoCustomVoiceDialog(props: {
           >
             <Input
               value={name}
+              readOnly={Boolean(editing)}
               onChange={(e) => setName(e.target.value)}
               placeholder="例如：温柔电台声线"
             />
@@ -264,7 +259,7 @@ export function VoiceSettingsPanel({
   const [checkingHealth, setCheckingHealth] = useState(false)
   const [fetchingCosyCustom, setFetchingCosyCustom] = useState(false)
   const [mimoDialogOpen, setMimoDialogOpen] = useState(false)
-  const [editingMimoVoice, setEditingMimoVoice] = useState<MimoCustomVoiceInfo | null>(null)
+  const [editingMimoVoice, setEditingMimoVoice] = useState<ResponseMimoCustomVoice | null>(null)
 
   const voicesQuery = useQuery({
     queryKey: ['speech', 'voices', settings.provider, isDemoMode],

@@ -1,4 +1,5 @@
-import { getDefaultApiClient } from '@vtsuru/api'
+import { unwrapOk } from '@vtsuru/api'
+import { getApiQueueGetActiveAndSettings } from '@vtsuru/api/generated/queue'
 import {
   getGuardColor,
   getGuardLabel,
@@ -129,10 +130,7 @@ export default function QueuePage({ params, embedded = false }: QueuePageProps) 
 
   const fetchQueue = async (signal?: AbortSignal) => {
     if (!id) return
-    const res = await getDefaultApiClient().request<unknown>('/api/queue/get-active-and-settings', {
-      params: { id },
-      signal,
-    })
+    const res = unwrapOk(await getApiQueueGetActiveAndSettings({ id: Number(id) }, { signal }))
     setQueueData(parseQueueResponse(res))
   }
 

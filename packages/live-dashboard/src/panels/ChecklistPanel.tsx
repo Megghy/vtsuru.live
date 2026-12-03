@@ -1,3 +1,5 @@
+import { unwrapOk } from '@vtsuru/api'
+import { getApiScheduleGet } from '@vtsuru/api/generated/schedule'
 import {
   Badge,
   Button,
@@ -13,7 +15,7 @@ import {
 import { CalendarPlus, ClipboardCheck, Plus, RotateCcw, Trash2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
-import { apiGet, getIsoWeekOrder, hasAuthToken } from '../api'
+import { getIsoWeekOrder, hasAuthToken } from '../api'
 import { INITIAL_CHECKLIST } from '../demoStream'
 
 interface ChecklistEntry {
@@ -21,19 +23,6 @@ interface ChecklistEntry {
   label: string
   group: string
   checked: boolean
-}
-
-interface ScheduleDayItem {
-  id?: string | null
-  title?: string | null
-  tag?: string | null
-  time?: string | null
-}
-
-interface ScheduleWeekDto {
-  year: number
-  week: number
-  days?: ScheduleDayItem[][]
 }
 
 const STORAGE_KEY = 'vtsuru:live-dashboard:checklist:v1'
@@ -109,14 +98,15 @@ export function ChecklistPanel({
 
     setImporting(true)
     try {
-      const weeks = await apiGet<ScheduleWeekDto[]>('/api/schedule/get', {
-        id: String(accountId),
-      })
+      const weeks = unwrapOk(
+        await getApiScheduleGet({
+          id: String(accountId),
+        }),
+      )
       const now = new Date()
       const { year, week } = getIsoWeekOrder(now)
-      const targetOrder = year * 100 + week
-      const currentWeek = weeks.find((w) => w.year * 100 + w.week === targetOrder) ?? weeks[0]
-      if (!currentWeek || !Array.isArray(currentWeek.days)) {
+      const currentWeek = weeks?.find((w) => w.year === year && w.week === week)
+      if (!currentWeek) {
         toast.info('本周暂无日程表内容')
         return
       }

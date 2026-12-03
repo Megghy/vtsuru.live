@@ -1,3 +1,8 @@
+import type {
+  GetApiPointGetUserOrdersParams,
+  GivePointResult,
+  PostApiPointGivePointParams,
+} from '@vtsuru/api/generated'
 import {
   Avatar,
   AvatarFallback,
@@ -174,7 +179,7 @@ function PointUserDetailSheetBody({
             : Promise.resolve([]),
           info && info.id > 0
             ? studioGet<ResponsePointOrder2OwnerModel[]>('/api/point/get-user-orders', {
-                params: { authId: info.id },
+                params: { authId: info.id } satisfies GetApiPointGetUserOrdersParams,
               })
             : Promise.resolve([]),
         ])
@@ -199,12 +204,12 @@ function PointUserDetailSheetBody({
     try {
       let nextPoint = Number((user.point + adjustCount).toFixed(1))
       if (!isDemoMode) {
-        const res = await studioPost<{ totalPoint?: number }>('/api/point/give-point', undefined, {
+        const res = await studioPost<GivePointResult>('/api/point/give-point', undefined, {
           params: {
             ...targetParams,
             count: adjustCount,
             reason: adjustReason.trim(),
-          },
+          } satisfies PostApiPointGivePointParams,
         })
         if (typeof res?.totalPoint === 'number') {
           nextPoint = Number(res.totalPoint.toFixed(1))

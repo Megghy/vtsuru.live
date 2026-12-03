@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
+import type { GetApiPointUserOrderAttachmentParams } from '@vtsuru/api/generated'
 import {
   GoodsTypes,
   PointOrderStatus,
@@ -153,7 +154,7 @@ export function UserOrdersPage() {
     try {
       const url = await biliGet<string>(
         '/api/point/user/order-attachment',
-        { params: { orderId, fileId } },
+        { params: { orderId, fileId } satisfies GetApiPointUserOrderAttachmentParams },
         hasStationSession,
       )
       if (!url) throw new Error('未返回有效下载链接')

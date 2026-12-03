@@ -144,7 +144,7 @@ function AddressEditDialogBody({
 
       const saved = await biliPost<ShippingAddressInfo>(
         '/api/point/user/update-address',
-        payload,
+        payload satisfies ShippingAddressInfo,
         undefined,
         hasStationSession,
       )

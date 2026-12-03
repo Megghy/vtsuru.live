@@ -1,8 +1,5 @@
 import { defineConfig } from 'orval'
 
-const BINARY_PATH =
-  /\/api\/tts\/(azure|mimo|synthesize|mimo\/preview|mimo\/custom)$|\/api\/schedule\/\{id\}\.ics$|\/api\/vtsuru\/gen-face\//
-
 const EXTRA_MEDIA = new Set(['text/json', 'text/plain', 'application/*+json'])
 
 function stripExtraMedia(content?: Record<string, unknown>): void {
@@ -22,10 +19,6 @@ export default defineConfig({
         transformer(spec) {
           if (!spec.paths) return spec
           for (const routePath of Object.keys(spec.paths)) {
-            if (BINARY_PATH.test(routePath)) {
-              delete spec.paths[routePath]
-              continue
-            }
             const item = spec.paths[routePath]
             if (!item || typeof item !== 'object') continue
             for (const op of Object.values(item)) {

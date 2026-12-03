@@ -1,4 +1,5 @@
-import { getDefaultApiClient } from '@vtsuru/api'
+import { unwrapOk } from '@vtsuru/api'
+import { getApiObsScenePublicShareKey } from '@vtsuru/api/generated/obs-scene'
 import { normalizeSceneDocument, type ObsSceneDocument } from '@vtsuru/scene-core/obs-scene'
 import { OverlaySurface, Spin } from '@vtsuru/ui/lite'
 import { AlertCircle } from 'lucide-react'
@@ -400,18 +401,13 @@ export default function ObsScenePlayerPage({ params }: ObsScenePlayerPageProps) 
   const fetchScene = async (signal?: AbortSignal) => {
     if (!shareKey || demoMode) return
     try {
-      const query: Record<string, string> = {}
-      if (publishedHashRef.current && hasDocRef.current) {
-        query.hash = publishedHashRef.current
-      }
-      const res = await getDefaultApiClient().request<unknown>(
-        `/api/obs-scene/public/${encodeURIComponent(shareKey)}`,
-        {
-          params: query,
-          signal,
-        },
+      const hash = hasDocRef.current ? publishedHashRef.current || undefined : undefined
+      const res = await getApiObsScenePublicShareKey(
+        encodeURIComponent(shareKey),
+        { hash },
+        { signal },
       )
-      applySnapshot(res)
+      applySnapshot(unwrapOk(res))
     } catch (err) {
       if (!hasDocRef.current && !signal?.aborted) {
         setLoadError(err instanceof Error ? err.message : '加载场景失败')

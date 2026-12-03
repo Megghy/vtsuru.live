@@ -1,4 +1,5 @@
-import { getDefaultApiClient } from '@vtsuru/api'
+import { unwrapOk } from '@vtsuru/api'
+import { getApiVoteObsHash, getApiVoteObsData } from '@vtsuru/api/generated/bullet-vote'
 import { computeVoteStandings, type VoteOptionInput } from '@vtsuru/danmaku/engines'
 import { acquireGoogleFont, getGoogleFontFamilyCss } from '@vtsuru/shared'
 import { Badge, cn, Empty, OverlaySurface } from '@vtsuru/ui/lite'
@@ -165,18 +166,12 @@ export default function DanmakuVotePage({ params, embedded = false }: DanmakuVot
 
   const fetchVoteData = async (signal?: AbortSignal, force = false) => {
     if (!id && !token) return
-    const client = getDefaultApiClient()
-    const reqParams: Record<string, string> = {}
-    if (id) reqParams.id = id
-    if (token) reqParams.token = token
+    const query = { id: id ? Number(id) : undefined }
+    const options = { signal, headers: token ? { Authorization: `Bearer ${token}` } : undefined }
 
     if (!force && lastHashRef.current) {
       try {
-        const hashRaw = await client.request<unknown>('/api/vote/obs-hash', {
-          params: reqParams,
-          signal,
-        })
-        const nextHash = String(unwrapApiPayload(hashRaw) ?? '')
+        const nextHash = unwrapOk(await getApiVoteObsHash(query, options))
         if (nextHash === 'empty') {
           lastHashRef.current = 'empty'
           setVote((prev) => ({ ...prev, options: [] }))
@@ -185,16 +180,13 @@ export default function DanmakuVotePage({ params, embedded = false }: DanmakuVot
         if (nextHash && nextHash === lastHashRef.current) {
           return
         }
-        lastHashRef.current = nextHash
+        lastHashRef.current = nextHash ?? ''
       } catch {
         // Proceed to fetch full vote data
       }
     }
 
-    const res = await client.request<unknown>('/api/vote/obs-data', {
-      params: reqParams,
-      signal,
-    })
+    const res = unwrapOk(await getApiVoteObsData(query, options))
     setVote(parseVoteData(res))
   }
 

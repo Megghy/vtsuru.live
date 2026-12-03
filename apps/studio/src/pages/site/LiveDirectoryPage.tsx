@@ -1,6 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
+import { unwrapOk } from '@vtsuru/api'
 import type { DirectoryEntry } from '@vtsuru/api/generated'
+import { getApiFollowingDirectory, postApiFollowingId } from '@vtsuru/api/generated/following'
 import {
   Alert,
   AlertDescription,
@@ -43,7 +45,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
-import { studioGet, studioPost } from '../../auth/account'
+import { withAsParam } from '../../auth/account'
 import { useAccount } from '../../auth/useAccount'
 import { PublicSiteHeader } from '../../layout/PublicSiteHeader'
 
@@ -209,14 +211,11 @@ export default function LiveDirectoryPage() {
           return entry.status === 'live'
         })
       }
-      const res = await studioGet<DirectoryEntry[]>('/api/following/directory', {
-        params: {
-          followingOnly: effectiveTab !== 'live',
-          liveOnly: effectiveTab !== 'following',
-        },
-        signal,
-      })
-      return Array.isArray(res) ? res : []
+      const response = await getApiFollowingDirectory(
+        { followingOnly: effectiveTab !== 'live', liveOnly: effectiveTab !== 'following' },
+        withAsParam({ signal }),
+      )
+      return unwrapOk(response) ?? []
     },
     refetchInterval: 30_000,
     staleTime: 15_000,
@@ -297,7 +296,7 @@ export default function LiveDirectoryPage() {
     }
     setPendingFollowId(entry.id)
     try {
-      await studioPost(`/api/following/${entry.id}`, { following: nextFollowing })
+      unwrapOk(await postApiFollowingId(entry.id, { following: nextFollowing }, withAsParam()))
       queryClient.setQueryData<DirectoryEntry[]>(
         ['site', 'live-directory', effectiveTab, account?.id ?? 0, isDemoMode],
         (prev) => {

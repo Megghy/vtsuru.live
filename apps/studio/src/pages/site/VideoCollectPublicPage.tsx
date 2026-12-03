@@ -1,13 +1,18 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from '@tanstack/react-router'
-import { getDefaultAuthSession } from '@vtsuru/api'
+import { getDefaultAuthSession, unwrapOk } from '@vtsuru/api'
 import {
   DuplicateVideoPolicy,
-  type ReponseVideoCollectVideo,
   type RequestAddVideo,
   type ResponseResolveVideo,
-  type ResponseVideoCollectDetail,
 } from '@vtsuru/api/generated'
+import {
+  getApiVideoCollectGet,
+  getApiVideoCollectMySubmissions,
+  postApiVideoCollectAdd,
+  postApiVideoCollectResolveVideo,
+  postApiVideoCollectWithdraw,
+} from '@vtsuru/api/generated/video-collect'
 import {
   Alert,
   AlertDescription,
@@ -35,8 +40,8 @@ import {
 import { AlertCircle, CheckCircle2, Clock, ExternalLink, User, Video } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 
-import { studioGet } from '../../auth/account'
-import { biliGet, biliPost } from '../../auth/biliAuth'
+import { withAsParam } from '../../auth/account'
+import { buildBiliAuthHeaders } from '../../auth/biliAuth'
 import { useStudioIsDark } from '../../auth/theme'
 import { useAccount } from '../../auth/useAccount'
 import { PublicSiteHeader } from '../../layout/PublicSiteHeader'
@@ -105,10 +110,8 @@ export default function VideoCollectPublicPage() {
 
   const detailQuery = useQuery({
     queryKey: ['video-collect', 'public', id],
-    queryFn: () =>
-      studioGet<ResponseVideoCollectDetail>('/api/video-collect/get', {
-        params: { id },
-      }),
+    queryFn: async ({ signal }) =>
+      unwrapOk(await getApiVideoCollectGet({ id }, withAsParam({ signal }))),
     enabled: !useDemoData && Boolean(id),
     staleTime: 15_000,
     retry: false,
@@ -125,12 +128,13 @@ export default function VideoCollectPublicPage() {
 
   const mySubmissionsQuery = useQuery({
     queryKey: ['video-collect', 'my-submissions', table?.id ?? '', biliAuth?.uid ?? 0],
-    queryFn: () =>
-      biliGet<ReponseVideoCollectVideo[]>(
-        '/api/video-collect/my-submissions',
-        { params: { id: table?.id ?? '' } },
-        hasStationToken,
-      ),
+    queryFn: async ({ signal }) =>
+      unwrapOk(
+        await getApiVideoCollectMySubmissions(
+          { id: table?.id ?? '' },
+          { headers: buildBiliAuthHeaders(hasStationToken), signal },
+        ),
+      ) ?? [],
     enabled: !useDemoData && Boolean(table?.id) && isBiliAuthed,
     staleTime: 10_000,
     retry: false,
@@ -214,11 +218,11 @@ export default function VideoCollectPublicPage() {
       try {
         const result = useDemoData
           ? demoResolveVideo(trimmed, tableId)
-          : await biliPost<ResponseResolveVideo>(
-              '/api/video-collect/resolve-video',
-              { video: trimmed, tableId },
-              { signal: controller.signal },
-              hasStationToken,
+          : unwrapOk(
+              await postApiVideoCollectResolveVideo(
+                { video: trimmed, tableId },
+                { headers: buildBiliAuthHeaders(hasStationToken), signal: controller.signal },
+              ),
             )
         if (controller.signal.aborted) return
         setVideoPreview(result)
@@ -268,11 +272,11 @@ export default function VideoCollectPublicPage() {
       if (useDemoData) {
         demoWithdrawSubmission(table.id, bvid, biliAuth?.uid)
       } else {
-        await biliPost(
-          '/api/video-collect/withdraw',
-          undefined,
-          { params: { id: table.id, bvid } },
-          hasStationToken,
+        unwrapOk(
+          await postApiVideoCollectWithdraw(
+            { id: table.id, bvid },
+            { headers: buildBiliAuthHeaders(hasStationToken) },
+          ),
         )
       }
       toast.success('已撤回该推荐')
@@ -334,15 +338,10 @@ export default function VideoCollectPublicPage() {
       if (useDemoData) {
         demoAddVideo(payload)
       } else {
-        await biliPost(
-          '/api/video-collect/add',
-          payload,
-          {
-            headers: {
-              Turnstile: captchaToken,
-            },
-          },
-          hasStationToken,
+        unwrapOk(
+          await postApiVideoCollectAdd(payload, {
+            headers: { ...buildBiliAuthHeaders(hasStationToken), Turnstile: captchaToken },
+          }),
         )
       }
       setSubmitted(true)

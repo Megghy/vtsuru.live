@@ -1,5 +1,17 @@
-import type { EventModel } from '@vtsuru/api/generated'
-import { EventDataTypes, GuardLevel } from '@vtsuru/api/generated'
+import { unwrapOk } from '@vtsuru/api'
+import {
+  EventDataTypes,
+  GuardLevel,
+  type AppStartData,
+  type EventModel,
+  type RequestStartOpenLiveModel,
+} from '@vtsuru/api/generated'
+import {
+  getApiOpenLiveHeartbeatInternal,
+  postApiOpenLiveHeartbeat,
+  postApiOpenLiveStart,
+  postApiOpenLiveStartInternal,
+} from '@vtsuru/api/generated/open-live'
 import {
   connectDanmaku,
   DanmakuEventEmitter,
@@ -15,7 +27,7 @@ import {
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 
-import { studioGet, studioPost } from '../auth/account'
+import { withAsParam } from '../auth/account'
 import { useAccount } from '../auth/useAccount'
 
 export interface OpenLiveAuthInfo {
@@ -29,12 +41,6 @@ export interface OpenLiveAuthInfo {
   mid?: string
   caller?: string
   codeSign?: string
-}
-
-interface OpenLiveStartData {
-  game_info?: { game_id?: string }
-  websocket_info?: { auth_body?: string; wss_link?: string[] }
-  anchor_info?: { room_id?: number; uid?: number; open_id?: string; uname?: string; uface?: string }
 }
 
 const KIND_TO_EVENT_TYPE: Record<string, EventDataTypes> = {
@@ -82,7 +88,7 @@ interface ConnectionSnapshot {
   anchorName: string
   anchorAvatar: string
   gameId: string
-  sessionInfo: OpenLiveStartData | null
+  sessionInfo: AppStartData | null
   error: string
 }
 
@@ -97,7 +103,7 @@ interface ConnectionOptions {
   accountRoomId: number
   biliAuthCode: string | null
   isDemoMode: boolean
-  authPayload?: OpenLiveAuthInfo
+  authPayload?: RequestStartOpenLiveModel
 }
 
 function createDanmakuBridge(roomId: number | null) {
@@ -119,7 +125,7 @@ function createDanmakuBridge(roomId: number | null) {
     dispose?.()
   }
 
-  function setConnected(sessionInfo: OpenLiveStartData, targetRoomId: number) {
+  function setConnected(sessionInfo: AppStartData, targetRoomId: number) {
     store.setState({
       status: 'connected',
       roomId: targetRoomId,
@@ -176,10 +182,11 @@ function createDanmakuBridge(roomId: number | null) {
     store.setState({ status: 'connecting', error: '' })
 
     try {
-      const startData = await studioPost<OpenLiveStartData>(
-        authPayload ? '/api/open-live/start' : '/api/open-live/start-internal',
-        authPayload,
-        { signal: abort.signal },
+      const options = withAsParam({ signal: abort.signal })
+      const startData = unwrapOk(
+        await (authPayload
+          ? postApiOpenLiveStart(authPayload, options)
+          : postApiOpenLiveStartInternal(options)),
       )
       if (abort.signal.aborted) return
 
@@ -203,8 +210,8 @@ function createDanmakuBridge(roomId: number | null) {
 
       heartbeat = setWorkerInterval(() => {
         const request = authPayload
-          ? studioPost('/api/open-live/heartbeat', authPayload)
-          : studioGet('/api/open-live/heartbeat-internal')
+          ? postApiOpenLiveHeartbeat(authPayload, withAsParam())
+          : getApiOpenLiveHeartbeatInternal(withAsParam())
         void request.catch(() => {})
       }, 15_000)
       setConnected(startData, targetRoomId)
@@ -259,9 +266,7 @@ export function useStudioDanmakuBridge(options?: {
         accountRoomId,
         biliAuthCode,
         isDemoMode,
-        authPayload: code
-          ? { Code: code, Mid: mid, Caller: caller, CodeSign: sign, Timestamp: timestamp }
-          : undefined,
+        authPayload: code ? { code, mid, caller, codeSign: sign, timestamp } : undefined,
       }),
     [accountRoomId, biliAuthCode, bridge, caller, code, isDemoMode, mid, sign, timestamp],
   )

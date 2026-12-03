@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import type { ResponseMimoCustomVoice } from '@vtsuru/api/generated'
 import { EventDataTypes, type EventModel } from '@vtsuru/api/generated'
 import { toast } from '@vtsuru/ui'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -31,7 +32,6 @@ import {
 import {
   createDefaultSpeechSettings,
   normalizeSpeechSettings,
-  type MimoCustomVoiceInfo,
   type QueueItem,
   type RejectedRecord,
   type SpeechEventKey,
@@ -102,7 +102,7 @@ export interface SpeechEngineState {
   spokenHistory: SpokenRecord[]
   rejectedHistory: RejectedRecord[]
   totalSpokenCount: number
-  mimoCustomVoices: MimoCustomVoiceInfo[]
+  mimoCustomVoices: ResponseMimoCustomVoice[]
   refreshMimoCustomVoices: () => Promise<void>
   updateSettings: (updater: (prev: SpeechSettings) => SpeechSettings) => void
   resetSettings: () => void
@@ -137,7 +137,7 @@ export function useSpeechEngine(options: {
       if (useLocalOnly) {
         return readLocalSpeechSettings() ?? createDefaultSpeechSettings()
       }
-      const raw = await getUserConfig<unknown>('Speech', null)
+      const raw = await getUserConfig('Speech', null)
       return raw
         ? normalizeSpeechSettings(raw)
         : (readLocalSpeechSettings() ?? createDefaultSpeechSettings())
@@ -188,7 +188,7 @@ export function useSpeechEngine(options: {
   const recentTextsRef = useRef<string[]>([])
   const broadcastIndexRef = useRef(0)
   const playbackGenRef = useRef(0)
-  const mimoVoicesRef = useRef<MimoCustomVoiceInfo[]>(mimoCustomQuery.data ?? [])
+  const mimoVoicesRef = useRef<ResponseMimoCustomVoice[]>(mimoCustomQuery.data ?? [])
 
   useEffect(() => {
     settingsRef.current = settings

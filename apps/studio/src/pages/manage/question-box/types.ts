@@ -1,3 +1,15 @@
+import {
+  ViolationTypes,
+  type QATagInfo,
+  type ResponseQAInfo,
+  type ResponseQAInfoToTarget,
+  type SaftyLevels,
+  type SettingQuestionBox,
+  type SettingQuestionDisplay,
+} from '@vtsuru/api/generated'
+
+export type { QATagInfo, ResponseQABlockedSenders as QABlockedSenders } from '@vtsuru/api/generated'
+
 interface APIFileItem {
   id?: number | string
   path: string
@@ -10,7 +22,7 @@ interface QAMessage {
 }
 
 interface QAReviewInfo {
-  isApproved: boolean
+  isApproved?: boolean | null
   reason?: string | null
   score?: number | null
 }
@@ -49,15 +61,30 @@ export interface QAItem {
   isLiked: boolean
 }
 
-export interface QATagInfo {
-  name: string
-  visiable: boolean
-  createAt: number
+export interface QuestionInbox {
+  questions: QAItem[]
+  reviewCount: number
 }
 
-export interface QABlockedSenders {
-  anonymousHashCount: number
-  blockedBiliUids: number[]
+export function toQuestionItem(dto: ResponseQAInfo | ResponseQAInfoToTarget): QAItem {
+  const received = 'isPublic' in dto ? dto : undefined
+  return {
+    ...dto,
+    sender: { ...dto.sender, avatarUrl: dto.sender?.faceUrl },
+    target: { ...dto.target, avatarUrl: dto.target?.faceUrl },
+    isPublic: received?.isPublic ?? false,
+    senderAllowsPublic: received?.senderAllowsPublic,
+    isSenderRegisted: received?.isSenderRegisted ?? Boolean(dto.sender?.id),
+    isFavorite: received?.isFavorite ?? false,
+    isReaded: received?.isReaded,
+    canBlacklistAnonymous: received?.canBlacklistAnonymous ?? false,
+    questionImages: dto.questionImages?.flatMap((file) =>
+      file.path ? [{ ...file, path: file.path }] : [],
+    ),
+    answerImages: dto.answerImages?.flatMap((file) =>
+      file.path ? [{ ...file, path: file.path }] : [],
+    ),
+  }
 }
 
 export type SortMode =
@@ -71,9 +98,9 @@ export type SortMode =
 export interface FullQuestionBoxSettings {
   allowUnregistedUser: boolean
   allowAnonymous: boolean
-  saftyLevel: number
+  saftyLevel: SaftyLevels
   reviewImages: boolean
-  blockedTags: number[] | null
+  blockedTags: ViolationTypes[] | null
   allowImageUpload: boolean
   showPublicReplies: boolean
   defaultPublic: boolean
@@ -88,7 +115,7 @@ export interface FullQuestionBoxSettings {
 }
 
 export interface ViolationOption {
-  type: number
+  type: ViolationTypes
   label: string
   desc: string
   defaultChecked: boolean
@@ -128,7 +155,7 @@ function createDefaultQuestionBoxSettings(): FullQuestionBoxSettings {
 }
 
 export function normalizeQuestionBoxSettings(
-  raw: Partial<FullQuestionBoxSettings> | Record<string, unknown> | null | undefined,
+  raw: Partial<SettingQuestionBox> | Record<string, unknown> | null | undefined,
 ): FullQuestionBoxSettings {
   const base = createDefaultQuestionBoxSettings()
   if (!raw || typeof raw !== 'object') return base
@@ -147,11 +174,11 @@ export function normalizeQuestionBoxSettings(
       typeof rec.allowAnonymous === 'boolean' ? rec.allowAnonymous : base.allowAnonymous,
     saftyLevel:
       typeof rec.saftyLevel === 'number'
-        ? Math.max(0, Math.min(3, rec.saftyLevel))
+        ? (Math.max(0, Math.min(3, rec.saftyLevel)) as SaftyLevels)
         : base.saftyLevel,
     reviewImages: typeof rec.reviewImages === 'boolean' ? rec.reviewImages : base.reviewImages,
     blockedTags: Array.isArray(rec.blockedTags)
-      ? rec.blockedTags.filter((x): x is number => typeof x === 'number')
+      ? rec.blockedTags.filter((x): x is ViolationTypes => typeof x === 'number')
       : null,
     allowImageUpload:
       typeof rec.allowImageUpload === 'boolean'
@@ -209,15 +236,15 @@ export interface FullQuestionDisplaySetting {
   contentPadding: number
   borderRadius: number
   imageMaxHeight: number
-  transition: number
-  imageLayout: number
-  shadow: number
-  textShadow: number
+  transition: SettingQuestionDisplay['transition']
+  imageLayout: SettingQuestionDisplay['imageLayout']
+  shadow: SettingQuestionDisplay['shadow']
+  textShadow: SettingQuestionDisplay['textShadow']
   showUserName: boolean
   showImage: boolean
   showBrand: boolean
-  align: number
-  verticalAlign: number
+  align: SettingQuestionDisplay['align']
+  verticalAlign: SettingQuestionDisplay['verticalAlign']
   syncScroll: boolean
 }
 
@@ -387,7 +414,7 @@ function clamp(val: unknown, min: number, max: number, fallback: number): number
 }
 
 export function normalizeQuestionDisplaySetting(
-  raw: Partial<FullQuestionDisplaySetting> | Record<string, unknown> | null | undefined,
+  raw: Partial<SettingQuestionDisplay> | Record<string, unknown> | null | undefined,
 ): FullQuestionDisplaySetting {
   const base = createDefaultQuestionDisplaySetting()
   if (!raw || typeof raw !== 'object') return base
@@ -422,15 +449,35 @@ export function normalizeQuestionDisplaySetting(
     contentPadding: clamp(rec.contentPadding, 0, 96, base.contentPadding),
     borderRadius: clamp(rec.borderRadius, 0, 64, base.borderRadius),
     imageMaxHeight: clamp(rec.imageMaxHeight, 80, 1080, base.imageMaxHeight),
-    transition: clamp(rec.transition, 0, 3, base.transition),
-    imageLayout: clamp(rec.imageLayout, 0, 1, base.imageLayout),
-    shadow: clamp(rec.shadow, 0, 2, base.shadow),
-    textShadow: clamp(rec.textShadow, 0, 2, base.textShadow),
+    transition: clamp(
+      rec.transition,
+      0,
+      3,
+      base.transition,
+    ) as SettingQuestionDisplay['transition'],
+    imageLayout: clamp(
+      rec.imageLayout,
+      0,
+      1,
+      base.imageLayout,
+    ) as SettingQuestionDisplay['imageLayout'],
+    shadow: clamp(rec.shadow, 0, 2, base.shadow) as SettingQuestionDisplay['shadow'],
+    textShadow: clamp(
+      rec.textShadow,
+      0,
+      2,
+      base.textShadow,
+    ) as SettingQuestionDisplay['textShadow'],
     showUserName: typeof rec.showUserName === 'boolean' ? rec.showUserName : base.showUserName,
     showImage: typeof rec.showImage === 'boolean' ? rec.showImage : base.showImage,
     showBrand: typeof rec.showBrand === 'boolean' ? rec.showBrand : base.showBrand,
-    align: clamp(rec.align, 0, 2, base.align),
-    verticalAlign: clamp(rec.verticalAlign, 0, 2, base.verticalAlign),
+    align: clamp(rec.align, 0, 2, base.align) as SettingQuestionDisplay['align'],
+    verticalAlign: clamp(
+      rec.verticalAlign,
+      0,
+      2,
+      base.verticalAlign,
+    ) as SettingQuestionDisplay['verticalAlign'],
     syncScroll: typeof rec.syncScroll === 'boolean' ? rec.syncScroll : base.syncScroll,
   }
 }

@@ -1,5 +1,6 @@
-import { getDefaultApiClient, unwrapOk, type APIRoot } from '@vtsuru/api'
-import type { LotteryUserInfo, ResponseLotteryModel } from '@vtsuru/api/generated'
+import { unwrapOk } from '@vtsuru/api'
+import type { LotteryUserInfo } from '@vtsuru/api/generated'
+import { getApiLotteryComments, getApiLotteryForward } from '@vtsuru/api/generated/lottery'
 import {
   Avatar,
   AvatarFallback,
@@ -120,13 +121,14 @@ export function DynamicLotteryPanel() {
   )
 
   const requestWithCaptcha = async (targetId: string, kind: 'comment' | 'forward') => {
-    const endpoint = kind === 'comment' ? '/api/lottery/comments' : '/api/lottery/forward'
+    const getDynamicUsers = kind === 'comment' ? getApiLotteryComments : getApiLotteryForward
     const runOnce = async (token: string) => {
-      const resp = await getDefaultApiClient().request<APIRoot<ResponseLotteryModel>>(endpoint, {
-        method: 'GET',
-        params: { id: targetId },
-        headers: { Turnstile: token },
-      })
+      const resp = await getDynamicUsers(
+        { id: targetId },
+        {
+          headers: { Turnstile: token },
+        },
+      )
       return unwrapOk(resp, '拉取动态数据失败')
     }
 

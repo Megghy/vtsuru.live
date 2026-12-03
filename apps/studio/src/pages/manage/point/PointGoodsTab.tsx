@@ -1,3 +1,9 @@
+import type {
+  PostApiPointDeleteGoodsParams,
+  RequestBatchUpdateGoodsCategoryModel,
+  RequestToggleGoodsPinModel,
+  RequestUpdateGoodsStatusModel,
+} from '@vtsuru/api/generated'
 import {
   Badge,
   Button,
@@ -197,7 +203,10 @@ export function PointGoodsTab({
     const nextPinned = !item.isPinned
     try {
       if (!isDemoMode) {
-        await studioPost('/api/point/toggle-goods-pin', { id: item.id, isPinned: nextPinned })
+        await studioPost<boolean>('/api/point/toggle-goods-pin', {
+          id: item.id,
+          isPinned: nextPinned,
+        } satisfies RequestToggleGoodsPinModel)
       }
       onGoodsChange((prev) =>
         prev.map((g) => (g.id === item.id ? { ...g, isPinned: nextPinned } : g)),
@@ -213,7 +222,10 @@ export function PointGoodsTab({
     setIsBatchLoading(true)
     try {
       if (!isDemoMode) {
-        await studioPost('/api/point/update-goods-status', { ids, status })
+        await studioPost('/api/point/update-goods-status', {
+          ids,
+          status,
+        } satisfies RequestUpdateGoodsStatusModel)
       }
       const idSet = new Set(ids)
       onGoodsChange((prev) => prev.map((g) => (idSet.has(g.id) ? { ...g, status } : g)))
@@ -236,10 +248,10 @@ export function PointGoodsTab({
     setIsBatchLoading(true)
     try {
       if (!isDemoMode) {
-        await studioPost('/api/point/batch-update-goods-category', {
+        await studioPost<number>('/api/point/batch-update-goods-category', {
           ids: selectedIds,
           categoryId: targetCategoryId,
-        })
+        } satisfies RequestBatchUpdateGoodsCategoryModel)
       }
       const idSet = new Set(selectedIds)
       onGoodsChange((prev) =>
@@ -258,7 +270,9 @@ export function PointGoodsTab({
   const handleDeleteOne = async (item: ResponsePointGoodsModel) => {
     try {
       if (!isDemoMode) {
-        await studioPost('/api/point/delete-goods', undefined, { params: { id: item.id } })
+        await studioPost('/api/point/delete-goods', undefined, {
+          params: { id: item.id } satisfies PostApiPointDeleteGoodsParams,
+        })
       }
       onGoodsChange((prev) => prev.filter((g) => g.id !== item.id))
       setSelectedIds((prev) => prev.filter((id) => id !== item.id))
@@ -291,7 +305,11 @@ export function PointGoodsTab({
         return
       }
       const results = await Promise.allSettled(
-        targets.map((id) => studioPost('/api/point/delete-goods', undefined, { params: { id } })),
+        targets.map((id) =>
+          studioPost('/api/point/delete-goods', undefined, {
+            params: { id } satisfies PostApiPointDeleteGoodsParams,
+          }),
+        ),
       )
       const deletedIds = new Set<number>()
       results.forEach((r, idx) => {

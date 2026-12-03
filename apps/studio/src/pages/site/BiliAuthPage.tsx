@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { getDefaultApiClient, getDefaultAuthSession, type APIRoot } from '@vtsuru/api'
-import type {
-  ExchangeAccountBiliAuthResponse,
-  ResponseBiliAuthModel,
-  ResponseBiliAuthStatusV2,
-} from '@vtsuru/api/generated'
+import { getDefaultAuthSession } from '@vtsuru/api'
+import type { ResponseBiliAuthStatusV2 } from '@vtsuru/api/generated'
+import { postApiAccountBiliAuthExchange } from '@vtsuru/api/generated/account'
+import {
+  getApiBiliAuthInfo,
+  getApiBiliAuthStatus,
+  postApiBiliAuthStart,
+} from '@vtsuru/api/generated/bili-auth-v2'
 import {
   Alert,
   AlertDescription,
@@ -71,10 +73,11 @@ function writeGuidKey(key: string): void {
 
 function sanitizeRedirectPath(raw: string | null | undefined): string {
   const trimmed = raw?.trim() ?? ''
-  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) {
+  if (!trimmed.startsWith('/')) return DEFAULT_USER_HOME
+  const target = URL.parse(trimmed, window.location.origin)
+  if (!target || target.origin !== window.location.origin || target.pathname.startsWith('//'))
     return DEFAULT_USER_HOME
-  }
-  return trimmed
+  return `${target.pathname}${target.search}${target.hash}`
 }
 
 function formatCountdown(ms: number): string {
@@ -114,10 +117,7 @@ export default function BiliAuthPage() {
   const biliInfoQuery = useQuery({
     queryKey: ['site', 'bili-auth-info', account?.id ?? 0],
     queryFn: async () => {
-      const res = await getDefaultApiClient().request<APIRoot<ResponseBiliAuthModel>>(
-        '/api/bili-auth/info',
-        { method: 'GET' },
-      )
+      const res = await getApiBiliAuthInfo()
       return res.code === 200 ? res.data : null
     },
     enabled: Boolean(account && !isDemoMode),
@@ -146,13 +146,7 @@ export default function BiliAuthPage() {
       setPhase('exchanging')
       setExchangeError('')
       try {
-        const res = await getDefaultApiClient().request<APIRoot<ExchangeAccountBiliAuthResponse>>(
-          '/api/account/bili-auth/exchange',
-          {
-            method: 'POST',
-            body: { key },
-          },
-        )
+        const res = await postApiAccountBiliAuthExchange({ key })
         if (res.code !== 200 || !res.data?.token) {
           throw new Error(res.message || '未能完成站内账号连接')
         }
@@ -169,7 +163,7 @@ export default function BiliAuthPage() {
               : 'Bilibili 一键登录成功'
         toast.success(tip)
         setPhase('success')
-        void navigate({ to: redirectTarget as never })
+        void navigate({ href: redirectTarget })
       } catch (err) {
         rotateGuidKey()
         setExchangeError(err instanceof Error ? err.message : String(err))
@@ -183,13 +177,7 @@ export default function BiliAuthPage() {
 
   const syncStatus = useCallback(async () => {
     const key = guidKeyRef.current
-    const res = await getDefaultApiClient().request<APIRoot<ResponseBiliAuthStatusV2>>(
-      '/api/bili-auth/status',
-      {
-        method: 'GET',
-        params: { key },
-      },
-    )
+    const res = await getApiBiliAuthStatus({ key })
     if (key !== guidKeyRef.current) return
     if (res.code === 201 && res.data) {
       setStartModel(res.data)
@@ -244,13 +232,7 @@ export default function BiliAuthPage() {
     setIsStarting(true)
     setExchangeError('')
     try {
-      const res = await getDefaultApiClient().request<APIRoot<ResponseBiliAuthStatusV2>>(
-        '/api/bili-auth/start',
-        {
-          method: 'POST',
-          params: { key: guidKeyRef.current },
-        },
-      )
+      const res = await postApiBiliAuthStart({ key: guidKeyRef.current })
       if (res.code !== 200 || !res.data) {
         throw new Error(res.message || '无法开启认证流程')
       }
@@ -450,7 +432,7 @@ export default function BiliAuthPage() {
                     <Button
                       variant="ghost"
                       className="w-full text-muted-foreground"
-                      onClick={() => void navigate({ to: redirectTarget as never })}
+                      onClick={() => void navigate({ href: redirectTarget })}
                     >
                       暂不认证，返回原页面
                     </Button>
@@ -605,7 +587,7 @@ export default function BiliAuthPage() {
                     size="lg"
                     variant="brand"
                     className="w-full"
-                    onClick={() => void navigate({ to: redirectTarget as never })}
+                    onClick={() => void navigate({ href: redirectTarget })}
                   >
                     <span>{hasCustomRedirect ? '返回原页面' : '进入观众个人中心'}</span>
                     <ArrowRight className="size-4" />

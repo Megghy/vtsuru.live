@@ -29,8 +29,7 @@ import {
   type ViewerFanCardOverviewResponse,
   type ViewerStreamerSubmissionDto,
 } from '@vtsuru/api/generated'
-
-import type { MyForumActivityRecord } from './userCenterApi'
+import type { ResponseMyForumActivityItem } from '@vtsuru/api/generated'
 
 const NOW = Date.now()
 const DAY_MS = 86_400_000
@@ -581,7 +580,7 @@ export function createDemoQueueRecords(): ResponseMyQueueModel[] {
 
 export function createDemoForumActivities(): Record<
   'topics' | 'comments',
-  MyForumActivityRecord[]
+  ResponseMyForumActivityItem[]
 > {
   return {
     topics: [
@@ -590,7 +589,7 @@ export function createDemoForumActivities(): Record<
         id: 801,
         forumId: 101,
         forumName: '星野璃音粉丝讨论区',
-        forumOwner: { id: 10001, name: '星野璃音', faceUrl: '' },
+        forumOwner: { id: 10001, name: '星野璃音', faceUrl: '', isBiliAuthed: true },
         topicId: 801,
         topicTitle: '整理了最近一个月歌回的曲目时间戳目录',
         contentPreview: '按日期和语种整理了最近十场歌回的完整歌曲列表，方便大家回放跳转。',
@@ -607,7 +606,7 @@ export function createDemoForumActivities(): Record<
         id: 8201,
         forumId: 102,
         forumName: '白雾 Kirika 粉丝讨论区',
-        forumOwner: { id: 10002, name: '白雾 Kirika', faceUrl: '' },
+        forumOwner: { id: 10002, name: '白雾 Kirika', faceUrl: '', isBiliAuthed: true },
         topicId: 512,
         topicTitle: '周末恐怖游戏联机路线讨论',
         contentPreview: '第二章地下室钥匙在配电箱后面的抽屉里，记得先开手电筒。',

@@ -28,6 +28,7 @@ import {
 import { Upload, X } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 
+import { AssistantTrigger } from '../../../assistant/AssistantHost'
 import { studioPost } from '../../../auth/account'
 import { GoodsCard } from './GoodsCard'
 import { GoodsDeliverySection } from './PointGoodsDeliverySection'
@@ -510,10 +511,19 @@ function PointGoodsEditDialogBody({
 
   return (
     <DialogContent className="sm:max-w-5xl max-h-[92vh] flex flex-col p-0 overflow-hidden">
-      <DialogHeader className="px-5 py-3.5 border-b border-border/70">
+      <DialogHeader className="flex flex-row flex-wrap items-center gap-2 border-b border-border/70 px-5 py-3.5 pr-12">
         <DialogTitle className="text-sm font-semibold">
           {isEditMode ? `修改礼物 · ${goods.name || ''}` : '添加礼物'}
         </DialogTitle>
+        {!isEditMode && !duplicateFrom && (
+          <AssistantTrigger
+            label="AI 口述上架"
+            beforeOpen={() => onOpenChange(false)}
+            docked
+            entity={{ entityType: 'goods', entityLabel: '积分商城礼物' }}
+            prompt="帮我上架一个新的积分商城礼物，我来告诉你名称、所需积分、类型和说明。"
+          />
+        )}
       </DialogHeader>
 
       <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 scrollbar-thin">

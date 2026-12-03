@@ -1,4 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import type {
+  AddSongModel,
+  PostApiSongListDeleteParams,
+  ResponseSongModel,
+  UpdateSongModel,
+} from '@vtsuru/api/generated'
 import {
   Badge,
   Button,
@@ -153,12 +159,9 @@ export default function SongListManagePage() {
   const songsQuery = useQuery({
     queryKey: ['song-list', 'manage', accountId],
     queryFn: async () => {
-      const list = await studioGet<Array<Partial<SongModel> & { name: string }>>(
-        '/api/song-list/get',
-        {
-          params: accountId ? { id: String(accountId) } : undefined,
-        },
-      )
+      const list = await studioGet<ResponseSongModel[]>('/api/song-list/get', {
+        params: accountId ? { id: String(accountId) } : undefined,
+      })
       return list.map(normalizeSongModel)
     },
     enabled: !isDemoMode && Boolean(accountId),
@@ -339,9 +342,9 @@ export default function SongListManagePage() {
         const saved = isDemoMode
           ? nextModel
           : normalizeSongModel(
-              await studioPost<Partial<SongModel> & { name: string }>(
+              await studioPost<ResponseSongModel>(
                 '/api/song-list/update',
-                songToUpdatePayload(nextModel),
+                songToUpdatePayload(nextModel) satisfies UpdateSongModel,
               ),
             )
         setSongs((prev) => prev.map((s) => (s.key === editingKey ? saved : s)))
@@ -350,9 +353,9 @@ export default function SongListManagePage() {
         const addedList = isDemoMode
           ? [nextModel]
           : (
-              await studioPost<Array<Partial<SongModel> & { name: string }>>('/api/song-list/add', [
+              await studioPost<ResponseSongModel[]>('/api/song-list/add', [
                 songToAddPayload(nextModel),
-              ])
+              ] satisfies AddSongModel[])
             ).map(normalizeSongModel)
         setSongs((prev) => [...addedList, ...prev])
         toast.success('已添加歌曲到歌单')
@@ -370,7 +373,10 @@ export default function SongListManagePage() {
     setSongs((prev) => prev.map((s) => (s.key === song.key ? nextSong : s)))
     try {
       if (!isDemoMode) {
-        await studioPost('/api/song-list/update', songToUpdatePayload(nextSong))
+        await studioPost<ResponseSongModel>(
+          '/api/song-list/update',
+          songToUpdatePayload(nextSong) satisfies UpdateSongModel,
+        )
       }
       toast.success(nextSong.isPinned ? `已置顶「${song.name}」` : `已取消置顶「${song.name}」`)
     } catch (err) {
@@ -395,9 +401,9 @@ export default function SongListManagePage() {
 
     try {
       if (!isDemoMode) {
-        await studioPost(
+        await studioPost<number>(
           '/api/song-list/reorder',
-          withOrder.map((s) => s.key),
+          withOrder.map((s) => s.key) satisfies string[],
         )
       }
     } catch (err) {
@@ -416,7 +422,9 @@ export default function SongListManagePage() {
     if (!ok) return
     try {
       if (!isDemoMode) {
-        await studioPost('/api/song-list/delete', undefined, { params: { key: song.key } })
+        await studioPost('/api/song-list/delete', undefined, {
+          params: { key: song.key } satisfies PostApiSongListDeleteParams,
+        })
       }
       setSongs((prev) => prev.filter((s) => s.key !== song.key))
       setSelectedKeys((prev) => prev.filter((k) => k !== song.key))
@@ -437,7 +445,7 @@ export default function SongListManagePage() {
     if (!ok) return
     try {
       if (!isDemoMode) {
-        await studioPost('/api/song-list/delete-batch', selectedKeys)
+        await studioPost<number>('/api/song-list/delete-batch', selectedKeys satisfies string[])
       }
       const delSet = new Set(selectedKeys)
       setSongs((prev) => prev.filter((s) => !delSet.has(s.key)))
@@ -453,7 +461,10 @@ export default function SongListManagePage() {
     const nextList = selectedSongs.map((s) => ({ ...s, isPinned: pin }))
     try {
       if (!isDemoMode) {
-        await studioPost('/api/song-list/update-batch', nextList.map(songToUpdatePayload))
+        await studioPost<ResponseSongModel[]>(
+          '/api/song-list/update-batch',
+          nextList.map(songToUpdatePayload) satisfies UpdateSongModel[],
+        )
       }
       const map = new Map(nextList.map((s) => [s.key, s]))
       setSongs((prev) => prev.map((s) => map.get(s.key) ?? s))

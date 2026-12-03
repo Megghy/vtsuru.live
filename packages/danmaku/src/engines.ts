@@ -1,3 +1,7 @@
+import { sortQueue } from './queue-order'
+
+export { sortQueue, type QueueOrder } from './queue-order'
+
 export type QueueSortType = 'time' | 'guard' | 'price' | 'priority'
 
 export interface QueueSortableItem {
@@ -12,21 +16,12 @@ export interface QueueSortableItem {
  * 排队 / 点播通用排序引擎：优先插队 > 策略排序（舰长等级 / 金额 / 报名时间）。
  */
 export function sortByQueueType<T extends QueueSortableItem>(items: readonly T[], sortType: QueueSortType): T[] {
-  return [...items].sort((a, b) => {
-    if (Boolean(a.isPriority) !== Boolean(b.isPriority)) {
-      return a.isPriority ? -1 : 1
-    }
-    if (sortType === 'guard') {
-      const ga = a.guardLevel ? 4 - a.guardLevel : 0
-      const gb = b.guardLevel ? 4 - b.guardLevel : 0
-      if (ga !== gb) return gb - ga
-    } else if (sortType === 'price') {
-      const pa = a.price ?? 0
-      const pb = b.price ?? 0
-      if (pa !== pb) return pb - pa
-    }
-    return (a.createdAt ?? 0) - (b.createdAt ?? 0)
-  })
+  return sortQueue(items, sortType === 'priority' ? 'time' : sortType, false, (item) => ({
+    createdAt: item.createdAt ?? 0,
+    guardLevel: item.guardLevel,
+    price: item.price,
+    priorityLevel: Number(Boolean(item.isPriority)),
+  }))
 }
 
 export function getGuardColor(guardLevel: number): string {

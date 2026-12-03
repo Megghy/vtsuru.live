@@ -1,0 +1,152 @@
+.vtsuru-btn {
+  --vtsuru-button-duration: 1.8s;
+  --vtsuru-button-motion: 1;
+  opacity: var(--vtsuru-button-opacity, 1);
+}
+
+.vtsuru-btn:disabled {
+  opacity: 0.5;
+}
+
+.vtsuru-btn--custom-bg {
+  background-color: var(--vtsuru-button-bg);
+}
+
+.vtsuru-btn--custom-fg {
+  color: var(--vtsuru-button-fg);
+}
+
+.vtsuru-btn--bordered {
+  border: var(--vtsuru-button-border-width) solid var(--vtsuru-button-border-color, var(--primary));
+}
+
+.vtsuru-btn--intensity-low {
+  --vtsuru-button-duration: 2.4s;
+  --vtsuru-button-motion: 0.65;
+}
+
+.vtsuru-btn--intensity-high {
+  --vtsuru-button-duration: 1.25s;
+  --vtsuru-button-motion: 1.5;
+}
+
+.vtsuru-btn--effect-pulse {
+  animation: vtsuru-button-pulse var(--vtsuru-button-duration) ease-in-out infinite;
+}
+
+.vtsuru-btn--effect-bounce {
+  animation: vtsuru-button-bounce var(--vtsuru-button-duration) ease-in-out infinite;
+}
+
+.vtsuru-btn--effect-wiggle {
+  animation: vtsuru-button-wiggle var(--vtsuru-button-duration) ease-in-out infinite;
+}
+
+.vtsuru-btn--effect-breathe,
+.vtsuru-btn--effect-glow,
+.vtsuru-btn--effect-rainbow {
+  position: relative;
+  isolation: isolate;
+}
+
+.vtsuru-btn--effect-breathe::before,
+.vtsuru-btn--effect-glow::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 12px 2px
+    color-mix(in srgb, var(--vtsuru-button-border-color, var(--primary)) 55%, transparent);
+  opacity: 0.45;
+  animation: vtsuru-button-glow var(--vtsuru-button-duration) ease-in-out infinite alternate;
+  content: '';
+  pointer-events: none;
+}
+
+.vtsuru-btn--effect-breathe::before {
+  scale: 1.04;
+}
+
+.vtsuru-btn--effect-rainbow {
+  overflow: hidden;
+}
+
+.vtsuru-btn--effect-rainbow::before,
+.vtsuru-btn--effect-rainbow::after {
+  position: absolute;
+  content: '';
+  pointer-events: none;
+}
+
+.vtsuru-btn--effect-rainbow::before {
+  z-index: -2;
+  inset: 50% auto auto 50%;
+  width: max(160%, 100px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: conic-gradient(#ff4d6d, #ffd166, #06d6a0, #4cc9f0, #b5179e, #ff4d6d);
+  animation: vtsuru-button-rainbow calc(var(--vtsuru-button-duration) * 1.4) linear infinite;
+}
+
+.vtsuru-btn--effect-rainbow::after {
+  z-index: -1;
+  inset: calc(1px + var(--vtsuru-button-motion) * 1px);
+  border-radius: inherit;
+  background: var(--vtsuru-button-bg, var(--primary));
+}
+
+.vtsuru-btn--effect-rainbow[data-slot='button']:not(.vtsuru-btn--custom-bg) {
+  color: var(--primary-foreground);
+}
+
+.vtsuru-text-fx--rainbow {
+  background: linear-gradient(90deg, #ff4d6d, #d09818, #00876d, #1f83bb, #b5179e);
+  background-clip: text;
+  color: transparent;
+}
+
+@keyframes vtsuru-button-pulse {
+  50% {
+    transform: scale(calc(1 + 0.04 * var(--vtsuru-button-motion)));
+  }
+}
+
+@keyframes vtsuru-button-bounce {
+  40% {
+    transform: translateY(calc(-3px * var(--vtsuru-button-motion)));
+  }
+  65% {
+    transform: translateY(calc(-1px * var(--vtsuru-button-motion)));
+  }
+}
+
+@keyframes vtsuru-button-wiggle {
+  20% {
+    transform: rotate(calc(4deg * var(--vtsuru-button-motion)));
+  }
+  40% {
+    transform: rotate(calc(-3deg * var(--vtsuru-button-motion)));
+  }
+  60% {
+    transform: rotate(calc(2deg * var(--vtsuru-button-motion)));
+  }
+}
+
+@keyframes vtsuru-button-glow {
+  to {
+    opacity: min(1, calc(0.66 * var(--vtsuru-button-motion)));
+  }
+}
+
+@keyframes vtsuru-button-rainbow {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vtsuru-btn,
+  .vtsuru-btn::before {
+    animation: none;
+    transition: none;
+  }
+}

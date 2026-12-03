@@ -1,4 +1,9 @@
 import { getDefaultAuthSession } from '@vtsuru/api'
+import type {
+  ChangePasswordRequest,
+  PostApiAccountResetEmailCodeParams,
+  PostApiAccountResetEmailParams,
+} from '@vtsuru/api/generated'
 import {
   Badge,
   Button,
@@ -73,7 +78,7 @@ export function SecurityTab({
     try {
       if (!isDemoMode) {
         await studioPost('/api/account/reset-email/code', undefined, {
-          params: { email: trimmed },
+          params: { email: trimmed } satisfies PostApiAccountResetEmailCodeParams,
         })
       }
       setCountdown(60)
@@ -98,7 +103,10 @@ export function SecurityTab({
     try {
       if (!isDemoMode) {
         await studioPost('/api/account/reset-email', undefined, {
-          params: { email: trimmedEmail, code: trimmedCode },
+          params: {
+            email: trimmedEmail,
+            code: trimmedCode,
+          } satisfies PostApiAccountResetEmailParams,
         })
       }
       onEmailUpdated(trimmedEmail)
@@ -132,7 +140,7 @@ export function SecurityTab({
         const nextCookie = await studioPost<string>('/api/account/change-password', {
           oldPassword: hasPassword ? oldPassword : '',
           password: newPassword,
-        })
+        } satisfies ChangePasswordRequest)
         if (typeof nextCookie === 'string' && nextCookie) {
           getDefaultAuthSession().setToken(nextCookie)
         }

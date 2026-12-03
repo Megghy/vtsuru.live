@@ -7,6 +7,11 @@ import {
   type APIRoot,
 } from '@vtsuru/api'
 import type { ResponseBiliAuthModel } from '@vtsuru/api/generated'
+import {
+  getApiBiliAuthInfo,
+  postApiBiliAuthMigrate,
+  postApiBiliAuthSessionRotate,
+} from '@vtsuru/api/generated/bili-auth-v2'
 import { create } from 'zustand'
 
 const KEY_BILI_TOKENS = 'Bili.Auth.Tokens'
@@ -158,14 +163,7 @@ export async function fetchStandaloneBiliInfo(
   signal: AbortSignal,
 ): Promise<FetchBiliInfoResult> {
   try {
-    const res = await getDefaultApiClient().request<APIRoot<ResponseBiliAuthModel>>(
-      '/api/bili-auth/info',
-      {
-        method: 'GET',
-        headers: { 'Bili-Auth': token },
-        signal,
-      },
-    )
+    const res = await getApiBiliAuthInfo({ headers: { 'Bili-Auth': token }, signal })
     if (res.code === 200 && res.data) {
       if (!signal.aborted && readSelectedBiliToken() === token) {
         upsertStoredBiliToken({
@@ -184,11 +182,7 @@ export async function fetchStandaloneBiliInfo(
 }
 
 export async function rotateStandaloneBiliSession(token: string): Promise<string> {
-  const client = getDefaultApiClient()
-  const res = await client.request<APIRoot<{ token: string }>>('/api/bili-auth/session/rotate', {
-    method: 'POST',
-    headers: { 'Bili-Auth': token },
-  })
+  const res = await postApiBiliAuthSessionRotate({ headers: { 'Bili-Auth': token } })
   const data = unwrapOk(res)
   if (!data?.token) {
     throw new Error('轮换快捷认证会话失败')
@@ -197,11 +191,7 @@ export async function rotateStandaloneBiliSession(token: string): Promise<string
 }
 
 export async function migrateStandaloneBiliToken(legacyToken: string): Promise<string> {
-  const client = getDefaultApiClient()
-  const res = await client.request<APIRoot<{ token: string }>>('/api/bili-auth/migrate', {
-    method: 'POST',
-    body: { token: legacyToken },
-  })
+  const res = await postApiBiliAuthMigrate({ token: legacyToken })
   const data = unwrapOk(res)
   if (!data?.token) {
     throw new Error('迁移旧版认证凭证失败')

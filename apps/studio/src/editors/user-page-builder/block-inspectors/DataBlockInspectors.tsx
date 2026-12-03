@@ -1,4 +1,6 @@
-import { GoodsStatus, type ResponseBasePointGoodsModel } from '@vtsuru/api/generated'
+import { unwrapOk } from '@vtsuru/api'
+import { GoodsStatus } from '@vtsuru/api/generated'
+import { getApiPointGetGoods } from '@vtsuru/api/generated/point'
 import {
   Button,
   Checkbox,
@@ -20,7 +22,7 @@ import {
 import { ChevronDown, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
-import { studioGet } from '../../../auth/account'
+import { withAsParam } from '../../../auth/account'
 import { useAccount } from '../../../auth/useAccount'
 import {
   asArr,
@@ -59,11 +61,9 @@ function FeaturedGoodsInspector({ block, setProp }: BlockEditorProps) {
       if (!userId) return
       setLoading(true)
       try {
-        const list = await studioGet<ResponseBasePointGoodsModel[]>('/api/point/get-goods', {
-          params: { id: String(userId) },
-        })
+        const response = await getApiPointGetGoods({ id: String(userId) }, withAsParam())
         if (cancelled) return
-        const valid = (Array.isArray(list) ? list : [])
+        const valid = (unwrapOk(response) ?? [])
           .filter((item) => item.status === GoodsStatus.Normal)
           .map((item) => ({ id: item.id, name: item.name, price: item.price }))
         setGoods(valid)

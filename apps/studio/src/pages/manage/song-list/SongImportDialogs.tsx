@@ -1,3 +1,14 @@
+import type {
+  AddSongModel,
+  GetApiSongListGetNeteaseListParams,
+  GetApiSongListSearchNeteaseListParams,
+  GetApiSongListSearchNeteaseParams,
+  MergeDuplicateSongsModel,
+  PostApiSongListUpsertBatchParams,
+  ResponseSongModel,
+  UpdateSongModel,
+  UpsertSongsBatchResult,
+} from '@vtsuru/api/generated'
 import {
   Badge,
   Button,
@@ -126,10 +137,9 @@ export function NeteaseImportDialog({
       const list = isDemoMode
         ? DEMO_NETEASE_PREVIEW
         : (
-            await studioGet<Array<Partial<SongModel> & { name: string }>>(
-              '/api/song-list/get-netease-list',
-              { params: { id: parsedPlaylistId ?? 0 } },
-            )
+            await studioGet<ResponseSongModel[]>('/api/song-list/get-netease-list', {
+              params: { id: parsedPlaylistId ?? 0 } satisfies GetApiSongListGetNeteaseListParams,
+            })
           ).map(normalizeSongModel)
       setFetchedSongs(list)
       setSelectedKeys(list.filter((s) => !isAlreadyInList(s)).map((s) => s.key))
@@ -160,13 +170,12 @@ export function NeteaseImportDialog({
         setFetchedSongs(result)
         setSelectedKeys(result.filter((s) => !isAlreadyInList(s)).map((s) => s.key))
       } else {
-        const list = await studioGet<Array<Partial<SongModel> & { name: string }>>(
-          '/api/song-list/search-netease-list',
-          { params: { keyword: kw, limit: 20 } },
-        ).catch(async () => {
-          const single = await studioGet<(Partial<SongModel> & { name: string }) | null>(
+        const list = await studioGet<ResponseSongModel[]>('/api/song-list/search-netease-list', {
+          params: { keyword: kw, limit: 20 } satisfies GetApiSongListSearchNeteaseListParams,
+        }).catch(async () => {
+          const single = await studioGet<ResponseSongModel | null>(
             '/api/song-list/search-netease',
-            { params: { keyword: kw } },
+            { params: { keyword: kw } satisfies GetApiSongListSearchNeteaseParams },
           )
           return single ? [single] : []
         })
@@ -214,9 +223,9 @@ export function NeteaseImportDialog({
             }),
           )
         : (
-            await studioPost<Array<Partial<SongModel> & { name: string }>>(
+            await studioPost<ResponseSongModel[]>(
               '/api/song-list/add',
-              chosen.map((s) => songToAddPayload({ ...s, from: 1 })),
+              chosen.map((s) => songToAddPayload({ ...s, from: 1 })) satisfies AddSongModel[],
             )
           ).map(normalizeSongModel)
       onImported(added)
@@ -484,22 +493,22 @@ export function BatchTextImportDialog({
         })
         toast.success(`成功导入 ${parsedSongs.length} 首曲目`)
       } else if (updateExisting) {
-        const res = await studioPost<{
-          added?: Array<Partial<SongModel> & { name: string }>
-          updated?: Array<Partial<SongModel> & { name: string }>
-          skipped?: number
-        }>('/api/song-list/upsert-batch', parsedSongs.map(songToAddPayload), {
-          params: { updateExisting: true },
-        })
+        const res = await studioPost<UpsertSongsBatchResult>(
+          '/api/song-list/upsert-batch',
+          parsedSongs.map(songToAddPayload) satisfies AddSongModel[],
+          {
+            params: { updateExisting: true } satisfies PostApiSongListUpsertBatchParams,
+          },
+        )
         const added = (res.added ?? []).map(normalizeSongModel)
         const updated = (res.updated ?? []).map(normalizeSongModel)
         onImported({ added, updated })
         toast.success(`导入完成：新增 ${added.length} 首，覆盖更新 ${updated.length} 首`)
       } else {
         const added = (
-          await studioPost<Array<Partial<SongModel> & { name: string }>>(
+          await studioPost<ResponseSongModel[]>(
             '/api/song-list/add',
-            parsedSongs.map(songToAddPayload),
+            parsedSongs.map(songToAddPayload) satisfies AddSongModel[],
           )
         ).map(normalizeSongModel)
         onImported({ added, updated: [] })
@@ -655,10 +664,10 @@ export function DuplicateMergeDialog({
         onMerged({ primary: merged, removedKeys: duplicateKeys })
         toast.success(`已合并 ${duplicateKeys.length} 首重复曲目至《${merged.name}》`)
       } else {
-        const res = await studioPost<Partial<SongModel> & { name: string }>(
-          '/api/song-list/merge-duplicates',
-          { primaryKey: primarySong.key, duplicateKeys },
-        )
+        const res = await studioPost<ResponseSongModel>('/api/song-list/merge-duplicates', {
+          primaryKey: primarySong.key,
+          duplicateKeys,
+        } satisfies MergeDuplicateSongsModel)
         const normalized = normalizeSongModel(res)
         onMerged({ primary: normalized, removedKeys: duplicateKeys })
         toast.success(`已合并 ${duplicateKeys.length} 首重复曲目至《${normalized.name}》`)
@@ -847,9 +856,9 @@ export function BatchEditSongsDialog({
     setSaving(true)
     try {
       if (!isDemoMode) {
-        const res = await studioPost<Array<Partial<SongModel> & { name: string }>>(
+        const res = await studioPost<ResponseSongModel[]>(
           '/api/song-list/update-batch',
-          nextSongs.map(songToUpdatePayload),
+          nextSongs.map(songToUpdatePayload) satisfies UpdateSongModel[],
         )
         onUpdated(res.length > 0 ? res.map(normalizeSongModel) : nextSongs)
       } else {

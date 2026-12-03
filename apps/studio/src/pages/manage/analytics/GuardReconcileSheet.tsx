@@ -1,4 +1,6 @@
 import type {
+  ReconcileRequest,
+  SyncRequest,
   ReconcileEntry,
   ReconcileResponse,
   StreamItemInput,
@@ -266,7 +268,7 @@ export function GuardReconcileSheet({
         end: endMs,
         timeWindowSeconds: Number(timeWindowSec) || 120,
         items,
-      })
+      } satisfies ReconcileRequest)
       applyResultState(data)
       toast.success(
         `核对完成：缺失 ${data.missing.length} 条，待确认 ${data.needsConfirm.length} 条`,
@@ -328,7 +330,7 @@ export function GuardReconcileSheet({
         })),
         grantPoints,
         grantRewards,
-      })
+      } satisfies SyncRequest)
       const extras: string[] = []
       if (res.skippedCount > 0) extras.push(`跳过重复 ${res.skippedCount} 条`)
       if (res.guardMembersRefreshedCount > 0)

@@ -1,4 +1,10 @@
-import { getDefaultApiClient, getDefaultRealtimeBus } from '@vtsuru/api'
+import { getDefaultRealtimeBus, unwrapOk } from '@vtsuru/api'
+import { SongPlatform } from '@vtsuru/api/generated'
+import {
+  getApiLiveRequestGetActiveAndSettings,
+  getApiLiveRequestPlaybackState,
+} from '@vtsuru/api/generated/live-request'
+import { getApiMusicLyric } from '@vtsuru/api/generated/music'
 import { findActiveLyricIndex, parseLrc, type ParsedLyricLine } from '@vtsuru/danmaku/engines'
 import { cn, OverlaySurface } from '@vtsuru/ui/lite'
 import { Music } from 'lucide-react'
@@ -215,17 +221,15 @@ export default function LiveRequestLyricPage({
 
     const fetchActiveAndPlayback = async (signal?: AbortSignal) => {
       if (!id) return
-      const client = getDefaultApiClient()
+      const userId = Number(id)
       try {
         const [activeRes, playbackRes] = await Promise.allSettled([
-          client.request<unknown>('/api/live-request/get-active-and-settings', {
-            params: { id },
-            signal,
-          }),
-          client.request<unknown>('/api/live-request/playback-state', {
-            params: { id, source: 'karaoke' },
-            signal,
-          }),
+          getApiLiveRequestGetActiveAndSettings({ id: userId }, { signal }).then((res) =>
+            unwrapOk(res),
+          ),
+          getApiLiveRequestPlaybackState({ id: userId, source: 'karaoke' }, { signal }).then(
+            (res) => unwrapOk(res),
+          ),
         ])
         if (signal?.aborted) return
 
@@ -238,27 +242,25 @@ export default function LiveRequestLyricPage({
 
           if (parsedActive.singing && playbackRef.current.lines.length === 0) {
             try {
-              const lyricRes = await client.request<unknown>('/api/music/lyric', {
-                params: {
-                  name: parsedActive.singing.songName,
-                  artist: parsedActive.singing.artist,
-                  ...(parsedActive.singing.lyricSource
-                    ? { platform: parsedActive.singing.lyricSource }
-                    : {}),
-                  ...(parsedActive.singing.lyricSourceId
-                    ? { id: parsedActive.singing.lyricSourceId }
-                    : parsedActive.singing.songId
-                      ? { id: String(parsedActive.singing.songId) }
-                      : {}),
-                },
-                signal,
-              })
-              const lRec = asRecord(unwrapApiPayload(lyricRes))
-              const rawLrc = readStr(lRec, ['lrc', 'lyric'])
-              const rawTrans = readStr(lRec, ['tlyric', 'translation'])
-              const rawRoma = readStr(lRec, ['romalrc', 'romaji'])
-              if (rawLrc && !signal?.aborted) {
-                setFallbackLines(parseLrc(rawLrc, rawTrans || null, rawRoma || null))
+              const {
+                songName: name,
+                artist,
+                lyricSource,
+                lyricSourceId,
+                songId,
+              } = parsedActive.singing
+              const platform = Object.entries(SongPlatform).find(
+                ([key, value]) =>
+                  key.toLowerCase() === lyricSource?.toLowerCase() || String(value) === lyricSource,
+              )?.[1]
+              const lyric = unwrapOk(
+                await getApiMusicLyric(
+                  { name, artist, platform, sourceId: lyricSourceId, id: songId },
+                  { signal },
+                ),
+              )
+              if (lyric?.lrc && !signal?.aborted) {
+                setFallbackLines(parseLrc(lyric.lrc, lyric.tlyric ?? null, lyric.romalrc ?? null))
               }
             } catch {
               // Fallback lyric is optional

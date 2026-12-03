@@ -1,5 +1,20 @@
-import { useRealtimeTopic } from '@vtsuru/api'
-import { SongRequestFrom, SongRequestStatus } from '@vtsuru/api/generated'
+import { unwrapOk, useRealtimeTopic } from '@vtsuru/api'
+import {
+  SongRequestFrom,
+  SongRequestStatus,
+  type ResponseSongModel,
+  type ResponseSongRequestModel,
+} from '@vtsuru/api/generated'
+import {
+  getApiLiveRequestGetActive,
+  postApiLiveRequestActive,
+  postApiLiveRequestAdd,
+  postApiLiveRequestCancel,
+  postApiLiveRequestFinish,
+  postApiLiveRequestFinishAndNext,
+  postApiLiveRequestPin,
+  postApiLiveRequestSinging,
+} from '@vtsuru/api/generated/live-request'
 import { Badge, Button, Empty, Input, SimpleTooltip, StatusBadge, cn, toast } from '@vtsuru/ui'
 import {
   ArrowUpToLine,
@@ -15,18 +30,14 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { apiGet, apiPost, hasAuthToken } from '../api'
+import { hasAuthToken } from '../api'
 import { INITIAL_SONGS } from '../demoStream'
 
-interface SongItemModel {
-  id: number
-  songName: string
-  status: SongRequestStatus
-  from: SongRequestFrom
+type SongItemModel = Pick<ResponseSongRequestModel, 'id' | 'songName' | 'status' | 'from'> & {
   priorityLevel?: number
   isPinned?: boolean
   user?: { name?: string }
-  song?: { author?: string[]; keyShift?: string; proficiency?: string; description?: string }
+  song?: Partial<Pick<ResponseSongModel, 'author' | 'keyShift' | 'proficiency' | 'description'>>
 }
 
 function demoSongsToModel(): SongItemModel[] {
@@ -72,7 +83,7 @@ export function SongRequestPanel({
     if (isLocalOffline || !accountId) return
     setLoading(true)
     try {
-      const list = await apiGet<SongItemModel[]>('/api/live-request/get-active', { id: accountId })
+      const list = unwrapOk(await getApiLiveRequestGetActive({ id: accountId }))
       setItems(Array.isArray(list) ? list : [])
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '获取点歌队列失败')
@@ -122,7 +133,7 @@ export function SongRequestPanel({
     }
     setBusy(true)
     try {
-      await apiPost('/api/live-request/add', undefined, { name })
+      unwrapOk(await postApiLiveRequestAdd({ name }))
       setQuickSong('')
       toast.success(`已添加「${name}」到待唱队列`)
       await refresh()
@@ -153,7 +164,7 @@ export function SongRequestPanel({
     }
     setBusy(true)
     try {
-      await apiPost('/api/live-request/finish-and-next')
+      unwrapOk(await postApiLiveRequestFinishAndNext())
       await refresh()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '切歌失败')
@@ -176,15 +187,13 @@ export function SongRequestPanel({
       return
     }
     try {
-      const path =
-        status === SongRequestStatus.Singing
-          ? '/api/live-request/singing'
-          : status === SongRequestStatus.Finish
-            ? '/api/live-request/finish'
-            : status === SongRequestStatus.Cancel
-              ? '/api/live-request/cancel'
-              : '/api/live-request/waiting'
-      await apiPost(path, undefined, { id: item.id })
+      const updateStatus = {
+        [SongRequestStatus.Singing]: postApiLiveRequestSinging,
+        [SongRequestStatus.Finish]: postApiLiveRequestFinish,
+        [SongRequestStatus.Cancel]: postApiLiveRequestCancel,
+        [SongRequestStatus.Waiting]: postApiLiveRequestActive,
+      }[status]
+      unwrapOk(await updateStatus({ id: item.id }))
       await refresh()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '更新状态失败')
@@ -206,7 +215,7 @@ export function SongRequestPanel({
       return
     }
     try {
-      await apiPost('/api/live-request/pin', { id: item.id, isPinned: !item.isPinned })
+      unwrapOk(await postApiLiveRequestPin({ id: item.id, isPinned: !item.isPinned }))
       await refresh()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '置顶失败')

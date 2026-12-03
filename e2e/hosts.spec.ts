@@ -7,7 +7,122 @@ import { VideoFrom } from '../packages/api/src/generated/model/videoFrom'
 import { VideoStatus } from '../packages/api/src/generated/model/videoStatus'
 import { mockRealtimeGateway, serveBuiltHosts } from './fixtures/hosts'
 
-const hostUrl = serveBuiltHosts(test)
+const getBaseUrl = serveBuiltHosts(test)
+
+for (const entry of [
+  { path: '/manage', submit: '登录工作台', success: '登录成功' },
+  {
+    path: '/join?type=member&code=test-invite',
+    submit: '登录并继续',
+    success: '登录成功，可继续处理邀请',
+    nextAction: '确认加入',
+  },
+]) {
+  test(`password login submits the API contract from ${entry.path}`, async ({ page }, testInfo) => {
+    const login = { nameOrEmail: 'login@example.test', password: 'test-password' }
+    const account = { id: 562, name: '本地验收账号' }
+    await page.addInitScript(() => sessionStorage.setItem('vtsuru.devAutoLoginSuppressed', '1'))
+    let selfAuthorization: string | undefined
+    await page.route(
+      (url) => url.pathname.startsWith('/api/'),
+      async (route) => {
+        const { pathname } = new URL(route.request().url())
+        if (pathname === '/api/account/login') {
+          const body = route.request().postDataJSON()
+          if (body?.nameOrEmail !== login.nameOrEmail || body?.password !== login.password) {
+            await route.fulfill({ status: 400, json: { code: 400, message: '请求参数错误' } })
+            return
+          }
+          await route.fulfill({ json: { code: 200, data: { token: 'test-login-token', account } } })
+          return
+        }
+        if (pathname === '/api/account/self') {
+          selfAuthorization = route.request().headers().authorization
+          await route.fulfill({ json: { code: 200, data: account } })
+          return
+        }
+        if (pathname === '/api/org/invite/preview') {
+          const preview = {
+            type: 'member',
+            orgId: 101,
+            orgName: '本地验收组织',
+            expiresAt: 0,
+            createdByUserId: 20,
+          }
+          await route.fulfill({ json: { code: 200, data: preview } })
+          return
+        }
+        await route.fulfill({ json: { code: 200, data: null } })
+      },
+    )
+
+    await page.goto(`${getBaseUrl()}${entry.path}`, { waitUntil: 'domcontentloaded' })
+    await page.getByPlaceholder('输入用户名或绑定邮箱').fill(login.nameOrEmail)
+    await page.getByPlaceholder('输入登录密码').fill(login.password)
+    const loginResponse = page.waitForResponse('**/api/account/login')
+    await page.getByRole('button', { name: entry.submit }).click()
+    const response = await loginResponse
+    expect(response.status()).toBe(200)
+    expect(response.request().postDataJSON()).toEqual(login)
+    await expect.poll(() => selfAuthorization).toBe('Bearer test-login-token')
+    await expect(page.getByText(entry.success, { exact: true })).toBeVisible()
+    if (entry.nextAction) {
+      await expect(page.getByRole('button', { name: entry.nextAction })).toBeVisible()
+    }
+    await page.screenshot({ path: testInfo.outputPath('password-login.png') })
+  })
+}
+
+test('registration sends verification and stores the returned token', async ({
+  page,
+}, testInfo) => {
+  const registration = {
+    name: 'contract-test',
+    email: 'contract@example.test',
+    password: 'test-password',
+  }
+  const account = { id: 563, name: registration.name }
+  await page.addInitScript(() => {
+    sessionStorage.setItem('vtsuru.devAutoLoginSuppressed', '1')
+    window.Cap = class {
+      async solve() {
+        return { token: 'registration-captcha-token' }
+      }
+    }
+  })
+  let selfAuthorization: string | undefined
+  await page.route(
+    (url) => url.pathname.startsWith('/api/'),
+    async (route) => {
+      const request = route.request()
+      const { pathname } = new URL(request.url())
+      if (pathname === '/api/account/register') {
+        await route.fulfill({ json: { code: 200, data: 'test-registration-token' } })
+        return
+      }
+      if (pathname === '/api/account/self') {
+        selfAuthorization = request.headers().authorization
+        await route.fulfill({ json: { code: 200, data: account } })
+        return
+      }
+      await route.fulfill({ json: { code: 200, data: null } })
+    },
+  )
+
+  await page.goto(`${getBaseUrl()}/manage`, { waitUntil: 'domcontentloaded' })
+  await page.getByRole('tab', { name: '注册账号' }).click()
+  await page.getByPlaceholder('用于公开主页路径 /@用户名').fill(registration.name)
+  await page.getByPlaceholder('用于接收验证与通知邮件').fill(registration.email)
+  await page.getByPlaceholder('设置登录密码').fill(registration.password)
+  const registerResponse = page.waitForResponse('**/api/account/register')
+  await page.getByRole('tabpanel').getByRole('button', { name: '创建账号', exact: true }).click()
+  const request = (await registerResponse).request()
+  expect(request.postDataJSON()).toEqual(registration)
+  expect(request.headers().turnstile).toBe('registration-captcha-token')
+  await expect.poll(() => selfAuthorization).toBe('Bearer test-registration-token')
+  await expect(page.getByText('注册成功，请查收邮箱验证链接', { exact: true })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('registration.png') })
+})
 
 function trackRuntimeErrors(page: import('@playwright/test').Page): string[] {
   const errors: string[] = []
@@ -41,11 +156,11 @@ test('studio & desktop route boundaries stay intact', async ({ page }) => {
     '/obs-store',
     '/obs-store/clock-manage',
   ]) {
-    await page.goto(`${hostUrl()}${route}`, { waitUntil: 'domcontentloaded' })
+    await page.goto(`${getBaseUrl()}${route}`, { waitUntil: 'domcontentloaded' })
     await expect(page.locator('main[data-host="studio"]')).toBeVisible()
   }
 
-  await page.goto(`${hostUrl()}/client`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${getBaseUrl()}/client`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="desktop"]')).toBeVisible()
 
   expect(errors).toEqual([])
@@ -57,7 +172,7 @@ test('apps/studio auth gate, manage pages, live-dashboard, obs-scene editor and 
   const errors = trackRuntimeErrors(page)
 
   // 1. 未登录访问 /manage 时显示鉴权门禁，点击演示模式进入工作台
-  await page.goto(`${hostUrl()}/manage`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${getBaseUrl()}/manage`, { waitUntil: 'domcontentloaded' })
   await expect(page.getByRole('button', { name: '使用演示账号体验工作台' })).toBeVisible()
   await page.getByRole('button', { name: '使用演示账号体验工作台' }).click()
   await expect(page.getByText('VTSURU CENTER')).toBeVisible()
@@ -102,35 +217,35 @@ test('apps/studio auth gate, manage pages, live-dashboard, obs-scene editor and 
     '/org',
     '/org/1',
   ]) {
-    await page.goto(`${hostUrl()}${route}`, { waitUntil: 'domcontentloaded' })
+    await page.goto(`${getBaseUrl()}${route}`, { waitUntil: 'domcontentloaded' })
     await expect(page.locator('main[data-host="studio"]')).toBeVisible()
     await expect(page.locator('header h1').first()).toBeVisible()
   }
 
   // 邀请加入页 & 开放直播免登录控制台与工具箱
-  await page.goto(`${hostUrl()}/join?type=member&token=demo-token`, {
+  await page.goto(`${getBaseUrl()}/join?type=member&token=demo-token`, {
     waitUntil: 'domcontentloaded',
   })
   await expect(page.locator('main[data-host="studio"]')).toBeVisible()
 
-  await page.goto(`${hostUrl()}/open-live`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${getBaseUrl()}/open-live`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="studio"]')).toBeVisible()
   await expect(page.getByText('幻星').or(page.getByText('开放直播')).first()).toBeVisible()
 
-  await page.goto(`${hostUrl()}/open-live/lottery`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${getBaseUrl()}/open-live/lottery`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="studio"]')).toBeVisible()
 
-  await page.goto(`${hostUrl()}/open-live/tools`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${getBaseUrl()}/open-live/tools`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="studio"]')).toBeVisible()
 
   // 独立提问箱投屏控制台 + 视频征集公开投稿/鉴赏舞台
-  await page.goto(`${hostUrl()}/question-display`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${getBaseUrl()}/question-display`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="studio"]')).toBeVisible()
 
-  await page.goto(`${hostUrl()}/video-collect/demo-vc-1`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${getBaseUrl()}/video-collect/demo-vc-1`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="studio"]')).toBeVisible()
 
-  await page.goto(`${hostUrl()}/video-collect/list/demo-vc-1`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${getBaseUrl()}/video-collect/list/demo-vc-1`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="studio"]')).toBeVisible()
 
   expect(errors).toEqual([])
@@ -141,12 +256,12 @@ test('Batch 5 workbenches: live-dashboard, obs-scene-editor and user-page-builde
 }) => {
   const errors = trackRuntimeErrors(page)
 
-  await page.goto(`${hostUrl()}/manage`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${getBaseUrl()}/manage`, { waitUntil: 'domcontentloaded' })
   await page.getByRole('button', { name: '使用演示账号体验工作台' }).click()
   await expect(page.getByText('VTSURU CENTER')).toBeVisible()
 
   // 1. 实时播控台（跨宿主包 @vtsuru/live-dashboard：ResizableSplitpanes + 13 工具面板）
-  await page.goto(`${hostUrl()}/live-dashboard`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${getBaseUrl()}/live-dashboard`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="studio"]')).toBeVisible()
   await expect(page.locator('[data-slot="resizable-panel-group"]').first()).toBeVisible()
   await expect(page.getByText('Web 只读监控模式')).toBeVisible()
@@ -160,7 +275,7 @@ test('Batch 5 workbenches: live-dashboard, obs-scene-editor and user-page-builde
   await markDialog.getByRole('button', { name: '保存打点' }).click()
 
   // 2. OBS 场景编辑器（分组钻入 + 15 种遮罩 + OBS 槽位输出弹窗）
-  await page.goto(`${hostUrl()}/manage/obs-scene-editor`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${getBaseUrl()}/manage/obs-scene-editor`, { waitUntil: 'domcontentloaded' })
   const slotBtn = page.getByRole('button', { name: /OBS 槽位输出/ })
   await expect(slotBtn).toBeVisible()
   await slotBtn.click()
@@ -193,7 +308,7 @@ test('Batch 5 workbenches: live-dashboard, obs-scene-editor and user-page-builde
   await expect(page.getByRole('button', { name: '撤销', exact: true })).toBeDisabled()
 
   // 3. 个人主页可视化构建器（7 套模板 + 智能取色 + 全量 46 类 Block）
-  await page.goto(`${hostUrl()}/manage/user-page-builder`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${getBaseUrl()}/manage/user-page-builder`, { waitUntil: 'domcontentloaded' })
   await expect(page.getByText('区块编排')).toBeVisible()
 
   const headings = page
@@ -254,10 +369,10 @@ test('dashboard renders realtime gateway events for the signed-in Studio account
     ]
   })
 
-  await page.goto(`${hostUrl()}/live-dashboard?token=local-e2e-fixture`)
+  await page.goto(`${getBaseUrl()}/live-dashboard?token=local-e2e-fixture`)
   await expect(page.getByText('网关测试弹幕 562', { exact: true })).toBeVisible()
 
-  await page.goto(`${hostUrl()}/manage`)
+  await page.goto(`${getBaseUrl()}/manage`)
   await page.getByRole('button', { name: /本地验收主播/ }).click()
   await page.getByRole('menuitem', { name: '退出登录' }).click()
   await expect(page.getByRole('button', { name: '使用演示账号体验工作台' })).toBeVisible()
@@ -265,7 +380,7 @@ test('dashboard renders realtime gateway events for the signed-in Studio account
 
 test('open-live consoles apply simulated events and restore persisted queues', async ({ page }) => {
   const errors = trackRuntimeErrors(page)
-  const openLive = `${hostUrl()}/open-live`
+  const openLive = `${getBaseUrl()}/open-live`
   const demoCode = 'Code=DEMO-OPEN-LIVE-CODE'
 
   await page.goto(`${openLive}/danmuji?${demoCode}`)
@@ -305,29 +420,29 @@ test('apps/obs mounts transparent scene player, danmuji demo and legacy /obs-sto
 }) => {
   const errors = trackRuntimeErrors(page)
 
-  await page.goto(`${hostUrl()}/obs/scene?demo=1`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${getBaseUrl()}/obs/scene?demo=1`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="obs"]')).toBeVisible()
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
   expect(bg).toBe('rgba(0, 0, 0, 0)')
 
   // 验证槽位过滤参数不报错
-  await page.goto(`${hostUrl()}/obs/scene?demo=1&slot=global`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${getBaseUrl()}/obs/scene?demo=1&slot=global`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="obs"]')).toBeVisible()
 
   // 弹幕机演示流
-  await page.goto(`${hostUrl()}/obs/danmuji?demo=1`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${getBaseUrl()}/obs/danmuji?demo=1`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="obs"]')).toBeVisible()
 
   // 线上旧链接 /obs-store/clock 与新增高阶挂件路由到 apps/obs
-  await page.goto(`${hostUrl()}/obs-store/clock?demo=1`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${getBaseUrl()}/obs-store/clock?demo=1`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="obs"]')).toBeVisible()
 
-  await page.goto(`${hostUrl()}/obs-store/gamepad?type=xbox&demo=1`, {
+  await page.goto(`${getBaseUrl()}/obs-store/gamepad?type=xbox&demo=1`, {
     waitUntil: 'domcontentloaded',
   })
   await expect(page.locator('main[data-host="obs"]')).toBeVisible()
 
-  await page.goto(`${hostUrl()}/obs-store/wheel?demo=1`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${getBaseUrl()}/obs-store/wheel?demo=1`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="obs"]')).toBeVisible()
 
   expect(errors).toEqual([])
@@ -361,7 +476,7 @@ test('empty OBS channels show confirmed subscriptions and release replaced chann
     handshake.promise,
   )
 
-  await page.goto(`${hostUrl()}/manage/obs-store?token=local-e2e-fixture`)
+  await page.goto(`${getBaseUrl()}/manage/obs-store?token=local-e2e-fixture`)
   const channel = page.getByPlaceholder('default', { exact: true })
   await expect(page.getByText('HTTP 同步', { exact: true })).toBeVisible()
   await channel.fill('discarded')
@@ -385,8 +500,8 @@ test('empty OBS channels show confirmed subscriptions and release replaced chann
 test('OBS widgets receive updates only for their preview channel', async ({ page, context }) => {
   const other = await context.newPage()
   await Promise.all([
-    page.goto(`${hostUrl()}/obs-store/counter?id=7301&channel=first&mock=1`),
-    other.goto(`${hostUrl()}/obs-store/counter?id=7301&channel=other&mock=1`),
+    page.goto(`${getBaseUrl()}/obs-store/counter?id=7301&channel=first&mock=1`),
+    other.goto(`${getBaseUrl()}/obs-store/counter?id=7301&channel=other&mock=1`),
   ])
   await expect(page.getByText('计数器', { exact: true })).toBeVisible()
   await expect(other.getByText('计数器', { exact: true })).toBeVisible()
@@ -505,9 +620,9 @@ test('video collection pushes the selected video only to its owner’s OBS sourc
   const other = await context.newPage()
   await Promise.all([page, target, other].map((tab) => mockRealtimeGateway(tab, () => undefined)))
   await Promise.all([
-    page.goto(`${hostUrl()}/video-collect/list/${tableId}?token=local-e2e-fixture`),
-    target.goto(`${hostUrl()}/obs-store/video-collect?id=${userId}`),
-    other.goto(`${hostUrl()}/obs-store/video-collect?id=${userId + 1}`),
+    page.goto(`${getBaseUrl()}/video-collect/list/${tableId}?token=local-e2e-fixture`),
+    target.goto(`${getBaseUrl()}/obs-store/video-collect?id=${userId}`),
+    other.goto(`${getBaseUrl()}/obs-store/video-collect?id=${userId + 1}`),
   ])
   await expect(target.getByText('直播鉴赏', { exact: true })).toBeVisible()
   await expect(other.getByText('正在鉴赏', { exact: true })).toBeVisible()
@@ -530,26 +645,26 @@ test('apps/public-page mounts /@demo, /%40demo, /user/demo and 4 site shell temp
 }) => {
   const errors = trackRuntimeErrors(page)
 
-  await page.goto(`${hostUrl()}/%40demo`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${getBaseUrl()}/%40demo`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="public-page"]')).toBeVisible()
   await expect(page).toHaveURL(/\/@demo/)
 
-  await page.goto(`${hostUrl()}/user/demo`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${getBaseUrl()}/user/demo`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="public-page"]')).toBeVisible()
 
   for (const tpl of ['broadcast-hud', 'liquid-prism', 'acid-desktop', 'raw-brutalist']) {
-    await page.goto(`${hostUrl()}/@demo?template=${tpl}`, { waitUntil: 'domcontentloaded' })
+    await page.goto(`${getBaseUrl()}/@demo?template=${tpl}`, { waitUntil: 'domcontentloaded' })
     await expect(page.locator(`[data-site-template="${tpl}"]`)).toBeVisible()
   }
 
   // 验证内置子页路由
-  await page.goto(`${hostUrl()}/@demo/song-list`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${getBaseUrl()}/@demo/song-list`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="public-page"]')).toBeVisible()
 
-  await page.goto(`${hostUrl()}/@demo/schedule`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${getBaseUrl()}/@demo/schedule`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="public-page"]')).toBeVisible()
 
-  await page.goto(`${hostUrl()}/@demo/qa`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${getBaseUrl()}/@demo/qa`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="public-page"]')).toBeVisible({ timeout: 15_000 })
   await expect(page.getByRole('heading', { name: /提问箱/ })).toBeVisible({ timeout: 15_000 })
   await expect(page.getByText('未找到页面')).toHaveCount(0)
@@ -558,7 +673,7 @@ test('apps/public-page mounts /@demo, /%40demo, /user/demo and 4 site shell temp
 })
 
 test('public-page theme and viewer authentication controls stay in sync', async ({ page }) => {
-  await page.goto(`${hostUrl()}/@demo?template=default`)
+  await page.goto(`${getBaseUrl()}/@demo?template=default`)
   const themeToggle = page.getByRole('button', { name: '切换深色模式' }).first()
   await themeToggle.click()
   const lightToggle = page.getByRole('button', { name: '切换浅色模式' }).first()
@@ -590,7 +705,7 @@ test('apps/public-page has zero horizontal overflow at 360px mobile viewport', a
     '/@demo/qa',
     '/@demo/goods',
   ]) {
-    await page.goto(`${hostUrl()}${route}`, { waitUntil: 'domcontentloaded' })
+    await page.goto(`${getBaseUrl()}${route}`, { waitUntil: 'domcontentloaded' })
     await expect(page.locator('main[data-host="public-page"]')).toBeVisible()
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -601,7 +716,7 @@ test('apps/public-page has zero horizontal overflow at 360px mobile viewport', a
 
 test('apps/public-page renders isolated .tsx sandbox iframe in custom mode', async ({ page }) => {
   const errors = trackRuntimeErrors(page)
-  await page.goto(`${hostUrl()}/@demo?mode=custom`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${getBaseUrl()}/@demo?mode=custom`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="public-page"]')).toBeVisible()
   const iframe = page.locator('iframe[sandbox*="allow-scripts"]').first()
   await expect(iframe).toBeVisible({ timeout: 10_000 })
@@ -612,7 +727,7 @@ test('apps/public-page renders isolated .tsx sandbox iframe in custom mode', asy
 
 test('studio theme stays synchronized across command palette and header', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' })
-  await page.goto(`${hostUrl()}/manage`)
+  await page.goto(`${getBaseUrl()}/manage`)
   await page.getByRole('button', { name: '使用演示账号体验工作台' }).click()
 
   const root = page.locator('html')
@@ -638,7 +753,7 @@ test('OBS host handles visibility and activity callbacks independently', async (
         document.documentElement.setAttribute('data-host-callback', String(active)),
     }
   })
-  await page.goto(`${hostUrl()}/obs`)
+  await page.goto(`${getBaseUrl()}/obs`)
   const main = page.locator('main[data-host="obs"]')
   await expect(page.getByText('OBS 环境')).toBeVisible()
 
@@ -659,6 +774,105 @@ test('missing hashed asset returns 404 instead of HTML fallback', async ({ reque
     Boolean(process.env.E2E_BASE_URL),
     'Static asset 404 check runs against built dist server',
   )
-  const res = await request.get(`${hostUrl()}/assets/does-not-exist.js`)
+  const res = await request.get(`${getBaseUrl()}/assets/does-not-exist.js`)
   expect(res.status()).toBe(404)
+})
+
+test('apps/desktop /client workspace routes, AutoAction @xyflow canvas, ECharts and overlays work cleanly', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const errors = trackRuntimeErrors(page)
+
+  // 1. 进入 /client 鉴权门禁，点击「体验演示客户端」进入桌面工作台
+  await page.goto(`${getBaseUrl()}/client`, { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('main[data-host="desktop"]')).toBeVisible()
+  const demoBtn = page.getByRole('button', { name: '体验演示客户端' })
+  await expect(demoBtn).toBeVisible({ timeout: 15_000 })
+  await demoBtn.click()
+
+  await expect(page.getByRole('heading', { name: '桌面工作台' })).toBeVisible({ timeout: 15_000 })
+  await page.screenshot({ path: testInfo.outputPath('client-home.png'), fullPage: true })
+
+  // 2. AutoAction：新建规则并进入 @xyflow/react 节点画布
+  await page.goto(`${getBaseUrl()}/client/auto-action`, { waitUntil: 'domcontentloaded' })
+  await expect(page.getByRole('heading', { name: '自动操作 (AutoAction)' })).toBeVisible({
+    timeout: 15_000,
+  })
+  await page.getByRole('button', { name: '新建规则' }).click()
+  await expect(page.locator('.react-flow')).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('.react-flow__node').first()).toBeVisible({ timeout: 15_000 })
+  await page.screenshot({
+    path: testInfo.outputPath('client-auto-action-flow.png'),
+    fullPage: true,
+  })
+
+  // 3. 直播管理与 OBS 现场控制台
+  await page.goto(`${getBaseUrl()}/client/live-manage`, { waitUntil: 'domcontentloaded' })
+  await expect(page.getByRole('heading', { name: '开播与 OBS 现场控制台' })).toBeVisible({
+    timeout: 15_000,
+  })
+  await page.screenshot({ path: testInfo.outputPath('client-live-obs.png'), fullPage: true })
+
+  // 4. 弹幕与采集统计页 (ECharts 懒加载渲染)
+  await page.goto(`${getBaseUrl()}/client/fetcher`, { waitUntil: 'domcontentloaded' })
+  await expect(page.getByText(/近 30 天弹幕与互动事件统计趋势/)).toBeVisible({ timeout: 15_000 })
+  await page.getByRole('button', { name: '注入模拟弹幕' }).click()
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const databases = await indexedDB.databases()
+          if (!databases.some((db) => db.name === 'vtsuru.desktop')) return false
+          return new Promise<boolean>((resolve, reject) => {
+            const open = indexedDB.open('vtsuru.desktop')
+            open.onerror = () => reject(open.error)
+            open.onsuccess = () => {
+              const db = open.result
+              const tx = db.transaction('kv', 'readonly')
+              const keys = tx.objectStore('kv').getAllKeys()
+              tx.oncomplete = () => {
+                db.close()
+                resolve(keys.result.some((key) => String(key).startsWith('webfetcher.statistics.')))
+              }
+              tx.onerror = () => reject(tx.error)
+            }
+          })
+        }),
+      { timeout: 10_000 },
+    )
+    .toBe(true)
+  await page.reload()
+  await expect(page.locator('canvas').first()).toBeVisible({ timeout: 15_000 })
+  await page.screenshot({ path: testInfo.outputPath('client-fetcher-chart.png'), fullPage: true })
+
+  // 5. 遍历其余关键桌面页面路由与独立浮窗路由
+  for (const check of [
+    { path: '/client/tools', heading: '工具中心与系统桥接' },
+    { path: '/client/vts', heading: 'VTube Studio 控制台' },
+    { path: '/client/music-request', heading: /点歌|音乐/ },
+    { path: '/client/accounts', heading: /B 站多账号/ },
+    { path: '/client/settings', heading: /客户端系统设置/ },
+  ]) {
+    await page.goto(`${getBaseUrl()}${check.path}`, { waitUntil: 'domcontentloaded' })
+    await expect(page.locator('main[data-host="desktop"]')).toBeVisible()
+    await expect(page.getByRole('heading', { name: check.heading }).first()).toBeVisible({
+      timeout: 15_000,
+    })
+  }
+
+  await page.goto(`${getBaseUrl()}/client/dashboard`, { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('main[data-host="desktop"]')).toBeVisible()
+
+  await page.goto(`${getBaseUrl()}/danmaku-window?demo=1#overlay`)
+  await expect(page).toHaveURL(/\/client\/danmaku-window\?demo=1#overlay$/)
+  await expect(page.locator('main[data-host="desktop"]')).toBeVisible()
+  await expect(page.getByText('弹幕浮窗', { exact: true })).toBeVisible()
+
+  await page.goto(`${getBaseUrl()}/gift-window?demo=1#overlay`)
+  await expect(page).toHaveURL(/\/client\/gift-window\?demo=1#overlay$/)
+  await expect(page.locator('main[data-host="desktop"]')).toBeVisible()
+  await expect(page.getByText('礼物感谢榜', { exact: true })).toBeVisible()
+
+  expect(errors).toEqual([])
 })

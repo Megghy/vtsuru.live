@@ -1,32 +1,15 @@
-export interface ScheduleDayItem {
-  id?: string | null
-  title?: string | null
-  tag?: string | null
-  time?: string | null
-  tagColor?: string | null
-}
+import type {
+  ResponseBiliLiveReserveItem,
+  ResponseBiliLiveReserveModel,
+  ResponseScheduleDayModel,
+  ResponseScheduleModel,
+} from '@vtsuru/api/generated'
 
-export interface ScheduleWeekModel {
-  year: number
-  week: number
-  version: string
-  days: ScheduleDayItem[][]
-}
+export type ScheduleDayItem = ResponseScheduleDayModel
+export type ScheduleWeekModel = ResponseScheduleModel
 
-interface BiliLiveReserveItem {
-  sid: number
-  name: string
-  startTime: number
-  reserveTotal: number
-  state: number
-  jumpUrl?: string | null
-}
-
-export interface BiliLiveReserveState {
-  items: BiliLiveReserveItem[]
-  fetchedAt: number
-  intervalMinutes: number
-  syncEnabled: boolean
+export interface BiliLiveReserveState extends Omit<ResponseBiliLiveReserveModel, 'items'> {
+  items: Pick<ResponseBiliLiveReserveItem, 'sid' | 'title' | 'planStart' | 'total'>[]
 }
 
 export interface WeekMeta {
@@ -332,10 +315,9 @@ export function createDemoBiliReserve(): BiliLiveReserveState {
     items: [
       {
         sid: 901234,
-        name: '周末百歌纪念回 · 预约提前提醒',
-        startTime: nowSec + 86400 * 2,
-        reserveTotal: 428,
-        state: 1,
+        title: '周末百歌纪念回 · 预约提前提醒',
+        planStart: nowSec + 86400 * 2,
+        total: 428,
       },
     ],
     fetchedAt: nowSec - 120,

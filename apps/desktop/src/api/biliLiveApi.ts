@@ -1,0 +1,514 @@
+import {
+  appSignBiliParams,
+  biliFetchRaw,
+  biliGetJson,
+  biliPostFormJson,
+  encWbi,
+  extractCookieValue,
+} from './biliHttp'
+
+export interface BiliAreaOption {
+  id: number
+  name: string
+  parentId: number
+  parentName: string
+}
+
+export interface BiliStartLiveResult {
+  ok: boolean
+  needFaceAuth?: boolean
+  faceAuthQrUrl?: string
+  rtmpAddr?: string
+  rtmpCode?: string
+  message: string
+}
+
+export async function fetchBiliLiveAreas(cookie?: string): Promise<BiliAreaOption[]> {
+  const data = await biliGetJson<
+    Array<{ id: number; name: string; list: Array<{ id: string | number; name: string }> }>
+  >('https://api.live.bilibili.com/room/v1/Area/getList', cookie)
+  const result: BiliAreaOption[] = []
+  for (const parent of data ?? []) {
+    for (const sub of parent.list ?? []) {
+      result.push({
+        id: Number(sub.id),
+        name: `${parent.name} · ${sub.name}`,
+        parentId: parent.id,
+        parentName: parent.name,
+      })
+    }
+  }
+  return result
+}
+
+export async function startBiliLive(
+  cookie: string,
+  roomId: number,
+  areaV2: number,
+): Promise<BiliStartLiveResult> {
+  const csrf = extractCookieValue(cookie, 'bili_jct')
+  const ver = await biliGetJson<{ curr_version?: string; build?: number }>(
+    'https://api.live.bilibili.com/xlive/app-blink/v1/live/GetWebLiveVersion',
+    cookie,
+  ).catch(() => ({ curr_version: '7.18.0', build: 8291 }))
+
+  const signed = appSignBiliParams({
+    room_id: roomId,
+    platform: 'pc_link',
+    area_v2: areaV2,
+    backup_stream: 0,
+    csrf_token: csrf,
+    csrf,
+    build: ver?.build ?? 8291,
+    version: ver?.curr_version ?? '7.18.0',
+    ts: Math.floor(Date.now() / 1000),
+  })
+
+  const raw = await biliFetchRaw('https://api.live.bilibili.com/room/v1/Room/startLive', {
+    method: 'POST',
+    cookie,
+    bodyForm: signed,
+  })
+  const resp = raw.json as {
+    code?: number
+    message?: string
+    data?: {
+      qr?: string
+      rtmp?: { addr?: string; code?: string }
+    }
+  }
+  if (resp?.code === 60024) {
+    return {
+      ok: false,
+      needFaceAuth: true,
+      faceAuthQrUrl: resp.data?.qr,
+      message: '需要扫码完成开播人脸认证',
+    }
+  }
+  if (resp?.code !== 0) {
+    return { ok: false, message: resp?.message || `开播失败 (${resp?.code ?? raw.status})` }
+  }
+  return {
+    ok: true,
+    rtmpAddr: resp.data?.rtmp?.addr,
+    rtmpCode: resp.data?.rtmp?.code,
+    message: '开播成功',
+  }
+}
+
+export async function stopBiliLive(cookie: string, roomId: number): Promise<void> {
+  await biliPostFormJson('https://api.live.bilibili.com/room/v1/Room/stopLive', cookie, {
+    room_id: roomId,
+    platform: 'pc_link',
+  })
+}
+
+export async function updateBiliRoomInfo(
+  cookie: string,
+  roomId: number,
+  patch: { title?: string; areaId?: number },
+): Promise<void> {
+  await biliPostFormJson('https://api.live.bilibili.com/room/v1/Room/update', cookie, {
+    room_id: roomId,
+    ...(patch.title !== undefined ? { title: patch.title } : {}),
+    ...(patch.areaId !== undefined ? { area_id: patch.areaId } : {}),
+  })
+}
+
+export async function updateBiliRoomNews(
+  cookie: string,
+  roomId: number,
+  uid: number,
+  content: string,
+): Promise<void> {
+  await biliPostFormJson(
+    'https://api.live.bilibili.com/xlive/app-blink/v1/index/updateRoomNews',
+    cookie,
+    {
+      room_id: roomId,
+      uid,
+      content,
+    },
+  )
+}
+
+export interface BiliSilentUserItem {
+  id: number
+  uid: number
+  uname: string
+  blockTimeText: string
+  adminName: string
+}
+
+export async function fetchSilentUsers(
+  cookie: string,
+  roomId: number,
+): Promise<BiliSilentUserItem[]> {
+  const data = await biliGetJson<{
+    data?: Array<{
+      id: number
+      uid: number
+      tname?: string
+      name?: string
+      ctime?: string
+      admin_name?: string
+    }>
+  }>('https://api.live.bilibili.com/xlive/web-ucenter/v1/banned/GetSilentUserList', cookie, {
+    room_id: roomId,
+    ps: 20,
+    visit_id: '',
+  })
+  return (data?.data ?? []).map((item) => ({
+    id: item.id,
+    uid: item.uid,
+    uname: item.tname || item.name || String(item.uid),
+    blockTimeText: item.ctime || '',
+    adminName: item.admin_name || '主播',
+  }))
+}
+
+export async function banLiveRoomUser(
+  cookie: string,
+  roomId: number,
+  uid: number,
+  hour = 1,
+): Promise<void> {
+  await biliPostFormJson(
+    'https://api.live.bilibili.com/xlive/web-ucenter/v1/banned/AddSilentUser',
+    cookie,
+    {
+      room_id: roomId,
+      tuid: uid,
+      hour,
+      msg: '',
+      mobile_app: 'web',
+    },
+  )
+}
+
+export async function unbanLiveRoomUser(
+  cookie: string,
+  roomId: number,
+  blockId: number,
+): Promise<void> {
+  await biliPostFormJson(
+    'https://api.live.bilibili.com/xlive/web-ucenter/v1/banned/DelSilentUser',
+    cookie,
+    {
+      room_id: roomId,
+      id: blockId,
+    },
+  )
+}
+
+export async function fetchRoomAdmins(
+  cookie: string,
+  roomId: number,
+): Promise<Array<{ uid: number; uname: string; ctime: string }>> {
+  const data = await biliGetJson<{
+    data?: Array<{ uid: number; uname: string; ctime?: string }>
+  }>('https://api.live.bilibili.com/xlive/app-ucenter/v1/roomAdmin/get_by_anchor', cookie, {
+    room_id: roomId,
+    page: 1,
+    page_size: 50,
+  })
+  return (data?.data ?? []).map((item) => ({
+    uid: item.uid,
+    uname: item.uname,
+    ctime: item.ctime || '',
+  }))
+}
+
+export async function addRoomAdmin(cookie: string, uid: number): Promise<void> {
+  await biliPostFormJson(
+    'https://api.live.bilibili.com/xlive/app-ucenter/v1/roomAdmin/appoint',
+    cookie,
+    {
+      admin: uid,
+    },
+  )
+}
+
+export async function removeRoomAdmin(cookie: string, uid: number): Promise<void> {
+  await biliPostFormJson(
+    'https://api.live.bilibili.com/xlive/app-ucenter/v1/roomAdmin/dismiss',
+    cookie,
+    {
+      uid,
+    },
+  )
+}
+
+export async function setRoomSilentMode(
+  cookie: string,
+  roomId: number,
+  type: 'off' | 'level' | 'medal' | 'member',
+  level = 0,
+): Promise<void> {
+  await biliPostFormJson(
+    'https://api.live.bilibili.com/xlive/web-ucenter/v1/banned/SilentRoom',
+    cookie,
+    {
+      room_id: roomId,
+      type,
+      level,
+      minute: 0,
+    },
+  )
+}
+
+export async function fetchShieldKeywords(cookie: string, roomId: number): Promise<string[]> {
+  const data = await biliGetJson<{ keyword_list?: Array<{ keyword: string }> }>(
+    'https://api.live.bilibili.com/xlive/web-ucenter/v1/banned/GetShieldKeywordList',
+    cookie,
+    { room_id: roomId },
+  )
+  return (data?.keyword_list ?? []).map((item) => item.keyword)
+}
+
+export async function addShieldKeyword(
+  cookie: string,
+  roomId: number,
+  keyword: string,
+): Promise<void> {
+  await biliPostFormJson(
+    'https://api.live.bilibili.com/xlive/web-ucenter/v1/banned/AddShieldKeyword',
+    cookie,
+    {
+      room_id: roomId,
+      keyword,
+    },
+  )
+}
+
+export async function deleteShieldKeyword(
+  cookie: string,
+  roomId: number,
+  keyword: string,
+): Promise<void> {
+  await biliPostFormJson(
+    'https://api.live.bilibili.com/xlive/web-ucenter/v1/banned/DelShieldKeyword',
+    cookie,
+    {
+      room_id: roomId,
+      keyword,
+    },
+  )
+}
+
+export async function publishBiliTextDynamic(cookie: string, content: string): Promise<string> {
+  const csrf = extractCookieValue(cookie, 'bili_jct')
+  const res = await biliFetchRaw(
+    `https://api.bilibili.com/x/dynamic/feed/create/dyn?csrf=${encodeURIComponent(csrf)}`,
+    {
+      method: 'POST',
+      cookie,
+      bodyJson: {
+        dyn_req: {
+          content: {
+            contents: [{ raw_text: content, type: 1, biz_id: '' }],
+          },
+          scene: 1,
+          attach_card: null,
+          upload_id: `${Date.now()}`,
+        },
+      },
+    },
+  )
+  const payload = res.json as { code?: number; message?: string; data?: { dyn_id_str?: string } }
+  if (payload?.code !== 0) {
+    throw new Error(payload?.message || '发布动态失败')
+  }
+  return payload.data?.dyn_id_str || ''
+}
+
+export async function deleteBiliDynamic(cookie: string, dynId: string): Promise<void> {
+  const csrf = extractCookieValue(cookie, 'bili_jct')
+  const res = await biliFetchRaw(
+    `https://api.bilibili.com/x/dynamic/feed/operate/remove?csrf=${encodeURIComponent(csrf)}`,
+    {
+      method: 'POST',
+      cookie,
+      bodyJson: { dyn_id_str: dynId },
+    },
+  )
+  const payload = res.json as { code?: number; message?: string }
+  if (payload?.code !== 0) {
+    throw new Error(payload?.message || '删除动态失败')
+  }
+}
+
+export async function toggleTopBiliDynamic(
+  cookie: string,
+  dynId: string,
+  top: boolean,
+): Promise<void> {
+  const csrf = extractCookieValue(cookie, 'bili_jct')
+  const endpoint = top
+    ? 'https://api.bilibili.com/x/dynamic/feed/space/set_top'
+    : 'https://api.bilibili.com/x/dynamic/feed/space/rm_top'
+  const res = await biliFetchRaw(`${endpoint}?csrf=${encodeURIComponent(csrf)}`, {
+    method: 'POST',
+    cookie,
+    bodyJson: { dyn_id_str: dynId },
+  })
+  const payload = res.json as { code?: number; message?: string }
+  if (payload?.code !== 0) {
+    throw new Error(payload?.message || '置顶状态更新失败')
+  }
+}
+
+export async function fetchMyRecentDynamics(
+  cookie: string,
+  hostMid: number,
+): Promise<Array<{ id: string; text: string; pubTime: string; isTop: boolean }>> {
+  const query = await encWbi({ host_mid: hostMid }, cookie)
+  const data = await biliGetJson<{
+    items?: Array<{
+      id_str?: string
+      modules?: {
+        module_tag?: { text?: string }
+        module_author?: { pub_time?: string }
+        module_dynamic?: { desc?: { text?: string } }
+      }
+    }>
+  }>('https://api.bilibili.com/x/polymer/web-dynamic/v1/feed/space', cookie, query)
+  return (data?.items ?? []).map((item) => ({
+    id: item.id_str ?? '',
+    text: item.modules?.module_dynamic?.desc?.text || '(多媒体动态)',
+    pubTime: item.modules?.module_author?.pub_time || '',
+    isTop: item.modules?.module_tag?.text === '置顶',
+  }))
+}
+
+export async function checkTianxuanStatus(cookie: string, roomId: number): Promise<unknown> {
+  return biliGetJson(
+    'https://api.live.bilibili.com/xlive/lottery-interface/v1/Anchor/Check',
+    cookie,
+    {
+      roomid: roomId,
+    },
+  )
+}
+
+export async function createTianxuanLottery(
+  cookie: string,
+  params: {
+    roomId: number
+    danmaku: string
+    awardName: string
+    awardNum: number
+    time: number
+    requireType: number
+    requireValue: number
+    giftId?: number
+    giftNum?: number
+  },
+): Promise<unknown> {
+  return biliPostFormJson(
+    'https://api.live.bilibili.com/xlive/lottery-interface/v1/Anchor/Create',
+    cookie,
+    {
+      roomid: params.roomId,
+      danmu: params.danmaku,
+      award_name: params.awardName,
+      award_num: params.awardNum,
+      time: params.time,
+      require_type: params.requireType,
+      require_value: params.requireValue,
+      gift_id: params.giftId ?? 0,
+      gift_num: params.giftNum ?? 0,
+    },
+  )
+}
+
+export interface BiliFollowerItem {
+  mid: number
+  uname: string
+  face: string
+  sign: string
+  attribute: number
+  mtime: number
+}
+
+export async function fetchBiliFollowers(
+  cookie: string,
+  vmid: number,
+  pn = 1,
+  ps = 50,
+): Promise<{ total: number; list: BiliFollowerItem[] }> {
+  const query = await encWbi({ vmid, pn, ps, order: 'desc' }, cookie)
+  const data = await biliGetJson<{
+    total?: number
+    list?: Array<{
+      mid: number
+      uname: string
+      face: string
+      sign: string
+      attribute: number
+      mtime: number
+    }>
+  }>('https://api.bilibili.com/x/relation/followers', cookie, query)
+  return {
+    total: data?.total ?? 0,
+    list: data?.list ?? [],
+  }
+}
+
+export async function modifyBiliRelation(cookie: string, fid: number, act: 1 | 2): Promise<void> {
+  await biliPostFormJson('https://api.bilibili.com/x/relation/modify', cookie, {
+    fid,
+    act,
+    re_src: 11,
+  })
+}
+
+export async function fetchAnchorGuardList(
+  cookie: string,
+  roomId: number,
+  ruid: number,
+  page = 1,
+): Promise<{
+  total: number
+  list: Array<{
+    uid: number
+    username: string
+    face: string
+    guardLevel: number
+    medalLevel: number
+  }>
+}> {
+  const data = await biliGetJson<{
+    info?: { num?: number }
+    top3?: Array<{
+      uid: number
+      username: string
+      face: string
+      guard_level: number
+      medal_info?: { medal_level?: number }
+    }>
+    list?: Array<{
+      uid: number
+      username: string
+      face: string
+      guard_level: number
+      medal_info?: { medal_level?: number }
+    }>
+  }>('https://api.live.bilibili.com/xlive/app-room/v2/guardTab/topListNew', cookie, {
+    roomid: roomId,
+    ruid,
+    page,
+    page_size: 30,
+  })
+  const merged = [...(page === 1 ? (data?.top3 ?? []) : []), ...(data?.list ?? [])]
+  return {
+    total: data?.info?.num ?? merged.length,
+    list: merged.map((item) => ({
+      uid: item.uid,
+      username: item.username,
+      face: item.face,
+      guardLevel: item.guard_level,
+      medalLevel: item.medal_info?.medal_level ?? 0,
+    })),
+  }
+}

@@ -6,12 +6,109 @@
  * OpenAPI spec version: v1
  */
 import type {
+  AzureTTSRequest,
+  GetApiTtsAzureParams,
+  GetApiTtsMimoCustomParams,
+  GetApiTtsMimoParams,
   GetApiTtsVoicesParams,
+  PostApiTtsAzureParams,
+  PostApiTtsMimoParams,
+  PostApiTtsMimoPreviewBody,
   PostApiTtsMimoVoicesCustomBody,
-  PutApiTtsMimoVoicesCustomIdBody
+  PutApiTtsMimoVoicesCustomIdBody,
+  ResponseResult,
+  ResponseResultOfListOfResponseMimoCustomVoice,
+  ResponseResultOfResponseCreatedMimoCustomVoice,
+  ResponseTtsHealth,
+  TtsSynthesizeRequest,
+  TtsVoiceInfo
 } from '../model';
 
 import { vtsuruMutator } from '../../client.ts';
+
+export const getGetApiTtsAzureUrl = (params?: GetApiTtsAzureParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/tts/azure?${stringifiedParams}` : `/api/tts/azure`
+}
+
+export const getApiTtsAzure = async (azureTTSRequest?: AzureTTSRequest,
+    params?: GetApiTtsAzureParams, options?: Parameters<typeof vtsuruMutator>[1]): Promise<Blob> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return vtsuruMutator<Blob>(getGetApiTtsAzureUrl(params),
+  {
+    ...options,
+    method: 'GET',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(azureTTSRequest)
+  }
+);}
+
+
+export const getPostApiTtsAzureUrl = (params?: PostApiTtsAzureParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/tts/azure?${stringifiedParams}` : `/api/tts/azure`
+}
+
+export const postApiTtsAzure = async (azureTTSRequest?: AzureTTSRequest,
+    params?: PostApiTtsAzureParams, options?: Parameters<typeof vtsuruMutator>[1]): Promise<Blob> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return vtsuruMutator<Blob>(getPostApiTtsAzureUrl(params),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(azureTTSRequest)
+  }
+);}
+
 
 export const getGetApiTtsHealthUrl = () => {
 
@@ -21,14 +118,134 @@ export const getGetApiTtsHealthUrl = () => {
   return `/api/tts/health`
 }
 
-export const getApiTtsHealth = async ( options?: Parameters<typeof vtsuruMutator>[1]): Promise<void> => {
+export const getApiTtsHealth = async ( options?: Parameters<typeof vtsuruMutator>[1]): Promise<ResponseTtsHealth> => {
 
-  return vtsuruMutator<void>(getGetApiTtsHealthUrl(),
+  return vtsuruMutator<ResponseTtsHealth>(getGetApiTtsHealthUrl(),
   {
     ...options,
     method: 'GET'
 
 
+  }
+);}
+
+
+export const getGetApiTtsMimoUrl = (params?: GetApiTtsMimoParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/tts/mimo?${stringifiedParams}` : `/api/tts/mimo`
+}
+
+export const getApiTtsMimo = async (params?: GetApiTtsMimoParams, options?: Parameters<typeof vtsuruMutator>[1]): Promise<Blob> => {
+
+  return vtsuruMutator<Blob>(getGetApiTtsMimoUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+export const getPostApiTtsMimoUrl = (params?: PostApiTtsMimoParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/tts/mimo?${stringifiedParams}` : `/api/tts/mimo`
+}
+
+export const postApiTtsMimo = async (params?: PostApiTtsMimoParams, options?: Parameters<typeof vtsuruMutator>[1]): Promise<Blob> => {
+
+  return vtsuruMutator<Blob>(getPostApiTtsMimoUrl(params),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+export const getGetApiTtsMimoCustomUrl = (params?: GetApiTtsMimoCustomParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/tts/mimo/custom?${stringifiedParams}` : `/api/tts/mimo/custom`
+}
+
+export const getApiTtsMimoCustom = async (params?: GetApiTtsMimoCustomParams, options?: Parameters<typeof vtsuruMutator>[1]): Promise<Blob> => {
+
+  return vtsuruMutator<Blob>(getGetApiTtsMimoCustomUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+export const getPostApiTtsMimoPreviewUrl = () => {
+
+
+
+
+  return `/api/tts/mimo/preview`
+}
+
+export const postApiTtsMimoPreview = async (postApiTtsMimoPreviewBody?: PostApiTtsMimoPreviewBody, options?: Parameters<typeof vtsuruMutator>[1]): Promise<Blob> => {
+    const formData = new FormData();
+if(postApiTtsMimoPreviewBody?.text !== undefined) {
+ formData.append(`text`, postApiTtsMimoPreviewBody.text);
+ }
+if(postApiTtsMimoPreviewBody?.type !== undefined) {
+ formData.append(`type`, postApiTtsMimoPreviewBody.type);
+ }
+if(postApiTtsMimoPreviewBody?.description !== undefined) {
+ formData.append(`description`, postApiTtsMimoPreviewBody.description);
+ }
+if(postApiTtsMimoPreviewBody?.directorNote !== undefined) {
+ formData.append(`directorNote`, postApiTtsMimoPreviewBody.directorNote);
+ }
+if(postApiTtsMimoPreviewBody?.apiKey !== undefined) {
+ formData.append(`apiKey`, postApiTtsMimoPreviewBody.apiKey);
+ }
+if(postApiTtsMimoPreviewBody?.audioFile !== undefined) {
+ formData.append(`audioFile`, postApiTtsMimoPreviewBody.audioFile);
+ }
+
+  return vtsuruMutator<Blob>(getPostApiTtsMimoPreviewUrl(),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
   }
 );}
 
@@ -41,9 +258,9 @@ export const getGetApiTtsMimoVoicesCustomUrl = () => {
   return `/api/tts/mimo/voices/custom`
 }
 
-export const getApiTtsMimoVoicesCustom = async ( options?: Parameters<typeof vtsuruMutator>[1]): Promise<void> => {
+export const getApiTtsMimoVoicesCustom = async ( options?: Parameters<typeof vtsuruMutator>[1]): Promise<ResponseResultOfListOfResponseMimoCustomVoice> => {
 
-  return vtsuruMutator<void>(getGetApiTtsMimoVoicesCustomUrl(),
+  return vtsuruMutator<ResponseResultOfListOfResponseMimoCustomVoice>(getGetApiTtsMimoVoicesCustomUrl(),
   {
     ...options,
     method: 'GET'
@@ -61,7 +278,7 @@ export const getPostApiTtsMimoVoicesCustomUrl = () => {
   return `/api/tts/mimo/voices/custom`
 }
 
-export const postApiTtsMimoVoicesCustom = async (postApiTtsMimoVoicesCustomBody?: PostApiTtsMimoVoicesCustomBody, options?: Parameters<typeof vtsuruMutator>[1]): Promise<void> => {
+export const postApiTtsMimoVoicesCustom = async (postApiTtsMimoVoicesCustomBody?: PostApiTtsMimoVoicesCustomBody, options?: Parameters<typeof vtsuruMutator>[1]): Promise<ResponseResultOfResponseCreatedMimoCustomVoice> => {
     const formData = new FormData();
 if(postApiTtsMimoVoicesCustomBody?.name !== undefined) {
  formData.append(`name`, postApiTtsMimoVoicesCustomBody.name);
@@ -79,7 +296,7 @@ if(postApiTtsMimoVoicesCustomBody?.audioFile !== undefined) {
  formData.append(`audioFile`, postApiTtsMimoVoicesCustomBody.audioFile);
  }
 
-  return vtsuruMutator<void>(getPostApiTtsMimoVoicesCustomUrl(),
+  return vtsuruMutator<ResponseResultOfResponseCreatedMimoCustomVoice>(getPostApiTtsMimoVoicesCustomUrl(),
   {
     ...options,
     method: 'POST'
@@ -97,9 +314,9 @@ export const getDeleteApiTtsMimoVoicesCustomIdUrl = (id: number,) => {
   return `/api/tts/mimo/voices/custom/${id}`
 }
 
-export const deleteApiTtsMimoVoicesCustomId = async (id: number, options?: Parameters<typeof vtsuruMutator>[1]): Promise<void> => {
+export const deleteApiTtsMimoVoicesCustomId = async (id: number, options?: Parameters<typeof vtsuruMutator>[1]): Promise<ResponseResult> => {
 
-  return vtsuruMutator<void>(getDeleteApiTtsMimoVoicesCustomIdUrl(id),
+  return vtsuruMutator<ResponseResult>(getDeleteApiTtsMimoVoicesCustomIdUrl(id),
   {
     ...options,
     method: 'DELETE'
@@ -118,7 +335,7 @@ export const getPutApiTtsMimoVoicesCustomIdUrl = (id: number,) => {
 }
 
 export const putApiTtsMimoVoicesCustomId = async (id: number,
-    putApiTtsMimoVoicesCustomIdBody?: PutApiTtsMimoVoicesCustomIdBody, options?: Parameters<typeof vtsuruMutator>[1]): Promise<void> => {
+    putApiTtsMimoVoicesCustomIdBody?: PutApiTtsMimoVoicesCustomIdBody, options?: Parameters<typeof vtsuruMutator>[1]): Promise<ResponseResult> => {
     const formData = new FormData();
 if(putApiTtsMimoVoicesCustomIdBody?.description !== undefined) {
  formData.append(`description`, putApiTtsMimoVoicesCustomIdBody.description);
@@ -130,12 +347,46 @@ if(putApiTtsMimoVoicesCustomIdBody?.audioFile !== undefined) {
  formData.append(`audioFile`, putApiTtsMimoVoicesCustomIdBody.audioFile);
  }
 
-  return vtsuruMutator<void>(getPutApiTtsMimoVoicesCustomIdUrl(id),
+  return vtsuruMutator<ResponseResult>(getPutApiTtsMimoVoicesCustomIdUrl(id),
   {
     ...options,
     method: 'PUT'
     ,
     body: formData
+  }
+);}
+
+
+export const getPostApiTtsSynthesizeUrl = () => {
+
+
+
+
+  return `/api/tts/synthesize`
+}
+
+export const postApiTtsSynthesize = async (ttsSynthesizeRequest?: TtsSynthesizeRequest, options?: Parameters<typeof vtsuruMutator>[1]): Promise<Blob> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return vtsuruMutator<Blob>(getPostApiTtsSynthesizeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(ttsSynthesizeRequest)
   }
 );}
 
@@ -155,9 +406,9 @@ export const getGetApiTtsVoicesUrl = (params?: GetApiTtsVoicesParams,) => {
   return stringifiedParams.length > 0 ? `/api/tts/voices?${stringifiedParams}` : `/api/tts/voices`
 }
 
-export const getApiTtsVoices = async (params?: GetApiTtsVoicesParams, options?: Parameters<typeof vtsuruMutator>[1]): Promise<void> => {
+export const getApiTtsVoices = async (params?: GetApiTtsVoicesParams, options?: Parameters<typeof vtsuruMutator>[1]): Promise<TtsVoiceInfo[]> => {
 
-  return vtsuruMutator<void>(getGetApiTtsVoicesUrl(params),
+  return vtsuruMutator<TtsVoiceInfo[]>(getGetApiTtsVoicesUrl(params),
   {
     ...options,
     method: 'GET'

@@ -8,12 +8,15 @@
 import type {
   AssistantConversationRenameRequest,
   AssistantMessageRequest,
+  AssistantPersonaDto,
   AssistantScheduleRequest,
   AssistantUpdateRequest,
   GetApiAssistantConversationsParams,
   PaginationResponseOfListOfAssistantConversationDto,
   ResponseResult,
+  ResponseResultOfAssistantPersonaDto,
   ResponseResultOfAssistantProposalDto,
+  ResponseResultOfAssistantQuotaDto,
   ResponseResultOfListOfAssistantDigestItem,
   ResponseResultOfListOfAssistantHistoryMessageDto
 } from '../model';
@@ -80,6 +83,29 @@ export const getPostApiAssistantActionsIdRejectUrl = (id: number,) => {
 export const postApiAssistantActionsIdReject = async (id: number, options?: Parameters<typeof vtsuruMutator>[1]): Promise<ResponseResultOfAssistantProposalDto> => {
 
   return vtsuruMutator<ResponseResultOfAssistantProposalDto>(getPostApiAssistantActionsIdRejectUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+export const getPostApiAssistantActionsIdRollbackUrl = (id: number,) => {
+
+
+
+
+  return `/api/assistant/actions/${id}/rollback`
+}
+
+/**
+ * @summary 一键回滚已执行完成的提案 (仅支持回滚快照的类型)。
+ */
+export const postApiAssistantActionsIdRollback = async (id: number, options?: Parameters<typeof vtsuruMutator>[1]): Promise<ResponseResultOfAssistantProposalDto> => {
+
+  return vtsuruMutator<ResponseResultOfAssistantProposalDto>(getPostApiAssistantActionsIdRollbackUrl(id),
   {
     ...options,
     method: 'POST'
@@ -335,6 +361,89 @@ return vtsuruMutator<void>(getPostApiAssistantMessageUrl(),
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(assistantMessageRequest)
+  }
+);}
+
+
+export const getGetApiAssistantPersonaUrl = () => {
+
+
+
+
+  return `/api/assistant/persona`
+}
+
+/**
+ * @summary 获取当前主播的人设与表达风格偏好。
+ */
+export const getApiAssistantPersona = async ( options?: Parameters<typeof vtsuruMutator>[1]): Promise<ResponseResultOfAssistantPersonaDto> => {
+
+  return vtsuruMutator<ResponseResultOfAssistantPersonaDto>(getGetApiAssistantPersonaUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+export const getPostApiAssistantPersonaUrl = () => {
+
+
+
+
+  return `/api/assistant/persona`
+}
+
+/**
+ * @summary 保存当前主播的人设与表达风格偏好。
+ */
+export const postApiAssistantPersona = async (assistantPersonaDto?: AssistantPersonaDto, options?: Parameters<typeof vtsuruMutator>[1]): Promise<ResponseResultOfAssistantPersonaDto> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return vtsuruMutator<ResponseResultOfAssistantPersonaDto>(getPostApiAssistantPersonaUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(assistantPersonaDto)
+  }
+);}
+
+
+export const getGetApiAssistantQuotaUrl = () => {
+
+
+
+
+  return `/api/assistant/quota`
+}
+
+/**
+ * @summary 获取当前用户的 AI 助手每日对话配额使用情况。
+ */
+export const getApiAssistantQuota = async ( options?: Parameters<typeof vtsuruMutator>[1]): Promise<ResponseResultOfAssistantQuotaDto> => {
+
+  return vtsuruMutator<ResponseResultOfAssistantQuotaDto>(getGetApiAssistantQuotaUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

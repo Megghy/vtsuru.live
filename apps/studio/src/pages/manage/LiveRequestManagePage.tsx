@@ -1,5 +1,20 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRealtimeTopic } from '@vtsuru/api'
+import type {
+  BatchLiveRequestStatusModel,
+  FinishAndNextResult,
+  GetApiLiveRequestGetActiveParams,
+  PostApiLiveRequestActiveParams,
+  PostApiLiveRequestAddParams,
+  PostApiLiveRequestCancelParams,
+  PostApiLiveRequestDeactivateParams,
+  PostApiLiveRequestFinishParams,
+  PostApiLiveRequestSingingParams,
+  ResponseLiveRequestStatsModel,
+  ResponseSongRequestModel,
+  ToggleLiveRequestPinModel,
+  UpdateLiveRequestItemModel,
+} from '@vtsuru/api/generated'
 import {
   Badge,
   Button,
@@ -61,7 +76,7 @@ import { buildObsUrl } from './_helpers'
 import { LiveRequestHistoryTab } from './live-request/LiveRequestHistoryTab'
 import { LiveRequestSettingsTab } from './live-request/LiveRequestSettingsTab'
 import {
-  createDefaultFullSongRequestSettings,
+  normalizeFullSongRequest,
   createDemoLiveRequests,
   formatShortTime,
   getFromLabel,
@@ -70,9 +85,7 @@ import {
   normalizeLiveRequestItem,
   SONG_REQUEST_FROM,
   SONG_REQUEST_STATUS,
-  type FullSongRequestSettings,
   type LiveRequestItem,
-  type LiveRequestStats,
 } from './live-request/types'
 
 export default function LiveRequestManagePage() {
@@ -93,32 +106,14 @@ export default function LiveRequestManagePage() {
   const [editingItem, setEditingItem] = useState<LiveRequestItem | null>(null)
   const [editSongName, setEditSongName] = useState('')
 
-  const [fullSettings, setFullSettings] = useState<FullSongRequestSettings>(() => {
-    const base = createDefaultFullSongRequestSettings()
-    const sr = account?.settings.songRequest
-    if (!sr) return base
-    return {
-      ...base,
-      orderPrefix: sr.commandPrefix || base.orderPrefix,
-      queueMaxSize: sr.maxQueueLength || base.queueMaxSize,
-      maxSongsPerUserInQueue: sr.maxPerUser ?? base.maxSongsPerUserInQueue,
-      onlyAllowSongList: sr.allowFromSongListOnly ?? base.onlyAllowSongList,
-      needJianzhang: sr.guardOnly ?? base.needJianzhang,
-      allowAllDanmaku: !(sr.guardOnly ?? false),
-      scIgnoreLimit: sr.scPriority ?? base.scIgnoreLimit,
-      fanMedalMinLevel: sr.minMedalLevel ?? base.fanMedalMinLevel,
-      cooldownSecond: sr.cooldownSeconds ?? base.cooldownSecond,
-    }
-  })
+  const fullSettings = normalizeFullSongRequest(account?.settings.songRequest)
 
   const moduleEnabled = (account?.settings.enableFunctions ?? []).includes('SongRequest')
 
   const allRequestsQuery = useQuery({
     queryKey: ['live-request', 'all', accountId],
     queryFn: async () => {
-      const list = await studioGet<
-        Array<Partial<LiveRequestItem> & { id: number; songName: string }>
-      >('/api/live-request/get-all')
+      const list = await studioGet<ResponseSongRequestModel[]>('/api/live-request/get-all')
       return list.map(normalizeLiveRequestItem)
     },
     enabled: !isDemoMode && Boolean(accountId),
@@ -128,7 +123,7 @@ export default function LiveRequestManagePage() {
 
   const statsQuery = useQuery({
     queryKey: ['live-request', 'stats', accountId],
-    queryFn: () => studioGet<LiveRequestStats>('/api/live-request/stats'),
+    queryFn: () => studioGet<ResponseLiveRequestStatsModel>('/api/live-request/stats'),
     enabled: !isDemoMode && Boolean(accountId),
     staleTime: 30_000,
     retry: false,
@@ -157,10 +152,9 @@ export default function LiveRequestManagePage() {
     if (isDemoMode || !accountId) return
     try {
       const activeList = (
-        await studioGet<Array<Partial<LiveRequestItem> & { id: number; songName: string }>>(
-          '/api/live-request/get-active',
-          { params: { id: accountId } },
-        )
+        await studioGet<ResponseSongRequestModel[]>('/api/live-request/get-active', {
+          params: { id: accountId } satisfies GetApiLiveRequestGetActiveParams,
+        })
       ).map(normalizeLiveRequestItem)
       const activeMap = new Map(activeList.map((item) => [item.id, item]))
       setItems((prev) => {
@@ -276,7 +270,9 @@ export default function LiveRequestManagePage() {
     setIsOperating(true)
     try {
       if (!isDemoMode) {
-        await studioPost('/api/live-request/singing', undefined, { params: { id: item.id } })
+        await studioPost('/api/live-request/singing', undefined, {
+          params: { id: item.id } satisfies PostApiLiveRequestSingingParams,
+        })
       }
       const now = Date.now()
       setItems((prev) =>
@@ -302,7 +298,9 @@ export default function LiveRequestManagePage() {
     setIsOperating(true)
     try {
       if (!isDemoMode) {
-        await studioPost('/api/live-request/finish', undefined, { params: { id: item.id } })
+        await studioPost('/api/live-request/finish', undefined, {
+          params: { id: item.id } satisfies PostApiLiveRequestFinishParams,
+        })
       }
       const now = Date.now()
       setItems((prev) =>
@@ -343,10 +341,7 @@ export default function LiveRequestManagePage() {
         )
         toast.success(nextItem ? `已切至下一首《${nextItem.songName}》` : '当前曲目已完成')
       } else {
-        const res = await studioPost<{
-          finishedId?: number | null
-          next?: (Partial<LiveRequestItem> & { id: number; songName: string }) | null
-        }>('/api/live-request/finish-and-next')
+        const res = await studioPost<FinishAndNextResult>('/api/live-request/finish-and-next')
         const nextNormalized = res?.next ? normalizeLiveRequestItem(res.next) : null
         setItems((prev) => {
           const updated = prev.map((row) => {
@@ -380,7 +375,9 @@ export default function LiveRequestManagePage() {
     setIsOperating(true)
     try {
       if (!isDemoMode) {
-        await studioPost('/api/live-request/active', undefined, { params: { id: item.id } })
+        await studioPost('/api/live-request/active', undefined, {
+          params: { id: item.id } satisfies PostApiLiveRequestActiveParams,
+        })
       }
       setItems((prev) =>
         prev.map((row) =>
@@ -402,7 +399,10 @@ export default function LiveRequestManagePage() {
     )
     try {
       if (!isDemoMode) {
-        await studioPost('/api/live-request/pin', { id: item.id, isPinned: nextPinned })
+        await studioPost<boolean>('/api/live-request/pin', {
+          id: item.id,
+          isPinned: nextPinned,
+        } satisfies ToggleLiveRequestPinModel)
       }
       toast.success(nextPinned ? `已置顶《${item.songName}》` : `已取消置顶《${item.songName}》`)
     } catch (err) {
@@ -435,7 +435,7 @@ export default function LiveRequestManagePage() {
 
     try {
       if (!isDemoMode) {
-        await studioPost('/api/live-request/reorder', orderedIds)
+        await studioPost<number>('/api/live-request/reorder', orderedIds satisfies number[])
       }
     } catch (err) {
       setItems(prevSnapshot)
@@ -459,7 +459,7 @@ export default function LiveRequestManagePage() {
     try {
       if (!isDemoMode) {
         await studioPost('/api/live-request/cancel', undefined, {
-          params: { id: item.id, refundPoint: hasPoint },
+          params: { id: item.id, refundPoint: hasPoint } satisfies PostApiLiveRequestCancelParams,
         })
       }
       const now = Date.now()
@@ -499,11 +499,11 @@ export default function LiveRequestManagePage() {
     setIsOperating(true)
     try {
       if (!isDemoMode) {
-        await studioPost('/api/live-request/batch-status', {
+        await studioPost<number[]>('/api/live-request/batch-status', {
           ids: selectedIds,
           status,
           refundPoint: isCancel,
-        })
+        } satisfies BatchLiveRequestStatusModel)
       }
       const idSet = new Set(selectedIds)
       const now = Date.now()
@@ -542,8 +542,8 @@ export default function LiveRequestManagePage() {
     setIsOperating(true)
     try {
       if (!isDemoMode) {
-        await studioPost('/api/live-request/deactivate', undefined, {
-          params: { refundPoint: true },
+        await studioPost<number[]>('/api/live-request/deactivate', undefined, {
+          params: { refundPoint: true } satisfies PostApiLiveRequestDeactivateParams,
         })
       }
       const now = Date.now()
@@ -578,20 +578,30 @@ export default function LiveRequestManagePage() {
     setIsOperating(true)
     try {
       const added = isDemoMode
-        ? normalizeLiveRequestItem({
+        ? ({
             id: Date.now(),
             songName: trimmed,
             status: SONG_REQUEST_STATUS.Waiting,
             from: SONG_REQUEST_FROM.Manual,
-            user: manualRequester.trim() ? { name: manualRequester.trim() } : undefined,
+            pointRefunded: false,
+            priorityLevel: 0,
+            isPinned: false,
+            user: manualRequester.trim()
+              ? {
+                  name: manualRequester.trim(),
+                  guard_level: 0,
+                  fans_medal_level: 0,
+                  fans_medal_name: '',
+                  fans_medal_wearing_status: false,
+                  face: '',
+                }
+              : undefined,
             createAt: Date.now(),
-          })
+          } satisfies LiveRequestItem)
         : normalizeLiveRequestItem(
-            await studioPost<Partial<LiveRequestItem> & { id: number; songName: string }>(
-              '/api/live-request/add',
-              undefined,
-              { params: { name: trimmed } },
-            ),
+            await studioPost<ResponseSongRequestModel>('/api/live-request/add', undefined, {
+              params: { name: trimmed } satisfies PostApiLiveRequestAddParams,
+            }),
           )
       setItems((prev) => [added, ...prev])
       setManualSongName('')
@@ -615,9 +625,14 @@ export default function LiveRequestManagePage() {
     setIsOperating(true)
     try {
       if (!isDemoMode) {
-        const updated = await studioPost<
-          Partial<LiveRequestItem> & { id: number; songName: string }
-        >('/api/live-request/update-item', { id: editingItem.id, songName: trimmed })
+        const updated = await studioPost<ResponseSongRequestModel>(
+          '/api/live-request/update-item',
+          {
+            id: editingItem.id,
+            songName: trimmed,
+            clearSongListKey: false,
+          } satisfies UpdateLiveRequestItemModel,
+        )
         const normalized = normalizeLiveRequestItem(updated)
         setItems((prev) => prev.map((row) => (row.id === editingItem.id ? normalized : row)))
       } else {
@@ -638,7 +653,7 @@ export default function LiveRequestManagePage() {
     if (ids.length === 0) return
     try {
       if (!isDemoMode) {
-        await studioPost('/api/live-request/delete', ids)
+        await studioPost<number[]>('/api/live-request/delete', ids satisfies number[])
       }
       const delSet = new Set(ids)
       setItems((prev) => prev.filter((row) => !delSet.has(row.id)))
@@ -1254,20 +1269,7 @@ export default function LiveRequestManagePage() {
             moduleEnabled={moduleEnabled}
             isDemoMode={isDemoMode}
             onToggleModule={handleToggleModule}
-            onSaved={(next) => {
-              setFullSettings(next)
-              patchLocalSettings('songRequest', {
-                enabled: moduleEnabled,
-                commandPrefix: next.orderPrefix,
-                maxQueueLength: next.queueMaxSize,
-                maxPerUser: next.maxSongsPerUserInQueue,
-                allowFromSongListOnly: next.onlyAllowSongList,
-                guardOnly: !next.allowAllDanmaku && next.needJianzhang,
-                scPriority: next.scIgnoreLimit,
-                minMedalLevel: next.fanMedalMinLevel,
-                cooldownSeconds: next.cooldownSecond,
-              })
-            }}
+            onSaved={(next) => patchLocalSettings('songRequest', next)}
           />
         </TabsContent>
       </Tabs>

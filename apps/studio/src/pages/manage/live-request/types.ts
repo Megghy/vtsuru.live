@@ -1,3 +1,11 @@
+import type {
+  DanmakuUserInfo,
+  QueueSortType,
+  ResponseLiveRequestStatsModel,
+  ResponseSongRequestModel,
+  SettingSongRequest,
+} from '@vtsuru/api/generated'
+
 export const SONG_REQUEST_STATUS = {
   Waiting: 0,
   Singing: 1,
@@ -17,13 +25,18 @@ export const SONG_REQUEST_FROM = {
 
 type SongRequestFromValue = (typeof SONG_REQUEST_FROM)[keyof typeof SONG_REQUEST_FROM]
 
-interface DanmakuUserLite {
-  name?: string
-  uid?: number
-  guard_level?: number
-  fans_medal_level?: number
-  fans_medal_name?: string
-}
+type DanmakuUserLite = Partial<
+  Pick<
+    DanmakuUserInfo,
+    | 'name'
+    | 'uid'
+    | 'guard_level'
+    | 'fans_medal_level'
+    | 'fans_medal_name'
+    | 'fans_medal_wearing_status'
+    | 'face'
+  >
+>
 
 export interface LiveRequestItem {
   id: number
@@ -43,25 +56,11 @@ export interface LiveRequestItem {
   requestBy?: string | null
 }
 
-interface LiveRequestRankItem {
-  name: string
-  count: number
-}
+export type LiveRequestStats = ResponseLiveRequestStatsModel
 
-export interface LiveRequestStats {
-  totalCount: number
-  waitingCount: number
-  todayRequestCount: number
-  todayFinishedCount: number
-  totalScPrice: number
-  totalPointCost: number
-  topSongs: LiveRequestRankItem[]
-  topRequesters: LiveRequestRankItem[]
-}
-
-export interface FullSongRequestSettings {
+export interface FullSongRequestSettings extends SettingSongRequest {
   orderPrefix: string
-  sortType: number
+  sortType: QueueSortType
   enableOnStreaming: boolean
   onlyAllowSongList: boolean
   queueMaxSize: number
@@ -187,14 +186,12 @@ export function getStatusLabel(status: SongRequestStatusValue): string {
   }
 }
 
-export function normalizeLiveRequestItem(
-  raw: Partial<LiveRequestItem> & { id: number; songName: string },
-): LiveRequestItem {
+export function normalizeLiveRequestItem(raw: ResponseSongRequestModel): LiveRequestItem {
   return {
     id: raw.id,
     songName: raw.songName,
-    status: (raw.status ?? SONG_REQUEST_STATUS.Waiting) as SongRequestStatusValue,
-    from: (raw.from ?? SONG_REQUEST_FROM.Danmaku) as SongRequestFromValue,
+    status: raw.status,
+    from: raw.from,
     price: raw.price ?? null,
     pointCost: raw.pointCost ?? null,
     pointRefunded: Boolean(raw.pointRefunded),
@@ -211,6 +208,13 @@ export function normalizeLiveRequestItem(
 
 export function createDefaultFullSongRequestSettings(): FullSongRequestSettings {
   return {
+    giftFilterType: 0,
+    allowIncreasePaymentBySendGift: true,
+    allowIncreaseByAnyPayment: true,
+    isReverse: false,
+    pointIgnoreLimit: false,
+    showAuthor: false,
+    showDescription: false,
     orderPrefix: '点歌',
     sortType: 2,
     enableOnStreaming: false,
@@ -254,6 +258,29 @@ export function createDefaultFullSongRequestSettings(): FullSongRequestSettings 
     showPrice: true,
     hideWhenEmpty: false,
     songNameBlacklist: [],
+  }
+}
+
+export function normalizeFullSongRequest(
+  raw: Partial<SettingSongRequest> | null | undefined,
+): FullSongRequestSettings {
+  const base = createDefaultFullSongRequestSettings()
+  if (!raw) return base
+
+  return {
+    ...base,
+    ...raw,
+    orderPrefix: (raw.orderPrefix ?? base.orderPrefix).trim() || base.orderPrefix,
+    queueMaxSize: Math.max(1, raw.queueMaxSize ?? base.queueMaxSize),
+    maxSongsPerUserInQueue: Math.max(0, raw.maxSongsPerUserInQueue ?? base.maxSongsPerUserInQueue),
+    fanMedalMinLevel: Math.max(0, raw.fanMedalMinLevel ?? base.fanMedalMinLevel),
+    scIgnoreLimit: raw.scIgnoreLimit ?? base.scIgnoreLimit,
+    scMinPrice: Math.max(0, raw.scMinPrice ?? base.scMinPrice),
+    minGiftPrice: Math.max(0, raw.minGiftPrice ?? base.minGiftPrice),
+    cooldownSecond: Math.max(0, raw.cooldownSecond ?? base.cooldownSecond),
+    obsTitle: raw.obsTitle ?? base.obsTitle,
+    obsTitleToday: raw.obsTitleToday ?? base.obsTitleToday,
+    songNameBlacklist: [...(raw.songNameBlacklist ?? base.songNameBlacklist)],
   }
 }
 

@@ -1,5 +1,10 @@
 import { useNavigate } from '@tanstack/react-router'
 import { getDefaultAuthSession } from '@vtsuru/api'
+import type {
+  ChangePasswordRequest,
+  PostApiAccountResetEmailCodeParams,
+  PostApiAccountResetEmailParams,
+} from '@vtsuru/api/generated'
 import {
   Badge,
   Button,
@@ -63,7 +68,7 @@ export function UserSettingsSecurityTab() {
     try {
       if (!isDemoMode) {
         await studioPost('/api/account/reset-email/code', undefined, {
-          params: { email: trimmed },
+          params: { email: trimmed } satisfies PostApiAccountResetEmailCodeParams,
         })
       }
       setCountdown(60)
@@ -90,7 +95,10 @@ export function UserSettingsSecurityTab() {
     try {
       if (!isDemoMode) {
         await studioPost('/api/account/reset-email', undefined, {
-          params: { email: trimmedEmail, code: trimmedCode },
+          params: {
+            email: trimmedEmail,
+            code: trimmedCode,
+          } satisfies PostApiAccountResetEmailParams,
         })
         await refreshAccount()
       } else {
@@ -130,7 +138,7 @@ export function UserSettingsSecurityTab() {
         const nextToken = await studioPost<string>('/api/account/change-password', {
           oldPassword: hasPassword ? oldPassword : '',
           password: newPassword,
-        })
+        } satisfies ChangePasswordRequest)
         if (typeof nextToken === 'string' && nextToken) {
           getDefaultAuthSession().setToken(nextToken)
         }

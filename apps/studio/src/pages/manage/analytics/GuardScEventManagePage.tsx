@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
+import type { DeleteGuardEventRequest, GetApiEventGetParams } from '@vtsuru/api/generated'
 import { EventDataTypes, type EventModel } from '@vtsuru/api/generated'
 import {
   Avatar,
@@ -141,7 +142,7 @@ export function GuardScEventManagePage() {
           uid: userFilterApplied.uid,
           ouid: userFilterApplied.ouid,
           uname: userFilterApplied.uname,
-        },
+        } satisfies GetApiEventGetParams,
       })
       return fetched ?? []
     },
@@ -237,7 +238,9 @@ export function GuardScEventManagePage() {
 
     try {
       if (!isDemoMode) {
-        await studioPost('/api/event/guard/delete', { id: item.id })
+        await studioPost<string>('/api/event/guard/delete', {
+          id: item.id,
+        } satisfies DeleteGuardEventRequest)
       }
       queryClient.setQueryData<{ pages: EventModel[][]; pageParams: number[] } | undefined>(
         eventsQueryKey,

@@ -1,5 +1,39 @@
-import { type APIRoot, getDefaultApiClient, unwrapOk } from '@vtsuru/api'
+import { unwrapOk } from '@vtsuru/api'
+import {
+  ForumTopicTypes,
+  type CheckInResponse,
+  type RequestBuyPointGoodsModel,
+  type RequestSendQuestion,
+} from '@vtsuru/api/generated'
+import { postApiCheckinCheckIn } from '@vtsuru/api/generated/check-in'
+import { postApiFollowingId } from '@vtsuru/api/generated/following'
+import {
+  postApiForumApply,
+  postApiForumLikeComment,
+  postApiForumLikeTopic,
+  postApiForumPostComment,
+  postApiForumPostReply,
+  postApiForumPostTopic,
+} from '@vtsuru/api/generated/forum'
+import {
+  postApiLiveRequestAddFromWeb,
+  postApiLiveRequestCancelFromWeb,
+  postApiLiveRequestPriorityFromWeb,
+} from '@vtsuru/api/generated/live-request'
+import { postApiPointBuy, postApiPointUserUpdateAddress } from '@vtsuru/api/generated/point'
+import { postApiQaLike, postApiQaSend } from '@vtsuru/api/generated/qa'
+import {
+  postApiQueueCancelFromWeb,
+  postApiQueueJoinFromWeb,
+  postApiQueuePriorityFromWeb,
+} from '@vtsuru/api/generated/queue'
+import {
+  postApiVideoCollectAdd,
+  postApiVideoCollectResolveVideo,
+  postApiVideoCollectWithdraw,
+} from '@vtsuru/api/generated/video-collect'
 
+import { toPublicPointOrder } from './public-adapters'
 import { getViewerAuthHeaders } from './public-queries'
 import type { PublicPointOrderResult, PublicVideoPreview, ViewerShippingAddress } from './types'
 
@@ -9,13 +43,7 @@ export async function toggleFollowStreamer(params: {
   isDemo: boolean
 }): Promise<void> {
   if (params.isDemo) return
-  const resp = await getDefaultApiClient().request<APIRoot<unknown>>(
-    `/api/following/${params.targetId}`,
-    {
-      method: 'POST',
-      body: { isFollowing: params.follow },
-    },
-  )
+  const resp = await postApiFollowingId(params.targetId, { following: params.follow })
   unwrapOk(resp, params.follow ? '关注失败' : '取消关注失败')
 }
 
@@ -26,17 +54,9 @@ export async function addSongRequestFromWeb(params: {
   isDemo: boolean
 }): Promise<void> {
   if (params.isDemo) return
-  const resp = await getDefaultApiClient().request<APIRoot<unknown>>(
-    '/api/live-request/add-from-web',
-    {
-      method: 'POST',
-      params: {
-        target: params.targetId,
-        song: params.songKey,
-        usePriority: params.usePriority,
-      },
-      headers: getViewerAuthHeaders(),
-    },
+  const resp = await postApiLiveRequestAddFromWeb(
+    { target: params.targetId, song: params.songKey, usePriority: params.usePriority },
+    { headers: getViewerAuthHeaders() },
   )
   unwrapOk(resp, '点歌失败')
 }
@@ -47,16 +67,9 @@ export async function prioritySongRequestFromWeb(params: {
   isDemo: boolean
 }): Promise<void> {
   if (params.isDemo) return
-  const resp = await getDefaultApiClient().request<APIRoot<unknown>>(
-    '/api/live-request/priority-from-web',
-    {
-      method: 'POST',
-      params: {
-        target: params.targetId,
-        id: params.requestId,
-      },
-      headers: getViewerAuthHeaders(),
-    },
+  const resp = await postApiLiveRequestPriorityFromWeb(
+    { target: params.targetId, id: params.requestId },
+    { headers: getViewerAuthHeaders() },
   )
   unwrapOk(resp, '积分插队失败')
 }
@@ -67,20 +80,14 @@ export async function cancelSongRequestFromWeb(params: {
   isDemo: boolean
 }): Promise<{ pointRefunded: boolean; refundedAmount: number }> {
   if (params.isDemo) return { pointRefunded: false, refundedAmount: 0 }
-  const resp = await getDefaultApiClient().request<
-    APIRoot<{ pointRefunded?: boolean; refundedAmount?: number }>
-  >('/api/live-request/cancel-from-web', {
-    method: 'POST',
-    params: {
-      target: params.targetId,
-      id: params.requestId,
-    },
-    headers: getViewerAuthHeaders(),
-  })
+  const resp = await postApiLiveRequestCancelFromWeb(
+    { target: params.targetId, id: params.requestId },
+    { headers: getViewerAuthHeaders() },
+  )
   const data = unwrapOk(resp, '撤回点歌失败')
   return {
-    pointRefunded: Boolean(data?.pointRefunded),
-    refundedAmount: Number(data?.refundedAmount ?? 0),
+    pointRefunded: data?.pointRefunded ?? false,
+    refundedAmount: data?.refundedAmount ?? 0,
   }
 }
 
@@ -98,41 +105,30 @@ export async function sendPublicQuestion(payload: {
 }): Promise<void> {
   if (payload.isDemo) return
 
-  const dataStr = JSON.stringify({
-    Target: payload.userId,
-    IsAnonymous: payload.isAnonymous,
-    Message: payload.message,
-    Tag: payload.tag || null,
-    AnonymousName: payload.anonymousName || undefined,
-    AnonymousEmail: payload.anonymousEmail || undefined,
-    AllowPublic: payload.allowPublic !== false,
-  })
-  const formData = new FormData()
-  formData.append('data', dataStr)
-  for (const file of payload.files ?? []) {
-    formData.append('files', file)
+  // The multipart data field contains JSON deserialized by QAController.Send.
+  const question: RequestSendQuestion = {
+    target: payload.userId,
+    isAnonymous: payload.isAnonymous,
+    message: payload.message,
+    tag: payload.tag || null,
+    anonymousName: payload.anonymousName || undefined,
+    anonymousEmail: payload.anonymousEmail || undefined,
+    allowPublic: payload.allowPublic !== false,
   }
-
-  const headers: Record<string, string> = {
+  const headers = {
     ...getViewerAuthHeaders(),
     ...(payload.captchaToken ? { Turnstile: payload.captchaToken } : {}),
   }
-
-  const resp = await getDefaultApiClient().request<APIRoot<unknown>>('/api/qa/send', {
-    method: 'POST',
-    body: formData,
-    headers,
-  })
+  const resp = await postApiQaSend(
+    { data: JSON.stringify(question), files: payload.files },
+    { headers },
+  )
   unwrapOk(resp, '提交提问失败')
 }
 
 export async function likePublicQuestion(questionId: number, isDemo: boolean): Promise<void> {
   if (isDemo) return
-  const resp = await getDefaultApiClient().request<APIRoot<unknown>>('/api/qa/like', {
-    method: 'POST',
-    params: { id: questionId },
-    headers: getViewerAuthHeaders(),
-  })
+  const resp = await postApiQaLike({ id: questionId }, { headers: getViewerAuthHeaders() })
   unwrapOk(resp, '点赞失败')
 }
 
@@ -142,8 +138,8 @@ export async function buyPointGood(params: {
   count: number
   addressId?: string | null
   remark?: string
-  selectedSubItems?: Array<{ subItemId: number; quantity: number }> | null
-  serviceAnswers?: Record<string, string>
+  selectedSubItems?: RequestBuyPointGoodsModel['selectedSubItems']
+  serviceAnswers?: RequestBuyPointGoodsModel['serviceAnswers']
   goodsName?: string
   goodsContent?: string | null
   totalCost?: number
@@ -162,35 +158,21 @@ export async function buyPointGood(params: {
       goodsContent: params.goodsContent ?? null,
     }
   }
-  const resp = await getDefaultApiClient().request<APIRoot<Record<string, unknown>>>(
-    '/api/point/buy',
+  const resp = await postApiPointBuy(
     {
-      method: 'POST',
-      headers: getViewerAuthHeaders(),
-      body: {
-        vId: params.vId,
-        goodsId: params.goodsId,
-        count: params.count,
-        addressId: params.addressId ?? null,
-        remark: params.remark || null,
-        selectedSubItems: params.selectedSubItems ?? null,
-        serviceAnswers: params.serviceAnswers,
-      },
+      vId: params.vId,
+      goodsId: params.goodsId,
+      count: params.count,
+      addressId: params.addressId ?? null,
+      remark: params.remark || null,
+      selectedSubItems: params.selectedSubItems ?? null,
+      serviceAnswers: params.serviceAnswers,
     },
+    { headers: getViewerAuthHeaders() },
   )
-  const data = unwrapOk(resp, '兑换失败') ?? {}
-  const goods = (data.goods as Record<string, unknown> | undefined) ?? {}
-  return {
-    id: Number(data.id ?? Date.now()),
-    point: Number(data.point ?? params.totalCost ?? 0),
-    type: Number(data.type ?? params.goodsType ?? 0),
-    status: Number(data.status ?? 0),
-    remark: typeof data.remark === 'string' ? data.remark : null,
-    createAt: Number(data.createAt ?? Date.now()),
-    goodsName: String(goods.name ?? params.goodsName ?? '积分商品'),
-    goodsContent: typeof goods.content === 'string' ? goods.content : null,
-    virtualKeys: Array.isArray(goods.virtualKeys) ? goods.virtualKeys.map(String) : null,
-  }
+  const order = unwrapOk(resp, '兑换失败')
+  if (!order) throw new Error('兑换结果缺少订单信息')
+  return toPublicPointOrder(order)
 }
 
 export async function saveViewerAddress(
@@ -203,24 +185,14 @@ export async function saveViewerAddress(
       id: address.id || `addr-demo-${Date.now()}`,
     }
   }
-  const resp = await getDefaultApiClient().request<APIRoot<ViewerShippingAddress>>(
-    '/api/point/user/update-address',
-    {
-      method: 'POST',
-      headers: getViewerAuthHeaders(),
-      body: address,
-    },
-  )
+  const resp = await postApiPointUserUpdateAddress(address, { headers: getViewerAuthHeaders() })
   return unwrapOk(resp, '保存收货地址失败')
 }
 
-export async function performViewerCheckIn(params: { vId: number; isDemo: boolean }): Promise<{
-  success: boolean
-  message: string
-  points: number
-  consecutiveDays: number
-  todayRank: number
-}> {
+export async function performViewerCheckIn(params: {
+  vId: number
+  isDemo: boolean
+}): Promise<CheckInResponse> {
   if (params.isDemo) {
     return {
       success: true,
@@ -230,19 +202,7 @@ export async function performViewerCheckIn(params: { vId: number; isDemo: boolea
       todayRank: 4,
     }
   }
-  const resp = await getDefaultApiClient().request<
-    APIRoot<{
-      success: boolean
-      message: string
-      points: number
-      consecutiveDays: number
-      todayRank: number
-    }>
-  >('/api/checkin/check-in', {
-    method: 'POST',
-    params: { vId: params.vId },
-    headers: getViewerAuthHeaders(),
-  })
+  const resp = await postApiCheckinCheckIn({ vId: params.vId }, { headers: getViewerAuthHeaders() })
   return unwrapOk(resp, '签到失败')
 }
 
@@ -253,15 +213,14 @@ export async function joinQueueFromWeb(params: {
   isDemo: boolean
 }): Promise<void> {
   if (params.isDemo) return
-  const resp = await getDefaultApiClient().request<APIRoot<unknown>>('/api/queue/join-from-web', {
-    method: 'POST',
-    params: {
+  const resp = await postApiQueueJoinFromWeb(
+    {
       target: params.targetId,
       usePriority: params.usePriority,
       content: params.content?.trim() || undefined,
     },
-    headers: getViewerAuthHeaders(),
-  })
+    { headers: getViewerAuthHeaders() },
+  )
   unwrapOk(resp, '加入排队失败')
 }
 
@@ -271,16 +230,9 @@ export async function priorityQueueFromWeb(params: {
   isDemo: boolean
 }): Promise<void> {
   if (params.isDemo) return
-  const resp = await getDefaultApiClient().request<APIRoot<unknown>>(
-    '/api/queue/priority-from-web',
-    {
-      method: 'POST',
-      params: {
-        target: params.targetId,
-        id: Number(params.entryId),
-      },
-      headers: getViewerAuthHeaders(),
-    },
+  const resp = await postApiQueuePriorityFromWeb(
+    { target: params.targetId, id: Number(params.entryId) },
+    { headers: getViewerAuthHeaders() },
   )
   unwrapOk(resp, '排队插队失败')
 }
@@ -291,20 +243,14 @@ export async function cancelQueueFromWeb(params: {
   isDemo: boolean
 }): Promise<{ pointRefunded: boolean; refundedAmount: number }> {
   if (params.isDemo) return { pointRefunded: false, refundedAmount: 0 }
-  const resp = await getDefaultApiClient().request<
-    APIRoot<{ pointRefunded?: boolean; refundedAmount?: number }>
-  >('/api/queue/cancel-from-web', {
-    method: 'POST',
-    params: {
-      target: params.targetId,
-      id: Number(params.entryId),
-    },
-    headers: getViewerAuthHeaders(),
-  })
+  const resp = await postApiQueueCancelFromWeb(
+    { target: params.targetId, id: Number(params.entryId) },
+    { headers: getViewerAuthHeaders() },
+  )
   const data = unwrapOk(resp, '撤回排队失败')
   return {
-    pointRefunded: Boolean(data?.pointRefunded),
-    refundedAmount: Number(data?.refundedAmount ?? 0),
+    pointRefunded: data?.pointRefunded ?? false,
+    refundedAmount: data?.refundedAmount ?? 0,
   }
 }
 
@@ -329,26 +275,22 @@ export async function resolveVideoCollectPreview(params: {
       alreadyExists: false,
     }
   }
-  const resp = await getDefaultApiClient().request<APIRoot<Record<string, unknown>>>(
-    '/api/video-collect/resolve-video',
-    {
-      method: 'POST',
-      body: { video: params.video, tableId: params.tableId },
-      signal: params.signal,
-    },
+  const resp = await postApiVideoCollectResolveVideo(
+    { video: params.video, tableId: params.tableId },
+    { signal: params.signal },
   )
-  const d = unwrapOk(resp, '解析视频信息失败')
-  const v = (d.video as Record<string, unknown> | undefined) ?? {}
+  const data = unwrapOk(resp, '解析视频信息失败')
+  const video = data.video
   return {
-    bvid: String(v.bvid ?? ''),
-    title: String(v.title ?? ''),
-    cover: typeof v.pic === 'string' ? v.pic : typeof v.cover === 'string' ? v.cover : '',
-    ownerName: String(v.author ?? v.ownerName ?? ''),
-    duration: Number(v.duration ?? 0),
-    tname: String(v.tname ?? v.partition ?? ''),
-    eligible: d.eligible !== false,
-    ruleError: typeof d.ruleError === 'string' ? d.ruleError : null,
-    alreadyExists: Boolean(d.alreadyExists),
+    bvid: video.id ?? '',
+    title: video.title,
+    cover: video.cover,
+    ownerName: video.ownerName,
+    duration: video.length,
+    tname: video.partitionName,
+    eligible: data.eligible,
+    ruleError: data.ruleError,
+    alreadyExists: data.alreadyExists,
   }
 }
 
@@ -362,20 +304,21 @@ export async function submitVideoCollectEntry(params: {
   isDemo: boolean
 }): Promise<void> {
   if (params.isDemo) return
-  const resp = await getDefaultApiClient().request<APIRoot<unknown>>('/api/video-collect/add', {
-    method: 'POST',
-    headers: {
-      ...getViewerAuthHeaders(),
-      ...(params.captchaToken ? { Turnstile: params.captchaToken } : {}),
-    },
-    body: {
+  const resp = await postApiVideoCollectAdd(
+    {
       id: params.tableId,
       video: params.video,
       name: params.name?.trim() || undefined,
-      uId: params.uId ?? undefined,
+      uId: params.uId,
       description: params.description?.trim() || undefined,
     },
-  })
+    {
+      headers: {
+        ...getViewerAuthHeaders(),
+        ...(params.captchaToken ? { Turnstile: params.captchaToken } : {}),
+      },
+    },
+  )
   unwrapOk(resp, '视频投稿失败')
 }
 
@@ -385,23 +328,16 @@ export async function withdrawVideoSubmission(params: {
   isDemo: boolean
 }): Promise<void> {
   if (params.isDemo) return
-  const resp = await getDefaultApiClient().request<APIRoot<unknown>>(
-    '/api/video-collect/withdraw',
-    {
-      method: 'POST',
-      params: { id: params.tableId, bvid: params.bvid },
-      headers: getViewerAuthHeaders(),
-    },
+  const resp = await postApiVideoCollectWithdraw(
+    { id: params.tableId, bvid: params.bvid },
+    { headers: getViewerAuthHeaders() },
   )
   unwrapOk(resp, '撤回投稿失败')
 }
 
 export async function applyToForum(ownerId: number, isDemo: boolean): Promise<void> {
   if (isDemo) return
-  const resp = await getDefaultApiClient().request<APIRoot<unknown>>('/api/forum/apply', {
-    method: 'POST',
-    params: { id: ownerId },
-  })
+  const resp = await postApiForumApply({ owner: ownerId })
   unwrapOk(resp, '加入讨论区申请失败')
 }
 
@@ -413,21 +349,18 @@ export async function postForumTopic(params: {
   isDemo: boolean
 }): Promise<{ id: number }> {
   if (params.isDemo) return { id: Date.now() }
-  const resp = await getDefaultApiClient().request<APIRoot<{ id: number }>>(
-    '/api/forum/post-topic',
+  const resp = await postApiForumPostTopic(
     {
-      method: 'POST',
-      headers: params.captchaToken ? { Turnstile: params.captchaToken } : undefined,
-      body: {
-        owner: params.ownerId,
-        title: params.title,
-        content: params.content,
-        type: 0,
-      },
+      owner: params.ownerId,
+      title: params.title,
+      content: params.content,
+      type: ForumTopicTypes.Default,
     },
+    { headers: params.captchaToken ? { Turnstile: params.captchaToken } : undefined },
   )
-  const data = unwrapOk(resp, '发布话题失败')
-  return { id: Number(data?.id ?? Date.now()) }
+  const topic = unwrapOk(resp, '发布话题失败')
+  if (!topic) throw new Error('发布结果缺少话题信息')
+  return { id: topic.id }
 }
 
 export async function postForumComment(params: {
@@ -437,14 +370,10 @@ export async function postForumComment(params: {
   isDemo: boolean
 }): Promise<void> {
   if (params.isDemo) return
-  const resp = await getDefaultApiClient().request<APIRoot<unknown>>('/api/forum/post-comment', {
-    method: 'POST',
-    headers: params.captchaToken ? { Turnstile: params.captchaToken } : undefined,
-    body: {
-      topic: params.topicId,
-      content: params.content,
-    },
-  })
+  const resp = await postApiForumPostComment(
+    { topic: params.topicId, content: params.content },
+    { headers: params.captchaToken ? { Turnstile: params.captchaToken } : undefined },
+  )
   unwrapOk(resp, '发表评论失败')
 }
 
@@ -456,32 +385,29 @@ export async function postForumReply(params: {
   isDemo: boolean
 }): Promise<void> {
   if (params.isDemo) return
-  const resp = await getDefaultApiClient().request<APIRoot<unknown>>('/api/forum/post-reply', {
-    method: 'POST',
-    headers: params.captchaToken ? { Turnstile: params.captchaToken } : undefined,
-    body: {
-      comment: params.commentId,
-      content: params.content,
-      replyTo: params.replyTo ?? null,
-    },
-  })
+  const resp = await postApiForumPostReply(
+    { comment: params.commentId, content: params.content, replyTo: params.replyTo ?? null },
+    { headers: params.captchaToken ? { Turnstile: params.captchaToken } : undefined },
+  )
   unwrapOk(resp, '回复失败')
 }
 
-export async function likeForumTopic(topicId: number, isDemo: boolean): Promise<void> {
+export async function likeForumTopic(
+  topicId: number,
+  like: boolean,
+  isDemo: boolean,
+): Promise<void> {
   if (isDemo) return
-  const resp = await getDefaultApiClient().request<APIRoot<unknown>>('/api/forum/like-topic', {
-    method: 'POST',
-    params: { id: topicId },
-  })
-  unwrapOk(resp, '点赞失败')
+  const resp = await postApiForumLikeTopic({ topic: topicId, like })
+  unwrapOk(resp, like ? '点赞失败' : '取消点赞失败')
 }
 
-export async function likeForumComment(commentId: number, isDemo: boolean): Promise<void> {
+export async function likeForumComment(
+  commentId: number,
+  like: boolean,
+  isDemo: boolean,
+): Promise<void> {
   if (isDemo) return
-  const resp = await getDefaultApiClient().request<APIRoot<unknown>>('/api/forum/like-comment', {
-    method: 'POST',
-    params: { id: commentId },
-  })
-  unwrapOk(resp, '点赞失败')
+  const resp = await postApiForumLikeComment({ comment: commentId, like })
+  unwrapOk(resp, like ? '点赞失败' : '取消点赞失败')
 }

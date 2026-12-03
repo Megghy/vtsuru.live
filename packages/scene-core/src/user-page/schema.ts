@@ -115,6 +115,13 @@ export const CUSTOM_TSX_LIMITS = {
   assetKeyRegex: /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/,
 } as const
 
+export interface ContribPageRef {
+  scope: 'global' | 'streamer'
+  pageId: string
+  streamerId?: number
+  config?: unknown
+}
+
 export interface UserPageConfig {
   mode: UserPageRenderMode
   title?: string
@@ -124,6 +131,7 @@ export interface UserPageConfig {
   ogImageUrl?: string
   navVisible?: boolean
   navOrder?: number
+  contrib?: ContribPageRef
   custom?: CustomTsxProps
   block?: BlockPageProject
   theme?: UserPageThemeConfig
@@ -230,6 +238,20 @@ export function normalizeCustomTsxProps(raw: unknown): CustomTsxProps {
   }
 }
 
+function normalizeContribPageRef(raw: unknown): ContribPageRef | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const ref = raw as Partial<Record<keyof ContribPageRef, unknown>>
+  if ((ref.scope !== 'global' && ref.scope !== 'streamer') || typeof ref.pageId !== 'string') {
+    return undefined
+  }
+  return {
+    scope: ref.scope,
+    pageId: ref.pageId,
+    streamerId: typeof ref.streamerId === 'number' ? ref.streamerId : undefined,
+    config: ref.config,
+  }
+}
+
 export function migrateUserPagesSettings(raw: unknown): UserPagesSettings {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return { version: 2, home: { mode: 'legacy' }, pages: {} }
@@ -256,6 +278,7 @@ export function migrateUserPagesSettings(raw: unknown): UserPagesSettings {
       ogImageUrl: typeof p.ogImageUrl === 'string' ? p.ogImageUrl : undefined,
       navVisible: p.navVisible !== false,
       navOrder: typeof p.navOrder === 'number' && Number.isFinite(p.navOrder) ? p.navOrder : 0,
+      contrib: normalizeContribPageRef(p.contrib),
       custom: mode === 'custom' || p.custom ? normalizeCustomTsxProps(p.custom) : undefined,
       block: p.block && typeof p.block === 'object' ? (p.block as BlockPageProject) : undefined,
       theme: p.theme && typeof p.theme === 'object' ? (p.theme as UserPageThemeConfig) : undefined,

@@ -52,11 +52,15 @@ function readOptionalParam(raw: unknown): string | undefined {
 
 function validatePublicSearch(search: Record<string, unknown>): PublicSearchParams {
   return {
-    as: readOptionalParam(search.as),
+    as:
+      typeof search.as === 'number' && Number.isSafeInteger(search.as)
+        ? search.as
+        : readOptionalParam(search.as),
     draftPreview: readOptionalParam(search.draftPreview),
     preview: readOptionalParam(search.preview),
     template: readOptionalParam(search.template),
     mode: readOptionalParam(search.mode),
+    'fan-card': search['fan-card'] === 1 || search['fan-card'] === '1' ? 1 : undefined,
   }
 }
 
@@ -184,7 +188,7 @@ function PublicUserShell({
   const bootstrapQuery = useQuery(
     publicBootstrapQueryOptions({
       routeId,
-      asParam: search.as,
+      asParam: search.as?.toString(),
       draftPreview: search.draftPreview,
       preview: search.preview,
       templateOverride: search.template,
@@ -526,5 +530,6 @@ export function createPublicPageRouter() {
   return createRouter({
     routeTree,
     defaultPreload: 'intent',
+    pathParamsAllowedCharacters: ['@'],
   })
 }

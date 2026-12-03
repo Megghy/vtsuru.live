@@ -1,6 +1,6 @@
 import './surfaces.css'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { getSiteTemplate } from '@vtsuru/scene-core/user-page'
+import { getSiteTemplate, type ResolvedPageBackground } from '@vtsuru/scene-core/user-page'
 import { acquireGoogleFont } from '@vtsuru/shared'
 import {
   Avatar,
@@ -8,6 +8,7 @@ import {
   AvatarImage,
   Badge,
   Button,
+  cn,
   ScrollArea,
   Separator,
   Sheet,
@@ -25,6 +26,7 @@ import {
   Gift,
   Heart,
   Home,
+  IdCard,
   LogIn,
   Menu,
   MessageCircleQuestion,
@@ -45,12 +47,14 @@ import { type CSSProperties, type ReactNode, useEffect, useState } from 'react'
 
 import { toggleFollowStreamer } from '../api/public-mutations'
 import { ImmersiveReturnDock } from '../components/ImmersiveReturnDock'
+import { useFanCardEntry } from '../components/useFanCardEntry'
 import { type PublicNavItem, usePublicPage } from '../context/public-page-context'
 import { useViewerAuth } from '../context/viewer-auth'
 import { inspectCustomCssAsync } from '../sandbox/css-guard'
 import { usePublicSeo } from './use-public-seo'
 
-function renderNavIcon(iconName: string, className = 'size-3.5 shrink-0'): ReactNode {
+function renderNavIcon(iconName: string): ReactNode {
+  const className = 'nav-item__icon size-3.5 shrink-0'
   switch (iconName) {
     case 'home':
       return <Home className={className} />
@@ -86,6 +90,68 @@ function formatClock(): string {
   return `${pad2(now.getHours())}:${pad2(now.getMinutes())}`
 }
 
+function backgroundClasses(background: ResolvedPageBackground | null): string {
+  if (!background) return ''
+  return cn(
+    'bg-host',
+    background.blurMode === 'background' && 'bg-blur',
+    background.blurMode === 'glass' && 'glass',
+  )
+}
+
+function PageBackground() {
+  return (
+    <div
+      className="page-root__background"
+      aria-hidden="true"
+    >
+      <div className="page-root__bg-layer" />
+      <div className="page-root__scrim-layer" />
+    </div>
+  )
+}
+
+function PublicPageContent({
+  background,
+  backgroundStyle,
+  blockPage,
+  className,
+  children,
+}: {
+  background: ResolvedPageBackground | null
+  backgroundStyle: Record<string, string>
+  blockPage: boolean
+  className: string
+  children: ReactNode
+}) {
+  const { blockThemeCssVars } = usePublicPage()
+  return (
+    <main
+      data-host="public-page"
+      className={cn(
+        'content-layout-container viewer-page-content relative isolate min-w-0 flex-1',
+        className,
+        background && 'content-bg-host',
+        backgroundClasses(background),
+      )}
+      style={background ? (backgroundStyle as CSSProperties) : undefined}
+    >
+      {background && <PageBackground />}
+      <div
+        style={blockThemeCssVars as CSSProperties | undefined}
+        className={cn(
+          'viewer-scroll relative mx-auto w-full min-w-0',
+          blockPage
+            ? 'max-w-[var(--vtsuru-page-max-width,820px)]'
+            : 'max-w-[var(--vtsuru-page-max-width,1080px)]',
+        )}
+      >
+        {children}
+      </div>
+    </main>
+  )
+}
+
 export interface SiteTemplateShellProps {
   children: ReactNode
 }
@@ -95,6 +161,7 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
     userInfo,
     biliInfo,
     pagesSettings,
+    routePrefix,
     activePageConfig,
     activeMenuKey,
     templateId,
@@ -103,7 +170,6 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
     themeLocked,
     toggleDark,
     mergedTheme,
-    themeCssVars,
     resolvedBg,
     bgCssVars,
     navItems,
@@ -115,6 +181,7 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
   const queryClient = useQueryClient()
 
   usePublicSeo()
+  const fanCard = useFanCardEntry()
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
@@ -155,17 +222,17 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
 
   // 1. Load user & template Google Fonts
   const templateDef = getSiteTemplate(templateId)
-  const accentFontsKey = (templateDef.accentFonts ?? []).join('|')
+  const blockFontFamily =
+    activePageConfig?.mode === 'block' ? activePageConfig.block?.theme?.fontFamily : undefined
   useEffect(() => {
-    const families = new Set<string>()
-    if (mergedTheme.fontFamily?.trim()) {
-      families.add(mergedTheme.fontFamily.trim())
-    }
-    for (const font of templateDef.accentFonts ?? []) {
-      families.add(font)
-    }
+    const families = new Set([
+      ...(templateDef.accentFonts ?? []),
+      mergedTheme.fontFamily?.trim(),
+      blockFontFamily?.trim(),
+    ])
     const cleanups: Array<() => void> = []
     for (const family of families) {
+      if (!family) continue
       const release = acquireGoogleFont(family)
       if (typeof release === 'function') {
         cleanups.push(release)
@@ -174,8 +241,7 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
     return () => {
       for (const fn of cleanups) fn()
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mergedTheme.fontFamily, accentFontsKey])
+  }, [mergedTheme.fontFamily, blockFontFamily, templateDef])
 
   // 2. Inject validated userPagesSettings.customCss asynchronously via lazy css-tree
   useEffect(() => {
@@ -213,27 +279,27 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
   const liveRoomUrl = userInfo.biliRoomId ? `https://live.bilibili.com/${userInfo.biliRoomId}` : ''
   const currentNavLabel = navItems.find((n) => n.key === activeMenuKey)?.label ?? '主页'
 
-  const rootStyle: CSSProperties = {
-    ...themeCssVars,
-    ...bgCssVars,
-  } as CSSProperties
-
-  const bgClasses = resolvedBg
-    ? `bg-host ${resolvedBg.blurMode === 'background' ? 'bg-blur' : ''} ${
-        resolvedBg.blurMode === 'glass' ? 'glass' : ''
-      }`
-    : ''
+  const rootBackground = resolvedBg && (resolvedBg.coverSidebar || isImmersive) ? resolvedBg : null
+  const contentBackground = resolvedBg && !rootBackground ? resolvedBg : null
+  const rootBackgroundClassName = backgroundClasses(rootBackground)
+  const rootStyle = rootBackground ? (bgCssVars as CSSProperties) : undefined
 
   const handleNavClick = (item: PublicNavItem) => {
     setMobileMenuOpen(false)
-    if (item.key === 'home') {
-      navigateTo('')
-    } else if (item.key.startsWith('page:')) {
-      navigateTo(item.key.slice(5))
-    } else {
-      navigateTo(item.key)
-    }
+    navigateTo(item.path.slice(routePrefix.length))
   }
+
+  const fanCardButton = fanCard.enabled && (
+    <Button
+      variant="outline"
+      size="xs"
+      aria-label="粉丝名片"
+      onClick={fanCard.open}
+    >
+      <IdCard />
+      <span className="hidden sm:inline">粉丝名片</span>
+    </Button>
+  )
 
   const themeToggleBtn = (
     <SimpleTooltip
@@ -290,7 +356,7 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
 
   const followBtn = (
     <Button
-      variant={isFollowing ? 'secondary' : 'outline'}
+      variant={isFollowing ? 'secondary' : 'default'}
       size="xs"
       disabled={followMutation.isPending}
       onClick={handleFollowClick}
@@ -409,7 +475,7 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
         <ScrollArea className="flex-1 p-3">
           <div className="mb-3 flex items-center justify-between gap-2 rounded-[var(--radius)] border border-border bg-muted/40 p-2.5">
             <Button
-              variant={isFollowing ? 'secondary' : 'outline'}
+              variant={isFollowing ? 'secondary' : 'default'}
               size="xs"
               disabled={followMutation.isPending}
               onClick={handleFollowClick}
@@ -439,11 +505,15 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
                 <Button
                   key={item.key}
                   variant={active ? 'default' : 'ghost'}
-                  className="w-full justify-start gap-2.5"
+                  className={cn(
+                    'nav-item w-full justify-start gap-2.5',
+                    active && 'nav-item--active',
+                  )}
+                  aria-current={active ? 'page' : undefined}
                   onClick={() => handleNavClick(item)}
                 >
                   {renderNavIcon(item.iconName)}
-                  <span className="truncate">{item.label}</span>
+                  <span className="nav-item__label truncate">{item.label}</span>
                 </Button>
               )
             })}
@@ -453,6 +523,7 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
         <div className="space-y-2 border-t border-border p-3">
           <div className="flex items-center justify-between gap-2">
             {viewerAuthButton(false)}
+            {fanCardButton}
             {themeToggleBtn}
           </div>
           {liveRoomUrl && (
@@ -477,16 +548,11 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
       <div
         data-site-template={templateId}
         data-shell-mode={shellMode}
-        className={`page-root relative min-h-screen w-full overflow-x-hidden ${isDark ? 'dark' : ''} ${bgClasses}`}
+        className={`page-root page-root--immersive relative min-h-screen w-full overflow-x-clip ${rootBackgroundClassName}`}
         style={rootStyle}
       >
         {svgFilterDefs}
-        {resolvedBg && (
-          <>
-            <div className="page-root__bg-layer" />
-            <div className="page-root__scrim-layer" />
-          </>
-        )}
+        {rootBackground && <PageBackground />}
         <main
           data-host="public-page"
           className="relative z-10 min-h-screen w-full min-w-0"
@@ -494,6 +560,7 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
           {children}
         </main>
         <ImmersiveReturnDock />
+        {fanCard.dialog}
       </div>
     )
   }
@@ -502,22 +569,17 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
     <div
       data-site-template={templateId}
       data-shell-mode={shellMode}
-      className={`page-root relative flex min-h-screen w-full flex-col overflow-x-hidden ${isDark ? 'dark' : ''} ${bgClasses}`}
+      className={`page-root relative flex min-h-screen w-full flex-col overflow-x-clip ${rootBackgroundClassName}`}
       style={rootStyle}
     >
       {svgFilterDefs}
-      {resolvedBg && (
-        <>
-          <div className="page-root__bg-layer" />
-          <div className="page-root__scrim-layer" />
-        </>
-      )}
+      {rootBackground && <PageBackground />}
 
       {/* ==================== 1. CLASSIC-SIDEBAR SHELL ==================== */}
       {shellMode === 'classic-sidebar' && (
         <div className="relative z-10 flex min-h-screen w-full min-w-0 flex-col">
-          <header className="sticky top-0 z-30 flex h-12 items-center justify-between gap-2 border-b border-border bg-card/85 px-3 backdrop-blur-md md:px-4">
-            <div className="flex min-w-0 items-center gap-2">
+          <header className="layout-header layout-header__inner sticky top-0 z-30 flex h-12 items-center justify-between gap-2 border-b border-border bg-card/85 px-3 backdrop-blur-md md:px-4">
+            <div className="layout-header__left flex min-w-0 items-center gap-2">
               <Button
                 variant="ghost"
                 size="icon-xs"
@@ -529,7 +591,7 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
               </Button>
               <Button
                 variant="ghost"
-                className="min-w-0 justify-start gap-2 px-1.5"
+                className="layout-header__logo min-w-0 justify-start gap-2 px-1.5"
                 onClick={() => navigateTo('')}
               >
                 <VtsuruLogo size={20} />
@@ -561,7 +623,7 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
                   {displayName}
                 </span>
               </Button>
-              <span className="hidden text-xs text-muted-foreground lg:inline">
+              <span className="page-title hidden text-xs text-muted-foreground lg:inline">
                 / {currentNavLabel}
               </span>
               {isStreaming && (
@@ -583,8 +645,9 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
               )}
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="layout-header__right flex shrink-0 items-center gap-1.5">
               {followBtn}
+              {fanCardButton}
               <span className="hidden sm:inline-flex">{viewerAuthButton(false)}</span>
               {liveRoomUrl && (
                 <a
@@ -601,17 +664,18 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
             </div>
           </header>
 
-          <div className="flex min-w-0 flex-1">
+          <div className="main-layout-body flex min-w-0 flex-1">
             <aside
-              className={`hidden shrink-0 flex-col border-r border-border bg-card/75 backdrop-blur-md transition-[width] duration-200 md:flex ${
-                sidebarCollapsed ? 'w-14' : 'w-48'
+              className={`user-sider sticky top-12 hidden h-[calc(100dvh-3rem)] shrink-0 flex-col border-r border-border bg-card/75 backdrop-blur-md md:flex ${
+                sidebarCollapsed ? 'collapsed w-14' : 'w-[180px]'
               }`}
             >
-              <div className="flex items-center justify-end border-b border-border/60 p-1.5">
+              <div className="sider-top flex items-center justify-end p-1.5">
                 <SimpleTooltip content={sidebarCollapsed ? '展开侧栏' : '收起侧栏'}>
                   <Button
                     variant="ghost"
                     size="icon-xs"
+                    className="sider-collapse-btn"
                     aria-label={sidebarCollapsed ? '展开侧栏' : '收起侧栏'}
                     onClick={() => setSidebarCollapsed((c) => !c)}
                   >
@@ -623,9 +687,40 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
                   </Button>
                 </SimpleTooltip>
               </div>
-              <ScrollArea className="flex-1 p-2">
+              <div className="sider-profile flex flex-col items-center gap-2 px-2 pb-3">
+                <Avatar
+                  className={cn(
+                    'sider-avatar rounded-full border border-border',
+                    sidebarCollapsed ? 'size-8' : 'size-11',
+                  )}
+                >
+                  {avatarUrl && (
+                    <AvatarImage
+                      src={avatarUrl}
+                      alt={displayName}
+                    />
+                  )}
+                  <AvatarFallback>{displayName.slice(0, 1)}</AvatarFallback>
+                </Avatar>
+                {!sidebarCollapsed && (
+                  <>
+                    <span className="max-w-full truncate text-sm font-semibold">{displayName}</span>
+                    {fanCard.enabled && (
+                      <Button
+                        variant="outline"
+                        size="xs"
+                        onClick={fanCard.open}
+                        className="max-w-full"
+                      >
+                        <IdCard /> 递交粉丝名片
+                      </Button>
+                    )}
+                  </>
+                )}
+              </div>
+              <ScrollArea className="sider-scroll flex-1 p-2">
                 <nav
-                  className="flex flex-col gap-1"
+                  className="sider-nav flex flex-col gap-1"
                   aria-label="侧栏导航"
                 >
                   {navItems.map((item) => {
@@ -637,13 +732,17 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
                       >
                         <Button
                           variant={active ? 'default' : 'ghost'}
-                          className={`w-full ${
+                          aria-current={active ? 'page' : undefined}
+                          aria-label={sidebarCollapsed ? item.label : undefined}
+                          className={`nav-item w-full ${active ? 'nav-item--active' : ''} ${
                             sidebarCollapsed ? 'justify-center px-0' : 'justify-start gap-2'
                           }`}
                           onClick={() => handleNavClick(item)}
                         >
                           {renderNavIcon(item.iconName)}
-                          {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+                          {!sidebarCollapsed && (
+                            <span className="nav-item__label truncate">{item.label}</span>
+                          )}
                         </Button>
                       </SimpleTooltip>
                     )
@@ -660,15 +759,15 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
               )}
             </aside>
 
-            <main
-              data-host="public-page"
-              className="viewer-page-content min-w-0 flex-1 p-3 sm:p-5"
+            <PublicPageContent
+              background={contentBackground}
+              backgroundStyle={bgCssVars}
+              className="p-3 sm:p-5"
+              blockPage={activePageConfig?.mode === 'block'}
             >
-              <div className="mx-auto w-full max-w-[var(--vtsuru-page-max-width,1080px)] min-w-0">
-                {children}
-                {pageFooter}
-              </div>
-            </main>
+              {children}
+              {pageFooter}
+            </PublicPageContent>
           </div>
         </div>
       )}
@@ -677,7 +776,7 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
       {shellMode === 'top-bar' && (
         <div className="relative z-10 flex min-h-screen w-full min-w-0 flex-col">
           <header
-            className={`sticky top-0 z-30 backdrop-blur-md site-topbar--${templateId} ${
+            className={`layout-header sticky top-0 z-30 backdrop-blur-md site-topbar--${templateId} ${
               templateId === 'raw-brutalist' ? '' : 'bg-card/85'
             }`}
           >
@@ -780,7 +879,8 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
                         templateId === 'editorial-zine' ? 'ghost' : active ? 'default' : 'ghost'
                       }
                       size="sm"
-                      className={`shrink-0 gap-1.5 ${zineCls} ${brutalCls} ${hudCls}`}
+                      aria-current={active ? 'page' : undefined}
+                      className={`nav-item shrink-0 gap-1.5 ${zineCls} ${brutalCls} ${hudCls}`}
                       onClick={() => handleNavClick(item)}
                     >
                       {templateId === 'editorial-zine' ? (
@@ -790,7 +890,7 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
                       ) : (
                         renderNavIcon(item.iconName)
                       )}
-                      <span>{item.label}</span>
+                      <span className="nav-item__label">{item.label}</span>
                     </Button>
                   )
                 })}
@@ -798,28 +898,29 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
 
               <div className="flex shrink-0 items-center gap-1.5">
                 {followBtn}
+                {fanCardButton}
                 <span className="hidden sm:inline-flex">{viewerAuthButton(false)}</span>
                 {themeToggleBtn}
               </div>
             </div>
           </header>
 
-          <main
-            data-host="public-page"
-            className="viewer-page-content min-w-0 flex-1 p-3 sm:p-6"
+          <PublicPageContent
+            background={contentBackground}
+            backgroundStyle={bgCssVars}
+            className="p-3 sm:p-6"
+            blockPage={activePageConfig?.mode === 'block'}
           >
-            <div className="mx-auto w-full max-w-[var(--vtsuru-page-max-width,1080px)] min-w-0">
-              {children}
-              {pageFooter}
-            </div>
-          </main>
+            {children}
+            {pageFooter}
+          </PublicPageContent>
         </div>
       )}
 
       {/* ==================== 3. FLOATING-DOCK SHELL (LIQUID PRISM / KINETIC STAGE) ==================== */}
       {shellMode === 'floating-dock' && (
         <div className="relative z-10 flex min-h-screen w-full min-w-0 flex-col">
-          <header className="pointer-events-none sticky top-3 z-30 mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-3 sm:px-5">
+          <header className="layout-header pointer-events-none sticky top-3 z-30 mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-3 sm:px-5">
             <div className="pointer-events-auto flex min-w-0 items-center gap-1.5 rounded-full border border-border bg-card/80 px-2.5 py-1 shadow-sm backdrop-blur-xl">
               <Button
                 variant="ghost"
@@ -862,6 +963,7 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
 
             <div className="pointer-events-auto flex shrink-0 items-center gap-1 rounded-full border border-border bg-card/80 px-2 py-1 shadow-sm backdrop-blur-xl">
               {followBtn}
+              {fanCardButton}
               <span className="hidden sm:inline-flex">{viewerAuthButton(false)}</span>
               {liveRoomUrl && (
                 <a
@@ -878,15 +980,15 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
             </div>
           </header>
 
-          <main
-            data-host="public-page"
-            className="viewer-page-content min-w-0 flex-1 px-3 pt-6 sm:px-6"
+          <PublicPageContent
+            background={contentBackground}
+            backgroundStyle={bgCssVars}
+            className="px-3 pt-6 sm:px-6"
+            blockPage={activePageConfig?.mode === 'block'}
           >
-            <div className="mx-auto w-full max-w-[var(--vtsuru-page-max-width,1080px)] min-w-0">
-              {children}
-              {pageFooter}
-            </div>
-          </main>
+            {children}
+            {pageFooter}
+          </PublicPageContent>
 
           <nav
             aria-label="底部悬浮导航"
@@ -902,11 +1004,12 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
                   <Button
                     variant={active ? 'default' : 'ghost'}
                     size="sm"
-                    className="shrink-0 gap-1.5 rounded-full"
+                    className="nav-item shrink-0 gap-1.5 rounded-full"
+                    aria-current={active ? 'page' : undefined}
                     onClick={() => handleNavClick(item)}
                   >
                     {renderNavIcon(item.iconName)}
-                    <span className="hidden sm:inline">{item.label}</span>
+                    <span className="nav-item__label hidden sm:inline">{item.label}</span>
                   </Button>
                 </SimpleTooltip>
               )
@@ -918,7 +1021,7 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
       {/* ==================== 4. OS-DESKTOP SHELL (ACID DESKTOP 2000) ==================== */}
       {shellMode === 'os-desktop' && (
         <div className="relative z-10 flex min-h-screen w-full min-w-0 flex-col">
-          <header className="sticky top-0 z-30 flex h-10 items-center justify-between gap-2 border-b-2 border-primary/50 bg-card/95 px-3 font-mono text-xs backdrop-blur-md">
+          <header className="layout-header sticky top-0 z-30 flex h-10 items-center justify-between gap-2 border-b-2 border-primary/50 bg-card/95 px-3 font-mono text-xs backdrop-blur-md">
             <div className="flex min-w-0 items-center gap-2">
               <span className="inline-flex shrink-0 items-center gap-1 bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">
                 <Terminal className="size-3" />
@@ -939,6 +1042,7 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
             </div>
             <div className="flex shrink-0 items-center gap-2">
               {followBtn}
+              {fanCardButton}
               <span className="hidden sm:inline-flex">{viewerAuthButton(false)}</span>
               <span className="border border-primary/40 bg-background/80 px-1.5 py-0.5 font-mono text-[11px] font-bold text-primary tabular-nums">
                 {clockText}
@@ -947,15 +1051,15 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
             </div>
           </header>
 
-          <main
-            data-host="public-page"
-            className="viewer-page-content min-w-0 flex-1 p-3 sm:p-5"
+          <PublicPageContent
+            background={contentBackground}
+            backgroundStyle={bgCssVars}
+            className="p-3 sm:p-5"
+            blockPage={activePageConfig?.mode === 'block'}
           >
-            <div className="mx-auto w-full max-w-[var(--vtsuru-page-max-width,1080px)] min-w-0">
-              {children}
-              {pageFooter}
-            </div>
-          </main>
+            {children}
+            {pageFooter}
+          </PublicPageContent>
 
           <footer className="fixed inset-x-0 bottom-0 z-30 flex h-11 items-center gap-2 border-t-2 border-primary/50 bg-card/95 px-2.5 font-mono backdrop-blur-md">
             <Button
@@ -978,13 +1082,14 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
                     key={item.key}
                     variant={active ? 'default' : 'outline'}
                     size="xs"
-                    className={`shrink-0 gap-1.5 rounded-none ${
+                    aria-current={active ? 'page' : undefined}
+                    className={`nav-item shrink-0 gap-1.5 rounded-none ${
                       active ? 'shadow-[inset_0_-2px_0_var(--primary-foreground)]' : ''
                     }`}
                     onClick={() => handleNavClick(item)}
                   >
                     {renderNavIcon(item.iconName)}
-                    <span>{item.label}</span>
+                    <span className="nav-item__label">{item.label}</span>
                   </Button>
                 )
               })}
@@ -997,6 +1102,7 @@ export function SiteTemplateShell({ children }: SiteTemplateShellProps) {
       )}
 
       {mobileDrawer}
+      {fanCard.dialog}
     </div>
   )
 }

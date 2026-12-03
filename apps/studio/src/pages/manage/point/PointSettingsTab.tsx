@@ -32,6 +32,7 @@ import {
 import { Info, Plus, Search, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
+import { AssistantTrigger } from '../../../assistant/AssistantHost'
 import {
   createDefaultSettingPoint,
   saveAccountSetting,
@@ -206,8 +207,14 @@ export function PointSettingsTab() {
       </Alert>
 
       <Card>
-        <CardHeader className="p-3.5 pb-2">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 p-3.5 pb-2">
           <CardTitle className="text-xs font-semibold">通用与兑换设置</CardTitle>
+          <AssistantTrigger
+            label="AI 配积分规则"
+            docked
+            entity={{ entityType: 'setting', entityId: 'point', entityLabel: '积分规则' }}
+            prompt="请先读取我当前的积分规则（point），我想按下面的需求批量修改："
+          />
         </CardHeader>
         <CardContent className="p-3.5 pt-1 space-y-2">
           <SettingRow

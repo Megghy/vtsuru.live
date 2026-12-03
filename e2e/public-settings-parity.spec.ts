@@ -1,0 +1,227 @@
+import { expect, test, type Page } from '@playwright/test'
+
+import type { SubmitFanSelfCardRequest } from '../packages/api/src/generated/model/submitFanSelfCardRequest'
+import { serveBuiltHosts } from './fixtures/hosts'
+
+const getBaseUrl = serveBuiltHosts(test)
+
+async function mockPublicPage(page: Page) {
+  const config = {
+    streamerId: 42,
+    streamerName: '公开页验收',
+    enableSelfCard: true,
+    selfCardPrompt: '欢迎来直播间',
+  }
+  const emptyCard = {
+    ...config,
+    submitted: false,
+    preferredNickname: '',
+    pronunciation: '',
+    likes: '',
+    interactionPreference: '',
+    bio: '',
+    showCardPublicly: false,
+    showBirthdayPublicly: false,
+  }
+  let approval = { ...emptyCard }
+  const submissions: SubmitFanSelfCardRequest[] = []
+  const withdrawals: string[] = []
+  await page.route(
+    (url) => url.pathname.startsWith('/api/'),
+    async (route) => {
+      const { pathname, searchParams } = new URL(route.request().url())
+      const ok = (data: unknown) => route.fulfill({ json: { code: 200, data } })
+      switch (pathname) {
+        case '/api/user/info':
+          return ok({ id: 42, name: 'sample' })
+        case '/api/user-pages/get-user':
+          return ok(
+            JSON.stringify({
+              customCss: '.sider-nav .nav-item__label { letter-spacing: 2px; }',
+              theme: { primaryColor: '#ec4899', backgroundColor: '#fff1f5' },
+              background: {
+                pageBackgroundType: 'color',
+                pageBackgroundColor: '#8a7358',
+                pageBackgroundCoverSidebar: false,
+              },
+              home: {
+                mode: 'block',
+                block: {
+                  version: 1,
+                  theme: { cellRadius: 12, primaryColor: '#ffc0cb' },
+                  blocks: [
+                    { id: 'test-title', type: 'heading', props: { text: '用户已发布的主页' } },
+                  ],
+                },
+              },
+              pages: {
+                profile: {
+                  mode: 'block',
+                  title: '子页面',
+                  background: { pageBackgroundType: 'color', pageBackgroundColor: '#718daa' },
+                },
+                article: {
+                  mode: 'contrib',
+                  title: '投稿文章',
+                  contrib: { scope: 'global', pageId: 'missing', config: { featured: true } },
+                },
+              },
+            }),
+          )
+        case '/api/bili-auth/info':
+          expect(route.request().headers()['bili-auth']).toBe('fixture-verified-viewer')
+          return ok({ id: 87, userId: 321, name: '本地观众' })
+        case '/api/fan-card/public/config':
+          expect(searchParams.get('target')).toBe('42')
+          return ok(config)
+        case '/api/fan-card/viewer/streamer':
+          expect(route.request().headers()['bili-auth']).toBe('fixture-verified-viewer')
+          expect(searchParams.get('target')).toBe('42')
+          return ok(approval)
+        case '/api/fan-card/viewer/submit': {
+          expect(route.request().headers()['bili-auth']).toBe('fixture-verified-viewer')
+          const body: SubmitFanSelfCardRequest = route.request().postDataJSON()
+          submissions.push(body)
+          approval = {
+            ...emptyCard,
+            submitted: true,
+            preferredNickname: body.preferredNickname ?? '',
+            showCardPublicly: body.showCardPublicly,
+          }
+          return ok(approval)
+        }
+        case '/api/fan-card/viewer/withdraw':
+          expect(route.request().headers()['bili-auth']).toBe('fixture-verified-viewer')
+          withdrawals.push(searchParams.get('streamerId') ?? '')
+          approval = { ...emptyCard }
+          return ok(true)
+        default:
+          return ok(null)
+      }
+    },
+  )
+  return { submissions, withdrawals }
+}
+
+test('themes public controls and portals without leaking block colors into navigation', async ({
+  page,
+}, testInfo) => {
+  await mockPublicPage(page)
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.goto(`${getBaseUrl()}/@sample`)
+  const shell = page.locator('.page-root')
+  const authTrigger = shell.getByRole('button', { name: '观众认证', exact: true })
+  await expect(authTrigger).toHaveCSS('background-color', 'rgba(255, 241, 245, 0.52)')
+  const cssVar = (element: Element, name: string) =>
+    getComputedStyle(element).getPropertyValue(name)
+  const primary = await shell.evaluate(cssVar, '--primary')
+  expect(await shell.locator('.viewer-scroll').evaluate(cssVar, '--primary')).not.toBe(primary)
+  await expect(shell.locator('[aria-current="page"]').first()).toHaveCSS(
+    'background-color',
+    primary,
+  )
+  await authTrigger.click()
+  const auth = page.getByRole('dialog')
+  await expect(auth).toHaveCSS('background-color', 'rgba(255, 241, 245, 0.92)')
+  await expect(auth.getByRole('button', { name: '获取弹幕认证码' })).toHaveCSS(
+    'background-color',
+    primary,
+  )
+
+  await page.goto(`${getBaseUrl()}/@sample/goods`)
+  await expect(page.getByRole('textbox', { name: '搜索积分商品' })).toHaveCSS(
+    'background-color',
+    'rgba(255, 241, 245, 0.52)',
+  )
+  await page.getByRole('combobox').first().click()
+  await expect(page.locator('[data-slot="select-content"]')).toHaveCSS(
+    'background-color',
+    'rgba(255, 241, 245, 0.92)',
+  )
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`${getBaseUrl()}/@sample`)
+  await page.getByRole('button', { name: '切换深色模式' }).click()
+  await page.getByRole('button', { name: '打开导航菜单' }).click()
+  const sheet = page.getByRole('dialog')
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/)
+  await expect(sheet).toHaveCSS('background-color', await shell.evaluate(cssVar, '--popover'))
+  expect(await sheet.evaluate(cssVar, '--primary')).not.toBe(primary)
+  await page.screenshot({ path: testInfo.outputPath('dark-mobile-theme.png') })
+})
+
+test('uses saved site backgrounds and established public navigation selectors', async ({
+  page,
+}, testInfo) => {
+  await mockPublicPage(page)
+  await page.goto(`${getBaseUrl()}/@sample`)
+  const root = page.locator('.page-root')
+  const content = root.locator('[data-host="public-page"]')
+  const sidebar = root.getByRole('navigation', { name: '侧栏导航' })
+  await expect(page.getByRole('heading', { name: '用户已发布的主页' })).toBeVisible()
+  await expect(root.locator(':scope > .page-root__background')).toHaveCount(0)
+  await expect(content.locator('.page-root__bg-layer')).toHaveCSS(
+    'background-color',
+    'rgb(138, 115, 88)',
+  )
+  await expect(sidebar.getByText('子页面')).toHaveCSS('letter-spacing', '2px')
+  await expect(content.locator('.viewer-scroll')).toHaveCSS('max-width', '820px')
+  await page.screenshot({ path: testInfo.outputPath('homepage-background.png'), fullPage: true })
+
+  await sidebar.getByRole('button', { name: '子页面' }).click()
+  await expect(root.locator(':scope > .page-root__background .page-root__bg-layer')).toHaveCSS(
+    'background-color',
+    'rgb(113, 141, 170)',
+  )
+  await expect(sidebar.getByRole('button', { name: '子页面' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
+  await sidebar.getByRole('button', { name: '投稿文章' }).click()
+  await expect(page.getByRole('alert').getByText('此社区投稿页面尚未发布或已下架。')).toBeVisible()
+})
+
+test('opens the legacy fan card link and keeps the other URL parameters', async ({ page }) => {
+  await mockPublicPage(page)
+  await page.goto(`${getBaseUrl()}/@sample?fan-card=1&as=120#test-title`)
+  const dialog = page.getByRole('dialog', { name: '递交粉丝名片' })
+  await expect(dialog.getByRole('button', { name: '登录或认证' })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await expect(page).toHaveURL(/\/@sample\?as=120#test-title$/)
+  await expect(dialog).toHaveCount(0)
+  await page.getByRole('button', { name: '粉丝名片', exact: true }).click()
+  await dialog.getByRole('button', { name: '登录或认证' }).click()
+  await expect(
+    page.getByRole('dialog').getByText('B 站认证', { exact: false }).last(),
+  ).toBeVisible()
+})
+
+test('authenticated viewer submits and withdraws a fan card from a public page', async ({
+  page,
+}, testInfo) => {
+  const { submissions, withdrawals } = await mockPublicPage(page)
+  await page.addInitScript(() =>
+    localStorage.setItem('Bili.Auth.Selected', 'fixture-verified-viewer'),
+  )
+  await page.goto(`${getBaseUrl()}/@sample?fan-card=1`)
+  const dialog = page.getByRole('dialog', { name: '向 公开页验收 递交粉丝名片' })
+  await dialog.getByPlaceholder('例如：阿白 / 小林').fill('本地观众')
+  await page.screenshot({ path: testInfo.outputPath('fan-card-form.png') })
+  await dialog.getByRole('button', { name: '递交名片' }).click()
+  await expect(dialog).toHaveCount(0)
+  expect(submissions).toEqual([
+    expect.objectContaining({
+      streamerId: 42,
+      preferredNickname: '本地观众',
+      saveAsTemplate: true,
+      showCardPublicly: false,
+    }),
+  ])
+
+  await page.getByRole('button', { name: '粉丝名片', exact: true }).click()
+  await expect(dialog.getByPlaceholder('例如：阿白 / 小林')).toHaveValue('本地观众')
+  await dialog.getByRole('button', { name: '撤回名片' }).click()
+  await page.getByRole('button', { name: '确认撤回' }).click()
+  await expect(dialog).toHaveCount(0)
+  expect(withdrawals).toEqual(['42'])
+})

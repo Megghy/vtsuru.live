@@ -8,6 +8,7 @@ export {
   savePersistedEvents,
 } from './db'
 export { createDashboardEventStream } from './incomingEvents'
+export { patchObsStoreRuntime, updateObsStoreState } from './obs-store-sync'
 export { LiveDashboardView, type LiveDashboardViewProps } from './LiveDashboardView'
 export {
   collapseRepeatedDanmaku,

@@ -408,7 +408,7 @@ export function getUserPageThemeCssVars(
   theme: UserPageThemeConfig | undefined,
   effectiveIsDark: boolean,
   canvasColor?: string,
-): Record<string, string> {
+) {
   const primaryColor = normalizeUserPageColor(theme?.primaryColor)
   const backgroundColor = normalizeUserPageColor(theme?.backgroundColor)
   const fontFamily = theme?.fontFamily?.trim() ?? ''
@@ -445,8 +445,18 @@ export function getUserPageThemeCssVars(
     backgroundColor && appearance.surfaceOpacity !== undefined
       ? applyColorOpacity(backgroundColor, appearance.surfaceOpacity)
       : ''
+  const tintedSurface = backgroundColor && parseRgb(backgroundColor)
+  const baseSurface = resolveWorstCaseSurface(effectiveIsDark, surfaceBg)
   const contrastSurface =
-    customSurface || (appearance.surfaceOpacity !== undefined ? surfaceBg : undefined)
+    customSurface ||
+    (tintedSurface
+      ? formatRgb(
+          compositeOpaque(
+            { ...tintedSurface, alpha: (tintedSurface.alpha ?? 1) * 0.32 },
+            baseSurface,
+          ),
+        )
+      : surfaceBg)
 
   const textPalette = resolveTextPalette(theme, effectiveIsDark, contrastSurface)
   const canvasIsDark = canvasColor ? isUserPageColorDark(canvasColor) : effectiveIsDark
@@ -493,6 +503,11 @@ export function getUserPageThemeCssVars(
 
   return {
     '--background': controlBg,
+    '--control': controlBg,
+    '--inset': mutedSurface,
+    '--surface-hover': mixRgbColor(surfaceBase, rawPrimary, effectiveIsDark ? 0.24 : 0.18, 1),
+    '--input-hover': `color-mix(in srgb, ${pagePrimary} 45%, ${borderColor})`,
+    '--radius-control': radius,
     '--foreground': textPalette.color,
     '--card': surfaceColor,
     '--card-foreground': textPalette.color,

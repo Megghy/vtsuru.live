@@ -1,4 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
+import type {
+  GetApiLiveRequestMyRequestsParams,
+  GetApiQueueMyRecordsParams,
+  PostApiLiveRequestCancelFromWebParams,
+  PostApiQueueCancelFromWebParams,
+} from '@vtsuru/api/generated'
 import {
   QueueFrom,
   QueueStatus,
@@ -149,8 +155,8 @@ export function UserRequestsPage() {
           pageNum: songPage - 1,
           pageSize,
           keyword: songKeywordQuery.trim() || undefined,
-          status: songStatus === 'all' ? undefined : Number(songStatus),
-        },
+          status: songStatus === 'all' ? undefined : (Number(songStatus) as SongRequestStatus),
+        } satisfies GetApiLiveRequestMyRequestsParams,
         hasStationSession,
       )
     },
@@ -183,8 +189,8 @@ export function UserRequestsPage() {
         {
           pageNum: queuePage - 1,
           pageSize,
-          status: queueStatus === 'all' ? undefined : Number(queueStatus),
-        },
+          status: queueStatus === 'all' ? undefined : (Number(queueStatus) as QueueStatus),
+        } satisfies GetApiQueueMyRecordsParams,
         hasStationSession,
       )
     },
@@ -223,7 +229,12 @@ export function UserRequestsPage() {
       const res = await biliPost<CancelFromWebResult>(
         '/api/live-request/cancel-from-web',
         undefined,
-        { params: { target: item.target, id: item.id } },
+        {
+          params: {
+            target: item.target,
+            id: item.id,
+          } satisfies PostApiLiveRequestCancelFromWebParams,
+        },
         hasStationSession,
       )
       toast.success(
@@ -265,7 +276,7 @@ export function UserRequestsPage() {
       const res = await biliPost<CancelQueueFromWebResult>(
         '/api/queue/cancel-from-web',
         undefined,
-        { params: { target: item.target, id: item.id } },
+        { params: { target: item.target, id: item.id } satisfies PostApiQueueCancelFromWebParams },
         hasStationSession,
       )
       toast.success(

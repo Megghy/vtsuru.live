@@ -1,35 +1,12 @@
-import { getDefaultApiClient, getDefaultAuthSession, unwrapOk, type APIRoot } from '@vtsuru/api'
-import type { BiliRoomEmoticonsResult, LiveEmojiResponse } from '@vtsuru/api/generated'
+import { getDefaultAuthSession, unwrapOk } from '@vtsuru/api'
+import { getApiBiliRoomEmoticons } from '@vtsuru/api/generated/bili'
+import { getApiVtsuruClientLiveEmoji, postApiVtsuruTranslate } from '@vtsuru/api/generated/vtsuru'
 import { useEffect, useState } from 'react'
 
 import type { EmojiMap } from './message'
 
 export function hasAuthToken(): boolean {
   return Boolean(getDefaultAuthSession().token)
-}
-
-export async function apiGet<T>(
-  path: string,
-  params?: Record<string, string | number | boolean | null | undefined>,
-): Promise<T> {
-  const res = await getDefaultApiClient().request<APIRoot<T>>(path, {
-    method: 'GET',
-    params,
-  })
-  return unwrapOk(res)
-}
-
-export async function apiPost<T>(
-  path: string,
-  body?: unknown,
-  params?: Record<string, string | number | boolean | null | undefined>,
-): Promise<T> {
-  const res = await getDefaultApiClient().request<APIRoot<T>>(path, {
-    method: 'POST',
-    params,
-    body,
-  })
-  return unwrapOk(res)
 }
 
 export async function translateText(text: string, targetLang = 'zh'): Promise<string> {
@@ -69,7 +46,7 @@ export async function translateText(text: string, targetLang = 'zh'): Promise<st
     throw new Error('当前未登录或处于演示模式，云端翻译暂不可用')
   }
 
-  return apiPost<string>('/api/vtsuru/translate', { text: trimmed, targetLang })
+  return (await postApiVtsuruTranslate({ text: trimmed, targetLang }).then(unwrapOk)) ?? trimmed
 }
 
 const EMOJI_STORAGE_KEY = 'vtsuru:live-dashboard:emoji-cache'
@@ -117,7 +94,7 @@ export function useLiveEmojis(roomId: number, isDemoMode: boolean): EmojiMap {
     let active = true
     void (async () => {
       try {
-        const data = await apiGet<LiveEmojiResponse>('/api/vtsuru/client/live-emoji')
+        const data = unwrapOk(await getApiVtsuruClientLiveEmoji())
         if (!active || !data) return
         const payload: CachedEmojiStore = {
           updatedAt: Date.now(),
@@ -141,7 +118,7 @@ export function useLiveEmojis(roomId: number, isDemoMode: boolean): EmojiMap {
     let active = true
     void (async () => {
       try {
-        const res = await apiGet<BiliRoomEmoticonsResult>('/api/bili/room-emoticons', { roomId })
+        const res = unwrapOk(await getApiBiliRoomEmoticons({ roomId }))
         if (!active || !res?.room) return
         setRoomEmojis(res.room)
       } catch {

@@ -33,7 +33,7 @@ beforeEach(() => localStorage.clear())
 
 describe('open live identity', () => {
   it('uses only handshake-confirmed anchor identifiers, not room IDs or retained snapshots', () => {
-    const sessionInfo = { anchor_info: { uid: 812001, open_id: 'anchor/A', room_id: 820000 } }
+    const sessionInfo = { anchor_info: { uid: 812001, room_id: 820000 } }
     expect(openLiveScope(false, true, { status: 'connected', sessionInfo })).toBe(anchorA)
     expect(openLiveScope(false, true, { status: 'connecting', sessionInfo })).toBeNull()
     expect(openLiveScope(false, true, { status: 'error', sessionInfo })).toBeNull()
@@ -42,9 +42,9 @@ describe('open live identity', () => {
     expect(
       openLiveScope(false, true, {
         status: 'connected',
-        sessionInfo: { anchor_info: { uid: 0, open_id: 'anchor/A' } },
+        sessionInfo: { anchor_info: { uid: 0 } },
       }),
-    ).toBe('anchor:open-id:anchor%2FA')
+    ).toBeNull()
     expect(
       openLiveScope(false, true, {
         status: 'connected',

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import type {
+  PostApiFanCardViewerWithdrawParams,
   SaveViewerFanCardTemplateRequest,
   ViewerFanCardOverviewResponse,
   ViewerFanCardTemplateDto,
@@ -25,6 +26,7 @@ import {
   Switch,
   Textarea,
   toast,
+  MonthDayPicker,
 } from '@vtsuru/ui'
 import {
   Cake,
@@ -46,7 +48,6 @@ import { biliGet, biliPost } from '../../../auth/biliAuth'
 import { useAccount } from '../../../auth/useAccount'
 import { FanCardSubmitDialog, type TargetStreamerInfo } from './FanCardSubmitDialog'
 import { extractErrorMessage } from './userCenterApi'
-import { MonthDayPicker } from './UserCenterPrimitives'
 import { createDemoFanCardOverview } from './userDemoData'
 
 function FanCardTemplateEditor({
@@ -114,7 +115,12 @@ function FanCardTemplateEditor({
         return
       }
 
-      await biliPost('/api/fan-card/viewer/template', payload, undefined, hasStationSession)
+      await biliPost<ViewerFanCardTemplateDto>(
+        '/api/fan-card/viewer/template',
+        payload satisfies SaveViewerFanCardTemplateRequest,
+        undefined,
+        hasStationSession,
+      )
       toast.success(
         syncExistingSubmissions ? '已保存模板并同步更新所有已递交名片' : '已保存默认粉丝名片模板',
       )
@@ -321,10 +327,10 @@ export function UserFanCardPage() {
         toast.success('已撤回在该主播处的名片')
         return
       }
-      await biliPost(
+      await biliPost<boolean>(
         '/api/fan-card/viewer/withdraw',
         undefined,
-        { params: { streamerId } },
+        { params: { streamerId } satisfies PostApiFanCardViewerWithdrawParams },
         hasStationSession,
       )
       toast.success('已撤回在该主播处的名片')

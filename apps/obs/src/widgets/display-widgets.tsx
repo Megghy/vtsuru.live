@@ -1,4 +1,11 @@
-import { getDefaultApiClient } from '@vtsuru/api'
+import { unwrapOk } from '@vtsuru/api'
+import type { ResponseBasePointGoodsModel, ResponseUserCheckInModel } from '@vtsuru/api/generated'
+import { getApiCheckinRanking } from '@vtsuru/api/generated/check-in'
+import { getApiMusicRequestGetWaiting } from '@vtsuru/api/generated/music-request'
+import { getApiPointGetGoods } from '@vtsuru/api/generated/point'
+import { getApiScheduleGet } from '@vtsuru/api/generated/schedule'
+import { getApiUserInfo } from '@vtsuru/api/generated/user'
+import { normalizeObsStoreUserId } from '@vtsuru/shared'
 import { Badge, cn, Empty } from '@vtsuru/ui/lite'
 import {
   Calendar,
@@ -15,14 +22,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-import {
-  asRecord,
-  readArray,
-  readBool,
-  readNum,
-  readStr,
-  unwrapApiPayload,
-} from '../lib/obs-params'
+import { asRecord, readArray, readBool, readNum, readStr } from '../lib/obs-params'
 import {
   getWidgetThemeSurfaceClass,
   parseWidgetTheme,
@@ -278,52 +278,50 @@ export function ScheduleWidget({ userId = '', config }: ObsWidgetRenderProps) {
   const refreshMinutes = Math.max(1, readNum(config, ['refreshIntervalMinutes'], 10))
   const fontCss = useWidgetGoogleFont(readStr(config, ['fontFamily'], ''))
 
-  const [daysData, setDaysData] =
-    useState<Array<Array<{ id: string; time: string; title: string; tag?: string }>>>(SAMPLE_DAYS)
+  const [schedule, setSchedule] = useState<{ userId: string; days: typeof SAMPLE_DAYS }>()
 
   useEffect(() => {
     if (useSampleData || !userId) return
-    let disposed = false
+    const controller = new AbortController()
     const fetchSchedule = async () => {
       try {
-        const res = await getDefaultApiClient().request<unknown>('/api/schedule/get', {
-          params: { id: userId },
-        })
-        const unwrapped = unwrapApiPayload(res)
-        const rec = asRecord(unwrapped)
-        const rawDays = readArray(rec, ['days'])
-        if (!disposed && rawDays.length > 0) {
-          setDaysData(
-            rawDays.slice(0, 7).map((d, idx) =>
-              Array.isArray(d)
-                ? d.map((item, n) => {
-                    const ir = asRecord(item)
-                    return {
-                      id: readStr(ir, ['id'], `d-${idx}-${n}`),
-                      time: readStr(ir, ['time'], ''),
-                      title: readStr(ir, ['title'], '待定'),
-                      tag: readStr(ir, ['tag']) || undefined,
-                    }
-                  })
-                : [],
-            ),
-          )
+        const weeks = unwrapOk(
+          await getApiScheduleGet({ id: userId }, { signal: controller.signal }),
+        )
+        const now = new Date()
+        const thursday = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()))
+        thursday.setUTCDate(thursday.getUTCDate() + 4 - (thursday.getUTCDay() || 7))
+        const year = thursday.getUTCFullYear()
+        const week = Math.ceil(((thursday.getTime() - Date.UTC(year, 0, 1)) / 86_400_000 + 1) / 7)
+        const current = (weeks ?? []).find((item) => item.year === year && item.week === week)
+        if (!controller.signal.aborted) {
+          const days =
+            current?.days.map((entries, day) =>
+              entries.map((entry, index) => ({
+                id: entry.id || `d-${day}-${index}`,
+                time: entry.time ?? '',
+                title: entry.title || '待定',
+                tag: entry.tag ?? '',
+              })),
+            ) ?? []
+          setSchedule({ userId, days })
         }
       } catch {
-        // Fallback to sample
+        if (!controller.signal.aborted) setSchedule({ userId, days: [] })
       }
     }
     void fetchSchedule()
     const timer = window.setInterval(() => void fetchSchedule(), refreshMinutes * 60_000)
     return () => {
-      disposed = true
+      controller.abort()
       window.clearInterval(timer)
     }
   }, [refreshMinutes, useSampleData, userId])
 
+  const daysData = useSampleData ? SAMPLE_DAYS : schedule?.userId === userId ? schedule.days : []
   const dayRows = WEEK_LABELS.map((label, idx) => ({
     label,
-    entries: (useSampleData ? SAMPLE_DAYS[idx] : daysData[idx]) ?? [],
+    entries: daysData[idx] ?? [],
   })).filter((d) => !hideEmptyDays || d.entries.length > 0)
 
   return (
@@ -427,21 +425,18 @@ export function NowPlayingWidget({
     let disposed = false
     const poll = async () => {
       try {
-        const res = await getDefaultApiClient().request<unknown>('/api/music-request/get-waiting', {
-          params: { id: userId },
-        })
-        const rec = asRecord(unwrapApiPayload(res))
-        const playing = asRecord(rec?.playing)
-        const music = asRecord(playing?.music)
-        const from = asRecord(playing?.from)
-        if (!disposed && music) {
-          setMusicReqPlaying({
-            title: readStr(music, ['name'], '等待点歌'),
-            artist: readArray(music, ['author']).join(' / '),
-            cover: readStr(music, ['cover'], ''),
-            requester: readStr(from, ['name'], '主播添加'),
-          })
-        }
+        const { playing } = unwrapOk(await getApiMusicRequestGetWaiting({ id: Number(userId) }))
+        if (disposed) return
+        setMusicReqPlaying(
+          playing
+            ? {
+                title: playing.music.name,
+                artist: playing.music.author.join(' / '),
+                cover: playing.music.cover ?? '',
+                requester: playing.from?.name || '主播添加',
+              }
+            : null,
+        )
       } catch {
         // Optional sync
       }
@@ -674,6 +669,19 @@ export function ChecklistWidget({ config, runtime, subscribeAction }: ObsWidgetR
   )
 }
 
+type ShowcaseGoods = Pick<ResponseBasePointGoodsModel, 'id' | 'name' | 'price'>
+type ShowcaseCheckIn = Pick<ResponseUserCheckInModel, 'ouId' | 'name' | 'points'>
+
+const SAMPLE_GOODS: ShowcaseGoods[] = [
+  { id: 1, name: '限定亚克力立牌', price: 1200 },
+  { id: 2, name: '定制专属起床铃声', price: 680 },
+  { id: 3, name: '点歌插队券', price: 300 },
+]
+const SAMPLE_CHECKINS: ShowcaseCheckIn[] = [
+  { name: '星尘观测者', points: 3860 },
+  { name: '夜航船长', points: 2940 },
+]
+
 export function PointShowcaseWidget({ userId = '', config }: ObsWidgetRenderProps) {
   const theme = parseWidgetTheme(config.theme)
   const mode = readStr(config, ['mode'], 'cycle')
@@ -685,15 +693,11 @@ export function PointShowcaseWidget({ userId = '', config }: ObsWidgetRenderProp
   const useSampleData = readBool(config, ['useSampleData'], false)
   const fontCss = useWidgetGoogleFont(readStr(config, ['fontFamily'], ''))
 
-  const [goods, setGoods] = useState<Array<{ name: string; price: number }>>([
-    { name: '限定亚克力立牌', price: 1200 },
-    { name: '定制专属起床铃声', price: 680 },
-    { name: '点歌插队券', price: 300 },
-  ])
-  const [checkins, setCheckins] = useState<Array<{ name: string; points: number }>>([
-    { name: '星尘观测者', points: 3860 },
-    { name: '夜航船长', points: 2940 },
-  ])
+  const [results, setResults] = useState<{
+    userId: string
+    goods: ShowcaseGoods[]
+    checkins: ShowcaseCheckIn[]
+  }>()
   const [slide, setSlide] = useState<'goods' | 'checkin'>(mode === 'checkin' ? 'checkin' : 'goods')
 
   useEffect(() => {
@@ -706,62 +710,36 @@ export function PointShowcaseWidget({ userId = '', config }: ObsWidgetRenderProp
 
   useEffect(() => {
     if (useSampleData || !userId) return
-    let disposed = false
-    const load = async () => {
-      try {
-        const [gRes, cRes] = await Promise.allSettled([
-          getDefaultApiClient().request<unknown>('/api/point/goods/get', {
-            params: { id: userId },
-          }),
-          getDefaultApiClient().request<unknown>('/api/point/check-in/ranking', {
-            params: { id: userId },
-          }),
-        ])
-        if (disposed) return
-        if (gRes.status === 'fulfilled') {
-          const list = readArray(asRecord(unwrapApiPayload(gRes.value)), ['items', 'list'])
-          const arr = Array.isArray(unwrapApiPayload(gRes.value))
-            ? (unwrapApiPayload(gRes.value) as unknown[])
-            : list
-          if (arr.length > 0) {
-            setGoods(
-              arr.slice(0, maxItems).map((x, i) => {
-                const r = asRecord(x)
-                return {
-                  name: readStr(r, ['name'], `商品 ${i + 1}`),
-                  price: readNum(r, ['discountPrice', 'price'], 100),
-                }
-              }),
-            )
-          }
-        }
-        if (cRes.status === 'fulfilled') {
-          const arr = Array.isArray(unwrapApiPayload(cRes.value))
-            ? (unwrapApiPayload(cRes.value) as unknown[])
-            : []
-          if (arr.length > 0) {
-            setCheckins(
-              arr.slice(0, maxItems).map((x, i) => {
-                const r = asRecord(x)
-                return {
-                  name: readStr(r, ['name'], `用户 ${i + 1}`),
-                  points: readNum(r, ['points'], 0),
-                }
-              }),
-            )
-          }
-        }
-      } catch {
-        // Fallback sample
-      }
+    const controller = new AbortController()
+    const options = { signal: controller.signal }
+    const loadRanking = async () => {
+      const normalizedId = normalizeObsStoreUserId(userId)
+      const vId = normalizedId
+        ? Number(normalizedId)
+        : unwrapOk(await getApiUserInfo({ id: userId }, options)).id
+      return unwrapOk(await getApiCheckinRanking({ vId, count: maxItems }, options))
     }
-    void load()
-    return () => {
-      disposed = true
-    }
-  }, [maxItems, useSampleData, userId])
+    void Promise.allSettled([
+      mode === 'checkin'
+        ? []
+        : getApiPointGetGoods({ id: userId }, options).then((res) => unwrapOk(res)),
+      mode === 'goods' ? [] : loadRanking(),
+    ]).then(([goods, checkins]) => {
+      if (controller.signal.aborted) return
+      setResults({
+        userId,
+        goods: goods.status === 'fulfilled' ? (goods.value ?? []) : [],
+        checkins: checkins.status === 'fulfilled' ? (checkins.value ?? []) : [],
+      })
+    })
+    return () => controller.abort()
+  }, [maxItems, mode, useSampleData, userId])
 
+  const liveResults = results?.userId === userId ? results : undefined
+  const goods = useSampleData ? SAMPLE_GOODS : (liveResults?.goods ?? [])
+  const checkins = useSampleData ? SAMPLE_CHECKINS : (liveResults?.checkins ?? [])
   const activeSlide = mode === 'goods' ? 'goods' : mode === 'checkin' ? 'checkin' : slide
+  const empty = activeSlide === 'goods' ? goods.length === 0 : checkins.length === 0
 
   return (
     <div
@@ -787,10 +765,16 @@ export function PointShowcaseWidget({ userId = '', config }: ObsWidgetRenderProp
         </Badge>
       </div>
       <div className="space-y-1.5">
+        {empty && (
+          <Empty
+            title={activeSlide === 'goods' ? '暂无可展示的商品' : '暂无签到排行'}
+            className="py-3 text-slate-400"
+          />
+        )}
         {activeSlide === 'goods'
           ? goods.slice(0, maxItems).map((g) => (
               <div
-                key={g.name}
+                key={g.id}
                 className="flex justify-between rounded-lg bg-white/6 px-2.5 py-1.5 text-xs"
               >
                 <span className="truncate font-medium">{g.name}</span>
@@ -804,7 +788,7 @@ export function PointShowcaseWidget({ userId = '', config }: ObsWidgetRenderProp
             ))
           : checkins.slice(0, maxItems).map((c, idx) => (
               <div
-                key={c.name}
+                key={c.ouId ?? idx}
                 className="flex justify-between rounded-lg bg-white/6 px-2.5 py-1.5 text-xs"
               >
                 <span className="truncate font-medium">
@@ -1012,7 +996,8 @@ export function SubtitleWidget({ config, runtime, subscribeAction }: ObsWidgetRe
     })
   }, [subscribeAction])
 
-  const configLines = readArray(config, ['lines']).map((item) => {
+  const subtitle = { ...config, ...runtime }
+  const configLines = readArray(subtitle, ['lines']).map((item) => {
     const r = asRecord(item)
     return {
       text: readStr(r, ['text']),
@@ -1026,7 +1011,7 @@ export function SubtitleWidget({ config, runtime, subscribeAction }: ObsWidgetRe
     .slice(-maxLines)
 
   const partial = showPartial
-    ? readStr(config, ['partialText'], readStr(runtime, ['text', 'subtitle', 'content'], ''))
+    ? readStr(subtitle, ['partialText', 'text', 'subtitle', 'content'], '')
     : ''
 
   const alignClass =

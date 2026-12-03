@@ -1,5 +1,5 @@
 import { getDefaultApiClient } from '@vtsuru/api'
-import type { ResponseResultOfString } from '@vtsuru/api/generated'
+import type { TranslateRequest, ResponseResultOfString } from '@vtsuru/api/generated'
 import {
   Alert,
   AlertDescription,
@@ -117,7 +117,7 @@ export function ToolTranslate({ initialText = '' }: { initialText?: string }) {
 
       const resp = await getDefaultApiClient().request<ResponseResultOfString>(
         '/api/vtsuru/translate',
-        { method: 'POST', body: { text: trimmed, targetLang } },
+        { method: 'POST', body: { text: trimmed, targetLang } satisfies TranslateRequest },
       )
       if (resp.code !== 200) throw new Error(resp.message || '云端翻译失败')
       setResultText(resp.data ?? '')

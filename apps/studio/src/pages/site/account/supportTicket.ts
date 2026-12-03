@@ -1,4 +1,4 @@
-import { getDefaultApiClient, unwrapOk, type APIRoot } from '@vtsuru/api'
+import { unwrapOk } from '@vtsuru/api'
 import {
   SupportTicketAuthorType,
   SupportTicketStatus,
@@ -8,7 +8,18 @@ import {
   type SupportTicketImageModel,
   type SupportTicketMessageModel,
   type SupportTicketModel,
+  type UpdateSupportTicketPreferencesModel,
 } from '@vtsuru/api/generated'
+import { postApiFilesUpload } from '@vtsuru/api/generated/file'
+import {
+  getApiSupportTicketsId,
+  getApiSupportTicketsMine,
+  getApiSupportTicketsPublic,
+  patchApiSupportTicketsIdPreferences,
+  postApiSupportTickets,
+  postApiSupportTicketsIdMessages,
+  postApiSupportTicketsIdResolve,
+} from '@vtsuru/api/generated/support-ticket'
 
 export const SUPPORT_TICKET_STATUS_META: Record<
   SupportTicketStatus,
@@ -75,53 +86,25 @@ export function imagesForMessage(
 
 export async function uploadTicketImages(files: File[]): Promise<APIFileModel[]> {
   if (files.length === 0) return []
-  const formData = new FormData()
-  for (const file of files) {
-    formData.append('files', file)
-  }
-  formData.append('store', 'tickets')
-  const res = await getDefaultApiClient().request<APIRoot<APIFileModel[]>>('/api/files/upload', {
-    method: 'POST',
-    body: formData,
-  })
-  return unwrapOk(res, '图片上传失败')
+  return unwrapOk(await postApiFilesUpload({ files, store: 'tickets' }), '图片上传失败') ?? []
 }
 
 export async function getMySupportTickets(): Promise<SupportTicketModel[]> {
-  const res = await getDefaultApiClient().request<APIRoot<SupportTicketModel[]>>(
-    '/api/support-tickets/mine',
-    { method: 'GET' },
-  )
-  return unwrapOk(res, '无法获取我的工单')
+  return unwrapOk(await getApiSupportTicketsMine(), '无法获取我的工单') ?? []
 }
 
 export async function getPublicSupportTickets(): Promise<SupportTicketModel[]> {
-  const res = await getDefaultApiClient().request<APIRoot<SupportTicketModel[]>>(
-    '/api/support-tickets/public',
-    { method: 'GET' },
-  )
-  return unwrapOk(res, '无法获取公开工单')
+  return unwrapOk(await getApiSupportTicketsPublic(), '无法获取公开工单') ?? []
 }
 
 export async function getSupportTicketDetail(id: number): Promise<SupportTicketModel> {
-  const res = await getDefaultApiClient().request<APIRoot<SupportTicketModel>>(
-    `/api/support-tickets/${id}`,
-    { method: 'GET' },
-  )
-  return unwrapOk(res, '无法获取工单详情')
+  return unwrapOk(await getApiSupportTicketsId(id), '无法获取工单详情')
 }
 
 export async function createSupportTicket(
   request: CreateSupportTicketModel,
 ): Promise<SupportTicketModel> {
-  const res = await getDefaultApiClient().request<APIRoot<SupportTicketModel>>(
-    '/api/support-tickets',
-    {
-      method: 'POST',
-      body: request,
-    },
-  )
-  return unwrapOk(res, '创建工单失败')
+  return unwrapOk(await postApiSupportTickets(request), '创建工单失败')
 }
 
 export async function addSupportTicketMessage(
@@ -129,36 +112,21 @@ export async function addSupportTicketMessage(
   content: string,
   imageFileIds: number[] = [],
 ): Promise<SupportTicketMessageModel> {
-  const res = await getDefaultApiClient().request<APIRoot<SupportTicketMessageModel>>(
-    `/api/support-tickets/${id}/messages`,
-    {
-      method: 'POST',
-      body: { content, imageFileIds },
-    },
+  return unwrapOk(
+    await postApiSupportTicketsIdMessages(id, { content, imageFileIds }),
+    '发送回复失败',
   )
-  return unwrapOk(res, '发送回复失败')
 }
 
 export async function updateSupportTicketPreferences(
   id: number,
-  preferences: { isPublic: boolean; emailOnStaffReply: boolean },
+  preferences: UpdateSupportTicketPreferencesModel,
 ): Promise<void> {
-  const res = await getDefaultApiClient().request<APIRoot<unknown>>(
-    `/api/support-tickets/${id}/preferences`,
-    {
-      method: 'PATCH',
-      body: preferences,
-    },
-  )
-  unwrapOk(res, '保存工单设置失败')
+  unwrapOk(await patchApiSupportTicketsIdPreferences(id, preferences), '保存工单设置失败')
 }
 
 export async function resolveSupportTicket(id: number): Promise<void> {
-  const res = await getDefaultApiClient().request<APIRoot<unknown>>(
-    `/api/support-tickets/${id}/resolve`,
-    { method: 'POST' },
-  )
-  unwrapOk(res, '更新工单状态失败')
+  unwrapOk(await postApiSupportTicketsIdResolve(id), '更新工单状态失败')
 }
 
 export function createDemoTickets(): SupportTicketModel[] {

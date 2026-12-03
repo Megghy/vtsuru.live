@@ -17,8 +17,9 @@ import type {
   ResponseResultOfAvatarCleanupResult,
   ResponseResultOfBoolean,
   ResponseResultOfListOfAvatarAssetItem,
-  ResponseResultOfObject,
-  ResponseResultOfResponseObsSyncState
+  ResponseResultOfResponseObsSyncState,
+  ResponseResultOfResponsePngtuberCollabCreateRoom,
+  ResponseResultOfResponsePngtuberCollabRoomInfo
 } from '../model';
 
 import { vtsuruMutator } from '../../client.ts';
@@ -162,9 +163,9 @@ export const getPostApiObsStorePngtuberCollabCreateRoomUrl = (params?: PostApiOb
   return stringifiedParams.length > 0 ? `/api/obs-store/pngtuber/collab/create-room?${stringifiedParams}` : `/api/obs-store/pngtuber/collab/create-room`
 }
 
-export const postApiObsStorePngtuberCollabCreateRoom = async (params?: PostApiObsStorePngtuberCollabCreateRoomParams, options?: Parameters<typeof vtsuruMutator>[1]): Promise<ResponseResultOfObject> => {
+export const postApiObsStorePngtuberCollabCreateRoom = async (params?: PostApiObsStorePngtuberCollabCreateRoomParams, options?: Parameters<typeof vtsuruMutator>[1]): Promise<ResponseResultOfResponsePngtuberCollabCreateRoom> => {
 
-  return vtsuruMutator<ResponseResultOfObject>(getPostApiObsStorePngtuberCollabCreateRoomUrl(params),
+  return vtsuruMutator<ResponseResultOfResponsePngtuberCollabCreateRoom>(getPostApiObsStorePngtuberCollabCreateRoomUrl(params),
   {
     ...options,
     method: 'POST'
@@ -189,9 +190,9 @@ export const getGetApiObsStorePngtuberCollabRoomInfoUrl = (params?: GetApiObsSto
   return stringifiedParams.length > 0 ? `/api/obs-store/pngtuber/collab/room-info?${stringifiedParams}` : `/api/obs-store/pngtuber/collab/room-info`
 }
 
-export const getApiObsStorePngtuberCollabRoomInfo = async (params?: GetApiObsStorePngtuberCollabRoomInfoParams, options?: Parameters<typeof vtsuruMutator>[1]): Promise<ResponseResultOfObject> => {
+export const getApiObsStorePngtuberCollabRoomInfo = async (params?: GetApiObsStorePngtuberCollabRoomInfoParams, options?: Parameters<typeof vtsuruMutator>[1]): Promise<ResponseResultOfResponsePngtuberCollabRoomInfo> => {
 
-  return vtsuruMutator<ResponseResultOfObject>(getGetApiObsStorePngtuberCollabRoomInfoUrl(params),
+  return vtsuruMutator<ResponseResultOfResponsePngtuberCollabRoomInfo>(getGetApiObsStorePngtuberCollabRoomInfoUrl(params),
   {
     ...options,
     method: 'GET'

@@ -1,4 +1,22 @@
-import { getDefaultApiClient, getDefaultApiEndpoints, getDefaultAuthSession } from '@vtsuru/api'
+import { ApiHttpError, getDefaultApiEndpoints, getDefaultAuthSession, unwrapOk } from '@vtsuru/api'
+import type {
+  PostApiTtsMimoVoicesCustomBody,
+  PutApiTtsMimoVoicesCustomIdBody,
+  ResponseMimoCustomVoice,
+  TtsSynthesizeRequest,
+} from '@vtsuru/api/generated'
+import {
+  deleteApiTtsMimoVoicesCustomId,
+  getApiTtsHealth,
+  getApiTtsMimoVoicesCustom,
+  getApiTtsVoices,
+  getGetApiTtsAzureUrl,
+  getGetApiTtsMimoCustomUrl,
+  getGetApiTtsMimoUrl,
+  postApiTtsMimoVoicesCustom,
+  postApiTtsSynthesize,
+  putApiTtsMimoVoicesCustomId,
+} from '@vtsuru/api/generated/tts'
 import EasySpeech from 'easy-speech'
 import {
   clearInterval as clearWorkerInterval,
@@ -9,7 +27,6 @@ import {
   DEFAULT_COSYVOICE_MODEL,
   DEFAULT_COSYVOICE_VOICE,
   normalizeMimoVoice,
-  type MimoCustomVoiceInfo,
   type SpeechSettings,
   type VoiceOption,
 } from './types'
@@ -21,8 +38,38 @@ const DASH_SCOPE_CUSTOMIZATION_ENDPOINT =
   'https://dashscope.aliyuncs.com/api/v1/services/audio/tts/customization'
 const MIMO_CHAT_COMPLETIONS_URL = 'https://api.xiaomimimo.com/v1/chat/completions'
 
-function getTtsApiBase(): string {
-  return `${getDefaultApiEndpoints().apiBaseUrl}tts/`
+function speechUrl(path: string, token: string | null): string {
+  const url = new URL(path, getDefaultApiEndpoints().origin)
+  if (token) url.searchParams.set('token', token)
+  return url.toString()
+}
+
+function speechErrorMessage(value: unknown): string | undefined {
+  if (!value || typeof value !== 'object') return undefined
+  if ('details' in value && typeof value.details === 'string') return value.details
+  if ('error' in value && typeof value.error === 'string') return value.error
+  if ('message' in value && typeof value.message === 'string') return value.message
+  return undefined
+}
+
+async function synthesizeServerSpeech(
+  request: TtsSynthesizeRequest,
+  accountToken?: string | null,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  try {
+    const audio = await postApiTtsSynthesize(request, {
+      headers: createAuthHeaders(accountToken),
+      signal,
+    })
+    if (audio instanceof Blob) return audio
+    throw new Error(speechErrorMessage(audio) ?? 'TTS 服务未返回音频')
+  } catch (error) {
+    if (error instanceof ApiHttpError) {
+      throw new Error(speechErrorMessage(error.body) ?? error.message, { cause: error })
+    }
+    throw error
+  }
 }
 
 function getAuthToken(accountToken?: string | null): string | null {
@@ -262,68 +309,49 @@ export async function fetchProviderVoices(
     if (cached && cached.length > 0) return cached
   }
 
-  const headers = createAuthHeaders(accountToken)
+  const voices = await getApiTtsVoices(
+    { provider: providerId },
+    {
+      headers: createAuthHeaders(accountToken),
+    },
+  )
+  let mapped: VoiceOption[]
   if (providerId === 'azure') {
-    const resp = await fetch(`${getTtsApiBase()}voices`, { headers })
-    if (!resp.ok) throw new Error('获取 Azure 语音列表失败')
-    const data = await resp.json()
-    if (!Array.isArray(data)) throw new Error('Azure 音色响应格式异常')
-    const mapped: VoiceOption[] = data
-      .filter((v: Record<string, string>) => {
-        const locale = v.Locale || v.locale || ''
-        return locale.startsWith('zh-') || locale.startsWith('ja-') || locale.startsWith('en-')
-      })
-      .map((v: Record<string, string>) => {
-        const shortName = v.ShortName || v.shortName || ''
-        const localeName = v.LocaleName || v.localeName || ''
-        const localName = v.LocalName || v.localName || v.DisplayName || v.displayName || ''
-        const gender = v.Gender || v.gender || ''
-        const isMulti = shortName.toLowerCase().includes('multilingual')
-        return {
-          label: `[${localeName}] ${localName} (${gender === 'Male' ? '男' : '女'})${isMulti ? ' [多语]' : ''}`,
-          value: shortName,
-          meta: { locale: v.Locale || v.locale || '' },
-        }
-      })
-      .toSorted((a, b) => {
-        const aMulti = a.value.toLowerCase().includes('multilingual')
-        const bMulti = b.value.toLowerCase().includes('multilingual')
-        if (aMulti && !bMulti) return -1
-        if (!aMulti && bMulti) return 1
-        const score = (loc: string) => (loc.startsWith('zh-') ? 0 : loc.startsWith('ja-') ? 1 : 2)
-        return score(String(a.meta?.locale ?? '')) - score(String(b.meta?.locale ?? ''))
-      })
-    providerVoiceCache.set(providerId, mapped)
-    return mapped
-  }
-
-  const resp = await fetch(`${getTtsApiBase()}voices?provider=${encodeURIComponent(providerId)}`, {
-    headers,
-  })
-  if (!resp.ok) throw new Error(`获取 ${providerId} 音色列表失败`)
-  const data = await resp.json()
-  if (!Array.isArray(data)) throw new Error(`获取 ${providerId} 音色列表失败`)
-
-  const mapped: VoiceOption[] =
-    providerId === 'mimo'
-      ? data.map((voice: Record<string, string>) => {
-          const id = voice.id ?? voice.Id ?? ''
-          const name = voice.name ?? voice.Name ?? id
-          const language = voice.language ?? voice.Language
-          const gender = voice.gender ?? voice.Gender
-          const langText = language === 'zh' ? '中' : language === 'en' ? '英' : ''
-          const genderText = gender === 'Male' ? '男' : gender === 'Female' ? '女' : ''
-          const tags = [langText, genderText].filter(Boolean).join('·')
-          return {
-            label: tags ? `${name}  ${tags}` : name,
+    const localeNames = new Intl.DisplayNames(['zh-CN'], { type: 'language' })
+    const languageOrder = (locale: string) => {
+      if (locale.startsWith('zh-')) return 0
+      if (locale.startsWith('ja-')) return 1
+      return 2
+    }
+    const isMultilingual = (id: string) => id.toLowerCase().includes('multilingual')
+    mapped = voices
+      .flatMap(({ id, name, language, gender }) => {
+        if (!language || !/^(zh|ja|en)-/.test(language)) return []
+        const locale = localeNames.of(language) ?? language
+        const genderLabel = gender === 'Male' ? '男' : gender === 'Female' ? '女' : ''
+        const tags = [genderLabel, isMultilingual(id) ? '多语' : ''].filter(Boolean)
+        return [
+          {
+            label: [`[${locale}] ${name}`, ...tags].join(' · '),
             value: id,
-            meta: { language, gender },
-          }
-        })
-      : data.map((voice: { id: string; name: string }) => ({
-          label: voice.name,
-          value: voice.id,
-        }))
+            meta: { locale: language },
+          },
+        ]
+      })
+      .toSorted(
+        (a, b) =>
+          Number(isMultilingual(b.value)) - Number(isMultilingual(a.value)) ||
+          languageOrder(a.meta.locale) - languageOrder(b.meta.locale),
+      )
+  } else {
+    mapped = voices.map(({ id, name, language, gender }) => {
+      if (providerId !== 'mimo') return { label: name, value: id }
+      const langText = language === 'zh' ? '中' : language === 'en' ? '英' : ''
+      const genderText = gender === 'Male' ? '男' : gender === 'Female' ? '女' : ''
+      const tags = [langText, genderText].filter(Boolean).join('·')
+      return { label: tags ? `${name}  ${tags}` : name, value: id, meta: { language, gender } }
+    })
+  }
 
   providerVoiceCache.set(providerId, mapped)
   return mapped
@@ -331,7 +359,8 @@ export async function fetchProviderVoices(
 
 export async function checkTtsHealth(): Promise<{ ok: boolean; statusText: string }> {
   try {
-    await getDefaultApiClient().request<unknown>('/api/tts/health', { method: 'GET' })
+    const { status } = await getApiTtsHealth()
+    if (status !== 'healthy') return { ok: false, statusText: status }
     return { ok: true, statusText: '后端 TTS 服务在线' }
   } catch (err) {
     return {
@@ -341,57 +370,25 @@ export async function checkTtsHealth(): Promise<{ ok: boolean; statusText: strin
   }
 }
 
-export async function fetchMimoCustomVoices(): Promise<MimoCustomVoiceInfo[]> {
-  const resp = await getDefaultApiClient().request<{
-    code?: number
-    message?: string
-    data?: MimoCustomVoiceInfo[]
-  }>('/api/tts/mimo/voices/custom', { method: 'GET' })
-  if (resp && typeof resp === 'object' && 'code' in resp && resp.code !== 200) {
-    throw new Error(resp.message || '加载 MiMo 自定义音色失败')
-  }
-  if (resp && Array.isArray(resp.data)) return resp.data
-  if (Array.isArray(resp)) return resp as MimoCustomVoiceInfo[]
-  return []
+export async function fetchMimoCustomVoices(): Promise<ResponseMimoCustomVoice[]> {
+  return unwrapOk(await getApiTtsMimoVoicesCustom(), '加载 MiMo 自定义音色失败') ?? []
 }
 
-export async function createMimoCustomVoice(payload: {
-  name: string
-  type: 'clone' | 'design'
-  description?: string
-  directorNote?: string
-  audioFile?: File
-}): Promise<void> {
-  const formData = new FormData()
-  formData.append('name', payload.name)
-  formData.append('type', payload.type)
-  if (payload.description !== undefined) formData.append('description', payload.description)
-  if (payload.directorNote !== undefined) formData.append('directorNote', payload.directorNote)
-  if (payload.audioFile !== undefined) formData.append('audioFile', payload.audioFile)
-  await getDefaultApiClient().request<unknown>('/api/tts/mimo/voices/custom', {
-    method: 'POST',
-    body: formData,
-  })
+export async function createMimoCustomVoice(
+  payload: PostApiTtsMimoVoicesCustomBody,
+): Promise<void> {
+  unwrapOk(await postApiTtsMimoVoicesCustom(payload), '创建 MiMo 自定义音色失败')
 }
 
 export async function updateMimoCustomVoice(
   id: number,
-  payload: {
-    name?: string
-    description?: string
-    directorNote?: string
-  },
+  payload: PutApiTtsMimoVoicesCustomIdBody,
 ): Promise<void> {
-  await getDefaultApiClient().request<unknown>(`/api/tts/mimo/voices/custom/${id}`, {
-    method: 'PUT',
-    body: payload,
-  })
+  unwrapOk(await putApiTtsMimoVoicesCustomId(id, payload), '更新 MiMo 自定义音色失败')
 }
 
 export async function removeMimoCustomVoice(id: number): Promise<void> {
-  await getDefaultApiClient().request<unknown>(`/api/tts/mimo/voices/custom/${id}`, {
-    method: 'DELETE',
-  })
+  unwrapOk(await deleteApiTtsMimoVoicesCustomId(id), '删除 MiMo 自定义音色失败')
   mimoAudioBlobCache.delete(String(id))
 }
 
@@ -493,7 +490,7 @@ async function synthesizeCosyVoiceDirect(
 async function synthesizeMimoDirect(
   text: string,
   settings: SpeechSettings,
-  customVoicesMap: Map<string, MimoCustomVoiceInfo>,
+  customVoicesMap: Map<string, ResponseMimoCustomVoice>,
 ): Promise<Blob> {
   const cfg = settings.providers.mimo
   const voice = normalizeMimoVoice(cfg.mimoVoice)
@@ -573,7 +570,7 @@ export async function synthesizeSpeechByProvider(params: {
   text: string
   settings: SpeechSettings
   accountToken?: string | null
-  mimoCustomVoices?: MimoCustomVoiceInfo[]
+  mimoCustomVoices?: ResponseMimoCustomVoice[]
 }): Promise<SynthesisOutput> {
   const { text, settings, accountToken, mimoCustomVoices = [] } = params
   const token = getAuthToken(accountToken)
@@ -586,15 +583,15 @@ export async function synthesizeSpeechByProvider(params: {
   }
 
   if (provider === 'azure') {
-    const url = new URL(`${getTtsApiBase()}azure`)
-    url.searchParams.set('text', text)
-    url.searchParams.set('voice', settings.providers.azure.azureVoice || 'zh-CN-XiaoxiaoNeural')
-    url.searchParams.set('language', settings.providers.azure.azureLanguage || 'zh-CN')
-    url.searchParams.set('rate', String(settings.speechInfo.rate ?? 1))
-    url.searchParams.set('pitch', String(settings.speechInfo.pitch ?? 1))
-    url.searchParams.set('streaming', 'true')
-    if (token) url.searchParams.set('token', token)
-    return { kind: 'url', url: url.toString() }
+    const url = getGetApiTtsAzureUrl({
+      text,
+      voice: settings.providers.azure.azureVoice || 'zh-CN-XiaoxiaoNeural',
+      language: settings.providers.azure.azureLanguage || 'zh-CN',
+      rate: settings.speechInfo.rate,
+      pitch: settings.speechInfo.pitch,
+      streaming: true,
+    })
+    return { kind: 'url', url: speechUrl(url, token) }
   }
 
   if (provider === 'api') {
@@ -622,19 +619,10 @@ export async function synthesizeSpeechByProvider(params: {
       return { kind: 'blob', blob }
     }
     const voice = normalizeMimoVoice(cfg.mimoVoice)
-    if (voice.startsWith('custom:')) {
-      const url = new URL(`${getTtsApiBase()}mimo/custom`)
-      url.searchParams.set('text', text)
-      url.searchParams.set('voiceId', voice.replace('custom:', ''))
-      if (token) url.searchParams.set('token', token)
-      return { kind: 'url', url: url.toString() }
-    }
-    const url = new URL(`${getTtsApiBase()}mimo`)
-    url.searchParams.set('text', text)
-    url.searchParams.set('voice', voice)
-    if (cfg.mimoStyleTag) url.searchParams.set('styleTag', cfg.mimoStyleTag)
-    if (token) url.searchParams.set('token', token)
-    return { kind: 'url', url: url.toString() }
+    const url = voice.startsWith('custom:')
+      ? getGetApiTtsMimoCustomUrl({ text, voiceId: Number(voice.slice('custom:'.length)) })
+      : getGetApiTtsMimoUrl({ text, voice, styleTag: cfg.mimoStyleTag || undefined })
+    return { kind: 'url', url: speechUrl(url, token) }
   }
 
   if (provider === 'cosyvoice') {
@@ -643,30 +631,20 @@ export async function synthesizeSpeechByProvider(params: {
       const blob = await synthesizeCosyVoiceDirect(text, settings, cfg.apiKey)
       return { kind: 'blob', blob }
     }
-    const resp = await fetch(`${getTtsApiBase()}synthesize`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...createAuthHeaders(accountToken),
-      },
-      body: JSON.stringify({
-        provider: 'cosyvoice',
+    const blob = await synthesizeServerSpeech(
+      {
+        provider,
         text,
         voice: cfg.voice || DEFAULT_COSYVOICE_VOICE,
         model: cfg.model || DEFAULT_COSYVOICE_MODEL,
-        rate: Math.min(2, Math.max(0.5, settings.speechInfo.rate ?? 1)),
-        pitch: Math.min(2, Math.max(0.5, settings.speechInfo.pitch ?? 1)),
+        rate: Math.min(2, Math.max(0.5, settings.speechInfo.rate)),
+        pitch: Math.min(2, Math.max(0.5, settings.speechInfo.pitch)),
         languageHints: cfg.languageHint ? [cfg.languageHint] : undefined,
         streaming: true,
-      }),
-    })
-    if (!resp.ok || resp.headers.get('content-type')?.includes('application/json')) {
-      const err = await resp.json().catch(() => null)
-      throw new Error(
-        err?.details || err?.error || err?.message || `CosyVoice 请求失败: ${resp.status}`,
-      )
-    }
-    return { kind: 'blob', blob: await resp.blob() }
+      },
+      accountToken,
+    )
+    return { kind: 'blob', blob }
   }
 
   if (provider === 'openai') {
@@ -698,26 +676,18 @@ export async function synthesizeSpeechByProvider(params: {
   // grok-tts / qwen-tts
   const serverCfg =
     provider === 'grok-tts' ? settings.providers['grok-tts'] : settings.providers['qwen-tts']
-  const resp = await fetch(`${getTtsApiBase()}synthesize`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...createAuthHeaders(accountToken),
-    },
-    body: JSON.stringify({
+  const blob = await synthesizeServerSpeech(
+    {
       provider,
       text,
       voice: serverCfg.voice,
       language: serverCfg.language,
       rate: settings.speechInfo.rate,
-    }),
-    signal: AbortSignal.timeout(65_000),
-  })
-  if (!resp.ok || resp.headers.get('content-type')?.includes('application/json')) {
-    const err = await resp.json().catch(() => null)
-    throw new Error(
-      err?.details || err?.error || err?.message || `${provider} 请求失败: ${resp.status}`,
-    )
-  }
-  return { kind: 'blob', blob: await resp.blob() }
+      pitch: 1,
+      streaming: false,
+    },
+    accountToken,
+    AbortSignal.timeout(65_000),
+  )
+  return { kind: 'blob', blob }
 }

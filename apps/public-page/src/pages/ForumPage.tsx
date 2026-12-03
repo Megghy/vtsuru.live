@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ForumTopicSortTypes } from '@vtsuru/api/generated'
 import {
   Alert,
   AlertDescription,
@@ -36,8 +37,12 @@ import {
 import { useState } from 'react'
 
 import { applyToForum, postForumTopic } from '../api/public-mutations'
-import { fetchPublicForumInfo, fetchPublicForumTopics } from '../api/public-queries'
-import type { PublicForumInfo, PublicForumTopic } from '../api/types'
+import {
+  fetchPublicForumInfo,
+  fetchPublicForumTopics,
+  FORUM_TOPIC_PAGE_SIZE,
+} from '../api/public-queries'
+import type { PublicForumInfo, PublicForumPage, PublicForumTopic } from '../api/types'
 import { usePublicPage } from '../context/public-page-context'
 
 function pad2(n: number): string {
@@ -55,6 +60,7 @@ function ForumPage() {
 
   const [keyword, setKeyword] = useState('')
   const [sortBy, setSortBy] = useState<'latest' | 'hot'>('latest')
+  const [page, setPage] = useState(1)
   const [createOpen, setCreateOpen] = useState(false)
   const [topicTitle, setTopicTitle] = useState('')
   const [topicContent, setTopicContent] = useState('')
@@ -65,9 +71,19 @@ function ForumPage() {
     queryKey: ['public-page', 'forum-info', userInfo.id, isDemoFallback],
     queryFn: ({ signal }) => fetchPublicForumInfo(userInfo.id, isDemoFallback, signal),
   })
+  const topicSort = sortBy === 'hot' ? ForumTopicSortTypes.Like : ForumTopicSortTypes.Time
+  const topicsKey = [
+    'public-page',
+    'forum-topics',
+    userInfo.id,
+    isDemoFallback,
+    page,
+    isDemoFallback ? null : topicSort,
+  ]
   const topicsQuery = useQuery({
-    queryKey: ['public-page', 'forum-topics', userInfo.id, isDemoFallback],
-    queryFn: ({ signal }) => fetchPublicForumTopics(userInfo.id, isDemoFallback, signal),
+    queryKey: topicsKey,
+    queryFn: ({ signal }) =>
+      fetchPublicForumTopics(userInfo.id, isDemoFallback, page, topicSort, signal),
   })
 
   const applyMutation = useMutation({
@@ -82,6 +98,9 @@ function ForumPage() {
       } else {
         void queryClient.invalidateQueries({
           queryKey: ['public-page', 'forum-info', userInfo.id],
+        })
+        void queryClient.invalidateQueries({
+          queryKey: ['public-page', 'forum-topics', userInfo.id],
         })
       }
     },
@@ -118,10 +137,11 @@ function ForumPage() {
           comments: [],
           replies: [],
         }
-        queryClient.setQueryData<PublicForumTopic[]>(
-          ['public-page', 'forum-topics', userInfo.id, isDemoFallback],
-          (prev) => [created, ...(prev ?? [])],
-        )
+        queryClient.setQueryData<PublicForumPage<PublicForumTopic>>(topicsKey, (prev) => ({
+          items: [created, ...(prev?.items ?? [])],
+          total: (prev?.total ?? 0) + 1,
+          hasMore: false,
+        }))
         queryClient.setQueryData<PublicForumTopic>(
           ['public-page', 'forum-topic', res.id, isDemoFallback],
           created,
@@ -148,7 +168,8 @@ function ForumPage() {
   })
 
   const info = infoQuery.data
-  const topics = topicsQuery.data ?? []
+  const topics = topicsQuery.data?.items ?? []
+  const totalPages = Math.max(1, Math.ceil((topicsQuery.data?.total ?? 0) / FORUM_TOPIC_PAGE_SIZE))
   const kw = keyword.trim().toLowerCase()
   const needsApply = Boolean(info?.requireApply && !info?.isApplied)
 
@@ -161,6 +182,7 @@ function ForumPage() {
       return hay.includes(kw)
     })
     .toSorted((a, b) => {
+      if (!isDemoFallback) return 0
       const pinDiff = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned))
       if (pinDiff !== 0) return pinDiff
       if (sortBy === 'hot') {
@@ -186,7 +208,7 @@ function ForumPage() {
             variant="secondary"
             className="tabular-nums"
           >
-            共 {info?.topicCount ?? topics.length} 个话题
+            共 {topicsQuery.data?.total ?? info?.topicCount ?? topics.length} 个话题
           </Badge>
           {!needsApply && (
             <Button
@@ -226,7 +248,12 @@ function ForumPage() {
         />
         <Tabs
           value={sortBy}
-          onValueChange={(v) => setSortBy(v as 'latest' | 'hot')}
+          onValueChange={(value) => {
+            if (value === 'latest' || value === 'hot') {
+              setSortBy(value)
+              setPage(1)
+            }
+          }}
         >
           <TabsList>
             <TabsTrigger value="latest">最新</TabsTrigger>
@@ -313,6 +340,28 @@ function ForumPage() {
               </div>
             </SurfaceCard>
           ))}
+        </div>
+      )}
+
+      {(page > 1 || topicsQuery.data?.hasMore) && (
+        <div className="flex items-center justify-center gap-2">
+          <Button
+            variant="outline"
+            disabled={page <= 1}
+            onClick={() => setPage((current) => current - 1)}
+          >
+            上一页
+          </Button>
+          <span className="text-xs tabular-nums text-muted-foreground">
+            {page} / {totalPages}
+          </span>
+          <Button
+            variant="outline"
+            disabled={!topicsQuery.data?.hasMore}
+            onClick={() => setPage((current) => current + 1)}
+          >
+            下一页
+          </Button>
         </div>
       )}
 

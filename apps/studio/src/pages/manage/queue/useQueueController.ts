@@ -1,5 +1,19 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getDefaultApiClient, useRealtimeTopic, type APIRoot } from '@vtsuru/api'
+import type {
+  BatchQueueStatusModel,
+  EventModel,
+  GetApiQueueGetActiveParams,
+  PostApiAccountBlackListAddBiliParams,
+  PostApiQueueAddParams,
+  PostApiQueueDeactivateParams,
+  PostApiQueueFinishAndNextBatchParams,
+  PostApiQueueNextBatchParams,
+  PostApiQueueSetStatusParams,
+  ReplaceQueueMemberModel,
+  ToggleQueuePinModel,
+  UpdateQueueItemModel,
+} from '@vtsuru/api/generated'
 import {
   GuardLevel,
   QueueFrom,
@@ -141,7 +155,7 @@ export function useQueueController({
     if (isDemoMode || accountId <= 0 || isBatchLoadingRef.current) return
     try {
       const activeList = await studioGet<ResponseQueueModel[]>('/api/queue/get-active', {
-        params: { id: accountId },
+        params: { id: accountId } satisfies GetApiQueueGetActiveParams,
       })
       const list = Array.isArray(activeList) ? activeList : []
       const activeMap = new Map(list.map((item) => [item.id, item]))
@@ -196,7 +210,7 @@ export function useQueueController({
         try {
           const res = await getDefaultApiClient().request<APIRoot<ResponseQueueModel | null>>(
             '/api/queue/try-add',
-            { method: 'POST', body: payload },
+            { method: 'POST', body: payload satisfies EventModel },
           )
           if (res.code === 200) {
             if (res.message === 'EventFetcher') return
@@ -266,7 +280,7 @@ export function useQueueController({
     }
     try {
       const added = await studioPost<ResponseQueueModel>('/api/queue/add', undefined, {
-        params: { name, ...(content ? { content } : {}) },
+        params: { name, ...(content ? { content } : {}) } satisfies PostApiQueueAddParams,
       })
       setItems((prev) => [added, ...prev])
       toast.success(`已手动添加用户至队列: ${added.user?.name || name}`)
@@ -313,7 +327,7 @@ export function useQueueController({
     markOperating(item.id, true)
     try {
       await studioPost('/api/queue/set-status', undefined, {
-        params: { id: item.id, status, refundPoint },
+        params: { id: item.id, status, refundPoint } satisfies PostApiQueueSetStatusParams,
       })
       setItems((prev) => prev.map(applyUpdate))
       toast.success(
@@ -363,7 +377,7 @@ export function useQueueController({
         ids,
         status,
         refundPoint,
-      })
+      } satisfies BatchQueueStatusModel)
       const updatedSet = new Set(Array.isArray(updatedIds) ? updatedIds : ids)
       setItems((prev) => prev.map(applySet(updatedSet)))
       toast.success(`已批量更新 ${updatedSet.size} 条排队记录`)
@@ -414,7 +428,7 @@ export function useQueueController({
     isBatchLoadingRef.current = true
     try {
       const res = await studioPost<QueueBatchActionResult>('/api/queue/next-batch', undefined, {
-        params: { count: teamSize },
+        params: { count: teamSize } satisfies PostApiQueueNextBatchParams,
       })
       const started = res?.started ?? []
       const map = new Map(started.map((s) => [s.id, s]))
@@ -481,7 +495,7 @@ export function useQueueController({
       const res = await studioPost<QueueBatchActionResult>(
         '/api/queue/finish-and-next-batch',
         undefined,
-        { params: { count: teamSize } },
+        { params: { count: teamSize } satisfies PostApiQueueFinishAndNextBatchParams },
       )
       const now = Date.now()
       const finishedSet = new Set(res?.finishedIds ?? [])
@@ -566,7 +580,7 @@ export function useQueueController({
         action,
         refundPoint: false,
         pullNext: true,
-      })
+      } satisfies ReplaceQueueMemberModel)
       const now = Date.now()
       setItems((prev) => {
         const updated = prev.map((q) => {
@@ -608,7 +622,10 @@ export function useQueueController({
 
     markOperating(item.id, true)
     try {
-      const res = await studioPost<boolean>('/api/queue/pin', { id: item.id, isPinned: nextPinned })
+      const res = await studioPost<boolean>('/api/queue/pin', {
+        id: item.id,
+        isPinned: nextPinned,
+      } satisfies ToggleQueuePinModel)
       const confirmed = Boolean(res)
       setItems((prev) => prev.map((q) => (q.id === item.id ? { ...q, isPinned: confirmed } : q)))
       toast.success(confirmed ? `已将「${name}」置顶` : `已取消置顶「${name}」`)
@@ -645,7 +662,7 @@ export function useQueueController({
     setIsBatchLoading(true)
     isBatchLoadingRef.current = true
     try {
-      await studioPost('/api/queue/reorder', orderedIds)
+      await studioPost<number>('/api/queue/reorder', orderedIds satisfies number[])
       setItems((prev) =>
         prev.map((q) => (orderMap.has(q.id) ? { ...q, sortOrder: orderMap.get(q.id)! } : q)),
       )
@@ -666,7 +683,7 @@ export function useQueueController({
     setIsBatchLoading(true)
     isBatchLoadingRef.current = true
     try {
-      await studioPost('/api/queue/reset-order')
+      await studioPost<number>('/api/queue/reset-order')
       setItems((prev) => prev.map(resetOrderItem))
       toast.success('已恢复为规则排序')
     } catch (err) {
@@ -703,7 +720,7 @@ export function useQueueController({
         id,
         content: payload.content,
         userName: payload.userName,
-      })
+      } satisfies UpdateQueueItemModel)
       setItems((prev) => prev.map((q) => (q.id === id ? updated : q)))
       toast.success('已更新排队信息')
       return true
@@ -724,7 +741,10 @@ export function useQueueController({
     if (!isDemoMode) {
       try {
         await studioPost('/api/account/black-list/add-bili', undefined, {
-          params: { id: ouid, name: item.user?.name || '' },
+          params: {
+            id: ouid,
+            name: item.user?.name || '',
+          } satisfies PostApiAccountBlackListAddBiliParams,
         })
       } catch (err) {
         toast.error(err instanceof Error ? err.message : '拉黑失败')
@@ -756,7 +776,9 @@ export function useQueueController({
     setIsBatchLoading(true)
     isBatchLoadingRef.current = true
     try {
-      await studioPost('/api/queue/deactivate', undefined, { params: { refundPoint } })
+      await studioPost<number[]>('/api/queue/deactivate', undefined, {
+        params: { refundPoint } satisfies PostApiQueueDeactivateParams,
+      })
       setItems((prev) => prev.map(applyCancelAll))
       toast.success(refundPoint ? '已全部取消并退回已消费积分' : '已全部取消当前排队')
     } catch (err) {
@@ -778,10 +800,7 @@ export function useQueueController({
     setIsBatchLoading(true)
     isBatchLoadingRef.current = true
     try {
-      await studioPost(
-        '/api/queue/delete',
-        items.map((q) => q.id),
-      )
+      await studioPost<number[]>('/api/queue/delete', items.map((q) => q.id) satisfies number[])
       setItems((prev) => prev.filter((q) => !idSet.has(q.id)))
       toast.success(`成功删除 ${items.length} 条记录`)
       return true

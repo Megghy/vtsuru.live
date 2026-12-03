@@ -1,4 +1,9 @@
-import type { LiveLotteryUserInfo } from '@vtsuru/api/generated'
+import type {
+  PointConsumeResult,
+  RequestConsumeUserPointModel,
+  UpdateLiveLotteryUsersModel,
+  LiveLotteryUserInfo,
+} from '@vtsuru/api/generated'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -174,7 +179,10 @@ export function LiveLotteryPanel() {
         drawing,
         finished,
       })
-      void studioPost('/api/lottery/live/update-users', body).catch(() => {})
+      void studioPost(
+        '/api/lottery/live/update-users',
+        body satisfies UpdateLiveLotteryUsersModel,
+      ).catch(() => {})
     },
     [isDemoMode, lotteryCode],
   )
@@ -230,13 +238,13 @@ export function LiveLotteryPanel() {
         pendingChargesRef.current.add(key)
         void (async () => {
           try {
-            await studioPost('/api/point/consume-user-point', {
+            await studioPost<PointConsumeResult>('/api/point/consume-user-point', {
               oId: event.openId || undefined,
               uId: event.uid > 0 ? event.uid : undefined,
               userName: event.uname,
               cost: option.pointCost,
               reason: '参与弹幕抽奖',
-            })
+            } satisfies RequestConsumeUserPointModel)
             if (!mountedRef.current || epoch !== poolEpochRef.current || !isCapturing) return
             appendUser(candidate)
           } catch (err) {

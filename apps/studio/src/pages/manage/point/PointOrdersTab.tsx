@@ -1,3 +1,4 @@
+import type { RequestBatchUpdateOrderStatusModel } from '@vtsuru/api/generated'
 import {
   Badge,
   Button,
@@ -27,8 +28,10 @@ import {
   toast,
 } from '@vtsuru/ui'
 import { Download, Edit3, FilterX, RefreshCw, Search, Trash2, Truck } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 
+import { AssistantTrigger } from '../../../assistant/AssistantHost'
+import { subscribeToAssistantChanges } from '../../../assistant/proposal-events'
 import { studioGet, studioPost } from '../../../auth/account'
 import { createDemoOrders } from './demoData'
 import { BatchExpressDialog } from './PointBatchExpressDialog'
@@ -91,7 +94,7 @@ export function PointOrdersTab({ accountName, isDemoMode, onStatsChange }: Point
   const [isBatchSubmitting, setIsBatchSubmitting] = useState(false)
   const [showBatchExpressModal, setShowBatchExpressModal] = useState(false)
 
-  const loadOrders = async () => {
+  const loadOrders = useCallback(async () => {
     setIsLoading(true)
     try {
       if (isDemoMode) {
@@ -105,7 +108,15 @@ export function PointOrdersTab({ accountName, isDemoMode, onStatsChange }: Point
     } finally {
       setIsLoading(false)
     }
-  }
+  }, [isDemoMode])
+
+  useEffect(
+    () =>
+      subscribeToAssistantChanges((proposal) => {
+        if (proposal.kind.startsWith('point.')) void loadOrders()
+      }),
+    [loadOrders],
+  )
 
   useEffect(() => {
     if (isDemoMode) return
@@ -250,7 +261,7 @@ export function PointOrdersTab({ accountName, isDemoMode, onStatsChange }: Point
     }
     try {
       if (!isDemoMode) {
-        await studioPost('/api/point/delete-orders', ids)
+        await studioPost('/api/point/delete-orders', ids satisfies number[])
       }
       const delSet = new Set(ids)
       setOrders((prev) => prev.filter((o) => !delSet.has(o.id)))
@@ -277,7 +288,10 @@ export function PointOrdersTab({ accountName, isDemoMode, onStatsChange }: Point
     setIsBatchSubmitting(true)
     try {
       if (!isDemoMode) {
-        await studioPost('/api/point/batch-update-order-status', { orderIds: ids, status })
+        await studioPost<number[]>('/api/point/batch-update-order-status', {
+          orderIds: ids,
+          status,
+        } satisfies RequestBatchUpdateOrderStatusModel)
       }
       const idSet = new Set(ids)
       setOrders((prev) =>
@@ -435,6 +449,12 @@ export function PointOrdersTab({ accountName, isDemoMode, onStatsChange }: Point
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          <AssistantTrigger
+            label="AI 批量履约"
+            docked
+            entity={{ entityType: 'point', entityLabel: '积分兑换订单', extra: { tab: 'orders' } }}
+            prompt="帮我查看待处理的积分兑换订单，或根据我上传的发货表批量填写快递单号和更新状态。"
+          />
           <Button
             variant="outline"
             disabled={isLoading}

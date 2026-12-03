@@ -129,7 +129,7 @@ export function QuestionBoxInboxTab({
   onRead: (item: QAItem, read: boolean) => void
   onFavorite: (item: QAItem, fav: boolean) => void
   onPin: (item: QAItem, pin: boolean) => void
-  onSetPublic: (item: QAItem, isPublic: boolean) => void
+  onSetPublic: (item: QAItem, isPublic: boolean, force: boolean) => void
   onUpdateTag: (item: QAItem, tag: string | null) => void
   onApprove: (item: QAItem, approve: boolean) => void
   onBlacklist: (item: QAItem) => void
@@ -339,7 +339,8 @@ export function QuestionBoxInboxTab({
   }
 
   const handlePublicToggle = async (item: QAItem) => {
-    if (!item.isPublic && item.senderAllowsPublic === false) {
+    const force = !item.isPublic && item.senderAllowsPublic === false
+    if (force) {
       const ok = await confirm({
         title: '提问者选择不公开',
         description: '对方投稿时勾选了不公开展示，确定仍要公开到提问页吗？',
@@ -347,7 +348,7 @@ export function QuestionBoxInboxTab({
       })
       if (!ok) return
     }
-    onSetPublic(item, !item.isPublic)
+    onSetPublic(item, !item.isPublic, force)
   }
 
   const handleBlacklistClick = async (item: QAItem) => {

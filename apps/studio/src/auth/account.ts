@@ -13,13 +13,38 @@ import {
   QueueGiftFilterType,
   QueueSortType,
   type EventFetcherStateModel,
+  type RegisterModel,
   type ResponseAccountInfo,
   type ResponseBiliAuthModel,
-  type SettingFanProfile,
+  type ResponseResult,
   type SettingPoint,
   type SettingQueue,
   type StreamerModel,
+  type UserSetting,
 } from '@vtsuru/api/generated'
+import {
+  postApiAccountLogin,
+  postApiAccountRegister,
+  postApiAccountSelf,
+  postApiAccountSettingsFanProfile,
+  postApiAccountSettingsIndex,
+  postApiAccountSettingsMusicRequest,
+  postApiAccountSettingsPoint,
+  postApiAccountSettingsQuestionBox,
+  postApiAccountSettingsQuestionDisplay,
+  postApiAccountSettingsQueue,
+  postApiAccountSettingsSendEmail,
+  postApiAccountSettingsSongRequest,
+  postApiAccountUpdateEnableFunctions,
+} from '@vtsuru/api/generated/account'
+import { getApiUserConfigGet, postApiUserConfigSet } from '@vtsuru/api/generated/config'
+
+import { createDefaultFullSongRequestSettings } from '../pages/manage/live-request/types'
+import { normalizeFullMusicRequestSettings } from '../pages/manage/music-request/types'
+import {
+  createDefaultQuestionDisplaySetting,
+  normalizeQuestionBoxSettings,
+} from '../pages/manage/question-box/types'
 
 const FUNCTION_NUM_TO_KEY: Record<number, string> = {
   [FunctionTypes.SongList]: 'SongList',
@@ -144,55 +169,8 @@ export function createDefaultSettingPoint(): SettingPoint {
   }
 }
 
-export interface AccountSettings {
+export type AccountSettings = Omit<UserSetting, 'enableFunctions'> & {
   enableFunctions: string[]
-  sendEmail: {
-    receiveQuestion: boolean
-    receiveOrder: boolean
-  }
-  questionBox: {
-    enabled: boolean
-    requireLogin: boolean
-    allowAnonymous: boolean
-    allowImage: boolean
-    maxLength: number
-    welcomeText: string
-    autoApprove: boolean
-  }
-  questionDisplay: {
-    style: string
-    fontSize: number
-    showTime: boolean
-    maxWidth: number
-  }
-  songRequest: {
-    enabled: boolean
-    commandPrefix: string
-    maxQueueLength: number
-    maxPerUser: number
-    allowFromSongListOnly: boolean
-    guardOnly: boolean
-    scPriority: boolean
-    minMedalLevel: number
-    cooldownSeconds: number
-  }
-  musicRequest: {
-    enabled: boolean
-    maxQueue: number
-    maxDurationSeconds: number
-    defaultVolume: number
-    allowNetease: boolean
-    allowKugou: boolean
-  }
-  queue: SettingQueue
-  point: SettingPoint
-  fanProfile: SettingFanProfile
-  index: {
-    title: string
-    description: string
-  }
-  songListTemplate: string
-  scheduleTemplate: string
 }
 
 export interface AccountInfo {
@@ -242,16 +220,21 @@ export type SettingSectionKey =
   | 'Index'
   | 'FanProfile'
 
-const SETTING_ENDPOINTS: Record<SettingSectionKey, string> = {
-  SendEmail: '/api/account/settings/send-email',
-  QuestionBox: '/api/account/settings/question-box',
-  QuestionDisplay: '/api/account/settings/question-display',
-  SongRequest: '/api/account/settings/song-request',
-  Queue: '/api/account/settings/queue',
-  MusicRequest: '/api/account/settings/music-request',
-  Point: '/api/account/settings/point',
-  Index: '/api/account/settings/index',
-  FanProfile: '/api/account/settings/fan-profile',
+const settingOperations: {
+  [Section in SettingSectionKey]: (
+    body: UserSetting[Uncapitalize<Section>],
+    options: ReturnType<typeof withAsParam>,
+  ) => Promise<ResponseResult>
+} = {
+  SendEmail: postApiAccountSettingsSendEmail,
+  QuestionBox: postApiAccountSettingsQuestionBox,
+  QuestionDisplay: postApiAccountSettingsQuestionDisplay,
+  SongRequest: postApiAccountSettingsSongRequest,
+  Queue: postApiAccountSettingsQueue,
+  MusicRequest: postApiAccountSettingsMusicRequest,
+  Point: postApiAccountSettingsPoint,
+  Index: postApiAccountSettingsIndex,
+  FanProfile: postApiAccountSettingsFanProfile,
 }
 
 function createDefaultAccountSettings(): AccountSettings {
@@ -266,56 +249,21 @@ function createDefaultAccountSettings(): AccountSettings {
       'CheckInRanking',
       'VideoCollect',
     ],
-    sendEmail: {
-      receiveQuestion: true,
-      receiveOrder: true,
-    },
-    questionBox: {
-      enabled: true,
-      requireLogin: false,
-      allowAnonymous: true,
-      allowImage: true,
-      maxLength: 500,
-      welcomeText: '欢迎投递提问，直播期间会挑选回答。',
-      autoApprove: false,
-    },
-    questionDisplay: {
-      style: 'glass',
-      fontSize: 18,
-      showTime: true,
-      maxWidth: 680,
-    },
-    songRequest: {
-      enabled: true,
-      commandPrefix: '点歌',
-      maxQueueLength: 30,
-      maxPerUser: 2,
-      allowFromSongListOnly: false,
-      guardOnly: false,
-      scPriority: true,
-      minMedalLevel: 0,
-      cooldownSeconds: 60,
-    },
-    musicRequest: {
-      enabled: true,
-      maxQueue: 50,
-      maxDurationSeconds: 420,
-      defaultVolume: 65,
-      allowNetease: true,
-      allowKugou: false,
-    },
+    sendEmail: { recieveQA: true, recieveQAReply: true, receiveOrder: true },
+    questionBox: normalizeQuestionBoxSettings(undefined),
+    questionDisplay: createDefaultQuestionDisplaySetting(),
+    songRequest: createDefaultFullSongRequestSettings(),
+    musicRequest: normalizeFullMusicRequestSettings(undefined),
     queue: createDefaultSettingQueue(),
     point: createDefaultSettingPoint(),
     fanProfile: {
       enableSelfCard: false,
       selfCardPrompt: '',
     },
-    index: {
-      title: 'VTsuru 主播空间',
-      description: '歌单、日程、棉花糖与直播互动入口',
-    },
+    index: { videos: [], links: {}, linkOrder: [] },
     songListTemplate: 'default',
     scheduleTemplate: 'default',
+    syncBiliLiveReserveToSchedule: false,
   }
 }
 
@@ -363,37 +311,23 @@ export function createDemoBiliAuth(): BiliUserAuthInfo {
   }
 }
 
-export function getImpersonationTarget(): string | null {
+function getImpersonationTarget(): string | null {
   if (typeof window === 'undefined') return null
   const value = new URLSearchParams(window.location.search).get('as')?.trim()
   return value ? value : null
 }
 
-function withAsParam<R>(options?: ApiRequestOptions<R>): ApiRequestOptions<R> {
-  const asTarget = getImpersonationTarget()
-  if (!asTarget) return options ?? {}
-  return {
-    ...options,
-    params: {
-      as: asTarget,
-      ...options?.params,
-    },
-  }
+export function withAsParam<T extends object>(options?: T & Pick<ApiRequestOptions, 'params'>) {
+  return { ...options, params: { as: getImpersonationTarget(), ...options?.params } }
 }
 
-type RawServerAccount = Partial<AccountInfo> & Partial<ResponseAccountInfo>
-
-function normalizeAccountInfo(raw: RawServerAccount | null | undefined): AccountInfo | null {
-  if (!raw || typeof raw.id !== 'number' || raw.id <= 0) {
-    return null
-  }
+function normalizeAccountInfo(raw: ResponseAccountInfo): AccountInfo | null {
+  if (!raw?.id) return null
   const defaults = createDefaultAccountSettings()
-  const rawSettings = (raw.settings ?? {}) as Partial<AccountSettings> & {
-    enableFunctions?: Array<string | number>
-  }
-  const resolvedEmail = raw.email ?? raw.bindEmail ?? ''
-  const resolvedRoomId = raw.roomId ?? raw.biliRoomId ?? 0
-  const resolvedAvatar = raw.avatarUrl ?? raw.faceUrl ?? ''
+  const rawSettings = raw.settings
+  const resolvedEmail = raw.bindEmail ?? ''
+  const resolvedRoomId = raw.biliRoomId ?? 0
+  const resolvedAvatar = raw.faceUrl ?? ''
   return {
     id: raw.id,
     name: raw.name ?? '',
@@ -418,21 +352,20 @@ function normalizeAccountInfo(raw: RawServerAccount | null | undefined): Account
     biliBlackList: raw.biliBlackList ?? {},
     eventFetcherState: raw.eventFetcherState,
     streamerInfo: raw.streamerInfo,
-    isDemo: raw.isDemo ?? false,
     settings: {
       ...defaults,
       ...rawSettings,
-      sendEmail: { ...defaults.sendEmail, ...rawSettings.sendEmail },
-      questionBox: { ...defaults.questionBox, ...rawSettings.questionBox },
-      questionDisplay: { ...defaults.questionDisplay, ...rawSettings.questionDisplay },
-      songRequest: { ...defaults.songRequest, ...rawSettings.songRequest },
-      musicRequest: { ...defaults.musicRequest, ...rawSettings.musicRequest },
-      queue: { ...defaults.queue, ...rawSettings.queue },
-      point: { ...defaults.point, ...rawSettings.point },
-      fanProfile: { ...defaults.fanProfile, ...rawSettings.fanProfile },
-      index: { ...defaults.index, ...rawSettings.index },
+      sendEmail: { ...defaults.sendEmail, ...rawSettings?.sendEmail },
+      questionBox: { ...defaults.questionBox, ...rawSettings?.questionBox },
+      questionDisplay: { ...defaults.questionDisplay, ...rawSettings?.questionDisplay },
+      songRequest: { ...defaults.songRequest, ...rawSettings?.songRequest },
+      musicRequest: { ...defaults.musicRequest, ...rawSettings?.musicRequest },
+      queue: { ...defaults.queue, ...rawSettings?.queue },
+      point: { ...defaults.point, ...rawSettings?.point },
+      fanProfile: { ...defaults.fanProfile, ...rawSettings?.fanProfile },
+      index: { ...defaults.index, ...rawSettings?.index },
       enableFunctions: normalizeEnableFunctions(
-        rawSettings.enableFunctions,
+        rawSettings?.enableFunctions,
         defaults.enableFunctions,
       ),
     },
@@ -440,10 +373,10 @@ function normalizeAccountInfo(raw: RawServerAccount | null | undefined): Account
 }
 
 function extractPayload<T>(raw: APIRoot<T> | T): T {
-  if (raw && typeof raw === 'object' && 'code' in raw && 'data' in raw) {
+  if (raw && typeof raw === 'object' && 'code' in raw && 'message' in raw) {
     return unwrapOk(raw as APIRoot<T>)
   }
-  return raw as T
+  return raw
 }
 
 export async function studioGet<T>(
@@ -481,29 +414,20 @@ export async function fetchSelfAccount(
     return null
   }
   try {
-    const response = await getDefaultApiClient().request<
-      APIRoot<RawServerAccount> | RawServerAccount
-    >('/api/account/self', {
-      method: 'POST',
-      params: { as: impersonatingAs },
-      signal,
-    })
-    const data = extractPayload(response)
-    return normalizeAccountInfo(data)
+    const response = await postApiAccountSelf({ params: { as: impersonatingAs }, signal })
+    return normalizeAccountInfo(unwrapOk(response))
   } catch {
     return null
   }
 }
 
-export async function saveAccountSetting<T extends object>(
-  section: SettingSectionKey,
-  payload: T,
+export async function saveAccountSetting<Section extends SettingSectionKey>(
+  section: Section,
+  payload: UserSetting[Uncapitalize<Section>],
   isDemo?: boolean,
 ): Promise<boolean> {
-  if (isDemo) {
-    return true
-  }
-  await studioPost(SETTING_ENDPOINTS[section], payload)
+  if (isDemo) return true
+  unwrapOk(await settingOperations[section](payload, withAsParam()))
   return true
 }
 
@@ -521,31 +445,37 @@ export async function updateEnableFunctions(
         .filter((val): val is FunctionTypes => val !== undefined),
     ),
   )
-  await studioPost('/api/account/update-enable-functions', numeric)
+  unwrapOk(await postApiAccountUpdateEnableFunctions(numeric, withAsParam()))
   return true
 }
 
-export async function getUserConfig<T>(name: string, fallback: T): Promise<T> {
+export async function getUserConfig(name: string, fallback: unknown): Promise<unknown> {
   try {
-    const data = await studioGet<T>('/api/user-config/get', { params: { name } })
-    return data ?? fallback
+    const data = unwrapOk(await getApiUserConfigGet({ name }, withAsParam()))
+    return data === null ? fallback : JSON.parse(data)
   } catch {
     return fallback
   }
 }
 
-export async function setUserConfig<T>(name: string, data: T, isDemo?: boolean): Promise<boolean> {
+export async function setUserConfig(
+  name: string,
+  data: unknown,
+  isDemo?: boolean,
+): Promise<boolean> {
   if (isDemo) return true
-  await studioPost('/api/user-config/set', { name, data })
+  unwrapOk(
+    await postApiUserConfigSet({ name, json: JSON.stringify(data), public: false }, withAsParam()),
+  )
   return true
 }
 
 export async function loginWithPassword(name: string, password: string): Promise<string> {
-  const result = await studioPost<{ token?: string; cookie?: string }>('/api/account/login', {
-    name,
+  const response = await postApiAccountLogin({
+    nameOrEmail: name,
     password,
   })
-  const token = result.token ?? result.cookie ?? ''
+  const { token } = unwrapOk(response, '登录失败')
   if (!token) {
     throw new Error('未返回有效登录凭证')
   }
@@ -553,18 +483,13 @@ export async function loginWithPassword(name: string, password: string): Promise
   return token
 }
 
-export async function registerAccount(payload: {
-  name: string
-  email: string
-  password: string
-}): Promise<string> {
-  const result = await studioPost<{ token?: string; cookie?: string }>(
-    '/api/account/register',
-    payload,
-  )
-  const token = result.token ?? result.cookie ?? ''
-  if (token) {
-    getDefaultAuthSession().setToken(token)
-  }
+export async function registerAccount(
+  payload: RegisterModel,
+  captchaToken: string,
+): Promise<string> {
+  const response = await postApiAccountRegister(payload, { headers: { Turnstile: captchaToken } })
+  const token = unwrapOk(response, '注册失败')
+  if (!token) throw new Error('未返回有效登录凭证')
+  getDefaultAuthSession().setToken(token)
   return token
 }

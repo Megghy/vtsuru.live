@@ -1,8 +1,14 @@
 import { useNavigate } from '@tanstack/react-router'
+import { unwrapOk } from '@vtsuru/api'
+import {
+  postApiAccountResetPassword,
+  postApiAccountVerifyResetPassword,
+} from '@vtsuru/api/generated/account'
 import {
   Alert,
   AlertDescription,
   Button,
+  CaptchaWidget,
   FormField,
   Input,
   Separator,
@@ -12,11 +18,13 @@ import {
 import { CheckCircle2, KeyRound, MailCheck } from 'lucide-react'
 import { useState } from 'react'
 
-import { studioPost } from '../../../auth/account'
+import { withAsParam } from '../../../auth/account'
+import { useStudioIsDark } from '../../../auth/theme'
 import { PublicSiteHeader } from '../../../layout/PublicSiteHeader'
 
 export function ResetPasswordPage() {
   const navigate = useNavigate()
+  const isDark = useStudioIsDark()
   const initialKey =
     typeof window !== 'undefined'
       ? (
@@ -31,6 +39,8 @@ export function ResetPasswordPage() {
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [sendingEmail, setSendingEmail] = useState(false)
+  const [captchaToken, setCaptchaToken] = useState('')
+  const [captchaResetSignal, setCaptchaResetSignal] = useState(0)
   const [submitting, setSubmitting] = useState(false)
   const [emailSent, setEmailSent] = useState(false)
   const [done, setDone] = useState(false)
@@ -41,17 +51,23 @@ export function ResetPasswordPage() {
       toast.warning('请先填写注册邮箱')
       return
     }
+    if (!captchaToken) return
     setSendingEmail(true)
     try {
-      await studioPost('/api/account/reset-password', undefined, {
-        params: { email: trimmed },
-      })
+      unwrapOk(
+        await postApiAccountResetPassword(
+          { email: trimmed },
+          withAsParam({ headers: { Turnstile: captchaToken } }),
+        ),
+      )
       setEmailSent(true)
       toast.success('重置邮件已发送，请查收邮箱中的重置链接')
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '发送失败，请确认邮箱地址是否正确')
     } finally {
       setSendingEmail(false)
+      setCaptchaToken('')
+      setCaptchaResetSignal((value) => value + 1)
     }
   }
 
@@ -71,12 +87,9 @@ export function ResetPasswordPage() {
     }
     setSubmitting(true)
     try {
-      await studioPost('/api/account/verify/reset-password', undefined, {
-        params: {
-          key,
-          password: newPassword,
-        },
-      })
+      unwrapOk(
+        await postApiAccountVerifyResetPassword({ key, password: newPassword }, withAsParam()),
+      )
       setDone(true)
       toast.success('密码已修改，请使用新密码登录')
     } catch (err) {
@@ -138,7 +151,7 @@ export function ResetPasswordPage() {
                         />
                         <Button
                           variant="outline"
-                          disabled={sendingEmail}
+                          disabled={sendingEmail || !captchaToken}
                           onClick={() => void handleRequestEmail()}
                         >
                           <MailCheck className="size-3.5" />
@@ -146,6 +159,12 @@ export function ResetPasswordPage() {
                         </Button>
                       </div>
                     </FormField>
+                    <CaptchaWidget
+                      token={captchaToken}
+                      onTokenChange={setCaptchaToken}
+                      isDark={isDark}
+                      resetSignal={captchaResetSignal}
+                    />
 
                     {emailSent ? (
                       <Alert>

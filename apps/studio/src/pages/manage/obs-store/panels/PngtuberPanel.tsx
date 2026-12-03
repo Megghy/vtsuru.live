@@ -1,5 +1,14 @@
 import { getDefaultApiClient, getDefaultRealtimeBus } from '@vtsuru/api'
-import type { ResponseResultOfAvatarAsset, ResponseResultOfObject } from '@vtsuru/api/generated'
+import type {
+  GetApiObsStorePngtuberCollabRoomInfoParams,
+  PostApiObsStorePngtuberCollabCreateRoomParams,
+  ResponseResultOfResponsePngtuberCollabCreateRoom,
+  ResponseResultOfResponsePngtuberCollabRoomInfo,
+} from '@vtsuru/api/generated'
+import {
+  getGetApiObsStorePngtuberAssetsUserIdAssetIdUrl,
+  postApiObsStorePngtuberAssets,
+} from '@vtsuru/api/generated/obs-store'
 import {
   Badge,
   Button,
@@ -156,14 +165,9 @@ export function PngtuberPanel({
 
   const handleUploadDirect = async (file: File): Promise<string> => {
     if (isDemoMode) return fileToDataUrl(file)
-    const formData = new FormData()
-    formData.append('file', file)
-    const res = await getDefaultApiClient().request<ResponseResultOfAvatarAsset>(
-      '/api/obs-store/pngtuber/assets',
-      { method: 'POST', body: formData },
-    )
+    const res = await postApiObsStorePngtuberAssets({ file })
     if (res.code === 200 && res.data) {
-      return `/api/obs-store/pngtuber/assets/${res.data.userId}/${res.data.assetId}`
+      return getGetApiObsStorePngtuberAssetsUserIdAssetIdUrl(res.data.userId, res.data.assetId)
     }
     throw new Error(res.message || '上传失败')
   }
@@ -394,19 +398,20 @@ export function PngtuberPanel({
       return
     }
     try {
-      const res = await getDefaultApiClient().request<ResponseResultOfObject>(
-        '/api/obs-store/pngtuber/collab/create-room',
-        {
-          method: 'POST',
-          params: passcode.trim() ? { passcode: passcode.trim() } : undefined,
-        },
-      )
-      const data = res.data as
-        | { roomCode?: string; isLocked?: boolean; hasPasscode?: boolean }
-        | undefined
+      const res =
+        await getDefaultApiClient().request<ResponseResultOfResponsePngtuberCollabCreateRoom>(
+          '/api/obs-store/pngtuber/collab/create-room',
+          {
+            method: 'POST',
+            params: {
+              passcode: passcode.trim() || undefined,
+            } satisfies PostApiObsStorePngtuberCollabCreateRoomParams,
+          },
+        )
+      const { data } = res
       if (res.code === 200 && data?.roomCode) {
         setRoomCode(data.roomCode)
-        setRoomLocked(Boolean(data.isLocked ?? data.hasPasscode))
+        setRoomLocked(data.isLocked)
         toast.success(`已创建联动房间：${data.roomCode}`)
       } else {
         toast.error(res.message || '创建联动房间失败')
@@ -425,15 +430,16 @@ export function PngtuberPanel({
       return
     }
     try {
-      const res = await getDefaultApiClient().request<ResponseResultOfObject>(
-        '/api/obs-store/pngtuber/collab/room-info',
-        { method: 'GET', params: { code } },
-      )
+      const res =
+        await getDefaultApiClient().request<ResponseResultOfResponsePngtuberCollabRoomInfo>(
+          '/api/obs-store/pngtuber/collab/room-info',
+          { method: 'GET', params: { code } satisfies GetApiObsStorePngtuberCollabRoomInfoParams },
+        )
       if (res.code === 200 && res.data) {
-        const info = res.data as { roomCode?: string; isLocked?: boolean }
-        setRoomCode(info.roomCode || code)
-        setRoomLocked(Boolean(info.isLocked))
-        toast.success(`已验证房间 ${info.roomCode || code}`)
+        const info = res.data
+        setRoomCode(info.roomCode)
+        setRoomLocked(info.isLocked)
+        toast.success(`已验证房间 ${info.roomCode}`)
       } else {
         toast.error(res.message || '未找到该联动房间')
       }

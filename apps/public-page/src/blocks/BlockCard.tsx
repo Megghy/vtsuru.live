@@ -1,4 +1,4 @@
-import { Badge, Button, SurfaceCard } from '@vtsuru/ui'
+import { Badge, Button, cn, SurfaceCard } from '@vtsuru/ui'
 import { ExternalLink } from 'lucide-react'
 import type { CSSProperties, ReactNode } from 'react'
 
@@ -55,17 +55,15 @@ export function BlockCard({
   return (
     <div
       data-site-surface={isUnframed || isUnbackgrounded ? undefined : 'card'}
-      className={[
-        'relative flex h-full min-w-0 flex-col rounded-[var(--radius)] border border-border bg-card shadow-[var(--ui-shadow,none)] backdrop-blur-[var(--user-page-card-blur,12px)]',
+      className={cn(
+        'vtsuru-block-card relative flex h-full min-w-0 flex-col rounded-[var(--radius)] border border-border bg-card shadow-[var(--ui-shadow,none)] backdrop-blur-[var(--user-page-card-blur,12px)]',
         isUnbackgrounded
           ? 'bg-transparent text-foreground shadow-none backdrop-blur-none'
           : 'text-card-foreground',
         isUnframed ? 'border-0 shadow-none' : '',
         showBorderTitle ? 'overflow-visible' : 'overflow-hidden',
-        className ?? '',
-      ]
-        .filter(Boolean)
-        .join(' ')}
+        className,
+      )}
       style={derivedScopeStyle}
     >
       {showBorderTitle && (
@@ -85,9 +83,7 @@ export function BlockCard({
         </div>
       )}
 
-      <div
-        className={`min-w-0 flex-1 p-[var(--vtsuru-page-spacing,16px)] ${contentClassName ?? ''}`}
-      >
+      <div className={cn('min-w-0 flex-1 p-[var(--vtsuru-page-spacing,16px)]', contentClassName)}>
         {children}
       </div>
 

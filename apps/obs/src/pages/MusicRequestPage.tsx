@@ -1,4 +1,5 @@
-import { getDefaultApiClient } from '@vtsuru/api'
+import { unwrapOk } from '@vtsuru/api'
+import { getApiMusicRequestGetWaiting } from '@vtsuru/api/generated/music-request'
 import { isSafeHttpUrl } from '@vtsuru/shared'
 import { Badge, cn, Empty, OverlaySurface } from '@vtsuru/ui/lite'
 import { Music2, Play } from 'lucide-react'
@@ -96,10 +97,7 @@ export default function MusicRequestPage({ params, embedded = false }: MusicRequ
 
   const fetchWaiting = async (signal?: AbortSignal) => {
     if (!id) return
-    const res = await getDefaultApiClient().request<unknown>('/api/music-request/get-waiting', {
-      params: { id },
-      signal,
-    })
+    const res = unwrapOk(await getApiMusicRequestGetWaiting({ id: Number(id) }, { signal }))
     setSnapshot(parseMusicRequestSnapshot(res))
   }
 

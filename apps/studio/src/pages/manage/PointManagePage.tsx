@@ -1,3 +1,10 @@
+import { unwrapOk } from '@vtsuru/api'
+import type {
+  GetApiPointCategoriesParams,
+  GetApiPointGrantsParams,
+  ResponseGoodsCategoryModel,
+} from '@vtsuru/api/generated'
+import { getApiPointGetGoods } from '@vtsuru/api/generated/point'
 import {
   Badge,
   Button,
@@ -14,7 +21,8 @@ import {
 import { ExternalLink, Radio } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { studioGet, updateEnableFunctions } from '../../auth/account'
+import { subscribeToAssistantChanges } from '../../assistant/proposal-events'
+import { studioGet, updateEnableFunctions, withAsParam } from '../../auth/account'
 import { useAccount } from '../../auth/useAccount'
 import { getStudioOrigin } from './_helpers'
 import {
@@ -46,6 +54,14 @@ import {
   type ResponsePointGoodsModel,
   type ResponsePointOrder2OwnerModel,
 } from './point/types'
+
+async function fetchOwnerGoods(accountId: number): Promise<ResponsePointGoodsModel[]> {
+  const response = await getApiPointGetGoods({ id: String(accountId) }, withAsParam())
+  return (unwrapOk(response, '获取积分商品失败') ?? []).map((item) => {
+    if ('setting' in item) return item
+    throw new Error('积分商品响应缺少管理配置')
+  })
+}
 
 function readHashTab(): PointMainTab {
   if (typeof window === 'undefined') return 'goods'
@@ -128,8 +144,8 @@ export default function PointManagePage() {
     }
     if (!account?.id) return
     try {
-      const list = await studioGet<GoodsCategoryModel[]>('/api/point/categories', {
-        params: { id: account.id },
+      const list = await studioGet<ResponseGoodsCategoryModel[]>('/api/point/categories', {
+        params: { id: String(account.id) } satisfies GetApiPointCategoriesParams,
       })
       setCategories(Array.isArray(list) ? list : [])
     } catch {
@@ -144,10 +160,7 @@ export default function PointManagePage() {
       if (isDemoMode) {
         setGoods((prev) => (prev.length > 0 ? prev : createDemoGoods()))
       } else if (account?.id) {
-        const list = await studioGet<ResponsePointGoodsModel[]>('/api/point/get-goods', {
-          params: { id: String(account.id) },
-        })
-        setGoods(Array.isArray(list) ? list : [])
+        setGoods(await fetchOwnerGoods(account.id))
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '获取积分商品失败')
@@ -155,6 +168,14 @@ export default function PointManagePage() {
       setIsLoadingGoods(false)
     }
   }, [account, isDemoMode, refreshCategories])
+
+  useEffect(
+    () =>
+      subscribeToAssistantChanges((proposal) => {
+        if (proposal.kind === 'point.goods') void refreshGoods()
+      }),
+    [refreshGoods],
+  )
 
   useEffect(() => {
     if (isDemoMode) return
@@ -164,17 +185,17 @@ export default function PointManagePage() {
     const loadInitial = async () => {
       if (accountId) {
         const [catRes, goodsRes] = await Promise.allSettled([
-          studioGet<GoodsCategoryModel[]>('/api/point/categories', { params: { id: accountId } }),
-          studioGet<ResponsePointGoodsModel[]>('/api/point/get-goods', {
-            params: { id: String(accountId) },
+          studioGet<ResponseGoodsCategoryModel[]>('/api/point/categories', {
+            params: { id: String(accountId) } satisfies GetApiPointCategoriesParams,
           }),
+          fetchOwnerGoods(accountId),
         ])
         if (cancelled) return
         if (catRes.status === 'fulfilled') {
           setCategories(Array.isArray(catRes.value) ? catRes.value : [])
         }
         if (goodsRes.status === 'fulfilled') {
-          setGoods(Array.isArray(goodsRes.value) ? goodsRes.value : [])
+          setGoods(goodsRes.value)
         } else {
           toast.error(
             goodsRes.reason instanceof Error ? goodsRes.reason.message : '获取积分商品失败',
@@ -185,7 +206,7 @@ export default function PointManagePage() {
       const [ordersRes, grantsRes] = await Promise.allSettled([
         studioGet<ResponsePointOrder2OwnerModel[]>('/api/point/get-orders'),
         studioGet<OwnerGrantListResponse>('/api/point/grants', {
-          params: { page: 1, pageSize: 1 },
+          params: { page: 1, pageSize: 1 } satisfies GetApiPointGrantsParams,
         }),
       ])
       if (cancelled) return

@@ -1,32 +1,7 @@
-import {
-  getDefaultApiClient,
-  type ApiRequestOptions,
-  type APIRoot,
-  type PaginationResponse,
-} from '@vtsuru/api'
+import { getDefaultApiClient, type PaginationResponse } from '@vtsuru/api'
 import { dayjs, isSafeHttpUrl, transformImageUrl } from '@vtsuru/shared'
 
 import { buildBiliAuthHeaders } from '../../../auth/biliAuth'
-
-export interface MyForumActivityRecord {
-  kind: 'topic' | 'comment' | 'reply' | string
-  id: number
-  forumId: number
-  forumName: string
-  forumOwner: {
-    id: number
-    name: string
-    faceUrl?: string | null
-  }
-  topicId: number
-  topicTitle: string
-  contentPreview: string
-  createAt: number
-  likeCount: number
-  commentCount: number
-  isPinned: boolean
-  isLocked: boolean
-}
 
 export type AreaData = Record<string, Record<string, Record<string, string[]>>>
 
@@ -135,29 +110,6 @@ export async function biliGetPaginated<T>(
     data: Array.isArray(res.data) ? res.data : [],
     total: typeof res.total === 'number' ? res.total : 0,
   }
-}
-
-export async function biliPostForm<T>(
-  path: string,
-  formData: FormData,
-  extraHeaders: Record<string, string>,
-  hasStationSession: boolean,
-): Promise<T> {
-  const client = getDefaultApiClient()
-  const authHeaders = buildBiliAuthHeaders(hasStationSession)
-  const options: ApiRequestOptions<APIRoot<T>> = {
-    method: 'POST',
-    body: formData,
-    headers: {
-      ...authHeaders,
-      ...extraHeaders,
-    },
-  }
-  const res = await client.request<APIRoot<T>>(path, options)
-  if (res.code !== 200) {
-    throw new Error(res.message || '提交失败')
-  }
-  return res.data
 }
 
 export function normalizeTimestamp(ts?: number | string | null): number {

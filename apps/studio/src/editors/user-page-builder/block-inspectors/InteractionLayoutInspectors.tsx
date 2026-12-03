@@ -1,4 +1,6 @@
+import { unwrapOk } from '@vtsuru/api'
 import { FileKind } from '@vtsuru/api/generated'
+import { getApiQaGetTags } from '@vtsuru/api/generated/qa'
 import { USER_FEATURE_DEFINITIONS } from '@vtsuru/scene-core/user-page'
 import {
   Button,
@@ -18,7 +20,7 @@ import {
 import { ArrowDown, ArrowUp, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
-import { studioGet } from '../../../auth/account'
+import { withAsParam } from '../../../auth/account'
 import { useAccount } from '../../../auth/useAccount'
 import { generateBlockId, SOCIAL_PLATFORM_OPTIONS } from '../blockCatalog'
 import {
@@ -51,13 +53,10 @@ function FeedbackBlockInspector({ block, setProp }: BlockEditorProps) {
     const userId = account?.id
     if (!userId) return
     let cancelled = false
-    void studioGet<Array<string | { name?: string }>>('/api/qa/get-tags', {
-      params: { id: String(userId) },
-    })
-      .then((res) => {
-        if (cancelled || !Array.isArray(res)) return undefined
-        setTags(res.map((v) => (typeof v === 'string' ? v : (v.name ?? ''))).filter(Boolean))
-        return undefined
+    void getApiQaGetTags({ id: String(userId) }, withAsParam())
+      .then((response) => {
+        const tags = unwrapOk(response)
+        if (!cancelled) setTags((tags ?? []).map((tag) => tag.name).filter(Boolean))
       })
       .catch(() => {
         if (!cancelled) setTags([])

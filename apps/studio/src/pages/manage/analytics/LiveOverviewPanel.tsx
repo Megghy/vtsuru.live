@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import type { GetApiLiveRankingParams } from '@vtsuru/api/generated'
 import {
   EventDataTypes,
   type DanmakuModel,
@@ -89,7 +90,7 @@ export function LiveOverviewPanel({ live, danmakus, isDemoMode }: LiveOverviewPa
     queryFn: async (): Promise<ResponseLiveRankingEntryModel[]> => {
       if (isDemoMode) return DEMO_LIVE_RANKING
       return studioGet<ResponseLiveRankingEntryModel[]>('/api/live/ranking', {
-        params: { liveId: live.liveId, limit: 10 },
+        params: { liveId: live.liveId, limit: 10 } satisfies GetApiLiveRankingParams,
       })
     },
   })

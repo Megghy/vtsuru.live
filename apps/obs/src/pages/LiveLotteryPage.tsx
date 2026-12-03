@@ -1,4 +1,5 @@
-import { getDefaultApiClient } from '@vtsuru/api'
+import { unwrapOk } from '@vtsuru/api'
+import { getApiLotteryLiveGetUsers } from '@vtsuru/api/generated/lottery'
 import { isSafeHttpUrl } from '@vtsuru/shared'
 import { Badge, cn, Empty, OverlaySurface } from '@vtsuru/ui/lite'
 import { Gift, Sparkles, Trophy, Users } from 'lucide-react'
@@ -163,13 +164,12 @@ export default function LiveLotteryPage({ params, embedded = false }: LiveLotter
 
   const fetchLottery = async (signal?: AbortSignal) => {
     if (!id && !code) return
-    const query: Record<string, string> = {}
-    if (id) query.id = id
-    if (code) query.code = code
-    const res = await getDefaultApiClient().request<unknown>('/api/lottery/live/get-users', {
-      params: query,
-      signal,
-    })
+    const res = unwrapOk(
+      await getApiLotteryLiveGetUsers(
+        { id: id ? Number(id) : undefined, code: code || undefined },
+        { signal },
+      ),
+    )
     setSnapshot(parseLotterySnapshot(res))
   }
 

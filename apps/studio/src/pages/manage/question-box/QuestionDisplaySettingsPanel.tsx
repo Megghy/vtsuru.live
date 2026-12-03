@@ -1,3 +1,4 @@
+import type { SettingQuestionDisplay } from '@vtsuru/api/generated'
 import {
   Badge,
   Button,
@@ -274,7 +275,7 @@ export function QuestionDisplaySettingsPanel({
                     onValueChange={(v) => {
                       if (v !== null)
                         onUpdateDraft((d) => {
-                          d.align = Number(v)
+                          d.align = Number(v) as SettingQuestionDisplay['align']
                         })
                     }}
                   >
@@ -294,7 +295,7 @@ export function QuestionDisplaySettingsPanel({
                     onValueChange={(v) => {
                       if (v !== null)
                         onUpdateDraft((d) => {
-                          d.verticalAlign = Number(v)
+                          d.verticalAlign = Number(v) as SettingQuestionDisplay['verticalAlign']
                         })
                     }}
                   >

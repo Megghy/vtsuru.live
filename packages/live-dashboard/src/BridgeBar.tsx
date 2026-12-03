@@ -55,7 +55,33 @@ export function BridgeBar({
 }: BridgeBarProps) {
   const platform = usePlatform()
   const bridge = platform.liveBridge
+  const [, setProbeVersion] = useState(0)
   const capabilities = bridge?.getCapabilities()
+  const hasLiveControl = Boolean(
+    capabilities &&
+    (capabilities.canSendDanmaku ||
+      capabilities.canManageRoom ||
+      capabilities.canControlObs ||
+      capabilities.canControlVts ||
+      capabilities.canSaveClip ||
+      capabilities.canTranscript),
+  )
+
+  useEffect(() => {
+    if (!bridge?.pingDesktopRpc) return
+    let active = true
+    void bridge
+      .pingDesktopRpc()
+      .then((connected) => {
+        if (active && connected) {
+          setProbeVersion((v) => v + 1)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [bridge])
 
   const [danmakuDraft, setDanmakuDraft] = useState('')
   const [titleDraft, setTitleDraft] = useState<string | null>(null)
@@ -201,7 +227,7 @@ export function BridgeBar({
     }
   }
 
-  if (!bridge || !capabilities) {
+  if (!bridge || !capabilities || !hasLiveControl) {
     return (
       <SurfaceCard
         padding="sm"

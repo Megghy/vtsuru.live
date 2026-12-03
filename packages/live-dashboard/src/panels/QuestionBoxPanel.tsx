@@ -1,9 +1,14 @@
-import { useRealtimeTopic } from '@vtsuru/api'
-import type {
-  ResponseCurrentQuestionAndSettingModel,
-  ResponseQAInfoToTarget,
-  TempResponseRecievedQuestions,
-} from '@vtsuru/api/generated'
+import { unwrapOk, useRealtimeTopic } from '@vtsuru/api'
+import type { ResponseQAInfo, ResponseQAInfoToTarget } from '@vtsuru/api/generated'
+import {
+  getApiQaGetCurrentAndSettings,
+  getApiQaGetReceive,
+  postApiQaApprove,
+  postApiQaFavorite,
+  postApiQaPin,
+  postApiQaRead,
+  postApiQaSetCurrent,
+} from '@vtsuru/api/generated/qa'
 import {
   Badge,
   Button,
@@ -32,7 +37,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { apiGet, apiPost, hasAuthToken } from '../api'
+import { hasAuthToken } from '../api'
 import { INITIAL_QUESTIONS } from '../demoStream'
 
 function demoQuestionsToModel(): ResponseQAInfoToTarget[] {
@@ -70,7 +75,7 @@ export function QuestionBoxPanel({
   const [questions, setQuestions] = useState<ResponseQAInfoToTarget[]>(() =>
     isDemoMode ? demoQuestionsToModel() : [],
   )
-  const [displayQuestion, setDisplayQuestion] = useState<ResponseQAInfoToTarget | null>(null)
+  const [displayQuestion, setDisplayQuestion] = useState<ResponseQAInfo | null>(null)
   const [filterMode, setFilterMode] = useState<'unread' | 'favorite' | 'all'>('unread')
   const [keyword, setKeyword] = useState('')
   const [loading, setLoading] = useState(false)
@@ -82,22 +87,15 @@ export function QuestionBoxPanel({
     setLoading(true)
     try {
       const [recvRes, currentRes] = await Promise.all([
-        apiGet<TempResponseRecievedQuestions | { questions?: ResponseQAInfoToTarget[] }>(
-          '/api/qa/get-receive',
-        ),
-        apiGet<ResponseCurrentQuestionAndSettingModel>('/api/qa/get-current-and-settings', {
+        getApiQaGetReceive().then(unwrapOk),
+        getApiQaGetCurrentAndSettings({
           id: accountId,
-        }).catch(() => null),
+        })
+          .then(unwrapOk)
+          .catch(() => null),
       ])
-      const list = Array.isArray((recvRes as { questions?: ResponseQAInfoToTarget[] })?.questions)
-        ? (recvRes as { questions: ResponseQAInfoToTarget[] }).questions
-        : []
-      setQuestions(list)
-      if (currentRes && 'question' in currentRes) {
-        setDisplayQuestion(
-          (currentRes as { question?: ResponseQAInfoToTarget | null }).question ?? null,
-        )
-      }
+      setQuestions(recvRes?.questions ?? [])
+      if (currentRes) setDisplayQuestion(currentRes.question ?? null)
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '获取提问箱失败')
     } finally {
@@ -162,10 +160,10 @@ export function QuestionBoxPanel({
       return
     }
     try {
-      await apiPost('/api/qa/set-current', undefined, { id: item?.id ?? 0 })
+      unwrapOk(await postApiQaSetCurrent({ id: item?.id ?? 0 }))
       setDisplayQuestion(item)
       if (item && !item.isReaded) {
-        await apiPost('/api/qa/read', undefined, { id: item.id, read: true })
+        unwrapOk(await postApiQaRead({ id: item.id, read: true }))
       }
       await refresh()
     } catch (err) {
@@ -191,11 +189,11 @@ export function QuestionBoxPanel({
     }
     try {
       if (field === 'read') {
-        await apiPost('/api/qa/read', undefined, { id: item.id, read: nextVal })
+        unwrapOk(await postApiQaRead({ id: item.id, read: nextVal }))
       } else if (field === 'pin') {
-        await apiPost('/api/qa/pin', undefined, { id: item.id, pin: nextVal })
+        unwrapOk(await postApiQaPin({ id: item.id, pin: nextVal }))
       } else {
-        await apiPost('/api/qa/favorite', undefined, { id: item.id, favorite: nextVal })
+        unwrapOk(await postApiQaFavorite({ id: item.id, favorite: nextVal }))
       }
       await refresh()
     } catch (err) {
@@ -210,7 +208,7 @@ export function QuestionBoxPanel({
       return
     }
     try {
-      await apiPost('/api/qa/approve', undefined, { id: item.id, approve: false })
+      unwrapOk(await postApiQaApprove({ id: item.id, approve: false }))
       await refresh()
       toast.success('已移入垃圾箱')
     } catch (err) {

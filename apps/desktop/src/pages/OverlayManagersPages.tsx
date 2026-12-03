@@ -1,0 +1,285 @@
+import {
+  Button,
+  CopyButton,
+  Empty,
+  FormField,
+  GoogleFontPicker,
+  NumberField,
+  PageHeader,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  SettingRow,
+  StatusBadge,
+  Switch,
+} from '@vtsuru/ui'
+import { Coins, Lock, MessageSquare, RotateCcw, Sparkles, Unlock } from 'lucide-react'
+
+import { SectionCard } from '../components/SectionCard'
+import { useOverlayWindowStore } from '../stores/overlayWindowStore'
+
+export function DanmakuWindowManagerPage() {
+  const open = useOverlayWindowStore((s) => s.danmakuOpen)
+  const cfg = useOverlayWindowStore((s) => s.danmakuSettings)
+  const feed = useOverlayWindowStore((s) => s.danmakuFeed)
+  const toggleWindow = useOverlayWindowStore((s) => s.toggleWindow)
+  const toggleInteractive = useOverlayWindowStore((s) => s.toggleInteractive)
+  const resetPosition = useOverlayWindowStore((s) => s.resetPosition)
+  const update = useOverlayWindowStore((s) => s.updateDanmakuSettings)
+  const pushTestEvent = useOverlayWindowStore((s) => s.pushTestEvent)
+
+  return (
+    <div className="flex flex-col gap-4 p-4">
+      <PageHeader
+        title="桌面弹幕悬浮窗"
+        description="高透置顶悬浮窗配置，支持窗口穿透、捕获隐私保护及字号字体联动"
+        actions={
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => pushTestEvent('danmaku')}
+            >
+              <Sparkles className="size-3.5 mr-1" />
+              发送测试弹幕
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void toggleInteractive('danmaku')}
+            >
+              {cfg.interactive ? (
+                <>
+                  <Lock className="size-3.5 mr-1" />
+                  锁定穿透
+                </>
+              ) : (
+                <>
+                  <Unlock className="size-3.5 mr-1" />
+                  解除穿透
+                </>
+              )}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void resetPosition('danmaku')}
+            >
+              <RotateCcw className="size-3.5 mr-1" />
+              归位 (100,100)
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => void toggleWindow('danmaku')}
+            >
+              <MessageSquare className="size-3.5 mr-1" />
+              {open ? '关闭悬浮窗' : '打开悬浮窗'}
+            </Button>
+          </div>
+        }
+      />
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <SectionCard title="外观与穿透设置">
+          <div className="flex flex-col gap-3">
+            <FormField label="显示风格">
+              <Select
+                value={cfg.style}
+                onValueChange={(v) => void update({ style: v as 'card' | 'text' })}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="card">半透明卡片</SelectItem>
+                  <SelectItem value="text">极简无边框文字</SelectItem>
+                </SelectContent>
+              </Select>
+            </FormField>
+
+            <FormField label="弹窗字体 (Google Fonts / 本地)">
+              <GoogleFontPicker
+                value={cfg.fontFamily}
+                onChange={(v) => void update({ fontFamily: v })}
+              />
+            </FormField>
+
+            <div className="grid grid-cols-2 gap-3">
+              <FormField label="字号 (px)">
+                <NumberField
+                  min={10}
+                  max={28}
+                  value={cfg.fontSize}
+                  onValueChange={(v) => void update({ fontSize: v ?? 13 })}
+                />
+              </FormField>
+              <FormField label="最大保留条数">
+                <NumberField
+                  min={10}
+                  max={300}
+                  value={cfg.maxDanmakuCount}
+                  onValueChange={(v) => void update({ maxDanmakuCount: v ?? 80 })}
+                />
+              </FormField>
+            </div>
+
+            <SettingRow title="窗口置顶">
+              <Switch
+                checked={cfg.alwaysOnTop}
+                onCheckedChange={(v) => void update({ alwaysOnTop: v })}
+              />
+            </SettingRow>
+            <SettingRow title="允许隐私捕获保护 (防 OBS 采集)">
+              <Switch
+                checked={cfg.contentProtected}
+                onCheckedChange={(v) => void update({ contentProtected: v })}
+              />
+            </SettingRow>
+            <SettingRow title="隐藏礼物与 SC 金额">
+              <Switch
+                checked={cfg.hideIncomeAmount}
+                onCheckedChange={(v) => void update({ hideIncomeAmount: v })}
+              />
+            </SettingRow>
+          </div>
+        </SectionCard>
+
+        <SectionCard title="弹幕预览流（前 15 条）">
+          {feed.length === 0 ? (
+            <Empty description="暂无收到弹幕，点击上方「发送测试弹幕」查看效果" />
+          ) : (
+            <div className="flex flex-col gap-1.5 max-h-[360px] overflow-y-auto">
+              {feed.slice(0, 15).map((item, idx) => (
+                <div
+                  key={`${item.uid}-${item.timestamp}-${idx}`}
+                  className="rounded border border-border px-2.5 py-1.5 text-xs flex items-center justify-between gap-2"
+                >
+                  <span className="truncate">
+                    <strong className="text-brand mr-1">{item.uname}:</strong>
+                    {item.msg || item.giftName || item.kind}
+                  </span>
+                  <StatusBadge tone="neutral">{item.kind}</StatusBadge>
+                </div>
+              ))}
+            </div>
+          )}
+        </SectionCard>
+      </div>
+    </div>
+  )
+}
+
+export function GiftWindowManagerPage() {
+  const open = useOverlayWindowStore((s) => s.giftOpen)
+  const cfg = useOverlayWindowStore((s) => s.giftSettings)
+  const giftList = useOverlayWindowStore((s) => s.giftList)
+  const toggleWindow = useOverlayWindowStore((s) => s.toggleWindow)
+  const resetPosition = useOverlayWindowStore((s) => s.resetPosition)
+  const update = useOverlayWindowStore((s) => s.updateGiftSettings)
+  const pushTestEvent = useOverlayWindowStore((s) => s.pushTestEvent)
+  const getThankSummaryText = useOverlayWindowStore((s) => s.getThankSummaryText)
+
+  const summaryText = getThankSummaryText()
+
+  return (
+    <div className="flex flex-col gap-4 p-4">
+      <PageHeader
+        title="桌面礼物统计悬浮窗"
+        description="支持按用户聚合礼物/SC/大航海金额与下播一键复制感谢名单"
+        actions={
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => pushTestEvent('gift')}
+            >
+              <Sparkles className="size-3.5 mr-1" />
+              发送测试礼物
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void resetPosition('gift')}
+            >
+              <RotateCcw className="size-3.5 mr-1" />
+              归位
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => void toggleWindow('gift')}
+            >
+              <Coins className="size-3.5 mr-1" />
+              {open ? '关闭礼物窗' : '打开礼物窗'}
+            </Button>
+          </div>
+        }
+      />
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <SectionCard title="礼物统计与排行规则">
+          <div className="flex flex-col gap-3">
+            <FormField label="排序方式">
+              <Select
+                value={cfg.sortBy}
+                onValueChange={(v) => void update({ sortBy: v as 'time' | 'price' })}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="time">按收到时间排序</SelectItem>
+                  <SelectItem value="price">按累计金额降序</SelectItem>
+                </SelectContent>
+              </Select>
+            </FormField>
+
+            <div className="grid grid-cols-2 gap-3">
+              <FormField label="合并时间窗口 (秒)">
+                <NumberField
+                  min={0}
+                  max={60}
+                  value={cfg.mergeWindowSeconds}
+                  onValueChange={(v) => void update({ mergeWindowSeconds: v ?? 8 })}
+                />
+              </FormField>
+              <FormField label="最低展示金额 (元)">
+                <NumberField
+                  min={0}
+                  value={cfg.minPrice}
+                  onValueChange={(v) => void update({ minPrice: v ?? 0 })}
+                />
+              </FormField>
+            </div>
+
+            <SettingRow title="感谢名单按用户去重合并">
+              <Switch
+                checked={cfg.dedupeThankList}
+                onCheckedChange={(v) => void update({ dedupeThankList: v })}
+              />
+            </SettingRow>
+          </div>
+        </SectionCard>
+
+        <SectionCard
+          title="本场感谢名单汇总"
+          actions={
+            <CopyButton
+              text={summaryText}
+              label="复制感谢文本"
+            />
+          }
+        >
+          {giftList.length === 0 ? (
+            <Empty description="暂无礼物流水" />
+          ) : (
+            <pre className="whitespace-pre-wrap text-xs text-muted-foreground rounded bg-muted/30 p-3 max-h-[300px] overflow-y-auto">
+              {summaryText}
+            </pre>
+          )}
+        </SectionCard>
+      </div>
+    </div>
+  )
+}
