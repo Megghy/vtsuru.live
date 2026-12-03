@@ -64,6 +64,7 @@ import { isTauriRuntime, useClientRuntime } from '../tauri/runtime'
 
 export function ClientFetcherPage() {
   const danmaku = useDanmakuClientStore((s) => s)
+  const isDemoMode = useDesktopAuth((s) => s.isDemoMode)
   const fetcher = useWebFetcherStore((s) => s)
   const todayStats = useDesktopInfo((s) => s.todayStats)
   const dailyHistory = useDesktopInfo((s) => s.dailyHistory)
@@ -126,6 +127,22 @@ export function ClientFetcherPage() {
             >
               注入模拟弹幕
             </Button>
+            {isDemoMode && (
+              <>
+                <Button
+                  variant="outline"
+                  onClick={() => danmaku.emitDemoEvent('enter')}
+                >
+                  注入模拟入场
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => danmaku.emitDemoEvent('follow')}
+                >
+                  注入模拟关注
+                </Button>
+              </>
+            )}
             {danmaku.phase === 'connected' ? (
               <Button
                 size="sm"

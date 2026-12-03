@@ -46,6 +46,31 @@ let activeCleanup: (() => void) | null = null
 let demoTimer: ReturnType<typeof setInterval> | null = null
 let demoSeq = 1
 
+function ingestPacket(
+  rawText: string,
+  roomId: number,
+  publish: (event: DanmakuEventModel) => void,
+) {
+  for (const fn of rawListeners) fn(rawText)
+  let packet: unknown
+  try {
+    packet = JSON.parse(rawText)
+  } catch {
+    return
+  }
+  const event = normalizeRawDanmakuPacket(packet, roomId)
+  if (event) publish(event)
+}
+
+function publishEvent(
+  event: DanmakuEventModel,
+  set: (update: (state: DanmakuClientState) => Partial<DanmakuClientState>) => void,
+) {
+  if (emitter.emit(event)) {
+    set((state) => ({ recentEvents: [event, ...state.recentEvents].slice(0, 200) }))
+  }
+}
+
 export const danmakuClientStore = createStore<DanmakuClientState>((set, get) => ({
   phase: 'stopped',
   mode: 'openlive',
@@ -103,21 +128,9 @@ export const danmakuClientStore = createStore<DanmakuClientState>((set, get) => 
       serverUrl: string,
     ) => {
       session = s
-      unsubRaw = s.onRaw((rawText) => {
-        for (const fn of rawListeners) fn(rawText)
-        try {
-          const parsed = JSON.parse(rawText)
-          const model = normalizeRawDanmakuPacket(parsed, roomId)
-          if (model) {
-            emitter.emit(model)
-            set((state) => ({
-              recentEvents: [model, ...state.recentEvents].slice(0, 200),
-            }))
-          }
-        } catch {
-          // 忽略异常报文
-        }
-      })
+      unsubRaw = s.onRaw((rawText) =>
+        ingestPacket(rawText, roomId, (event) => publishEvent(event, set)),
+      )
       return s.start(abort.signal).then((res) => {
         if (res.success) {
           set({ phase: 'connected', roomId, serverUrl, error: '' })
@@ -220,6 +233,23 @@ export const danmakuClientStore = createStore<DanmakuClientState>((set, get) => 
     const uname = names[seq % names.length] ?? '夜风'
     const uid = 100000 + (seq % 20)
 
+    if (kind === 'enter' || kind === 'follow') {
+      ingestPacket(
+        JSON.stringify({
+          cmd: 'INTERACT_WORD',
+          data: {
+            uid,
+            uname,
+            msg_type: kind === 'follow' ? 2 : 1,
+            timestamp: Math.floor(Date.now() / 1000),
+          },
+        }),
+        roomId,
+        (event) => publishEvent(event, set),
+      )
+      return
+    }
+
     const event: DanmakuEventModel =
       kind === 'gift'
         ? {
@@ -266,29 +296,19 @@ export const danmakuClientStore = createStore<DanmakuClientState>((set, get) => 
                 timestamp: Date.now(),
                 roomId,
               }
-            : kind === 'enter'
-              ? {
-                  id: `demo-${Date.now()}-${seq}`,
-                  kind: 'enter',
-                  uid,
-                  uname,
-                  guardLevel: 0,
-                  timestamp: Date.now(),
-                  roomId,
-                }
-              : {
-                  id: `demo-${Date.now()}-${seq}`,
-                  kind: 'danmaku',
-                  uid,
-                  uname,
-                  msg: msgs[seq % msgs.length] ?? '你好呀',
-                  timestamp: Date.now(),
-                  roomId,
-                  fansMedalLevel: seq % 15,
-                  fansMedalName: '星汐',
-                  fansMedalWearing: seq % 2 === 0,
-                  guardLevel: seq % 5 === 0 ? 3 : 0,
-                }
+            : {
+                id: `demo-${Date.now()}-${seq}`,
+                kind: 'danmaku',
+                uid,
+                uname,
+                msg: msgs[seq % msgs.length] ?? '你好呀',
+                timestamp: Date.now(),
+                roomId,
+                fansMedalLevel: seq % 15,
+                fansMedalName: '星汐',
+                fansMedalWearing: seq % 2 === 0,
+                guardLevel: seq % 5 === 0 ? 3 : 0,
+              }
 
     const rawObj = {
       cmd:
@@ -298,17 +318,12 @@ export const danmakuClientStore = createStore<DanmakuClientState>((set, get) => 
             ? 'SUPER_CHAT_MESSAGE'
             : event.kind === 'guard'
               ? 'GUARD_BUY'
-              : event.kind === 'enter'
-                ? 'INTERACT_WORD'
-                : 'DANMU_MSG',
+              : 'DANMU_MSG',
       data: event,
     }
     const rawText = JSON.stringify(rawObj)
     for (const fn of rawListeners) fn(rawText)
-    emitter.emit(event)
-    set((state) => ({
-      recentEvents: [event, ...state.recentEvents].slice(0, 200),
-    }))
+    publishEvent(event, set)
   },
 }))
 

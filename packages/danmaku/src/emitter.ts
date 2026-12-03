@@ -1,3 +1,4 @@
+import { decodeInteractWordPacket } from './interactWord'
 import type { DanmakuEventKind, DanmakuEventModel } from './types'
 
 export type DanmakuEventHandler = (event: DanmakuEventModel) => void
@@ -88,6 +89,29 @@ function giftAmounts(data: Record<string, unknown>, count: number, defaultValue:
   }
 }
 
+function normalizeInteraction(data: Record<string, unknown>, raw: unknown, fallbackRoomId: number) {
+  const type = toNumber(data.msg_type)
+  const kind = type === 1 ? 'enter' : [2, 4, 5].includes(type) ? 'follow' : null
+  if (!kind) return null
+  const user = asRecord(asRecord(data.uinfo)?.base)
+  const medal = asRecord(data.fans_medal)
+  const timestamp = toNumber(data.timestamp) * 1000 || Date.now()
+  const uid = toNumber(data.uid)
+  const roomId = toNumber(data.room_id, fallbackRoomId)
+  return {
+    id: `${kind}-${roomId}-${uid}-${timestamp}`,
+    kind, roomId, uid, timestamp,
+    uname: toString(data.uname || user?.name, '观众'),
+    uface: toString(data.uface || user?.face) || undefined,
+    guardLevel: toGuardLevel(data.privilege_type),
+    fansMedalLevel: toNumber(medal?.medal_level),
+    fansMedalName: toString(medal?.medal_name) || undefined,
+    fansMedalWearing: toNumber(medal?.is_lighted) === 1,
+    msg: kind === 'follow' ? '关注了主播' : undefined,
+    raw,
+  } satisfies DanmakuEventModel
+}
+
 /**
  * 将 B 站开放平台（LIVE_OPEN_PLATFORM_*）或直连 WSS 原始命令包归一化为统一 DanmakuEventModel。
  */
@@ -98,6 +122,11 @@ export function normalizeRawDanmakuPacket(packet: unknown, fallbackRoomId = 0): 
   if (!cmd) return null
   const data = asRecord(root.data)
   const now = Date.now()
+
+  if (data && (cmd === 'INTERACT_WORD' || cmd === 'INTERACT_WORD_V2')) {
+    const interaction = cmd === 'INTERACT_WORD_V2' ? decodeInteractWordPacket(toString(data.pb)) : data
+    return interaction && normalizeInteraction(interaction, packet, fallbackRoomId)
+  }
 
   if (cmd === 'LIVE_OPEN_PLATFORM_DM' && data) {
     return {

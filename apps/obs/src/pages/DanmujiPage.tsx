@@ -406,7 +406,13 @@ export default function DanmujiPage({ params }: DanmujiPageProps) {
       setMessages((prev) => {
         let next = prev
         for (const ev of batch) {
-          if (ev.kind === 'scDel' || ev.kind === 'liveStart' || ev.kind === 'liveEnd') continue
+          if (
+            ev.kind === 'follow' ||
+            ev.kind === 'scDel' ||
+            ev.kind === 'liveStart' ||
+            ev.kind === 'liveEnd'
+          )
+            continue
           if (ev.kind === 'gift' && !cfg.showGift) continue
           if (ev.kind === 'sc' && !cfg.showSc) continue
           if (ev.kind === 'guard' && !cfg.showGuard) continue

@@ -9,6 +9,7 @@ export const SPEECH_EVENTS = {
   sc: '醒目留言',
   guard: '大航海',
   enter: '入场',
+  follow: '关注',
 } as const
 export type SpeechEvent = keyof typeof SPEECH_EVENTS
 export const SPEECH_FIELDS = {
@@ -62,6 +63,7 @@ function eventType(event: DanmakuEventModel): SpeechEvent | undefined {
     case 'sc':
     case 'guard':
     case 'enter':
+    case 'follow':
       return event.kind
   }
 }

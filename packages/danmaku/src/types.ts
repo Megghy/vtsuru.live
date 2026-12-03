@@ -4,6 +4,7 @@ export type DanmakuEventKind =
   | 'sc'
   | 'guard'
   | 'enter'
+  | 'follow'
   | 'like'
   | 'scDel'
   | 'liveStart'

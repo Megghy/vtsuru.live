@@ -49,6 +49,7 @@ const KIND_TO_EVENT_TYPE: Record<string, EventDataTypes> = {
   sc: EventDataTypes.SC,
   guard: EventDataTypes.Guard,
   enter: EventDataTypes.Enter,
+  follow: EventDataTypes.Follow,
   like: EventDataTypes.Like,
 }
 

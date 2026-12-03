@@ -38,6 +38,7 @@ export const DEFAULT_SPEECH_SETTINGS: SpeechSettings = {
     sc: true,
     guard: true,
     enter: false,
+    follow: false,
   },
   templates: {
     message: singleRule('{name} 说 {message}'),
@@ -46,6 +47,7 @@ export const DEFAULT_SPEECH_SETTINGS: SpeechSettings = {
     sc: singleRule('{name} 发送 {price} 元醒目留言 {message}'),
     guard: singleRule('感谢 {name} 开通 {gift}'),
     enter: singleRule('欢迎 {name} 来到直播间'),
+    follow: singleRule('感谢 {name} 关注直播间'),
   },
   blacklistUsers: [],
   blacklistKeywords: [],
@@ -65,11 +67,13 @@ type LegacyFlatSettings = {
   readSc?: boolean
   readGuard?: boolean
   readEnter?: boolean
+  readFollow?: boolean
   danmakuTemplate?: string
   giftTemplate?: string
   scTemplate?: string
   guardTemplate?: string
   enterTemplate?: string
+  followTemplate?: string
   blockWords?: string[]
 }
 type StoredSpeechSettings = Partial<
@@ -91,6 +95,7 @@ const legacyFields = [
   ['sc', 'readSc', 'scTemplate'],
   ['guard', 'readGuard', 'guardTemplate'],
   ['enter', 'readEnter', 'enterTemplate'],
+  ['follow', 'readFollow', 'followTemplate'],
 ] as const satisfies ReadonlyArray<
   readonly [SpeechEvent, keyof LegacyFlatSettings, keyof LegacyFlatSettings]
 >

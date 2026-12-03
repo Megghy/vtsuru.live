@@ -17,6 +17,30 @@ const event: DanmakuEventModel = {
 }
 
 describe('speech rules', () => {
+  it('migrates follow templates and treats follow and room entry independently', () => {
+    const filter = createSpeechFilter()
+    const policy = migrateSpeechSettings(
+      {
+        followTemplate: '欢迎 {uname} 关注',
+        enabledEvents: { follow: true, enter: false },
+        notificationSound: { events: ['follow'] },
+      },
+      true,
+    )
+    expect(policy.notificationSound.events).toEqual(['follow'])
+    expect(filter.check({ ...event, kind: 'enter' }, policy)).toMatchObject({
+      reason: '事件已关闭',
+    })
+    expect(filter.check({ ...event, kind: 'follow' }, policy)).toMatchObject({
+      type: 'follow',
+      text: '欢迎 Alice 关注',
+    })
+    expect(
+      migrateSpeechSettings({ readFollow: false, enabledEvents: { follow: true } }).enabledEvents
+        .follow,
+    ).toBe(false)
+  })
+
   it('selects conditional rules first and expands placeholders in one pass', () => {
     const result = renderEventSpeech(
       event,
@@ -103,9 +127,15 @@ describe('speech rules', () => {
     expect(migrateSpeechSettings({ combineGiftDelay: 0 }, true).combineGiftDelay).toBe(0)
     expect(
       migrateSpeechSettings(
-        { notificationSound: { enabled: true, events: ['sc', 'follow'], volume: 0.4 } },
+        {
+          notificationSound: {
+            enabled: true,
+            events: ['sc', 'follow', 'unknown-event'],
+            volume: 0.4,
+          },
+        },
         true,
       ).notificationSound,
-    ).toEqual({ enabled: true, events: ['sc'], volume: 0.4 })
+    ).toEqual({ enabled: true, events: ['sc', 'follow'], volume: 0.4 })
   })
 })

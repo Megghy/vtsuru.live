@@ -5,6 +5,40 @@ import { silentWave } from './fixtures/media'
 
 const baseUrl = serveBuiltHosts(test)
 
+test('desktop speech queues follows separately from room entry', async ({ page }) => {
+  await page.route(/\/api\//, (route) => route.fulfill({ json: { code: 200, data: {} } }))
+  await page.goto(`${baseUrl()}/client/read-danmaku?demo=1`)
+  const fetcher = page.getByRole('button', { name: 'EventFetcher', exact: true })
+  const speech = page.getByRole('button', { name: 'TTS 读弹幕', exact: true })
+  await fetcher.click()
+  await page.getByRole('button', { name: '停止采集' }).click()
+  await speech.click()
+  await page.getByRole('button', { name: '暂停', exact: true }).click()
+  const selectFollow = async () => {
+    await page.getByRole('tab', { name: '事件模板' }).click()
+    await page.getByRole('combobox', { name: '事件', exact: true }).click()
+    await page.getByRole('option', { name: '关注', exact: true }).click()
+  }
+  await selectFollow()
+  await page.getByRole('switch', { name: '朗读此事件' }).check()
+  await page.getByRole('textbox', { name: '模板 1' }).fill('欢迎 {name} 关注')
+  await page.getByRole('switch', { name: '自动朗读' }).check()
+
+  await fetcher.click()
+  await page.getByRole('button', { name: '注入模拟入场' }).click()
+  await page.getByRole('button', { name: '注入模拟关注' }).click()
+  await speech.click()
+  const queue = page.getByRole('list', { name: '待播列表' }).getByRole('listitem')
+  await expect(queue).toHaveCount(1)
+  await expect(queue.first()).toContainText(/欢迎 .+ 关注/)
+  await expect(page.getByRole('list', { name: '处理记录' })).toContainText('事件已关闭')
+
+  await page.reload()
+  await selectFollow()
+  await expect(page.getByRole('switch', { name: '朗读此事件' })).toBeChecked()
+  await expect(page.getByRole('textbox', { name: '模板 1' })).toHaveValue('欢迎 {name} 关注')
+})
+
 test('desktop speech previews its chime and persists event selection and volume', async ({
   page,
 }) => {
