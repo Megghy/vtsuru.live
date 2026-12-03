@@ -5,6 +5,7 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableFooter,
   TableHead,
   TableHeader,
   TableRow,
@@ -12,6 +13,7 @@ import {
 import { ArrowDown, ArrowUp, Pin } from 'lucide-react'
 
 import type { PublicSongItem } from '../../api/types'
+import { LoadMoreSongs, useProgressiveSongs } from './ProgressiveSongs'
 import { SongListActions, conditionLabels, type SongListActionProps } from './SongListCard'
 import type { SongSort } from './songSort'
 
@@ -166,6 +168,7 @@ export function TraditionalSongList({
   sort: SongSort
   onSort: (key: SortKey) => void
 }) {
+  const pages = useProgressiveSongs(songs, fixedHeight, 48)
   return (
     <div
       className={cn(
@@ -175,6 +178,7 @@ export function TraditionalSongList({
       )}
     >
       <Table
+        containerRef={pages.viewport}
         role="table"
         aria-label="歌曲列表"
         className="block @min-[840px]/song-table:table @min-[840px]/song-table:table-fixed"
@@ -219,7 +223,7 @@ export function TraditionalSongList({
           role="rowgroup"
           className="block @min-[840px]/song-table:table-row-group"
         >
-          {songs.map((song) => (
+          {pages.visible.map((song) => (
             <SongTableRow
               key={song.key}
               song={song}
@@ -230,6 +234,18 @@ export function TraditionalSongList({
             />
           ))}
         </TableBody>
+        {pages.hasMore && (
+          <TableFooter className="block @min-[840px]/song-table:table-footer-group">
+            <TableRow className="block @min-[840px]/song-table:table-row">
+              <TableCell
+                colSpan={columns.length + 1}
+                className="block @min-[840px]/song-table:table-cell"
+              >
+                <LoadMoreSongs pages={pages} />
+              </TableCell>
+            </TableRow>
+          </TableFooter>
+        )}
       </Table>
     </div>
   )

@@ -63,6 +63,7 @@ import { CardSongList } from './song-list/CardSongList'
 import { CompactSongList } from './song-list/CompactSongList'
 import { GallerySongList } from './song-list/GallerySongList'
 import { ImmersiveSongList } from './song-list/ImmersiveSongList'
+import { ProgressiveSongs } from './song-list/ProgressiveSongs'
 import {
   defaultSongFilters,
   hasSongGuardRequirement,
@@ -701,6 +702,7 @@ function SongListPage() {
               />
             ) : templateId === 'traditional' ? (
               <TraditionalSongList
+                key={songFilterKey}
                 songs={filteredSongs}
                 fixedHeight={appearance.fixedHeight}
                 getActions={getActions}
@@ -757,22 +759,19 @@ function SongListPage() {
                 {...facetProps}
               />
             ) : (
-              <div
-                className={cn(
-                  template.grid,
-                  appearance.fixedHeight &&
-                    'max-h-[min(68dvh,44rem)] overflow-y-auto scrollbar-thin',
-                )}
-              >
-                {filteredSongs.map((song) => (
+              <ProgressiveSongs
+                key={songFilterKey}
+                songs={filteredSongs}
+                className={template.grid}
+                fixedHeight={appearance.fixedHeight}
+                renderSong={(song) => (
                   <SongListCard
-                    key={song.key}
                     song={song}
                     template={template}
                     {...getActions(song)}
                   />
-                ))}
-              </div>
+                )}
+              />
             )}
           </div>
         </div>

@@ -3,8 +3,6 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import type { PublicSongItem } from '../../api/types'
 
-const pageSize = 24
-
 interface ProgressiveSongsProps {
   songs: PublicSongItem[]
   className: string
@@ -12,12 +10,7 @@ interface ProgressiveSongsProps {
   renderSong: (song: PublicSongItem) => ReactNode
 }
 
-export function ProgressiveSongs({
-  songs,
-  className,
-  fixedHeight,
-  renderSong,
-}: ProgressiveSongsProps) {
+export function useProgressiveSongs(songs: PublicSongItem[], fixedHeight: boolean, pageSize = 24) {
   const [limit, setLimit] = useState(pageSize)
   const viewport = useRef<HTMLDivElement>(null)
   const sentinel = useRef<HTMLDivElement>(null)
@@ -39,30 +32,62 @@ export function ProgressiveSongs({
     return () => observer.disconnect()
   }, [fixedHeight, hasMore, nextLimit])
 
+  return {
+    visible: songs.slice(0, limit),
+    limit,
+    total: songs.length,
+    hasMore,
+    viewport,
+    sentinel,
+    loadMore: () => setLimit(nextLimit),
+  }
+}
+
+export function LoadMoreSongs({
+  pages,
+  className,
+}: {
+  pages: ReturnType<typeof useProgressiveSongs>
+  className?: string
+}) {
+  if (!pages.hasMore) return null
   return (
     <div
-      ref={viewport}
+      ref={pages.sentinel}
+      className={cn('flex-center py-2', className)}
+    >
+      <Button
+        variant="outline"
+        onClick={pages.loadMore}
+      >
+        加载更多 ({pages.limit} / {pages.total})
+      </Button>
+    </div>
+  )
+}
+
+export function ProgressiveSongs({
+  songs,
+  className,
+  fixedHeight,
+  renderSong,
+}: ProgressiveSongsProps) {
+  const pages = useProgressiveSongs(songs, fixedHeight)
+  return (
+    <div
+      ref={pages.viewport}
       className={cn(
         className,
         fixedHeight && 'max-h-[min(68dvh,44rem)] overflow-y-auto scrollbar-thin',
       )}
     >
-      {songs.slice(0, limit).map((song) => (
+      {pages.visible.map((song) => (
         <Fragment key={song.key}>{renderSong(song)}</Fragment>
       ))}
-      {hasMore && (
-        <div
-          ref={sentinel}
-          className="col-span-full flex-center py-2"
-        >
-          <Button
-            variant="outline"
-            onClick={() => setLimit(nextLimit)}
-          >
-            加载更多 ({limit} / {songs.length})
-          </Button>
-        </div>
-      )}
+      <LoadMoreSongs
+        pages={pages}
+        className="col-span-full"
+      />
     </div>
   )
 }

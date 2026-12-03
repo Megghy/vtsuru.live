@@ -204,3 +204,27 @@ test('legacy filter links reopen the same catalog and sharing preserves active f
   await expect(catalog.getByRole('article')).toHaveCount(1)
   await expect(catalog.getByRole('article').first()).toHaveAccessibleName('曲目 01')
 })
+
+test('traditional rows and standard cards append additional pages for large catalogs', async ({
+  page,
+}) => {
+  const url = `${hostUrl()}/@cover-fixture/songs?songTemplate=`
+  await page.goto(`${url}traditional`)
+  const table = page.getByRole('table', { name: '歌曲列表' })
+  await expect(table.getByRole('button', { name: '曲目 48', exact: true })).toBeAttached()
+  await expect(table.getByRole('button', { name: '曲目 49', exact: true })).toHaveCount(0)
+  await table.evaluate((element) => {
+    const viewport = element.parentElement
+    if (viewport) viewport.scrollTop = viewport.scrollHeight
+  })
+  await expect(table.getByRole('button', { name: '曲目 60', exact: true })).toBeAttached()
+
+  await page.goto(`${url}standard`)
+  const favorites = page.getByRole('button', { name: /^收藏：曲目 / })
+  await expect(favorites).toHaveCount(24)
+  await favorites.first().evaluate((button) => {
+    const viewport = button.closest('[data-slot=surface-card]')?.parentElement
+    if (viewport) viewport.scrollTop = viewport.scrollHeight
+  })
+  await expect(favorites).toHaveCount(48)
+})
