@@ -29,13 +29,7 @@ import { postApiQaReply } from '@vtsuru/api/generated/qa'
 import {
   Badge,
   Button,
-  CopyButton,
   PageHeader,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   SimpleTooltip,
   StatMetric,
   StatusBadge,
@@ -46,10 +40,10 @@ import {
   toast,
 } from '@vtsuru/ui'
 import {
-  ExternalLink,
   MessageSquareHeart,
   RefreshCw,
   Send,
+  Share2,
   Settings2,
   ShieldBan,
   Trash2,
@@ -65,6 +59,7 @@ import { QuestionBoxInboxTab } from './question-box/QuestionBoxInboxTab'
 import { QuestionBoxSentTab, QuestionBoxTrashTab } from './question-box/QuestionBoxSentAndTrashTabs'
 import { QuestionBoxSettingsTab } from './question-box/QuestionBoxSettingsTab'
 import { QuestionExportCardDialog } from './question-box/QuestionExportCardDialog'
+import { QuestionObsDialog, QuestionShareDialog } from './question-box/QuestionShareDialogs'
 import {
   createDemoReceiveQuestions,
   DEMO_QA_TAGS,
@@ -84,7 +79,8 @@ export default function QuestionBoxManagePage() {
   const accountId = account?.id
 
   const [mainTab, setMainTab] = useState('inbox')
-  const [selectedShareTag, setSelectedShareTag] = useState('__none__')
+  const [shareOpen, setShareOpen] = useState(false)
+  const [obsOpen, setObsOpen] = useState(false)
 
   const [demoQuestions, setDemoQuestions] = useState<QAItem[]>(createDemoReceiveQuestions)
   const [demoSentQuestions] = useState<QAItem[]>([])
@@ -195,14 +191,8 @@ export default function QuestionBoxManagePage() {
     })
 
   const publicQaBase = `${getStudioOrigin()}/@${encodeURIComponent(account?.name || 'demo')}/question-box`
-  const publicQaUrl =
-    selectedShareTag && selectedShareTag !== '__none__'
-      ? `${publicQaBase}?tag=${encodeURIComponent(selectedShareTag)}`
-      : publicQaBase
-
   const obsDisplayUrl = buildObsUrl('/obs/question-display', {
     id: account?.id || 10001,
-    token: account?.token || undefined,
   })
 
   const updateQuestionInCache = (id: number, patch: Partial<QAItem>) => {
@@ -574,45 +564,19 @@ export default function QuestionBoxManagePage() {
         }
         actions={
           <>
-            <Select
-              value={selectedShareTag}
-              onValueChange={(v) => {
-                if (v) setSelectedShareTag(v)
-              }}
-            >
-              <SelectTrigger className="w-36">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__none__">不附加话题</SelectItem>
-                {tags
-                  .filter((t) => t.visiable)
-                  .map((t) => (
-                    <SelectItem
-                      key={t.name}
-                      value={t.name}
-                    >
-                      #{t.name}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
-            <CopyButton
-              text={publicQaUrl}
-              label="复制提问箱链接"
-              toastMessage="提问箱地址已复制"
-            />
-            <CopyButton
-              text={obsDisplayUrl}
-              label="复制 OBS 投屏"
-              toastMessage="OBS 投屏地址已复制"
-            />
             <Button
               variant="outline"
-              onClick={() => window.open(obsDisplayUrl, '_blank', 'noopener,noreferrer')}
+              onClick={() => setShareOpen(true)}
             >
-              <ExternalLink className="size-3.5" />
-              预览 OBS
+              <Share2 />
+              分享提问箱
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => setObsOpen(true)}
+            >
+              <Tv />
+              OBS 组件
             </Button>
             <Button
               variant="brand"
@@ -776,6 +740,22 @@ export default function QuestionBoxManagePage() {
         </TabsContent>
       </Tabs>
 
+      <QuestionShareDialog
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+        name={account?.name || 'VTsuru'}
+        baseUrl={publicQaBase}
+        tags={tags}
+      />
+      <QuestionObsDialog
+        open={obsOpen}
+        onOpenChange={setObsOpen}
+        sourceUrl={obsDisplayUrl}
+        onWorkbench={() => {
+          setObsOpen(false)
+          void navigate({ to: '/question-display' })
+        }}
+      />
       <QuestionExportCardDialog
         question={exportQuestion}
         accountName={account?.name || 'VTsuru'}
