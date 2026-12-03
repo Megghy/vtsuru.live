@@ -1,12 +1,6 @@
 import { appCacheDir, dirname, join } from '@tauri-apps/api/path'
 import { mkdir, writeTextFile } from '@tauri-apps/plugin-fs'
-import { unwrapOk } from '@vtsuru/api'
-import { getApiObsStoreSyncGetState } from '@vtsuru/api/generated/obs-store'
 import type { DanmakuEventModel } from '@vtsuru/danmaku'
-import { resolveObsSyncChannel } from '@vtsuru/danmaku/engines'
-import { patchObsStoreRuntime, updateObsStoreState } from '@vtsuru/live-dashboard'
-import { parseObsStoreData } from '@vtsuru/shared'
-import { toast } from '@vtsuru/ui'
 import EasySpeech from 'easy-speech'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
@@ -15,7 +9,6 @@ import { isTauriRuntime, safeInvoke, strictInvoke } from '../tauri/runtime'
 import { desktopKvGet, desktopKvSet, readPreviousDesktopKv } from '../tauri/storage'
 import { danmakuClientStore } from './danmakuClientStore'
 import { desktopAuthStore } from './desktopAuthStore'
-import { subscribeObsInputVolume } from './obsStore'
 
 // --- TTS 读弹幕服务 ---
 
@@ -287,172 +280,6 @@ export const speechStore = createStore<SpeechState>((set, get) => ({
 
 export function useSpeechStore<T>(selector: (state: SpeechState) => T): T {
   return useStore(speechStore, selector)
-}
-
-// --- PNGtuber 音频驱动 ---
-
-interface PngtuberDriverState {
-  channel: string
-  audioMode: 'microphone' | 'obs'
-  deviceId: string
-  obsInput: string
-  running: boolean
-  volume: number
-  speaking: boolean
-  muted: boolean
-  activeExpression: string
-  expressions: Array<{ id: string; name: string }>
-  init: () => Promise<void>
-  setConfig: (
-    patch: Partial<Pick<PngtuberDriverState, 'channel' | 'audioMode' | 'deviceId' | 'obsInput'>>,
-  ) => void
-  start: () => Promise<void>
-  stop: () => void
-  toggleMute: () => void
-  switchExpression: (id: string) => Promise<void>
-}
-
-let pngMicCleanup: (() => void) | null = null
-let pngObsUnsub: (() => void) | null = null
-let pendingExpressionSync = Promise.resolve()
-
-export const pngtuberStore = createStore<PngtuberDriverState>((set, get) => ({
-  channel: 'default',
-  audioMode: 'microphone',
-  deviceId: 'default',
-  obsInput: '',
-  running: false,
-  volume: 0,
-  speaking: false,
-  muted: false,
-  activeExpression: 'idle',
-  expressions: [
-    { id: 'idle', name: '待机默认' },
-    { id: 'happy', name: '开心眯眼' },
-    { id: 'sing', name: '歌唱状态' },
-    { id: 'afk', name: '暂离挂机' },
-  ],
-
-  async init() {
-    if (desktopAuthStore.getState().isDemoMode) return
-    try {
-      const channel = resolveObsSyncChannel(get().channel)
-      const snapshot = unwrapOk(
-        await getApiObsStoreSyncGetState({ component: 'pngtuber', channel }),
-      )
-      if (channel !== resolveObsSyncChannel(get().channel)) return
-      const data = parseObsStoreData(snapshot.data)
-      const config = parseObsStoreData(data?.config ?? data?.settings) ?? data
-      const runtime = parseObsStoreData(data?.runtime ?? data?.state) ?? data
-      if (Array.isArray(config?.expressions)) {
-        const expressions = config.expressions.flatMap((item: unknown) => {
-          const expression = parseObsStoreData(item)
-          const { id, name } = expression ?? {}
-          return typeof id === 'string' && typeof name === 'string' ? [{ id, name }] : []
-        })
-        set({ expressions })
-      }
-      if (typeof runtime?.expressionId === 'string') set({ activeExpression: runtime.expressionId })
-    } catch {
-      // ignore
-    }
-  },
-
-  setConfig(patch) {
-    set(patch)
-  },
-
-  async start() {
-    get().stop()
-    set({ running: true })
-
-    if (desktopAuthStore.getState().isDemoMode) {
-      const demoTimer = setInterval(() => {
-        if (get().muted) {
-          set({ volume: 0, speaking: false })
-          return
-        }
-        const vol = Math.random() * 0.75
-        set({ volume: vol, speaking: vol > 0.16 })
-      }, 150)
-      pngMicCleanup = () => clearInterval(demoTimer)
-      return
-    }
-
-    if (get().audioMode === 'obs' && get().obsInput) {
-      pngObsUnsub = subscribeObsInputVolume(get().obsInput, (level) => {
-        if (get().muted) {
-          set({ volume: 0, speaking: false })
-          return
-        }
-        set({ volume: level, speaking: level > 0.08 })
-      })
-      return
-    }
-
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: get().deviceId && get().deviceId !== 'default' ? { deviceId: get().deviceId } : true,
-      })
-      const ctx = new AudioContext()
-      const src = ctx.createMediaStreamSource(stream)
-      const analyser = ctx.createAnalyser()
-      analyser.fftSize = 256
-      src.connect(analyser)
-      const data = new Uint8Array(analyser.frequencyBinCount)
-      let raf = 0
-      const loop = () => {
-        analyser.getByteFrequencyData(data)
-        let sum = 0
-        for (let i = 0; i < data.length; i += 1) sum += data[i] ?? 0
-        const avg = sum / Math.max(1, data.length) / 255
-        set({ volume: avg, speaking: !get().muted && avg > 0.06 })
-        raf = requestAnimationFrame(loop)
-      }
-      raf = requestAnimationFrame(loop)
-      pngMicCleanup = () => {
-        cancelAnimationFrame(raf)
-        stream.getTracks().forEach((t) => t.stop())
-        void ctx.close()
-      }
-    } catch {
-      set({ running: false })
-    }
-  },
-
-  stop() {
-    pngMicCleanup?.()
-    pngMicCleanup = null
-    pngObsUnsub?.()
-    pngObsUnsub = null
-    set({ running: false, volume: 0, speaking: false })
-  },
-
-  toggleMute() {
-    set((s) => ({ muted: !s.muted, speaking: false }))
-  },
-
-  async switchExpression(id) {
-    set({ activeExpression: id })
-    const { account, isDemoMode } = desktopAuthStore.getState()
-    if (!account || isDemoMode) return
-    const channel = get().channel
-    pendingExpressionSync = pendingExpressionSync
-      .then(async () => {
-        if (desktopAuthStore.getState().account?.id !== account.id) return
-        await updateObsStoreState('pngtuber', channel, (state) =>
-          patchObsStoreRuntime(state, { expressionId: id }),
-        )
-      })
-      .catch((error) => {
-        toast.error(error instanceof Error ? error.message : 'OBS 表情同步失败')
-      })
-    await pendingExpressionSync
-  },
-}))
-
-export function usePngtuberStore<T>(selector: (state: PngtuberDriverState) => T): T {
-  return useStore(pngtuberStore, selector)
 }
 
 // --- 网易云原生协议 & NowPlaying 落盘 ---

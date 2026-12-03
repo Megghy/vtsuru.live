@@ -1,3 +1,4 @@
+import { createAudioGate } from '@vtsuru/shared'
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 
 const deviceKey = 'pngtuber:obs:microphone'
@@ -19,25 +20,6 @@ function measureVolume(analyser: AnalyserNode, data: Float32Array<ArrayBuffer>, 
   let energy = 0
   for (const sample of data) energy += sample * sample
   return Math.min(100, Math.sqrt(energy / data.length) * 260 * gain)
-}
-
-function createVoiceGate() {
-  let speaking = false
-  let crossedAt: number | undefined
-  return (volume: number, cfg: VoiceSettings) => {
-    const crossed = speaking ? volume < cfg.closeThreshold : volume >= cfg.threshold
-    if (!crossed) {
-      crossedAt = undefined
-      return speaking
-    }
-    const now = performance.now()
-    crossedAt ??= now
-    if (now - crossedAt >= (speaking ? cfg.releaseDelay : cfg.attackDelay)) {
-      speaking = !speaking
-      crossedAt = undefined
-    }
-    return speaking
-  }
 }
 
 function stopTracks(stream: MediaStream | undefined) {
@@ -156,11 +138,11 @@ export function usePngtuberMicrophone(enabled: boolean, debug: boolean, cfg: Voi
       if (audio.state === 'suspended') await audio.resume()
       if (abort.signal.aborted) return
       const data = new Float32Array(analyser.fftSize)
-      const gate = createVoiceGate()
+      const gate = createAudioGate()
       const tick = () => {
         const settings = getSettings()
         const volume = measureVolume(analyser, data, settings.gain)
-        const speaking = gate(volume, settings)
+        const speaking = gate.sample(volume, performance.now(), settings)
         setResult((last) =>
           last?.request === request &&
           last.sample.volume === volume &&

@@ -9,7 +9,8 @@ import { danmakuClientStore } from '../stores/danmakuClientStore'
 import { desktopAuthStore } from '../stores/desktopAuthStore'
 import { infoStore, subscribeLiveEdgeChange } from '../stores/infoStore'
 import { obsStore } from '../stores/obsStore'
-import { pngtuberStore, speechStore } from '../stores/speechAndMediaStore'
+import { pngtuberStore } from '../stores/pngtuberStore'
+import { speechStore } from '../stores/speechAndMediaStore'
 import { streamClipStore } from '../stores/streamClipStore'
 import { vtsStore } from '../stores/vtsStore'
 import { dispatchDesktopNotification } from '../tauri/notifications'
@@ -286,12 +287,9 @@ async function executeActionNode(
       }
       case ActionType.PNGTUBER_EXPRESSION:
         if (cfg.pngtuberExpressionId) {
-          await pngtuberStore.getState().switchExpression(cfg.pngtuberExpressionId)
-          if ((cfg.pngtuberDurationMs ?? 5000) > 0) {
-            setTimeout(() => {
-              void pngtuberStore.getState().switchExpression('idle')
-            }, cfg.pngtuberDurationMs ?? 5000)
-          }
+          await pngtuberStore
+            .getState()
+            .switchExpression(cfg.pngtuberExpressionId, cfg.pngtuberDurationMs ?? 5000)
         }
         break
       case ActionType.VTS_HOTKEY:

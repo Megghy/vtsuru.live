@@ -55,3 +55,4 @@ export {
 } from './mystery-box'
 
 export { DEFAULT_VOICE_AVATARS_STATE, type VoiceAvatarMember } from './voice-avatars'
+export { createAudioGate, type AudioGateOptions } from './pngtuber-audio-gate'

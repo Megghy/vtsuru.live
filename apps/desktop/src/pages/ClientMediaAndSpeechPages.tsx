@@ -1,9 +1,6 @@
-import { Link, useLocation } from '@tanstack/react-router'
-import { resolveObsSyncChannel } from '@vtsuru/danmaku/engines'
 import {
   Badge,
   Button,
-  buttonVariants,
   FormField,
   Input,
   NumberField,
@@ -27,7 +24,6 @@ import {
 import {
   Download,
   History,
-  Mic,
   Palette,
   Pause,
   Play,
@@ -44,7 +40,7 @@ import { useEffect, useState } from 'react'
 import { SectionCard } from '../components/SectionCard'
 import { TranscriptionProfileFields } from '../components/TranscriptionProfileFields'
 import { useObsStore } from '../stores/obsStore'
-import { usePngtuberStore, useSpeechStore } from '../stores/speechAndMediaStore'
+import { useSpeechStore } from '../stores/speechAndMediaStore'
 import { useTranscriptionStore } from '../stores/transcriptionStore'
 import { useVtsStore, type VtsMacro, type VtsPreset } from '../stores/vtsStore'
 import { createProfile } from '../transcription/settings'
@@ -781,130 +777,6 @@ export function ClientVtsPage() {
           </div>
         </TabsContent>
       </Tabs>
-    </div>
-  )
-}
-
-export function ClientPngtuberPage() {
-  const routeChannel = useLocation({
-    select: ({ search }) => (typeof search.channel === 'string' ? search.channel : undefined),
-  })
-  const channel = usePngtuberStore((s) => s.channel)
-  const audioMode = usePngtuberStore((s) => s.audioMode)
-  const running = usePngtuberStore((s) => s.running)
-  const volume = usePngtuberStore((s) => s.volume)
-  const speaking = usePngtuberStore((s) => s.speaking)
-  const muted = usePngtuberStore((s) => s.muted)
-  const activeExpression = usePngtuberStore((s) => s.activeExpression)
-  const expressions = usePngtuberStore((s) => s.expressions)
-  const init = usePngtuberStore((s) => s.init)
-  const setConfig = usePngtuberStore((s) => s.setConfig)
-  const start = usePngtuberStore((s) => s.start)
-  const stop = usePngtuberStore((s) => s.stop)
-  const toggleMute = usePngtuberStore((s) => s.toggleMute)
-  const switchExpression = usePngtuberStore((s) => s.switchExpression)
-
-  useEffect(() => {
-    if (typeof routeChannel === 'string')
-      setConfig({ channel: resolveObsSyncChannel(routeChannel) })
-    void init()
-  }, [init, routeChannel, setConfig])
-
-  return (
-    <div className="flex flex-col gap-4 p-4">
-      <PageHeader
-        title="PNGtuber 音频实时驱动"
-        description="采集本地麦克风或 OBS 音频电平并实时推送口型、音量电平与表情状态到 OBS 浏览器源"
-        actions={
-          <div className="flex items-center gap-2">
-            <Link
-              to="/pngtuber/model"
-              search={{ channel: resolveObsSyncChannel(channel) }}
-              className={buttonVariants({ variant: 'outline' })}
-            >
-              模型设置
-            </Link>
-            <StatusBadge tone={running ? 'success' : 'neutral'}>
-              {running ? (speaking ? '说话中' : '监听中') : '未启动'}
-            </StatusBadge>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={toggleMute}
-            >
-              {muted ? '取消静音' : '一键闭麦'}
-            </Button>
-            {running ? (
-              <Button
-                size="sm"
-                variant="destructive"
-                onClick={stop}
-              >
-                <Square className="size-3.5 mr-1" />
-                停止驱动
-              </Button>
-            ) : (
-              <Button
-                size="sm"
-                onClick={() => void start()}
-              >
-                <Mic className="size-3.5 mr-1" />
-                启动驱动
-              </Button>
-            )}
-          </div>
-        }
-      />
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <SectionCard title="采集输入配置">
-          <div className="flex flex-col gap-3">
-            <FormField
-              label="同步通道名"
-              htmlFor="desktop-pngtuber-channel"
-            >
-              <Input
-                id="desktop-pngtuber-channel"
-                value={channel}
-                onChange={(e) => setConfig({ channel: e.target.value })}
-              />
-            </FormField>
-            <FormField label="音频来源">
-              <Select
-                value={audioMode}
-                onValueChange={(v) => setConfig({ audioMode: v as 'microphone' | 'obs' })}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="microphone">系统麦克风 (WebAudio)</SelectItem>
-                  <SelectItem value="obs">OBS 指定音轨电平 (InputVolumeMeters)</SelectItem>
-                </SelectContent>
-              </Select>
-            </FormField>
-
-            <FormField label={`实时音量电平 (${Math.round(volume * 100)}%)`}>
-              <Progress value={Math.min(100, Math.round(volume * 100))} />
-            </FormField>
-          </div>
-        </SectionCard>
-
-        <SectionCard title="表情状态切换">
-          <div className="grid grid-cols-2 gap-2">
-            {expressions.map((exp) => (
-              <Button
-                key={exp.id}
-                size="sm"
-                variant={activeExpression === exp.id ? 'default' : 'outline'}
-                onClick={() => void switchExpression(exp.id)}
-              >
-                {exp.name}
-              </Button>
-            ))}
-          </div>
-        </SectionCard>
-      </div>
     </div>
   )
 }

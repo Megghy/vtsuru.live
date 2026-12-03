@@ -188,3 +188,130 @@ test('Studio joins a protected collab room and streams as the signed-in member',
   await expect(page.getByText('当前房间：ABC123')).toHaveCount(0)
   await expect.poll(() => events).toContainEqual(['leave', { userId: account.id }])
 })
+
+test('desktop PNGtuber publishes captured audio and channel controls, then releases the microphone', async ({
+  page,
+}, info) => {
+  const account = { id: 562, name: '桌面立绘验收' }
+  const channel = 'studio_mic'
+  const topic = `pngtuber:channel:${account.id}:${channel}`
+  let state = { expressionId: 'first', muted: false, away: false, volume: 0, isSpeaking: false }
+  const frames: Array<{ volume: number; isSpeaking: boolean; source: string }> = []
+  const controls: unknown[] = []
+  await mockRealtimeGateway(page, (method, args) => {
+    if (args[0] !== topic) return undefined
+    if (method === 'Subscribe') return [topic, 'state', state]
+    if (method !== 'Publish') return undefined
+    if (args[1] === 'audio') {
+      const frame = args[2] as (typeof frames)[number]
+      frames.push(frame)
+      state = { ...state, volume: frame.volume, isSpeaking: frame.isSpeaking }
+    } else if (args[1] === 'control') {
+      const control = args[2] as Partial<typeof state>
+      controls.push(control)
+      state = { ...state, ...control }
+    }
+    if (state.muted || state.away) state = { ...state, volume: 0, isSpeaking: false }
+    return [topic, 'state', state]
+  })
+  await page.route(api, (route) => {
+    const { pathname } = new URL(route.request().url())
+    const data =
+      pathname === '/api/account/self'
+        ? account
+        : pathname === '/api/obs-store/sync/get-state'
+          ? {
+              hash: 'fixture',
+              changed: true,
+              data: JSON.stringify({
+                inputMode: 'client',
+                threshold: 20,
+                defaultExpressionId: 'first',
+                expressions: expressions(hostUrl()),
+              }),
+            }
+          : null
+    return route.fulfill({ json: { code: 200, data } })
+  })
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'vtsuru:cookie',
+      JSON.stringify({ cookie: 'fixture-token', refreshDate: Date.now() }),
+    )
+    const devices = [{ deviceId: 'fixture-microphone', label: '验收麦克风', kind: 'audioinput' }]
+    Object.defineProperty(navigator.mediaDevices, 'enumerateDevices', {
+      value: async () => devices,
+    })
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+      value: async (constraints: MediaStreamConstraints) => {
+        if (
+          (constraints.audio as MediaTrackConstraints).deviceId &&
+          (constraints.audio as MediaTrackConstraints).deviceId instanceof Object
+        ) {
+          const selected = (constraints.audio as MediaTrackConstraints)
+            .deviceId as ConstrainDOMStringParameters
+          if (selected.exact !== 'fixture-microphone')
+            throw new Error('Incorrect microphone selection')
+        } else throw new Error('Missing microphone selection')
+        const source = new AudioContext()
+        const destination = source.createMediaStreamDestination()
+        const oscillator = source.createOscillator()
+        oscillator.connect(destination)
+        oscillator.start()
+        await source.resume()
+        Object.assign(window, { fixtureTracks: destination.stream.getTracks() })
+        if (sessionStorage.getItem('hold-microphone')) {
+          await new Promise<void>((resolve) => {
+            window.addEventListener('release-microphone', () => resolve(), { once: true })
+          })
+        }
+        return destination.stream
+      },
+    })
+  })
+  await page.goto(`${hostUrl()}/client/pngtuber?channel=${channel}`)
+  await page.getByRole('combobox', { name: '麦克风' }).click()
+  await page.getByRole('option', { name: '验收麦克风' }).click()
+  await page.getByRole('button', { name: '启动驱动' }).click()
+  await expect(page.getByText('说话中', { exact: true })).toBeVisible()
+  await expect
+    .poll(() =>
+      frames.some((frame) => frame.source === 'client' && frame.volume > 20 && frame.isSpeaking),
+    )
+    .toBe(true)
+  await page.getByRole('button', { name: 'other', exact: true }).click()
+  await expect.poll(() => controls).toContainEqual({ expressionId: 'other', durationMs: 0 })
+  await page.getByRole('button', { name: '一键闭麦' }).click()
+  await expect(page.getByText('实时音量电平 (0%)')).toBeVisible()
+  await page.getByRole('button', { name: '取消静音' }).click()
+  await expect(page.getByText('说话中', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '暂离', exact: true }).click()
+  await expect.poll(() => controls).toContainEqual({ away: true })
+  await expect(page.getByText('实时音量电平 (0%)')).toBeVisible()
+  await page.getByRole('button', { name: '结束暂离' }).click()
+  await expect(page.getByText('说话中', { exact: true })).toBeVisible()
+  await page.screenshot({ path: info.outputPath('desktop-pngtuber-driving.png') })
+  await page.getByRole('button', { name: '停止驱动' }).click()
+  await expect.poll(() => frames.at(-1)).toEqual({ volume: 0, isSpeaking: false, source: 'client' })
+  const ready = await page.evaluate(() =>
+    (window as unknown as { fixtureTracks: MediaStreamTrack[] }).fixtureTracks.map(
+      (track) => track.readyState,
+    ),
+  )
+  expect(ready).toEqual(['ended'])
+  await expect(page.getByRole('textbox', { name: '同步通道名' })).toBeEnabled()
+  await page.evaluate(() => sessionStorage.setItem('hold-microphone', '1'))
+  await page.getByRole('button', { name: '启动驱动' }).click()
+  const trackIsLive = () =>
+    page.evaluate(() =>
+      (window as unknown as { fixtureTracks: MediaStreamTrack[] }).fixtureTracks.some(
+        (track) => track.readyState === 'live',
+      ),
+    )
+  await expect.poll(trackIsLive).toBe(true)
+  await page.getByRole('button', { name: '停止驱动' }).click()
+  await page.evaluate(() => window.dispatchEvent(new Event('release-microphone')))
+  await expect.poll(trackIsLive).toBe(false)
+  await expect(page.getByRole('button', { name: '启动驱动' })).toBeVisible()
+  await expect.poll(() => frames.at(-1)).toEqual({ volume: 0, isSpeaking: false, source: 'client' })
+})

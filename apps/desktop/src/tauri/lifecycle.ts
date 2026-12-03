@@ -11,9 +11,10 @@ import { infoStore } from '../stores/infoStore'
 import { obsStore } from '../stores/obsStore'
 import { opsStore } from '../stores/opsStore'
 import { overlayWindowStore } from '../stores/overlayWindowStore'
+import { pngtuberStore } from '../stores/pngtuberStore'
 import { rpcServerStore } from '../stores/rpcServerStore'
 import { settingsStore } from '../stores/settingsStore'
-import { musicBridgeStore, pngtuberStore, speechStore } from '../stores/speechAndMediaStore'
+import { musicBridgeStore, speechStore } from '../stores/speechAndMediaStore'
 import { streamClipStore, reportStreamClipError } from '../stores/streamClipStore'
 import { transcriptionStore } from '../stores/transcriptionStore'
 import { vtsStore } from '../stores/vtsStore'
@@ -50,7 +51,10 @@ export async function checkClientAppUpdate(silent = true): Promise<void> {
 }
 
 export async function gracefulExitDesktopClient(): Promise<void> {
-  await Promise.race([webFetcherStore.getState().stop(), new Promise((r) => setTimeout(r, 1500))])
+  await Promise.race([
+    Promise.all([webFetcherStore.getState().stop(), pngtuberStore.getState().stop()]),
+    new Promise((r) => setTimeout(r, 1500)),
+  ])
   await infoStore
     .getState()
     .flushStats()
@@ -159,6 +163,7 @@ export async function initDesktopEcosystem(): Promise<() => void> {
   ])
 
   cleanupCallbacks.push(() => {
+    void pngtuberStore.getState().stop()
     void streamClipStore.getState().stop().catch(reportStreamClipError)
   })
 

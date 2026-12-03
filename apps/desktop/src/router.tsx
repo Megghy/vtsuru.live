@@ -158,10 +158,7 @@ const vtsRoute = createRoute({
 const pngtuberRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: '/pngtuber',
-  component: lazyNamedRoute(
-    () => import('./pages/ClientMediaAndSpeechPages'),
-    'ClientPngtuberPage',
-  ),
+  component: lazyNamedRoute(() => import('./pages/ClientPngtuberPage'), 'ClientPngtuberPage'),
 })
 
 const readDanmakuRoute = createRoute({
