@@ -115,16 +115,20 @@ function validateQueue(
 ) {
   if (settings.maxWaitingSize > 0 && queue.length >= settings.maxWaitingSize)
     throw new Error('待播队列已满')
-  if (
-    settings.maxSongsPerUser > 0 &&
-    queue.filter((entry) => entry.requesterKey === userKey).length >= settings.maxSongsPerUser
-  ) {
-    throw new Error('已达到单人待播上限')
+  const state = desktopMusicPlayer.getState()
+  if (settings.maxSongsPerUser > 0) {
+    const waiting = queue.filter((entry) => entry.requesterKey === userKey)
+    const current = state.currentRequest
+    const playingRequest =
+      current?.requesterKey === userKey && !waiting.some((entry) => entry.id === current.id)
+    if (waiting.length + Number(playingRequest) >= settings.maxSongsPerUser) {
+      throw new Error('已达到单人点播上限')
+    }
   }
   if (!song || settings.preventDuplicateInQueue === false) return
-  const state = desktopMusicPlayer.getState()
   const tracks = queue.map((entry) => entry.track)
-  if (state.current && (state.playing || state.loading)) tracks.push(state.current)
+  if (state.current && (state.playing || state.loading || state.currentRequest))
+    tracks.push(state.current)
   if (
     tracks.some((track) => {
       if (track.source === 'library')
@@ -139,6 +143,22 @@ function validateQueue(
     throw new Error('曲目已在待播或播放中')
 }
 
+type RequestCommand = { kind: 'cancel' } | { kind: 'skip' } | { kind: 'order'; songName: string }
+
+function parseCommand(text: string, settings: SettingMusicRequest): RequestCommand | undefined {
+  const message = text.normalize('NFKC').trim()
+  const command = normalize(message)
+  if (!command) return
+  if (settings.allowCancelCommand && command === normalize(settings.cancelPrefix || '取消点歌'))
+    return { kind: 'cancel' }
+  if (settings.allowSkipCommand && command === normalize(settings.skipPrefix || '切歌'))
+    return { kind: 'skip' }
+  const prefix = normalize(settings.orderPrefix || '点歌')
+  if (!prefix || !command.startsWith(prefix)) return
+  const songName = message.slice(prefix.length).trim()
+  if (songName) return { kind: 'order', songName }
+}
+
 export function startDesktopMusicRequests() {
   let active = true
   let pending = Promise.resolve()
@@ -149,8 +169,7 @@ export function startDesktopMusicRequests() {
     account: DesktopAccount,
     settings: SettingMusicRequest,
     event: DanmakuEventModel,
-    command: string,
-    songName: string | undefined,
+    action: RequestCommand,
   ) {
     if (!active || desktopAuthStore.getState().account?.id !== account.id) return
     if (scope !== account.id) {
@@ -160,7 +179,7 @@ export function startDesktopMusicRequests() {
     const player = desktopMusicPlayer.getState()
     await player.init()
     const userKey = String(event.uid || event.openId || event.uname)
-    if (settings.allowCancelCommand && command === normalize(settings.cancelPrefix || '取消点歌')) {
+    if (action.kind === 'cancel') {
       const entry = desktopMusicPlayer
         .getState()
         .queue.findLast((item) => item.requesterKey === userKey)
@@ -170,7 +189,17 @@ export function startDesktopMusicRequests() {
       }
       return
     }
-    if (!songName) return
+    if (action.kind === 'skip') {
+      const current = desktopMusicPlayer.getState().currentRequest
+      if (!current) return
+      const isOwner = account.biliUserId > 0 && event.uid === account.biliUserId
+      if (current.requesterKey !== userKey && !isOwner && event.guardLevel === 0) {
+        throw new Error('仅点歌人本人、主播或大航海可切歌')
+      }
+      await player.skipRequest(current)
+      return
+    }
+    const { songName } = action
     validateViewer(account, settings, event)
     const bypass = event.guardLevel > 0 && settings.guardIgnoreCooldown
     if (!bypass && (cooldowns.get(userKey) ?? 0) > Date.now()) throw new Error('点歌仍在冷却中')
@@ -209,17 +238,10 @@ export function startDesktopMusicRequests() {
       event.kind !== 'danmaku'
     )
       return
-    const message = (event.msg ?? '').normalize('NFKC').trim()
-    const command = normalize(message)
-    if (!command) return
-    const prefix = normalize(settings.orderPrefix || '点歌')
-    const songName =
-      prefix && command.startsWith(prefix) ? message.slice(prefix.length).trim() : undefined
-    const cancel =
-      settings.allowCancelCommand && command === normalize(settings.cancelPrefix || '取消点歌')
-    if (!songName && !cancel) return
+    const action = parseCommand(event.msg ?? '', settings)
+    if (!action) return
     pending = pending
-      .then(() => receive(account, settings, event, command, songName))
+      .then(() => receive(account, settings, event, action))
       .catch((error: unknown) => {
         if (active && desktopAuthStore.getState().account?.id === account.id) {
           toast.warning(

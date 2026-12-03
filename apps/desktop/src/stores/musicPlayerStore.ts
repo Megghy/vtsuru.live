@@ -18,6 +18,7 @@ export type { DesktopMusicTrack } from './musicPlayerLibrary'
 interface MusicPlayerState {
   queue: QueueEntry[]
   current: DesktopMusicTrack | null
+  currentRequest: QueueEntry | null
   playing: boolean
   loading: boolean
   position: number
@@ -33,6 +34,7 @@ interface MusicPlayerState {
   playNow: (track: DesktopMusicTrack) => Promise<void>
   playFromQueue: (id: string) => Promise<void>
   next: () => Promise<void>
+  skipRequest: (request: QueueEntry) => Promise<void>
   toggle: () => Promise<void>
   seek: (seconds: number) => void
   clearHistory: () => Promise<void>
@@ -112,6 +114,7 @@ function createAudioPlayer(
     handle('error', () => {
       if (!get().loading) {
         stopAudio()
+        set({ currentRequest: null })
         syncPlaying(null, false)
         reportMusicError(new Error(`无法播放《${track.title}》`))
       }
@@ -122,6 +125,7 @@ function createAudioPlayer(
   function watchEnd(audio: HTMLAudioElement, track: DesktopMusicTrack, advance: boolean) {
     const ended = () => {
       if (active !== audio) return
+      set({ currentRequest: null })
       syncPlaying(track, false)
       if (advance && get().queue.length) void get().next().catch(reportMusicError)
     }
@@ -147,16 +151,18 @@ function createAudioPlayer(
     }
   }
 
-  async function play(track: DesktopMusicTrack, queueId?: string) {
+  async function play(track: DesktopMusicTrack, entry?: QueueEntry) {
+    const queueId = entry?.id
     const started = ++revision
     currentQueueId = queueId
     stopAudio()
     syncPlaying(null, false)
-    set({ current: track, loading: true, position: 0, duration: 0 })
+    set({ current: track, currentRequest: null, loading: true, position: 0, duration: 0 })
     let audio: HTMLAudioElement | undefined
     try {
       audio = await start(track, started)
       if (!audio || started !== revision) return
+      if (entry?.requesterKey) set({ currentRequest: entry })
       if (queueId) await finishEntry(queueId, 'played')
       if (started === revision) currentQueueId = undefined
     } finally {
@@ -166,6 +172,14 @@ function createAudioPlayer(
         if (audio) watchEnd(audio, track, currentQueueId === undefined)
       }
     }
+  }
+
+  function clearCurrent() {
+    revision += 1
+    currentQueueId = undefined
+    stopAudio()
+    syncPlaying(null, false)
+    set({ current: null, currentRequest: null, loading: false, position: 0, duration: 0 })
   }
 
   function toggleActive() {
@@ -181,17 +195,22 @@ function createAudioPlayer(
     }
   }
 
-  return { play, toggleActive, seek, getCurrentQueueId: () => currentQueueId }
+  return { play, clearCurrent, toggleActive, seek, getCurrentQueueId: () => currentQueueId }
 }
 
 export const desktopMusicPlayer = createStore<MusicPlayerState>((set, get) => {
   const { init, readQueue, append, finishEntry, clearHistory } = createMusicLibrary(set, get)
-  const { play, toggleActive, seek, getCurrentQueueId } = createAudioPlayer(set, get, finishEntry)
+  const { play, clearCurrent, toggleActive, seek, getCurrentQueueId } = createAudioPlayer(
+    set,
+    get,
+    finishEntry,
+  )
 
   return {
     queue: [],
     history: [],
     current: null,
+    currentRequest: null,
     playing: false,
     loading: false,
     position: 0,
@@ -202,12 +221,18 @@ export const desktopMusicPlayer = createStore<MusicPlayerState>((set, get) => {
     playNow: (track) => play(track),
     async playFromQueue(id) {
       const entry = (await readQueue()).find((item) => item.id === id)
-      if (entry) await play(entry.track, id)
+      if (entry) await play(entry.track, entry)
     },
     async next() {
       const [entry] = await readQueue()
       if (!entry) throw new Error('待播队列为空')
-      await play(entry.track, entry.id)
+      await play(entry.track, entry)
+    },
+    async skipRequest(request) {
+      const [entry] = await readQueue()
+      if (get().currentRequest !== request || get().loading) return
+      if (entry) await play(entry.track, entry)
+      else clearCurrent()
     },
     async toggle() {
       const queue = await readQueue()
@@ -216,10 +241,10 @@ export const desktopMusicPlayer = createStore<MusicPlayerState>((set, get) => {
       const toggled = toggleActive()
       if (toggled) return toggled
       const retry = queue.find((entry) => entry.id === getCurrentQueueId())
-      if (retry) return play(retry.track, retry.id)
+      if (retry) return play(retry.track, retry)
       if (current) return play(current)
       const [first] = queue
-      if (first) return play(first.track, first.id)
+      if (first) return play(first.track, first)
       throw new Error('请先添加待播曲目')
     },
     seek,

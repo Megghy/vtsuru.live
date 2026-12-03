@@ -503,6 +503,7 @@ test('desktop applies account music request rules to room messages while off the
           id: 42,
           name: '点歌规则主播',
           biliRoomId: roomId,
+          biliId: 42,
           settings: {
             musicRequest: {
               enabled: true,
@@ -519,6 +520,8 @@ test('desktop applies account music request rules to room messages while off the
               guardAutoPin: true,
               allowCancelCommand: true,
               cancelPrefix: '撤回',
+              allowSkipCommand: true,
+              skipPrefix: '换一首',
             },
           },
         },
@@ -545,6 +548,14 @@ test('desktop applies account music request rules to room messages while off the
           { key: 'b', name: '晚安', from: 1, id: 43, author: [] },
           { key: 'c', name: '第三首', from: 1, id: 44, author: [] },
         ],
+      },
+    }),
+  )
+  await page.route('**/api/music/resolve?*', (route) =>
+    route.fulfill({
+      json: {
+        code: 200,
+        data: { proxyStreamUrl: new URL('/music-fixture/online.wav', page.url()).href },
       },
     }),
   )
@@ -588,7 +599,7 @@ test('desktop applies account music request rules to room messages while off the
   emit(4, '唱 晚安', { guard: 3 })
   emit(5, '唱 第三首', { guard: 3, roomId: roomId + 1 })
   emit(4, '唱 第三首', { guard: 3 })
-  await expect(page.getByText(/观众 4 · 已达到单人待播上限/)).toBeVisible()
+  await expect(page.getByText(/观众 4 · 已达到单人点播上限/)).toBeVisible()
 
   await page.getByRole('button', { name: '点歌控制台' }).click()
   const rows = page.getByRole('list', { name: '待播队列' }).getByRole('listitem')
@@ -602,4 +613,18 @@ test('desktop applies account music request rules to room messages while off the
   emit(2, '唱 第三首', { medal: 3 })
   await expect(rows).toHaveCount(2)
   await expect(rows.nth(1)).toContainText('第三首')
+
+  await rows.nth(1).getByRole('button', { name: '播放 第三首' }).click()
+  await expect(rows).toHaveCount(1)
+  await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
+  emit(2, '唱 晴天', { guard: 3 })
+  await expect(page.getByText(/观众 2 · 已达到单人点播上限/)).toBeVisible()
+  emit(3, '换一首', { medal: 3 })
+  await expect(page.getByText(/观众 3 · 仅点歌人本人、主播或大航海可切歌/)).toBeVisible()
+  await expect(rows).toHaveCount(1)
+  emit(42, '换一首')
+  await expect(rows).toHaveCount(0)
+  await expect(page.getByRole('list', { name: '播放历史' })).toContainText('晚安')
+  emit(4, '换一首')
+  await expect(page.getByText('暂无播放曲目')).toBeVisible()
 })
