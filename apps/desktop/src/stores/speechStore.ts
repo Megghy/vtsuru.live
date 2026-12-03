@@ -3,6 +3,7 @@ import { clearTimeout, setTimeout } from 'worker-timers'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 
+import { playNotificationSound } from '../tauri/notifications'
 import { desktopKvSet } from '../tauri/storage'
 import { danmakuClientStore } from './danmakuClientStore'
 import { createSpeechBroadcast } from './speechBroadcast'
@@ -112,6 +113,14 @@ export const speechStore = createStore<SpeechState>((set, get) => {
     active = playback
     set({ isSpeaking: true, speakingText: next.text })
     try {
+      const { notificationSound } = settings
+      if (
+        next.type &&
+        notificationSound.enabled &&
+        notificationSound.volume > 0 &&
+        notificationSound.events.includes(next.type)
+      )
+        playNotificationSound('chime', notificationSound.volume)
       await playSpeech(next.text, settings, canSpeech, playback.signal)
       if (!playback.signal.aborted) record(next)
     } catch (error) {

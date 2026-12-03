@@ -101,5 +101,11 @@ describe('speech rules', () => {
       ),
     ).toMatchObject({ templates, blacklistUsers: ['旧用户'], minGiftPrice: 0, combineGiftDelay: 2 })
     expect(migrateSpeechSettings({ combineGiftDelay: 0 }, true).combineGiftDelay).toBe(0)
+    expect(
+      migrateSpeechSettings(
+        { notificationSound: { enabled: true, events: ['sc', 'follow'], volume: 0.4 } },
+        true,
+      ).notificationSound,
+    ).toEqual({ enabled: true, events: ['sc'], volume: 0.4 })
   })
 })

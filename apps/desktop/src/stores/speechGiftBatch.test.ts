@@ -3,12 +3,14 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { speechStore } from './speechStore'
 
-const { emit, play, save } = vi.hoisted(() => ({
+const { emit, play, save, chime } = vi.hoisted(() => ({
   emit: { event: undefined as ((event: DanmakuEventModel) => void) | undefined },
   play: vi.fn(async (_text: string) => {}),
   save: vi.fn(async () => {}),
+  chime: vi.fn(),
 }))
 
+vi.mock('../tauri/notifications', () => ({ playNotificationSound: chime }))
 vi.mock('../tauri/storage', () => ({
   desktopKvGet: async () => null,
   readPreviousDesktopKv: async () => null,
@@ -52,6 +54,7 @@ const gift: DanmakuEventModel = {
 beforeEach(async () => {
   vi.useFakeTimers({ now: 0 })
   play.mockClear()
+  chime.mockClear()
   await speechStore.getState().init()
   await speechStore.getState().updateSettings({ enabled: true, combineGiftDelay: 2 })
 })
@@ -107,4 +110,28 @@ it('isolates gifts by room, sender, gift identity and expired windows and clears
   store.remove(speechStore.getState().queue[0]!.id)
   expect(vi.getTimerCount()).toBe(0)
   expect(play).not.toHaveBeenCalled()
+})
+
+it('chimes once for a selected event when playback starts, not at enqueue or for manual speech', async () => {
+  const store = speechStore.getState()
+  await store.updateSettings({
+    notificationSound: { enabled: true, events: ['gift'], volume: 0.3 },
+  })
+  store.togglePause()
+  emit.event!(gift)
+  emit.event!({ ...gift, id: 'gift-2' })
+  store.speakText('试听')
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(chime).not.toHaveBeenCalled()
+  store.togglePause()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(chime.mock.calls).toEqual([['chime', 0.3]])
+  expect(play).toHaveBeenCalledTimes(2)
+  await store.updateSettings({
+    notificationSound: { enabled: true, events: ['message'], volume: 0 },
+  })
+  emit.event!({ ...gift, id: 'message', kind: 'danmaku', msg: '静音' })
+  await vi.advanceTimersByTimeAsync(0)
+  expect(chime).toHaveBeenCalledTimes(1)
+  expect(play).toHaveBeenCalledTimes(3)
 })

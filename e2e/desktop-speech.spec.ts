@@ -5,6 +5,36 @@ import { silentWave } from './fixtures/media'
 
 const baseUrl = serveBuiltHosts(test)
 
+test('desktop speech previews its chime and persists event selection and volume', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const start = OscillatorNode.prototype.start
+    OscillatorNode.prototype.start = function (...args) {
+      document.documentElement.dataset.speechChime = 'started'
+      return start.apply(this, args)
+    }
+  })
+  await page.route(/\/api\//, (route) => route.fulfill({ json: { code: 200, data: {} } }))
+  await page.goto(`${baseUrl()}/client/read-danmaku?demo=1`)
+  const filters = page.getByRole('tab', { name: '过滤与队列规则' })
+  const sound = page.getByRole('switch', { name: '播报提示音', exact: true })
+  const messageSound = page.getByRole('switch', { name: '普通弹幕提示音' })
+  const volume = page.getByLabel('提示音音量（%）')
+  await filters.click()
+  await sound.check()
+  await messageSound.check()
+  await volume.fill('35')
+  await volume.press('Tab')
+  await page.getByRole('button', { name: '试听提示音' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-speech-chime', 'started')
+  await page.reload()
+  await filters.click()
+  await expect(sound).toBeChecked()
+  await expect(messageSound).toBeChecked()
+  await expect(volume).toHaveValue('35')
+})
+
 test('desktop speech filters events, moves waiting entries and skips to the next playable item', async ({
   page,
 }, info) => {

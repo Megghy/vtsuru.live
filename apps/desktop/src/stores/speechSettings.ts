@@ -1,5 +1,5 @@
 import { desktopKvGet, readPreviousDesktopKv } from '../tauri/storage'
-import { singleRule, type SpeechEvent, type SpeechPolicy } from './speechRules'
+import { singleRule, SPEECH_EVENTS, type SpeechEvent, type SpeechPolicy } from './speechRules'
 
 export interface SpeechSettings extends SpeechPolicy {
   enabled: boolean
@@ -12,6 +12,7 @@ export interface SpeechSettings extends SpeechPolicy {
   outputDeviceId: string
   combineGiftDelay: number
   timedBroadcast: { enabled: boolean; intervalMinutes: number; texts: string[] }
+  notificationSound: { enabled: boolean; events: SpeechEvent[]; volume: number }
 }
 
 export const SPEECH_KEY = 'Setting.Speech'
@@ -29,6 +30,7 @@ export const DEFAULT_SPEECH_SETTINGS: SpeechSettings = {
   outputDeviceId: 'default',
   combineGiftDelay: 0,
   timedBroadcast: { enabled: false, intervalMinutes: 10, texts: [] },
+  notificationSound: { enabled: false, events: ['sc', 'guard'], volume: 0.5 },
   enabledEvents: {
     message: true,
     gift: true,
@@ -71,12 +73,15 @@ type LegacyFlatSettings = {
   blockWords?: string[]
 }
 type StoredSpeechSettings = Partial<
-  Omit<SpeechSettings, 'templates' | 'enabledEvents' | 'timedBroadcast'>
+  Omit<SpeechSettings, 'templates' | 'enabledEvents' | 'timedBroadcast' | 'notificationSound'>
 > &
   LegacyFlatSettings & {
     templates?: Partial<SpeechSettings['templates']>
     enabledEvents?: Partial<SpeechSettings['enabledEvents']>
     timedBroadcast?: Partial<SpeechSettings['timedBroadcast']>
+    notificationSound?: Partial<Omit<SpeechSettings['notificationSound'], 'events'>> & {
+      events?: string[]
+    }
     speechInfo?: { voice?: string; rate?: number; pitch?: number; volume?: number }
   }
 
@@ -121,6 +126,16 @@ export function migrateSpeechSettings(
             saved.timedBroadcast?.intervalMinutes ?? defaults.timedBroadcast.intervalMinutes,
           ),
         ),
+      ),
+    },
+    notificationSound: {
+      enabled: saved.notificationSound?.enabled ?? defaults.notificationSound.enabled,
+      events: (saved.notificationSound?.events ?? defaults.notificationSound.events).filter(
+        (event): event is SpeechEvent => Object.hasOwn(SPEECH_EVENTS, event),
+      ),
+      volume: Math.min(
+        1,
+        Math.max(0, saved.notificationSound?.volume ?? defaults.notificationSound.volume),
       ),
     },
     voiceName: saved.voiceName ?? saved.speechInfo?.voice ?? defaults.voiceName,

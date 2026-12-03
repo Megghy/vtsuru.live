@@ -28,6 +28,7 @@ import {
 } from '../stores/speechRules'
 import { MAX_GIFT_COMBINE_SECONDS, type SpeechSettings } from '../stores/speechSettings'
 import { useSpeechStore } from '../stores/speechStore'
+import { SpeechNotificationSettings } from './SpeechNotificationSettings'
 
 type PanelProps = {
   settings: SpeechSettings
@@ -325,6 +326,10 @@ export function SpeechFilterPanel(props: PanelProps) {
             onChange={(queueFullStrategy) => updateSettings({ queueFullStrategy })}
           />
         </FormField>
+        <SpeechNotificationSettings
+          settings={settings.notificationSound}
+          onChange={(notificationSound) => updateSettings({ notificationSound })}
+        />
         <Replacements {...props} />
       </div>
     </SectionCard>
