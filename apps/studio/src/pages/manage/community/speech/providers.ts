@@ -1,20 +1,23 @@
-import { ApiHttpError, getDefaultApiEndpoints, getDefaultAuthSession, unwrapOk } from '@vtsuru/api'
+import {
+  fetchTtsVoiceCatalog,
+  isHostedSpeechProvider,
+  synthesizeHostedSpeech,
+  synthesizeTtsAudio,
+  ttsAudioUrl,
+  unwrapOk,
+} from '@vtsuru/api'
 import type {
   PostApiTtsMimoVoicesCustomBody,
   PutApiTtsMimoVoicesCustomIdBody,
   ResponseMimoCustomVoice,
-  TtsSynthesizeRequest,
 } from '@vtsuru/api/generated'
 import {
   deleteApiTtsMimoVoicesCustomId,
   getApiTtsHealth,
   getApiTtsMimoVoicesCustom,
-  getApiTtsVoices,
-  getGetApiTtsAzureUrl,
   getGetApiTtsMimoCustomUrl,
   getGetApiTtsMimoUrl,
   postApiTtsMimoVoicesCustom,
-  postApiTtsSynthesize,
   putApiTtsMimoVoicesCustomId,
 } from '@vtsuru/api/generated/tts'
 import EasySpeech from 'easy-speech'
@@ -37,49 +40,6 @@ const DASH_SCOPE_TTS_ENDPOINT =
 const DASH_SCOPE_CUSTOMIZATION_ENDPOINT =
   'https://dashscope.aliyuncs.com/api/v1/services/audio/tts/customization'
 const MIMO_CHAT_COMPLETIONS_URL = 'https://api.xiaomimimo.com/v1/chat/completions'
-
-function speechUrl(path: string, token: string | null): string {
-  const url = new URL(path, getDefaultApiEndpoints().origin)
-  if (token) url.searchParams.set('token', token)
-  return url.toString()
-}
-
-function speechErrorMessage(value: unknown): string | undefined {
-  if (!value || typeof value !== 'object') return undefined
-  if ('details' in value && typeof value.details === 'string') return value.details
-  if ('error' in value && typeof value.error === 'string') return value.error
-  if ('message' in value && typeof value.message === 'string') return value.message
-  return undefined
-}
-
-async function synthesizeServerSpeech(
-  request: TtsSynthesizeRequest,
-  accountToken?: string | null,
-  signal?: AbortSignal,
-): Promise<Blob> {
-  try {
-    const audio = await postApiTtsSynthesize(request, {
-      headers: createAuthHeaders(accountToken),
-      signal,
-    })
-    if (audio instanceof Blob) return audio
-    throw new Error(speechErrorMessage(audio) ?? 'TTS 服务未返回音频')
-  } catch (error) {
-    if (error instanceof ApiHttpError) {
-      throw new Error(speechErrorMessage(error.body) ?? error.message, { cause: error })
-    }
-    throw error
-  }
-}
-
-function getAuthToken(accountToken?: string | null): string | null {
-  return accountToken || getDefaultAuthSession().token || null
-}
-
-function createAuthHeaders(accountToken?: string | null): Record<string, string> {
-  const token = getAuthToken(accountToken)
-  return token ? { Authorization: `Bearer ${token}` } : {}
-}
 
 export const AZURE_LANGUAGES: ReadonlyArray<VoiceOption> = [
   { label: '中文 (普通话)', value: 'zh-CN' },
@@ -309,12 +269,7 @@ export async function fetchProviderVoices(
     if (cached && cached.length > 0) return cached
   }
 
-  const voices = await getApiTtsVoices(
-    { provider: providerId },
-    {
-      headers: createAuthHeaders(accountToken),
-    },
-  )
+  const voices = await fetchTtsVoiceCatalog(providerId, accountToken)
   let mapped: VoiceOption[]
   if (providerId === 'azure') {
     const localeNames = new Intl.DisplayNames(['zh-CN'], { type: 'language' })
@@ -573,7 +528,6 @@ export async function synthesizeSpeechByProvider(params: {
   mimoCustomVoices?: ResponseMimoCustomVoice[]
 }): Promise<SynthesisOutput> {
   const { text, settings, accountToken, mimoCustomVoices = [] } = params
-  const token = getAuthToken(accountToken)
   const provider = settings.provider
 
   if (provider === 'local') {
@@ -582,16 +536,18 @@ export async function synthesizeSpeechByProvider(params: {
     return { kind: 'local' }
   }
 
-  if (provider === 'azure') {
-    const url = getGetApiTtsAzureUrl({
-      text,
-      voice: settings.providers.azure.azureVoice || 'zh-CN-XiaoxiaoNeural',
-      language: settings.providers.azure.azureLanguage || 'zh-CN',
-      rate: settings.speechInfo.rate,
-      pitch: settings.speechInfo.pitch,
-      streaming: true,
-    })
-    return { kind: 'url', url: speechUrl(url, token) }
+  if (isHostedSpeechProvider(provider)) {
+    const cfg =
+      provider === 'azure'
+        ? {
+            voice: settings.providers.azure.azureVoice,
+            language: settings.providers.azure.azureLanguage,
+          }
+        : settings.providers[provider]
+    return synthesizeHostedSpeech(
+      { provider, text, ...cfg, rate: settings.speechInfo.rate, pitch: settings.speechInfo.pitch },
+      accountToken,
+    )
   }
 
   if (provider === 'api') {
@@ -622,7 +578,7 @@ export async function synthesizeSpeechByProvider(params: {
     const url = voice.startsWith('custom:')
       ? getGetApiTtsMimoCustomUrl({ text, voiceId: Number(voice.slice('custom:'.length)) })
       : getGetApiTtsMimoUrl({ text, voice, styleTag: cfg.mimoStyleTag || undefined })
-    return { kind: 'url', url: speechUrl(url, token) }
+    return { kind: 'url', url: ttsAudioUrl(url, accountToken) }
   }
 
   if (provider === 'cosyvoice') {
@@ -631,7 +587,7 @@ export async function synthesizeSpeechByProvider(params: {
       const blob = await synthesizeCosyVoiceDirect(text, settings, cfg.apiKey)
       return { kind: 'blob', blob }
     }
-    const blob = await synthesizeServerSpeech(
+    const blob = await synthesizeTtsAudio(
       {
         provider,
         text,
@@ -673,21 +629,5 @@ export async function synthesizeSpeechByProvider(params: {
     return { kind: 'blob', blob: await resp.blob() }
   }
 
-  // grok-tts / qwen-tts
-  const serverCfg =
-    provider === 'grok-tts' ? settings.providers['grok-tts'] : settings.providers['qwen-tts']
-  const blob = await synthesizeServerSpeech(
-    {
-      provider,
-      text,
-      voice: serverCfg.voice,
-      language: serverCfg.language,
-      rate: settings.speechInfo.rate,
-      pitch: 1,
-      streaming: false,
-    },
-    accountToken,
-    AbortSignal.timeout(65_000),
-  )
-  return { kind: 'blob', blob }
+  throw new Error('不支持的语音引擎')
 }

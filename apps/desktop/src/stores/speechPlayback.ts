@@ -1,3 +1,4 @@
+import { isHostedSpeechProvider, synthesizeHostedSpeech } from '@vtsuru/api'
 import EasySpeech from 'easy-speech'
 
 import type { SpeechSettings } from './speechSettings'
@@ -13,9 +14,8 @@ export function loadLocalVoices() {
     }))
 }
 
-function playAudio(text: string, settings: SpeechSettings, signal: AbortSignal) {
-  if (!settings.customApiUrl.trim()) throw new Error('请先配置 TTS API 地址')
-  const url = settings.customApiUrl.replaceAll('{text}', encodeURIComponent(text))
+function playAudio(url: string, settings: SpeechSettings, signal: AbortSignal) {
+  signal.throwIfAborted()
   const audio = new Audio(url)
   audio.volume = settings.volume
   return new Promise<void>((resolve, reject) => {
@@ -61,9 +61,32 @@ export async function playSpeech(
   signal: AbortSignal,
 ) {
   signal.throwIfAborted()
-  if (settings.provider === 'custom-api') return playAudio(text, settings, signal)
+  const { provider, rate, pitch } = settings
+  if (provider === 'custom-api') {
+    const address = settings.customApiUrl.trim()
+    if (!address) throw new Error('请先配置 TTS API 地址')
+    return playAudio(
+      address.replace(/\{\{\s*text\s*\}\}|\{text\}/g, encodeURIComponent(text)),
+      settings,
+      signal,
+    )
+  }
+  if (isHostedSpeechProvider(provider)) {
+    const output = await synthesizeHostedSpeech(
+      { provider, text, ...settings.hostedVoices[provider], rate, pitch },
+      undefined,
+      signal,
+    )
+    if (output.kind === 'url') return playAudio(output.url, settings, signal)
+    const url = URL.createObjectURL(output.blob)
+    try {
+      return await playAudio(url, settings, signal)
+    } finally {
+      URL.revokeObjectURL(url)
+    }
+  }
   if (!available) throw new Error('系统语音库不可用')
-  const { voiceName, rate, pitch, volume } = settings
+  const { voiceName, volume } = settings
   const voice = EasySpeech.voices().find(({ name }) => name === voiceName)
   return new Promise<void>((resolve, reject) => {
     const abort = () => {

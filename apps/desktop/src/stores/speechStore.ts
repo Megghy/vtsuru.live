@@ -57,8 +57,9 @@ export const speechStore = createStore<SpeechState>((set, get) => {
   const broadcast = createSpeechBroadcast(
     () => {
       const { isPaused, queue, canSpeech, settings } = get()
-      const hasVoice =
-        settings.provider === 'browser' ? canSpeech : settings.customApiUrl.trim() !== ''
+      let hasVoice = true
+      if (settings.provider === 'browser') hasVoice = canSpeech
+      if (settings.provider === 'custom-api') hasVoice = settings.customApiUrl.trim() !== ''
       return hasVoice && !isPaused && !active && !queue.length
     },
     (text) => get().speakText(text),

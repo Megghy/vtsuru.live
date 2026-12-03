@@ -1,3 +1,4 @@
+import { isHostedSpeechProvider } from '@vtsuru/api'
 import {
   Button,
   FormField,
@@ -23,6 +24,7 @@ import { SectionCard } from '../components/SectionCard'
 import type { SpeechSettings } from '../stores/speechSettings'
 import { useSpeechStore } from '../stores/speechStore'
 import { SpeechBroadcastPanel } from './SpeechBroadcastPanel'
+import { SpeechHostedVoiceFields } from './SpeechHostedVoiceFields'
 import { SpeechRulesPanel, SpeechFilterPanel, SpeechQueuePanel } from './speechPanels'
 
 function SpeechEnginePanel({
@@ -36,6 +38,7 @@ function SpeechEnginePanel({
   const voices = useSpeechStore((s) => s.voices)
   const speakText = useSpeechStore((s) => s.speakText)
   const [testLine, setTestLine] = useState('欢迎来到 VTsuru 桌面客户端语音测试')
+  const provider = settings.provider
   return (
     <SectionCard title="引擎与声线设置">
       <div className="flex flex-col gap-3">
@@ -43,7 +46,9 @@ function SpeechEnginePanel({
           <Select
             value={settings.provider}
             onValueChange={(v) =>
-              (v === 'browser' || v === 'custom-api') && updateSettings({ provider: v })
+              v !== null &&
+              (v === 'browser' || v === 'custom-api' || isHostedSpeechProvider(v)) &&
+              updateSettings({ provider: v })
             }
           >
             <SelectTrigger aria-label="朗读引擎">
@@ -54,11 +59,14 @@ function SpeechEnginePanel({
                 系统语音库 ({canSpeech ? `${voices.length} 个可用音色` : '不可用'})
               </SelectItem>
               <SelectItem value="custom-api">外部自定义 HTTP 音频接口</SelectItem>
+              <SelectItem value="azure">Azure Speech</SelectItem>
+              <SelectItem value="grok-tts">Grok TTS</SelectItem>
+              <SelectItem value="qwen-tts">通义千问 TTS</SelectItem>
             </SelectContent>
           </Select>
         </FormField>
 
-        {settings.provider === 'browser' ? (
+        {provider === 'browser' && (
           <FormField label="系统语音音色">
             <Select
               value={settings.voiceName}
@@ -79,7 +87,8 @@ function SpeechEnginePanel({
               </SelectContent>
             </Select>
           </FormField>
-        ) : (
+        )}
+        {provider === 'custom-api' && (
           <FormField label="HTTP API URL 模板 (含 {text})">
             <Input
               aria-label="HTTP API URL 模板"
@@ -88,6 +97,14 @@ function SpeechEnginePanel({
               onChange={(e) => void updateSettings({ customApiUrl: e.target.value })}
             />
           </FormField>
+        )}
+        {isHostedSpeechProvider(provider) && (
+          <SpeechHostedVoiceFields
+            key={provider}
+            provider={provider}
+            settings={settings}
+            updateSettings={updateSettings}
+          />
         )}
 
         <div className="grid grid-cols-3 gap-3">
@@ -100,15 +117,17 @@ function SpeechEnginePanel({
               onValueChange={(v) => void updateSettings({ rate: v ?? 1 })}
             />
           </FormField>
-          <FormField label="音调">
-            <NumberField
-              min={0.5}
-              max={2}
-              step={0.1}
-              value={settings.pitch}
-              onValueChange={(v) => void updateSettings({ pitch: v ?? 1 })}
-            />
-          </FormField>
+          {(provider === 'browser' || provider === 'custom-api' || provider === 'azure') && (
+            <FormField label="音调">
+              <NumberField
+                min={0.5}
+                max={2}
+                step={0.1}
+                value={settings.pitch}
+                onValueChange={(v) => void updateSettings({ pitch: v ?? 1 })}
+              />
+            </FormField>
+          )}
           <FormField label="音量">
             <NumberField
               min={0}

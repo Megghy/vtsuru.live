@@ -17,6 +17,39 @@ const event: DanmakuEventModel = {
 }
 
 describe('speech rules', () => {
+  it('restores legacy engine preferences and keeps each hosted voice independent', () => {
+    const settings = migrateSpeechSettings(
+      {
+        voiceType: 'grok-tts',
+        provider: 'local',
+        providers: {
+          azure: { azureVoice: 'ja-JP-Test', azureLanguage: 'ja-JP' },
+          'grok-tts': { voice: 'rex', language: 'en' },
+          'qwen-tts': { voice: 'longxiaochun' },
+        },
+      },
+      true,
+    )
+    expect(settings).toMatchObject({
+      provider: 'grok-tts',
+      hostedVoices: {
+        azure: { voice: 'ja-JP-Test', language: 'ja-JP' },
+        'grok-tts': { voice: 'rex', language: 'en' },
+        'qwen-tts': { voice: 'longxiaochun' },
+      },
+    })
+    expect(migrateSpeechSettings(settings).hostedVoices).toEqual(settings.hostedVoices)
+    expect(
+      migrateSpeechSettings(
+        {
+          provider: 'api',
+          providers: { api: { voiceAPI: '127.0.0.1/speak?t={{text}}', useAPIDirectly: true } },
+        },
+        true,
+      ),
+    ).toMatchObject({ provider: 'custom-api', customApiUrl: 'http://127.0.0.1/speak?t={{text}}' })
+  })
+
   it('migrates follow templates and treats follow and room entry independently', () => {
     const filter = createSpeechFilter()
     const policy = migrateSpeechSettings(

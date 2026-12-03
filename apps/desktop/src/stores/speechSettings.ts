@@ -1,9 +1,19 @@
+import {
+  HOSTED_SPEECH_DEFAULTS,
+  isHostedSpeechProvider,
+  type HostedSpeechProvider,
+} from '@vtsuru/api'
+
 import { desktopKvGet, readPreviousDesktopKv } from '../tauri/storage'
 import { singleRule, SPEECH_EVENTS, type SpeechEvent, type SpeechPolicy } from './speechRules'
 
+type DesktopSpeechProvider = 'browser' | 'custom-api' | HostedSpeechProvider
+type HostedVoiceSettings = Record<HostedSpeechProvider, { voice: string; language: string }>
+
 export interface SpeechSettings extends SpeechPolicy {
   enabled: boolean
-  provider: 'browser' | 'custom-api'
+  provider: DesktopSpeechProvider
+  hostedVoices: HostedVoiceSettings
   voiceName: string
   rate: number
   pitch: number
@@ -22,6 +32,7 @@ export const MAX_GIFT_COMBINE_SECONDS = 60
 export const DEFAULT_SPEECH_SETTINGS: SpeechSettings = {
   enabled: false,
   provider: 'browser',
+  hostedVoices: HOSTED_SPEECH_DEFAULTS,
   voiceName: '',
   rate: 1.05,
   pitch: 1,
@@ -75,11 +86,33 @@ type LegacyFlatSettings = {
   enterTemplate?: string
   followTemplate?: string
   blockWords?: string[]
+  voiceType?: string
+  azureVoice?: string
+  azureLanguage?: string
+  providers?: {
+    azure?: { azureVoice?: string; azureLanguage?: string }
+    'grok-tts'?: Partial<HostedVoiceSettings['grok-tts']>
+    'qwen-tts'?: Partial<HostedVoiceSettings['qwen-tts']>
+    api?: { voiceAPI?: string; voiceAPISchemeType?: 'http' | 'https'; useAPIDirectly?: boolean }
+  }
+  voiceAPI?: string
+  voiceAPISchemeType?: 'http' | 'https'
+  useAPIDirectly?: boolean
 }
 type StoredSpeechSettings = Partial<
-  Omit<SpeechSettings, 'templates' | 'enabledEvents' | 'timedBroadcast' | 'notificationSound'>
+  Omit<
+    SpeechSettings,
+    | 'provider'
+    | 'hostedVoices'
+    | 'templates'
+    | 'enabledEvents'
+    | 'timedBroadcast'
+    | 'notificationSound'
+  >
 > &
   LegacyFlatSettings & {
+    provider?: string
+    hostedVoices?: Partial<HostedVoiceSettings>
     templates?: Partial<SpeechSettings['templates']>
     enabledEvents?: Partial<SpeechSettings['enabledEvents']>
     timedBroadcast?: Partial<SpeechSettings['timedBroadcast']>
@@ -100,6 +133,43 @@ const legacyFields = [
   readonly [SpeechEvent, keyof LegacyFlatSettings, keyof LegacyFlatSettings]
 >
 
+function migrateProvider(saved: StoredSpeechSettings, fromVue: boolean): DesktopSpeechProvider {
+  const provider = (fromVue ? (saved.voiceType ?? saved.provider) : saved.provider) ?? ''
+  if (provider === 'api' || provider === 'custom-api') return 'custom-api'
+  return isHostedSpeechProvider(provider) ? provider : 'browser'
+}
+
+function migrateHostedVoices(saved: StoredSpeechSettings): HostedVoiceSettings {
+  const defaults = HOSTED_SPEECH_DEFAULTS
+  return {
+    azure: saved.hostedVoices?.azure ?? {
+      voice: saved.providers?.azure?.azureVoice ?? saved.azureVoice ?? defaults.azure.voice,
+      language:
+        saved.providers?.azure?.azureLanguage ?? saved.azureLanguage ?? defaults.azure.language,
+    },
+    'grok-tts': saved.hostedVoices?.['grok-tts'] ?? {
+      ...defaults['grok-tts'],
+      ...saved.providers?.['grok-tts'],
+    },
+    'qwen-tts': saved.hostedVoices?.['qwen-tts'] ?? {
+      ...defaults['qwen-tts'],
+      ...saved.providers?.['qwen-tts'],
+    },
+  }
+}
+
+function migrateCustomUrl(saved: StoredSpeechSettings): string {
+  if (saved.customApiUrl !== undefined) return saved.customApiUrl
+  const api = saved.providers?.api
+  const address = (api?.voiceAPI ?? saved.voiceAPI)?.trim()
+  if (!address) return ''
+  const scheme = api?.voiceAPISchemeType ?? saved.voiceAPISchemeType
+  const direct = api?.useAPIDirectly ?? saved.useAPIDirectly
+  if (scheme === 'https') return `https://${address.replace(/^https?:\/\//, '')}`
+  const http = `http://${address.replace(/^https?:\/\//, '')}`
+  return direct ? http : `https://fetch.vtsuru.live/${http}`
+}
+
 export function migrateSpeechSettings(
   saved: StoredSpeechSettings,
   fromVue = false,
@@ -113,8 +183,9 @@ export function migrateSpeechSettings(
   }
   return {
     enabled: saved.enabled ?? defaults.enabled,
-    provider: !fromVue && saved.provider === 'custom-api' ? 'custom-api' : defaults.provider,
-    customApiUrl: saved.customApiUrl ?? defaults.customApiUrl,
+    provider: migrateProvider(saved, fromVue),
+    hostedVoices: migrateHostedVoices(saved),
+    customApiUrl: migrateCustomUrl(saved),
     outputDeviceId: saved.outputDeviceId ?? defaults.outputDeviceId,
     combineGiftDelay: Math.min(
       MAX_GIFT_COMBINE_SECONDS,

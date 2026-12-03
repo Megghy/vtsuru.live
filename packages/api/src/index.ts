@@ -47,3 +47,12 @@ export {
 } from './use-setting-draft'
 
 export { fetchObsSongList } from './obs-song-list'
+export {
+  fetchTtsVoiceCatalog,
+  HOSTED_SPEECH_DEFAULTS,
+  isHostedSpeechProvider,
+  synthesizeHostedSpeech,
+  synthesizeTtsAudio,
+  ttsAudioUrl,
+  type HostedSpeechProvider,
+} from './tts-audio'
