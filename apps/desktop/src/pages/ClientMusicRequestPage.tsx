@@ -13,8 +13,8 @@ import {
   Textarea,
   toast,
 } from '@vtsuru/ui'
-import { FolderPlus, Music, Play, QrCode, Search, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { FolderPlus, QrCode, Search, Trash2 } from 'lucide-react'
+import { useEffect, useId, useState } from 'react'
 
 import { SectionCard } from '../components/SectionCard'
 import {
@@ -23,7 +23,9 @@ import {
   removeAuthorizedDirForScope,
   scanAuthorizedDirsForScope,
 } from '../rpc/internalActionRegistry'
-import { useMusicBridgeStore } from '../stores/speechAndMediaStore'
+import { reportMusicError } from '../stores/musicPlayerStore'
+import { useMusicBridgeStore, type NeteaseSearchResult } from '../stores/speechAndMediaStore'
+import { MusicPlayerSection, MusicTrackRow } from './MusicPlayerSection'
 
 export function ClientMusicRequestPage() {
   const netease = useMusicBridgeStore((s) => s.netease)
@@ -38,7 +40,6 @@ export function ClientMusicRequestPage() {
   const importNeteaseCookie = useMusicBridgeStore((s) => s.importNeteaseCookie)
   const logoutNetease = useMusicBridgeStore((s) => s.logoutNetease)
   const searchNetease = useMusicBridgeStore((s) => s.searchNetease)
-  const syncNowPlayingFile = useMusicBridgeStore((s) => s.syncNowPlayingFile)
   const updateNowPlayingConfig = useMusicBridgeStore((s) => s.updateNowPlayingConfig)
 
   const [musicDirs, setMusicDirs] = useState<string[]>([])
@@ -46,9 +47,15 @@ export function ClientMusicRequestPage() {
   const [qrState, setQrState] = useState<{ key: string; qrUrl: string } | null>(null)
   const [cookieInput, setCookieInput] = useState('')
   const [searchKw, setSearchKw] = useState('')
-  const [songs, setSongs] = useState<
-    Array<{ id: number; name: string; artists: string; duration: number }>
-  >([])
+  const [songs, setSongs] = useState<NeteaseSearchResult[]>([])
+  const localSearchId = useId()
+  const nowPlayingPathId = useId()
+  const nowPlayingTemplateId = useId()
+  const [localQuery, setLocalQuery] = useState('')
+  const [localLimit, setLocalLimit] = useState(50)
+  const matchingLocalFiles = localFiles.filter((file) =>
+    file.fileName.toLowerCase().includes(localQuery.trim().toLowerCase()),
+  )
 
   const reloadLocalLibrary = async () => {
     const dirs = await getAuthorizedDirsForScope('music')
@@ -75,13 +82,14 @@ export function ClientMusicRequestPage() {
     <div className="flex flex-col gap-4 p-4">
       <PageHeader
         title="点歌与媒体桥接"
-        description="原生网易云账号管理、本地授权音乐曲库扫描，以及 OBS now_playing.txt 实时文本同步"
+        description="管理待播队列，播放网易云音乐或授权的本地曲目"
       />
+
+      <MusicPlayerSection />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <SectionCard
-          title="网易云音乐原生接口"
-          description="绕过 CORS 直接通过客户端宿主的网易云协议栈进行登录与曲目检索"
+          title="网易云音乐"
           actions={
             <StatusBadge tone={netease.loggedIn ? 'success' : 'neutral'}>
               {netease.loggedIn
@@ -103,13 +111,15 @@ export function ClientMusicRequestPage() {
               <Button
                 size="xs"
                 onClick={() =>
-                  void createNeteaseQr().then((res) => {
-                    if (!res) {
-                      toast.warning('请在 Tauri 桌面客户端内扫码')
-                      return
-                    }
-                    setQrState(res)
-                  })
+                  void createNeteaseQr()
+                    .then((res) => {
+                      if (!res) {
+                        toast.warning('请在 Tauri 桌面客户端内扫码')
+                        return
+                      }
+                      setQrState(res)
+                    })
+                    .catch(reportMusicError)
                 }
               >
                 <QrCode className="size-3.5 mr-1" />
@@ -119,7 +129,7 @@ export function ClientMusicRequestPage() {
                 <Button
                   size="xs"
                   variant="ghost"
-                  onClick={() => void logoutNetease()}
+                  onClick={() => void logoutNetease().catch(reportMusicError)}
                 >
                   退出登录
                 </Button>
@@ -138,10 +148,12 @@ export function ClientMusicRequestPage() {
                     size="xs"
                     variant="secondary"
                     onClick={() =>
-                      void checkNeteaseQr(qrState.key).then((r) => {
-                        toast.info(r.message)
-                        if (r.code === 803) setQrState(null)
-                      })
+                      void checkNeteaseQr(qrState.key)
+                        .then((r) => {
+                          toast.info(r.message)
+                          if (r.code === 803 || r.code === 800) setQrState(null)
+                        })
+                        .catch(reportMusicError)
                     }
                   >
                     检查扫码状态
@@ -162,10 +174,12 @@ export function ClientMusicRequestPage() {
                   size="sm"
                   variant="outline"
                   onClick={() =>
-                    void importNeteaseCookie(cookieInput).then(() => {
-                      setCookieInput('')
-                      toast.success('Cookie 已导入')
-                    })
+                    void importNeteaseCookie(cookieInput)
+                      .then(() => {
+                        setCookieInput('')
+                        toast.success('Cookie 已导入')
+                      })
+                      .catch(reportMusicError)
                   }
                 >
                   导入
@@ -181,7 +195,7 @@ export function ClientMusicRequestPage() {
               />
               <Button
                 size="sm"
-                onClick={() => void handleSearch()}
+                onClick={() => void handleSearch().catch(reportMusicError)}
               >
                 <Search className="size-3.5 mr-1" />
                 搜索
@@ -189,33 +203,22 @@ export function ClientMusicRequestPage() {
             </div>
 
             {songs.length > 0 && (
-              <div className="flex flex-col gap-1.5 max-h-48 overflow-y-auto">
+              <ul
+                className="flex max-h-72 flex-col gap-1.5 overflow-y-auto"
+                aria-label="网易云搜索结果"
+              >
                 {songs.map((song) => (
-                  <div
+                  <MusicTrackRow
                     key={song.id}
-                    className="flex items-center justify-between rounded border border-border px-2.5 py-1.5 text-xs"
-                  >
-                    <div className="min-w-0">
-                      <div className="font-medium truncate">{song.name}</div>
-                      <div className="text-muted-foreground truncate">{song.artists}</div>
-                    </div>
-                    <Button
-                      size="xs"
-                      variant="ghost"
-                      onClick={() =>
-                        void syncNowPlayingFile({
-                          title: song.name,
-                          artist: song.artists,
-                          playing: true,
-                        }).then(() => toast.success(`已同步正在播放：${song.name}`))
-                      }
-                    >
-                      <Play className="size-3 mr-1" />
-                      同步歌名
-                    </Button>
-                  </div>
+                    track={{
+                      source: 'netease',
+                      songId: song.id,
+                      title: song.name,
+                      artist: song.artist,
+                    }}
+                  />
                 ))}
-              </div>
+              </ul>
             )}
           </div>
         </SectionCard>
@@ -223,29 +226,60 @@ export function ClientMusicRequestPage() {
         <div className="flex flex-col gap-4">
           <SectionCard
             title="OBS 正在播放文本同步 (now_playing.txt)"
-            description="在 OBS 添加「文本 (GDI+)」并勾选从文件读取即可实时滚动歌名"
+            description="在 OBS 添加「文本 (GDI+)」并勾选从文件读取以显示当前曲目"
           >
             <div className="flex flex-col gap-3">
               <SettingRow title="启用实时写入">
                 <Switch
                   checked={nowPlayingEnabled}
-                  onCheckedChange={(v) => void updateNowPlayingConfig({ enabled: v })}
+                  onCheckedChange={(v) =>
+                    void updateNowPlayingConfig({ enabled: v }).catch(reportMusicError)
+                  }
                 />
               </SettingRow>
-              <FormField label="输出文件路径">
-                <Input
-                  value={nowPlayingPath}
-                  placeholder="例如: C:\Stream\now_playing.txt"
-                  onChange={(e) => void updateNowPlayingConfig({ path: e.target.value })}
-                />
-              </FormField>
-              <FormField label="显示模板">
-                <Textarea
-                  rows={2}
-                  value={nowPlayingTemplate}
-                  onChange={(e) => void updateNowPlayingConfig({ template: e.target.value })}
-                />
-              </FormField>
+              <form
+                key={JSON.stringify([nowPlayingPath, nowPlayingTemplate])}
+                className="flex flex-col items-start gap-3"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  const form = new FormData(event.currentTarget)
+                  void updateNowPlayingConfig({
+                    path: String(form.get('path')),
+                    template: String(form.get('template')),
+                  }).catch(reportMusicError)
+                }}
+              >
+                <FormField
+                  htmlFor={nowPlayingPathId}
+                  label="输出文件路径"
+                  className="w-full"
+                >
+                  <Input
+                    id={nowPlayingPathId}
+                    name="path"
+                    defaultValue={nowPlayingPath}
+                    placeholder="例如: C:\Stream\now_playing.txt"
+                  />
+                </FormField>
+                <FormField
+                  htmlFor={nowPlayingTemplateId}
+                  label="显示模板"
+                  className="w-full"
+                >
+                  <Textarea
+                    rows={2}
+                    id={nowPlayingTemplateId}
+                    name="template"
+                    defaultValue={nowPlayingTemplate}
+                  />
+                </FormField>
+                <Button
+                  type="submit"
+                  variant="outline"
+                >
+                  保存文本设置
+                </Button>
+              </form>
               {lastNowPlayingText && (
                 <div className="text-xs text-muted-foreground">
                   最近写入内容：<Badge variant="outline">{lastNowPlayingText}</Badge>
@@ -291,10 +325,45 @@ export function ClientMusicRequestPage() {
                     </Button>
                   </div>
                 ))}
-                <div className="text-xs text-muted-foreground flex items-center gap-1.5 pt-1">
-                  <Music className="size-3.5" />
-                  已索引音频文件：{localFiles.length} 首
-                </div>
+                <FormField
+                  htmlFor={localSearchId}
+                  label={`本地曲库 (${localFiles.length})`}
+                >
+                  <Input
+                    value={localQuery}
+                    id={localSearchId}
+                    placeholder="搜索文件名"
+                    onChange={(event) => {
+                      setLocalQuery(event.target.value)
+                      setLocalLimit(50)
+                    }}
+                  />
+                </FormField>
+                {matchingLocalFiles.length ? (
+                  <ul
+                    className="flex max-h-72 flex-col gap-1.5 overflow-y-auto"
+                    aria-label="本地曲库"
+                  >
+                    {matchingLocalFiles.slice(0, localLimit).map((file) => (
+                      <MusicTrackRow
+                        key={file.fileId}
+                        track={{ source: 'local', file, title: file.fileName }}
+                      />
+                    ))}
+                    {matchingLocalFiles.length > localLimit && (
+                      <li>
+                        <Button
+                          variant="outline"
+                          onClick={() => setLocalLimit(localLimit + 50)}
+                        >
+                          加载更多曲目
+                        </Button>
+                      </li>
+                    )}
+                  </ul>
+                ) : (
+                  <Empty description={localQuery ? '未找到匹配的曲目' : '目录中没有可播放的音频'} />
+                )}
               </div>
             )}
           </SectionCard>

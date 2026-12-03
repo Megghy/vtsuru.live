@@ -404,10 +404,11 @@ const REGISTRY: InternalActionSpec[] = [
       const resolved = await strictInvoke<{
         url?: string
         isTrial?: boolean
+        headers?: Record<string, string>
         [key: string]: unknown
       }>('netease_resolve_audio', payload as Record<string, unknown>)
       if (resolved?.url && !resolved.isTrial) {
-        const proxy = await executeHostStreamProxy({ url: resolved.url })
+        const proxy = await executeHostStreamProxy({ url: resolved.url, headers: resolved.headers })
         return { ...resolved, proxyUrl: proxy.url }
       }
       return resolved

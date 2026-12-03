@@ -19,6 +19,7 @@ import {
 import { desktopKvGet, desktopKvSet, exportDesktopKvEntries } from '../tauri/storage'
 import { biliAccountStore } from './biliAccountStore'
 import { desktopAuthStore } from './desktopAuthStore'
+import { desktopMusicPlayer } from './musicPlayerStore'
 import { obsStore } from './obsStore'
 import { overlayWindowStore } from './overlayWindowStore'
 import { runAudienceQueueShortcut, runSongQueueShortcut } from './queueShortcuts'
@@ -430,8 +431,12 @@ export const opsStore = createStore<OpsState>((set, get) => ({
       case 'queue_finish_and_next_batch':
         await runAudienceQueueShortcut('finish-and-next')
         break
-      default:
-        toast.info(`已触发快捷键动作: ${action}`)
+      case 'music_request_toggle_play':
+        await desktopMusicPlayer.getState().toggle()
+        break
+      case 'music_request_next':
+        await desktopMusicPlayer.getState().next()
+        break
     }
   },
 

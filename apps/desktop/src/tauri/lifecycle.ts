@@ -153,6 +153,7 @@ export async function initDesktopEcosystem(): Promise<() => void> {
     opsStore.getState().init(),
     transcriptionStore.getState().init(),
     musicBridgeStore.getState().refreshNeteaseStatus(),
+    musicBridgeStore.getState().initNowPlayingConfig(),
   ])
 
   const stopInfoPoll = infoStore.getState().startPolling()
