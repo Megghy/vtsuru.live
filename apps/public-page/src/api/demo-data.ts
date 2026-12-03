@@ -20,7 +20,6 @@ import type {
   PublicUserIndexData,
   PublicUserInfo,
   PublicVideoCollectItem,
-  PublicVideoSubmission,
   PublicVoteData,
   ViewerShippingAddress,
 } from './types'
@@ -588,33 +587,23 @@ export const DEMO_QUEUE_STATE: PublicQueueState = {
 
 export const DEMO_VIDEO_COLLECTS: PublicVideoCollectItem[] = [
   {
-    id: 'vc-demo-1',
-    shortId: 'haruka-anniv',
-    name: '二周年二创与切片征集',
-    description: '欢迎投稿直播高能切片、手书动画或翻唱混剪，入选作品将在周年纪念回播放。',
-    createAt: now - 10 * dayMs,
-    startAt: now - 7 * dayMs,
-    endAt: now + 14 * dayMs,
-    videoCount: 18,
-    maxVideoCount: 60,
+    id: 'demo-vc-1',
+    shortId: 'demo-vc-1',
+    name: '周年庆二创与名场面切片征集',
+    description: '欢迎投稿近半年直播高光切片、手书或翻唱混剪，审核通过后将在直播间鉴赏。',
+    createAt: now - 5 * dayMs,
+    startAt: now - 3 * dayMs,
+    endAt: now + 10 * dayMs,
+    videoCount: 5,
+    maxVideoCount: 50,
     minVideoDuration: 15,
-    maxVideoDuration: 420,
-    allowedPartitions: ['音乐', '虚拟UP主', '鬼畜'],
+    maxVideoDuration: 900,
+    allowedPartitions: ['虚拟up主', '翻唱', '鬼畜调教', '动漫剪辑'],
     allowUnregisteredUser: true,
     maxVideoPerUser: 3,
-    requireDescription: true,
+    requireDescription: false,
     duplicatePolicy: 0,
     isFinish: false,
-  },
-]
-
-export const DEMO_VIDEO_SUBMISSIONS: PublicVideoSubmission[] = [
-  {
-    bvid: 'BV1xx411c7mD',
-    title: '【二周年贺图手书】星辰大海纪念剪辑',
-    status: 1,
-    createAt: now - 2 * dayMs,
-    description: '整理了近半年最喜欢的歌回片段，祝二周年快乐。',
   },
 ]
 

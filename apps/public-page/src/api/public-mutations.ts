@@ -27,15 +27,10 @@ import {
   postApiQueueJoinFromWeb,
   postApiQueuePriorityFromWeb,
 } from '@vtsuru/api/generated/queue'
-import {
-  postApiVideoCollectAdd,
-  postApiVideoCollectResolveVideo,
-  postApiVideoCollectWithdraw,
-} from '@vtsuru/api/generated/video-collect'
 
 import { toPublicPointOrder } from './public-adapters'
 import { getViewerAuthHeaders } from './public-queries'
-import type { PublicPointOrderResult, PublicVideoPreview, ViewerShippingAddress } from './types'
+import type { PublicPointOrderResult, ViewerShippingAddress } from './types'
 
 export async function toggleFollowStreamer(params: {
   targetId: number
@@ -252,87 +247,6 @@ export async function cancelQueueFromWeb(params: {
     pointRefunded: data?.pointRefunded ?? false,
     refundedAmount: data?.refundedAmount ?? 0,
   }
-}
-
-export async function resolveVideoCollectPreview(params: {
-  video: string
-  tableId?: string
-  isDemo: boolean
-  signal?: AbortSignal
-}): Promise<PublicVideoPreview> {
-  if (params.isDemo) {
-    const clean = params.video.trim()
-    const bvidMatch = clean.match(/BV[0-9A-Za-z]+/i)
-    const bvid = bvidMatch ? bvidMatch[0] : 'BV1demo123456'
-    return {
-      bvid,
-      title: `【演示解析】${bvid} 精选剪辑投稿`,
-      cover: '',
-      ownerName: '星尘观测员',
-      duration: 145,
-      tname: '音乐',
-      eligible: true,
-      alreadyExists: false,
-    }
-  }
-  const resp = await postApiVideoCollectResolveVideo(
-    { video: params.video, tableId: params.tableId },
-    { signal: params.signal },
-  )
-  const data = unwrapOk(resp, '解析视频信息失败')
-  const video = data.video
-  return {
-    bvid: video.id ?? '',
-    title: video.title,
-    cover: video.cover,
-    ownerName: video.ownerName,
-    duration: video.length,
-    tname: video.partitionName,
-    eligible: data.eligible,
-    ruleError: data.ruleError,
-    alreadyExists: data.alreadyExists,
-  }
-}
-
-export async function submitVideoCollectEntry(params: {
-  tableId: string
-  video: string
-  name?: string
-  uId?: number
-  description?: string
-  captchaToken?: string
-  isDemo: boolean
-}): Promise<void> {
-  if (params.isDemo) return
-  const resp = await postApiVideoCollectAdd(
-    {
-      id: params.tableId,
-      video: params.video,
-      name: params.name?.trim() || undefined,
-      uId: params.uId,
-      description: params.description?.trim() || undefined,
-    },
-    {
-      headers: {
-        ...getViewerAuthHeaders(),
-        ...(params.captchaToken ? { Turnstile: params.captchaToken } : {}),
-      },
-    },
-  )
-  unwrapOk(resp, '视频投稿失败')
-}
-
-export async function withdrawVideoSubmission(params: {
-  tableId: string
-  bvid: string
-  isDemo: boolean
-}): Promise<void> {
-  if (params.isDemo) return
-  const resp = await postApiVideoCollectWithdraw(
-    { id: params.tableId, bvid: params.bvid },
-    { headers: getViewerAuthHeaders() },
-  )
-  unwrapOk(resp, '撤回投稿失败')
 }
 
 export async function applyToForum(ownerId: number, isDemo: boolean): Promise<void> {

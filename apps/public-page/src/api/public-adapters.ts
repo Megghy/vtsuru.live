@@ -2,7 +2,6 @@ import { getDefaultApiEndpoints } from '@vtsuru/api'
 import { QueueSortType, QueueStatus } from '@vtsuru/api/generated'
 import type {
   APIFileModel,
-  ReponseVideoCollectVideo,
   ResponseBasePointGoodsModel,
   ResponseForumCommentBaseModel,
   ResponseForumTopicSimpleModel,
@@ -22,7 +21,6 @@ import type {
   PublicQuestionItem,
   PublicQueueState,
   PublicUserInfo,
-  PublicVideoSubmission,
 } from './types'
 
 export function resolveFileUrl(input?: string | null): string {
@@ -141,22 +139,6 @@ export function toPublicQueueState(data: ResponseQueueResponseAndSettings): Publ
       pointCost: entry.pointCost ?? 0,
       batchNo: entry.batchNo,
     })),
-  }
-}
-
-export function toPublicVideoSubmission({
-  info,
-  video,
-}: ReponseVideoCollectVideo): PublicVideoSubmission {
-  const sender = info.senders[0]
-  return {
-    bvid: info.bvid ?? video.id ?? '',
-    title: video.title,
-    cover: video.cover,
-    status: info.status,
-    createAt: sender?.sendAt ?? Date.parse(video.createTime),
-    description: sender?.description,
-    rejectReason: info.rejectReason,
   }
 }
 

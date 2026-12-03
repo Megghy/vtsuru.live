@@ -1,8 +1,5 @@
-import type {
-  ResponseBiliVideoZone,
-  ResponseVideoCollectModel,
-  VideoCollectInfo,
-} from '@vtsuru/api/generated'
+import type { ResponseBiliVideoZone, VideoCollectInfo } from '@vtsuru/api/generated'
+import { videoCollectTimestamp } from '@vtsuru/shared'
 
 import { studioGet } from '../../../auth/account'
 
@@ -26,7 +23,7 @@ export function formatDurationLimitText(seconds: number): string {
 
 export function normalizeTimestamp(time: unknown): number {
   if (typeof time === 'number') {
-    return time < 1e11 ? time * 1000 : time
+    return videoCollectTimestamp(time)
   }
   if (typeof time === 'string') {
     const parsed = new Date(time).getTime()
@@ -137,51 +134,6 @@ export function replacePageInVideoInput(raw: string, page: number): string {
     return buildBiliVideoUrl(bvid, page)
   }
   return trimmed
-}
-
-type VideoCollectLifecycleState = 'upcoming' | 'active' | 'full' | 'finished'
-
-export function getVideoCollectLifecycleState(
-  table: Pick<
-    ResponseVideoCollectModel,
-    'isFinish' | 'startAt' | 'endAt' | 'videoCount' | 'maxVideoCount'
-  >,
-  nowMs = Date.now(),
-): VideoCollectLifecycleState {
-  const startMs = normalizeTimestamp(table.startAt)
-  const endMs = normalizeTimestamp(table.endAt)
-  if (table.isFinish || endMs <= nowMs) return 'finished'
-  if (startMs > nowMs) return 'upcoming'
-  if (table.videoCount >= table.maxVideoCount) return 'full'
-  return 'active'
-}
-
-export function getVideoCollectLifecycleLabel(state: VideoCollectLifecycleState): string {
-  switch (state) {
-    case 'upcoming':
-      return '未开始'
-    case 'full':
-      return '名额已满'
-    case 'finished':
-      return '已结束'
-    default:
-      return '进行中'
-  }
-}
-
-export function getVideoCollectLifecycleTone(
-  state: VideoCollectLifecycleState,
-): 'success' | 'warning' | 'danger' | 'info' | 'neutral' {
-  switch (state) {
-    case 'active':
-      return 'success'
-    case 'upcoming':
-      return 'info'
-    case 'full':
-      return 'warning'
-    default:
-      return 'neutral'
-  }
 }
 
 function escapeCsvCell(val: string | number): string {

@@ -7,6 +7,11 @@ import type {
   ResponseVideoCollectModel,
 } from '@vtsuru/api/generated'
 import {
+  getVideoCollectLifecycleLabel,
+  getVideoCollectLifecycleState,
+  getVideoCollectLifecycleTone,
+} from '@vtsuru/shared'
+import {
   Button,
   confirm,
   CopyButton,
@@ -59,12 +64,7 @@ import {
   demoUpdateTable,
   getDemoTables,
 } from './video-collect/demoStore'
-import {
-  formatDateTime,
-  getVideoCollectLifecycleLabel,
-  getVideoCollectLifecycleState,
-  getVideoCollectLifecycleTone,
-} from './video-collect/utils'
+import { formatDateTime } from './video-collect/utils'
 import { VideoCollectFormDialog } from './video-collect/VideoCollectFormDialog'
 import { VideoCollectShareDialog } from './video-collect/VideoCollectShareDialog'
 

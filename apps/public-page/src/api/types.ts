@@ -385,28 +385,6 @@ export interface PublicVideoCollectItem {
   isFinish: boolean
 }
 
-export interface PublicVideoPreview {
-  bvid: string
-  title: string
-  cover: string
-  ownerName: string
-  duration: number
-  tname: string
-  eligible: boolean
-  ruleError?: string | null
-  alreadyExists?: boolean
-}
-
-export interface PublicVideoSubmission {
-  bvid: string
-  title: string
-  cover?: string
-  status: number
-  createAt: number
-  description?: string | null
-  rejectReason?: string | null
-}
-
 export interface PublicForumInfo {
   ownerId?: number
   name: string

@@ -96,3 +96,9 @@ export {
   resolveTypingCatShape,
   serializeTypingCatConfig,
 } from './typing-cat-config'
+export {
+  getVideoCollectLifecycleLabel,
+  getVideoCollectLifecycleState,
+  getVideoCollectLifecycleTone,
+  videoCollectTimestamp,
+} from './video-collect'

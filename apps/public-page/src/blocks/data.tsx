@@ -1,6 +1,15 @@
 import { useQuery } from '@tanstack/react-query'
 import { QueueStatus } from '@vtsuru/api/generated'
-import { Badge, Button, CopyButton, Empty, Progress, Spin, SurfaceCard } from '@vtsuru/ui'
+import {
+  Badge,
+  Button,
+  CopyButton,
+  Empty,
+  Progress,
+  Spin,
+  SurfaceCard,
+  VideoCollectCampaignList,
+} from '@vtsuru/ui'
 import { BarChart3, Disc3, Gift, Music, PlayCircle, Trophy, Users, Video } from 'lucide-react'
 
 import {
@@ -9,7 +18,7 @@ import {
   fetchPublicCheckInRanking,
   fetchPublicPointGoods,
   fetchPublicQueueState,
-  fetchPublicVideoCollects,
+  videoCollectsQueryOptions,
   fetchPublicVoteData,
   songListQueryOptions,
   songRequestStateQueryOptions,
@@ -275,10 +284,7 @@ export function VideoCollectBlock({ node }: BlockRendererProps) {
   const { userInfo, isDemoFallback, navigateTo } = usePublicPage()
   const p = asRecord(node.props)
   const title = strProp(p, 'title', '进行中的视频征集')
-  const query = useQuery({
-    queryKey: ['public-page', 'block-video-collect', userInfo.id, isDemoFallback],
-    queryFn: ({ signal }) => fetchPublicVideoCollects(userInfo.id, isDemoFallback, signal),
-  })
+  const query = useQuery(videoCollectsQueryOptions(userInfo.id, isDemoFallback))
 
   return (
     <BlockCard
@@ -300,35 +306,27 @@ export function VideoCollectBlock({ node }: BlockRendererProps) {
         </Button>
       }
     >
-      {query.isLoading ? (
-        <Spin />
-      ) : (query.data ?? []).length === 0 ? (
-        <Empty title="当前没有进行中的征集活动" />
-      ) : (
-        <div className="space-y-2.5">
-          {(query.data ?? []).map((item) => (
-            <div
-              key={item.id}
-              className="rounded-md border border-border bg-muted/40 p-3"
+      {query.isLoading && <Spin />}
+      {query.isError && (
+        <Empty
+          title="无法获取视频征集活动"
+          action={
+            <Button
+              variant="outline"
+              disabled={query.isFetching}
+              onClick={() => void query.refetch()}
             >
-              <div className="flex-between gap-2">
-                <span className="text-xs font-semibold text-foreground">{item.name}</span>
-                <Badge
-                  variant="secondary"
-                  className="tabular-nums"
-                >
-                  已收 {item.videoCount}/{item.maxVideoCount}
-                </Badge>
-              </div>
-              {item.description && (
-                <p className="m-0 mt-1 line-clamp-2 text-xs text-muted-foreground">
-                  {item.description}
-                </p>
-              )}
-            </div>
-          ))}
-        </div>
+              重试
+            </Button>
+          }
+        />
       )}
+      {query.data &&
+        (query.data.length > 0 ? (
+          <VideoCollectCampaignList items={query.data} />
+        ) : (
+          <Empty title="暂无进行中的视频征集" />
+        ))}
     </BlockCard>
   )
 }

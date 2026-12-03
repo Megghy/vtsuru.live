@@ -1,5 +1,10 @@
 import { DuplicateVideoPolicy, type ResponseVideoCollectModel } from '@vtsuru/api/generated'
 import {
+  getVideoCollectLifecycleLabel,
+  getVideoCollectLifecycleState,
+  getVideoCollectLifecycleTone,
+} from '@vtsuru/shared'
+import {
   Badge,
   Button,
   DropdownMenu,
@@ -28,13 +33,7 @@ import {
   Trash2,
 } from 'lucide-react'
 
-import {
-  formatDateTime,
-  formatVideoDuration,
-  getVideoCollectLifecycleLabel,
-  getVideoCollectLifecycleState,
-  getVideoCollectLifecycleTone,
-} from './utils'
+import { formatDateTime, formatVideoDuration } from './utils'
 
 interface VideoCollectDetailHeaderProps {
   table: ResponseVideoCollectModel

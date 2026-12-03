@@ -11,6 +11,7 @@ import {
   postApiVideoCollectSetWatched,
 } from '@vtsuru/api/generated/video-collect'
 import { attachObsStoreSession, createObsStoreScope } from '@vtsuru/obs-controls/session'
+import { getVideoCollectLifecycleState } from '@vtsuru/shared'
 import {
   Button,
   Empty,
@@ -45,7 +46,7 @@ import { useAccount } from '../../auth/useAccount'
 import { PublicSiteHeader } from '../../layout/PublicSiteHeader'
 import { BiliVideoPreviewDialog } from '../manage/video-collect/BiliVideoPreviewDialog'
 import { demoSetWatched, getDemoDetail, isDemoTableId } from '../manage/video-collect/demoStore'
-import { buildBiliVideoUrl, getVideoCollectLifecycleState } from '../manage/video-collect/utils'
+import { buildBiliVideoUrl } from '../manage/video-collect/utils'
 import { VideoCollectDrawStage } from '../manage/video-collect/VideoCollectDrawStage'
 import { VideoCollectListHeader } from '../manage/video-collect/VideoCollectListHeader'
 import { VideoCollectResultCard } from '../manage/video-collect/VideoCollectResultCard'

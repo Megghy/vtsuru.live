@@ -27,10 +27,7 @@ import { getApiSongListGet } from '@vtsuru/api/generated/song-list'
 import { getApiUserInfo } from '@vtsuru/api/generated/user'
 import { getApiUserIndexGet } from '@vtsuru/api/generated/user-index'
 import { getApiUserPagesGetUser } from '@vtsuru/api/generated/user-pages'
-import {
-  getApiVideoCollectGetActive,
-  getApiVideoCollectMySubmissions,
-} from '@vtsuru/api/generated/video-collect'
+import { getApiVideoCollectGetActive } from '@vtsuru/api/generated/video-collect'
 import { getApiVtsuruBiliUserInfoUId } from '@vtsuru/api/generated/vtsuru'
 import {
   consumeDraftPreview,
@@ -49,7 +46,6 @@ import {
   toPublicQuestion,
   toPublicQueueState,
   toPublicUserInfo,
-  toPublicVideoSubmission,
 } from './public-adapters'
 import type {
   BiliProfile,
@@ -72,7 +68,6 @@ import type {
   PublicUserIndexData,
   PublicUserInfo,
   PublicVideoCollectItem,
-  PublicVideoSubmission,
   PublicVoteData,
   ViewerBiliIdentity,
   ViewerCheckInStatus,
@@ -498,6 +493,13 @@ export async function fetchPublicQueueState(
   return data ? toPublicQueueState(data) : { items: [] }
 }
 
+export function videoCollectsQueryOptions(userId: number, isDemo: boolean) {
+  return queryOptions({
+    queryKey: ['public-page', 'video-collects', userId, isDemo],
+    queryFn: ({ signal }) => fetchPublicVideoCollects(userId, isDemo, signal),
+  })
+}
+
 export async function fetchPublicVideoCollects(
   userId: number,
   isDemo: boolean,
@@ -507,23 +509,6 @@ export async function fetchPublicVideoCollects(
   const resp = await getApiVideoCollectGetActive({ id: String(userId) }, { signal })
   if (resp.code === 404) return []
   return unwrapOk(resp, '无法获取视频征集活动') ?? []
-}
-
-export async function fetchMyVideoSubmissions(
-  tableId: string,
-  isDemo: boolean,
-  signal?: AbortSignal,
-): Promise<PublicVideoSubmission[]> {
-  if (isDemo) return (await loadDemoData()).DEMO_VIDEO_SUBMISSIONS
-  try {
-    const resp = await getApiVideoCollectMySubmissions(
-      { id: tableId },
-      { headers: getViewerAuthHeaders(), signal },
-    )
-    return resp.code === 200 ? (resp.data ?? []).map(toPublicVideoSubmission) : []
-  } catch {
-    return []
-  }
 }
 
 export async function fetchPublicForumInfo(

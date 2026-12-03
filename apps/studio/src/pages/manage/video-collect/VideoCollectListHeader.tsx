@@ -1,5 +1,10 @@
 import type { ResponseVideoCollectModel } from '@vtsuru/api/generated'
 import {
+  getVideoCollectLifecycleLabel,
+  getVideoCollectLifecycleState,
+  getVideoCollectLifecycleTone,
+} from '@vtsuru/shared'
+import {
   Button,
   cn,
   Progress,
@@ -20,12 +25,7 @@ import {
   Video,
 } from 'lucide-react'
 
-import {
-  formatVideoDuration,
-  getVideoCollectLifecycleLabel,
-  getVideoCollectLifecycleState,
-  getVideoCollectLifecycleTone,
-} from './utils'
+import { formatVideoDuration } from './utils'
 
 interface VideoCollectListHeaderProps {
   table: ResponseVideoCollectModel

@@ -14,6 +14,11 @@ import {
   postApiVideoCollectWithdraw,
 } from '@vtsuru/api/generated/video-collect'
 import {
+  getVideoCollectLifecycleLabel,
+  getVideoCollectLifecycleState,
+  getVideoCollectLifecycleTone,
+} from '@vtsuru/shared'
+import {
   Alert,
   AlertDescription,
   AlertTitle,
@@ -59,9 +64,6 @@ import {
   formatDateTime,
   formatDurationLimitText,
   formatVideoDuration,
-  getVideoCollectLifecycleLabel,
-  getVideoCollectLifecycleState,
-  getVideoCollectLifecycleTone,
   isValidBiliVideoInput,
   normalizeBiliCoverUrl,
   normalizeTimestamp,
