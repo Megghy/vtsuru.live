@@ -23,6 +23,7 @@ interface SchedulePosterPreviewProps {
   name: string
   avatar: string
   initialWeek?: string
+  showDownload?: boolean
 }
 
 async function downloadPoster(node: HTMLElement, filename: string) {
@@ -50,6 +51,7 @@ export function SchedulePosterPreview({
   name,
   avatar,
   initialWeek,
+  showDownload = true,
 }: SchedulePosterPreviewProps) {
   const posterRef = useRef<HTMLElement>(null)
   const [selectedWeek, setSelectedWeek] = useState(initialWeek)
@@ -146,15 +148,17 @@ export function SchedulePosterPreview({
             </Button>
           </div>
         )}
-        <Button
-          type="button"
-          variant="outline"
-          disabled={isSaving || !active}
-          onClick={() => void save()}
-        >
-          <Download />
-          {isSaving ? '正在生成…' : '保存图片'}
-        </Button>
+        {showDownload && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isSaving || !active}
+            onClick={() => void save()}
+          >
+            <Download />
+            {isSaving ? '正在生成…' : '保存图片'}
+          </Button>
+        )}
       </nav>
       {template === 'default' ? (
         <DefaultSchedule

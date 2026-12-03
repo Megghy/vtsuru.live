@@ -1,52 +1,123 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { unwrapOk } from '@vtsuru/api'
 import type { UpdateTemplateSettingsRequest } from '@vtsuru/api/generated'
+import { postApiUserConfigSet } from '@vtsuru/api/generated/config'
 import {
-  Badge,
+  Alert,
+  AlertDescription,
   Button,
-  RadioGroup,
-  RadioGroupItem,
+  FormField,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Sheet,
   SheetContent,
   SheetDescription,
   SheetFooter,
   SheetHeader,
   SheetTitle,
+  Spin,
   toast,
 } from '@vtsuru/ui'
+import {
+  resolveScheduleTemplate,
+  scheduleConfigName,
+  SchedulePosterPreview,
+  type SchedulePosterWeek,
+  type ScheduleTemplateId,
+} from '@vtsuru/ui/schedule'
 import { ExternalLink, LayoutTemplate } from 'lucide-react'
 import { useState } from 'react'
 
-import { studioPost } from '../../../auth/account'
+import { studioPost, withAsParam } from '../../../auth/account'
+import { uploadBuilderFiles } from '../../../editors/user-page-builder/fileResources'
+import {
+  resolveScheduleAsset,
+  scheduleTemplateConfigOptions,
+  scheduleTemplateFields,
+} from './scheduleTemplateConfig'
+import { appendScheduleDecoration, ScheduleTemplateField } from './ScheduleTemplateField'
 import { SCHEDULE_TEMPLATES } from './types'
 
-export function ScheduleTemplateSheet({
-  open,
-  onOpenChange,
-  currentTemplate,
-  publicUrl,
-  isDemoMode,
-  onSaved,
-}: {
+interface ScheduleTemplateSheetProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   currentTemplate: string
   publicUrl: string
   isDemoMode: boolean
-  onSaved: (templateKey: string) => void
-}) {
-  const [draftSelected, setDraftSelected] = useState<string | null>(null)
-  const [saving, setSaving] = useState(false)
-  const selected = draftSelected ?? (currentTemplate || 'default')
+  accountId?: number
+  name: string
+  avatar: string
+  weeks: SchedulePosterWeek[]
+  currentWeek: string
+  onSaved: (templateKey: ScheduleTemplateId) => void
+}
 
-  const handleOpenChange = (nextOpen: boolean) => {
-    if (!nextOpen) {
-      setDraftSelected(null)
-    }
-    onOpenChange(nextOpen)
-  }
+const templateOptions = SCHEDULE_TEMPLATES.map(({ key, name }) => ({ value: key, label: name }))
 
-  const handleSave = async () => {
-    setSaving(true)
-    try {
+export function ScheduleTemplateSheet({ open, ...props }: ScheduleTemplateSheetProps) {
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={props.onOpenChange}
+    >
+      {open && <ScheduleTemplateEditor {...props} />}
+    </Sheet>
+  )
+}
+
+function ScheduleTemplateEditor({
+  currentTemplate,
+  publicUrl,
+  isDemoMode,
+  accountId,
+  name,
+  avatar,
+  weeks,
+  currentWeek,
+  onSaved,
+}: Omit<ScheduleTemplateSheetProps, 'open' | 'onOpenChange'>) {
+  const client = useQueryClient()
+  const active = resolveScheduleTemplate(currentTemplate)
+  const [selection, setSelection] = useState<ScheduleTemplateId | null>(null)
+  const [drafts, setDrafts] = useState<
+    Partial<Record<ScheduleTemplateId, Record<string, unknown>>>
+  >({})
+  const template = selection ?? active
+  const options = scheduleTemplateConfigOptions(template, accountId, isDemoMode)
+  const config = useQuery(options)
+  const draft = drafts[template]
+  const appearance = draft ?? config.data
+  const fields = scheduleTemplateFields[template]
+  const update = (key: string, value: unknown) =>
+    setDrafts((previous) => ({
+      ...previous,
+      [template]: { ...(previous[template] ?? config.data), [key]: value },
+    }))
+  const saveAppearance = useMutation({
+    mutationFn: async (value: Record<string, unknown>) => {
+      const configName = scheduleConfigName(template)
+      if (!isDemoMode && configName) {
+        unwrapOk(
+          await postApiUserConfigSet(
+            { name: configName, public: true, json: JSON.stringify(value) },
+            withAsParam(),
+          ),
+        )
+      }
+      return value
+    },
+    onSuccess: (value) => {
+      client.setQueryData(options.queryKey, value)
+      setDrafts((previous) => ({ ...previous, [template]: undefined }))
+      toast.success('日程外观已保存')
+    },
+    onError: (error) => toast.error(error.message),
+  })
+  const applyTemplate = useMutation({
+    mutationFn: async (selected: ScheduleTemplateId) => {
       if (!isDemoMode) {
         await studioPost('/api/account/settings/templates', {
           songListTemplate: null,
@@ -55,97 +126,142 @@ export function ScheduleTemplateSheet({
           updateScheduleTemplate: true,
         } satisfies UpdateTemplateSettingsRequest)
       }
+      return selected
+    },
+    onSuccess: (selected) => {
       onSaved(selected)
-      setDraftSelected(null)
       toast.success('日程展示模板已应用')
-      onOpenChange(false)
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : '保存日程模板失败')
-    } finally {
-      setSaving(false)
-    }
-  }
+    },
+    onError: (error) => toast.error(error.message),
+  })
+  const upload = useMutation({
+    mutationFn: async ({
+      file,
+      key,
+      decorative,
+    }: {
+      file: File
+      key: string
+      decorative: boolean
+    }) => {
+      const [uploaded] = await uploadBuilderFiles([file], { store: 'configs', isDemoMode })
+      if (!uploaded) throw new Error('上传图片失败')
+      return { uploaded, key, decorative }
+    },
+    onSuccess: ({ uploaded, key, decorative }) =>
+      update(key, decorative ? appendScheduleDecoration(appearance?.[key], uploaded) : [uploaded]),
+    onError: (error) => toast.error(error.message),
+  })
+  const busy = saveAppearance.isPending || applyTemplate.isPending || upload.isPending
 
   return (
-    <Sheet
-      open={open}
-      onOpenChange={handleOpenChange}
+    <SheetContent
+      side="right"
+      className="flex flex-col data-[side=right]:w-[min(100vw,75rem)] data-[side=right]:sm:max-w-none"
     >
-      <SheetContent
-        side="right"
-        className="sm:max-w-md flex flex-col"
-      >
-        <SheetHeader className="border-b border-border pb-3">
-          <SheetTitle className="flex items-center gap-1.5 text-sm">
-            <LayoutTemplate className="size-4 text-brand" />
-            公开日程展示模板
-          </SheetTitle>
-          <SheetDescription className="text-xs">
-            选择观众访问你的公开日程页时采用的周程版式与主题风格。
-          </SheetDescription>
-        </SheetHeader>
-
-        <div className="flex-1 overflow-y-auto px-4 py-2 space-y-2.5 scrollbar-thin">
-          <RadioGroup
-            value={selected}
-            onValueChange={(v) => setDraftSelected(String(v))}
-            className="gap-2"
+      <SheetHeader className="border-b border-border">
+        <SheetTitle className="flex items-center gap-2">
+          <LayoutTemplate className="size-4 text-primary" />
+          公开日程展示模板
+        </SheetTitle>
+        <SheetDescription>设置公开日程的版式和外观。</SheetDescription>
+      </SheetHeader>
+      <div className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-4 py-3 md:grid-cols-[minmax(14rem,18rem)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-3">
+          <FormField
+            label="展示模板"
+            htmlFor="schedule-display-template"
           >
-            {SCHEDULE_TEMPLATES.map((tpl) => {
-              const active = selected === tpl.key
-              const isCurrent = (currentTemplate || 'default') === tpl.key
-              return (
-                <label
-                  key={tpl.key}
-                  className={`flex items-start gap-3 rounded-lg border p-3 cursor-pointer transition-colors ${
-                    active
-                      ? 'border-brand bg-brand-soft/50'
-                      : 'border-border bg-card hover:bg-muted/35'
-                  }`}
-                >
-                  <RadioGroupItem
-                    value={tpl.key}
-                    className="mt-0.5"
-                  />
-                  <div className="min-w-0 space-y-1 flex-1">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-xs font-semibold text-foreground">{tpl.name}</span>
-                      <Badge variant={active ? 'brand' : 'secondary'}>{tpl.badge}</Badge>
-                      {isCurrent ? <Badge variant="success">当前使用</Badge> : null}
-                    </div>
-                    <p className="text-[11px] leading-relaxed text-muted-foreground">{tpl.desc}</p>
-                  </div>
-                </label>
-              )
-            })}
-          </RadioGroup>
+            <Select
+              items={templateOptions}
+              value={template}
+              disabled={busy}
+              onValueChange={(value) => setSelection(resolveScheduleTemplate(value))}
+            >
+              <SelectTrigger id="schedule-display-template">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {templateOptions.map(({ value, label }) => (
+                  <SelectItem
+                    key={value}
+                    value={value}
+                  >
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </FormField>
+          {config.isPending && <Spin label="加载样式…" />}
+          {config.isError && (
+            <Alert variant="destructive">
+              <AlertDescription>{config.error.message}</AlertDescription>
+            </Alert>
+          )}
+          {appearance &&
+            fields.map((field) => (
+              <ScheduleTemplateField
+                key={`${template}:${field.key}`}
+                field={field}
+                value={appearance[field.key]}
+                disabled={busy}
+                onChange={(value) => update(field.key, value)}
+                onUpload={(file) =>
+                  upload.mutate({ file, key: field.key, decorative: field.type === 'decorations' })
+                }
+              />
+            ))}
         </div>
-
-        <SheetFooter className="border-t border-border pt-3 flex-row items-center justify-between gap-2">
+        {appearance && (
+          <section
+            className="min-w-0"
+            aria-label="日程预览"
+          >
+            <SchedulePosterPreview
+              template={template}
+              config={appearance}
+              resolveFileUrl={resolveScheduleAsset}
+              weeks={weeks}
+              initialWeek={currentWeek}
+              name={name}
+              avatar={avatar}
+              showDownload={false}
+            />
+          </section>
+        )}
+      </div>
+      <SheetFooter className="flex-row flex-wrap items-center justify-end border-t border-border">
+        <Button
+          variant="ghost"
+          render={
+            <a
+              href={`${publicUrl}?scheduleTemplate=${template}`}
+              target="_blank"
+              rel="noreferrer"
+            />
+          }
+        >
+          <ExternalLink />
+          打开公开页
+        </Button>
+        {fields.length > 0 && (
           <Button
             variant="outline"
-            onClick={() => window.open(publicUrl, '_blank', 'noopener,noreferrer')}
+            disabled={busy || !draft}
+            onClick={() => draft && saveAppearance.mutate(draft)}
           >
-            <ExternalLink className="size-3.5" />
-            预览公开页
+            保存外观
           </Button>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-            >
-              取消
-            </Button>
-            <Button
-              variant="brand"
-              disabled={saving}
-              onClick={() => void handleSave()}
-            >
-              {saving ? '保存中...' : '应用模板'}
-            </Button>
-          </div>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+        )}
+        <Button
+          variant="brand"
+          disabled={busy || template === active}
+          onClick={() => applyTemplate.mutate(template)}
+        >
+          应用模板
+        </Button>
+      </SheetFooter>
+    </SheetContent>
   )
 }

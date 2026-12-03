@@ -1014,6 +1014,11 @@ export default function ScheduleManagePage() {
         open={templateSheetOpen}
         onOpenChange={setTemplateSheetOpen}
         currentTemplate={account?.settings.scheduleTemplate || 'default'}
+        accountId={account?.id}
+        name={account?.streamerInfo?.name || account?.name || '演示账号'}
+        avatar={account?.faceUrl || ''}
+        weeks={schedules}
+        currentWeek={weekKey({ year: selectedYear, week: selectedWeek })}
         publicUrl={publicUrl}
         isDemoMode={isDemoMode}
         onSaved={(tpl) => patchLocalSettings('scheduleTemplate', tpl)}

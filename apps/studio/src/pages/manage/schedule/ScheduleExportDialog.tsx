@@ -1,7 +1,4 @@
 import { useQuery } from '@tanstack/react-query'
-import { getDefaultApiEndpoints, unwrapOk } from '@vtsuru/api'
-import { getApiUserConfigGet } from '@vtsuru/api/generated/config'
-import { asRecord } from '@vtsuru/shared'
 import {
   Alert,
   AlertDescription,
@@ -14,12 +11,11 @@ import {
 } from '@vtsuru/ui'
 import {
   SchedulePosterPreview,
-  scheduleConfigName,
   type SchedulePosterWeek,
   type ScheduleTemplateId,
 } from '@vtsuru/ui/schedule'
 
-import { withAsParam } from '../../../auth/account'
+import { resolveScheduleAsset, scheduleTemplateConfigOptions } from './scheduleTemplateConfig'
 
 interface PosterOptions {
   template: ScheduleTemplateId
@@ -36,28 +32,6 @@ interface ScheduleExportDialogProps extends PosterOptions {
   onOpenChange: (open: boolean) => void
 }
 
-function resolveAsset(path: string): string {
-  return path ? getDefaultApiEndpoints().resolveFileUrl(path) : ''
-}
-
-function useScheduleTemplateConfig(
-  template: ScheduleTemplateId,
-  accountId: number | undefined,
-  isDemo: boolean,
-) {
-  const name = scheduleConfigName(template)
-  return useQuery({
-    queryKey: ['schedule', 'template-config', accountId, name, isDemo],
-    queryFn: async ({ signal }) => {
-      if (!name || isDemo) return {}
-      const response = await getApiUserConfigGet({ name }, { ...withAsParam(), signal })
-      if (response.code === 404) return {}
-      const config = unwrapOk(response, '日程模板配置加载失败')
-      return asRecord(config ? JSON.parse(config) : null)
-    },
-  })
-}
-
 function ScheduleExportPreview({
   template,
   accountId,
@@ -67,7 +41,7 @@ function ScheduleExportPreview({
   name,
   avatar,
 }: PosterOptions) {
-  const config = useScheduleTemplateConfig(template, accountId, isDemo)
+  const config = useQuery(scheduleTemplateConfigOptions(template, accountId, isDemo))
   if (config.isPending) return <Spin label="加载日程模板…" />
   if (config.isError) {
     return (
@@ -80,7 +54,7 @@ function ScheduleExportPreview({
     <SchedulePosterPreview
       template={template}
       config={config.data}
-      resolveFileUrl={resolveAsset}
+      resolveFileUrl={resolveScheduleAsset}
       weeks={weeks}
       initialWeek={currentWeek}
       name={name}

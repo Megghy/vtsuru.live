@@ -20,18 +20,18 @@ export type ResolveScheduleAsset = (path: string) => string
 
 const TEMPLATES = {
   default: { settingName: '', heading: '直播日程', accent: '' },
-  pinky: { settingName: 'Pinky', heading: 'SCHEDULE', accent: '#e4518d', avatar: true },
+  pinky: { settingName: 'Pinky', heading: 'SCHEDULE', accent: '#dba2a2', avatar: true },
   magazine: { settingName: 'Magazine', heading: '本周放送特刊', accent: '#b12f26' },
   kawaii: { settingName: 'Kawaii', heading: 'WEEKLY LIVE NOTE', accent: '#ee779e', avatar: true },
   neon: { settingName: 'NeonStage', heading: 'BROADCAST CONTROL', accent: '#b4ff3e' },
   liveposter: {
     settingName: 'LivePoster',
     heading: 'LIVE',
-    accent: '#fa5633',
+    accent: '#cd2b2d',
     subtitle: 'WEEKLY TOUR',
   },
   prismstage: { settingName: 'PrismStage', heading: '七曜物候', accent: '#d5a94c' },
-  kinari: { settingName: 'Kinari', heading: '日和町放送便り', accent: '#a64735' },
+  kinari: { settingName: 'Kinari', heading: '日和町放送便り', accent: '#e05c39' },
   retrodesktop: { settingName: 'RetroDesktop', heading: 'Schedule.exe', accent: '#06198a' },
   timegrid: {
     settingName: 'TimeGrid',
@@ -80,6 +80,11 @@ export function getScheduleAppearance(
   const accentKey =
     { neon: 'signalColor', prismstage: 'goldColor' }[template as 'neon' | 'prismstage'] ??
     'accentColor'
+  const secondaryDefaults = {
+    liveposter: '#f6dd9d',
+    kinari: '#23435e',
+    prismstage: '#be4337',
+  } as Partial<Record<ScheduleTemplateId, string>>
   const showAvatar = config.showAvatar ?? ('avatar' in defaults && defaults.avatar)
   return {
     heading: strProp(
@@ -89,16 +94,19 @@ export function getScheduleAppearance(
     ),
     subheading: strProp(config, 'subheading', 'subtitle' in defaults ? defaults.subtitle : ''),
     accent: readColor(config[accentKey]) ?? defaults.accent,
-    secondary: readColor(
-      config[
-        template === 'kinari'
-          ? 'indigoColor'
-          : template === 'prismstage'
-            ? 'sealColor'
-            : 'accentColor2'
-      ],
-    ),
-    sheet: readColor(config.sheetColor),
+    secondary:
+      readColor(
+        config[
+          template === 'kinari'
+            ? 'indigoColor'
+            : template === 'prismstage'
+              ? 'sealColor'
+              : 'accentColor2'
+        ],
+      ) ?? secondaryDefaults[template],
+    sheet:
+      readColor(config.sheetColor) ??
+      (template === 'kawaii' ? 'rgba(255, 249, 250, 0.9)' : undefined),
     background: readAsset(config.backgroundFile, resolveFileUrl),
     portrait: readAsset(config.portraitFile, resolveFileUrl) || (showAvatar === true ? avatar : ''),
     portraitPosition: config.portraitPosition === 'left' ? 'left' : 'right',

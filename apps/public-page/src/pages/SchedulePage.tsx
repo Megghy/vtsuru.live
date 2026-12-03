@@ -21,7 +21,9 @@ import { usePublicPage } from '../context/public-page-context'
 export default function SchedulePage() {
   const { userInfo, biliInfo, isDemoFallback, searchParams } = usePublicPage()
   const template = resolveScheduleTemplate(
-    searchParams.template ?? userInfo.extra?.templateTypes?.schedule,
+    searchParams.scheduleTemplate ??
+      searchParams.template ??
+      userInfo.extra?.templateTypes?.schedule,
   )
   const schedule = useQuery(scheduleQueryOptions(userInfo.id, isDemoFallback))
   const config = useQuery(scheduleConfigOptions(template, userInfo.id, isDemoFallback))
