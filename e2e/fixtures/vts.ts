@@ -1,8 +1,12 @@
-import type { Page } from '@playwright/test'
+import type { Page, WebSocketRoute } from '@playwright/test'
 
 type VtsRequest = { messageType: string; data: Record<string, unknown> }
 
-export async function mockVts(page: Page, respond: (request: VtsRequest) => unknown) {
+export async function mockVts(
+  page: Page,
+  respond: (request: VtsRequest) => unknown,
+  onSocket?: (socket: WebSocketRoute) => void,
+) {
   await page.addInitScript(() => {
     localStorage.setItem(
       'vtsuru:cookie',
@@ -17,6 +21,7 @@ export async function mockVts(page: Page, respond: (request: VtsRequest) => unkn
 
   const requests: VtsRequest[] = []
   await page.routeWebSocket(/^ws:\/\/127\.0\.0\.1:8001\/?$/, (socket) => {
+    onSocket?.(socket)
     socket.onMessage((raw) => {
       const request = JSON.parse(String(raw)) as VtsRequest
       requests.push(request)

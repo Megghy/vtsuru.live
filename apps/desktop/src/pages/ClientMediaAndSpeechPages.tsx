@@ -20,7 +20,7 @@ import {
   toast,
 } from '@vtsuru/ui'
 import { Download, History, Play, Plus, RefreshCw, Sparkles, Square, Zap } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 
 import { SectionCard } from '../components/SectionCard'
 import { TranscriptionProfileFields } from '../components/TranscriptionProfileFields'
@@ -29,6 +29,7 @@ import { VtsMacroLibrary } from '../components/VtsMacroLibrary'
 import { VtsPhysicsPanel } from '../components/VtsPhysicsPanel'
 import { VtsPostProcessingPanel } from '../components/VtsPostProcessingPanel'
 import { VtsPresetLibrary } from '../components/VtsPresetLibrary'
+import { VtsProfilePanel } from '../components/VtsProfilePanel'
 import { useObsStore } from '../stores/obsStore'
 import { useTranscriptionStore } from '../stores/transcriptionStore'
 import { useVtsStore } from '../stores/vtsStore'
@@ -75,6 +76,7 @@ export function ClientVtsPage() {
   const updateObsLink = useVtsStore((s) => s.updateObsLink)
   const saveInstances = useVtsStore((s) => s.saveInstances)
 
+  const resetHotkeyId = useId()
   const [dropFile, setDropFile] = useState('')
   const [injectParamId, setInjectParamId] = useState('')
   const [injectValue, setInjectValue] = useState(1)
@@ -145,6 +147,7 @@ export function ClientVtsPage() {
           <TabsTrigger value="control">模型机位 / 宏 / 热键</TabsTrigger>
           <TabsTrigger value="fx">染色 / 道具掉落 / 参数注入</TabsTrigger>
           <TabsTrigger value="settings">连接配置与 OBS 联动</TabsTrigger>
+          <TabsTrigger value="profiles">配置方案</TabsTrigger>
         </TabsList>
 
         <TabsContent
@@ -514,8 +517,12 @@ export function ClientVtsPage() {
                     onChange={(e) => void updatePanic({ calibrateHotkeyId: e.target.value })}
                   />
                 </FormField>
-                <FormField label="物理重置热键 ID">
+                <FormField
+                  label="物理重置热键 ID"
+                  htmlFor={resetHotkeyId}
+                >
                   <Input
+                    id={resetHotkeyId}
                     value={panic.resetPhysicsHotkeyId}
                     onChange={(e) => void updatePanic({ resetPhysicsHotkeyId: e.target.value })}
                   />
@@ -598,6 +605,12 @@ export function ClientVtsPage() {
               </div>
             </SectionCard>
           </div>
+        </TabsContent>
+        <TabsContent
+          value="profiles"
+          className="mt-4"
+        >
+          <VtsProfilePanel />
         </TabsContent>
       </Tabs>
     </div>

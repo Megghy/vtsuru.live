@@ -8,6 +8,15 @@ import { desktopAuthStore } from './desktopAuthStore'
 import { subscribeObsSceneChanged } from './obsStore'
 import { runVtsMacroStep } from './vtsMacroRuntime'
 import { migrateVtsMacros, type VtsMacro } from './vtsMacros'
+import {
+  currentProfileKey,
+  findVtsProfile,
+  persistVtsProfileSelection,
+  profileFields,
+  profilesKey,
+  snapshotVtsProfile,
+  type VtsProfile,
+} from './vtsProfiles'
 
 export interface VtsInstanceConfig {
   id: string
@@ -96,13 +105,15 @@ interface VtsParamItem {
 }
 
 const INSTANCES_KEY = 'vts.instances'
-const PRESETS_KEY = 'vts.presets'
-const MACROS_KEY = 'vts.macros'
-const ACCESSORIES_KEY = 'vts.accessories'
-const PRANKS_KEY = 'vts.pranks'
-const DECK_KEY = 'vts.deck'
-const OBS_LINK_KEY = 'vts.obsLink'
-const PANIC_KEY = 'vts.panic'
+const {
+  presets: PRESETS_KEY,
+  macros: MACROS_KEY,
+  accessories: ACCESSORIES_KEY,
+  pranks: PRANKS_KEY,
+  deckTiles: DECK_KEY,
+  obsLink: OBS_LINK_KEY,
+  panic: PANIC_KEY,
+} = profileFields
 const HISTORY_KEY = 'vts.history'
 
 type VtsPostProcessing = Pick<
@@ -179,6 +190,8 @@ export interface VtsStoreState {
   accessories: VtsAccessory[]
   pranks: VtsPrank[]
   deckTiles: VtsDeckTile[]
+  profiles: VtsProfile[]
+  currentProfileId: string | null
   obsLink: VtsObsLinkConfig
   panic: { calibrateHotkeyId: string; resetPhysicsHotkeyId: string }
   runningMacroId: string | null
@@ -186,6 +199,11 @@ export interface VtsStoreState {
   heldParams: Record<string, { value: number; weight: number }>
   history: VtsOpRecord[]
   init: () => Promise<void>
+  createProfile: (name: string) => Promise<void>
+  saveProfile: (profile: VtsProfile) => Promise<void>
+  captureProfile: (id: string) => Promise<void>
+  applyProfile: (id: string) => Promise<void>
+  deleteProfile: (id: string) => Promise<void>
   connect: (instanceId?: string) => Promise<boolean>
   disconnect: () => void
   saveInstances: (instances: VtsInstanceConfig[], activeId?: string) => Promise<void>
@@ -252,6 +270,7 @@ export interface VtsStoreState {
 }
 
 let vtsClient: VtsApiClient | null = null
+let applyingProfile: Promise<void> = Promise.resolve()
 let macroAbort: AbortController | null = null
 let holdTimer: ReturnType<typeof setInterval> | null = null
 let obsLinkTimer: ReturnType<typeof setTimeout> | null = null
@@ -350,24 +369,39 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
   ],
   obsLink: { enabled: false, debounceMs: 300, sceneToPresetId: {} },
   panic: { calibrateHotkeyId: '', resetPhysicsHotkeyId: '' },
+  profiles: [],
+  currentProfileId: null,
   runningMacroId: null,
   macroProgress: 0,
   heldParams: {},
   history: [],
 
   async init() {
-    const [instances, presets, macros, accessories, pranks, deckTiles, obsLink, panic, history] =
-      await Promise.all([
-        desktopKvGet<VtsInstanceConfig[]>(INSTANCES_KEY),
-        readPreviousDesktopKv<VtsPreset[]>(PRESETS_KEY),
-        readPreviousDesktopKv<Parameters<typeof migrateVtsMacros>[0]>(MACROS_KEY),
-        readPreviousDesktopKv<VtsAccessory[]>(ACCESSORIES_KEY),
-        readPreviousDesktopKv<VtsPrank[]>(PRANKS_KEY),
-        desktopKvGet<VtsDeckTile[]>(DECK_KEY),
-        desktopKvGet<VtsObsLinkConfig>(OBS_LINK_KEY),
-        desktopKvGet<{ calibrateHotkeyId: string; resetPhysicsHotkeyId: string }>(PANIC_KEY),
-        desktopKvGet<VtsOpRecord[]>(HISTORY_KEY),
-      ])
+    const [
+      instances,
+      presets,
+      macros,
+      accessories,
+      pranks,
+      deckTiles,
+      obsLink,
+      panic,
+      history,
+      profiles,
+      currentProfileId,
+    ] = await Promise.all([
+      desktopKvGet<VtsInstanceConfig[]>(INSTANCES_KEY),
+      readPreviousDesktopKv<VtsPreset[]>(PRESETS_KEY),
+      readPreviousDesktopKv<Parameters<typeof migrateVtsMacros>[0]>(MACROS_KEY),
+      readPreviousDesktopKv<VtsAccessory[]>(ACCESSORIES_KEY),
+      readPreviousDesktopKv<VtsPrank[]>(PRANKS_KEY),
+      desktopKvGet<VtsDeckTile[]>(DECK_KEY),
+      desktopKvGet<VtsObsLinkConfig>(OBS_LINK_KEY),
+      desktopKvGet<{ calibrateHotkeyId: string; resetPhysicsHotkeyId: string }>(PANIC_KEY),
+      desktopKvGet<VtsOpRecord[]>(HISTORY_KEY),
+      desktopKvGet<VtsProfile[]>(profilesKey),
+      desktopKvGet<string>(currentProfileKey),
+    ])
     set((s) => ({
       instances: instances && instances.length > 0 ? instances : s.instances,
       presets: presets ?? s.presets,
@@ -378,6 +412,10 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
       obsLink: obsLink ?? s.obsLink,
       panic: panic ?? s.panic,
       history: history ?? [],
+      profiles: profiles ?? [],
+      currentProfileId: profiles?.some(({ id }) => id === currentProfileId)
+        ? currentProfileId
+        : null,
     }))
 
     if (!unsubObsLink) {
@@ -427,6 +465,59 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
         ],
       })
     }
+  },
+
+  async createProfile(name) {
+    const state = get()
+    const baseName = name.trim() || '新配置方案'
+    const names = new Set(state.profiles.map((profile) => profile.name))
+    let uniqueName = baseName
+    let suffix = 2
+    while (names.has(uniqueName)) uniqueName = `${baseName} (${suffix++})`
+    const profile: VtsProfile = {
+      id: crypto.randomUUID(),
+      name: uniqueName,
+      modelId: state.currentModelId ?? undefined,
+      modelName: state.currentModelName ?? undefined,
+      autoApplyOnModelLoad: false,
+      data: snapshotVtsProfile(state),
+    }
+    await state.saveProfile(profile)
+  },
+
+  async saveProfile(profile) {
+    const { profiles } = get()
+    const next = profiles.some(({ id }) => id === profile.id)
+      ? profiles.map((item) => (item.id === profile.id ? profile : item))
+      : [profile, ...profiles]
+    await desktopKvSet(profilesKey, next)
+    set({ profiles: next })
+  },
+
+  async captureProfile(id) {
+    const state = get()
+    const profile = findVtsProfile(state.profiles, id)
+    await state.saveProfile({ ...profile, data: snapshotVtsProfile(state) })
+  },
+
+  applyProfile(id) {
+    const operation = applyingProfile.then(async () => {
+      const state = get()
+      const profile = findVtsProfile(state.profiles, id)
+      await persistVtsProfileSelection(profile)
+      state.stopMacro()
+      set({ ...profile.data, currentProfileId: id })
+      notifyVtsStatus()
+    })
+    applyingProfile = operation.catch(() => {})
+    return operation
+  },
+
+  async deleteProfile(id) {
+    const { profiles, currentProfileId } = get()
+    const next = profiles.filter((profile) => profile.id !== id)
+    await desktopKvSet(profilesKey, next)
+    set({ profiles: next, currentProfileId: currentProfileId === id ? null : currentProfileId })
   },
 
   async saveInstances(instances, activeId) {
@@ -483,6 +574,13 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
 
       set({ connected: true, connecting: false, lastError: '' })
       await get().refreshMetadata()
+      void client.events.modelLoaded
+        .subscribe(() => {
+          if (client === vtsClient) void get().refreshMetadata()
+        }, {})
+        .catch((error: unknown) => {
+          if (client === vtsClient) set({ lastError: `监听 VTS 模型加载失败：${String(error)}` })
+        })
       notifyVtsStatus()
       return true
     } catch (err) {
@@ -529,10 +627,12 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
       ])
     if (client !== vtsClient) return
 
+    const previousModelId = get().currentModelId
+    const currentModelId = curModel?.modelLoaded ? curModel.modelID : null
     set({
       lastRttMs: Math.round(performance.now() - t0),
       fps: statsRes?.framerate ?? 60,
-      currentModelId: curModel?.modelID ?? null,
+      currentModelId,
       currentModelName: curModel?.modelName ?? null,
       artMeshes,
       physics: get().physics?.modelID === curModel?.modelID ? get().physics : null,
@@ -573,6 +673,18 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
         })) ?? [],
     })
     notifyVtsStatus()
+    if (currentModelId && currentModelId !== previousModelId) {
+      const profile = get().profiles.find(
+        (item) => item.modelId === currentModelId && item.autoApplyOnModelLoad,
+      )
+      if (profile) {
+        await get()
+          .applyProfile(profile.id)
+          .catch((error: unknown) => {
+            set({ lastError: `自动应用「${profile.name}」失败：${String(error)}` })
+          })
+      }
+    }
   },
 
   async loadModel(modelId) {
