@@ -4,7 +4,7 @@ import { serveBuiltHosts } from './fixtures/hosts'
 
 const baseUrl = serveBuiltHosts(test)
 
-test('desktop fans paginates, filters, and resumes after stopping bulk loading', async ({
+test('desktop fans, guard expiry, and medal sync use the bound broadcaster', async ({
   page,
   context,
 }, info) => {
@@ -46,8 +46,14 @@ test('desktop fans paginates, filters, and resumes after stopping bulk loading',
       ]),
     )
   })
+  const syncedMedals: unknown[] = []
   await page.route(/\/api\//, async (route) => {
     const url = new URL(route.request().url())
+    if (url.pathname === '/api/fan-profile/sync-medals') {
+      syncedMedals.push(route.request().postDataJSON())
+      await route.fulfill({ json: { code: 200, data: { created: 1, updated: 1 } } })
+      return
+    }
     const data =
       url.pathname === '/api/account/self'
         ? { id: 42, name: '验收主播', biliId: 70, biliRoomId: 450 }
@@ -92,6 +98,24 @@ test('desktop fans paginates, filters, and resumes after stopping bulk loading',
           }
     await route.fulfill({
       json: { code: 0, data },
+      headers: { 'Access-Control-Allow-Origin': '*' },
+    })
+  })
+  const medalRequests: string[] = []
+  await page.route('https://api.live.bilibili.com/**/getFansMembersRank?*', async (route) => {
+    const query = new URL(route.request().url()).searchParams
+    const number = query.get('page')
+    medalRequests.push(`${query.get('ruid')}:${number}:${query.get('page_size')}`)
+    const member =
+      number === '1'
+        ? { uid: 30, name: '亮牌观众', level: 16, score: 88 }
+        : {
+            uid: 31,
+            uname: '未亮牌观众',
+            uinfo_medal: { level: 20, score: 120, guard_level: 3, is_light: 0 },
+          }
+    await route.fulfill({
+      json: { code: 0, data: { num: 31, item: [member] } },
       headers: { 'Access-Control-Allow-Origin': '*' },
     })
   })
@@ -155,6 +179,36 @@ test('desktop fans paginates, filters, and resumes after stopping bulk loading',
   await guards.getByRole('button', { name: '即将到期加入私信队列（1）' }).click()
   await page.getByRole('tab', { name: '批量私信发送器 (1)' }).click()
   await expect(page.getByRole('tabpanel').getByText('即将到期提督')).toBeVisible()
+  await page.getByRole('tab', { name: '粉丝团', exact: true }).click()
+  const medals = page.getByRole('tabpanel', { name: '粉丝团' })
+  await expect(medals.getByRole('listitem').filter({ hasText: 'UID 30' })).toContainText('已点亮')
+  await medals.getByRole('button', { name: '加载更多粉丝团成员' }).click()
+  await expect(medals.getByRole('listitem').filter({ hasText: 'UID 31' })).toContainText('未点亮')
+  expect(medalRequests).toEqual(['70:1:30', '70:2:30'])
+  await medals.getByRole('button', { name: '同步已加载成员至粉丝档案' }).click()
+  await expect(page.getByText('已同步粉丝团至粉丝档案（新增 1 / 更新 1）')).toBeVisible()
+  expect(syncedMedals).toEqual([
+    {
+      members: [
+        {
+          uid: 30,
+          uname: '亮牌观众',
+          medalLevel: 16,
+          intimacy: 88,
+          guardLevel: 0,
+          isLighted: true,
+        },
+        {
+          uid: 31,
+          uname: '未亮牌观众',
+          medalLevel: 20,
+          intimacy: 120,
+          guardLevel: 3,
+          isLighted: false,
+        },
+      ],
+    },
+  ])
   await page.getByRole('tab', { name: '粉丝列表 (151)' }).click()
   const panel = page.getByRole('tabpanel', { name: '粉丝列表 (151)' })
   await expect(panel.getByText('第一页互关粉丝')).toBeVisible()

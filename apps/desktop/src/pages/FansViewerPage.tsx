@@ -18,6 +18,7 @@ import { Pause, Play, RefreshCw, RotateCcw, Send, Square, Trash2, UserPlus } fro
 import { useState } from 'react'
 
 import { modifyBiliRelation } from '../api/biliLiveApi'
+import { DesktopFanMedalsPanel } from '../components/DesktopFanMedalsPanel'
 import { DesktopFollowersPanel } from '../components/DesktopFollowersPanel'
 import { DesktopGuardPanel, useDesktopGuards } from '../components/DesktopGuardPanel'
 import { SectionCard } from '../components/SectionCard'
@@ -34,6 +35,7 @@ export function FansViewerPage() {
   )
   const roomInfo = useDesktopInfo((s) => s.roomInfo)
   const accountRoomId = useDesktopAuth((state) => state.account?.biliRoomId ?? 0)
+  const ownerId = useDesktopAuth((state) => state.account?.id)
 
   const recipients = useBiliAccountStore((s) => s.batchPmRecipients)
   const batchTemplate = useBiliAccountStore((s) => s.batchPmTemplate)
@@ -106,6 +108,7 @@ export function FansViewerPage() {
       <Tabs defaultValue="guards">
         <TabsList>
           <TabsTrigger value="guards">大航海名册 ({guardTotal})</TabsTrigger>
+          <TabsTrigger value="medals">粉丝团</TabsTrigger>
           <TabsTrigger value="followers">粉丝列表 ({followerTotal})</TabsTrigger>
           <TabsTrigger value="batch-pm">批量私信发送器 ({recipients.length})</TabsTrigger>
         </TabsList>
@@ -115,6 +118,20 @@ export function FansViewerPage() {
           className="mt-4"
         >
           <DesktopGuardPanel query={guards} />
+        </TabsContent>
+
+        <TabsContent
+          value="medals"
+          className="mt-4"
+        >
+          <DesktopFanMedalsPanel
+            key={`${ownerId}:${broadcasterMid}:${mainAccount?.id}:${isDemoMode}`}
+            cookie={accountCookie}
+            mid={broadcasterMid}
+            accountId={mainAccount?.id}
+            ownerId={ownerId}
+            demo={isDemoMode}
+          />
         </TabsContent>
 
         <TabsContent

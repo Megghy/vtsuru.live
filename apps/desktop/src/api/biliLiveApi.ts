@@ -1,3 +1,5 @@
+import type { SyncFanMedalItem } from '@vtsuru/api/generated'
+
 import {
   appSignBiliParams,
   biliFetchRaw,
@@ -559,5 +561,47 @@ export async function fetchAnchorGuardList(
       .map(normalizeAnchorGuard)
       .filter(({ uid }) => Number.isSafeInteger(uid) && uid > 0),
     nextPage: hasMore ? page + 1 : undefined,
+  }
+}
+
+export interface FanMedalMember extends SyncFanMedalItem {
+  face: string
+}
+
+export async function fetchFanMedalMembers(cookie: string, mid: number, page: number) {
+  const pageSize = 30
+  const data = await biliGetJson<{
+    item?: Array<{
+      uid: number
+      name?: string
+      uname?: string
+      face?: string
+      level?: number
+      score?: number
+      guard_level?: number
+      uinfo_medal?: { level?: number; score?: number; guard_level?: number; is_light?: number }
+    }>
+    num?: number
+  }>('https://api.live.bilibili.com/xlive/general-interface/v1/rank/getFansMembersRank', cookie, {
+    ruid: mid,
+    page,
+    page_size: pageSize,
+  })
+  const raw = data?.item ?? []
+  const total = data?.num ?? raw.length
+  return {
+    total,
+    nextPage: raw.length > 0 && page * pageSize < total && page < 10 ? page + 1 : undefined,
+    list: raw
+      .map((entry): FanMedalMember => ({
+        uid: Number(entry.uid),
+        uname: entry.name ?? entry.uname ?? '',
+        face: (entry.face ?? '').replace(/^http:\/\//i, 'https://'),
+        medalLevel: Number(entry.level ?? entry.uinfo_medal?.level ?? 0),
+        intimacy: Number(entry.score ?? entry.uinfo_medal?.score ?? 0),
+        guardLevel: Number(entry.guard_level ?? entry.uinfo_medal?.guard_level ?? 0),
+        isLighted: Boolean(entry.uinfo_medal?.is_light ?? 1),
+      }))
+      .filter(({ uid }) => Number.isSafeInteger(uid) && uid > 0),
   }
 }
