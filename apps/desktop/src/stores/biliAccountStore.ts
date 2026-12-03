@@ -119,6 +119,7 @@ interface BiliAccountState {
 let checkPollTimer: ReturnType<typeof setInterval> | null = null
 let danmakuLoopActive = false
 let pmLoopActive = false
+const pmCompletions = new Map<string, { resolve: () => void; reject: (reason: unknown) => void }>()
 let batchPmAbort = false
 
 const invalidListeners = new Set<(account: BiliAccountItem) => void>()
@@ -134,6 +135,59 @@ async function persistPool(accounts: BiliAccountItem[]): Promise<void> {
 
 async function persistRouting(routing: AccountRoutingConfig): Promise<void> {
   await desktopKvSet(ROUTING_KEY, routing)
+}
+
+async function sendQueuedPrivateMessage(task: QueuedMessageTask) {
+  if (desktopAuthStore.getState().isDemoMode) {
+    toast.info(`[演示私信 -> UID ${task.targetId}] ${task.message}`)
+    return
+  }
+  const main = biliAccountStore.getState().getMainAccount()
+  if (!main?.isValid) throw new Error('主号 Cookie 未登录或已失效')
+  const query = await encWbi({}, main.cookie)
+  await biliPostFormJson(
+    'https://api.vc.bilibili.com/web_im/v1/web_im/send_msg',
+    main.cookie,
+    {
+      'msg[sender_uid]': main.mid,
+      'msg[receiver_id]': task.targetId,
+      'msg[receiver_type]': 1,
+      'msg[msg_type]': 1,
+      'msg[msg_status]': 0,
+      'msg[content]': JSON.stringify({ content: task.message }),
+      'msg[timestamp]': Math.floor(Date.now() / 1000),
+      'msg[dev_id]': 'VTSURU-DESKTOP-CLIENT',
+    },
+    query,
+  )
+}
+
+async function drainPrivateMessages() {
+  pmLoopActive = true
+  biliAccountStore.setState({ isPmProcessing: true })
+  try {
+    while (true) {
+      const [task, ...rest] = biliAccountStore.getState().pmQueue
+      if (!task) return
+      biliAccountStore.setState({ pmQueue: rest })
+      const completion = pmCompletions.get(task.id)!
+      try {
+        await sendQueuedPrivateMessage(task)
+        completion.resolve()
+      } catch (error) {
+        completion.reject(error)
+      } finally {
+        pmCompletions.delete(task.id)
+      }
+      if (biliAccountStore.getState().pmQueue.length > 0) {
+        const interval = Math.max(1500, settingsStore.getState().settings.pmInterval || 2500)
+        await new Promise((resolve) => setTimeout(resolve, interval))
+      }
+    }
+  } finally {
+    pmLoopActive = false
+    biliAccountStore.setState({ isPmProcessing: false })
+  }
 }
 
 export const biliAccountStore = createStore<BiliAccountState>((set, get) => ({
@@ -498,50 +552,11 @@ export const biliAccountStore = createStore<BiliAccountState>((set, get) => ({
       message: text,
       createdAt: Date.now(),
     }
+    const completion = Promise.withResolvers<void>()
+    pmCompletions.set(task.id, completion)
     set((s) => ({ pmQueue: [...s.pmQueue, task] }))
-
-    if (pmLoopActive) return
-    pmLoopActive = true
-    set({ isPmProcessing: true })
-
-    try {
-      while (get().pmQueue.length > 0) {
-        const nextTask = get().pmQueue[0]
-        set((s) => ({ pmQueue: s.pmQueue.slice(1) }))
-        if (!nextTask) break
-
-        if (desktopAuthStore.getState().isDemoMode) {
-          toast.info(`[演示私信 -> UID ${nextTask.targetId}] ${nextTask.message}`)
-        } else {
-          const main = get().getMainAccount()
-          if (!main?.isValid) throw new Error('主号 Cookie 未登录或已失效')
-          const query = await encWbi({}, main.cookie)
-          await biliPostFormJson(
-            'https://api.vc.bilibili.com/web_im/v1/web_im/send_msg',
-            main.cookie,
-            {
-              'msg[sender_uid]': main.mid,
-              'msg[receiver_id]': nextTask.targetId,
-              'msg[receiver_type]': 1,
-              'msg[msg_type]': 1,
-              'msg[msg_status]': 0,
-              'msg[content]': JSON.stringify({ content: nextTask.message }),
-              'msg[timestamp]': Math.floor(Date.now() / 1000),
-              'msg[dev_id]': 'VTSURU-DESKTOP-CLIENT',
-            },
-            query,
-          )
-        }
-
-        const interval = Math.max(1500, settingsStore.getState().settings.pmInterval || 2500)
-        if (get().pmQueue.length > 0) {
-          await new Promise((r) => setTimeout(r, interval))
-        }
-      }
-    } finally {
-      pmLoopActive = false
-      set({ isPmProcessing: false })
-    }
+    if (!pmLoopActive) void drainPrivateMessages()
+    return completion.promise
   },
 
   async banLiveUser(roomId, uid, hour = 1) {
@@ -559,7 +574,12 @@ export const biliAccountStore = createStore<BiliAccountState>((set, get) => ({
   },
 
   clearPmQueue() {
+    const queued = get().pmQueue
     set({ pmQueue: [] })
+    for (const task of queued) {
+      pmCompletions.get(task.id)?.reject(new Error('私信已从队列取消'))
+      pmCompletions.delete(task.id)
+    }
   },
 
   addBatchPmRecipients(items) {
