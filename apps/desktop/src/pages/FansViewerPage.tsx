@@ -17,7 +17,6 @@ import {
   Textarea,
   toast,
 } from '@vtsuru/ui'
-import dayjs from 'dayjs'
 import {
   Pause,
   Play,
@@ -31,13 +30,10 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
-import {
-  fetchAnchorGuardList,
-  fetchBiliFollowers,
-  modifyBiliRelation,
-  type BiliFollowerItem,
-} from '../api/biliLiveApi'
+import { fetchAnchorGuardList, modifyBiliRelation } from '../api/biliLiveApi'
+import { DesktopFollowersPanel } from '../components/DesktopFollowersPanel'
 import { SectionCard } from '../components/SectionCard'
+import { useDesktopFollowers } from '../components/useDesktopFollowers'
 import { useBiliAccountStore } from '../stores/biliAccountStore'
 import { useDesktopAuth } from '../stores/desktopAuthStore'
 import { useDesktopInfo } from '../stores/infoStore'
@@ -64,8 +60,6 @@ export function FansViewerPage() {
   const stopBatchPm = useBiliAccountStore((s) => s.stopBatchPm)
   const retryFailedBatchPm = useBiliAccountStore((s) => s.retryFailedBatchPm)
 
-  const [followers, setFollowers] = useState<BiliFollowerItem[]>([])
-  const [followerTotal, setFollowerTotal] = useState(0)
   const [guards, setGuards] = useState<
     Array<{ uid: number; username: string; face: string; guardLevel: number; medalLevel: number }>
   >([])
@@ -75,31 +69,20 @@ export function FansViewerPage() {
 
   const accountCookie = mainAccount?.cookie ?? ''
   const accountMid = mainAccount?.mid ?? 0
+  const broadcasterMid = useDesktopAuth((state) => state.account?.biliUserId) || accountMid
+  const followers = useDesktopFollowers({
+    cookie: accountCookie,
+    mid: broadcasterMid,
+    demo: isDemoMode,
+    accountId: mainAccount?.id,
+  })
+  const followerTotal = followers.data?.pages.at(-1)?.total ?? 0
   const roomId = roomInfo?.roomId ?? 0
 
   const loadData = useCallback(async () => {
     setLoading(true)
     try {
       if (isDemoMode) {
-        setFollowers([
-          {
-            mid: 20001,
-            uname: '草莓牛奶糖',
-            face: '',
-            sign: '天天开心',
-            attribute: 2,
-            mtime: Date.now() / 1000,
-          },
-          {
-            mid: 20002,
-            uname: '夜航星',
-            face: '',
-            sign: '',
-            attribute: 0,
-            mtime: Date.now() / 1000 - 3600,
-          },
-        ])
-        setFollowerTotal(2)
         setGuards([
           { uid: 30001, username: '云端守望者', face: '', guardLevel: 3, medalLevel: 24 },
           { uid: 30002, username: '星汐糖', face: '', guardLevel: 2, medalLevel: 28 },
@@ -107,16 +90,12 @@ export function FansViewerPage() {
         return
       }
       if (!accountCookie) return
-      const res = await fetchBiliFollowers(accountCookie, accountMid, 1, 50)
-      setFollowers(res.list)
-      setFollowerTotal(res.total)
-
       if (roomId) {
         const gRes = await fetchAnchorGuardList(accountCookie, roomId, accountMid, 1)
         setGuards(gRes.list)
       }
     } catch (err) {
-      toast.error(`拉取粉丝/舰长数据失败: ${err instanceof Error ? err.message : String(err)}`)
+      toast.error(`拉取舰长数据失败: ${err instanceof Error ? err.message : String(err)}`)
     } finally {
       setLoading(false)
     }
@@ -127,15 +106,15 @@ export function FansViewerPage() {
     return () => window.clearTimeout(timer)
   }, [loadData])
 
-  const toggleFollow = async (mid: number, currentlyMutual: boolean) => {
+  const toggleFollow = async (mid: number, followed: boolean) => {
     if (isDemoMode) {
-      toast.success(currentlyMutual ? '演示模式：已取关' : '演示模式：已回关')
+      toast.success(followed ? '演示模式：已取关' : '演示模式：已回关')
       return
     }
     if (!mainAccount?.cookie) return
-    await modifyBiliRelation(mainAccount.cookie, mid, currentlyMutual ? 2 : 1)
-    toast.success(currentlyMutual ? '已取消关注' : '已回关该用户')
-    void loadData()
+    await modifyBiliRelation(mainAccount.cookie, mid, followed ? 2 : 1)
+    toast.success(followed ? '已取消关注' : '已回关该用户')
+    await followers.refetch()
   }
 
   return (
@@ -147,8 +126,11 @@ export function FansViewerPage() {
           <Button
             size="sm"
             variant="outline"
-            disabled={loading}
-            onClick={() => void loadData()}
+            disabled={loading || followers.isFetching}
+            onClick={() => {
+              void loadData()
+              if (isDemoMode || accountCookie) void followers.refetch()
+            }}
           >
             <RefreshCw className="size-3.5 mr-1.5" />
             刷新列表
@@ -237,60 +219,10 @@ export function FansViewerPage() {
           value="followers"
           className="mt-4"
         >
-          <SectionCard title="最近关注观众">
-            {followers.length === 0 ? (
-              <Empty description="暂无关注列表" />
-            ) : (
-              <div className="flex flex-col gap-2">
-                {followers.map((f) => {
-                  const mutual = f.attribute === 6
-                  return (
-                    <div
-                      key={f.mid}
-                      className="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-xs"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <Avatar className="size-7">
-                          <AvatarImage src={f.face} />
-                          <AvatarFallback>{f.uname.slice(0, 1)}</AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0">
-                          <div className="font-medium truncate">
-                            {f.uname}{' '}
-                            <span className="text-muted-foreground font-normal">({f.mid})</span>
-                          </div>
-                          <div className="text-[11px] text-muted-foreground truncate">
-                            {f.sign || '暂无签名'} ·{' '}
-                            {dayjs(f.mtime * 1000).format('YYYY-MM-DD HH:mm')}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        <Button
-                          size="xs"
-                          variant={mutual ? 'secondary' : 'outline'}
-                          onClick={() => void toggleFollow(f.mid, mutual)}
-                        >
-                          {mutual ? '已互粉' : '回关'}
-                        </Button>
-                        <Button
-                          size="xs"
-                          variant="ghost"
-                          onClick={() => {
-                            addBatchPmRecipients([{ uid: f.mid, uname: f.uname }])
-                            toast.success(`已添加 ${f.uname} 到私信列表`)
-                          }}
-                        >
-                          加入私信
-                        </Button>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-          </SectionCard>
+          <DesktopFollowersPanel
+            query={followers}
+            onToggleFollow={toggleFollow}
+          />
         </TabsContent>
 
         <TabsContent
