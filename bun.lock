@@ -230,6 +230,9 @@
         "dexie": "^4.4.7",
         "posthog-js": "^1.456.5",
       },
+      "devDependencies": {
+        "obs-websocket-js": "^5.0.8",
+      },
       "peerDependencies": {
         "react": "^19.0.0",
       },

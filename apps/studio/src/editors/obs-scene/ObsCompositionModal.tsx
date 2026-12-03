@@ -1,5 +1,4 @@
 import {
-  buildObsScenePlayerUrl,
   buildSceneCompositionPlan,
   documentRequiresAuthToken,
   type ObsSceneDocument,
@@ -46,6 +45,7 @@ import {
 import { useMemo, useState } from 'react'
 
 import { ObsModelCaptureGuide } from './ObsModelCaptureGuide'
+import { buildObsSceneLayoutRequest, buildSceneSlotSources } from './obsSceneLayout'
 import type { ObsLocalBridgeHandle } from './obsWebsocketBridge'
 
 export type ObsSetupTab = 'layout' | 'capture' | 'connection'
@@ -79,13 +79,32 @@ export function ObsCompositionModal({
 }: ObsCompositionModalProps) {
   const [targetObsScene, setTargetObsScene] = useState('')
   const [pushingSlotKey, setPushingSlotKey] = useState<string | null>(null)
+  const [syncWarnings, setSyncWarnings] = useState<string[]>([])
 
   const plan = useMemo(() => buildSceneCompositionPlan(doc), [doc])
   const requiresToken = useMemo(() => documentRequiresAuthToken(doc), [doc])
   const authToken = requiresToken ? rawAuthToken : undefined
   const stackTopToBottom = useMemo(() => plan.activeStack.toReversed(), [plan.activeStack])
 
-  const effectiveTargetScene = targetObsScene || obsBridge.currentScene || obsBridge.scenes[0] || ''
+  const effectiveTargetScene = obsBridge.scenes.includes(targetObsScene)
+    ? targetObsScene
+    : obsBridge.currentScene || obsBridge.scenes[0] || ''
+  const slotSources = buildSceneSlotSources({
+    plan,
+    canvas: doc.canvas,
+    projectName,
+    shareKey,
+    authToken,
+  })
+  const canPush = Boolean(
+    obsBridge.connected &&
+    effectiveTargetScene &&
+    shareKey &&
+    hasPublished &&
+    !hasUnpublishedChanges &&
+    (!requiresToken || authToken) &&
+    pushingSlotKey === null,
+  )
 
   const handleConnectDirect = async () => {
     const ok = await obsBridge.connectDirect()
@@ -105,24 +124,31 @@ export function ObsCompositionModal({
     }
   }
 
-  const handlePushSlotToObs = async (slotKey: string, label: string, url: string) => {
-    if (!effectiveTargetScene) {
-      toast.warning('请先选择目标 OBS 场景')
-      return
-    }
+  const handlePushSlotToObs = async (slotKey: string) => {
+    const source = slotSources.get(slotKey)
+    if (!canPush || !source) return
     setPushingSlotKey(slotKey)
     try {
-      const sourceName =
-        plan.mode === 'single' ? `VTsuru - ${projectName}` : `VTsuru - ${projectName} [${label}]`
-      const res = await obsBridge.pushBrowserSource({
-        sceneName: effectiveTargetScene,
-        sourceName,
-        url,
-        width: doc.canvas.width,
-        height: doc.canvas.height,
-      })
+      const res = await obsBridge.pushBrowserSource({ sceneName: effectiveTargetScene, ...source })
       if (res.ok) toast.success(res.message || '已写入 OBS 浏览器源')
       else toast.error(res.message || '写入 OBS 失败')
+    } finally {
+      setPushingSlotKey(null)
+    }
+  }
+
+  async function handleSyncLayout() {
+    if (!canPush) return
+    setPushingSlotKey('layout')
+    setSyncWarnings([])
+    try {
+      const result = await obsBridge.syncSceneLayout(
+        buildObsSceneLayoutRequest(plan, doc.canvas, effectiveTargetScene, slotSources),
+      )
+      setSyncWarnings(result.warnings ?? [])
+      if (!result.ok) toast.error(result.message || '同步 OBS 布局失败')
+      else if (result.warnings?.length) toast.warning(result.message || '部分 OBS 来源待处理')
+      else toast.success(result.message || '已同步 OBS 分层布局')
     } finally {
       setPushingSlotKey(null)
     }
@@ -187,21 +213,44 @@ export function ObsCompositionModal({
               </Alert>
             ) : null}
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              <span>
-                浏览器源尺寸 {doc.canvas.width} × {doc.canvas.height}
-              </span>
-              <Button
-                variant="outline"
-                onClick={() => onTabChange('connection')}
-              >
-                <Plug />
-                连接本地 OBS
-              </Button>
+            <div className="space-y-2 rounded-lg border border-border p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => onTabChange('connection')}
+                >
+                  <Plug />
+                  {obsBridge.connected
+                    ? `OBS 场景 ${effectiveTargetScene || '未选择'}`
+                    : '连接本地 OBS'}
+                </Button>
+                <Button
+                  variant="brand"
+                  disabled={!canPush}
+                  onClick={() => void handleSyncLayout()}
+                >
+                  <Send />
+                  {pushingSlotKey === 'layout' ? '同步中…' : '一键同步分层布局到 OBS'}
+                </Button>
+              </div>
+              {syncWarnings.length > 0 && (
+                <Alert>
+                  <AlertDescription>
+                    <ul className="list-disc pl-4">
+                      {syncWarnings.map((warning) => (
+                        <li key={warning}>{warning}</li>
+                      ))}
+                    </ul>
+                  </AlertDescription>
+                </Alert>
+              )}
             </div>
+            <p className="text-sm">
+              浏览器源尺寸 {doc.canvas.width} × {doc.canvas.height}
+            </p>
             <div className="space-y-2.5">
               {plan.slots.map((slot) => {
-                const url = buildObsScenePlayerUrl(shareKey, undefined, authToken, slot.slotParam)
+                const { url } = slotSources.get(slot.key)!
                 const isPrimary = slot.key === plan.primaryDriverSlotKey
                 const isUnused = plan.unusedSlotKeys.includes(slot.key)
                 return (
@@ -226,10 +275,8 @@ export function ObsCompositionModal({
                           <Button
                             variant="secondary"
                             size="xs"
-                            disabled={
-                              pushingSlotKey !== null || !hasPublished || hasUnpublishedChanges
-                            }
-                            onClick={() => void handlePushSlotToObs(slot.key, slot.label, url)}
+                            disabled={!canPush}
+                            onClick={() => void handlePushSlotToObs(slot.key)}
                           >
                             <Send className="size-3" />
                             <span>{pushingSlotKey === slot.key ? '写入中...' : '推入 OBS'}</span>

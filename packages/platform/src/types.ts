@@ -1,3 +1,5 @@
+import type { ServerFunctions } from './rpc/contract'
+
 export type PlatformRuntime = 'web' | 'desktop'
 
 export interface TelemetryConfig {
@@ -83,6 +85,10 @@ export interface LivePlatformBridge {
   removeRoomAdmin?: (roomId: number, uid: number) => Promise<void>
   muteRoomUser?: (roomId: number, uid: number, hour?: number) => Promise<void>
   toggleRoomMute?: (roomId: number, level: number) => Promise<void>
+  obsGetStatus?: ServerFunctions['obsGetStatus']
+  obsGetSceneItems?: ServerFunctions['obsGetSceneItems']
+  obsUpsertBrowserSource?: ServerFunctions['obsUpsertBrowserSource']
+  obsSyncSceneLayout?: ServerFunctions['obsSyncSceneLayout']
   obsSwitchScene?: (sceneName: string) => Promise<void>
   obsToggleStream?: (streaming: boolean) => Promise<void>
   obsToggleRecord?: (recording: boolean) => Promise<void>

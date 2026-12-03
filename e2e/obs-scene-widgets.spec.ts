@@ -171,3 +171,163 @@ test('the OBS setup guide shows source order, copyable slots and model capture s
   await page.keyboard.press('Escape')
   await expect(guide).toBeHidden()
 })
+
+test('the setup guide creates and reorders browser slots around native OBS sources', async ({
+  page,
+}) => {
+  const sceneName = '录制场景'
+  const nativeModel = { sourceName: 'VTube Studio', sceneItemId: 1, inputKind: 'game_capture' }
+  const gameName = '游戏捕获 - 主画面'
+  const unrelated = { sourceName: '本地提示', sceneItemId: 2, inputKind: 'text_gdiplus' }
+  const sceneItems = [unrelated, nativeModel]
+  const created: string[] = []
+  const transforms = new Map<number, unknown>()
+  await page.routeWebSocket(/^ws:\/\/127\.0\.0\.1:4455\/?$/, (socket) => {
+    socket.send(JSON.stringify({ op: 0, d: { obsWebSocketVersion: '5.0.0', rpcVersion: 1 } }))
+    socket.onMessage((message) => {
+      const { op, d } = JSON.parse(String(message))
+      if (op === 1) {
+        socket.send(JSON.stringify({ op: 2, d: { negotiatedRpcVersion: 1 } }))
+        return
+      }
+      if (op !== 6) return
+      const request = d.requestData
+      let responseData: unknown
+      switch (d.requestType) {
+        case 'GetVideoSettings':
+          responseData = { baseWidth: 1280, baseHeight: 720 }
+          break
+        case 'GetSceneList':
+          responseData = { currentProgramSceneName: sceneName, scenes: [{ sceneName }] }
+          break
+        case 'GetSceneItemList':
+          responseData = { sceneItems }
+          break
+        case 'GetInputList':
+          responseData = {
+            inputs: sceneItems
+              .filter(({ inputKind }) => !request?.inputKind || request.inputKind === inputKind)
+              .map(({ sourceName }) => ({ inputName: sourceName })),
+          }
+          break
+        case 'CreateInput': {
+          created.push(request.inputName)
+          const sceneItemId = sceneItems.length + 1
+          sceneItems.push({
+            sourceName: request.inputName,
+            sceneItemId,
+            inputKind: 'browser_source',
+          })
+          responseData = { sceneItemId }
+          break
+        }
+        case 'SetSceneItemIndex': {
+          const index = sceneItems.findIndex(
+            ({ sceneItemId }) => sceneItemId === request.sceneItemId,
+          )
+          const [item] = sceneItems.splice(index, 1)
+          sceneItems.splice(request.sceneItemIndex, 0, item!)
+          break
+        }
+        case 'SetSceneItemTransform':
+          transforms.set(request.sceneItemId, request.sceneItemTransform)
+          break
+      }
+      socket.send(
+        JSON.stringify({
+          op: 7,
+          d: {
+            requestType: d.requestType,
+            requestId: d.requestId,
+            requestStatus: { result: true, code: 100 },
+            responseData,
+          },
+        }),
+      )
+    })
+  })
+  await page.route(api, (route) => route.fulfill({ json: { code: 200, data: null } }))
+  await page.goto(`${hostUrl()}/manage`)
+  await page.getByRole('button', { name: '使用演示账号体验工作台' }).click()
+  await page.goto(`${hostUrl()}/manage/obs-scene-editor`)
+  await page.getByRole('button', { name: /OBS 槽位输出/ }).click()
+  const guide = page.getByRole('dialog', { name: /OBS 浏览器源槽位与分层接入/ })
+  await guide.getByRole('button', { name: '连接本地 OBS' }).click()
+  await guide.getByRole('button', { name: '直连测试' }).click()
+  await expect(guide.getByText(`当前 OBS 场景：${sceneName}`, { exact: false })).toBeVisible()
+  await guide.getByRole('tab', { name: '分层布局' }).click()
+  const sync = guide.getByRole('button', { name: '一键同步分层布局到 OBS' })
+  await sync.click()
+  await expect(guide.getByText(`OBS 中未找到源「${gameName}」`)).toBeVisible()
+  expect(created.length).toBeGreaterThan(2)
+  expect(sceneItems[0]).toBe(unrelated)
+  const modelIndex = sceneItems.indexOf(nativeModel)
+  expect(sceneItems[modelIndex - 1]?.inputKind).toBe('browser_source')
+  expect(sceneItems[modelIndex + 1]?.inputKind).toBe('browser_source')
+  expect(transforms.get(1)).toMatchObject({ alignment: 0, boundsWidth: 320 })
+
+  const initialCount = created.length
+  await sync.click()
+  await expect(guide.getByText(`OBS 中未找到源「${gameName}」`)).toBeVisible()
+  expect(created).toHaveLength(initialCount)
+})
+
+test('OBS setup can dispatch the same layout through a connected desktop bridge', async ({
+  page,
+}) => {
+  const scene = '桌面录制场景'
+  const layouts: unknown[] = []
+  await page.route('http://127.0.0.1:29304/health', (route) =>
+    route.fulfill({
+      json: { rpc: true, version: '99.0.0' },
+      headers: { 'access-control-allow-origin': '*' },
+    }),
+  )
+  await page.routeWebSocket('ws://127.0.0.1:29304/rpc', (socket) => {
+    socket.onMessage((message) => {
+      const { m, a, i } = JSON.parse(String(message))
+      const results: Record<string, unknown> = {
+        obsGetStatus: {
+          connected: true,
+          scenes: [scene],
+          currentScene: scene,
+          baseWidth: 1920,
+          baseHeight: 1080,
+        },
+        obsGetFilterCapabilities: {
+          filterKinds: [],
+          hasShaderFilter: false,
+          hasCompositeBlur: false,
+          canStageLocalAssets: false,
+        },
+        obsSyncSceneLayout: { ok: true, message: '桌面端布局同步完成' },
+      }
+      if (m === 'obsSyncSceneLayout') layouts.push(a[0])
+      socket.send(JSON.stringify({ t: 's', i, r: results[m] }))
+    })
+  })
+  await page.route(api, (route) => route.fulfill({ json: { code: 200, data: null } }))
+  await page.goto(`${hostUrl()}/manage`)
+  await page.getByRole('button', { name: '使用演示账号体验工作台' }).click()
+  await page.goto(`${hostUrl()}/manage/obs-scene-editor`)
+  await page.getByRole('button', { name: /OBS 槽位输出/ }).click()
+  const guide = page.getByRole('dialog', { name: /OBS 浏览器源槽位与分层接入/ })
+  await guide.getByRole('button', { name: '连接本地 OBS' }).click()
+  await guide.getByRole('button', { name: '探测桌面桥接' }).click()
+  await expect(guide.getByText(`当前 OBS 场景：${scene}`, { exact: false })).toBeVisible()
+  await guide.getByRole('tab', { name: '分层布局' }).click()
+  await guide.getByRole('button', { name: '一键同步分层布局到 OBS' }).click()
+  await expect(page.getByText('桌面端布局同步完成')).toBeVisible()
+  expect(layouts).toHaveLength(1)
+  expect(layouts[0]).toMatchObject({
+    sceneName: scene,
+    items: expect.arrayContaining([
+      expect.objectContaining({ kind: 'browser-slot', url: expect.stringContaining('slot=0') }),
+      expect.objectContaining({
+        kind: 'obs-source',
+        sourceName: 'VTube Studio',
+        applyTransform: true,
+      }),
+    ]),
+  })
+})

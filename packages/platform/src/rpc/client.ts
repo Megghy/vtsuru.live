@@ -288,6 +288,27 @@ export function createRpcLiveBridge(): LivePlatformBridge {
       const res = await conn.rpc.roomBanUser(roomId, uid, hour)
       if (!res.ok) throw new Error(res.message || '禁言失败')
     },
+    async obsGetStatus() {
+      const conn = await getSharedLocalFetcherConnection()
+      if (!conn) throw new Error('桌面客户端未连接')
+      cachedConnected = true
+      return conn.rpc.obsGetStatus()
+    },
+    async obsGetSceneItems(sceneName) {
+      const conn = await getSharedLocalFetcherConnection()
+      if (!conn) throw new Error('桌面客户端未连接')
+      return conn.rpc.obsGetSceneItems(sceneName)
+    },
+    async obsUpsertBrowserSource(params) {
+      const conn = await getSharedLocalFetcherConnection()
+      if (!conn) throw new Error('桌面客户端未连接')
+      return conn.rpc.obsUpsertBrowserSource(params)
+    },
+    async obsSyncSceneLayout(params) {
+      const conn = await getSharedLocalFetcherConnection()
+      if (!conn) throw new Error('桌面客户端未连接')
+      return conn.rpc.obsSyncSceneLayout(params)
+    },
     async obsSwitchScene(sceneName) {
       const conn = await getSharedLocalFetcherConnection()
       if (!conn) throw new Error('桌面客户端未连接')

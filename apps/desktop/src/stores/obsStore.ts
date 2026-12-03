@@ -4,6 +4,11 @@ import {
   getApiObsSceneList,
   postApiObsSceneIdSwitchScene,
 } from '@vtsuru/api/generated/obs-scene'
+import {
+  fetchObsSceneItems,
+  syncObsSceneLayout,
+  upsertObsBrowserSource,
+} from '@vtsuru/platform/obs-layout'
 import type {
   RpcObsFilterCapabilities,
   RpcObsSceneItemRef,
@@ -25,11 +30,8 @@ import { createStore } from 'zustand/vanilla'
 
 import {
   fetchObsFilterCapabilities,
-  fetchObsSceneItems,
   stageObsFilterAssetLocally,
-  syncObsSceneLayout,
   syncObsSourceFilters,
-  upsertObsBrowserSource,
 } from '../obs/obsHelpers'
 import { isTauriRuntime } from '../tauri/runtime'
 import { desktopKvGet, desktopKvSet } from '../tauri/storage'

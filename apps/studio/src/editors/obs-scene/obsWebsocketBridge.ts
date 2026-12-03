@@ -1,5 +1,15 @@
 import { usePlatform } from '@vtsuru/platform'
 import {
+  fetchObsSceneItems,
+  syncObsSceneLayout,
+  upsertObsBrowserSource,
+} from '@vtsuru/platform/obs-layout'
+import type {
+  RpcObsSceneItemRef,
+  RpcObsSyncSceneLayoutParams,
+  RpcObsUpsertBrowserSourceParams,
+} from '@vtsuru/platform/rpc'
+import {
   buildObsFilterPayloads,
   VTSURU_OBS_FILTER_PREFIX,
   type BuiltObsFilterPayload,
@@ -15,65 +25,12 @@ export interface ObsFilterCapabilitySnapshot {
   canStageLocalAssets: boolean
 }
 
-export interface ObsSceneItemRef {
-  sceneItemId: number
-  sourceName: string
-  inputKind: string
-  x: number
-  y: number
-  width: number
-  height: number
-  rotation: number
-  enabled: boolean
-}
-
 export type ObsBridgeTransport = 'disconnected' | 'client-rpc' | 'direct-ws'
 
 interface RawObsFilterItem {
   filterName?: string
   filterKind?: string
   filterEnabled?: boolean
-}
-
-interface RawSceneItemTransform {
-  positionX?: number
-  positionY?: number
-  width?: number
-  height?: number
-  sourceWidth?: number
-  sourceHeight?: number
-  scaleX?: number
-  scaleY?: number
-  rotation?: number
-  alignment?: number
-}
-
-interface RawSceneItem {
-  sceneItemId?: number
-  sourceName?: string
-  inputKind?: string | null
-  sceneItemEnabled?: boolean
-  sceneItemTransform?: RawSceneItemTransform
-}
-
-function computeTopLeftFromAlignment(
-  positionX: number,
-  positionY: number,
-  width: number,
-  height: number,
-  alignment: number,
-): { x: number; y: number } {
-  let x = positionX
-  let y = positionY
-  if ((alignment & 1) !== 0) x = positionX
-  else if ((alignment & 2) !== 0) x = positionX - width
-  else x = positionX - width / 2
-
-  if ((alignment & 4) !== 0) y = positionY
-  else if ((alignment & 8) !== 0) y = positionY - height
-  else y = positionY - height / 2
-
-  return { x: Math.round(x), y: Math.round(y) }
 }
 
 async function syncFiltersViaDirectObs(
@@ -173,9 +130,7 @@ export function useObsLocalBridge() {
   const platform = usePlatform()
   const directObsRef = useRef<OBSWebSocket | null>(null)
 
-  const [transport, setTransport] = useState<ObsBridgeTransport>(() =>
-    platform.liveBridge?.obsSyncFilters ? 'client-rpc' : 'disconnected',
-  )
+  const [transport, setTransport] = useState<ObsBridgeTransport>('disconnected')
   const [connected, setConnected] = useState(false)
   const [connecting, setConnecting] = useState(false)
   const [error, setError] = useState('')
@@ -197,7 +152,7 @@ export function useObsLocalBridge() {
   const [currentScene, setCurrentScene] = useState('')
   const [baseWidth, setBaseWidth] = useState(1920)
   const [baseHeight, setBaseHeight] = useState(1080)
-  const [sceneItems, setSceneItems] = useState<ObsSceneItemRef[]>([])
+  const [sceneItems, setSceneItems] = useState<RpcObsSceneItemRef[]>([])
   const [filterCapabilities, setFilterCapabilities] =
     useState<ObsFilterCapabilitySnapshot>(DEFAULT_CAPABILITIES)
 
@@ -232,7 +187,7 @@ export function useObsLocalBridge() {
 
   const refreshFilterCapabilities = useCallback(async (): Promise<ObsFilterCapabilitySnapshot> => {
     const bridge = platform.liveBridge
-    if (bridge?.obsGetFilterCapabilities) {
+    if (!directObsRef.current && bridge?.obsGetFilterCapabilities) {
       try {
         const caps = await bridge.obsGetFilterCapabilities()
         setFilterCapabilities(caps)
@@ -273,13 +228,13 @@ export function useObsLocalBridge() {
       directObsRef.current = null
     }
     setConnected(false)
-    setTransport(platform.liveBridge?.obsSyncFilters ? 'client-rpc' : 'disconnected')
+    setTransport('disconnected')
     setScenes([])
     setCurrentScene('')
     setSceneItems([])
     setFilterCapabilities(DEFAULT_CAPABILITIES)
     setError('')
-  }, [platform.liveBridge])
+  }, [])
 
   const connectDirect = useCallback(
     async (addressOverride?: string, passwordOverride?: string): Promise<boolean> => {
@@ -338,14 +293,19 @@ export function useObsLocalBridge() {
 
   const testDesktopBridge = useCallback(async (): Promise<boolean> => {
     const bridge = platform.liveBridge
-    if (!bridge) return false
+    if (!bridge?.obsGetStatus) return false
     setConnecting(true)
     setError('')
     try {
-      const caps = bridge.obsGetFilterCapabilities
-        ? await bridge.obsGetFilterCapabilities()
-        : DEFAULT_CAPABILITIES
+      const status = await bridge.obsGetStatus()
+      if (!status.connected) throw new Error('桌面客户端尚未连接 OBS')
+      const caps = (await bridge.obsGetFilterCapabilities?.()) ?? DEFAULT_CAPABILITIES
+      await disconnect()
       setFilterCapabilities(caps)
+      setScenes(status.scenes)
+      setCurrentScene(status.currentScene)
+      setBaseWidth(status.baseWidth)
+      setBaseHeight(status.baseHeight)
       setTransport('client-rpc')
       setConnected(true)
       return true
@@ -355,58 +315,27 @@ export function useObsLocalBridge() {
     } finally {
       setConnecting(false)
     }
-  }, [platform.liveBridge])
+  }, [disconnect, platform.liveBridge])
 
   const refreshSceneItems = useCallback(
-    async (sceneName?: string): Promise<ObsSceneItemRef[]> => {
-      const obs = directObsRef.current
-      if (!obs) return []
+    async (sceneName?: string): Promise<RpcObsSceneItemRef[]> => {
       const target = sceneName || currentScene || scenes[0]
       if (!target) return []
-      const res = await obs.call('GetSceneItemList', { sceneName: target })
-      const rawItems = (res.sceneItems ?? []) as unknown as RawSceneItem[]
-      const items: ObsSceneItemRef[] = rawItems.map((raw) => {
-        const t = raw.sceneItemTransform ?? {}
-        const width = Math.round(
-          typeof t.width === 'number' && t.width > 0
-            ? t.width
-            : (t.sourceWidth ?? 0) * (t.scaleX ?? 1),
-        )
-        const height = Math.round(
-          typeof t.height === 'number' && t.height > 0
-            ? t.height
-            : (t.sourceHeight ?? 0) * (t.scaleY ?? 1),
-        )
-        const alignment = typeof t.alignment === 'number' ? t.alignment : 5
-        const { x, y } = computeTopLeftFromAlignment(
-          t.positionX ?? 0,
-          t.positionY ?? 0,
-          width,
-          height,
-          alignment,
-        )
-        return {
-          sceneItemId: Number(raw.sceneItemId ?? 0),
-          sourceName: String(raw.sourceName ?? ''),
-          inputKind: String(raw.inputKind ?? 'unknown'),
-          x,
-          y,
-          width,
-          height,
-          rotation: Math.round(Number(t.rotation ?? 0)),
-          enabled: raw.sceneItemEnabled !== false,
-        }
-      })
-      setSceneItems(items)
-      return items
+      const obs = directObsRef.current
+      const result = obs
+        ? await fetchObsSceneItems(obs, target)
+        : await platform.liveBridge?.obsGetSceneItems?.(target)
+      if (!result) return []
+      setSceneItems(result.items)
+      return result.items
     },
-    [currentScene, scenes],
+    [currentScene, platform.liveBridge, scenes],
   )
 
   const switchObsScene = useCallback(
     async (sceneName: string): Promise<{ ok: boolean; message?: string }> => {
       const bridge = platform.liveBridge
-      if (bridge?.obsSwitchScene) {
+      if (transport === 'client-rpc' && bridge?.obsSwitchScene) {
         try {
           await bridge.obsSwitchScene(sceneName)
           setCurrentScene(sceneName)
@@ -427,7 +356,7 @@ export function useObsLocalBridge() {
       }
       return { ok: false, message: '未连接本地 OBS 或桌面客户端' }
     },
-    [platform.liveBridge],
+    [platform.liveBridge, transport],
   )
 
   const syncNativeFilters = useCallback(
@@ -441,7 +370,7 @@ export function useObsLocalBridge() {
       }
       const payloads = buildObsFilterPayloads(filterConfig)
       const bridge = platform.liveBridge
-      if (bridge?.obsSyncFilters) {
+      if (transport === 'client-rpc' && bridge?.obsSyncFilters) {
         try {
           await bridge.obsSyncFilters({
             targetSourceName: target,
@@ -479,58 +408,35 @@ export function useObsLocalBridge() {
         message: '未连接桌面客户端或本地 OBS WebSocket',
       }
     },
-    [platform.liveBridge],
+    [platform.liveBridge, transport],
   )
 
   const pushBrowserSource = useCallback(
-    async (params: {
-      sceneName: string
-      sourceName: string
-      url: string
-      width: number
-      height: number
-    }): Promise<{ ok: boolean; message?: string }> => {
+    async (params: RpcObsUpsertBrowserSourceParams) => {
       const obs = directObsRef.current
-      if (!obs) {
-        return { ok: false, message: '请先直连本地 OBS WebSocket 后再一键推送浏览器源' }
-      }
-      const sceneName = params.sceneName.trim()
-      const sourceName = params.sourceName.trim()
-      const width = Math.max(16, Math.round(params.width))
-      const height = Math.max(16, Math.round(params.height))
-      const inputSettings = {
-        url: params.url,
-        width,
-        height,
-        reroute_audio: false,
-        shutdown: false,
-      }
+      if (obs) return upsertObsBrowserSource(obs, params)
       try {
-        const listRes = await obs.call('GetSceneItemList', { sceneName })
-        const existing = ((listRes.sceneItems ?? []) as unknown as RawSceneItem[]).find(
-          (i) => i.sourceName === sourceName,
-        )
-        if (existing) {
-          await obs.call('SetInputSettings', {
-            inputName: sourceName,
-            inputSettings: inputSettings as unknown as Record<string, never>,
-            overlay: true,
-          })
-          return { ok: true, message: `已更新「${sourceName}」浏览器源地址` }
-        }
-        await obs.call('CreateInput', {
-          sceneName,
-          inputName: sourceName,
-          inputKind: 'browser_source',
-          inputSettings: inputSettings as unknown as Record<string, never>,
-          sceneItemEnabled: true,
-        })
-        return { ok: true, message: `已创建浏览器源「${sourceName}」到场景「${sceneName}」` }
-      } catch (err) {
-        return { ok: false, message: err instanceof Error ? err.message : '写入浏览器源失败' }
+        const result = await platform.liveBridge?.obsUpsertBrowserSource?.(params)
+        return result ?? { ok: false, message: '请先连接 OBS' }
+      } catch (error) {
+        return { ok: false, message: error instanceof Error ? error.message : '写入浏览器源失败' }
       }
     },
-    [],
+    [platform.liveBridge],
+  )
+
+  const syncSceneLayout = useCallback(
+    async (params: RpcObsSyncSceneLayoutParams) => {
+      const obs = directObsRef.current
+      if (obs) return syncObsSceneLayout(obs, params)
+      try {
+        const result = await platform.liveBridge?.obsSyncSceneLayout?.(params)
+        return result ?? { ok: false, message: '请先连接 OBS' }
+      } catch (error) {
+        return { ok: false, message: error instanceof Error ? error.message : '同步分层布局失败' }
+      }
+    },
+    [platform.liveBridge],
   )
 
   useEffect(() => {
@@ -540,7 +446,7 @@ export function useObsLocalBridge() {
     }
   }, [])
 
-  const hasBridge = Boolean(platform.liveBridge?.obsSyncFilters) || connected
+  const hasBridge = connected
 
   return {
     transport,
@@ -566,6 +472,7 @@ export function useObsLocalBridge() {
     switchObsScene,
     syncNativeFilters,
     pushBrowserSource,
+    syncSceneLayout,
   }
 }
 
