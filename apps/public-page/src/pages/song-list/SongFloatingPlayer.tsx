@@ -12,6 +12,10 @@ function audioTime(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
 }
 
+function isPlaybackInterrupted(reason: unknown): boolean {
+  return reason instanceof DOMException && reason.name === 'AbortError'
+}
+
 function usePreviewAudio(url: string) {
   const audio = useRef<HTMLAudioElement>(null)
   const [playing, setPlaying] = useState(false)
@@ -36,8 +40,8 @@ function usePreviewAudio(url: string) {
     element.addEventListener('error', onError)
     element.src = url
     void element.play().catch((reason: unknown) => {
-      if (active && !(reason instanceof DOMException && reason.name === 'NotAllowedError'))
-        onError()
+      if (!active || isPlaybackInterrupted(reason)) return
+      if (!(reason instanceof DOMException && reason.name === 'NotAllowedError')) onError()
     })
     return () => {
       active = false
@@ -61,8 +65,8 @@ function usePreviewAudio(url: string) {
     }
     try {
       await element.play()
-    } catch {
-      setError('无法播放此音频')
+    } catch (reason) {
+      if (!isPlaybackInterrupted(reason)) setError('无法播放此音频')
     }
   }
 

@@ -10,7 +10,9 @@ test('public song preview plays real media, keeps playing while minimized, and r
 }) => {
   const origin = hostUrl()
   const media = silentWave(16)
-  await page.route('**/preview-media/*.wav*', (route) => {
+  const initialMedia = Promise.withResolvers<void>()
+  await page.route('**/preview-media/*.wav*', async (route) => {
+    await initialMedia.promise
     if (new URL(route.request().url()).pathname.endsWith('/missing.wav')) {
       return route.fulfill({ status: 404, body: '' })
     }
@@ -72,12 +74,16 @@ test('public song preview plays real media, keeps playing while minimized, and r
   const player = page.getByRole('region', { name: '歌单试听播放器' })
   const audio = player.locator('audio')
   const firstAudio = (await audio.elementHandle())!
+  try {
+    await byButton('暂停试听').click({ timeout: 5_000 })
+    await expect(byButton('播放试听')).toBeVisible()
+  } finally {
+    initialMedia.resolve()
+  }
   await expect(player).toContainText('测试歌词')
   await expect(player).toContainText('歌词译文')
-  await expect(byButton('暂停试听')).toBeVisible()
   const seek = player.getByRole('slider', { name: '试听进度' })
   await expect(seek).toBeEnabled()
-  await byButton('暂停试听').click()
   await seek.press('End')
   await expect(seek).toHaveValue('16')
   await expect
