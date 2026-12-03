@@ -9,6 +9,7 @@ import {
   type MusicHistoryEntry,
   type QueueEntry,
 } from './musicPlayerLibrary'
+import { resolveLibraryTrack } from './musicSiteLibrary'
 import { musicBridgeStore } from './speechAndMediaStore'
 
 export type { DesktopMusicTrack } from './musicPlayerLibrary'
@@ -37,6 +38,7 @@ export function reportMusicError(error: unknown): void {
 }
 
 async function resolveTrack(track: DesktopMusicTrack): Promise<string> {
+  if (track.source === 'library') return resolveLibraryTrack(track.song)
   if (track.source === 'local') {
     const { fileId, relativePath, fingerprint } = track.file
     const url = await resolveAuthorizedFileUrl({

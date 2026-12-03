@@ -26,6 +26,7 @@ import {
 import { reportMusicError } from '../stores/musicPlayerStore'
 import { useMusicBridgeStore, type NeteaseSearchResult } from '../stores/speechAndMediaStore'
 import { MusicPlayerSection, MusicTrackRow } from './MusicPlayerSection'
+import { SiteMusicLibrarySection } from './SiteMusicLibrarySection'
 
 export function ClientMusicRequestPage() {
   const netease = useMusicBridgeStore((s) => s.netease)
@@ -82,10 +83,11 @@ export function ClientMusicRequestPage() {
     <div className="flex flex-col gap-4 p-4">
       <PageHeader
         title="点歌与媒体桥接"
-        description="管理待播队列，播放网易云音乐或授权的本地曲目"
+        description="管理待播队列，播放站内曲库、网易云音乐和授权的本地曲目"
       />
 
       <MusicPlayerSection />
+      <SiteMusicLibrarySection />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <SectionCard

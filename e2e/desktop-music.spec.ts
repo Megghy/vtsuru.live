@@ -134,6 +134,9 @@ test.beforeEach(async ({ page }) => {
       json: { code: 200, data: { id: 42, name: '音乐机验收主播' } },
     }),
   )
+  await page.route('**/api/music-request/get', (route) =>
+    route.fulfill({ json: { code: 200, data: [] } }),
+  )
   const wave = silentWave(60)
   await page.route('**/music-fixture/*.wav', (route) =>
     route.fulfill({ contentType: 'audio/wav', body: wave }),
@@ -334,4 +337,58 @@ test('desktop music keeps legacy history and writes concurrent queue removals wi
   await expect(queue).toHaveCount(0)
   await expect(history.getByRole('listitem').first()).toContainText('本地伴奏.wav')
   await expect(history.getByRole('listitem').first()).toContainText('已取消')
+})
+
+test('desktop plays and queues songs from the account library', async ({ page }) => {
+  const online = {
+    key: 'site-online',
+    name: '曲库在线曲目',
+    author: ['曲库歌手'],
+    aliases: ['备用名'],
+    from: 4,
+    sourceId: 'BVFixture',
+    id: 0,
+    durationMs: 60000,
+  }
+  const local = {
+    key: 'site-local',
+    name: '曲库本地曲目',
+    author: [],
+    aliases: [],
+    from: 7,
+    sourceId: '本地伴奏.wav',
+  }
+  const hidden = { ...online, key: 'disabled', name: '已停用曲目', isDisabled: true }
+  await page.route('**/api/music-request/get', (route) =>
+    route.fulfill({ json: { code: 200, data: [online, local, hidden] } }),
+  )
+  const calls: URLSearchParams[] = []
+  await page.route('**/api/music/resolve?*', (route) => {
+    calls.push(new URL(route.request().url()).searchParams)
+    const proxyStreamUrl = new URL('/music-fixture/online.wav', page.url()).href
+    return route.fulfill({ json: { code: 200, data: { proxyStreamUrl } } })
+  })
+  await page.reload()
+  const library = page.getByRole('list', { name: '站内闲置曲库' })
+  await expect(library.getByRole('listitem')).toHaveCount(2)
+  await expect(library).not.toContainText('已停用曲目')
+  const search = page.getByRole('textbox', { name: '站内曲库 (2)' })
+  await search.fill('备用名')
+  await expect(library.getByRole('listitem')).toHaveCount(1)
+  await library.getByRole('button', { name: '加入队列 曲库在线曲目' }).click()
+  const queue = page.getByRole('list', { name: '待播队列' })
+  await expect(queue.getByRole('listitem')).toHaveCount(1)
+  await page.reload()
+  await queue.getByRole('button', { name: '播放 曲库在线曲目' }).click()
+  await expect(page.getByRole('list', { name: '播放历史' })).toContainText('曲库在线曲目')
+  expect(
+    calls.map((params) => [
+      params.get('platform'),
+      params.get('sourceId'),
+      params.get('allowFallback'),
+    ]),
+  ).toEqual([['4', 'BVFixture', 'false']])
+  await library.getByRole('button', { name: '播放 曲库本地曲目' }).click()
+  await expect(page.getByText(/请授权此曲目所在的本地目录/)).toBeVisible()
+  expect(calls).toHaveLength(1)
 })

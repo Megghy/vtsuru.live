@@ -13,7 +13,11 @@ interface TrackInfo {
 }
 
 export type DesktopMusicTrack = TrackInfo &
-  ({ source: 'netease'; songId: number } | { source: 'local'; file: RpcLocalFileEntry })
+  (
+    | { source: 'netease'; songId: number }
+    | { source: 'local'; file: RpcLocalFileEntry }
+    | { source: 'library'; song: ResponseSongModel }
+  )
 
 export interface QueueEntry {
   id: string
