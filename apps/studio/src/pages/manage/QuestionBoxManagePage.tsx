@@ -64,6 +64,7 @@ import { BlockedSendersDialog, QuestionReplyDialog } from './question-box/Questi
 import { QuestionBoxInboxTab } from './question-box/QuestionBoxInboxTab'
 import { QuestionBoxSentTab, QuestionBoxTrashTab } from './question-box/QuestionBoxSentAndTrashTabs'
 import { QuestionBoxSettingsTab } from './question-box/QuestionBoxSettingsTab'
+import { QuestionExportCardDialog } from './question-box/QuestionExportCardDialog'
 import {
   createDemoReceiveQuestions,
   DEMO_QA_TAGS,
@@ -96,6 +97,7 @@ export default function QuestionBoxManagePage() {
   const [liveDisplayId, setLiveDisplayId] = useState<number | null>(null)
 
   const [replyOpen, setReplyOpen] = useState(false)
+  const [exportQuestion, setExportQuestion] = useState<QAItem | null>(null)
   const [replyTarget, setReplyTarget] = useState<QAItem | null>(null)
   const [replySaving, setReplySaving] = useState(false)
   const [blockedDialogOpen, setBlockedDialogOpen] = useState(false)
@@ -706,6 +708,7 @@ export default function QuestionBoxManagePage() {
             displayQuestionId={displayQuestionId}
             onRefresh={() => void receiveQuery.refetch()}
             onOpenDisplayConsole={() => void navigate({ to: '/question-display' })}
+            onExportCard={setExportQuestion}
             onReply={(item) => {
               setReplyTarget(item)
               setReplyOpen(true)
@@ -772,6 +775,12 @@ export default function QuestionBoxManagePage() {
           />
         </TabsContent>
       </Tabs>
+
+      <QuestionExportCardDialog
+        question={exportQuestion}
+        accountName={account?.name || 'VTsuru'}
+        onClose={() => setExportQuestion(null)}
+      />
 
       <QuestionReplyDialog
         open={replyOpen}

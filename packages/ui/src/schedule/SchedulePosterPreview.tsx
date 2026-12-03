@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 
+import { capturePng, downloadPng } from '../image-export'
 import { Button } from '../primitives/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../primitives/select'
 import {
@@ -24,23 +25,6 @@ interface SchedulePosterPreviewProps {
   avatar: string
   initialWeek?: string
   showDownload?: boolean
-}
-
-async function downloadPoster(node: HTMLElement, filename: string) {
-  const { snapdom } = await import('@zumer/snapdom')
-  await document.fonts.ready
-  const blob = await snapdom.toBlob(node, {
-    backgroundColor: null,
-    type: 'png',
-    embedFonts: true,
-    dpr: Math.max(window.devicePixelRatio, 2),
-  })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  link.click()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 export function SchedulePosterPreview({
@@ -81,8 +65,8 @@ export function SchedulePosterPreview({
     setIsSaving(true)
     try {
       const safeName = name.replace(/[<>:"/\\|?*]/g, '_')
-      await downloadPoster(
-        posterRef.current,
+      downloadPng(
+        await capturePng(posterRef.current),
         `直播日程_${active ? weekKey(active) : '本周'}_${safeName}.png`,
       )
     } catch {

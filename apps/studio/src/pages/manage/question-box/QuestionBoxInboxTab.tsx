@@ -104,6 +104,7 @@ export function QuestionBoxInboxTab({
   onRefresh,
   onOpenDisplayConsole,
   onReply,
+  onExportCard,
   onSetCurrent,
   onClearCurrent,
   onRead,
@@ -124,6 +125,7 @@ export function QuestionBoxInboxTab({
   onRefresh: () => void
   onOpenDisplayConsole: () => void
   onReply: (item: QAItem) => void
+  onExportCard: (item: QAItem) => void
   onSetCurrent: (item: QAItem) => void
   onClearCurrent: () => void
   onRead: (item: QAItem, read: boolean) => void
@@ -634,6 +636,13 @@ export function QuestionBoxInboxTab({
                   </div>
 
                   <div className="flex items-center gap-1.5 flex-wrap">
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      onClick={() => onExportCard(item)}
+                    >
+                      导出卡片
+                    </Button>
                     <Button
                       size="xs"
                       variant={item.isPublic ? 'secondary' : 'outline'}
