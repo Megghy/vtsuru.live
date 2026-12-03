@@ -331,3 +331,31 @@ test('OBS setup can dispatch the same layout through a connected desktop bridge'
     ]),
   })
 })
+
+test('scene danmuji edits preview styling immediately and saves it to the layer', async ({
+  page,
+}) => {
+  await page.route(api, (route) => route.fulfill({ json: { code: 200, data: null } }))
+  await page.goto(`${hostUrl()}/manage`)
+  await page.getByRole('button', { name: '使用演示账号体验工作台' }).click()
+  await page.goto(`${hostUrl()}/manage/obs-scene-editor`)
+  const frame = page.locator('[data-layer-id="layer_danmuji"] iframe')
+  await expect(frame.contentFrame().locator('main[data-host="obs"]')).toBeAttached()
+  await expect(frame).toHaveAttribute('src', /fontSize=18/)
+  await page.getByText('侧栏弹幕机', { exact: true }).click()
+  await page.getByRole('button', { name: '弹幕机配置与预览' }).click()
+  const config = page.getByRole('dialog', { name: '弹幕机配置与预览' })
+  const content = config.getByText('晚上好！今天的歌单好好听', { exact: true })
+  await expect(content).toHaveCSS('font-size', '18px')
+  await config.getByRole('textbox', { name: '基础字号 (px)', exact: true }).fill('32')
+  await config.getByRole('textbox', { name: '基础字号 (px)', exact: true }).press('Tab')
+  await expect(content).toHaveCSS('font-size', '32px')
+  await expect(frame).toHaveAttribute('src', /fontSize=18/)
+  await config.getByRole('button', { name: '保存并同步' }).click()
+  await expect(config).toBeHidden()
+  await expect(frame).toHaveAttribute('src', /fontSize=32/)
+  await page.getByRole('button', { name: '弹幕机配置与预览' }).click()
+  await expect(config.getByRole('textbox', { name: '基础字号 (px)', exact: true })).toHaveValue(
+    '32',
+  )
+})

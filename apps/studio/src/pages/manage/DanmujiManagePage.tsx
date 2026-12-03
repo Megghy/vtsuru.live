@@ -1,89 +1,13 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useSettingDraft } from '@vtsuru/api'
-import { Button, CopyButton, DraftSaveBar, PageHeader, toast } from '@vtsuru/ui'
+import { Button, CopyButton, DraftSaveBar, PageHeader } from '@vtsuru/ui'
 import { ExternalLink } from 'lucide-react'
-import { useMemo } from 'react'
 
-import { getUserConfig, setUserConfig } from '../../auth/account'
-import { useAccount } from '../../auth/useAccount'
-import { buildObsUrl } from './_helpers'
 import { DanmujiConfigTabs } from './danmuji/DanmujiConfigTabs'
 import { DanmujiPreviewPanel } from './danmuji/DanmujiPreviewPanel'
-import {
-  DEFAULT_DANMUJI_FULL_CONFIG,
-  normalizeDanmujiFullConfig,
-  type DanmujiFullConfig,
-} from './danmuji/types'
+import { useDanmujiConfigDraft } from './danmuji/use-danmuji-config-draft'
 
 export default function DanmujiManagePage() {
-  const queryClient = useQueryClient()
-  const { account, isDemoMode } = useAccount()
-
-  const configQuery = useQuery({
-    queryKey: ['user-config', 'danmuji-config', account?.id, isDemoMode],
-    queryFn: () =>
-      isDemoMode
-        ? Promise.resolve(DEFAULT_DANMUJI_FULL_CONFIG)
-        : getUserConfig('danmuji-config', DEFAULT_DANMUJI_FULL_CONFIG),
-    staleTime: 60_000,
-  })
-
-  const normalizedSource = useMemo(
-    () =>
-      configQuery.data ? normalizeDanmujiFullConfig(configQuery.data) : DEFAULT_DANMUJI_FULL_CONFIG,
-    [configQuery.data],
-  )
-
-  const { draft, isDirty, isSaving, updateDraft, resetDraft, saveDraft } =
-    useSettingDraft<DanmujiFullConfig>({
-      source: normalizedSource,
-      normalize: normalizeDanmujiFullConfig,
-      onSave: async (normalized) => {
-        const bytes = new TextEncoder().encode(JSON.stringify(normalized)).byteLength
-        if (bytes > 512 * 1024) {
-          toast.error('配置超过 512 KiB（UTF-8），请精简自定义 CSS 或表情规则后保存')
-          return false
-        }
-        await setUserConfig('danmuji-config', normalized, isDemoMode)
-        queryClient.setQueryData(
-          ['user-config', 'danmuji-config', account?.id, isDemoMode],
-          normalized,
-        )
-        toast.success('弹幕机样式与规则配置已保存并同步至 OBS')
-        return true
-      },
-    })
-
-  const obsUrl = buildObsUrl('/obs/danmuji', {
-    token: account?.token || 'demo',
-    demo: isDemoMode ? 1 : undefined,
-    preset: draft.style.preset,
-    opacity: draft.style.opacity,
-    fontSize: draft.style.fontSize,
-    fontFamily: draft.style.fontFamily || undefined,
-    reverse: draft.style.reverse ? 1 : 0,
-    autoHide: draft.style.autoHide || undefined,
-    pinned: draft.style.pinned ? 1 : 0,
-    pinnedMinPrice: draft.style.pinnedMinPrice,
-    showAvatar: draft.showAvatar ? 1 : 0,
-    showMedal: draft.showMedal ? 1 : 0,
-    showGift: draft.showGift ? 1 : 0,
-    showSc: draft.showSc ? 1 : 0,
-    showGuard: draft.showGuardEvent ? 1 : 0,
-    showEnter: draft.showEnter ? 1 : 0,
-    merge: draft.mergeSimilarDanmaku ? 1 : 0,
-    mergeGift: draft.mergeGift ? 1 : 0,
-    pronunciation: draft.giftUsernamePronunciation || undefined,
-    maxMessages: draft.maxNumber,
-  })
-
-  const handleResetDefaults = () => {
-    updateDraft((d) => {
-      const def = normalizeDanmujiFullConfig(DEFAULT_DANMUJI_FULL_CONFIG)
-      Object.assign(d, def)
-    })
-    toast.info('已恢复默认配置，点击保存后生效')
-  }
+  const { draft, isDirty, isSaving, obsUrl, updateDraft, resetDraft, resetDefaults, saveDraft } =
+    useDanmujiConfigDraft()
 
   return (
     <div className="space-y-4">
@@ -113,7 +37,7 @@ export default function DanmujiManagePage() {
           draft={draft}
           obsUrl={obsUrl}
           onUpdateDraft={updateDraft}
-          onResetDefaults={handleResetDefaults}
+          onResetDefaults={resetDefaults}
         />
 
         <DanmujiPreviewPanel config={draft} />

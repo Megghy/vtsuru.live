@@ -97,3 +97,4 @@ export {
   type VtsuruWidgetLayer,
   type WidgetConfigMode,
 } from './types'
+export { buildSceneDanmujiParams } from './danmuji'

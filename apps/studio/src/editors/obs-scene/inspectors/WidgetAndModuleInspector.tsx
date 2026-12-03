@@ -32,6 +32,7 @@ import { useState } from 'react'
 
 import { GAMEPAD_BODY_OPTIONS } from '../../../pages/manage/obs-store/types'
 import { isBridgeWidget, WIDGET_COMPONENT_OPTIONS } from '../layerFactories'
+import { SceneDanmujiConfig } from '../SceneDanmujiConfig'
 
 interface WidgetInspectorProps {
   layer: VtsuruWidgetLayer
@@ -342,6 +343,21 @@ export function ObsModuleInspector({ layer, onUpdateLayer }: ObsModuleInspectorP
 
       {mod.moduleId === 'danmuji' ? (
         <>
+          <SceneDanmujiConfig
+            key={layer.id}
+            layer={layer}
+            onSaveLayer={(patch) =>
+              onUpdateLayer(
+                layer.id,
+                (target) => {
+                  if (target.type === 'obs-module' && target.module.moduleId === 'danmuji') {
+                    Object.assign(target.module, patch)
+                  }
+                },
+                '更新弹幕机样式',
+              )
+            }
+          />
           <FormField label="预设样式">
             <Select
               value={mod.danmujiPreset ?? 'classic'}

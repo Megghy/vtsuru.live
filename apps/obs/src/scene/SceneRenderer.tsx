@@ -1,3 +1,4 @@
+import { buildSceneDanmujiParams } from '@vtsuru/scene-core/obs-scene'
 import {
   buildMaskClipPath,
   buildMaskShapePath,
@@ -391,19 +392,10 @@ function ObsModuleLayerView({
   if (mod.voteShowResults !== undefined) params.set('showResults', mod.voteShowResults ? '1' : '0')
 
   if (mod.moduleId === 'danmuji') {
-    const dmParams = new URLSearchParams()
-    if (authToken) dmParams.set('token', authToken)
-    else if (demoMode) dmParams.set('demo', '1')
-    if (mod.danmujiPreset) dmParams.set('preset', mod.danmujiPreset)
-    if (mod.danmujiFontSize) dmParams.set('fontSize', String(mod.danmujiFontSize))
-    if (mod.danmujiFontFamily) dmParams.set('fontFamily', mod.danmujiFontFamily)
-    if (mod.danmujiOpacity !== undefined) dmParams.set('opacity', String(mod.danmujiOpacity))
-    if (mod.danmujiReverse) dmParams.set('reverse', '1')
-    if (mod.danmujiPinned !== undefined) dmParams.set('pinned', mod.danmujiPinned ? '1' : '0')
-    if (mod.danmujiAutoHide) dmParams.set('autoHide', String(mod.danmujiAutoHide))
-    if (mod.danmujiPinnedMinPrice !== undefined) {
-      dmParams.set('pinnedMinPrice', String(mod.danmujiPinnedMinPrice))
-    }
+    const dmParams = buildSceneDanmujiParams(mod, {
+      token: authToken,
+      demo: demoMode,
+    })
     return (
       // 同源 /obs/danmuji 需要 BroadcastChannel 与 Web Locks 选举，无法以 opaque origin 隔离
       // oxlint-disable-next-line react/iframe-missing-sandbox

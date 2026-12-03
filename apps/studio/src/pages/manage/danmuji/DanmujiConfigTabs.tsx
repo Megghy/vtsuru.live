@@ -29,7 +29,7 @@ import {
   toast,
 } from '@vtsuru/ui'
 import { Plus, RotateCcw, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 
 import type {
   DanmujiAnimation,
@@ -50,6 +50,7 @@ export function DanmujiConfigTabs({
   onUpdateDraft: (updater: (d: DanmujiFullConfig) => void) => void
   onResetDefaults: () => void
 }) {
+  const fontSizeId = useId()
   const [tab, setTab] = useState('style')
   const [emoteKeyword, setEmoteKeyword] = useState('')
   const [emoteUrl, setEmoteUrl] = useState('')
@@ -157,6 +158,7 @@ export function DanmujiConfigTabs({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <FormField
                 label="基础字号 (px)"
+                htmlFor={fontSizeId}
                 extra={`${draft.style.fontSize}px`}
               >
                 <div className="flex items-center gap-2">
@@ -173,6 +175,7 @@ export function DanmujiConfigTabs({
                     }}
                   />
                   <NumberField
+                    id={fontSizeId}
                     min={10}
                     max={72}
                     value={draft.style.fontSize}

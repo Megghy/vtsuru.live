@@ -104,10 +104,16 @@ function nowHHMM(): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
-export function DanmujiPreviewPanel({ config }: { config: DanmujiFullConfig }) {
+export function DanmujiPreviewPanel({
+  config,
+  initialSize,
+}: {
+  config: DanmujiFullConfig
+  initialSize?: { width: number; height: number }
+}) {
   const [previewBg, setPreviewBg] = useState<PreviewBg>('checker')
-  const [sourceWidth, setSourceWidth] = useState(400)
-  const [sourceHeight, setSourceHeight] = useState(800)
+  const [sourceWidth, setSourceWidth] = useState(initialSize?.width ?? 400)
+  const [sourceHeight, setSourceHeight] = useState(initialSize?.height ?? 800)
   const [fullCanvas, setFullCanvas] = useState(false)
 
   const [events, setEvents] = useState<PreviewDanmakuEvent[]>(createInitialEvents)

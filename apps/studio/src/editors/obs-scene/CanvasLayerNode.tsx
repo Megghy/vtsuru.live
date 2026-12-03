@@ -1,10 +1,12 @@
 import {
   buildMaskClipPath,
+  buildSceneDanmujiParams,
   buildObsFilterPayloads,
   buildObsNativeFilterPreviewCss,
   isLayerEffectivelyLocked,
   OBS_MODULE_LIST,
   type ObsNativeFilterConfig,
+  type ObsModuleLayer,
   type ObsSceneLayer,
 } from '@vtsuru/scene-core/obs-scene'
 import { Badge } from '@vtsuru/ui'
@@ -23,7 +25,7 @@ import { memo } from 'react'
 import { useStore } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
 
-import { useAccountDemoMode } from '../../auth/useAccount'
+import { useAccount, useAccountDemoMode } from '../../auth/useAccount'
 import {
   buildObsSourceUrl,
   normalizeObsChannel,
@@ -63,6 +65,19 @@ function SceneWidgetPreview({
       className="size-full border-0 bg-transparent"
       sandbox="allow-scripts allow-same-origin"
       allow="microphone 'none'; autoplay"
+    />
+  )
+}
+
+function SceneDanmujiPreview({ layer }: { layer: ObsModuleLayer }) {
+  const { account, isDemoMode } = useAccount()
+  const params = buildSceneDanmujiParams(layer.module, { token: account?.token, demo: isDemoMode })
+  return (
+    <iframe
+      src={`/obs/danmuji?${params.toString()}`}
+      aria-label={`${layer.name}预览`}
+      className="size-full border-0 bg-transparent"
+      sandbox="allow-scripts allow-same-origin"
     />
   )
 }
@@ -128,6 +143,7 @@ function LayerPreviewBody({ layer, store, ownerUserId }: LayerPreviewProps) {
     }
 
     case 'obs-module': {
+      if (layer.module.moduleId === 'danmuji') return <SceneDanmujiPreview layer={layer} />
       const meta = OBS_MODULE_LIST.find((m) => m.id === layer.module.moduleId)
       return (
         <div className="size-full flex flex-col justify-between p-4 border border-sky-400/45 bg-slate-900/80 text-slate-100 backdrop-blur-sm">
