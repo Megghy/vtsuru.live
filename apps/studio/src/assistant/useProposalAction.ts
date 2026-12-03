@@ -33,6 +33,8 @@ export function useProposalAction(scope: number, conversationId: number | null) 
       )
       if (updated.status === 'completed' || updated.status === 'rolled_back') {
         notifyAssistantChange(updated)
+        if (updated.kind === 'schedule.change')
+          void queryClient.invalidateQueries({ queryKey: ['schedule', 'list'] })
         if (updated.kind.startsWith('setting.'))
           void queryClient.invalidateQueries({ queryKey: ['account', 'self'] })
         if (updated.kind.startsWith('assistant.persona.'))

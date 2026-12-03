@@ -4,6 +4,7 @@ import type {
   ResponseScheduleDayModel,
   ResponseScheduleModel,
 } from '@vtsuru/api/generated'
+import { isoWeekDate, isoWeekOfDate } from '@vtsuru/shared'
 
 export type ScheduleDayItem = ResponseScheduleDayModel
 export type ScheduleWeekModel = ResponseScheduleModel
@@ -118,54 +119,34 @@ export function isSameDay(a: Date, b: Date): boolean {
   )
 }
 
-function getMondayOfWeek(d: Date): Date {
-  const copy = new Date(d.getFullYear(), d.getMonth(), d.getDate())
-  const day = copy.getDay()
-  const diff = day === 0 ? -6 : 1 - day
-  copy.setDate(copy.getDate() + diff)
-  return copy
+function localScheduleDate(date: Date): Date {
+  return new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
 }
 
 export function getAllWeeksForYear(year: number): WeekMeta[] {
-  const jan1 = new Date(year, 0, 1)
-  const dec31Time = new Date(year, 11, 31).getTime()
-  let cursor = getMondayOfWeek(jan1)
-  const result: WeekMeta[] = []
-  let index = 0
-
-  while (cursor.getTime() <= dec31Time) {
-    const startDate = new Date(cursor)
-    const endDate = new Date(cursor)
-    endDate.setDate(endDate.getDate() + 6)
-    const dayLabels = Array.from({ length: 7 }, (_, i) => {
-      const dd = new Date(startDate)
-      dd.setDate(dd.getDate() + i)
-      return formatMonthDay(dd)
-    })
-    result.push({
+  const { week: weeksInYear } = isoWeekOfDate(new Date(Date.UTC(year, 11, 28)))
+  return Array.from({ length: weeksInYear }, (_, index) => {
+    const week = index + 1
+    const startDate = localScheduleDate(isoWeekDate({ year, week }))
+    const endDate = localScheduleDate(isoWeekDate({ year, week }, 6))
+    const dayLabels = Array.from({ length: 7 }, (_, day) =>
+      formatMonthDay(localScheduleDate(isoWeekDate({ year, week }, day))),
+    )
+    return {
       year,
-      week: index + 1,
+      week,
       startDate,
       endDate,
-      rangeLabel: `${formatMonthDay(startDate)} - ${formatMonthDay(endDate)}`,
+      rangeLabel: `${dayLabels[0]} - ${dayLabels[6]}`,
       dayLabels,
-    })
-    cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 7)
-    index += 1
-  }
-
-  return result
+    }
+  })
 }
 
 export function getCurrentYearAndWeek(refDate = new Date()): { year: number; week: number } {
-  const targetMonday = getMondayOfWeek(refDate)
-  const years = [refDate.getFullYear(), refDate.getFullYear() - 1, refDate.getFullYear() + 1]
-  for (const yr of years) {
-    const weeks = getAllWeeksForYear(yr)
-    const found = weeks.find((w) => isSameDay(w.startDate, targetMonday))
-    if (found) return { year: yr, week: found.week }
-  }
-  return { year: refDate.getFullYear(), week: 1 }
+  return isoWeekOfDate(
+    new Date(Date.UTC(refDate.getFullYear(), refDate.getMonth(), refDate.getDate())),
+  )
 }
 
 export function offsetYearAndWeek(
@@ -173,12 +154,7 @@ export function offsetYearAndWeek(
   week: number,
   deltaWeeks: number,
 ): { year: number; week: number } {
-  const weeks = getAllWeeksForYear(year)
-  const current = weeks.find((w) => w.week === week) ?? weeks[0]
-  if (!current) return { year, week }
-  const shiftedDate = new Date(current.startDate)
-  shiftedDate.setDate(shiftedDate.getDate() + deltaWeeks * 7)
-  return getCurrentYearAndWeek(shiftedDate)
+  return isoWeekOfDate(isoWeekDate({ year, week: week + deltaWeeks }))
 }
 
 function normalizeHexColor(color: unknown): string | null {

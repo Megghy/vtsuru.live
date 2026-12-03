@@ -55,6 +55,7 @@ import {
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
+import { AssistantTrigger } from '../../assistant/AssistantHost'
 import { studioGet, studioPost } from '../../auth/account'
 import { useAccount } from '../../auth/useAccount'
 import { getStudioOrigin } from './_helpers'
@@ -571,6 +572,15 @@ export default function ScheduleManagePage() {
         description="按周编排直播预告计划，支持多周切换、跨周复制、批量添加与 B 站直播预约同步。"
         actions={
           <>
+            <AssistantTrigger
+              label="AI 排周表"
+              docked
+              entity={{
+                entityType: 'schedule',
+                extra: { year: String(selectedYear), week: String(selectedWeek) },
+              }}
+              prompt={`请查看 ${selectedYear} 年第 ${selectedWeek} 周的直播日程，帮我安排或调整排班。`}
+            />
             <CopyButton
               text={publicUrl}
               label="复制公开页"
@@ -686,10 +696,16 @@ export default function ScheduleManagePage() {
           <Select
             value={String(selectedYear)}
             onValueChange={(v) => {
-              if (v) setSelectedYear(Number(v))
+              if (!v) return
+              const year = Number(v)
+              setSelectedYear(year)
+              setSelectedWeek((week) => Math.min(week, getAllWeeksForYear(year).length))
             }}
           >
-            <SelectTrigger className="w-24">
+            <SelectTrigger
+              className="w-24"
+              aria-label="日程年份"
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

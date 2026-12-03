@@ -10,6 +10,7 @@ export {
   type GoogleFontCatalogItem,
 } from './google-fonts'
 export { hexToRgba, isSafeHttpUrl, transformImageUrl } from './image'
+export { isoWeekDate, isoWeekOfDate } from './iso-week'
 export {
   DEFAULT_WHEEL_SEGMENTS,
   drawWheel,

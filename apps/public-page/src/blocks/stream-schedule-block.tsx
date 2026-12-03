@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { getDefaultApiEndpoints } from '@vtsuru/api'
 import { getGetApiScheduleIdIcsUrl } from '@vtsuru/api/generated/schedule'
+import { isoWeekDate } from '@vtsuru/shared'
 import {
   Badge,
   Button,
@@ -29,12 +30,11 @@ const DAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周�
 
 function getScheduleRows(weeks: PublicScheduleWeek[], highlightToday: boolean) {
   const now = new Date()
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
   return weeks.flatMap(({ year, week, days }) => {
-    const january4 = new Date(year, 0, 4)
-    const firstMondayOffset = 5 - (january4.getDay() || 7)
     return days.flatMap((entries, day) => {
-      const date = new Date(year, 0, firstMondayOffset + (week - 1) * 7 + day)
-      const isToday = highlightToday && date.toDateString() === now.toDateString()
+      const date = isoWeekDate({ year, week }, day)
+      const isToday = highlightToday && date.getTime() === today
       return entries.flatMap((entry, index) => {
         if (!entry.title && !entry.tag && !entry.time) return []
         return [

@@ -85,6 +85,19 @@ async function mockStudio(page: Page, proposal: AssistantProposalDto = pointProp
       if (pathname === '/api/assistant/persona') data = persona
       if (pathname === '/api/assistant/quota') data = { dailyMessageLimit: 20, remainingToday: 14 }
       if (pathname === '/api/point/get-orders') reads++
+      if (pathname === '/api/schedule/get' && stored.status === 'completed') {
+        data = [
+          {
+            year: 2027,
+            week: 1,
+            version: 'v1',
+            days: [[{ title: '助手安排的歌回', time: '20:00' }], [], [], [], [], [], []],
+          },
+        ]
+      }
+      if (pathname === '/api/schedule/bili-reserve') {
+        data = { items: [], fetchedAt: 0, intervalMinutes: 15, syncEnabled: false }
+      }
       if (pathname === '/api/obs-store/sync/get-state') {
         const completed = stored.status === 'completed'
         if (searchParams.get('component') === 'wheel') reads++
@@ -146,7 +159,7 @@ async function mockStudio(page: Page, proposal: AssistantProposalDto = pointProp
         if (pathname === '/api/assistant/conversations/101/delete') deleted = true
         if (pathname === '/api/assistant/persona') data = request.postDataJSON()
       }
-      await route.fulfill({ json: { code: 200, data, more: false } })
+      await route.fulfill({ json: { code: 200, message: null, data, more: false } })
     },
   )
   return { mutations, messages, reads: () => reads }
@@ -219,6 +232,44 @@ test('OBS assistant sends the widget and channel and refreshes the completed con
   await page.screenshot({ path: testInfo.outputPath('assistant-mobile.png') })
   await page.getByRole('button', { name: '关闭助手' }).click()
   await expect(page.locator('input[value="已批准的转盘"]')).toBeVisible()
+})
+
+test('schedule assistant uses the selected week and refreshes the schedule on approval and rollback', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date('2026-12-30T12:00:00+08:00'))
+  const { messages, mutations } = await mockStudio(page, {
+    ...pointProposal,
+    kind: 'schedule.change',
+    title: '调整直播日程',
+    preview: [{ op: 'add', title: '周一 20:00', after: '助手安排的歌回' }],
+    canRollback: true,
+  })
+  await page.goto(`${base}/manage/schedule?token=e2e-assistant`)
+  const year = page.getByRole('combobox', { name: '日程年份' })
+  await year.click()
+  await page.getByRole('option', { name: '2025年' }).click()
+  await expect(page.getByText('第52周 (12/22 - 12/28)')).toBeVisible()
+  await page.getByRole('button', { name: '本周', exact: true }).click()
+  await page.getByRole('button', { name: '下一周', exact: true }).click()
+  await page.getByRole('button', { name: 'AI 排周表' }).click()
+  const compose = page.getByRole('textbox', { name: '消息', exact: true })
+  await expect(compose).toHaveValue(/2027 年第 1 周的直播日程/)
+  expect(messages).toEqual([])
+  await page.getByRole('button', { name: '发送', exact: true }).click()
+  await expect.poll(() => messages.length).toBe(1)
+  expect(messages[0]?.context).toMatchObject({
+    path: '/manage/schedule',
+    entityType: 'schedule',
+    extra: { year: '2027', week: '1' },
+  })
+  await confirmProposal(page, mutations)
+  const scheduledItem = page.getByText('助手安排的歌回', { exact: true })
+  await expect(scheduledItem).toBeVisible()
+  await page.getByRole('button', { name: '回滚', exact: true }).click()
+  await page.getByRole('button', { name: '确认回滚' }).click()
+  await expect(page.getByText('已回滚', { exact: true })).toBeVisible()
+  await expect(scheduledItem).toHaveCount(0)
 })
 
 test('the command palette opens the assistant and delegate mode hides assistant actions', async ({

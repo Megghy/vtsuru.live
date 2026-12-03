@@ -1,4 +1,6 @@
-import { asRecord, strProp } from '@vtsuru/shared'
+import { asRecord, isoWeekDate, strProp } from '@vtsuru/shared'
+
+export { isoWeekDate as dayOfWeek } from '@vtsuru/shared'
 
 interface SchedulePosterEntry {
   id?: string | null
@@ -137,18 +139,12 @@ export function localDateKey(now: Date) {
   return Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
 }
 
-export function dayOfWeek({ year, week }: SchedulePosterWeek, day = 0) {
-  const jan4 = new Date(Date.UTC(year, 0, 4))
-  jan4.setUTCDate(4 - (jan4.getUTCDay() || 7) + 1 + (week - 1) * 7 + day)
-  return jan4
-}
-
 export function formatScheduleDate(date: Date) {
   return dateFormatter.format(date)
 }
 
 export function weekDateRange(week: SchedulePosterWeek) {
-  return `${formatScheduleDate(dayOfWeek(week))} – ${formatScheduleDate(dayOfWeek(week, 6))}`
+  return `${formatScheduleDate(isoWeekDate(week))} – ${formatScheduleDate(isoWeekDate(week, 6))}`
 }
 
 export function readScheduleTime(value?: string | null) {
