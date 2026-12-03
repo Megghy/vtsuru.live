@@ -126,6 +126,7 @@ interface ObsStoreState {
   setInputMute: (inputName: string, muted?: boolean) => Promise<void>
   setInputVolume: (inputName: string, volumeMul: number) => Promise<void>
   captureScreenshot: (sourceName: string, width?: number, height?: number) => Promise<string | null>
+  inspectPreflight: () => Promise<{ streamReady: boolean; scenes: string[] }>
   setStreamServiceSettings: (server: string, key: string) => Promise<void>
   insertVtsCaptureSource: (mode: 'spout' | 'ndi' | 'game', sceneName?: string) => Promise<void>
   getStatusSnapshot: () => RpcObsStatus
@@ -693,6 +694,25 @@ export const obsStore = createStore<ObsStoreState>((set, get) => ({
       })
       .catch(() => null)
     return res?.imageData ?? null
+  },
+
+  async inspectPreflight() {
+    const client = obsClient
+    if (!get().connected) throw new Error('OBS 未连接')
+    if (desktopAuthStore.getState().isDemoMode) {
+      return { streamReady: true, scenes: get().scenes }
+    }
+    if (!client) throw new Error('OBS 未连接')
+    const [stream, sceneList] = await Promise.all([
+      client.call('GetStreamServiceSettings'),
+      client.call('GetSceneList'),
+    ])
+    if (client !== obsClient) throw new Error('OBS 连接已变化，请重新检查')
+    const { server, key } = stream.streamServiceSettings
+    return {
+      streamReady: Boolean(server && key),
+      scenes: sceneList.scenes.map((scene) => String(scene.sceneName)),
+    }
   },
 
   async setStreamServiceSettings(server, key) {

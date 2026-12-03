@@ -44,7 +44,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import {
   addRoomAdmin,
@@ -71,6 +71,7 @@ import {
   type BiliAreaOption,
   type BiliSilentUserItem,
 } from '../api/biliLiveApi'
+import { LivePreflightPanel } from '../components/LivePreflightPanel'
 import { SectionCard } from '../components/SectionCard'
 import { useBiliAccountStore } from '../stores/biliAccountStore'
 import { useDesktopAuth } from '../stores/desktopAuthStore'
@@ -88,6 +89,8 @@ export function ClientLiveManagePage() {
   const isLive = useDesktopInfo((s) => s.isLiveStreaming)
 
   const obs = useObsStore((s) => s)
+  const [activeTab, setActiveTab] = useState('obs')
+  const controlTabsRef = useRef<HTMLDivElement>(null)
 
   const [areas, setAreas] = useState<BiliAreaOption[]>([])
   const [selectedAreaDraft, setSelectedAreaId] = useState<string | null>(null)
@@ -208,7 +211,23 @@ export function ClientLiveManagePage() {
         }
       />
 
-      <Tabs defaultValue="obs">
+      <LivePreflightPanel
+        mainAccount={mainAccount}
+        roomId={roomId}
+        areaId={Number(selectedAreaId)}
+        title={titleInput}
+        hasStreamKey={Boolean(rtmpResult?.addr && rtmpResult.code)}
+        onOpenTab={(tab) => {
+          setActiveTab(tab)
+          controlTabsRef.current?.scrollIntoView({ block: 'start' })
+        }}
+      />
+
+      <Tabs
+        ref={controlTabsRef}
+        value={activeTab}
+        onValueChange={setActiveTab}
+      >
         <TabsList>
           <TabsTrigger value="live">B 站开播推流</TabsTrigger>
           <TabsTrigger value="obs">OBS 场景与混音 ({obs.connected ? '已连' : '离线'})</TabsTrigger>
