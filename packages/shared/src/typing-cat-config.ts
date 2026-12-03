@@ -1,21 +1,144 @@
 import { asRecord } from './record'
 
-export const TYPING_CAT_COATS = [
-  { id: 'tuxedo', name: '奶牛猫' },
-  { id: 'orange', name: '橘猫' },
-  { id: 'tabby', name: '狸花猫' },
-  { id: 'calico', name: '三花猫' },
-  { id: 'white', name: '白猫' },
-  { id: 'blue', name: '蓝灰猫' },
+const coats = {
+  tuxedo: {
+    name: '奶牛猫',
+    fur: '#151515',
+    paws: '#f8f6ef',
+    inner: '#151515',
+    eye: '#e2b93b',
+    whisker: '#f4f4ee',
+    stripe: '#151515',
+    line: '#8b8f86',
+    muzzle: '#f8f6ef',
+  },
+  orange: {
+    name: '橘猫',
+    fur: '#e9973f',
+    paws: '#fbe8c9',
+    inner: '#e9973f',
+    eye: '#5c8a3a',
+    whisker: '#fffaf0',
+    stripe: '#c26a1f',
+    line: '#7a4312',
+    muzzle: '#fbe8c9',
+  },
+  tabby: {
+    name: '狸花猫',
+    fur: '#a08a6c',
+    paws: '#a08a6c',
+    inner: '#d9a79a',
+    eye: '#8fae4a',
+    whisker: '#f4f0e4',
+    stripe: '#4d3d2b',
+    line: '#3f3324',
+    muzzle: '#a08a6c',
+  },
+  calico: {
+    name: '三花猫',
+    fur: '#f8f6ef',
+    paws: '#f8f6ef',
+    inner: '#f2b9b0',
+    eye: '#c79a2e',
+    whisker: '#b5b1a2',
+    stripe: '#f8f6ef',
+    line: '#8a8676',
+    muzzle: '#f8f6ef',
+  },
+  white: {
+    name: '白猫',
+    fur: '#f8f6ef',
+    paws: '#f8f6ef',
+    inner: '#f2b9b0',
+    eye: '#5aa9c9',
+    whisker: '#b5b1a2',
+    stripe: '#f8f6ef',
+    line: '#8a8676',
+    muzzle: '#f8f6ef',
+  },
+  blue: {
+    name: '蓝灰猫',
+    fur: '#8090a0',
+    paws: '#8090a0',
+    inner: '#c59aa0',
+    eye: '#e0a63a',
+    whisker: '#f4f4ee',
+    stripe: '#667686',
+    line: '#3c4650',
+    muzzle: '#8090a0',
+  },
+} as const
+
+type TypingCatCoatId = keyof typeof coats
+
+const desks = {
+  classic: {
+    name: '经典复古',
+    deskTop: '#22231f',
+    keycap: '#fbfbf3',
+    accent: '#f2b25c',
+    mouseBody: '#fbfbf3',
+  },
+  dark: {
+    name: '暗黑机械',
+    deskTop: '#13151a',
+    keycap: '#2a2e39',
+    accent: '#6366f1',
+    mouseBody: '#2a2e39',
+  },
+  sakura: {
+    name: '樱花粉甜',
+    deskTop: '#7a4b5c',
+    keycap: '#fff5f8',
+    accent: '#f472b6',
+    mouseBody: '#fff5f8',
+  },
+  mint: {
+    name: '薄荷奶油',
+    deskTop: '#31524a',
+    keycap: '#f5fbf8',
+    accent: '#34d399',
+    mouseBody: '#f5fbf8',
+  },
+  cyber: {
+    name: '赛博霓虹',
+    deskTop: '#171126',
+    keycap: '#2b2044',
+    accent: '#f43f5e',
+    mouseBody: '#2b2044',
+  },
+} as const
+
+type TypingCatDeskThemeId = keyof typeof desks
+
+export const TYPING_CAT_COATS = Object.entries(coats).map(([id, { name }]) => ({ id, name }))
+export const TYPING_CAT_DESK_THEMES = Object.entries(desks).map(([id, { name }]) => ({ id, name }))
+
+export const TYPING_CAT_COLOR_FIELDS = [
+  { key: 'head', label: '头部毛色' },
+  { key: 'body', label: '身体毛色' },
+  { key: 'limbs', label: '前腿毛色' },
+  { key: 'ear', label: '外耳颜色' },
+  { key: 'inner', label: '内耳颜色' },
+  { key: 'tail', label: '尾巴颜色' },
+  { key: 'paws', label: '爪子颜色' },
+  { key: 'eye', label: '左眼虹膜' },
+  { key: 'eyeRight', label: '右眼虹膜' },
+  { key: 'pupil', label: '瞳孔颜色' },
+  { key: 'blush', label: '摸头腮红' },
+  { key: 'whisker', label: '胡须颜色' },
+  { key: 'stripe', label: '额纹 / 虎斑' },
+  { key: 'line', label: '轮廓线条' },
+  { key: 'patchA', label: '三花斑块 A', coat: 'calico' },
+  { key: 'patchB', label: '三花斑块 B', coat: 'calico' },
+  { key: 'muzzle', label: '嘴套 / 胸口' },
+  { key: 'nose', label: '鼻头颜色' },
+  { key: 'deskTop', label: '桌面台板' },
+  { key: 'keycap', label: '键帽主色' },
+  { key: 'mouseBody', label: '鼠标机身' },
 ] as const
 
-export const TYPING_CAT_DESK_THEMES = [
-  { id: 'classic', name: '经典复古' },
-  { id: 'dark', name: '暗黑机械' },
-  { id: 'sakura', name: '樱花粉甜' },
-  { id: 'mint', name: '薄荷奶油' },
-  { id: 'cyber', name: '赛博霓虹' },
-] as const
+type ColorKey = (typeof TYPING_CAT_COLOR_FIELDS)[number]['key']
 
 export const TYPING_CAT_SHAPE_SPECS = [
   { key: 'headSize', label: '头的大小', min: 0.75, max: 1.5, defaultValue: 0.86 },
@@ -80,32 +203,64 @@ const numericLimits = {
   cameraYaw: [-30, 30],
   sleepMinutes: [0, 60],
 } as const
-const colorKeys = [
-  'head',
-  'body',
-  'limbs',
-  'ear',
-  'inner',
-  'tail',
-  'paws',
-  'eye',
-  'eyeRight',
-  'pupil',
-  'blush',
-  'whisker',
-  'stripe',
-  'line',
-  'patchA',
-  'patchB',
-  'spot',
-  'muzzle',
-  'paw',
-  'earInner',
-  'nose',
-  'deskTop',
-  'keycap',
-  'mouseBody',
-]
+function normalizeColor(value: unknown) {
+  return typeof value === 'string' && /^#[a-f\d]{6}$/i.test(value.trim())
+    ? value.trim().toLowerCase()
+    : undefined
+}
+
+function normalizeColors(input: Record<string, unknown>) {
+  const colors: Partial<Record<ColorKey, string>> = {}
+  const source: Record<string, unknown> = {
+    ...input,
+    paws: normalizeColor(input.paws) ?? input.paw,
+    inner: normalizeColor(input.inner) ?? input.earInner,
+    stripe: normalizeColor(input.stripe) ?? input.spot,
+  }
+  for (const { key } of TYPING_CAT_COLOR_FIELDS) {
+    const color = normalizeColor(source[key])
+    if (color) colors[key] = color
+  }
+  return colors
+}
+
+export function resolveTypingCatColors(
+  coatId: string,
+  deskId: string,
+  input: Record<string, unknown>,
+) {
+  const coat = Object.hasOwn(coats, coatId) ? coats[coatId as TypingCatCoatId] : coats.tuxedo
+  const desk = Object.hasOwn(desks, deskId) ? desks[deskId as TypingCatDeskThemeId] : desks.classic
+  const colors = normalizeColors(input)
+  const head = colors.head ?? coat.fur
+  const eye = colors.eye ?? coat.eye
+  const palette: Record<ColorKey | 'accent', string> = {
+    head,
+    body: coat.fur,
+    limbs: coat.fur,
+    ear: coat.fur,
+    tail: coatId === 'calico' ? '#1d1c1a' : coat.fur,
+    inner: coat.inner,
+    paws: coat.paws,
+    eye,
+    eyeRight: eye,
+    pupil: '#0b0b0b',
+    blush: '#f08f9c',
+    whisker: coat.whisker,
+    stripe: coat.stripe === coat.fur ? head : coat.stripe,
+    line: coat.line,
+    patchA: '#e9973f',
+    patchB: '#1d1c1a',
+    muzzle: coat.muzzle === coat.fur ? head : coat.muzzle,
+    nose: '#fb7185',
+    deskTop: desk.deskTop,
+    keycap: desk.keycap,
+    mouseBody: desk.mouseBody,
+    accent: desk.accent,
+    ...colors,
+  }
+  return palette
+}
 
 function clampSetting(value: unknown, min: number, max: number, fallback: number) {
   if (typeof value !== 'number' || !Number.isFinite(value)) return fallback
@@ -153,18 +308,11 @@ function normalizeTypingCatConfig(source: Record<string, unknown>) {
       ({ key, defaultValue }) => resolvedShape[key] !== defaultValue,
     ).map(({ key }) => [key, resolvedShape[key]]),
   )
-  const rawColors = asRecord(source.colors)
-  const colors: Record<string, string> = {}
-  for (const key of colorKeys) {
-    const value = rawColors[key]
-    if (typeof value === 'string' && /^#[a-f\d]{6}$/i.test(value.trim()))
-      colors[key] = value.trim().toLowerCase()
-  }
   return {
     ...config,
     accessories: normalizeSwitches(source.accessories, DEFAULT_TYPING_CAT_STATE.accessories),
     liveReactions: normalizeSwitches(source.liveReactions, DEFAULT_TYPING_CAT_STATE.liveReactions),
-    colors,
+    colors: normalizeColors(asRecord(source.colors)),
     shape,
   }
 }

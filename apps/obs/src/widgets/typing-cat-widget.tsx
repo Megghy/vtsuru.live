@@ -2,11 +2,7 @@ import { Badge } from '@vtsuru/ui/lite'
 import { useEffect, useRef, useState } from 'react'
 
 import { asRecord, readBool, readNum, readStr } from '../lib/obs-params'
-import type {
-  TypingCatCoatId,
-  TypingCatController,
-  TypingCatDeskThemeId,
-} from './typing-cat-engine'
+import type { TypingCatController } from './typing-cat-engine'
 import type { ObsWidgetRenderProps } from './widget-types'
 
 function mouseButtonName(button: number) {
@@ -18,8 +14,8 @@ export function TypingCatWidget({ config, subscribeFrame, subscribeAction }: Obs
   const engineRef = useRef<TypingCatController | null>(null)
   const [kpm, setKpm] = useState(0)
 
-  const coat = readStr(config, ['coat'], 'tuxedo') as TypingCatCoatId
-  const deskTheme = readStr(config, ['deskTheme'], 'classic') as TypingCatDeskThemeId
+  const coat = readStr(config, ['coat'], 'tuxedo')
+  const deskTheme = readStr(config, ['deskTheme'], 'classic')
   const showKeyboard = readBool(config, ['showKeyboard'], true)
   const followKeys = readBool(config, ['followKeys'], true)
   const showKeyChips = readBool(config, ['showKeyChips'], true)

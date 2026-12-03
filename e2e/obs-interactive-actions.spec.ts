@@ -312,7 +312,7 @@ test.describe('3D typing cat', () => {
       mimeType: 'application/json',
       buffer: Buffer.from(
         JSON.stringify({
-          coat: 'blue',
+          coat: 'calico',
           showOutline: false,
           idleActivity: 'off',
           shape: { headW: 1.35, earSize: 1.58, eyeSize: 1.8, legGap: 1.5 },
@@ -321,6 +321,9 @@ test.describe('3D typing cat', () => {
       ),
     })
     await expect(canvas).toHaveCSS('filter', 'none')
+    await page.getByRole('tab', { name: '自定义配色' }).click()
+    await expect(page.getByText('三花斑块 A', { exact: true })).toBeVisible()
+    await expect(page.getByText('右眼虹膜', { exact: true })).toBeVisible()
     await page.getByRole('tab', { name: /骨骼塑形/ }).click()
     await expect(page.getByText('眼睛大小 (1.80)', { exact: true })).toBeVisible()
     const customized = await canvas.screenshot({

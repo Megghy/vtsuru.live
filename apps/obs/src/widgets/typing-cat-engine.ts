@@ -1,155 +1,13 @@
-import { resolveTypingCatShape } from '@vtsuru/shared'
+import { resolveTypingCatColors, resolveTypingCatShape } from '@vtsuru/shared'
 import * as THREE from 'three'
 
 import { createTypingCatKeyChips } from './typing-cat-key-chips'
 import { createTypingCatKeyboard } from './typing-cat-keyboard'
 import { createTypingCatIdle, createTypingCatPointer } from './typing-cat-motion'
 
-export type TypingCatCoatId = 'tuxedo' | 'orange' | 'tabby' | 'calico' | 'white' | 'blue'
-export type TypingCatDeskThemeId = 'classic' | 'dark' | 'sakura' | 'mint' | 'cyber'
-
-interface CoatPalette {
-  head: string
-  body: string
-  limbs: string
-  ear: string
-  inner: string
-  tail: string
-  paws: string
-  eye: string
-  eyeRight: string
-  pupil: string
-  blush: string
-  whisker: string
-  stripe: string
-  line: string
-}
-
-const COAT_PALETTES: Record<TypingCatCoatId, CoatPalette> = {
-  tuxedo: {
-    head: '#151515',
-    body: '#151515',
-    limbs: '#151515',
-    ear: '#151515',
-    inner: '#151515',
-    tail: '#151515',
-    paws: '#f8f6ef',
-    eye: '#e2b93b',
-    eyeRight: '#e2b93b',
-    pupil: '#0b0b0b',
-    blush: '#f08f9c',
-    whisker: '#f4f4ee',
-    stripe: '#151515',
-    line: '#8b8f86',
-  },
-  orange: {
-    head: '#e9973f',
-    body: '#e9973f',
-    limbs: '#e9973f',
-    ear: '#e9973f',
-    inner: '#e9973f',
-    tail: '#e9973f',
-    paws: '#fbe8c9',
-    eye: '#5c8a3a',
-    eyeRight: '#5c8a3a',
-    pupil: '#0b0b0b',
-    blush: '#f08f9c',
-    whisker: '#fffaf0',
-    stripe: '#c26a1f',
-    line: '#7a4312',
-  },
-  tabby: {
-    head: '#a08a6c',
-    body: '#a08a6c',
-    limbs: '#a08a6c',
-    ear: '#a08a6c',
-    inner: '#d9a79a',
-    tail: '#a08a6c',
-    paws: '#a08a6c',
-    eye: '#8fae4a',
-    eyeRight: '#8fae4a',
-    pupil: '#0b0b0b',
-    blush: '#f08f9c',
-    whisker: '#f4f0e4',
-    stripe: '#4d3d2b',
-    line: '#3f3324',
-  },
-  calico: {
-    head: '#f8f6ef',
-    body: '#f8f6ef',
-    limbs: '#f8f6ef',
-    ear: '#f8f6ef',
-    inner: '#f2b9b0',
-    tail: '#1d1c1a',
-    paws: '#f8f6ef',
-    eye: '#c79a2e',
-    eyeRight: '#c79a2e',
-    pupil: '#0b0b0b',
-    blush: '#f08f9c',
-    whisker: '#b5b1a2',
-    stripe: '#f8f6ef',
-    line: '#8a8676',
-  },
-  white: {
-    head: '#f8f6ef',
-    body: '#f8f6ef',
-    limbs: '#f8f6ef',
-    ear: '#f8f6ef',
-    inner: '#f2b9b0',
-    tail: '#f8f6ef',
-    paws: '#f8f6ef',
-    eye: '#5aa9c9',
-    eyeRight: '#5aa9c9',
-    pupil: '#0b0b0b',
-    blush: '#f08f9c',
-    whisker: '#b5b1a2',
-    stripe: '#f8f6ef',
-    line: '#8a8676',
-  },
-  blue: {
-    head: '#8090a0',
-    body: '#8090a0',
-    limbs: '#8090a0',
-    ear: '#8090a0',
-    inner: '#c59aa0',
-    tail: '#8090a0',
-    paws: '#8090a0',
-    eye: '#e0a63a',
-    eyeRight: '#e0a63a',
-    pupil: '#0b0b0b',
-    blush: '#f08f9c',
-    whisker: '#f4f4ee',
-    stripe: '#667686',
-    line: '#3c4650',
-  },
-}
-
-const DESK_PALETTES: Record<
-  TypingCatDeskThemeId,
-  { base: string; plain: string; accent: string; mouse: string; hit: string }
-> = {
-  classic: {
-    base: '#22231f',
-    plain: '#fbfbf3',
-    accent: '#f2b25c',
-    mouse: '#fbfbf3',
-    hit: '#38bdf8',
-  },
-  dark: { base: '#13151a', plain: '#2a2e39', accent: '#6366f1', mouse: '#2a2e39', hit: '#38bdf8' },
-  sakura: {
-    base: '#7a4b5c',
-    plain: '#fff5f8',
-    accent: '#f472b6',
-    mouse: '#fff5f8',
-    hit: '#fb7185',
-  },
-  mint: { base: '#31524a', plain: '#f5fbf8', accent: '#34d399', mouse: '#f5fbf8', hit: '#10b981' },
-  cyber: { base: '#171126', plain: '#2b2044', accent: '#f43f5e', mouse: '#2b2044', hit: '#22d3ee' },
-}
-
 export interface TypingCatOptions {
-  coat: TypingCatCoatId
-  deskTheme: TypingCatDeskThemeId
+  coat: string
+  deskTheme: string
   showKeyboard: boolean
   followKeys: boolean
   showKeyChips: boolean
@@ -188,18 +46,18 @@ export interface TypingCatController {
   destroy: () => void
 }
 
-function readColorHex(colors: Record<string, unknown>, key: string, fallback: string): string {
-  const v = colors[key]
-  return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v.trim()) ? v.trim() : fallback
-}
-
 function faceDepth(x: number, y: number) {
   return 0.62 * Math.sqrt(Math.max(0, 1 - (x / 0.6944) ** 2 - (y / 0.5828) ** 2))
 }
 
-function outlineFilter(color: THREE.Color) {
+function outlineFilter(color: THREE.Color, line: unknown) {
   const luminance = color.r * 0.2126 + color.g * 0.7152 + color.b * 0.0722
-  const outline = luminance > 0.72 ? '#b5b1a2' : '#f1eee2'
+  const outline =
+    typeof line === 'string' && /^#[0-9a-f]{6}$/i.test(line.trim())
+      ? line.trim()
+      : luminance > 0.72
+        ? '#b5b1a2'
+        : '#f1eee2'
   return [
     [1, 0],
     [-1, 0],
@@ -244,6 +102,12 @@ export function mountTypingCatScene(
 
   // Materials
   const headMat = new THREE.MeshToonMaterial()
+  const muzzleMat = new THREE.MeshToonMaterial()
+  const noseMat = new THREE.MeshToonMaterial()
+  const lineMat = new THREE.MeshBasicMaterial()
+  const stripeMat = new THREE.MeshToonMaterial()
+  const patchAMat = new THREE.MeshToonMaterial()
+  const patchBMat = new THREE.MeshToonMaterial()
   const bodyMat = new THREE.MeshToonMaterial()
   const pawMat = new THREE.MeshToonMaterial()
   const earMat = new THREE.MeshToonMaterial()
@@ -271,7 +135,10 @@ export function mountTypingCatScene(
   shoulders.position.set(0, 0.82, -0.16)
   const neckMesh = new THREE.Mesh(new THREE.SphereGeometry(0.34, 20, 16), bodyMat)
   neckMesh.position.set(0, 0.99, -0.13)
-  catGroup.add(bodyMesh, shoulders, neckMesh)
+  const chest = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 14), muzzleMat)
+  chest.scale.set(0.34, 0.38, 0.24)
+  chest.position.set(0, 0.5, 0.27)
+  catGroup.add(bodyMesh, shoulders, neckMesh, chest)
 
   // Head group
   const headGroup = new THREE.Group()
@@ -281,6 +148,33 @@ export function mountTypingCatScene(
   const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.62, 26, 22), headMat)
   headMesh.scale.set(1.12, 0.94, 1.0)
   headGroup.add(headMesh)
+  const spotGeo = new THREE.SphereGeometry(1, 20, 16)
+  const muzzle = new THREE.Mesh(spotGeo, muzzleMat)
+  muzzle.scale.set(0.245, 0.12, 0.085)
+  muzzle.position.set(0, -0.21, 0.57)
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.075, 3), noseMat)
+  nose.position.set(0, -0.162, 0.659)
+  nose.rotation.z = Math.PI
+  const stripeGeo = new THREE.CapsuleGeometry(0.023, 0.143, 4, 8)
+  const stripes = [-1, 0, 1].map((side) => {
+    const stripe = new THREE.Mesh(stripeGeo, stripeMat)
+    const x = side * 0.13
+    const y = 0.399 - Math.abs(side) * 0.025
+    stripe.position.set(x, y, faceDepth(x, y) + 0.012)
+    stripe.rotation.set(-0.58, 0, -side * 0.22)
+    headGroup.add(stripe)
+    return stripe
+  })
+  const spots = [patchAMat, patchBMat].map((material, index) => {
+    const side = index === 0 ? -1 : 1
+    const spot = new THREE.Mesh(spotGeo, material)
+    spot.scale.set(index === 0 ? 0.275 : 0.22, index === 0 ? 0.22 : 0.24, 0.16)
+    spot.position.set(side * 0.33, index === 0 ? 0.24 : 0.34, 0.43)
+    spot.rotation.set(-0.3, side * 0.4, side * 0.3)
+    headGroup.add(spot)
+    return spot
+  })
+  headGroup.add(muzzle, nose)
 
   const earGeo = new THREE.ConeGeometry(0.24, 0.42, 4)
   const innerGeo = new THREE.ConeGeometry(0.14, 0.28, 4)
@@ -330,13 +224,13 @@ export function mountTypingCatScene(
     }),
   )
 
-  const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10), glassMat)
-  mouth.position.set(0, -0.23, 0.56)
+  const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10), lineMat)
+  mouth.position.set(0, -0.27, 0.65)
   mouth.visible = false
   const tongue = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 8), blushMat.clone())
   tongue.material.transparent = false
   tongue.material.opacity = 1
-  tongue.position.set(0.1, -0.28, 0.56)
+  tongue.position.set(0.1, -0.28, 0.66)
   tongue.visible = false
   headGroup.add(mouth, tongue)
 
@@ -388,6 +282,7 @@ export function mountTypingCatScene(
     limb.position.y = 0.19
     const foot = new THREE.Mesh(toeGeo, pawMat)
     foot.scale.set(1, 0.85, 1.08)
+    foot.position.y = -0.1
     group.rotation.x = Math.PI / 2.6
     group.add(limb, foot)
     catGroup.add(group)
@@ -468,32 +363,37 @@ export function mountTypingCatScene(
 
   const applyOptions = (next: TypingCatOptions) => {
     opts = next
-    const coat = COAT_PALETTES[next.coat] ?? COAT_PALETTES.tuxedo
-    const desk = DESK_PALETTES[next.deskTheme] ?? DESK_PALETTES.classic
+    const palette = resolveTypingCatColors(next.coat, next.deskTheme, next.colors)
+    headMat.color.set(palette.head)
+    bodyMat.color.set(palette.body)
+    earMat.color.set(palette.ear)
+    limbMat.color.set(palette.limbs)
+    whiskerMat.color.set(palette.whisker)
+    pawMat.color.set(palette.paws)
+    earInnerMat.color.set(palette.inner)
+    tailMat.color.set(palette.tail)
+    eyeMatL.color.set(palette.eye)
+    eyeMatR.color.set(palette.eyeRight)
+    pupilMat.color.set(palette.pupil)
+    blushMat.color.set(palette.blush)
+    tongue.material.color.set(palette.blush)
+    lineMat.color.set(palette.line)
+    muzzleMat.color.set(palette.muzzle)
+    noseMat.color.set(palette.nose)
+    stripeMat.color.set(palette.stripe)
+    patchAMat.color.set(palette.patchA)
+    patchBMat.color.set(palette.patchB)
+    for (const spot of spots) spot.visible = next.coat === 'calico'
+    for (const stripe of stripes) stripe.visible = palette.stripe !== palette.head
 
-    headMat.color.set(readColorHex(next.colors, 'head', coat.head))
-    bodyMat.color.set(readColorHex(next.colors, 'body', coat.body))
-    earMat.color.set(readColorHex(next.colors, 'ear', coat.ear))
-    limbMat.color.set(readColorHex(next.colors, 'limbs', coat.limbs))
-    whiskerMat.color.set(readColorHex(next.colors, 'whisker', coat.whisker))
-    pawMat.color.set(readColorHex(next.colors, 'paws', readColorHex(next.colors, 'paw', coat.paws)))
-    earInnerMat.color.set(
-      readColorHex(next.colors, 'inner', readColorHex(next.colors, 'earInner', coat.inner)),
-    )
-    tailMat.color.set(readColorHex(next.colors, 'tail', coat.tail))
-    eyeMatL.color.set(readColorHex(next.colors, 'eye', coat.eye))
-    eyeMatR.color.set(
-      readColorHex(next.colors, 'eyeRight', readColorHex(next.colors, 'eye', coat.eyeRight)),
-    )
-    pupilMat.color.set(readColorHex(next.colors, 'pupil', coat.pupil))
-    blushMat.color.set(readColorHex(next.colors, 'blush', coat.blush))
+    deskMat.color.set(palette.deskTop)
+    keyMat.color.set(palette.keycap)
+    keyAccentMat.color.set(palette.accent)
+    mouseMat.color.set(palette.mouseBody)
 
-    deskMat.color.set(readColorHex(next.colors, 'deskTop', desk.base))
-    keyMat.color.set(readColorHex(next.colors, 'keycap', desk.plain))
-    keyAccentMat.color.set(desk.accent)
-    mouseMat.color.set(readColorHex(next.colors, 'mouseBody', desk.mouse))
-
-    renderer.domElement.style.filter = next.showOutline ? outlineFilter(bodyMat.color) : ''
+    renderer.domElement.style.filter = next.showOutline
+      ? outlineFilter(bodyMat.color, next.colors.line)
+      : ''
     if (next.shape !== previousShape) {
       previousShape = next.shape
       applyShape(next.shape)
@@ -659,6 +559,7 @@ export function mountTypingCatScene(
     mouseMesh.position.set(1.25 + mouse.x, mouse.pressed ? 0.055 : 0.09, 0.78 + mouse.z)
     const mouseReach = opts.showMouse ? mouse.reach : 0
     shoulders.position.y = 0.82 * poseHeight
+    chest.position.y = 0.5 * poseHeight
     neckMesh.position.y = 0.99 * poseHeight + headOffset * 0.5
     const pawZ = 0.48 + pose.stretch * 0.32 - pose.loaf * 0.21
     pawL.position.set(

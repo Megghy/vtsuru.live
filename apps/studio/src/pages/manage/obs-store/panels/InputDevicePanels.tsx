@@ -8,8 +8,10 @@ import {
 import { normalizeStoredGamepadViewBox, resolveGamepadBody } from '@vtsuru/scene-core/obs-scene'
 import {
   parseTypingCatConfig,
+  resolveTypingCatColors,
   serializeTypingCatConfig,
   TYPING_CAT_COATS,
+  TYPING_CAT_COLOR_FIELDS,
   TYPING_CAT_DESK_THEMES,
   TYPING_CAT_SHAPE_SPECS,
 } from '@vtsuru/shared'
@@ -449,23 +451,13 @@ export function KeycastPanel({ state, patchState, sendAction }: WidgetPanelProps
   )
 }
 
-const CAT_COLOR_FIELDS: Array<{ key: string; label: string; fallback: string }> = [
-  { key: 'body', label: '毛色主色', fallback: '#1f2937' },
-  { key: 'spot', label: '花纹/斑块', fallback: '#111827' },
-  { key: 'muzzle', label: '嘴套/胸口', fallback: '#f8fafc' },
-  { key: 'paw', label: '爪垫/手脚', fallback: '#f1f5f9' },
-  { key: 'earInner', label: '耳廓内侧', fallback: '#fda4af' },
-  { key: 'eye', label: '瞳孔高光', fallback: '#facc15' },
-  { key: 'nose', label: '鼻头颜色', fallback: '#fb7185' },
-  { key: 'deskTop', label: '桌面台板', fallback: '#e2e8f0' },
-  { key: 'keycap', label: '键帽主色', fallback: '#f8fafc' },
-  { key: 'mouseBody', label: '鼠标机身', fallback: '#ffffff' },
-]
-
 export function TypingCatPanel({ state, patchState, sendAction }: WidgetPanelProps) {
   const accessories = recVal(state, 'accessories')
   const liveReactions = recVal(state, 'liveReactions')
   const colors = recVal(state, 'colors')
+  const coat = strVal(state, 'coat', 'tuxedo')
+  const deskTheme = strVal(state, 'deskTheme', 'classic')
+  const palette = resolveTypingCatColors(coat, deskTheme, colors)
   const shape = recVal(state, 'shape')
   const importInputRef = useRef<HTMLInputElement | null>(null)
   const [tab, setTab] = useState('style')
@@ -606,7 +598,7 @@ export function TypingCatPanel({ state, patchState, sendAction }: WidgetPanelPro
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FormField label="猫咪花色">
               <Select
-                value={strVal(state, 'coat', 'tuxedo')}
+                value={coat}
                 onValueChange={(v) => {
                   if (v) patchState({ coat: v, colors: {} })
                 }}
@@ -628,7 +620,7 @@ export function TypingCatPanel({ state, patchState, sendAction }: WidgetPanelPro
             </FormField>
             <FormField label="桌面主题">
               <Select
-                value={strVal(state, 'deskTheme', 'classic')}
+                value={deskTheme}
                 onValueChange={(v) => {
                   if (v) patchState({ deskTheme: v })
                 }}
@@ -780,9 +772,6 @@ export function TypingCatPanel({ state, patchState, sendAction }: WidgetPanelPro
           className="space-y-4 pt-3"
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs text-muted-foreground">
-              留空或重置即可恢复当前花色与桌面主题默认色板
-            </span>
             <Button
               variant="outline"
               onClick={() => patchState({ colors: {} })}
@@ -792,17 +781,15 @@ export function TypingCatPanel({ state, patchState, sendAction }: WidgetPanelPro
             </Button>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {CAT_COLOR_FIELDS.map((field) => (
+            {TYPING_CAT_COLOR_FIELDS.filter(
+              (field) => !('coat' in field) || field.coat === coat,
+            ).map((field) => (
               <FormField
                 key={field.key}
                 label={field.label}
               >
                 <ColorPicker
-                  value={
-                    typeof colors[field.key] === 'string'
-                      ? (colors[field.key] as string)
-                      : field.fallback
-                  }
+                  value={palette[field.key]}
                   onChange={(v) =>
                     patchState({
                       colors: { ...colors, [field.key]: v },

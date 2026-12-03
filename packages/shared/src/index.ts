@@ -87,9 +87,11 @@ export {
 export {
   DEFAULT_TYPING_CAT_STATE,
   TYPING_CAT_COATS,
+  TYPING_CAT_COLOR_FIELDS,
   TYPING_CAT_DESK_THEMES,
   TYPING_CAT_SHAPE_SPECS,
   parseTypingCatConfig,
+  resolveTypingCatColors,
   resolveTypingCatShape,
   serializeTypingCatConfig,
 } from './typing-cat-config'
