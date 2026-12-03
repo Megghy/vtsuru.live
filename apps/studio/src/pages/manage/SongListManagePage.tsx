@@ -66,6 +66,7 @@ import {
   RefreshCw,
   Search,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
   Upload,
 } from 'lucide-react'
@@ -74,6 +75,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { studioGet, studioPost } from '../../auth/account'
 import { useAccount } from '../../auth/useAccount'
 import { getStudioOrigin } from './_helpers'
+import { BatchCompleteSongsDialog } from './song-list/BatchCompleteSongsDialog'
 import { FiveSingImportDialog } from './song-list/FiveSingImportDialog'
 import { LocalSongImportDialog } from './song-list/LocalSongImportDialog'
 import { SongCsvImportDialog } from './song-list/SongCsvImportDialog'
@@ -165,6 +167,7 @@ export default function SongListManagePage() {
   const [biliImportOpen, setBiliImportOpen] = useState(false)
   const [textImportOpen, setTextImportOpen] = useState(false)
   const [duplicateOpen, setDuplicateOpen] = useState(false)
+  const [completeOpen, setCompleteOpen] = useState(false)
   const [batchEditOpen, setBatchEditOpen] = useState(false)
   const [templateSheetOpen, setTemplateSheetOpen] = useState(false)
 
@@ -622,6 +625,13 @@ export default function SongListManagePage() {
                 <DropdownMenuItem onClick={() => setLocalImportOpen(true)}>
                   <FolderOpen className="size-3.5" />
                   从本地目录导入
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => setCompleteOpen(true)}
+                  disabled={!songs.length}
+                >
+                  <Sparkles className="size-3.5" />
+                  批量补全曲目信息
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setDuplicateOpen(true)}>
                   <GitMerge className="size-3.5" />
@@ -1318,6 +1328,15 @@ export default function SongListManagePage() {
         isDemoMode={isDemoMode}
         onImported={applyImportedSongs}
       />
+
+      {completeOpen && (
+        <BatchCompleteSongsDialog
+          songs={songs}
+          isDemoMode={isDemoMode}
+          onClose={() => setCompleteOpen(false)}
+          onSaved={(updated) => applyImportedSongs({ added: [], updated })}
+        />
+      )}
 
       <DuplicateMergeDialog
         open={duplicateOpen}
