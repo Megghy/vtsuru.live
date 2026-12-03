@@ -90,5 +90,6 @@ export {
   TYPING_CAT_DESK_THEMES,
   TYPING_CAT_SHAPE_SPECS,
   parseTypingCatConfig,
+  resolveTypingCatShape,
   serializeTypingCatConfig,
 } from './typing-cat-config'

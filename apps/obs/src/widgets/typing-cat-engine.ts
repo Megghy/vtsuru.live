@@ -1,3 +1,4 @@
+import { resolveTypingCatShape } from '@vtsuru/shared'
 import * as THREE from 'three'
 
 import { createTypingCatKeyChips } from './typing-cat-key-chips'
@@ -192,9 +193,21 @@ function readColorHex(colors: Record<string, unknown>, key: string, fallback: st
   return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v.trim()) ? v.trim() : fallback
 }
 
-function readShapeNum(shape: Record<string, unknown>, key: string, fallback: number): number {
-  const v = Number(shape[key])
-  return Number.isFinite(v) ? v : fallback
+function faceDepth(x: number, y: number) {
+  return 0.62 * Math.sqrt(Math.max(0, 1 - (x / 0.6944) ** 2 - (y / 0.5828) ** 2))
+}
+
+function outlineFilter(color: THREE.Color) {
+  const luminance = color.r * 0.2126 + color.g * 0.7152 + color.b * 0.0722
+  const outline = luminance > 0.72 ? '#b5b1a2' : '#f1eee2'
+  return [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ]
+    .map(([x, y]) => `drop-shadow(${x}px ${y}px 0 ${outline})`)
+    .join(' ')
 }
 
 export function mountTypingCatScene(
@@ -233,6 +246,9 @@ export function mountTypingCatScene(
   const headMat = new THREE.MeshToonMaterial()
   const bodyMat = new THREE.MeshToonMaterial()
   const pawMat = new THREE.MeshToonMaterial()
+  const earMat = new THREE.MeshToonMaterial()
+  const limbMat = new THREE.MeshToonMaterial()
+  const whiskerMat = new THREE.MeshBasicMaterial()
   const earInnerMat = new THREE.MeshToonMaterial()
   const eyeMatL = new THREE.MeshBasicMaterial()
   const eyeMatR = new THREE.MeshBasicMaterial()
@@ -251,7 +267,11 @@ export function mountTypingCatScene(
   const bodyMesh = new THREE.Mesh(new THREE.SphereGeometry(0.72, 24, 20), bodyMat)
   bodyMesh.scale.set(1.05, 0.88, 1.12)
   bodyMesh.position.set(0, 0.45, -0.35)
-  catGroup.add(bodyMesh)
+  const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.46, 20, 16), bodyMat)
+  shoulders.position.set(0, 0.82, -0.16)
+  const neckMesh = new THREE.Mesh(new THREE.SphereGeometry(0.34, 20, 16), bodyMat)
+  neckMesh.position.set(0, 0.99, -0.13)
+  catGroup.add(bodyMesh, shoulders, neckMesh)
 
   // Head group
   const headGroup = new THREE.Group()
@@ -262,41 +282,33 @@ export function mountTypingCatScene(
   headMesh.scale.set(1.12, 0.94, 1.0)
   headGroup.add(headMesh)
 
-  // Ears
   const earGeo = new THREE.ConeGeometry(0.24, 0.42, 4)
-  const earL = new THREE.Mesh(earGeo, headMat)
-  earL.position.set(-0.42, 0.52, -0.02)
-  earL.rotation.set(0, 0.4, 0.35)
-  const earR = new THREE.Mesh(earGeo, headMat)
-  earR.position.set(0.42, 0.52, -0.02)
-  earR.rotation.set(0, -0.4, -0.35)
-  headGroup.add(earL, earR)
-
   const innerGeo = new THREE.ConeGeometry(0.14, 0.28, 4)
-  const earInnerL = new THREE.Mesh(innerGeo, earInnerMat)
-  earInnerL.position.set(-0.4, 0.5, 0.06)
-  earInnerL.rotation.copy(earL.rotation)
-  const earInnerR = new THREE.Mesh(innerGeo, earInnerMat)
-  earInnerR.position.set(0.4, 0.5, 0.06)
-  earInnerR.rotation.copy(earR.rotation)
-  headGroup.add(earInnerL, earInnerR)
+  const ears = [-1, 1].map((side) => {
+    const group = new THREE.Group()
+    const outer = new THREE.Mesh(earGeo, earMat)
+    outer.rotation.set(0, -side * 0.4, -side * 0.35)
+    const inner = new THREE.Mesh(innerGeo, earInnerMat)
+    inner.position.set(-side * 0.02, -0.02, 0.08)
+    inner.rotation.copy(outer.rotation)
+    group.add(outer, inner)
+    headGroup.add(group)
+    return { side, group }
+  })
 
-  // Eyes + Pupils + Blush
   const eyeGeo = new THREE.SphereGeometry(0.11, 16, 16)
-  const eyeL = new THREE.Mesh(eyeGeo, eyeMatL)
-  eyeL.position.set(-0.24, 0.06, 0.54)
-  eyeL.scale.set(1, 1.15, 0.55)
-  const eyeR = new THREE.Mesh(eyeGeo, eyeMatR)
-  eyeR.position.set(0.24, 0.06, 0.54)
-  eyeR.scale.set(1, 1.15, 0.55)
-
   const pupilGeo = new THREE.SphereGeometry(0.065, 12, 12)
-  const pupilL = new THREE.Mesh(pupilGeo, pupilMat)
-  pupilL.position.set(-0.24, 0.06, 0.59)
-  pupilL.scale.set(0.8, 1.1, 0.5)
-  const pupilR = new THREE.Mesh(pupilGeo, pupilMat)
-  pupilR.position.set(0.24, 0.06, 0.59)
-  pupilR.scale.set(0.8, 1.1, 0.5)
+  const eyes = [eyeMatL, eyeMatR].map((material, index) => {
+    const group = new THREE.Group()
+    const iris = new THREE.Mesh(eyeGeo, material)
+    iris.scale.set(1, 1.15, 0.55)
+    const pupil = new THREE.Mesh(pupilGeo, pupilMat)
+    pupil.position.z = 0.05
+    pupil.scale.set(0.8, 1.1, 0.5)
+    group.add(iris, pupil)
+    headGroup.add(group)
+    return { side: index === 0 ? -1 : 1, group }
+  })
 
   const blushGeo = new THREE.SphereGeometry(0.09, 12, 12)
   const blushL = new THREE.Mesh(blushGeo, blushMat)
@@ -306,7 +318,17 @@ export function mountTypingCatScene(
   blushR.position.set(0.38, -0.08, 0.52)
   blushR.scale.set(1.2, 0.65, 0.35)
 
-  headGroup.add(eyeL, eyeR, pupilL, pupilR, blushL, blushR)
+  headGroup.add(blushL, blushR)
+
+  const whiskerGeo = new THREE.CapsuleGeometry(0.009, 0.25, 4, 8)
+  const whiskers = [-1, 1].flatMap((side) =>
+    [-1, 0, 1].map((row) => {
+      const mesh = new THREE.Mesh(whiskerGeo, whiskerMat)
+      mesh.rotation.set(0, 0, side * (Math.PI / 2 - row * 0.18))
+      headGroup.add(mesh)
+      return { side, row, mesh }
+    }),
+  )
 
   const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10), glassMat)
   mouth.position.set(0, -0.23, 0.56)
@@ -358,15 +380,20 @@ export function mountTypingCatScene(
   collarGroup.add(collarRing, bell)
   catGroup.add(collarGroup)
 
-  // Paws
-  const pawGeo = new THREE.CapsuleGeometry(0.14, 0.34, 8, 12)
-  const pawL = new THREE.Mesh(pawGeo, pawMat)
-  pawL.position.set(-0.42, 0.42, 0.48)
-  pawL.rotation.x = Math.PI / 2.6
-  const pawR = new THREE.Mesh(pawGeo, pawMat)
-  pawR.position.set(0.42, 0.42, 0.48)
-  pawR.rotation.x = Math.PI / 2.6
-  catGroup.add(pawL, pawR)
+  const limbGeo = new THREE.CapsuleGeometry(0.14, 0.31, 8, 12)
+  const toeGeo = new THREE.SphereGeometry(0.15, 16, 12)
+  const paws = [-1, 1].map((side) => {
+    const group = new THREE.Group()
+    const limb = new THREE.Mesh(limbGeo, limbMat)
+    limb.position.y = 0.19
+    const foot = new THREE.Mesh(toeGeo, pawMat)
+    foot.scale.set(1, 0.85, 1.08)
+    group.rotation.x = Math.PI / 2.6
+    group.add(limb, foot)
+    catGroup.add(group)
+    return { side, group, limb, foot }
+  })
+  const [pawL, pawR] = paws.map(({ group }) => group) as [THREE.Group, THREE.Group]
 
   // Tail
   const tailGroup = new THREE.Group()
@@ -390,7 +417,55 @@ export function mountTypingCatScene(
   mouseGroup.add(mouseMesh)
   rootGroup.add(mouseGroup)
 
+  const baseShape = resolveTypingCatShape({})
+  let previousShape: Record<string, unknown> | undefined
+  let shape = baseShape
   let bodyScaleY = 0.88
+  let eyeSize = 1
+  let pawOffset = 0.42
+  let headOffset = 0
+
+  function applyShape(input: Record<string, unknown>) {
+    shape = resolveTypingCatShape(input)
+    const headScale = shape.headSize / baseShape.headSize
+    const bodyWidth = shape.bodyW / baseShape.bodyW
+    bodyScaleY = (0.88 * shape.bodyH) / baseShape.bodyH
+    eyeSize = shape.eyeSize / baseShape.eyeSize
+    pawOffset = (0.42 * shape.legGap) / baseShape.legGap
+    headOffset = shape.neck - baseShape.neck
+    headGroup.scale.set(
+      (headScale * shape.headW) / baseShape.headW,
+      (headScale * shape.headH) / baseShape.headH,
+      headScale,
+    )
+    bodyMesh.scale.x = 1.05 * bodyWidth
+    shoulders.scale.x = (bodyWidth * shape.shoulderW) / baseShape.shoulderW
+    neckMesh.scale.x = shape.neckW / baseShape.neckW
+    collarGroup.scale.x = neckMesh.scale.x
+    const eyeY = 0.06 + shape.eyeY - baseShape.eyeY
+    for (const { side, group } of eyes) {
+      const x = (side * 0.24 * shape.eyeSpread) / baseShape.eyeSpread
+      group.position.set(x, eyeY, faceDepth(x, eyeY))
+      group.rotation.z = side * (shape.eyeTilt - baseShape.eyeTilt)
+    }
+    for (const { side, group } of ears) {
+      group.position.set((side * 0.42 * shape.earSpread) / baseShape.earSpread, 0.52, -0.02)
+      group.scale.setScalar(shape.earSize / baseShape.earSize)
+    }
+    for (const { side, row, mesh } of whiskers) {
+      const y = -0.13 + (eyeY - 0.06) * 0.35 + shape.whiskY - baseShape.whiskY + row * 0.045
+      mesh.position.set(side * 0.5, y, faceDepth(side * 0.39, y))
+    }
+    for (const { limb, foot } of paws) {
+      const thick = shape.legThick / baseShape.legThick
+      const size = shape.footSize / baseShape.footSize
+      limb.scale.set(thick, 1, thick)
+      foot.scale.set(size, size * 0.85, size * 1.08)
+    }
+    const tailWidth = shape.tailThick / baseShape.tailThick
+    tailMesh.scale.set(tailWidth, 1, tailWidth)
+  }
+
   const applyOptions = (next: TypingCatOptions) => {
     opts = next
     const coat = COAT_PALETTES[next.coat] ?? COAT_PALETTES.tuxedo
@@ -398,8 +473,13 @@ export function mountTypingCatScene(
 
     headMat.color.set(readColorHex(next.colors, 'head', coat.head))
     bodyMat.color.set(readColorHex(next.colors, 'body', coat.body))
-    pawMat.color.set(readColorHex(next.colors, 'paws', coat.paws))
-    earInnerMat.color.set(readColorHex(next.colors, 'inner', coat.inner))
+    earMat.color.set(readColorHex(next.colors, 'ear', coat.ear))
+    limbMat.color.set(readColorHex(next.colors, 'limbs', coat.limbs))
+    whiskerMat.color.set(readColorHex(next.colors, 'whisker', coat.whisker))
+    pawMat.color.set(readColorHex(next.colors, 'paws', readColorHex(next.colors, 'paw', coat.paws)))
+    earInnerMat.color.set(
+      readColorHex(next.colors, 'inner', readColorHex(next.colors, 'earInner', coat.inner)),
+    )
     tailMat.color.set(readColorHex(next.colors, 'tail', coat.tail))
     eyeMatL.color.set(readColorHex(next.colors, 'eye', coat.eye))
     eyeMatR.color.set(
@@ -408,20 +488,16 @@ export function mountTypingCatScene(
     pupilMat.color.set(readColorHex(next.colors, 'pupil', coat.pupil))
     blushMat.color.set(readColorHex(next.colors, 'blush', coat.blush))
 
-    deskMat.color.set(desk.base)
-    keyMat.color.set(desk.plain)
+    deskMat.color.set(readColorHex(next.colors, 'deskTop', desk.base))
+    keyMat.color.set(readColorHex(next.colors, 'keycap', desk.plain))
     keyAccentMat.color.set(desk.accent)
-    mouseMat.color.set(desk.mouse)
+    mouseMat.color.set(readColorHex(next.colors, 'mouseBody', desk.mouse))
 
-    const headScale = readShapeNum(next.shape, 'headSize', 0.86) / 0.86
-    const bodyW = readShapeNum(next.shape, 'bodyW', 0.86) / 0.86
-    const bodyH = readShapeNum(next.shape, 'bodyH', 0.98) / 0.98
-    const eyeSize = readShapeNum(next.shape, 'eyeSize', 1.2) / 1.2
-    headGroup.scale.setScalar(headScale)
-    bodyScaleY = 0.88 * bodyH
-    bodyMesh.scale.x = 1.05 * bodyW
-    eyeL.scale.set(eyeSize, 1.15 * eyeSize, 0.55)
-    eyeR.scale.set(eyeSize, 1.15 * eyeSize, 0.55)
+    renderer.domElement.style.filter = next.showOutline ? outlineFilter(bodyMat.color) : ''
+    if (next.shape !== previousShape) {
+      previousShape = next.shape
+      applyShape(next.shape)
+    }
 
     headphonesGroup.visible = next.accessories.headphones
     collarGroup.visible = next.accessories.collar
@@ -572,7 +648,8 @@ export function mountTypingCatScene(
     const t = now / 1000
 
     const pose = idle.advance(now, dt, lastInputAt, sleeping, opts.idleActivity, opts.loafOnIdle)
-    bodyMesh.scale.y = bodyScaleY * (1 - pose.loaf * 0.32 - pose.stretch * 0.15)
+    const poseHeight = 1 - pose.loaf * 0.32 - pose.stretch * 0.15
+    bodyMesh.scale.y = bodyScaleY * poseHeight
     mouth.visible = pose.yawn > 0.05
     mouth.scale.set(0.65, pose.yawn * 0.8, 0.25)
     tongue.visible = pose.lick > 0.05
@@ -581,14 +658,16 @@ export function mountTypingCatScene(
     const mouseX = opts.leftMouse ? -1.25 : 1.25
     mouseMesh.position.set(1.25 + mouse.x, mouse.pressed ? 0.055 : 0.09, 0.78 + mouse.z)
     const mouseReach = opts.showMouse ? mouse.reach : 0
+    shoulders.position.y = 0.82 * poseHeight
+    neckMesh.position.y = 0.99 * poseHeight + headOffset * 0.5
     const pawZ = 0.48 + pose.stretch * 0.32 - pose.loaf * 0.21
     pawL.position.set(
-      THREE.MathUtils.lerp(-0.42, leftKey?.position.x ?? -0.42, leftTap),
+      THREE.MathUtils.lerp(-pawOffset, leftKey?.position.x ?? -pawOffset, leftTap),
       0.42 - leftTap * 0.22,
       THREE.MathUtils.lerp(pawZ, leftKey?.position.z ?? pawZ, leftTap),
     )
     pawR.position.set(
-      THREE.MathUtils.lerp(0.42, rightKey?.position.x ?? 0.42, rightTap),
+      THREE.MathUtils.lerp(pawOffset, rightKey?.position.x ?? pawOffset, rightTap),
       0.42 - rightTap * 0.22 + pose.lick * 0.46,
       THREE.MathUtils.lerp(pawZ, rightKey?.position.z ?? pawZ, rightTap),
     )
@@ -607,16 +686,15 @@ export function mountTypingCatScene(
 
     // Head / idle / sleep motion
     if (sleeping) {
-      headGroup.position.y = 0.96
+      headGroup.position.y = 0.96 + headOffset
       headGroup.rotation.x = 0.35
-      eyeL.scale.y = 0.12
-      eyeR.scale.y = 0.12
+      for (const { group } of eyes) group.scale.set(eyeSize, eyeSize * 0.105, 1)
     } else {
       const blink = Math.sin(t * 1.1) > 0.985
-      eyeL.scale.y = blink || petRemain > 0 ? 0.14 : 1.15
-      eyeR.scale.y = blink || petRemain > 0 ? 0.14 : 1.15
+      const openness = blink || petRemain > 0 ? 0.12 : 1
+      for (const { group } of eyes) group.scale.set(eyeSize, eyeSize * openness, 1)
       headGroup.position.y =
-        1.16 + Math.sin(t * 2.4) * 0.025 - pose.loaf * 0.22 - pose.stretch * 0.19
+        1.16 + headOffset + Math.sin(t * 2.4) * 0.025 - pose.loaf * 0.22 - pose.stretch * 0.19
       headGroup.rotation.x =
         (petRemain > 0 ? -0.15 : Math.sin(t * 1.4) * 0.04) - pose.yawn * 0.19 + pose.lick * 0.22
       headGroup.rotation.z = petRemain > 0 ? Math.sin(t * 8) * 0.09 : Math.sin(t * 0.9) * 0.03

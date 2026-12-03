@@ -112,6 +112,17 @@ function clampSetting(value: unknown, min: number, max: number, fallback: number
   return Math.max(min, Math.min(max, value))
 }
 
+type TypingCatShape = Record<(typeof TYPING_CAT_SHAPE_SPECS)[number]['key'], number>
+
+export function resolveTypingCatShape(shape: Record<string, unknown>): TypingCatShape {
+  return Object.fromEntries(
+    TYPING_CAT_SHAPE_SPECS.map(({ key, min, max, defaultValue }) => [
+      key,
+      Number(clampSetting(shape[key], min, max, defaultValue).toFixed(2)),
+    ]),
+  ) as TypingCatShape
+}
+
 function normalizeSwitches(value: unknown, defaults: Record<string, boolean>) {
   const input = asRecord(value)
   return Object.fromEntries(
@@ -136,12 +147,12 @@ function normalizeTypingCatConfig(source: Record<string, unknown>) {
     const [min, max] = numericLimits[key]
     config[key] = Math.round(clampSetting(source[key], min, max, DEFAULT_TYPING_CAT_STATE[key]))
   }
-  const rawShape = asRecord(source.shape)
-  const shape: Record<string, number> = {}
-  for (const { key, min, max, defaultValue } of TYPING_CAT_SHAPE_SPECS) {
-    const clamped = Number(clampSetting(rawShape[key], min, max, defaultValue).toFixed(2))
-    if (clamped !== defaultValue) shape[key] = clamped
-  }
+  const resolvedShape = resolveTypingCatShape(asRecord(source.shape))
+  const shape = Object.fromEntries(
+    TYPING_CAT_SHAPE_SPECS.filter(
+      ({ key, defaultValue }) => resolvedShape[key] !== defaultValue,
+    ).map(({ key }) => [key, resolvedShape[key]]),
+  )
   const rawColors = asRecord(source.colors)
   const colors: Record<string, string> = {}
   for (const key of colorKeys) {

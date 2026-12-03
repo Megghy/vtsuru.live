@@ -295,6 +295,42 @@ test.describe('3D typing cat', () => {
     await expect(speed).toHaveCount(0)
   })
 
+  test('applies typing cat outline and imported shape and colors to the WebGL preview', async ({
+    page,
+  }, info) => {
+    await page.getByRole('button', { name: /小猫打字/ }).click()
+    const frame = page.frameLocator('iframe[aria-label="小猫打字 (3D 桌宠) preview"]')
+    const canvas = frame.locator('canvas')
+    await expect(canvas).toHaveCSS('filter', /drop-shadow/)
+    const before = await canvas.screenshot()
+    const chooser = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: '导入', exact: true }).click()
+    await (
+      await chooser
+    ).setFiles({
+      name: 'typing-cat.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(
+        JSON.stringify({
+          coat: 'blue',
+          showOutline: false,
+          idleActivity: 'off',
+          shape: { headW: 1.35, earSize: 1.58, eyeSize: 1.8, legGap: 1.5 },
+          colors: { body: '#343454', paws: '#fff093', inner: '#ff6491', whisker: '#ffe7ad' },
+        }),
+      ),
+    })
+    await expect(canvas).toHaveCSS('filter', 'none')
+    await page.getByRole('tab', { name: /骨骼塑形/ }).click()
+    await expect(page.getByText('眼睛大小 (1.80)', { exact: true })).toBeVisible()
+    const customized = await canvas.screenshot({
+      path: info.outputPath('typing-cat-custom-shape.png'),
+    })
+    expect(customized.equals(before)).toBe(false)
+    await page.getByRole('button', { name: '重置全部体型参数' }).click()
+    await expect(page.getByText('眼睛大小 (1.20)', { exact: true })).toBeVisible()
+  })
+
   test('projects held key labels onto the keyboard and honors the preview controls', async ({
     page,
   }, info) => {
