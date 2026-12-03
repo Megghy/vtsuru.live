@@ -34,6 +34,7 @@ import {
   Switch,
   toast,
 } from '@vtsuru/ui'
+import { resolveScheduleTemplate, weekKey } from '@vtsuru/ui/schedule'
 import {
   ArrowDown,
   ArrowUp,
@@ -42,6 +43,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  Download,
   Edit3,
   ExternalLink,
   Layers,
@@ -63,6 +65,7 @@ import {
   ScheduleItemDialog,
   type ItemEditorState,
 } from './schedule/ScheduleDialogs'
+import { ScheduleExportDialog } from './schedule/ScheduleExportDialog'
 import { ScheduleTemplateSheet } from './schedule/ScheduleTemplateSheet'
 import {
   createDemoBiliReserve,
@@ -112,6 +115,7 @@ export default function ScheduleManagePage() {
   const [copyWeekOpen, setCopyWeekOpen] = useState(false)
   const [batchAddOpen, setBatchAddOpen] = useState(false)
   const [templateSheetOpen, setTemplateSheetOpen] = useState(false)
+  const [posterOpen, setPosterOpen] = useState(false)
 
   const schedulesQuery = useQuery({
     queryKey: ['schedule', 'list', account?.id, isDemoMode],
@@ -586,6 +590,14 @@ export default function ScheduleManagePage() {
             </Button>
             <Button
               variant="outline"
+              disabled={!schedules.length}
+              onClick={() => setPosterOpen(true)}
+            >
+              <Download />
+              导出海报
+            </Button>
+            <Button
+              variant="outline"
               onClick={() => setTemplateSheetOpen(true)}
             >
               <LayoutTemplate className="size-3.5" />
@@ -987,6 +999,17 @@ export default function ScheduleManagePage() {
         onBatchAdd={handleBatchAdd}
       />
 
+      <ScheduleExportDialog
+        open={posterOpen}
+        onOpenChange={setPosterOpen}
+        template={resolveScheduleTemplate(account?.settings.scheduleTemplate)}
+        weeks={schedules}
+        currentWeek={weekKey({ year: selectedYear, week: selectedWeek })}
+        accountId={account?.id}
+        name={account?.streamerInfo?.name || account?.name || '演示账号'}
+        avatar={account?.faceUrl || ''}
+        isDemo={isDemoMode}
+      />
       <ScheduleTemplateSheet
         open={templateSheetOpen}
         onOpenChange={setTemplateSheetOpen}

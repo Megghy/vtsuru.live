@@ -1,20 +1,20 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
-import type { PublicScheduleWeek } from '../../api/types'
 import {
   dayOfWeek,
+  type SchedulePosterWeek,
   formatScheduleDate,
   localDateKey,
   readScheduleTime,
   WEEKDAYS,
 } from './schedule-model'
 
-type ScheduleEntry = PublicScheduleWeek['days'][number][number]
+type ScheduleEntry = SchedulePosterWeek['days'][number][number]
 const MINUTES_PER_HOUR = 60
 
 interface ScheduleTimeGridProps {
-  week: PublicScheduleWeek
+  week: SchedulePosterWeek
   now: Date
   showNow: boolean
   autoFocus: boolean

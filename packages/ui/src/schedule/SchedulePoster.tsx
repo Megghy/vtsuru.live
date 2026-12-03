@@ -1,10 +1,9 @@
-import { Badge, Empty } from '@vtsuru/ui'
+import { numProp, strProp } from '@vtsuru/shared'
 import { Calendar, Clock } from 'lucide-react'
 import { type CSSProperties, type Ref, useState } from 'react'
 
-import { resolveFileUrl } from '../../api/public-queries'
-import type { PublicScheduleWeek } from '../../api/types'
-import { numProp, strProp } from '../../blocks/types'
+import { Empty } from '../feedback'
+import { Badge } from '../primitives/badge'
 import {
   dayOfWeek,
   formatScheduleDate,
@@ -12,6 +11,8 @@ import {
   localDateKey,
   readScheduleTime,
   type ScheduleTemplateId,
+  type ResolveScheduleAsset,
+  type SchedulePosterWeek,
   WEEKDAYS,
   weekDateRange,
   weekKey,
@@ -20,7 +21,7 @@ import { ScheduleTimeGrid } from './ScheduleTimeGrid'
 
 import './schedule-posters.css'
 
-type ScheduleEntry = PublicScheduleWeek['days'][number][number]
+type ScheduleEntry = SchedulePosterWeek['days'][number][number]
 
 function ScheduleEvent({ entry }: { entry: ScheduleEntry }) {
   return (
@@ -54,7 +55,7 @@ function ScheduleDay({
   today,
   numbered = false,
 }: {
-  week: PublicScheduleWeek
+  week: SchedulePosterWeek
   index: number
   today: number
   numbered?: boolean
@@ -101,7 +102,7 @@ function ScheduleDay({
   )
 }
 
-function ScheduleDays({ week, today }: { week: PublicScheduleWeek; today: number }) {
+function ScheduleDays({ week, today }: { week: SchedulePosterWeek; today: number }) {
   return (
     <ol className="schedule-poster-days m-0 list-none p-0">
       {WEEKDAYS.map((day, index) => (
@@ -121,7 +122,7 @@ const MAGAZINE_DAY_GROUPS = [
   [3, 4, 5, 6],
 ] as const
 
-function MagazineEdition({ week, today }: { week: PublicScheduleWeek; today: number }) {
+function MagazineEdition({ week, today }: { week: SchedulePosterWeek; today: number }) {
   const tags = new Map<string, string>()
   for (const entry of week.days.flat()) {
     if (entry.tag) tags.set(entry.tag, entry.tagColor || 'var(--schedule-accent)')
@@ -171,7 +172,13 @@ function MagazineEdition({ week, today }: { week: PublicScheduleWeek; today: num
   )
 }
 
-function ScheduleDecorations({ images }: { images: Record<string, unknown>[] }) {
+function ScheduleDecorations({
+  images,
+  resolveFileUrl,
+}: {
+  images: Record<string, unknown>[]
+  resolveFileUrl: ResolveScheduleAsset
+}) {
   return images.map((image, index) => {
     const src = resolveFileUrl(strProp(image, 'url') || strProp(image, 'path'))
     if (!src) return null
@@ -197,21 +204,23 @@ function ScheduleDecorations({ images }: { images: Record<string, unknown>[] }) 
 interface SchedulePosterProps {
   template: ScheduleTemplateId
   config: Record<string, unknown>
+  resolveFileUrl: ResolveScheduleAsset
   name: string
   avatar: string
-  week?: PublicScheduleWeek
+  week?: SchedulePosterWeek
   posterRef: Ref<HTMLElement>
 }
 
 export function SchedulePoster({
   template,
   config,
+  resolveFileUrl,
   name,
   avatar,
   week,
   posterRef,
 }: SchedulePosterProps) {
-  const look = getScheduleAppearance(template, config, avatar)
+  const look = getScheduleAppearance(template, config, avatar, resolveFileUrl)
   const style = {
     '--schedule-accent': look.accent || undefined,
     '--schedule-secondary': look.secondary,
@@ -274,7 +283,12 @@ export function SchedulePoster({
           />
         )}
       </header>
-      {look.decorations.length > 0 && <ScheduleDecorations images={look.decorations} />}
+      {look.decorations.length > 0 && (
+        <ScheduleDecorations
+          images={look.decorations}
+          resolveFileUrl={resolveFileUrl}
+        />
+      )}
       {week ? (
         isMagazine ? (
           <MagazineEdition
@@ -305,7 +319,15 @@ export function SchedulePoster({
   )
 }
 
-export function DefaultSchedule({ weeks, name }: { weeks: PublicScheduleWeek[]; name: string }) {
+export function DefaultSchedule({
+  weeks,
+  name,
+  posterRef,
+}: {
+  weeks: SchedulePosterWeek[]
+  name: string
+  posterRef?: Ref<HTMLElement>
+}) {
   const [now] = useState(() => new Date())
   const today = localDateKey(now)
   const sorted = [...weeks].sort((a, b) => a.year - b.year || a.week - b.week)
@@ -330,6 +352,7 @@ export function DefaultSchedule({ weeks, name }: { weeks: PublicScheduleWeek[]; 
     <section
       className="grid min-w-0 gap-4"
       data-schedule-template="default"
+      ref={posterRef}
     >
       <header className="flex min-w-0 flex-wrap items-end justify-between gap-3">
         <div className="min-w-0 break-words">

@@ -2,18 +2,20 @@ import { useQuery } from '@tanstack/react-query'
 import { getDefaultApiEndpoints } from '@vtsuru/api'
 import { getGetApiScheduleIdIcsUrl } from '@vtsuru/api/generated/schedule'
 import { Alert, AlertDescription, CopyButton, Spin, SurfaceCard } from '@vtsuru/ui'
+import {
+  DefaultSchedule,
+  resolveScheduleTemplate,
+  SchedulePosterPreview,
+} from '@vtsuru/ui/schedule'
 import { Radio, Rss } from 'lucide-react'
 import { useMemo } from 'react'
 
-import { scheduleQueryOptions } from '../api/public-queries'
+import { resolveFileUrl, scheduleQueryOptions } from '../api/public-queries'
 import {
   mergeScheduleReserves,
-  resolveScheduleTemplate,
   scheduleConfigOptions,
   scheduleReserveOptions,
 } from '../components/schedule/schedule-model'
-import { DefaultSchedule } from '../components/schedule/SchedulePoster'
-import { SchedulePosterPreview } from '../components/schedule/SchedulePosterPreview'
 import { usePublicPage } from '../context/public-page-context'
 
 export default function SchedulePage() {
@@ -85,6 +87,7 @@ export default function SchedulePage() {
           key={userInfo.id}
           template={template}
           config={config.data ?? {}}
+          resolveFileUrl={resolveFileUrl}
           weeks={weeks}
           name={streamerName}
           avatar={avatar}

@@ -4,16 +4,19 @@
   "private": true,
   "type": "module",
   "sideEffects": [
-    "./src/styles/*.css"
+    "./src/styles/*.css",
+    "./src/schedule/*.css"
   ],
   "exports": {
     ".": "./src/index.ts",
     "./lite": "./src/lite.ts",
+    "./schedule": "./src/schedule/index.ts",
     "./styles.css": "./src/styles/tokens.css"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@vtsuru/shared": "workspace:*",
+    "@zumer/snapdom": "^3.9.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.85.0",

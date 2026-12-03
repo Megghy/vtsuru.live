@@ -210,21 +210,7 @@ export interface PublicSongRequestState {
   setting: PublicSongRequestSetting | null
 }
 
-interface PublicScheduleEntry {
-  id?: string | null
-  title?: string | null
-  tag?: string | null
-  time?: string | null
-  tagColor?: string | null
-  description?: string | null
-}
-
-export interface PublicScheduleWeek {
-  year: number
-  week: number
-  version?: string
-  days: PublicScheduleEntry[][]
-}
+export type { SchedulePosterWeek as PublicScheduleWeek } from '@vtsuru/ui/schedule'
 
 interface PublicQuestionImage {
   path: string

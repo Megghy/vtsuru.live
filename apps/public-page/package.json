@@ -15,7 +15,6 @@
     "@vtsuru/scene-core": "workspace:*",
     "@vtsuru/shared": "workspace:*",
     "@vtsuru/ui": "workspace:*",
-    "@zumer/snapdom": "^3.9.0",
     "css-tree": "^3.2.1",
     "dompurify": "^3.5.0",
     "lucide-react": "^1.85.0",

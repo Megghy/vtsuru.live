@@ -1,31 +1,28 @@
-import {
-  Button,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  toast,
-} from '@vtsuru/ui'
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
 import { useRef, useState } from 'react'
+import { toast } from 'sonner'
 
-import type { PublicScheduleWeek } from '../../api/types'
+import { Button } from '../primitives/button'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../primitives/select'
 import {
   dayOfWeek,
   localDateKey,
   type ScheduleTemplateId,
+  type ResolveScheduleAsset,
+  type SchedulePosterWeek,
   weekDateRange,
   weekKey,
 } from './schedule-model'
-import { SchedulePoster } from './SchedulePoster'
+import { DefaultSchedule, SchedulePoster } from './SchedulePoster'
 
 interface SchedulePosterPreviewProps {
   template: ScheduleTemplateId
   config: Record<string, unknown>
-  weeks: PublicScheduleWeek[]
+  resolveFileUrl: ResolveScheduleAsset
+  weeks: SchedulePosterWeek[]
   name: string
   avatar: string
+  initialWeek?: string
 }
 
 async function downloadPoster(node: HTMLElement, filename: string) {
@@ -48,12 +45,14 @@ async function downloadPoster(node: HTMLElement, filename: string) {
 export function SchedulePosterPreview({
   template,
   config,
+  resolveFileUrl,
   weeks,
   name,
   avatar,
+  initialWeek,
 }: SchedulePosterPreviewProps) {
   const posterRef = useRef<HTMLElement>(null)
-  const [selectedWeek, setSelectedWeek] = useState<string>()
+  const [selectedWeek, setSelectedWeek] = useState(initialWeek)
   const [isSaving, setIsSaving] = useState(false)
   const [now] = useState(() => new Date())
   const ordered = weeks.toSorted((a, b) => a.year - b.year || a.week - b.week)
@@ -150,21 +149,30 @@ export function SchedulePosterPreview({
         <Button
           type="button"
           variant="outline"
-          disabled={isSaving}
+          disabled={isSaving || !active}
           onClick={() => void save()}
         >
           <Download />
           {isSaving ? '正在生成…' : '保存图片'}
         </Button>
       </nav>
-      <SchedulePoster
-        template={template}
-        config={config}
-        name={name}
-        avatar={avatar}
-        week={active}
-        posterRef={posterRef}
-      />
+      {template === 'default' ? (
+        <DefaultSchedule
+          weeks={active ? [active] : []}
+          name={name}
+          posterRef={posterRef}
+        />
+      ) : (
+        <SchedulePoster
+          template={template}
+          config={config}
+          resolveFileUrl={resolveFileUrl}
+          name={name}
+          avatar={avatar}
+          week={active}
+          posterRef={posterRef}
+        />
+      )}
     </section>
   )
 }
