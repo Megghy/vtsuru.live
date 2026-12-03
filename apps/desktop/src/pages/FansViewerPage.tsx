@@ -221,6 +221,7 @@ export function FansViewerPage() {
         >
           <DesktopFollowersPanel
             key={`${broadcasterMid}:${mainAccount?.id ?? ''}:${isDemoMode}`}
+            demo={isDemoMode}
             query={followers}
             onToggleFollow={toggleFollow}
           />

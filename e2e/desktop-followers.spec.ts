@@ -15,6 +15,22 @@ test('desktop fans paginates, filters, and resumes after stopping bulk loading',
       JSON.stringify({ cookie: 'fixture-desktop-fans', refreshDate: Date.now() }),
     )
     sessionStorage.setItem('vtsuru.devAutoLoginSuppressed', '1')
+    const cache = Object.fromEntries(
+      [1, 2, 3, 4].flatMap((number) =>
+        Array.from({ length: number === 4 ? 1 : 50 }, (_, index) => {
+          const uid = number * 1000 + index
+          return [
+            uid,
+            {
+              follower: uid === 1000 ? 20 : 0,
+              following: 0,
+              expireAt: uid === 2001 ? 0 : Date.now() + 60_000,
+            },
+          ]
+        }),
+      ),
+    )
+    localStorage.setItem('client.fans_viewer.stat_cache', JSON.stringify(cache))
     localStorage.setItem(
       'user.bilibili.accounts_pool',
       JSON.stringify([
@@ -38,6 +54,7 @@ test('desktop fans paginates, filters, and resumes after stopping bulk loading',
   })
   const thirdPage = Promise.withResolvers<void>()
   const fetched: string[] = []
+  const statsRequests: string[] = []
   const now = Math.floor(Date.now() / 1000)
   await page.route('https://api.bilibili.com/**', async (route) => {
     const url = new URL(route.request().url())
@@ -49,6 +66,10 @@ test('desktop fans paginates, filters, and resumes after stopping bulk loading',
           sub_url: `https://i0.hdslb.com/${'b'.repeat(32)}.png`,
         },
       }
+    }
+    if (url.pathname === '/x/relation/stat') {
+      statsRequests.push(url.searchParams.get('vmid') ?? '')
+      data = { follower: 500, following: 12 }
     }
     if (url.pathname === '/x/relation/followers') {
       const pageNumber = url.searchParams.get('pn')
@@ -110,5 +131,24 @@ test('desktop fans paginates, filters, and resumes after stopping bulk loading',
   await expect(panel.getByRole('status')).toContainText('151 / 151')
   await expect(panel.getByRole('button', { name: '加载更多' })).toHaveCount(0)
   expect(fetched).toEqual(['70:1:50', '70:2:50', '70:3:50', '70:4:50'])
+  await panel.getByRole('button', { name: '查询粉丝量' }).click()
+  await expect(panel.getByRole('listitem')).toContainText('粉丝 500')
+  expect(statsRequests).toEqual(['2001'])
+  await relation.click()
+  await page.getByRole('option', { name: '全部粉丝' }).click()
+  await panel.getByRole('combobox', { name: '排序' }).click()
+  await page.getByRole('option', { name: '粉丝量从高到低' }).click()
+  await expect(panel.getByRole('listitem').first()).toContainText('第二页待回关观众')
+  const minimum = panel.getByLabel('最低粉丝量')
+  await minimum.fill('100')
+  await minimum.press('Tab')
+  await expect(panel.getByRole('listitem')).toHaveCount(1)
   await page.screenshot({ path: info.outputPath('desktop-followers-filter.png') })
+  await page.reload()
+  await page.getByRole('tab', { name: '粉丝列表 (151)' }).click()
+  await expect(panel.getByText('UID 1000', { exact: false })).toContainText('粉丝 20')
+  await panel.getByRole('button', { name: '加载更多' }).click()
+  await expect(panel.getByText('UID 2001', { exact: false })).toContainText('粉丝 500')
+  await expect(panel.getByRole('button', { name: '查询粉丝量' })).toBeDisabled()
+  expect(statsRequests).toEqual(['2001'])
 })

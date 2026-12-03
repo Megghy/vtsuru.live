@@ -455,6 +455,15 @@ export async function fetchBiliFollowers(
   }
 }
 
+export interface BiliRelationStats {
+  follower: number
+  following: number
+}
+
+export function fetchBiliRelationStats(mid: number): Promise<BiliRelationStats> {
+  return biliGetJson('https://api.bilibili.com/x/relation/stat', undefined, { vmid: mid })
+}
+
 export async function modifyBiliRelation(cookie: string, fid: number, act: 1 | 2): Promise<void> {
   await biliPostFormJson('https://api.bilibili.com/x/relation/modify', cookie, {
     fid,
