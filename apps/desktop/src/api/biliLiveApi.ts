@@ -7,6 +7,7 @@ import {
   biliPostFormJson,
   encWbi,
   extractCookieValue,
+  readBiliResponseData,
 } from './biliHttp'
 
 export interface BiliAreaOption {
@@ -302,30 +303,84 @@ export async function deleteShieldKeyword(
   )
 }
 
-export async function publishBiliTextDynamic(cookie: string, content: string): Promise<string> {
+export const BILI_DYNAMIC_IMAGE_LIMIT = 9
+
+interface DynamicImage {
+  image_url?: string
+  image_width?: number
+  image_height?: number
+  img_size?: number
+}
+
+const dynamicHeaders = { Referer: 'https://t.bilibili.com/', Origin: 'https://t.bilibili.com' }
+
+async function uploadDynamicImage(cookie: string, csrf: string, file: File) {
+  const form = new FormData()
+  form.append('file_up', file)
+  form.append('biz', 'new_dyn')
+  form.append('category', 'daily')
+  form.append('csrf', csrf)
+  const result = await biliFetchRaw('https://api.bilibili.com/x/dynamic/feed/draw/upload_bfs', {
+    method: 'POST',
+    cookie,
+    headers: dynamicHeaders,
+    bodyMultipart: form,
+  })
+  const image = readBiliResponseData<DynamicImage>(result)
+  if (!image?.image_url) throw new Error('上传成功但未返回图片地址')
+  return {
+    img_src: image.image_url,
+    img_width: image.image_width ?? 0,
+    img_height: image.image_height ?? 0,
+    img_size: image.img_size ?? Math.round(file.size / 1024),
+  }
+}
+
+export async function publishBiliDynamic(
+  cookie: string,
+  content: string,
+  files: readonly File[] = [],
+  onProgress?: (uploaded: number, total: number) => void,
+): Promise<string> {
+  const text = content.trim()
+  if (!text && files.length === 0) throw new Error('请输入动态正文或添加图片')
+  if (
+    files.length > BILI_DYNAMIC_IMAGE_LIMIT ||
+    files.some((file) => !file.type.startsWith('image/'))
+  ) {
+    throw new Error(`每条动态最多支持 ${BILI_DYNAMIC_IMAGE_LIMIT} 张图片`)
+  }
   const csrf = extractCookieValue(cookie, 'bili_jct')
-  const res = await biliFetchRaw(
-    `https://api.bilibili.com/x/dynamic/feed/create/dyn?csrf=${encodeURIComponent(csrf)}`,
-    {
-      method: 'POST',
-      cookie,
-      bodyJson: {
-        dyn_req: {
-          content: {
-            contents: [{ raw_text: content, type: 1, biz_id: '' }],
-          },
-          scene: 1,
-          attach_card: null,
-          upload_id: `${Date.now()}`,
-        },
+  const pics: Awaited<ReturnType<typeof uploadDynamicImage>>[] = []
+  onProgress?.(0, files.length)
+  for (const file of files) {
+    pics.push(await uploadDynamicImage(cookie, csrf, file))
+    onProgress?.(pics.length, files.length)
+  }
+  const res = await biliFetchRaw('https://api.bilibili.com/x/dynamic/feed/create/dyn', {
+    method: 'POST',
+    cookie,
+    query: { csrf },
+    headers: dynamicHeaders,
+    bodyJson: {
+      dyn_req: {
+        content: { contents: [{ raw_text: text, type: 1, biz_id: '' }] },
+        scene: pics.length ? 2 : 1,
+        attach_card: null,
+        upload_id: `${Date.now()}`,
+        meta: { app_meta: { from: 'create.dynamic.web', mobi_app: 'web' } },
+        ...(pics.length ? { pics } : {}),
       },
     },
-  )
-  const payload = res.json as { code?: number; message?: string; data?: { dyn_id_str?: string } }
-  if (payload?.code !== 0) {
-    throw new Error(payload?.message || '发布动态失败')
-  }
-  return payload.data?.dyn_id_str || ''
+  })
+  const data = readBiliResponseData<{ dyn_id_str?: string; dyn_id?: string | number }>(res)
+  const id = String(data?.dyn_id_str ?? data?.dyn_id ?? '')
+  if (!id) throw new Error('动态发布成功但未返回动态 ID，请到近期动态确认')
+  return id
+}
+
+export function publishBiliTextDynamic(cookie: string, content: string): Promise<string> {
+  return publishBiliDynamic(cookie, content)
 }
 
 export async function deleteBiliDynamic(cookie: string, dynId: string): Promise<void> {
@@ -367,24 +422,43 @@ export async function toggleTopBiliDynamic(
 export async function fetchMyRecentDynamics(
   cookie: string,
   hostMid: number,
-): Promise<Array<{ id: string; text: string; pubTime: string; isTop: boolean }>> {
-  const query = await encWbi({ host_mid: hostMid }, cookie)
+): Promise<Array<{ id: string; text: string; pubTime: string; isTop: boolean; images: string[] }>> {
+  const query = await encWbi({ host_mid: hostMid, timezone_offset: -480 }, cookie)
   const data = await biliGetJson<{
     items?: Array<{
       id_str?: string
       modules?: {
         module_tag?: { text?: string }
         module_author?: { pub_time?: string }
-        module_dynamic?: { desc?: { text?: string } }
+        module_dynamic?: {
+          desc?: { text?: string }
+          major?: {
+            draw?: { items?: Array<{ src?: string }> }
+            opus?: { summary?: { text?: string }; pics?: Array<{ url?: string }> }
+            archive?: { title?: string }
+          }
+        }
       }
     }>
   }>('https://api.bilibili.com/x/polymer/web-dynamic/v1/feed/space', cookie, query)
-  return (data?.items ?? []).map((item) => ({
-    id: item.id_str ?? '',
-    text: item.modules?.module_dynamic?.desc?.text || '(多媒体动态)',
-    pubTime: item.modules?.module_author?.pub_time || '',
-    isTop: item.modules?.module_tag?.text === '置顶',
-  }))
+  return (data?.items ?? []).flatMap((item) => {
+    if (!item.id_str) return []
+    const dynamic = item.modules?.module_dynamic
+    const major = dynamic?.major
+    const images =
+      major?.draw?.items?.map(({ src }) => src) ?? major?.opus?.pics?.map(({ url }) => url) ?? []
+    return [
+      {
+        id: item.id_str,
+        text: dynamic?.desc?.text || major?.opus?.summary?.text || major?.archive?.title || '',
+        pubTime: item.modules?.module_author?.pub_time ?? '',
+        isTop: item.modules?.module_tag?.text?.includes('置顶') ?? false,
+        images: images.flatMap((src) =>
+          src && /^https?:\/\//i.test(src) ? [src.replace(/^http:/i, 'https:')] : [],
+        ),
+      },
+    ]
+  })
 }
 
 interface TianxuanStatus {

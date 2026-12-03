@@ -8,15 +8,12 @@ import {
   Switch,
   Textarea,
   toast,
+  ZoomableImage,
 } from '@vtsuru/ui'
 import { Pin, Trash2 } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 
-import {
-  fetchMyRecentDynamics,
-  publishBiliTextDynamic,
-  toggleTopBiliDynamic,
-} from '../api/biliLiveApi'
+import { fetchMyRecentDynamics, publishBiliDynamic, toggleTopBiliDynamic } from '../api/biliLiveApi'
 import {
   cleanupLiveDynamic,
   readLiveDynamicSettings,
@@ -24,6 +21,7 @@ import {
   updateLiveDynamicSettings,
 } from '../auto-action/liveDynamicActions'
 import type { BiliAccountItem } from '../stores/biliAccountStore'
+import { LiveDynamicComposer } from './LiveDynamicComposer'
 import { SectionCard } from './SectionCard'
 
 type DynamicSettings = Awaited<ReturnType<typeof readLiveDynamicSettings>>
@@ -194,10 +192,20 @@ export function LiveDynamicPanel({ account }: { account: BiliAccountItem }) {
       </SectionCard>
       <LiveDynamicComposer
         disabled={busy}
-        onPublish={async (content) => {
-          await publishBiliTextDynamic(cookie, content)
-          toast.success('动态发布成功')
-          await refreshDynamics().catch((error: Error) => toast.error(error.message))
+        onPublish={async ({ text, files, pin }, onProgress) => {
+          setBusy(true)
+          try {
+            const id = await publishBiliDynamic(cookie, text, files, onProgress)
+            toast.success('动态发布成功')
+            if (pin) {
+              await toggleTopBiliDynamic(cookie, id, true).catch((error: Error) => {
+                toast.error(`动态已发布，置顶失败：${error.message}`)
+              })
+            }
+            await refreshDynamics().catch((error: Error) => toast.error(error.message))
+          } finally {
+            setBusy(false)
+          }
         }}
       />
       <SectionCard title="最近已发布动态">
@@ -210,7 +218,26 @@ export function LiveDynamicPanel({ account }: { account: BiliAccountItem }) {
                 key={item.id}
                 className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-3 py-2"
               >
-                <p className="min-w-0 truncate text-sm">{item.text}</p>
+                <div className="min-w-0 space-y-2">
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                    {item.text ? <p className="break-words text-sm">{item.text}</p> : null}
+                    {item.pubTime ? (
+                      <time className="text-muted-foreground">{item.pubTime}</time>
+                    ) : null}
+                  </div>
+                  {item.images.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {[...new Set(item.images)].map((src, index) => (
+                        <ZoomableImage
+                          key={src}
+                          src={src}
+                          alt={`动态图片 ${index + 1}`}
+                          className="aspect-square w-12"
+                        />
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
                 <div className="flex flex-wrap items-center gap-1">
                   <Button
                     variant="ghost"
@@ -256,46 +283,5 @@ export function LiveDynamicPanel({ account }: { account: BiliAccountItem }) {
         )}
       </SectionCard>
     </div>
-  )
-}
-
-export function LiveDynamicComposer({
-  disabled = false,
-  onPublish,
-}: {
-  disabled?: boolean
-  onPublish: (content: string) => void | Promise<void>
-}) {
-  const [text, setText] = useState('')
-  const [publishing, setPublishing] = useState(false)
-  const publish = async () => {
-    setPublishing(true)
-    try {
-      await onPublish(text.trim())
-      setText('')
-    } catch (error) {
-      toast.error((error as Error).message)
-    } finally {
-      setPublishing(false)
-    }
-  }
-  return (
-    <SectionCard title="发布直播间动态">
-      <div className="flex flex-col gap-3">
-        <Textarea
-          aria-label="动态正文"
-          rows={4}
-          value={text}
-          disabled={publishing}
-          onChange={(event) => setText(event.target.value)}
-        />
-        <Button
-          disabled={disabled || publishing || !text.trim()}
-          onClick={() => void publish()}
-        >
-          发布纯文本动态
-        </Button>
-      </div>
-    </SectionCard>
   )
 }

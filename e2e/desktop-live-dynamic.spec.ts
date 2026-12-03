@@ -4,9 +4,7 @@ import { serveBuiltHosts } from './fixtures/hosts'
 
 const baseUrl = serveBuiltHosts(test)
 
-test('starts and stops Bilibili with persisted dynamic settings and retries only the failed pin', async ({
-  page,
-}) => {
+test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem(
       'vtsuru:cookie',
@@ -46,7 +44,11 @@ test('starts and stops Bilibili with persisted dynamic settings and retries only
       },
     })
   })
+})
 
+test('starts and stops Bilibili with persisted dynamic settings and retries only the failed pin', async ({
+  page,
+}) => {
   let startCode = -1
   let stopCode = -1
   let restoreCode = -1
@@ -153,4 +155,115 @@ test('starts and stops Bilibili with persisted dynamic settings and retries only
     { path: '/x/dynamic/feed/space/set_top', json: { dyn_str: '8888' } },
     { path: '/x/dynamic/feed/space/set_top', json: { dyn_str: '8888' } },
   ])
+})
+
+test('publishes image-only dynamics and keeps published images when pinning fails', async ({
+  page,
+}) => {
+  let failUpload = true
+  let published = false
+  let pinAttempts = 0
+  let created = 0
+  const uploads: string[] = []
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+yA78AAAAASUVORK5CYII=',
+    'base64',
+  )
+  const imageUrl = 'https://i0.hdslb.com/bfs/fixture.png'
+  await page.route(imageUrl, (route) => route.fulfill({ contentType: 'image/png', body: png }))
+  await page.route(/^https:\/\/[^/]+\.bilibili\.com\//, async (route) => {
+    const request = route.request()
+    const { pathname } = new URL(request.url())
+    const headers = {
+      'access-control-allow-origin': '*',
+      'access-control-allow-headers': '*',
+      'access-control-allow-methods': '*',
+    }
+    if (request.method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers })
+      return
+    }
+    const respond = (data: unknown, message = '') =>
+      route.fulfill({ headers, json: { code: message ? -1 : 0, data, message } })
+    switch (pathname) {
+      case '/room/v1/Room/get_info':
+        return respond({ room_id: 1234, uid: 42, title: '今晚歌回', live_status: 0 })
+      case '/x/web-interface/nav':
+        return respond({
+          wbi_img: {
+            img_url: 'https://fixture.example/0123456789abcdef0123456789abcdef.png',
+            sub_url: 'https://fixture.example/abcdef0123456789abcdef0123456789.png',
+          },
+        })
+      case '/x/dynamic/feed/draw/upload_bfs':
+        expect(request.headers()['content-type']).toContain('multipart/form-data; boundary=')
+        uploads.push(request.postData() ?? '')
+        return failUpload
+          ? respond(null, '模拟上传失败')
+          : respond({ image_url: imageUrl, image_width: 64, image_height: 32, img_size: 1 })
+      case '/x/dynamic/feed/create/dyn':
+        created++
+        expect(request.postDataJSON().dyn_req).toMatchObject({
+          scene: 2,
+          content: { contents: [{ raw_text: '', type: 1, biz_id: '' }] },
+          pics: [{ img_src: imageUrl, img_width: 64, img_height: 32, img_size: 1 }],
+        })
+        published = true
+        return respond({ dyn_id_str: '9600' })
+      case '/x/dynamic/feed/space/set_top':
+        expect(request.postDataJSON()).toEqual({ dyn_str: '9600' })
+        pinAttempts++
+        return pinAttempts === 1 ? respond(null, '模拟置顶失败') : respond(null)
+      case '/x/polymer/web-dynamic/v1/feed/space':
+        return respond({
+          items: published
+            ? [
+                {
+                  id_str: '9600',
+                  modules: {
+                    module_tag: { text: pinAttempts > 1 ? '置顶' : '' },
+                    module_dynamic: { major: { opus: { pics: [{ url: imageUrl }] } } },
+                  },
+                },
+              ]
+            : [],
+        })
+      default:
+        return respond(null)
+    }
+  })
+
+  await page.goto(`${baseUrl()}/client/live-manage`)
+  await page.getByRole('tab', { name: '动态联动' }).click()
+  const choose = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: /添加图片/ }).click()
+  await (
+    await choose
+  ).setFiles(['封面.png', '保留.png'].map((name) => ({ name, mimeType: 'image/png', buffer: png })))
+  await expect(page.getByRole('img', { name: '封面.png' })).toBeVisible()
+  await page.getByRole('button', { name: '移除 封面.png' }).click()
+  await expect(page.getByRole('img', { name: '封面.png' })).toHaveCount(0)
+  await page.getByRole('switch', { name: '发布后置顶' }).click()
+  const submit = page.getByRole('button', { name: '发布动态', exact: true })
+  await submit.click()
+  await expect(page.getByText('模拟上传失败', { exact: true })).toBeVisible()
+  await expect(page.getByRole('img', { name: '保留.png' })).toBeVisible()
+  expect(created).toBe(0)
+
+  failUpload = false
+  await submit.click()
+  await expect(page.getByText('动态已发布，置顶失败：模拟置顶失败')).toBeVisible()
+  await expect(page.getByRole('img', { name: '保留.png' })).toHaveCount(0)
+  await expect(page.getByRole('img', { name: '动态图片 1' })).toBeVisible()
+  expect(uploads).toHaveLength(2)
+  for (const upload of uploads) {
+    expect(upload).toContain('name="file_up"')
+    expect(upload).toContain('name="biz"\r\n\r\nnew_dyn')
+    expect(upload).toContain('name="category"\r\n\r\ndaily')
+    expect(upload).toContain('name="csrf"\r\n\r\nfixture')
+  }
+  await page.getByRole('button', { name: '置顶', exact: true }).click()
+  await expect(page.getByRole('button', { name: '取消置顶', exact: true })).toBeVisible()
+  expect(created).toBe(1)
+  expect(pinAttempts).toBe(2)
 })

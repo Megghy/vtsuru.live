@@ -112,6 +112,7 @@ export interface BiliFetchOptions {
   headers?: Record<string, string>
   query?: Record<string, string | number | boolean | null | undefined>
   bodyText?: string
+  bodyMultipart?: FormData
   bodyForm?: Record<string, string | number | boolean | null | undefined>
   bodyJson?: unknown
   timeoutMs?: number
@@ -150,7 +151,7 @@ export async function biliFetchRaw(
     headers.Cookie = normalizeBiliCookie(options.cookie)
   }
 
-  let body: string | undefined = options.bodyText
+  let body: BodyInit | undefined = options.bodyMultipart ?? options.bodyText
   if (options.bodyForm) {
     const form = new URLSearchParams()
     for (const [k, v] of Object.entries(options.bodyForm)) {
