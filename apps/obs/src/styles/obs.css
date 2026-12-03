@@ -313,3 +313,27 @@ body,
     animation-play-state: paused;
   }
 }
+
+@keyframes obs-hype-fountain {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.6);
+  }
+  12% {
+    opacity: 1;
+  }
+  60% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--particle-travel) * 0.65), var(--particle-lift))
+      rotate(var(--particle-spin)) scale(var(--particle-scale));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--particle-travel)), -12px) rotate(var(--particle-spin))
+      scale(var(--particle-scale));
+  }
+}
+
+.obs-hype-particle {
+  animation: obs-hype-fountain 1.7s linear both;
+}

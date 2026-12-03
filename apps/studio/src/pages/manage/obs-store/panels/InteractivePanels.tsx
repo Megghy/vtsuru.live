@@ -23,9 +23,10 @@ import {
   Switch,
   Textarea,
 } from '@vtsuru/ui'
-import { Flame, Send } from 'lucide-react'
+import { Flame, RotateCcw, Send, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 
+import { hypeSampleParticles } from '../hypeEvents'
 import { OBS_WIDGET_THEME_OPTIONS } from '../types'
 
 const ALERT_EVENT_DEFS: Array<{
@@ -354,9 +355,11 @@ export function EmoteHypePanel({ state, patchState, sendAction }: WidgetPanelPro
 
       <FormField
         label="热词触发列表（逗号分隔）"
+        htmlFor="obs-hype-keywords"
         description="弹幕命中这些关键词时额外触发粒子喷泉与热度加成"
       >
         <Input
+          id="obs-hype-keywords"
           value={strVal(state, 'hotWords', '草,666,哈哈哈,打call,牛')}
           onChange={(e) => patchState({ hotWords: e.target.value })}
         />
@@ -364,9 +367,11 @@ export function EmoteHypePanel({ state, patchState, sendAction }: WidgetPanelPro
 
       <FormField
         label="自定义图片表情 URL 列表（每行或逗号分隔）"
+        htmlFor="obs-hype-images"
         description="支持透明 PNG / WebP / GIF 贴纸图"
       >
         <Textarea
+          id="obs-hype-images"
           rows={3}
           value={strVal(state, 'customEmoteUrls', '')}
           onChange={(e) => patchState({ customEmoteUrls: e.target.value })}
@@ -439,7 +444,32 @@ export function EmoteHypePanel({ state, patchState, sendAction }: WidgetPanelPro
         </FormField>
       </div>
 
-      <div className="flex justify-end pt-2 border-t border-border/60">
+      <div className="flex flex-wrap justify-end gap-2 border-t border-border/60 pt-2">
+        <Button
+          variant="outline"
+          onClick={() => sendAction({ type: 'RESET_HYPE' })}
+        >
+          <RotateCcw className="size-4" />
+          重置热度
+        </Button>
+        <Button
+          variant="outline"
+          onClick={() =>
+            sendAction({ type: 'FOUNTAIN_BURST', particles: hypeSampleParticles(state, 4) })
+          }
+        >
+          <Sparkles className="size-4" />
+          触发表情喷泉
+        </Button>
+        <Button
+          variant="outline"
+          onClick={() =>
+            sendAction({ type: 'TRIGGER_FEVER', particles: hypeSampleParticles(state, 6) })
+          }
+        >
+          <Flame className="size-4" />
+          触发满槽
+        </Button>
         <Button
           variant="default"
           onClick={() =>
@@ -450,7 +480,7 @@ export function EmoteHypePanel({ state, patchState, sendAction }: WidgetPanelPro
             })
           }
         >
-          <Flame className="w-4 h-4 mr-1" />
+          <Flame className="size-4" />
           触发一次高能热浪
         </Button>
       </div>

@@ -1,6 +1,6 @@
 import { isSafeHttpUrl } from '@vtsuru/shared'
 import { Badge, cn } from '@vtsuru/ui/lite'
-import { Bell, Sparkles, Target, Timer } from 'lucide-react'
+import { Bell, Target, Timer } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { asRecord, readArray, readBool, readNum, readStr } from '../lib/obs-params'
@@ -315,122 +315,6 @@ export function AlertBoxWidget({ config, runtime, subscribeAction }: ObsWidgetRe
             className="h-full w-full origin-left animate-[obs-fade-in_200ms_ease-out]"
             style={{ backgroundColor: shown.accentColor }}
           />
-        </div>
-      )}
-    </div>
-  )
-}
-
-export function EmoteHypeWidget({ config, runtime, subscribeAction }: ObsWidgetRenderProps) {
-  const theme = parseWidgetTheme(config.theme)
-  const title = readStr(config, ['title'], '直播间氛围热度')
-  const mode = readStr(config, ['mode'], 'combo').toLowerCase()
-  const accent = readStr(config, ['accentColor'], '#f43f5e')
-  const decayPerSec = Math.max(0, readNum(config, ['decayPerSec'], 3.5))
-  const feverText = readStr(config, ['feverText'], 'FEVER 高能满槽')
-  const maxParticles = Math.max(8, Math.min(120, readNum(config, ['maxParticles'], 64)))
-  const fontCss = useWidgetGoogleFont(readStr(config, ['fontFamily'], ''))
-
-  const [hype, setHype] = useState(() => readNum(runtime, ['count', 'combo'], 0))
-  const [particles, setParticles] = useState<
-    Array<{ id: string; content: string; x: number; isImg: boolean }>
-  >([])
-
-  useEffect(() => {
-    if (decayPerSec <= 0) return
-    const timer = window.setInterval(() => {
-      setHype((v) => Math.max(0, Number((v - decayPerSec * 0.5).toFixed(1))))
-    }, 500)
-    return () => window.clearInterval(timer)
-  }, [decayPerSec])
-
-  useEffect(() => {
-    return subscribeAction?.((action) => {
-      const t = readStr(action, ['type'])
-      if (t === 'RESET_HYPE') {
-        setHype(0)
-        setParticles([])
-        return
-      }
-      if (t === 'HYPE_ADD' || t === 'TRIGGER_FEVER' || t === 'FOUNTAIN_BURST') {
-        const delta = t === 'TRIGGER_FEVER' ? 100 : readNum(action, ['delta'], 10)
-        setHype((v) => Math.min(100, v + delta))
-        const rawParts = readArray(action, ['particles'])
-        if (rawParts.length > 0) {
-          const added = rawParts.map((p, i) => {
-            const r = asRecord(p)
-            const content = readStr(r, ['content'], 'HYPE')
-            const kind = readStr(r, ['kind'], 'text')
-            return {
-              id: `p-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
-              content,
-              x: 10 + Math.random() * 80,
-              isImg: kind === 'image',
-            }
-          })
-          setParticles((prev) => [...prev, ...added].slice(-maxParticles))
-        }
-      }
-    })
-  }, [maxParticles, subscribeAction])
-
-  const isFever = hype >= 95
-
-  return (
-    <div
-      className={cn(
-        'relative w-full max-w-[360px] overflow-hidden rounded-2xl border p-3.5 text-slate-50',
-        getWidgetThemeSurfaceClass(theme),
-      )}
-      style={fontCss ? { fontFamily: fontCss } : undefined}
-    >
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs font-bold">
-          <Sparkles
-            className="size-4 shrink-0"
-            style={{ color: accent }}
-          />
-          <span>{title}</span>
-        </div>
-        <Badge
-          variant="secondary"
-          className="border-white/15 bg-white/10 tabular-nums text-slate-100"
-        >
-          {isFever ? feverText : `${Math.round(hype)}%`}
-        </Badge>
-      </div>
-
-      {mode !== 'fountain' && (
-        <div className="h-3 overflow-hidden rounded-full bg-slate-400/20">
-          <div
-            className="h-full rounded-full transition-[width] duration-200 ease-out"
-            style={{
-              width: `${Math.min(100, Math.max(0, hype))}%`,
-              backgroundColor: accent,
-            }}
-          />
-        </div>
-      )}
-
-      {particles.length > 0 && (
-        <div className="mt-2.5 flex flex-wrap gap-1.5">
-          {particles.slice(-12).map((p) =>
-            p.isImg ? (
-              <img
-                key={p.id}
-                src={p.content}
-                alt=""
-                className="obs-anim-slide-up size-7 object-contain"
-              />
-            ) : (
-              <span
-                key={p.id}
-                className="obs-anim-slide-up rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-semibold"
-              >
-                {p.content}
-              </span>
-            ),
-          )}
         </div>
       )}
     </div>

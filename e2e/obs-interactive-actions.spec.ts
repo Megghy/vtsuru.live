@@ -91,6 +91,46 @@ test('the hype test button raises the meter and emits a text particle', async ({
   await page.screenshot({ path: test.info().outputPath('emote-hype.png') })
 })
 
+test('hype applies hot words and keeps fountain-only bursts independent of heat', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: /氛围热度槽与表情喷泉/ }).click()
+  const frame = page.frameLocator('iframe[aria-label="氛围热度槽与表情喷泉 preview"]')
+  const particles = frame.locator('.obs-hype-particle')
+  await expect(frame.getByText('0%', { exact: true })).toBeVisible()
+  await page.getByRole('textbox', { name: /热词触发列表/ }).fill('主播太强')
+  await page.getByRole('button', { name: '模拟弹幕' }).click()
+  await expect(frame.getByText('主播太强', { exact: true })).toBeVisible()
+  await expect(frame.getByText(/^[78]%$/)).toBeVisible()
+  await page.getByRole('button', { name: '重置热度' }).click()
+  await expect(particles).toHaveCount(0)
+
+  const mediaUrl = `${hostUrl()}/emote-fixture.svg`
+  await page.route(mediaUrl, (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle r="8" cx="8" cy="8" fill="green"/></svg>',
+    }),
+  )
+  await page.getByRole('textbox', { name: /自定义图片表情 URL 列表/ }).fill(mediaUrl)
+  await page.getByRole('button', { name: '触发表情喷泉' }).click()
+  const images = frame.locator(`img[src="${mediaUrl}"]`)
+  await expect(images).toHaveCount(4)
+  await expect
+    .poll(() => images.first().evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBe(16)
+  await expect(frame.getByText('0%', { exact: true })).toBeVisible()
+  await expect(particles).toHaveCount(0)
+
+  await page.getByRole('button', { name: '触发满槽' }).click()
+  await expect(frame.getByText('FEVER 高能满槽')).toBeVisible()
+  await expect(frame.getByText('FEVER 高能满槽')).toHaveCount(0, { timeout: 6500 })
+  await page.getByRole('combobox').filter({ hasText: '热度槽 + 喷泉粒子' }).click()
+  await page.getByRole('option', { name: /仅氛围热度条/ }).click()
+  await page.getByRole('button', { name: '触发表情喷泉' }).click()
+  await expect(particles).toHaveCount(0)
+})
+
 test('keycast renders and responds to simulated input in both display modes', async ({ page }) => {
   await page.getByRole('button', { name: /键鼠映射与按键投屏/ }).click()
   const frame = page.frameLocator('iframe[aria-label="键鼠映射与按键投屏 preview"]')

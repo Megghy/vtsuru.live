@@ -40,6 +40,7 @@ import { subscribeToAssistantChanges } from '../../assistant/proposal-events'
 import { useAccount } from '../../auth/useAccount'
 import { useStudioDanmakuBridge } from '../../realtime/useStudioDanmakuBridge'
 import { goalEventPatch } from './obs-store/goalState'
+import { hypeEventAction } from './obs-store/hypeEvents'
 import { ObsWidgetPreview } from './obs-store/ObsWidgetPreview'
 import {
   ChecklistPanel,
@@ -250,6 +251,7 @@ export default function ObsStoreManagePage() {
       count?: number
       priceYuan?: number
       guardLevel?: number
+      emojiUrl?: string
     }) => {
       const cur = widgetState
       const count = evt.count ?? 1
@@ -284,11 +286,8 @@ export default function ObsStoreManagePage() {
           })
         }
       } else if (selectedId === 'emote-hype') {
-        sendAction({
-          type: 'HYPE_ADD',
-          delta: evt.kind === 'gift' || evt.kind === 'sc' || evt.kind === 'guard' ? 20 : 8,
-          particles: [{ kind: 'text', content: evt.message || evt.item || '666' }],
-        })
+        const action = hypeEventAction(cur, evt)
+        if (action) sendAction(action)
       } else if (selectedId === 'typing-cat') {
         const reactions = cur.liveReactions as Record<string, unknown> | undefined
         if (!reactions?.enabled) return
@@ -360,6 +359,7 @@ export default function ObsStoreManagePage() {
           kind: 'danmaku',
           user: raw.uname,
           message: raw.msg,
+          emojiUrl: raw.emojiUrl,
         })
       } else if (raw.kind === 'gift') {
         if (trackingMysteryBox) {

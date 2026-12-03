@@ -12,8 +12,9 @@ import {
   SubtitleWidget,
   VideoCollectWidget,
 } from './display-widgets'
+import { EmoteHypeWidget } from './emote-hype-widget'
 import { GamepadWidget } from './gamepad-widget'
-import { AlertBoxWidget, EmoteHypeWidget, GoalWidget } from './interactive-widgets'
+import { AlertBoxWidget, GoalWidget } from './interactive-widgets'
 import { KeycastWidget } from './keycast-widget'
 import { MysteryBoxWidget } from './mystery-box-widget'
 import { PngTuberCollabWidget } from './pngtuber-collab-widget'
