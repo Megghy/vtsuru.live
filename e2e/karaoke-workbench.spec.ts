@@ -17,6 +17,7 @@ test('karaoke plays accompaniment and sends the adjusted lyric timeline to OBS',
     from: 1,
     author: ['演唱者'],
     lyricOffsetMs: 1500,
+    keyShiftSemitones: -2,
     instrumentalUrl: `${origin}/test-accompaniment/bound.wav`,
   }
   const item = { id: 7, songName: song.name, status: 1, from: 0, song, createAt: Date.now() }
@@ -30,11 +31,48 @@ test('karaoke plays accompaniment and sends the adjusted lyric timeline to OBS',
     positionMs: number
     isPlaying: boolean
     lyricOffsetMs: number
+    keyShiftSemitones: number
   }[] = []
   const resolves: string[] = []
   const parts: string[] = []
   const rpcCalls: unknown[] = []
   const songUpdates: { key: string; song: Record<string, unknown> }[] = []
+  await page.addInitScript(() => {
+    navigator.mediaDevices.enumerateDevices = async () => [
+      {
+        deviceId: 'fixture-output',
+        groupId: '',
+        kind: 'audiooutput',
+        label: '测试输出',
+        toJSON: () => ({}),
+      },
+    ]
+    const addModule = AudioWorklet.prototype.addModule
+    AudioWorklet.prototype.addModule = async function (url, options) {
+      await addModule.call(this, url, options)
+      document.documentElement.dataset.karaokeWorklet = String(url)
+    }
+    const nativeWorklet = window.AudioWorkletNode
+    window.AudioWorkletNode = class extends nativeWorklet {
+      constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) {
+        super(context, name, options)
+        if (name.includes('soundtouch'))
+          Object.defineProperty(window, 'karaokeTestNode', { value: this, configurable: true })
+      }
+    }
+    const outputs: string[] = []
+    Object.defineProperty(window, 'karaokeTestOutputs', { value: outputs })
+    Object.defineProperty(HTMLMediaElement.prototype, 'setSinkId', {
+      value: async (id: string) => {
+        outputs.push(`element:${id}`)
+      },
+    })
+    Object.defineProperty(AudioContext.prototype, 'setSinkId', {
+      value: async (id: string) => {
+        outputs.push(`context:${id}`)
+      },
+    })
+  })
   await page.route('http://127.0.0.1:29304/health', (route) =>
     route.fulfill({
       json: { rpc: true, version: '99.0.0' },
@@ -130,13 +168,43 @@ test('karaoke plays accompaniment and sends the adjusted lyric timeline to OBS',
   })
   const offset = page.getByRole('textbox', { name: '歌词偏移（毫秒）' })
   await expect(offset).toHaveValue(/1.?500/)
+  const pitch = page.getByRole('textbox', { name: '升降调（半音）' })
+  await expect(pitch).toHaveValue('-2')
+  await page.getByRole('button', { name: '输出设备' }).click()
+  await page.getByRole('combobox', { name: '伴奏输出设备' }).click()
+  await page.getByRole('option', { name: '测试输出' }).click()
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('karaoke.deviceId')))
+    .toBe('fixture-output')
+  await page.keyboard.press('Escape')
   await page.getByRole('button', { name: '播放 演唱曲目（已绑定）' }).click()
-  const audio = page.locator('audio')
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.dataset.karaokeWorklet))
+    .toMatch(/soundtouch-processor.+\.js$/)
+  const workletPitch = () =>
+    page.evaluate(
+      () =>
+        (
+          window as unknown as { karaokeTestNode: AudioWorkletNode }
+        ).karaokeTestNode?.parameters.get('pitchSemitones')?.value,
+    )
+  await expect.poll(workletPitch).toBe(-2)
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { karaokeTestOutputs: string[] }).karaokeTestOutputs,
+    ),
+  ).toContain('context:fixture-output')
+  const audio = page.locator('audio[src]')
   await expect
     .poll(() => audio.evaluate((element: HTMLAudioElement) => element.currentTime))
     .toBeGreaterThan(0)
   await expect
-    .poll(() => writes.some((state) => state.isPlaying && state.lyricOffsetMs === 1500))
+    .poll(() =>
+      writes.some(
+        (state) =>
+          state.isPlaying && state.lyricOffsetMs === 1500 && state.keyShiftSemitones === -2,
+      ),
+    )
     .toBe(true)
   await page.getByRole('button', { name: '搜索', exact: true }).click()
   await page.getByRole('button', { name: '播放 检索伴奏' }).click()
@@ -162,6 +230,9 @@ test('karaoke plays accompaniment and sends the adjusted lyric timeline to OBS',
     .setInputFiles({ name: 'local.wav', mimeType: 'audio/wav', buffer: accompaniment })
   await expect(audio).toHaveAttribute('src', /^blob:/)
   await page.getByRole('button', { name: '暂停伴奏' }).click()
+  await pitch.fill('3')
+  await pitch.press('Tab')
+  await expect.poll(workletPitch).toBe(3)
   await offset.fill('0')
   await offset.press('Tab')
   const second = page.getByRole('button', { name: /第二句歌词/ })
@@ -175,6 +246,7 @@ test('karaoke plays accompaniment and sends the adjusted lyric timeline to OBS',
       positionMs: 6000,
       isPlaying: false,
       lyricOffsetMs: 0,
+      keyShiftSemitones: 3,
     })
   await page.screenshot({ path: testInfo.outputPath('karaoke-workbench.png') })
   await page.getByRole('tab', { name: 'OBS 舞台预览' }).click()
@@ -193,6 +265,8 @@ test('karaoke plays accompaniment and sends the adjusted lyric timeline to OBS',
         author: ['演唱者'],
         instrumentalUrl: `${origin}/test-accompaniment/bound.wav`,
         lyricOffsetMs: 0,
+        keyShiftSemitones: 3,
+        keyShift: '+3',
       },
     },
   ])

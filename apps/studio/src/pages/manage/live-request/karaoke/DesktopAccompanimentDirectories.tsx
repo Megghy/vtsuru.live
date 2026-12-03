@@ -106,7 +106,7 @@ export function DesktopAccompanimentDirectories({
         {library.data && (
           <>
             <div className="font-medium">已索引 {library.data.sources.length} 首伴奏</div>
-            <ScrollArea className="max-h-36">
+            <ScrollArea className="[&>[data-slot=scroll-area-viewport]]:max-h-36">
               {library.data.dirs.map((dir) => (
                 <div
                   key={dir}

@@ -93,14 +93,14 @@ export async function getKaraokeLyric(
 export async function resolveAccompaniment(
   source: Accompaniment,
   signal: AbortSignal,
-): Promise<string> {
+): Promise<{ url: string; processable: boolean }> {
   if (source.platform === SongPlatform.Local) {
     const url = await desktopFsResolveFileUrl({ scope: 'music', relativePath: source.sourceId })
     if (!url) throw new Error('请在桌面客户端授权此伴奏所在目录')
-    return url
+    return { url, processable: true }
   }
   if (source.platform === SongPlatform.Custom && source.url && /^https?:\/\//i.test(source.url))
-    return source.url
+    return { url: source.url, processable: new URL(source.url).origin === location.origin }
   const { platform, sourceId, id, name, artist, durationMs } = source
   const result = unwrapOk(
     await getApiMusicResolve(
@@ -108,12 +108,11 @@ export async function resolveAccompaniment(
       { signal },
     ),
   )
-  const url = result?.requiresHeaders
-    ? result.proxyStreamUrl
-    : result?.playableUrl || result?.rawUrl || result?.proxyStreamUrl
+  const proxy = result?.proxyStreamUrl
+  const url = proxy || result?.playableUrl || result?.rawUrl
   if (!url) throw new Error('未能获取该伴奏的可播放音频')
   const absolute = new URL(url, getDefaultApiEndpoints().origin)
   if (absolute.protocol !== 'http:' && absolute.protocol !== 'https:')
     throw new Error('播放地址无效')
-  return absolute.href
+  return { url: absolute.href, processable: Boolean(proxy) || absolute.origin === location.origin }
 }

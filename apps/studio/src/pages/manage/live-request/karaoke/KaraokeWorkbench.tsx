@@ -15,7 +15,7 @@ import {
   SurfaceCard,
 } from '@vtsuru/ui'
 import { AudioLines, FolderOpen, Pause, Play, RotateCcw, Search } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type ComponentProps } from 'react'
 
 import type { LiveRequestItem } from '../types'
 import { BilibiliAccompanimentParts } from './BilibiliAccompanimentParts'
@@ -23,6 +23,7 @@ import {
   DesktopAccompanimentDirectories,
   useDesktopAccompaniments,
 } from './DesktopAccompanimentDirectories'
+import { KaraokeAudioSettings } from './KaraokeAudioSettings'
 import { KaraokeSongSave } from './KaraokeSongSave'
 import {
   boundAccompaniment,
@@ -126,7 +127,7 @@ function AccompanimentList({
         </p>
       )}
       {searchQuery.isSuccess && !candidates.length && <Empty title="未找到伴奏" />}
-      <ScrollArea className="max-h-60">
+      <ScrollArea className="[&>[data-slot=scroll-area-viewport]]:max-h-60">
         <div className="space-y-1.5">
           {candidates.map((candidate) => (
             <Candidate
@@ -329,7 +330,16 @@ export function KaraokeWorkbench({
   const player = useKaraokePlayback(request, userId, isDemoMode)
   function publish(element: HTMLAudioElement) {
     player.updateClock(element)
-    player.sync()
+    player.sync(undefined, undefined, element)
+  }
+  const mediaEvents: ComponentProps<'audio'> = {
+    onTimeUpdate: (event) => player.updateClock(event.currentTarget),
+    onWaiting: (event) => player.sync(undefined, false, event.currentTarget),
+    onLoadedMetadata: (event) => publish(event.currentTarget),
+    onPlaying: (event) => publish(event.currentTarget),
+    onPause: (event) => publish(event.currentTarget),
+    onSeeked: (event) => publish(event.currentTarget),
+    onEnded: (event) => publish(event.currentTarget),
   }
   return (
     <SurfaceCard
@@ -344,6 +354,7 @@ export function KaraokeWorkbench({
           request={request}
           source={player.source}
           offset={player.offset}
+          pitch={player.pitch}
           lyricSource={player.lyricsQuery.data?.source}
           userId={userId}
           isDemoMode={isDemoMode}
@@ -351,16 +362,16 @@ export function KaraokeWorkbench({
         />
       </div>
       <audio
-        ref={player.audio}
-        onTimeUpdate={(event) => player.updateClock(event.currentTarget)}
-        onWaiting={(event) => player.sync(undefined, false, event.currentTarget)}
-        onLoadedMetadata={(event) => publish(event.currentTarget)}
-        onPlaying={(event) => publish(event.currentTarget)}
-        onPause={(event) => publish(event.currentTarget)}
-        onSeeked={(event) => publish(event.currentTarget)}
-        onEnded={(event) => publish(event.currentTarget)}
+        ref={player.directAudio}
+        {...mediaEvents}
+      />
+      <audio
+        ref={player.processedAudio}
+        crossOrigin="anonymous"
+        {...mediaEvents}
       />
       <Transport player={player} />
+      <KaraokeAudioSettings player={player} />
       <div className="grid min-w-0 items-start gap-4 xl:grid-cols-2">
         <AccompanimentList
           request={request}

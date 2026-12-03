@@ -17,6 +17,7 @@ interface SaveProps {
   request: LiveRequestItem
   source: Accompaniment | null
   offset: number
+  pitch: number
   lyricSource?: string | null
   userId: number
   isDemoMode: boolean
@@ -28,6 +29,7 @@ function buildSongPayload(
   existing: ResponseSongModel | undefined,
   source: Accompaniment | null,
   offset: number,
+  pitch: number,
   lyricSource?: string | null,
 ): AddSongModel {
   const instrument = source?.platform === SongPlatform.Local && !source.sourceId ? null : source
@@ -39,6 +41,8 @@ function buildSongPayload(
       : existing?.instrumentalSourceId,
     instrumentalUrl: instrument ? (instrument.url ?? null) : existing?.instrumentalUrl,
     lyricOffsetMs: offset,
+    keyShiftSemitones: pitch,
+    keyShift: pitch > 0 ? `+${pitch}` : String(pitch),
     lyricSource: lyricSource ?? existing?.lyricSource,
   }
 }
@@ -47,6 +51,7 @@ export function KaraokeSongSave({
   request,
   source,
   offset,
+  pitch,
   lyricSource,
   userId,
   isDemoMode,
@@ -61,7 +66,7 @@ export function KaraokeSongSave({
     if (saving) return
     setSaving(true)
     const existing = request.song ?? created.current
-    const song = buildSongPayload(request, existing, source, offset, lyricSource)
+    const song = buildSongPayload(request, existing, source, offset, pitch, lyricSource)
     try {
       let saved: ResponseSongModel
       if (isDemoMode) {
