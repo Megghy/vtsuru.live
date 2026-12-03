@@ -472,37 +472,79 @@ export async function modifyBiliRelation(cookie: string, fid: number, act: 1 | 2
   })
 }
 
+export interface AnchorGuardMember {
+  uid: number
+  username: string
+  face: string
+  guardLevel: number
+  medalLevel: number
+  expiresAt: number | null
+  accompanyDays: number
+}
+
+interface RawAnchorGuard {
+  uid?: number
+  username?: string
+  uname?: string
+  face?: string
+  guard_level?: number
+  medal_info?: { medal_level?: number }
+  accompany?: number
+  expired_time?: string | number
+  expire_time?: string | number
+  end_time?: string | number
+  uinfo?: {
+    uid?: number
+    base?: { name?: string; face?: string }
+    guard?: { level?: number; expired_str?: string }
+    medal?: { level?: number }
+  }
+}
+
+function parseGuardExpiry(raw: string | number | undefined): number | null {
+  if (!raw) return null
+  const value = Number(raw)
+  if (Number.isFinite(value)) {
+    if (value >= 1_000_000_000_000) return Math.floor(value / 1000)
+    return value > 1_000_000_000 ? Math.floor(value) : null
+  }
+  const text = String(raw).trim().replaceAll('/', '-')
+  const shanghaiDate = /^(\d{4}-\d{1,2}-\d{1,2})(?:[ T](\d{2}:\d{2}(?::\d{2})?))?$/.exec(text)
+  const iso = shanghaiDate
+    ? `${shanghaiDate[1]
+        ?.split('-')
+        .map((part) => part.padStart(2, '0'))
+        .join('-')}T${shanghaiDate[2] ?? '00:00:00'}+08:00`
+    : text
+  const expiry = Date.parse(iso)
+  return Number.isFinite(expiry) ? Math.floor(expiry / 1000) : null
+}
+
+function normalizeAnchorGuard(item: RawAnchorGuard): AnchorGuardMember {
+  const user = item.uinfo
+  return {
+    uid: Number(user?.uid ?? item.uid ?? 0),
+    username: user?.base?.name ?? item.username ?? item.uname ?? '',
+    face: (user?.base?.face ?? item.face ?? '').replace(/^http:\/\//i, 'https://'),
+    guardLevel: Number(user?.guard?.level ?? item.guard_level ?? 3),
+    medalLevel: Number(user?.medal?.level ?? item.medal_info?.medal_level ?? 0),
+    expiresAt:
+      parseGuardExpiry(item.expired_time ?? item.expire_time ?? item.end_time) ??
+      parseGuardExpiry(user?.guard?.expired_str),
+    accompanyDays: Number(item.accompany ?? 0),
+  }
+}
+
 export async function fetchAnchorGuardList(
   cookie: string,
   roomId: number,
   ruid: number,
   page = 1,
-): Promise<{
-  total: number
-  list: Array<{
-    uid: number
-    username: string
-    face: string
-    guardLevel: number
-    medalLevel: number
-  }>
-}> {
+): Promise<{ total: number; list: AnchorGuardMember[]; nextPage?: number }> {
   const data = await biliGetJson<{
-    info?: { num?: number }
-    top3?: Array<{
-      uid: number
-      username: string
-      face: string
-      guard_level: number
-      medal_info?: { medal_level?: number }
-    }>
-    list?: Array<{
-      uid: number
-      username: string
-      face: string
-      guard_level: number
-      medal_info?: { medal_level?: number }
-    }>
+    info?: { num?: number; now?: number; page?: number }
+    top3?: RawAnchorGuard[]
+    list?: RawAnchorGuard[]
   }>('https://api.live.bilibili.com/xlive/app-room/v2/guardTab/topListNew', cookie, {
     roomid: roomId,
     ruid,
@@ -510,14 +552,12 @@ export async function fetchAnchorGuardList(
     page_size: 30,
   })
   const merged = [...(page === 1 ? (data?.top3 ?? []) : []), ...(data?.list ?? [])]
+  const hasMore = page < (data?.info?.page ?? 1) && merged.length > 0
   return {
     total: data?.info?.num ?? merged.length,
-    list: merged.map((item) => ({
-      uid: item.uid,
-      username: item.username,
-      face: item.face,
-      guardLevel: item.guard_level,
-      medalLevel: item.medal_info?.medal_level ?? 0,
-    })),
+    list: merged
+      .map(normalizeAnchorGuard)
+      .filter(({ uid }) => Number.isSafeInteger(uid) && uid > 0),
+    nextPage: hasMore ? page + 1 : undefined,
   }
 }

@@ -49,13 +49,52 @@ test('desktop fans paginates, filters, and resumes after stopping bulk loading',
   await page.route(/\/api\//, async (route) => {
     const url = new URL(route.request().url())
     const data =
-      url.pathname === '/api/account/self' ? { id: 42, name: '验收主播', biliId: 70 } : null
+      url.pathname === '/api/account/self'
+        ? { id: 42, name: '验收主播', biliId: 70, biliRoomId: 450 }
+        : null
     await route.fulfill({ json: { code: 200, data } })
   })
   const thirdPage = Promise.withResolvers<void>()
   const fetched: string[] = []
   const statsRequests: string[] = []
   const now = Math.floor(Date.now() / 1000)
+  const guardRequests: string[] = []
+  await page.route('https://api.live.bilibili.com/**/guardTab/topListNew?*', async (route) => {
+    const query = new URL(route.request().url()).searchParams
+    const number = query.get('page')
+    guardRequests.push(`${query.get('roomid')}:${query.get('ruid')}:${number}`)
+    const data =
+      number === '1'
+        ? {
+            info: { num: 3, now: 1, page: 2 },
+            top3: [
+              {
+                uinfo: {
+                  uid: 10,
+                  base: { name: '即将到期提督' },
+                  guard: { level: 2, expired_str: String(now + 2 * 86400) },
+                },
+                accompany: 35,
+              },
+            ],
+            list: [{ uid: 11, username: '到期未知舰长', guard_level: 3 }],
+          }
+        : {
+            info: { num: 3, now: 2, page: 2 },
+            list: [
+              {
+                uid: 12,
+                username: '稍后到期总督',
+                guard_level: 1,
+                expire_time: (now + 20 * 86400) * 1000,
+              },
+            ],
+          }
+    await route.fulfill({
+      json: { code: 0, data },
+      headers: { 'Access-Control-Allow-Origin': '*' },
+    })
+  })
   await page.route('https://api.bilibili.com/**', async (route) => {
     const url = new URL(route.request().url())
     let data: unknown = null
@@ -98,6 +137,24 @@ test('desktop fans paginates, filters, and resumes after stopping bulk loading',
   })
 
   await page.goto(`${baseUrl()}/client/fans-viewer`)
+  const guards = page.getByRole('tabpanel', { name: '大航海名册 (3)' })
+  await expect(guards.getByRole('listitem').filter({ hasText: '即将到期提督' })).toContainText(
+    '还有 2 天到期',
+  )
+  await expect(guards.getByRole('listitem').filter({ hasText: '即将到期提督' })).toContainText(
+    '陪伴 35 天',
+  )
+  await expect(guards.getByRole('listitem').filter({ hasText: '到期未知舰长' })).toContainText(
+    '到期时间未公开',
+  )
+  await guards.getByRole('button', { name: '加载更多大航海' }).click()
+  await expect(guards.getByRole('listitem').filter({ hasText: '稍后到期总督' })).toContainText(
+    '还有 20 天到期',
+  )
+  expect(guardRequests).toEqual(['450:70:1', '450:70:2'])
+  await guards.getByRole('button', { name: '即将到期加入私信队列（1）' }).click()
+  await page.getByRole('tab', { name: '批量私信发送器 (1)' }).click()
+  await expect(page.getByRole('tabpanel').getByText('即将到期提督')).toBeVisible()
   await page.getByRole('tab', { name: '粉丝列表 (151)' }).click()
   const panel = page.getByRole('tabpanel', { name: '粉丝列表 (151)' })
   await expect(panel.getByText('第一页互关粉丝')).toBeVisible()

@@ -1,7 +1,4 @@
 import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
   Badge,
   Button,
   Empty,
@@ -17,21 +14,12 @@ import {
   Textarea,
   toast,
 } from '@vtsuru/ui'
-import {
-  Pause,
-  Play,
-  RefreshCw,
-  RotateCcw,
-  Send,
-  Square,
-  Trash2,
-  UserPlus,
-  Users,
-} from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { Pause, Play, RefreshCw, RotateCcw, Send, Square, Trash2, UserPlus } from 'lucide-react'
+import { useState } from 'react'
 
-import { fetchAnchorGuardList, modifyBiliRelation } from '../api/biliLiveApi'
+import { modifyBiliRelation } from '../api/biliLiveApi'
 import { DesktopFollowersPanel } from '../components/DesktopFollowersPanel'
+import { DesktopGuardPanel, useDesktopGuards } from '../components/DesktopGuardPanel'
 import { SectionCard } from '../components/SectionCard'
 import { useDesktopFollowers } from '../components/useDesktopFollowers'
 import { useBiliAccountStore } from '../stores/biliAccountStore'
@@ -45,6 +33,7 @@ export function FansViewerPage() {
     (s) => s.accounts.find((a) => a.id === mainAccountId) ?? s.accounts[0] ?? null,
   )
   const roomInfo = useDesktopInfo((s) => s.roomInfo)
+  const accountRoomId = useDesktopAuth((state) => state.account?.biliRoomId ?? 0)
 
   const recipients = useBiliAccountStore((s) => s.batchPmRecipients)
   const batchTemplate = useBiliAccountStore((s) => s.batchPmTemplate)
@@ -60,10 +49,6 @@ export function FansViewerPage() {
   const stopBatchPm = useBiliAccountStore((s) => s.stopBatchPm)
   const retryFailedBatchPm = useBiliAccountStore((s) => s.retryFailedBatchPm)
 
-  const [guards, setGuards] = useState<
-    Array<{ uid: number; username: string; face: string; guardLevel: number; medalLevel: number }>
-  >([])
-  const [loading, setLoading] = useState(false)
   const [manualUid, setManualUid] = useState('')
   const [manualName, setManualName] = useState('')
 
@@ -77,34 +62,14 @@ export function FansViewerPage() {
     accountId: mainAccount?.id,
   })
   const followerTotal = followers.data?.pages.at(-1)?.total ?? 0
-  const roomId = roomInfo?.roomId ?? 0
-
-  const loadData = useCallback(async () => {
-    setLoading(true)
-    try {
-      if (isDemoMode) {
-        setGuards([
-          { uid: 30001, username: '云端守望者', face: '', guardLevel: 3, medalLevel: 24 },
-          { uid: 30002, username: '星汐糖', face: '', guardLevel: 2, medalLevel: 28 },
-        ])
-        return
-      }
-      if (!accountCookie) return
-      if (roomId) {
-        const gRes = await fetchAnchorGuardList(accountCookie, roomId, accountMid, 1)
-        setGuards(gRes.list)
-      }
-    } catch (err) {
-      toast.error(`拉取舰长数据失败: ${err instanceof Error ? err.message : String(err)}`)
-    } finally {
-      setLoading(false)
-    }
-  }, [accountCookie, accountMid, isDemoMode, roomId])
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => void loadData(), 0)
-    return () => window.clearTimeout(timer)
-  }, [loadData])
+  const guards = useDesktopGuards({
+    cookie: accountCookie,
+    roomId: roomInfo?.roomId || accountRoomId,
+    mid: broadcasterMid,
+    accountId: mainAccount?.id,
+    demo: isDemoMode,
+  })
+  const guardTotal = guards.data?.pages.at(-1)?.total ?? 0
 
   const toggleFollow = async (mid: number, followed: boolean) => {
     if (isDemoMode) {
@@ -126,9 +91,9 @@ export function FansViewerPage() {
           <Button
             size="sm"
             variant="outline"
-            disabled={loading || followers.isFetching}
+            disabled={guards.isFetching || followers.isFetching}
             onClick={() => {
-              void loadData()
+              if (guards.isEnabled) void guards.refetch()
               if (isDemoMode || accountCookie) void followers.refetch()
             }}
           >
@@ -140,7 +105,7 @@ export function FansViewerPage() {
 
       <Tabs defaultValue="guards">
         <TabsList>
-          <TabsTrigger value="guards">大航海名册 ({guards.length})</TabsTrigger>
+          <TabsTrigger value="guards">大航海名册 ({guardTotal})</TabsTrigger>
           <TabsTrigger value="followers">粉丝列表 ({followerTotal})</TabsTrigger>
           <TabsTrigger value="batch-pm">批量私信发送器 ({recipients.length})</TabsTrigger>
         </TabsList>
@@ -149,70 +114,7 @@ export function FansViewerPage() {
           value="guards"
           className="mt-4"
         >
-          <SectionCard
-            title="本直播间现役大航海"
-            actions={
-              <Button
-                size="xs"
-                variant="secondary"
-                disabled={guards.length === 0}
-                onClick={() => {
-                  addBatchPmRecipients(
-                    guards.map((g) => ({
-                      uid: g.uid,
-                      uname: g.username,
-                      extra: g.guardLevel === 1 ? '总督' : g.guardLevel === 2 ? '提督' : '舰长',
-                    })),
-                  )
-                  toast.success(`已将 ${guards.length} 位大航海加入私信队列`)
-                }}
-              >
-                <Users className="size-3.5 mr-1" />
-                全部加入私信队列
-              </Button>
-            }
-          >
-            {guards.length === 0 ? (
-              <Empty description="暂无大航海数据或未登录 B 站主账号" />
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
-                {guards.map((g) => (
-                  <div
-                    key={g.uid}
-                    className="flex items-center justify-between rounded-md border border-border px-3 py-2 text-xs"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Avatar className="size-7">
-                        <AvatarImage src={g.face} />
-                        <AvatarFallback>{g.username.slice(0, 1)}</AvatarFallback>
-                      </Avatar>
-                      <div className="min-w-0">
-                        <div className="font-medium truncate">{g.username}</div>
-                        <div className="text-[11px] text-muted-foreground">
-                          UID {g.uid} · 牌子 Lv.{g.medalLevel}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <StatusBadge tone={g.guardLevel <= 2 ? 'warning' : 'info'}>
-                        {g.guardLevel === 1 ? '总督' : g.guardLevel === 2 ? '提督' : '舰长'}
-                      </StatusBadge>
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        onClick={() => {
-                          addBatchPmRecipients([{ uid: g.uid, uname: g.username }])
-                          toast.success(`已添加 ${g.username}`)
-                        }}
-                      >
-                        +私信
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </SectionCard>
+          <DesktopGuardPanel query={guards} />
         </TabsContent>
 
         <TabsContent
