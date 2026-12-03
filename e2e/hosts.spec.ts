@@ -262,13 +262,12 @@ test('Batch 5 workbenches: live-dashboard, obs-scene-editor and user-page-builde
 
   // 1. 实时播控台（跨宿主包 @vtsuru/live-dashboard：ResizableSplitpanes + 13 工具面板）
   await page.goto(`${getBaseUrl()}/live-dashboard`, { waitUntil: 'domcontentloaded' })
+  const reminder = page.getByRole('dialog', { name: '今日粉丝关怀提醒' })
+  await expect(reminder).toBeVisible()
+  await reminder.getByRole('button', { name: '开始直播' }).click()
   await expect(page.locator('main[data-host="studio"]')).toBeVisible()
   await expect(page.locator('[data-slot="resizable-panel-group"]').first()).toBeVisible()
-  await expect(page.getByText('Web 只读监控模式')).toBeVisible()
-  const reminderBtn = page.getByRole('button', { name: '开始直播' })
-  if (await reminderBtn.isVisible().catch(() => false)) {
-    await reminderBtn.click()
-  }
+  await expect(page.getByRole('button', { name: '暂停演示' })).toBeVisible()
   await page.getByRole('button', { name: '打点', exact: true }).first().click()
   const markDialog = page.getByRole('dialog', { name: '记录高光打点' })
   await expect(markDialog).toBeVisible()
