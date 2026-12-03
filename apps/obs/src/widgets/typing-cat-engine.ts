@@ -434,6 +434,7 @@ export function mountTypingCatScene(
   let mouseTap = 0
   let petRemain = 0
   let spinRemain = 0
+  let pounceStartedAt = -Infinity
   let sleeping = false
   let lastInputAt = performance.now()
   let lastAutoTapAt = 0
@@ -467,13 +468,21 @@ export function mountTypingCatScene(
   let rafId = 0
   let lastTs = performance.now()
   let lastKpmEmit = 0
+  const burstTimers = new Set<number>()
+  const scheduleBurstTap = (side: 'L' | 'R', delay: number) => {
+    const timer = window.setTimeout(() => {
+      burstTimers.delete(timer)
+      recordTap(side)
+    }, delay)
+    burstTimers.add(timer)
+  }
 
   const animate = (now: number) => {
     const dt = Math.min(0.05, (now - lastTs) / 1000)
     lastTs = now
 
     // Auto typing demo
-    if (opts.autoTyping !== 'off') {
+    if (!sleeping && opts.autoTyping !== 'off') {
       const interval = opts.autoTyping === 'fast' ? 110 : opts.autoTyping === 'normal' ? 220 : 420
       if (now - lastAutoTapAt >= interval) {
         lastAutoTapAt = now
@@ -530,6 +539,10 @@ export function mountTypingCatScene(
     }
 
     blushMat.opacity = petRemain > 0 ? 0.75 : 0
+    const pounce = Math.min(1, (now - pounceStartedAt) / 550)
+    const jump = Math.sin(pounce * Math.PI)
+    catGroup.position.y = jump * 0.32
+    catGroup.position.z = jump * 0.38
     catGroup.rotation.y = spinRemain > 0 ? (1 - spinRemain) * Math.PI * 2 : 0
     tailGroup.rotation.z = Math.sin(t * (isTurbo ? 12 : 3.2)) * (isTurbo ? 0.48 : 0.25)
 
@@ -553,23 +566,26 @@ export function mountTypingCatScene(
     triggerAction: (type: string) => {
       if (type === 'PET') petRemain = 1.8
       else if (type === 'SPIN') spinRemain = 1.0
-      else if (type === 'SLEEP') sleeping = true
+      else if (type === 'POUNCE') {
+        sleeping = false
+        lastInputAt = performance.now()
+        pounceStartedAt = lastInputAt
+      } else if (type === 'SLEEP') sleeping = true
       else if (type === 'WAKE') {
         sleeping = false
         lastInputAt = performance.now()
       } else if (type === 'BURST') {
         recordTap('L')
-        window.setTimeout(() => recordTap('R'), 90)
-        window.setTimeout(() => recordTap('L'), 180)
+        scheduleBurstTap('R', 90)
+        scheduleBurstTap('L', 180)
       } else if (type === 'CLEAR') {
         hitTimes.length = 0
         sleeping = false
-      } else {
-        recordTap('L')
       }
     },
     destroy: () => {
       cancelAnimationFrame(rafId)
+      for (const timer of burstTimers) window.clearTimeout(timer)
       ro.disconnect()
       renderer.domElement.removeEventListener('click', onClick)
       renderer.dispose()

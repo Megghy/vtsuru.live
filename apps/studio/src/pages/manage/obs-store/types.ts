@@ -769,7 +769,7 @@ export const DEFAULT_WIDGET_STATES: Record<string, Record<string, unknown>> = {
     opacity: 100,
     cameraYaw: 0,
     sleepMinutes: 5,
-    autoTyping: 'normal',
+    autoTyping: 'off',
     idleActivity: 'normal',
     loafOnIdle: true,
     allowPetting: true,

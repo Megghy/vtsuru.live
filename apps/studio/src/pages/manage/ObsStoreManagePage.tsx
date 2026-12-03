@@ -267,9 +267,17 @@ export default function ObsStoreManagePage() {
           particles: [{ kind: 'text', content: evt.message || evt.item || '666' }],
         })
       } else if (selectedId === 'typing-cat') {
-        sendAction({
-          type: evt.kind === 'guard' || evt.kind === 'sc' ? 'TRIGGER_HYPE' : 'TRIGGER_TYPING_BURST',
-        })
+        const reactions = cur.liveReactions as Record<string, unknown> | undefined
+        if (!reactions?.enabled) return
+        if (evt.kind === 'danmaku' && reactions.onDanmaku !== false) {
+          sendAction({ type: 'KEY_TAP', code: 'KeyF' })
+        } else if (evt.kind === 'gift' && reactions.onGift !== false) {
+          sendAction({ type: 'PET' })
+          if (price >= 10) sendAction({ type: 'SPIN' })
+        } else if ((evt.kind === 'guard' || evt.kind === 'sc') && reactions.onGuardOrSc !== false) {
+          sendAction({ type: 'SPIN' })
+          sendAction({ type: 'POUNCE' })
+        }
       } else if (selectedId === 'goal') {
         const metric = typeof cur.metric === 'string' ? cur.metric : 'guard'
         let delta = 0

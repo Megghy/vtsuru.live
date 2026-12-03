@@ -4,6 +4,8 @@ import { serveBuiltHosts } from './fixtures/hosts'
 
 const hostUrl = serveBuiltHosts(test)
 
+test.use({ launchOptions: { args: ['--enable-unsafe-swiftshader'] } })
+
 test.beforeEach(async ({ page }) => {
   await page.route(/^https:\/\/(?:failover-)?api\.vtsuru\.suki\.club\//, (route) =>
     route.fulfill({ json: { code: 200, data: null } }),
@@ -62,4 +64,25 @@ test('keycast renders and responds to simulated input in both display modes', as
   await expect(frame.getByText('Space', { exact: true })).toBeVisible()
   await expect(frame.getByText('1 KPM', { exact: true })).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('keycast-stream.png') })
+})
+
+test.describe('3D typing cat', () => {
+  test('plays a three-tap burst and gates simulated danmaku on the live reaction switch', async ({
+    page,
+  }) => {
+    await page.getByRole('button', { name: /小猫打字/ }).click()
+    const frame = page.frameLocator('iframe[aria-label="小猫打字 (3D 桌宠) preview"]')
+    await expect(frame.locator('canvas')).toBeVisible()
+    await page.getByRole('switch', { name: '显示每分钟按键数' }).click()
+    await expect(frame.getByText('0 KPM', { exact: true })).toBeVisible()
+
+    await page.getByRole('button', { name: '暴风打字演示' }).click()
+    await expect(frame.getByText('3 KPM', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: '模拟弹幕', exact: true }).click()
+    await page.getByRole('tab', { name: '行为与直播联动' }).click()
+    await page.getByRole('switch', { name: '开启直播事件联动动作' }).click()
+    await page.getByRole('button', { name: '模拟弹幕', exact: true }).click()
+    await expect(frame.getByText('4 KPM', { exact: true })).toBeVisible()
+    await page.screenshot({ path: test.info().outputPath('typing-cat.png') })
+  })
 })

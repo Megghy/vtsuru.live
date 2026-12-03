@@ -29,6 +29,7 @@ import {
   Moon,
   RotateCcw,
   Sparkles,
+  Sun,
   Upload,
 } from 'lucide-react'
 import { type ChangeEvent, useEffect, useRef, useState } from 'react'
@@ -502,30 +503,37 @@ export function TypingCatPanel({ state, patchState, sendAction }: WidgetPanelPro
         <div className="flex flex-wrap gap-1.5">
           <Button
             variant="outline"
-            onClick={() => sendAction({ type: 'TRIGGER_PET' })}
+            onClick={() => sendAction({ type: 'PET' })}
           >
             <Heart className="w-4 h-4 mr-1 text-rose-500" />
             摸摸猫头
           </Button>
           <Button
             variant="outline"
-            onClick={() => sendAction({ type: 'TRIGGER_HYPE' })}
+            onClick={() => sendAction({ type: 'POUNCE' })}
           >
             <Sparkles className="w-4 h-4 mr-1 text-amber-500" />
             开心飞扑
           </Button>
           <Button
             variant="outline"
-            onClick={() => sendAction({ type: 'TRIGGER_TYPING_BURST' })}
+            onClick={() => sendAction({ type: 'BURST' })}
           >
             暴风打字演示
           </Button>
           <Button
             variant="outline"
-            onClick={() => sendAction({ type: 'TOGGLE_SLEEP' })}
+            onClick={() => sendAction({ type: 'SLEEP' })}
           >
             <Moon className="w-4 h-4 mr-1" />
-            切换打盹
+            打盹
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => sendAction({ type: 'WAKE' })}
+          >
+            <Sun className="mr-1 size-4" />
+            唤醒
           </Button>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -725,12 +733,13 @@ export function TypingCatPanel({ state, patchState, sendAction }: WidgetPanelPro
               />
             </SettingRow>
             <SettingRow
-              title="展示飘落按键标签与 KPM"
+              title="显示每分钟按键数"
               variant="compact"
             >
               <Switch
-                checked={boolVal(state, 'showKeyChips', true)}
-                onCheckedChange={(v) => patchState({ showKeyChips: v })}
+                aria-label="显示每分钟按键数"
+                checked={boolVal(state, 'showSpeedBadge', false)}
+                onCheckedChange={(v) => patchState({ showSpeedBadge: v })}
               />
             </SettingRow>
           </div>
@@ -827,7 +836,7 @@ export function TypingCatPanel({ state, patchState, sendAction }: WidgetPanelPro
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <FormField label="无输入自动打字演练">
               <Select
-                value={strVal(state, 'autoTyping', 'normal')}
+                value={strVal(state, 'autoTyping', 'off')}
                 onValueChange={(v) => {
                   if (v) patchState({ autoTyping: v })
                 }}
@@ -916,6 +925,7 @@ export function TypingCatPanel({ state, patchState, sendAction }: WidgetPanelPro
               variant="compact"
             >
               <Switch
+                aria-label="开启直播事件联动动作"
                 checked={Boolean(liveReactions.enabled)}
                 onCheckedChange={(v) =>
                   patchState({ liveReactions: { ...liveReactions, enabled: v } })
