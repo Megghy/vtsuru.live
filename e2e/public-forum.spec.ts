@@ -160,7 +160,7 @@ test('keeps a public forum gated while the application is pending and reacts to 
   rejectedComments = true
   await page.getByRole('button', { name: '重试' }).click()
   await expect(page.getByText('第一条评论')).toBeVisible()
-  await expect(page.getByPlaceholder('分享你的想法...')).toHaveAttribute('maxlength', '2000')
+  await expect(page.getByRole('textbox', { name: '评论内容' })).toBeVisible()
   await page.getByRole('button', { name: '回复', exact: true }).click()
   const reply = page.getByRole('dialog')
   await expect(reply).toBeVisible()

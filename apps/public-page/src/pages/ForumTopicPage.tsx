@@ -39,7 +39,10 @@ import { SafeHtml } from '../components/SafeHtml'
 import { usePublicPage } from '../context/public-page-context'
 import { ForumAccessNotice, useForumAccess } from './forum/ForumAccess'
 import { ForumCommentAction, useForumCommentModeration } from './forum/ForumCommentActions'
+import { ForumRichTextEditor } from './forum/ForumRichTextEditor'
 import { ForumTopicActions } from './forum/ForumTopicActions'
+
+const COMMENT_CONTENT_LIMIT = 2000
 
 function pad2(n: number): string {
   return String(n).padStart(2, '0')
@@ -80,7 +83,9 @@ function ForumTopicView({
   const numericId = Number(topicId)
 
   const [commentPage, setCommentPage] = useState(1)
-  const [commentText, setCommentText] = useState('')
+  const [commentHtml, setCommentHtml] = useState('')
+  const [commentUploading, setCommentUploading] = useState(false)
+  const commentTooLong = commentHtml.length > COMMENT_CONTENT_LIMIT
   const [commentCaptcha, setCommentCaptcha] = useState('')
   const [commentSeed, setCommentSeed] = useState(0)
 
@@ -184,21 +189,20 @@ function ForumTopicView({
   })
 
   const postCommentMutation = useMutation({
-    mutationFn: () =>
+    mutationFn: (content: string) =>
       postForumComment({
         topicId: numericId,
-        content: commentText.trim(),
+        content,
         captchaToken: commentCaptcha || undefined,
         isDemo: isDemoFallback,
       }),
-    onSuccess: () => {
+    onSuccess: (_, content) => {
       toast.success('评论已发布')
-      const content = commentText.trim()
       if (isDemoFallback) {
         const added: PublicForumComment = {
           id: Date.now(),
           authorName: '演示访客',
-          contentHtml: `<p>${content.replace(/\n/g, '<br />')}</p>`,
+          contentHtml: content,
           createAt: Date.now(),
           likeCount: 0,
           replies: [],
@@ -215,7 +219,7 @@ function ForumTopicView({
           queryKey: ['public-page', 'forum-topic', numericId],
         })
       }
-      setCommentText('')
+      setCommentHtml('')
       setCommentCaptcha('')
       setCommentSeed((s) => s + 1)
     },
@@ -408,14 +412,24 @@ function ForumTopicView({
 
             {access.canInteract && !topic.isDeleted && !topic.isLocked ? (
               <div className="space-y-2.5 rounded-[var(--radius)] border border-border/70 bg-muted/20 p-3">
-                <FormField label="发表评论">
-                  <Textarea
-                    rows={3}
-                    value={commentText}
-                    onChange={(e) => setCommentText(e.target.value)}
-                    placeholder="分享你的想法..."
-                    maxLength={2000}
-                  />
+                <FormField
+                  label="评论内容"
+                  extra={`${commentHtml.length} / ${COMMENT_CONTENT_LIMIT}`}
+                  error={
+                    commentTooLong
+                      ? `评论正文（含格式）不能超过 ${COMMENT_CONTENT_LIMIT} 字符`
+                      : undefined
+                  }
+                >
+                  <div inert={postCommentMutation.isPending}>
+                    <ForumRichTextEditor
+                      isDemo={isDemoFallback}
+                      label="评论内容"
+                      value={commentHtml}
+                      onChange={setCommentHtml}
+                      onUploadingChange={setCommentUploading}
+                    />
+                  </div>
                 </FormField>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <CaptchaWidget
@@ -427,9 +441,13 @@ function ForumTopicView({
                   <Button
                     size="sm"
                     disabled={
-                      !commentText.trim() || !commentCaptcha || postCommentMutation.isPending
+                      !commentHtml ||
+                      commentTooLong ||
+                      commentUploading ||
+                      !commentCaptcha ||
+                      postCommentMutation.isPending
                     }
-                    onClick={() => postCommentMutation.mutate()}
+                    onClick={() => postCommentMutation.mutate(commentHtml)}
                   >
                     <Send className="size-3.5" />
                     <span>{postCommentMutation.isPending ? '发送中...' : '发表评论'}</span>

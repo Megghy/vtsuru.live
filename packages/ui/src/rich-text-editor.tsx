@@ -38,6 +38,7 @@ interface RichTextEditorProps {
   onChange: (html: string, isEmpty: boolean) => void
   label?: string
   uploadImage?: (file: File) => Promise<{ src: string; alt: string }>
+  onUploadingChange?: (uploading: boolean) => void
   onUploadError?: (error: unknown) => void
 }
 
@@ -46,6 +47,7 @@ export function RichTextEditor({
   onChange,
   label,
   uploadImage,
+  onUploadingChange,
   onUploadError,
 }: RichTextEditorProps) {
   const imageInput = useRef<HTMLInputElement>(null)
@@ -109,6 +111,7 @@ export function RichTextEditor({
     event.target.value = ''
     if (!file || !uploadImage || !editor) return
     setUploadingImage(true)
+    onUploadingChange?.(true)
     try {
       const image = await uploadImage(file)
       if (!editor.isDestroyed) editor.chain().focus().setImage(image).run()
@@ -116,6 +119,7 @@ export function RichTextEditor({
       onUploadError?.(error)
     } finally {
       setUploadingImage(false)
+      if (!editor.isDestroyed) onUploadingChange?.(false)
     }
   }
 

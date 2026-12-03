@@ -1,6 +1,4 @@
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query'
-import { getDefaultApiEndpoints, unwrapOk } from '@vtsuru/api'
-import { postApiFilesUpload } from '@vtsuru/api/generated/file'
 import {
   Button,
   CaptchaWidget,
@@ -16,16 +14,14 @@ import {
   toast,
 } from '@vtsuru/ui'
 import { Plus, Send } from 'lucide-react'
-import { lazy, Suspense, useId, useState } from 'react'
+import { useId, useState } from 'react'
 
 import { postForumTopic } from '../../api/public-mutations'
 import type { PublicForumPage, PublicForumTopic } from '../../api/types'
 import { usePublicPage } from '../../context/public-page-context'
+import { ForumRichTextEditor } from './ForumRichTextEditor'
 import { useForumAccount } from './useForumAccount'
 
-const RichTextEditor = lazy(() =>
-  import('@vtsuru/ui/rich-text-editor').then(({ RichTextEditor }) => ({ default: RichTextEditor })),
-)
 const emptyDraft = { title: '', content: '' }
 type Draft = typeof emptyDraft
 
@@ -54,18 +50,6 @@ function readDraft(key: string | undefined): Draft {
     // Storage may be unavailable or contain an older format.
   }
   return emptyDraft
-}
-
-async function uploadForumImage(file: File): Promise<{ src: string; alt: string }> {
-  if (!file.type.startsWith('image/')) throw new Error('请选择图片文件')
-  if (file.size > 10 * 1024 * 1024) throw new Error('图片不能超过 10 MB')
-  const [uploaded] =
-    unwrapOk(await postApiFilesUpload({ files: [file], store: 'forum' }), '图片上传失败') ?? []
-  if (!uploaded?.path) throw new Error('上传结果缺少图片地址')
-  return {
-    src: getDefaultApiEndpoints().resolveFileUrl(uploaded.path),
-    alt: uploaded.name ?? file.name,
-  }
 }
 
 export function ForumTopicComposer(props: ComposerProps) {
@@ -220,6 +204,7 @@ function TopicForm(props: TopicFormProps) {
   const { draft, updateDraft, storageError, captcha, setCaptcha, captchaSeed, publish } =
     useTopicForm(props)
   const titleId = useId()
+  const [uploading, setUploading] = useState(false)
   return (
     <>
       <FormField
@@ -239,19 +224,15 @@ function TopicForm(props: TopicFormProps) {
         label="正文内容"
         required
       >
-        <Suspense fallback={<Spin label="正在加载编辑器…" />}>
-          <RichTextEditor
+        <div inert={publish.isPending}>
+          <ForumRichTextEditor
+            isDemo={props.isDemo}
             value={draft.content}
             label="正文内容"
-            onChange={(content, isEmpty) =>
-              updateDraft({ ...draft, content: isEmpty ? '' : content })
-            }
-            uploadImage={props.isDemo ? undefined : uploadForumImage}
-            onUploadError={(error) =>
-              toast.error(error instanceof Error ? error.message : '图片上传失败')
-            }
+            onChange={(content) => updateDraft({ ...draft, content })}
+            onUploadingChange={setUploading}
           />
-        </Suspense>
+        </div>
       </FormField>
       {storageError && (
         <p
@@ -284,7 +265,9 @@ function TopicForm(props: TopicFormProps) {
           取消
         </Button>
         <Button
-          disabled={!draft.title.trim() || !draft.content || !captcha || publish.isPending}
+          disabled={
+            !draft.title.trim() || !draft.content || !captcha || uploading || publish.isPending
+          }
           onClick={() => publish.mutate({ ...draft, title: draft.title.trim() })}
         >
           <Send />
