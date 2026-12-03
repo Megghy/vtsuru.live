@@ -36,7 +36,8 @@ export function useForumAccess() {
         info.allowPost &&
         info.level >= info.allowedPostLevel)),
   )
-  return { query, queryKey, info, canView, canPost, credentialRevision }
+  const canInteract = isDemoFallback || Boolean(info && info.level > ForumUserLevels.Guest)
+  return { query, queryKey, info, canView, canPost, canInteract, credentialRevision }
 }
 
 export function ForumAccessNotice({ access }: { access: ReturnType<typeof useForumAccess> }) {

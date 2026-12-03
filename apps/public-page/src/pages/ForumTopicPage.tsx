@@ -59,9 +59,22 @@ interface ReplyTarget {
 }
 
 function ForumTopicPage({ topicId }: ForumTopicPageProps) {
+  const access = useForumAccess()
+  return (
+    <ForumTopicView
+      key={`${access.credentialRevision}:${topicId}`}
+      topicId={topicId}
+      access={access}
+    />
+  )
+}
+
+function ForumTopicView({
+  topicId,
+  access,
+}: ForumTopicPageProps & { access: ReturnType<typeof useForumAccess> }) {
   const queryClient = useQueryClient()
   const { isDemoFallback, navigateTo } = usePublicPage()
-  const access = useForumAccess()
   const numericId = Number(topicId)
 
   const [commentPage, setCommentPage] = useState(1)
@@ -378,7 +391,7 @@ function ForumTopicPage({ topicId }: ForumTopicPageProps) {
               </h2>
             </div>
 
-            {!topic.isLocked ? (
+            {access.canInteract && !topic.isLocked ? (
               <div className="space-y-2.5 rounded-[var(--radius)] border border-border/70 bg-muted/20 p-3">
                 <FormField label="发表评论">
                   <Textarea
@@ -386,7 +399,7 @@ function ForumTopicPage({ topicId }: ForumTopicPageProps) {
                     value={commentText}
                     onChange={(e) => setCommentText(e.target.value)}
                     placeholder="分享你的想法..."
-                    maxLength={1000}
+                    maxLength={2000}
                   />
                 </FormField>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -408,11 +421,11 @@ function ForumTopicPage({ topicId }: ForumTopicPageProps) {
                   </Button>
                 </div>
               </div>
-            ) : (
+            ) : topic.isLocked ? (
               <div className="rounded-[var(--radius)] border border-border/70 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
                 当前话题已锁定，暂停发表新评论。
               </div>
-            )}
+            ) : null}
 
             {commentsQuery.isLoading && comments.length === 0 ? (
               <div className="flex-center py-8">
@@ -477,7 +490,7 @@ function ForumTopicPage({ topicId }: ForumTopicPageProps) {
                         <ThumbsUp className="size-3" />
                         <span>{comment.likeCount}</span>
                       </Button>
-                      {!topic.isLocked && (
+                      {access.canInteract && !topic.isLocked && (
                         <Button
                           variant="ghost"
                           size="xs"
@@ -510,7 +523,7 @@ function ForumTopicPage({ topicId }: ForumTopicPageProps) {
                                 {rep.replyToName && <span>回复 {rep.replyToName}</span>}
                                 <span className="tabular-nums">{formatDateTime(rep.createAt)}</span>
                               </div>
-                              {!topic.isLocked && (
+                              {access.canInteract && !topic.isLocked && (
                                 <Button
                                   variant="ghost"
                                   size="xs"
@@ -567,7 +580,9 @@ function ForumTopicPage({ topicId }: ForumTopicPageProps) {
       )}
 
       <Dialog
-        open={Boolean(replyTarget)}
+        open={
+          access.canView && access.canInteract && Boolean(topic && !topic.isLocked && replyTarget)
+        }
         onOpenChange={(open) => {
           if (!open) setReplyTarget(null)
         }}
@@ -588,7 +603,7 @@ function ForumTopicPage({ topicId }: ForumTopicPageProps) {
                 value={replyText}
                 onChange={(e) => setReplyText(e.target.value)}
                 placeholder="输入回复内容..."
-                maxLength={500}
+                maxLength={233}
               />
             </FormField>
 
