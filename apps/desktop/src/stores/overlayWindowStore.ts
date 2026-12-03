@@ -13,6 +13,13 @@ import { desktopKvGet, desktopKvSet, readPreviousDesktopKv } from '../tauri/stor
 import { biliAccountStore } from './biliAccountStore'
 import { danmakuClientStore } from './danmakuClientStore'
 import { desktopAuthStore } from './desktopAuthStore'
+import {
+  eventViewer,
+  goldViewer,
+  mergeGiftViewer,
+  type GiftViewer,
+  type OnlineGoldUser,
+} from './giftThanks'
 import { infoStore, type OfficialStatsSnapshot } from './infoStore'
 import { migrateDanmakuSettings, migrateGiftSettings } from './legacyOverlaySettings'
 
@@ -81,6 +88,7 @@ export interface GiftWindowSettings {
   minPrice: number
   mergeWindowSeconds: number
   rankDisplayCount: number
+  onlineThresholdMinutes: number
   rankViewMode: 'thank' | 'rank' | 'guard' | 'online'
   dedupeThankList: boolean
 }
@@ -156,6 +164,7 @@ const DEFAULT_GIFT_SETTINGS: GiftWindowSettings = {
   minPrice: 0,
   mergeWindowSeconds: 8,
   rankDisplayCount: 30,
+  onlineThresholdMinutes: 20,
   rankViewMode: 'thank',
   dedupeThankList: true,
 }
@@ -167,7 +176,8 @@ interface OverlayWindowState {
   giftSettings: GiftWindowSettings
   danmakuFeed: DanmakuEventModel[]
   giftList: AggregatedGiftEntry[]
-  onlineGoldUsers: Array<{ uid: number; name: string; score: number; guardLevel: number }>
+  giftActivity: { roomId: number; viewers: Map<string, GiftViewer> }
+  giftGoldViewers: { roomId: number; viewers: GiftViewer[] }
   stats: OfficialStatsSnapshot
   init: () => Promise<void>
   openWindow: (kind: 'danmaku' | 'gift') => Promise<void>
@@ -181,7 +191,6 @@ interface OverlayWindowState {
   clearGiftFeed: () => void
   pushTestEvent: (kind: 'danmaku' | 'gift') => void
   refreshOnlineGoldRank: () => Promise<void>
-  getThankSummaryText: () => string
 }
 
 let danmakuBc: BroadcastChannel | null = null
@@ -264,7 +273,8 @@ export const overlayWindowStore = createStore<OverlayWindowState>((set, get) => 
   giftSettings: DEFAULT_GIFT_SETTINGS,
   danmakuFeed: [],
   giftList: [],
-  onlineGoldUsers: [],
+  giftActivity: { roomId: 0, viewers: new Map() },
+  giftGoldViewers: { roomId: 0, viewers: [] },
   stats: infoStore.getState().officialStats,
 
   async init() {
@@ -314,7 +324,6 @@ export const overlayWindowStore = createStore<OverlayWindowState>((set, get) => 
               type: 'sync-state',
               settings: get().giftSettings,
               gifts: get().giftList,
-              onlineGoldUsers: get().onlineGoldUsers,
             })
           }
         }
@@ -323,6 +332,19 @@ export const overlayWindowStore = createStore<OverlayWindowState>((set, get) => 
 
     if (!unsubDanmakuClient) {
       unsubDanmakuClient = danmakuClientStore.getState().onEvent((event) => {
+        const existingActivity = get().giftActivity
+        if (event.kind === 'liveStart' && existingActivity.roomId === event.roomId) {
+          set({ giftActivity: { roomId: event.roomId, viewers: new Map() } })
+        }
+        const viewer = eventViewer(event)
+        if (viewer) {
+          const viewers = new Map(
+            existingActivity.roomId === event.roomId ? existingActivity.viewers : [],
+          )
+          const previous = viewers.get(viewer.id)
+          viewers.set(viewer.id, previous ? mergeGiftViewer(previous, viewer) : viewer)
+          set({ giftActivity: { roomId: event.roomId, viewers } })
+        }
         const { filterTypes, maxDanmakuCount } = get().danmakuSettings
         const kind = event.kind
         if (kind in filterTypes && filterTypes[kind as keyof typeof filterTypes]) {
@@ -511,28 +533,29 @@ export const overlayWindowStore = createStore<OverlayWindowState>((set, get) => 
   async refreshOnlineGoldRank() {
     const auth = desktopAuthStore.getState()
     if (!auth.account) return
+    const roomId = auth.account.biliRoomId
     if (auth.isDemoMode) {
-      set({
-        onlineGoldUsers: [
-          { uid: 10001, name: '北极星', score: 198, guardLevel: 3 },
-          { uid: 10002, name: '青柠气泡', score: 66, guardLevel: 0 },
-          { uid: 10003, name: '阿橘', score: 30, guardLevel: 2 },
-        ],
-      })
+      const sample = [
+        { uid: 10001, name: '北极星', score: 198, guard_level: 3 },
+        { uid: 10002, name: '青柠气泡', score: 66, guard_level: 0 },
+        { uid: 10003, name: '阿橘', score: 30, guard_level: 2 },
+      ]
+      const now = Date.now()
+      set({ giftGoldViewers: { roomId, viewers: sample.map((user) => goldViewer(user, now)) } })
       return
     }
     const cookie = biliAccountStore.getState().getMainAccount()?.cookie
-    if (!cookie || !auth.account.biliRoomId || !auth.account.biliUserId) return
+    if (!cookie || !roomId || !auth.account.biliUserId) return
     try {
       const [goldRes, giftEvents] = await Promise.all([
         biliGetJson<{
-          OnlineRankItem?: Array<{ uid: number; name: string; score: number; guard_level: number }>
+          OnlineRankItem?: OnlineGoldUser[]
         }>(
           'https://api.live.bilibili.com/xlive/general-interface/v1/rank/getOnlineGoldRank',
           cookie,
           {
             ruid: auth.account.biliUserId,
-            roomId: auth.account.biliRoomId,
+            roomId,
             page: 1,
             pageSize: 50,
           },
@@ -540,15 +563,16 @@ export const overlayWindowStore = createStore<OverlayWindowState>((set, get) => 
         get().giftList.length === 0 ? loadCurrentGiftEvents().catch(() => []) : [],
       ])
 
+      const currentAccount = desktopAuthStore.getState().account
+      if (currentAccount?.id !== auth.account.id || currentAccount.biliRoomId !== roomId) return
       if (goldRes?.OnlineRankItem) {
-        const users = goldRes.OnlineRankItem.map((u) => ({
-          uid: u.uid,
-          name: u.name,
-          score: u.score,
-          guardLevel: u.guard_level,
-        }))
-        set({ onlineGoldUsers: users })
-        giftBc?.postMessage({ type: 'online-gold', users })
+        const now = Date.now()
+        set({
+          giftGoldViewers: {
+            roomId,
+            viewers: goldRes.OnlineRankItem.map((user) => goldViewer(user, now)),
+          },
+        })
       }
 
       if (get().giftList.length === 0 && giftEvents.length > 0) {
@@ -574,32 +598,6 @@ export const overlayWindowStore = createStore<OverlayWindowState>((set, get) => 
     } catch {
       // ignore poll error
     }
-  },
-
-  getThankSummaryText() {
-    const { giftList, giftSettings } = get()
-    const filtered = giftList.filter(
-      (g) =>
-        giftSettings.filterTypes.includes(g.type) && g.totalPrice >= (giftSettings.minPrice || 0),
-    )
-    if (filtered.length === 0) return '暂无符合条件的打赏记录'
-    if (!giftSettings.dedupeThankList) {
-      return filtered
-        .map((g) => `感谢 ${g.uname} 赠送 ${g.name} x${g.count} (¥${g.totalPrice})`)
-        .join('\n')
-    }
-    const byUser = new Map<string, { uname: string; total: number }>()
-    for (const item of filtered) {
-      const key = item.uid > 0 ? String(item.uid) : item.uname
-      const prev = byUser.get(key)
-      byUser.set(key, {
-        uname: item.uname,
-        total: Number(((prev?.total ?? 0) + item.totalPrice).toFixed(2)),
-      })
-    }
-    return `感谢以下老板的支持：${Array.from(byUser.values())
-      .map((u) => `${u.uname}(¥${u.total})`)
-      .join('、')}`
   },
 }))
 

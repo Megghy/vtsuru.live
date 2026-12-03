@@ -57,7 +57,7 @@ test('desktop gift history loads only finished streams and refreshes the selecte
   })
 
   await page.goto(`${baseUrl()}/client/gift-window-manage`)
-  await expect(page.getByRole('heading', { name: '本场感谢名单汇总' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '本场礼物流水' })).toBeVisible()
   expect(requested).toEqual([])
   await page.getByRole('tab', { name: '往期榜单' }).click()
   const panel = page.getByRole('tabpanel', { name: '往期榜单' })

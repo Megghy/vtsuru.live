@@ -1,6 +1,5 @@
 import {
   Button,
-  CopyButton,
   Empty,
   FormField,
   GoogleFontPicker,
@@ -22,6 +21,7 @@ import {
 import { Coins, Lock, MessageSquare, RotateCcw, Sparkles, Unlock } from 'lucide-react'
 
 import { GiftWindowHistoryPanel } from '../components/GiftWindowHistoryPanel'
+import { GiftWindowThankPanel } from '../components/GiftWindowThankPanel'
 import { SectionCard } from '../components/SectionCard'
 import { useOverlayWindowStore } from '../stores/overlayWindowStore'
 
@@ -180,13 +180,14 @@ export function GiftWindowManagerPage() {
   const open = useOverlayWindowStore((s) => s.giftOpen)
   const cfg = useOverlayWindowStore((s) => s.giftSettings)
   const giftList = useOverlayWindowStore((s) => s.giftList)
+    .filter((gift) => cfg.filterTypes.includes(gift.type) && gift.totalPrice >= cfg.minPrice)
+    .toSorted((a, b) =>
+      cfg.sortBy === 'price' ? b.totalPrice - a.totalPrice : b.timestamp - a.timestamp,
+    )
   const toggleWindow = useOverlayWindowStore((s) => s.toggleWindow)
   const resetPosition = useOverlayWindowStore((s) => s.resetPosition)
   const update = useOverlayWindowStore((s) => s.updateGiftSettings)
   const pushTestEvent = useOverlayWindowStore((s) => s.pushTestEvent)
-  const getThankSummaryText = useOverlayWindowStore((s) => s.getThankSummaryText)
-
-  const summaryText = getThankSummaryText()
 
   return (
     <div className="flex flex-col gap-4 p-4">
@@ -225,6 +226,7 @@ export function GiftWindowManagerPage() {
       <Tabs defaultValue="current">
         <TabsList>
           <TabsTrigger value="current">本场礼物</TabsTrigger>
+          <TabsTrigger value="thanks">下播感谢</TabsTrigger>
           <TabsTrigger value="history">往期榜单</TabsTrigger>
         </TabsList>
         <TabsContent
@@ -266,34 +268,35 @@ export function GiftWindowManagerPage() {
                     />
                   </FormField>
                 </div>
-
-                <SettingRow title="感谢名单按用户去重合并">
-                  <Switch
-                    checked={cfg.dedupeThankList}
-                    onCheckedChange={(v) => void update({ dedupeThankList: v })}
-                  />
-                </SettingRow>
               </div>
             </SectionCard>
 
-            <SectionCard
-              title="本场感谢名单汇总"
-              actions={
-                <CopyButton
-                  text={summaryText}
-                  label="复制感谢文本"
-                />
-              }
-            >
-              {giftList.length === 0 ? (
-                <Empty description="暂无礼物流水" />
+            <SectionCard title="本场礼物流水">
+              {giftList.length ? (
+                <ul className="max-h-72 divide-y overflow-y-auto scrollbar-thin">
+                  {giftList.map((gift) => (
+                    <li
+                      key={gift.id}
+                      className="flex-between gap-3 py-2"
+                    >
+                      <span className="font-medium">{gift.uname}</span>
+                      <span className="text-muted-foreground">
+                        {gift.name} ×{gift.count}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               ) : (
-                <pre className="whitespace-pre-wrap text-xs text-muted-foreground rounded bg-muted/30 p-3 max-h-[300px] overflow-y-auto">
-                  {summaryText}
-                </pre>
+                <Empty description="暂无礼物流水" />
               )}
             </SectionCard>
           </div>
+        </TabsContent>
+        <TabsContent
+          value="thanks"
+          className="mt-4"
+        >
+          <GiftWindowThankPanel />
         </TabsContent>
         <TabsContent
           value="history"
