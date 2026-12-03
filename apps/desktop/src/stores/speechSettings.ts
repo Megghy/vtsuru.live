@@ -207,7 +207,7 @@ export function migrateSpeechSettings(
     mimo: { ...mimo, mimoVoice: normalizeMimoVoice(mimo.mimoVoice) },
     openai: { ...DEFAULT_OPENAI_TTS, ...saved.providers?.openai, ...saved.openai },
     customApiUrl: migrateCustomUrl(saved),
-    outputDeviceId: saved.outputDeviceId ?? defaults.outputDeviceId,
+    outputDeviceId: saved.outputDeviceId || defaults.outputDeviceId,
     combineGiftDelay: Math.min(
       MAX_GIFT_COMBINE_SECONDS,
       Math.max(0, saved.combineGiftDelay ?? (fromVue ? 2 : defaults.combineGiftDelay)),

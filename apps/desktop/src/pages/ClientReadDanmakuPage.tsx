@@ -24,6 +24,7 @@ import { useState } from 'react'
 import { SectionCard } from '../components/SectionCard'
 import type { SpeechSettings } from '../stores/speechSettings'
 import { useSpeechStore } from '../stores/speechStore'
+import { SpeechAudioOutputField } from './SpeechAudioOutputField'
 import { SpeechBroadcastPanel } from './SpeechBroadcastPanel'
 import { SpeechHostedVoiceFields } from './SpeechHostedVoiceFields'
 import { SpeechMimoFields } from './SpeechMimoFields'
@@ -160,6 +161,13 @@ function SpeechEnginePanel({
             />
           </FormField>
         </div>
+
+        {provider !== 'browser' && (
+          <SpeechAudioOutputField
+            value={settings.outputDeviceId}
+            onChange={(outputDeviceId) => updateSettings({ outputDeviceId })}
+          />
+        )}
 
         <div className="flex gap-2 pt-1">
           <Input

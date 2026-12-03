@@ -171,3 +171,53 @@ test('desktop previews a hosted MiMo voice and retains its style tag', async ({ 
   await expect(style).toHaveValue('<开心>')
   await page.screenshot({ path: info.outputPath('desktop-mimo-speech.png') })
 })
+
+test('desktop routes audio speech to a saved output and lets users recover when it disappears', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(MediaDevices.prototype, 'enumerateDevices', {
+      configurable: true,
+      value: async () => [
+        { kind: 'audiooutput', deviceId: 'default', label: 'Default device' },
+        { kind: 'audioinput', deviceId: 'fixture-mic', label: 'Fixture microphone' },
+        ...(sessionStorage.getItem('fixture-unplugged')
+          ? []
+          : [{ kind: 'audiooutput', deviceId: 'fixture-output', label: 'Fixture speakers' }]),
+      ],
+    })
+    HTMLMediaElement.prototype.setSinkId = async function (id) {
+      document.documentElement.dataset.fixtureSink = id
+    }
+  })
+  await page.route(/\/api\//, (route) => route.fulfill({ json: { code: 200, data: {} } }))
+  await page.route('**/speech-output.wav?*', (route) =>
+    route.fulfill({ contentType: 'audio/wav', body: silentWave(0.2) }),
+  )
+  await page.goto(`${baseUrl()}/client/read-danmaku?demo=1`)
+  const output = page.getByRole('combobox', { name: '音频输出设备' })
+  await expect(output).toHaveCount(0)
+  await page.getByRole('combobox', { name: '朗读引擎' }).click()
+  await page.getByRole('option', { name: '外部自定义 HTTP 音频接口' }).click()
+  await page
+    .getByRole('textbox', { name: 'HTTP API URL 模板' })
+    .fill(`${baseUrl()}/speech-output.wav?text={text}`)
+  await output.click()
+  await expect(page.getByRole('option', { name: 'Fixture microphone' })).toHaveCount(0)
+  await page.getByRole('option', { name: 'Fixture speakers' }).click()
+  await page.reload()
+  await expect(output).toContainText('Fixture speakers')
+  await page.getByRole('button', { name: '试听朗读' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-fixture-sink', 'fixture-output')
+  await expect(page.getByRole('list', { name: '处理记录' })).toContainText('已播报')
+
+  await page.evaluate(() => {
+    sessionStorage.setItem('fixture-unplugged', '1')
+    navigator.mediaDevices.dispatchEvent(new Event('devicechange'))
+  })
+  await expect(output).toContainText('已选设备不可用')
+  await output.click()
+  await page.getByRole('option', { name: '跟随系统默认输出' }).click()
+  await page.reload()
+  await expect(output).toContainText('跟随系统默认输出')
+})
