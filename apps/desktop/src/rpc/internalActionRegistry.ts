@@ -273,12 +273,14 @@ export async function scanAuthorizedDirsForScope(
 
 export async function resolveAuthorizedFileUrl(query: RpcFsResolveQuery): Promise<string | null> {
   if (!isTauriRuntime()) return null
-  const res = await safeInvoke<string>('host_resolve_authorized_file_url', { query })
-  if (res) return res
-  if ((query.scope ?? 'music') === 'music' && query.fileId) {
-    return safeInvoke<string>('resolve_local_audio_url', { fileId: query.fileId })
-  }
-  return null
+  const { scope = 'music', fileId, relativePath, fingerprint, fileName } = query
+  return strictInvoke<string | null>('host_resolve_authorized_file_url', {
+    scope,
+    fileId,
+    relativePath,
+    fingerprint,
+    fileName,
+  })
 }
 
 const REGISTRY: InternalActionSpec[] = [

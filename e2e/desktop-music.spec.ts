@@ -123,10 +123,10 @@ test.beforeEach(async ({ page }) => {
                 },
               ]
             case 'host_resolve_authorized_file_url':
-              return (args.query as { scope?: string; fileId?: string; fingerprint?: string })
-                .scope === 'music' &&
-                (args.query as { fileId?: string }).fileId === 'local-01' &&
-                (args.query as { fingerprint?: string }).fingerprint === 'fixture-fingerprint'
+              if (args.scope !== 'music') throw new Error('missing or invalid scope')
+              return args.fileId === 'local-01' &&
+                args.relativePath === '本地伴奏.wav' &&
+                args.fingerprint === 'fixture-fingerprint'
                 ? '/music-fixture/local.wav'
                 : null
             case 'plugin:path|dirname':
