@@ -3,6 +3,7 @@ import { Alert, AlertDescription, Button, confirm, Empty, FormField, Input, Spin
 import { RefreshCw, Trash2 } from 'lucide-react'
 import { useId, useState } from 'react'
 
+import { NeteaseLibraryImportDialog } from '../components/NeteaseLibraryImportDialog'
 import { SectionCard } from '../components/SectionCard'
 import { useDesktopMusicLibraryMutation } from '../components/useDesktopMusicLibraryMutation'
 import { useDesktopAuth } from '../stores/desktopAuthStore'
@@ -38,6 +39,7 @@ export function SiteMusicLibrarySection() {
       title="站内闲置曲库"
       actions={
         <div className="flex flex-wrap gap-2">
+          <NeteaseLibraryImportDialog existing={library.data ?? []} />
           <Button
             variant="outline"
             disabled={mutation.isPending}

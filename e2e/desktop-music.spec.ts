@@ -85,6 +85,14 @@ test.beforeEach(async ({ page }) => {
               return [
                 { id: 42, name: '测试伴奏', author: ['测试歌手', '合唱歌手'], durationMs: 60000 },
               ]
+            case 'netease_playlist':
+              if (args.playlistId !== 5678 || sessionStorage.getItem('fixtureNeteaseRemote'))
+                throw new Error('本机歌单暂不可读取')
+              return [
+                { id: 41, name: '已收录曲目', author: [], sourceId: '41' },
+                { id: 45, name: '待导入曲目', author: ['原唱'], sourceId: '45' },
+                { id: 46, name: '跳过曲目', author: [] },
+              ]
             case 'netease_resolve_audio':
               resolvedSongs.push(Number(args.songId))
               return {
@@ -928,3 +936,61 @@ test('desktop updates the shared account library from search results and the son
   await expect(page.getByText('站内闲置曲库暂无可播放曲目')).toBeVisible()
   expect(clearCount).toBe(1)
 })
+
+for (const origin of ['native', 'server'] as const) {
+  test(`desktop imports selected NetEase playlist tracks using ${origin} resolution`, async ({
+    page,
+  }) => {
+    let serverReads = 0
+    let added: AddSongModel[] = []
+    await page.route('**/api/song-list/get-netease-list?*', (route) => {
+      expect(new URL(route.request().url()).searchParams.get('id')).toBe('5678')
+      serverReads++
+      return route.fulfill({
+        json: {
+          code: 200,
+          data: [
+            { id: 41, name: '已收录曲目', author: [], from: 1 },
+            { id: 45, name: '待导入曲目', author: ['原唱'], from: 1 },
+            { id: 46, name: '跳过曲目', author: [], from: 1 },
+          ],
+        },
+      })
+    })
+    await page.route('**/api/music-request/get', (route) =>
+      route.fulfill({
+        json: {
+          code: 200,
+          data: [
+            { id: 41, name: '已收录曲目', author: [], key: 'stored41', from: 1 },
+            ...added.map((song) => ({ ...song, key: String(song.id) })),
+          ],
+        },
+      }),
+    )
+    await page.route('**/api/music-request/add', (route) => {
+      added = route.request().postDataJSON() as AddSongModel[]
+      return route.fulfill({ json: { code: 200, data: added } })
+    })
+    if (origin === 'server')
+      await page.evaluate(() => sessionStorage.setItem('fixtureNeteaseRemote', '1'))
+    await page.reload()
+    const library = page.getByRole('list', { name: '站内闲置曲库' })
+    await expect(library).toContainText('已收录曲目')
+    await page.getByRole('button', { name: '网易云歌单', exact: true }).click()
+    const importDialog = page.getByRole('dialog', { name: '导入网易云歌单' })
+    await importDialog
+      .getByRole('textbox', { name: '歌单链接或 ID' })
+      .fill('https://music.163.com/#/playlist?id=5678')
+    await importDialog.getByRole('button', { name: '解析歌单' }).click()
+    await expect(importDialog.getByRole('checkbox', { name: '已收录曲目' })).toBeDisabled()
+    await importDialog.getByRole('checkbox', { name: '跳过曲目' }).click()
+    await importDialog.getByRole('button', { name: '导入所选曲目 (1)' }).click()
+    await expect(importDialog).toHaveCount(0)
+    await expect(library).toContainText('待导入曲目')
+    expect(added).toEqual([
+      { id: 45, name: '待导入曲目', author: ['原唱'], from: 1, sourceId: '45' },
+    ])
+    expect(serverReads).toBe(origin === 'native' ? 0 : 1)
+  })
+}
