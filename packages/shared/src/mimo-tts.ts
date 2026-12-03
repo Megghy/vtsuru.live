@@ -4,6 +4,14 @@ export interface MimoTtsSettings {
   mimoApiKey: string
 }
 
+export interface MimoVoiceDraft {
+  name: string
+  type: 'clone' | 'design'
+  description?: string
+  directorNote: string
+  audioFile?: File
+}
+
 export const DEFAULT_MIMO_TTS: MimoTtsSettings = {
   mimoVoice: '冰糖',
   mimoStyleTag: '',

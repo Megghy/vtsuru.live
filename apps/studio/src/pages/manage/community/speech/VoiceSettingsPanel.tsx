@@ -1,5 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { listCosyVoiceCustomVoices } from '@vtsuru/api'
+import {
+  listCosyVoiceCustomVoices,
+  previewMimoCustomVoice,
+  removeMimoCustomVoice,
+  saveMimoCustomVoice,
+} from '@vtsuru/api'
 import type { ResponseMimoCustomVoice } from '@vtsuru/api/generated'
 import { DEFAULT_MIMO_TTS } from '@vtsuru/shared'
 import {
@@ -8,53 +13,26 @@ import {
   Badge,
   Button,
   CosyVoiceTtsFields,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Empty,
   FormField,
   Input,
+  MimoVoiceManager,
   OpenAiTtsFields,
-  Popconfirm,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
   SettingRow,
-  SimpleTooltip,
   Slider,
   Switch,
-  Textarea,
   toast,
 } from '@vtsuru/ui'
-import {
-  Activity,
-  CheckCircle2,
-  Mic,
-  Pencil,
-  Play,
-  Plus,
-  RefreshCw,
-  Trash2,
-  Upload,
-  Volume2,
-} from 'lucide-react'
+import { Activity, CheckCircle2, Play, RefreshCw, Volume2 } from 'lucide-react'
 import { useState } from 'react'
 
 import { useAccount } from '../../../../auth/useAccount'
 import { SectionCard } from '../SectionCard'
-import {
-  AZURE_LANGUAGES,
-  checkTtsHealth,
-  createMimoCustomVoice,
-  fetchProviderVoices,
-  removeMimoCustomVoice,
-  updateMimoCustomVoice,
-} from './providers'
+import { AZURE_LANGUAGES, checkTtsHealth, fetchProviderVoices } from './providers'
 import { PROVIDER_CARDS, type SpeechSettings, type VoiceOption } from './types'
 
 interface VoiceSettingsPanelProps {
@@ -63,186 +41,6 @@ interface VoiceSettingsPanelProps {
   onRefreshMimoCustomVoices: () => Promise<void>
   onUpdateSettings: (updater: (prev: SpeechSettings) => SpeechSettings) => void
   onTestSpeak: (text: string) => void
-}
-
-function MimoCustomVoiceDialog(props: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  editing: ResponseMimoCustomVoice | null
-  onSaved: () => Promise<void>
-}) {
-  const { open, onOpenChange, editing, onSaved } = props
-  const [name, setName] = useState(editing?.name ?? '')
-  const [voiceType, setVoiceType] = useState<'clone' | 'design'>('clone')
-  const [description, setDescription] = useState(editing?.description ?? '')
-  const [directorNote, setDirectorNote] = useState(editing?.directorNote ?? '')
-  const [audioFile, setAudioFile] = useState<File | null>(null)
-  const [submitting, setSubmitting] = useState(false)
-
-  const handlePickAudio = () => {
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = 'audio/*'
-    input.onchange = () => {
-      setAudioFile(input.files?.[0] ?? null)
-    }
-    input.click()
-  }
-
-  const handleSubmit = async () => {
-    const trimmedName = name.trim()
-    if (!trimmedName) {
-      toast.warning('请填写音色名称')
-      return
-    }
-    if (!editing) {
-      if (voiceType === 'clone' && !audioFile) {
-        toast.warning('声音复刻模式请上传参考音频')
-        return
-      }
-      if (voiceType === 'design' && !description.trim()) {
-        toast.warning('声音设计模式请填写音色描述')
-        return
-      }
-    }
-    setSubmitting(true)
-    try {
-      if (editing) {
-        await updateMimoCustomVoice(editing.id, {
-          description: editing.type === 'design' ? description.trim() : undefined,
-          directorNote: directorNote.trim(),
-        })
-        toast.success('已更新自定义音色')
-      } else {
-        await createMimoCustomVoice({
-          name: trimmedName,
-          type: voiceType,
-          description: description.trim() || undefined,
-          directorNote: directorNote.trim() || undefined,
-          audioFile: audioFile ?? undefined,
-        })
-        toast.success('已创建自定义音色')
-      }
-      await onSaved()
-      onOpenChange(false)
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : '保存自定义音色失败')
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={onOpenChange}
-    >
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{editing ? '编辑自定义音色' : '新增 MiMo 自定义音色'}</DialogTitle>
-          <DialogDescription className="text-xs">
-            支持声音复刻（上传 3~15 秒参考干声）或声音设计（使用自然语言描述目标音色）
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-3 py-1">
-          <FormField
-            label="音色名称"
-            required
-          >
-            <Input
-              value={name}
-              readOnly={Boolean(editing)}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="例如：温柔电台声线"
-            />
-          </FormField>
-
-          {!editing && (
-            <FormField label="创建方式">
-              <Select
-                value={voiceType}
-                onValueChange={(v) => setVoiceType((v as 'clone' | 'design') ?? 'clone')}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="clone">声音复刻（上传参考音频）</SelectItem>
-                  <SelectItem value="design">声音设计（自然语言描述）</SelectItem>
-                </SelectContent>
-              </Select>
-            </FormField>
-          )}
-
-          {(editing?.type === 'design' || (!editing && voiceType === 'design')) && (
-            <FormField
-              label="音色描述"
-              required
-              description="描述年龄、性别、音色质感与语速风格"
-            >
-              <Textarea
-                rows={3}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="例如：20 岁左右的清甜少女音，说话略带微笑感，咬字清晰轻快"
-              />
-            </FormField>
-          )}
-
-          {!editing && voiceType === 'clone' && (
-            <FormField
-              label="参考音频"
-              required
-              description="建议 3~15 秒清晰无背景音 WAV/MP3"
-            >
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  onClick={handlePickAudio}
-                >
-                  <Upload className="size-3.5" />
-                  {audioFile ? '更换音频' : '选择音频文件'}
-                </Button>
-                {audioFile && (
-                  <span className="text-xs text-muted-foreground truncate max-w-48">
-                    {audioFile.name}
-                  </span>
-                )}
-              </div>
-            </FormField>
-          )}
-
-          <FormField
-            label="导演提示词 (可选)"
-            description="用于微调语气或停顿风格"
-          >
-            <Input
-              value={directorNote}
-              onChange={(e) => setDirectorNote(e.target.value)}
-              placeholder="例如：语气热情欢快，句尾略微上扬"
-            />
-          </FormField>
-        </div>
-
-        <DialogFooter>
-          <Button
-            variant="ghost"
-            onClick={() => onOpenChange(false)}
-          >
-            取消
-          </Button>
-          <Button
-            variant="brand"
-            disabled={submitting}
-            onClick={() => void handleSubmit()}
-          >
-            {submitting ? '保存中...' : '保存'}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
 }
 
 export function VoiceSettingsPanel({
@@ -256,8 +54,6 @@ export function VoiceSettingsPanel({
   const [previewText, setPreviewText] = useState('这是一条读弹幕语音测试消息，欢迎来到直播间！')
   const [healthText, setHealthText] = useState<string | null>(null)
   const [checkingHealth, setCheckingHealth] = useState(false)
-  const [mimoDialogOpen, setMimoDialogOpen] = useState(false)
-  const [editingMimoVoice, setEditingMimoVoice] = useState<ResponseMimoCustomVoice | null>(null)
 
   const voicesQuery = useQuery({
     queryKey: ['speech', 'voices', settings.provider, isDemoMode],
@@ -309,25 +105,6 @@ export function VoiceSettingsPanel({
       else toast.error(res.statusText)
     } finally {
       setCheckingHealth(false)
-    }
-  }
-
-  const handleDeleteMimoCustom = async (id: number) => {
-    try {
-      await removeMimoCustomVoice(id)
-      if (settings.providers.mimo.mimoVoice === `custom:${id}`) {
-        onUpdateSettings((prev) => ({
-          ...prev,
-          providers: {
-            ...prev.providers,
-            mimo: { ...prev.providers.mimo, mimoVoice: DEFAULT_MIMO_TTS.mimoVoice },
-          },
-        }))
-      }
-      await onRefreshMimoCustomVoices()
-      toast.success('已删除自定义音色')
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : '删除失败')
     }
   }
 
@@ -606,101 +383,41 @@ export function VoiceSettingsPanel({
                 />
               </FormField>
 
-              <div className="rounded-lg border border-border p-3 space-y-2.5 bg-muted/20">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-                    <Mic className="size-3.5" />
-                    我的 MiMo 自定义音色 ({mimoCustomVoices.length})
-                  </div>
-                  <Button
-                    variant="outline"
-                    disabled={isDemoMode || !account}
-                    onClick={() => {
-                      setEditingMimoVoice(null)
-                      setMimoDialogOpen(true)
-                    }}
-                  >
-                    <Plus className="size-3.5" />
-                    创建自定义音色
-                  </Button>
-                </div>
-
-                {mimoCustomVoices.length === 0 ? (
-                  <Empty description="暂无自定义音色，点击右上角可上传音频复刻或描述设计" />
-                ) : (
-                  <div className="space-y-1.5">
-                    {mimoCustomVoices.map((cv) => {
-                      const active = settings.providers.mimo.mimoVoice === `custom:${cv.id}`
-                      return (
-                        <div
-                          key={cv.id}
-                          className="flex items-center justify-between gap-2 rounded-md border border-border/70 bg-background px-2.5 py-1.5 text-xs"
-                        >
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-medium truncate">{cv.name}</span>
-                              <Badge variant="outline">
-                                {cv.type === 'clone' ? '复刻' : '设计'}
-                              </Badge>
-                              {active && <Badge variant="default">使用中</Badge>}
-                            </div>
-                            {cv.directorNote && (
-                              <p className="text-[11px] text-muted-foreground truncate">
-                                {cv.directorNote}
-                              </p>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <Button
-                              variant={active ? 'secondary' : 'outline'}
-                              onClick={() =>
-                                onUpdateSettings((prev) => ({
-                                  ...prev,
-                                  providers: {
-                                    ...prev.providers,
-                                    mimo: {
-                                      ...prev.providers.mimo,
-                                      mimoVoice: `custom:${cv.id}`,
-                                    },
-                                  },
-                                }))
-                              }
-                            >
-                              {active ? '已选' : '使用'}
-                            </Button>
-                            <SimpleTooltip content="编辑">
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => {
-                                  setEditingMimoVoice(cv)
-                                  setMimoDialogOpen(true)
-                                }}
-                              >
-                                <Pencil className="size-3.5" />
-                              </Button>
-                            </SimpleTooltip>
-                            <Popconfirm
-                              title="删除自定义音色"
-                              description={`确定删除「${cv.name}」吗？`}
-                              destructive
-                              onConfirm={() => void handleDeleteMimoCustom(cv.id)}
-                            >
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="text-destructive"
-                              >
-                                <Trash2 className="size-3.5" />
-                              </Button>
-                            </Popconfirm>
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
-              </div>
+              <MimoVoiceManager
+                voices={mimoCustomVoices}
+                value={settings.providers.mimo.mimoVoice}
+                disabled={isDemoMode || !account}
+                onSelect={(mimoVoice) =>
+                  onUpdateSettings((prev) => ({
+                    ...prev,
+                    providers: { ...prev.providers, mimo: { ...prev.providers.mimo, mimoVoice } },
+                  }))
+                }
+                save={async (draft, id) => {
+                  await saveMimoCustomVoice(draft, id)
+                  await onRefreshMimoCustomVoices()
+                }}
+                remove={async (id) => {
+                  await removeMimoCustomVoice(id)
+                  onUpdateSettings((prev) => {
+                    if (prev.providers.mimo.mimoVoice !== `custom:${id}`) return prev
+                    return {
+                      ...prev,
+                      providers: {
+                        ...prev.providers,
+                        mimo: { ...prev.providers.mimo, mimoVoice: DEFAULT_MIMO_TTS.mimoVoice },
+                      },
+                    }
+                  })
+                  await onRefreshMimoCustomVoices()
+                }}
+                preview={(text, draft, signal) =>
+                  previewMimoCustomVoice(text, draft, {
+                    apiKey: settings.providers.mimo.mimoApiKey,
+                    signal,
+                  })
+                }
+              />
             </div>
           )}
 
@@ -937,16 +654,6 @@ export function VoiceSettingsPanel({
           </div>
         </div>
       </SectionCard>
-
-      {mimoDialogOpen && (
-        <MimoCustomVoiceDialog
-          key={editingMimoVoice?.id ?? 'new'}
-          open={mimoDialogOpen}
-          onOpenChange={setMimoDialogOpen}
-          editing={editingMimoVoice}
-          onSaved={onRefreshMimoCustomVoices}
-        />
-      )}
     </div>
   )
 }

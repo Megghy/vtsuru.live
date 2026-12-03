@@ -5,19 +5,9 @@ import {
   synthesizeHostedSpeech,
   synthesizeMimoTts,
   synthesizeOpenAiTts,
-  unwrapOk,
 } from '@vtsuru/api'
-import type {
-  PostApiTtsMimoVoicesCustomBody,
-  PutApiTtsMimoVoicesCustomIdBody,
-  ResponseMimoCustomVoice,
-} from '@vtsuru/api/generated'
-import {
-  deleteApiTtsMimoVoicesCustomId,
-  getApiTtsHealth,
-  postApiTtsMimoVoicesCustom,
-  putApiTtsMimoVoicesCustomId,
-} from '@vtsuru/api/generated/tts'
+import type { ResponseMimoCustomVoice } from '@vtsuru/api/generated'
+import { getApiTtsHealth } from '@vtsuru/api/generated/tts'
 import { COSYVOICE_SYSTEM_VOICES, OPENAI_TTS_VOICES } from '@vtsuru/shared'
 import EasySpeech from 'easy-speech'
 import {
@@ -236,23 +226,6 @@ export async function checkTtsHealth(): Promise<{ ok: boolean; statusText: strin
       statusText: err instanceof Error ? err.message : 'TTS 服务不可达',
     }
   }
-}
-
-export async function createMimoCustomVoice(
-  payload: PostApiTtsMimoVoicesCustomBody,
-): Promise<void> {
-  unwrapOk(await postApiTtsMimoVoicesCustom(payload), '创建 MiMo 自定义音色失败')
-}
-
-export async function updateMimoCustomVoice(
-  id: number,
-  payload: PutApiTtsMimoVoicesCustomIdBody,
-): Promise<void> {
-  unwrapOk(await putApiTtsMimoVoicesCustomId(id, payload), '更新 MiMo 自定义音色失败')
-}
-
-export async function removeMimoCustomVoice(id: number): Promise<void> {
-  unwrapOk(await deleteApiTtsMimoVoicesCustomId(id), '删除 MiMo 自定义音色失败')
 }
 
 export type SynthesisOutput =

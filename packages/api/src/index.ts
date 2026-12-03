@@ -47,7 +47,13 @@ export {
 } from './use-setting-draft'
 
 export { fetchObsSongList } from './obs-song-list'
-export { fetchMimoCustomVoices, synthesizeMimoTts } from './mimo-tts'
+export {
+  fetchMimoCustomVoices,
+  previewMimoCustomVoice,
+  removeMimoCustomVoice,
+  saveMimoCustomVoice,
+  synthesizeMimoTts,
+} from './mimo-tts'
 export { listCosyVoiceCustomVoices, synthesizeCosyVoiceTts } from './cosyvoice-tts'
 export { synthesizeOpenAiTts } from './openai-tts'
 export {

@@ -1,11 +1,15 @@
-import { normalizeMimoVoice, type MimoTtsSettings } from '@vtsuru/shared'
+import { normalizeMimoVoice, type MimoTtsSettings, type MimoVoiceDraft } from '@vtsuru/shared'
 
 import { unwrapOk } from './client'
 import type { ResponseMimoCustomVoice } from './generated/model'
 import {
+  deleteApiTtsMimoVoicesCustomId,
   getApiTtsMimoVoicesCustom,
   getGetApiTtsMimoCustomUrl,
   getGetApiTtsMimoUrl,
+  postApiTtsMimoPreview,
+  postApiTtsMimoVoicesCustom,
+  putApiTtsMimoVoicesCustomId,
 } from './generated/tts/tts'
 import { ttsAudioUrl, type HostedSpeechAudio } from './tts-audio'
 
@@ -20,15 +24,24 @@ export async function fetchMimoCustomVoices(
 
 type Fetcher = (url: string, init?: RequestInit) => Promise<Response>
 
-async function referenceAudio(
-  url: string,
-  fetcher: Fetcher,
-  signal?: AbortSignal,
-): Promise<string> {
-  const response = await fetcher(url, { signal })
-  if (!response.ok) throw new Error('拉取参考音频失败')
-  const blob = await response.blob()
-  const mime = blob.type || (new URL(url).pathname.endsWith('.mp3') ? 'audio/mpeg' : 'audio/wav')
+export async function saveMimoCustomVoice(draft: MimoVoiceDraft, id?: number): Promise<void> {
+  if (id === undefined) {
+    unwrapOk(await postApiTtsMimoVoicesCustom(draft), '创建 MiMo 自定义音色失败')
+    return
+  }
+  const { description, directorNote, audioFile } = draft
+  unwrapOk(
+    await putApiTtsMimoVoicesCustomId(id, { description, directorNote, audioFile }),
+    '更新 MiMo 自定义音色失败',
+  )
+}
+
+export async function removeMimoCustomVoice(id: number): Promise<void> {
+  unwrapOk(await deleteApiTtsMimoVoicesCustomId(id), '删除 MiMo 自定义音色失败')
+}
+
+async function encodeAudio(blob: Blob, filename: string): Promise<string> {
+  const mime = /\.mp3(?:$|[?#])/i.test(filename) ? 'audio/mpeg' : 'audio/wav'
   const bytes = new Uint8Array(await blob.arrayBuffer())
   let binary = ''
   for (let i = 0; i < bytes.length; i += 8192) {
@@ -37,11 +50,22 @@ async function referenceAudio(
   return `data:${mime};base64,${btoa(binary)}`
 }
 
-async function customVoiceBody(
-  text: string,
-  voice: ResponseMimoCustomVoice,
+async function referenceAudio(
+  url: string,
   fetcher: Fetcher,
   signal?: AbortSignal,
+): Promise<string> {
+  const response = await fetcher(url, { signal })
+  if (!response.ok) throw new Error('拉取参考音频失败')
+  return encodeAudio(await response.blob(), url)
+}
+
+async function customVoiceBody(
+  text: string,
+  voice: Pick<ResponseMimoCustomVoice, 'type' | 'description' | 'directorNote' | 'audioUrl'>,
+  fetcher: Fetcher,
+  signal?: AbortSignal,
+  audioFile?: File,
 ) {
   if (voice.type === 'design') {
     if (!voice.description) throw new Error('自定义音色描述为空')
@@ -57,14 +81,17 @@ async function customVoiceBody(
       audio: { format: 'wav' },
     }
   }
-  if (!voice.audioUrl) throw new Error('自定义复刻音色缺少音频 URL')
+  const audio = audioFile
+    ? await encodeAudio(audioFile, audioFile.name)
+    : voice.audioUrl && (await referenceAudio(voice.audioUrl, fetcher, signal))
+  if (!audio) throw new Error('请选择参考音频')
   return {
     model: 'mimo-v2.5-tts-voiceclone',
     messages: [
       ...(voice.directorNote ? [{ role: 'user', content: voice.directorNote }] : []),
       { role: 'assistant', content: text },
     ],
-    audio: { format: 'wav', voice: await referenceAudio(voice.audioUrl, fetcher, signal) },
+    audio: { format: 'wav', voice: audio },
   }
 }
 
@@ -106,6 +133,34 @@ export async function synthesizeMimoTts(
     body = await customVoiceBody(text, match, fetcher, signal)
   }
 
+  return { kind: 'blob', blob: await requestMimoAudio(apiKey, body, fetcher, signal) }
+}
+
+export async function previewMimoCustomVoice(
+  text: string,
+  draft: MimoVoiceDraft,
+  options: { apiKey: string; fetcher?: Fetcher; signal?: AbortSignal },
+): Promise<Blob> {
+  const { apiKey, fetcher = fetch, signal } = options
+  if (!apiKey.trim()) {
+    const { type, description, directorNote, audioFile } = draft
+    const audio = await postApiTtsMimoPreview(
+      { text, type, description, directorNote, audioFile },
+      { signal },
+    )
+    if (!(audio instanceof Blob) || !audio.size) throw new Error('试听服务未返回音频')
+    return audio
+  }
+  const body = await customVoiceBody(text, draft, fetcher, signal, draft.audioFile)
+  return requestMimoAudio(apiKey.trim(), body, fetcher, signal)
+}
+
+async function requestMimoAudio(
+  apiKey: string,
+  body: object,
+  fetcher: Fetcher,
+  signal?: AbortSignal,
+): Promise<Blob> {
   const response = await fetcher(endpoint, {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
@@ -120,10 +175,5 @@ export async function synthesizeMimoTts(
   }
   const audioData = result?.choices?.[0]?.message?.audio?.data
   if (typeof audioData !== 'string' || !audioData) throw new Error('MiMo 响应中无音频数据')
-  return {
-    kind: 'blob',
-    blob: new Blob([Uint8Array.from(atob(audioData), (c) => c.charCodeAt(0))], {
-      type: 'audio/wav',
-    }),
-  }
+  return new Blob([Uint8Array.from(atob(audioData), (c) => c.charCodeAt(0))], { type: 'audio/wav' })
 }
