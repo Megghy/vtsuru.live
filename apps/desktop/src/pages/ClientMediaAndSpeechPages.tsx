@@ -19,21 +19,12 @@ import {
   TabsTrigger,
   toast,
 } from '@vtsuru/ui'
-import {
-  Download,
-  History,
-  Palette,
-  Play,
-  Plus,
-  RefreshCw,
-  Sparkles,
-  Square,
-  Zap,
-} from 'lucide-react'
+import { Download, History, Play, Plus, RefreshCw, Sparkles, Square, Zap } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { SectionCard } from '../components/SectionCard'
 import { TranscriptionProfileFields } from '../components/TranscriptionProfileFields'
+import { VtsArtMeshTint } from '../components/VtsArtMeshTint'
 import { VtsMacroLibrary } from '../components/VtsMacroLibrary'
 import { VtsPresetLibrary } from '../components/VtsPresetLibrary'
 import { useObsStore } from '../stores/obsStore'
@@ -47,6 +38,7 @@ export function ClientVtsPage() {
   const faceFound = useVtsStore((s) => s.faceFound)
   const fps = useVtsStore((s) => s.fps)
   const currentModelName = useVtsStore((s) => s.currentModelName)
+  const currentModelId = useVtsStore((s) => s.currentModelId)
   const currentModelTransform = useVtsStore((s) => s.currentModelTransform)
   const availableModels = useVtsStore((s) => s.availableModels)
   const hotkeys = useVtsStore((s) => s.hotkeys)
@@ -71,7 +63,6 @@ export function ClientVtsPage() {
   const moveModel = useVtsStore((s) => s.moveModel)
   const saveDeckTiles = useVtsStore((s) => s.saveDeckTiles)
   const runDeckTile = useVtsStore((s) => s.runDeckTile)
-  const tintModel = useVtsStore((s) => s.tintModel)
   const dropItem = useVtsStore((s) => s.dropItem)
   const injectParameters = useVtsStore((s) => s.injectParameters)
   const toggleParamHold = useVtsStore((s) => s.toggleParamHold)
@@ -83,7 +74,6 @@ export function ClientVtsPage() {
   const saveInstances = useVtsStore((s) => s.saveInstances)
 
   const [dropFile, setDropFile] = useState('')
-  const [tintHex, setTintHex] = useState('#ff88cc')
   const [injectParamId, setInjectParamId] = useState('')
   const [injectValue, setInjectValue] = useState(1)
   const [tileTitle, setTileTitle] = useState('')
@@ -380,39 +370,7 @@ export function ClientVtsPage() {
           className="mt-4"
         >
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <SectionCard title="模型材质染色">
-              <div className="flex flex-col gap-3">
-                <FormField label="目标染色色值">
-                  <Input
-                    value={tintHex}
-                    onChange={(e) => setTintHex(e.target.value)}
-                  />
-                </FormField>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    size="xs"
-                    onClick={() => void tintModel({ colorHex: tintHex })}
-                  >
-                    <Palette className="size-3.5 mr-1" />
-                    应用染色
-                  </Button>
-                  <Button
-                    size="xs"
-                    variant="secondary"
-                    onClick={() => void tintModel({ rainbow: true })}
-                  >
-                    随机彩虹色
-                  </Button>
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    onClick={() => void tintModel({ reset: true })}
-                  >
-                    恢复原色
-                  </Button>
-                </div>
-              </div>
-            </SectionCard>
+            <VtsArtMeshTint key={`${activeInstanceId}:${currentModelId}:${connected}`} />
 
             <SectionCard title="道具物理掉落">
               <div className="flex flex-col gap-3">

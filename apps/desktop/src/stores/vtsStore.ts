@@ -105,6 +105,12 @@ const OBS_LINK_KEY = 'vts.obsLink'
 const PANIC_KEY = 'vts.panic'
 const HISTORY_KEY = 'vts.history'
 
+type VtsArtMeshList = Awaited<ReturnType<VtsApiClient['artMeshList']>>
+type VtsTintMatcher = Pick<
+  Parameters<VtsApiClient['colorTint']>[0]['artMeshMatcher'],
+  'nameExact' | 'nameContains' | 'tagExact'
+>
+
 export interface VtsStoreState {
   instances: VtsInstanceConfig[]
   activeInstanceId: string
@@ -116,6 +122,7 @@ export interface VtsStoreState {
   lastRttMs: number
   currentModelId: string | null
   currentModelName: string | null
+  artMeshes: VtsArtMeshList | null
   currentModelTransform: { positionX: number; positionY: number; size: number; rotation: number }
   availableModels: VtsModelItem[]
   hotkeys: VtsHotkeyItem[]
@@ -172,11 +179,12 @@ export interface VtsStoreState {
   ) => Promise<void>
   panicCalibrate: () => Promise<void>
   panicResetPhysics: () => Promise<void>
+  selectArtMeshes: (selected: string[]) => Promise<string[] | null>
   tintModel: (params: {
     colorHex?: string
     rainbow?: boolean
     reset?: boolean
-    nameContains?: string[]
+    matcher?: VtsTintMatcher
   }) => Promise<{ ok: boolean; message?: string }>
   dropItem: (params: {
     fileName: string
@@ -243,6 +251,7 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
   lastRttMs: 0,
   currentModelId: null,
   currentModelName: null,
+  artMeshes: null,
   currentModelTransform: { positionX: 0, positionY: -0.1, size: -25, rotation: 0 },
   availableModels: [],
   hotkeys: [],
@@ -340,6 +349,15 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
         lastRttMs: 3,
         currentModelId: 'demo-star-model',
         currentModelName: '星汐 v2.0 Live2D',
+        artMeshes: {
+          modelLoaded: true,
+          artMeshNames: ['HairFront', 'HairBack', 'EyeLeft', 'EyeRight'],
+          artMeshTags: ['Hair', 'Eyes'],
+          artMeshGroups: [],
+          numberOfArtMeshNames: 4,
+          numberOfArtMeshTags: 2,
+          numberOfArtMeshGroups: 0,
+        },
         availableModels: [
           { modelID: 'demo-star-model', modelName: '星汐 v2.0 Live2D', modelLoaded: true },
         ],
@@ -433,27 +451,32 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
     const client = vtsClient as unknown as { disconnect?: () => void } | null
     vtsClient = null
     client?.disconnect?.()
-    set({ connected: false, connecting: false })
+    set({ connected: false, connecting: false, artMeshes: null })
     notifyVtsStatus()
   },
 
   async refreshMetadata() {
-    if (!vtsClient) return
+    const client = vtsClient
+    if (!client) return
     const t0 = performance.now()
-    const [curModel, modelsRes, hotkeysRes, exprRes, paramsRes, statsRes] = await Promise.all([
-      vtsClient.currentModel().catch(() => null),
-      vtsClient.availableModels().catch(() => null),
-      vtsClient.hotkeysInCurrentModel({}).catch(() => null),
-      vtsClient.expressionState({ details: false }).catch(() => null),
-      vtsClient.inputParameterList().catch(() => null),
-      vtsClient.statistics().catch(() => null),
-    ])
+    const [curModel, modelsRes, hotkeysRes, exprRes, paramsRes, statsRes, artMeshes] =
+      await Promise.all([
+        client.currentModel().catch(() => null),
+        client.availableModels().catch(() => null),
+        client.hotkeysInCurrentModel({}).catch(() => null),
+        client.expressionState({ details: false }).catch(() => null),
+        client.inputParameterList().catch(() => null),
+        client.statistics().catch(() => null),
+        client.artMeshList().catch(() => null),
+      ])
+    if (client !== vtsClient) return
 
     set({
       lastRttMs: Math.round(performance.now() - t0),
       fps: statsRes?.framerate ?? 60,
       currentModelId: curModel?.modelID ?? null,
       currentModelName: curModel?.modelName ?? null,
+      artMeshes,
       currentModelTransform: curModel?.modelPosition
         ? {
             positionX: curModel.modelPosition.positionX,
@@ -749,6 +772,24 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
     }
   },
 
+  async selectArtMeshes(selected) {
+    if (desktopAuthStore.getState().isDemoMode) return null
+    const client = vtsClient
+    if (!client) throw new Error('VTS 未连接')
+    const { currentModelId } = get()
+    const result = await client.artMeshSelection(
+      {
+        requestedArtMeshCount: 0,
+        activeArtMeshes: selected,
+        textOverride: '选择要染色的模型部位',
+        helpOverride: '完成后确认，所选部位会同步至 VTsuru',
+      },
+      { timeout: 120_000 },
+    )
+    if (client !== vtsClient || get().currentModelId !== currentModelId) return null
+    return result.success ? result.activeArtMeshes : null
+  },
+
   async tintModel(params) {
     if (desktopAuthStore.getState().isDemoMode) {
       await appendHistory(
@@ -764,7 +805,8 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
     if (!params.reset && !params.rainbow && !/^[0-9a-f]{6}$/i.test(clean))
       return { ok: false, message: '颜色须为六位十六进制值' }
     const rgb = params.reset || params.rainbow ? 0xffffff : Number.parseInt(clean, 16)
-    await vtsClient.colorTint({
+    const { matcher } = params
+    const response = await vtsClient.colorTint({
       colorTint: {
         colorR: (rgb >> 16) & 255,
         colorG: (rgb >> 8) & 255,
@@ -773,11 +815,13 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
         ...(params.rainbow ? { jeb_: true as const } : {}),
       },
       artMeshMatcher: {
-        tintAll: !params.nameContains?.length,
-        nameContains: params.nameContains,
+        tintAll: matcher === undefined,
+        ...matcher,
       },
     })
-    return { ok: true }
+    return response.matchedArtMeshes > 0
+      ? { ok: true }
+      : { ok: false, message: '没有匹配的模型部位' }
   },
 
   async dropItem(params) {
