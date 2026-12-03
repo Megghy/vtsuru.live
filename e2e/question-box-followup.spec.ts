@@ -83,10 +83,10 @@ test('sent questions group the original and replies, and retry an attached follo
     return route.fulfill({ headers, json: { code: 200, message: null, data } })
   })
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto(`${origin}/manage/question-box?token=local-e2e-fixture`, {
+  await page.goto(`${origin}/manage/question-box?send=1&token=local-e2e-fixture`, {
     waitUntil: 'domcontentloaded',
   })
-  await page.getByRole('tab', { name: '我发送的' }).click()
+  await expect(page.getByRole('tab', { name: '我发送的' })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByText('原问题已删除')).toBeVisible()
   await expect(page.getByText('不可追问的问题')).toBeVisible()
   const panel = page.getByRole('tabpanel', { name: '我发送的' })
@@ -147,4 +147,90 @@ test('sent questions group the original and replies, and retry an attached follo
     expect(files.map(({ name }) => name)).toEqual(['keep.png'])
     expect(Buffer.from(await files[0]!.arrayBuffer()).toString('base64')).toBe(pixel)
   }
+})
+
+test('question box email notifications save each switch and keep the other values', async ({
+  page,
+}) => {
+  const origin = hostUrl()
+  let settings = { recieveQA: true, recieveQAReply: true, receiveOrder: false }
+  const requests: unknown[] = []
+  const pendingReply = Promise.withResolvers<void>()
+  await page.route('**/api/**', async (route) => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    const headers = {
+      'access-control-allow-origin': origin,
+      'access-control-allow-credentials': 'true',
+      'access-control-allow-methods': 'GET, POST, OPTIONS',
+      'access-control-allow-headers': 'authorization,content-type',
+    }
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
+    if (path === '/api/account/self')
+      return route.fulfill({
+        headers,
+        json: {
+          code: 200,
+          message: null,
+          data: { id: 42, name: 'qa-fixture', settings: { sendEmail: settings } },
+        },
+      })
+    if (path === '/api/qa/get-receive')
+      return route.fulfill({
+        headers,
+        json: { code: 200, message: null, data: { questions: [], reviewCount: 0 } },
+      })
+    if (path === '/api/qa/get-tags')
+      return route.fulfill({ headers, json: { code: 200, message: null, data: [] } })
+    if (path === '/api/qa/blocked-senders')
+      return route.fulfill({
+        headers,
+        json: { code: 200, message: null, data: { anonymousHashCount: 0, blockedBiliUids: [] } },
+      })
+    if (path === '/api/qa/get-current-and-settings')
+      return route.fulfill({
+        headers,
+        json: { code: 200, message: null, data: { current: null, setting: {} } },
+      })
+    if (path === '/api/account/settings/send-email') {
+      const body = request.postDataJSON()
+      requests.push(body)
+      if (requests.length === 2) {
+        await pendingReply.promise
+        return route.fulfill({
+          headers,
+          json: { code: 400, message: '邮件设置保存失败', data: null },
+        })
+      }
+      settings = body
+      return route.fulfill({ headers, json: { code: 200, message: null, data: true } })
+    }
+    return route.fulfill({ headers, json: { code: 200, message: null, data: [] } })
+  })
+  await page.goto(`${origin}/manage/question-box?token=local-e2e-fixture`, {
+    waitUntil: 'domcontentloaded',
+  })
+  await page.getByRole('tab', { name: '设置' }).click()
+  const receive = page.getByRole('switch', { name: '收到新提问时发送邮件通知' })
+  const reply = page.getByRole('switch', { name: '我发送的提问收到回复时发送邮件通知' })
+  await expect(receive).toBeChecked()
+  await expect(reply).toBeChecked()
+  await receive.click()
+  await expect(receive).not.toBeChecked()
+  expect(requests.at(-1)).toEqual({ recieveQA: false, recieveQAReply: true, receiveOrder: false })
+  await reply.click()
+  await expect(receive).toBeDisabled()
+  await expect(reply).toBeDisabled()
+  pendingReply.resolve()
+  await expect(page.getByText('邮件设置保存失败')).toBeVisible()
+  await expect(reply).toBeChecked()
+  await reply.click()
+  await expect(reply).not.toBeChecked()
+  expect(requests.at(-1)).toEqual({ recieveQA: false, recieveQAReply: false, receiveOrder: false })
+  await page.reload()
+  await page.getByRole('tab', { name: '设置' }).click()
+  await expect(page.getByRole('switch', { name: '收到新提问时发送邮件通知' })).not.toBeChecked()
+  await expect(
+    page.getByRole('switch', { name: '我发送的提问收到回复时发送邮件通知' }),
+  ).not.toBeChecked()
 })

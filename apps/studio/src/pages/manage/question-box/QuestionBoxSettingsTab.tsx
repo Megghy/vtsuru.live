@@ -46,7 +46,7 @@ export function QuestionBoxSettingsTab({
   updatingBlocked,
   receiveQuestionEmail,
   receiveQuestionReplyEmail,
-  savingEmailKey,
+  savingEmail,
   onUpdateDraft,
   onSaveDraft,
   onResetDraft,
@@ -66,7 +66,7 @@ export function QuestionBoxSettingsTab({
   updatingBlocked: boolean
   receiveQuestionEmail: boolean
   receiveQuestionReplyEmail: boolean
-  savingEmailKey: 'recieveQA' | 'recieveQAReply' | null
+  savingEmail: boolean
   onUpdateDraft: (updater: (d: FullQuestionBoxSettings) => void) => void
   onSaveDraft: () => Promise<boolean>
   onResetDraft: () => void
@@ -434,28 +434,29 @@ export function QuestionBoxSettingsTab({
 
               <Separator />
 
-              <SettingRow
-                title="收到新提问时发送邮件通知"
-                description="立即生效，无需点击底部保存"
-                variant="compact"
-              >
-                <Switch
-                  checked={receiveQuestionEmail}
-                  disabled={savingEmailKey !== null}
-                  onCheckedChange={(checked) => void onToggleEmailNotify('recieveQA', checked)}
-                />
-              </SettingRow>
-              <SettingRow
-                title="我发送的提问收到回复时发送邮件通知"
-                description="立即生效，无需点击底部保存"
-                variant="compact"
-              >
-                <Switch
-                  checked={receiveQuestionReplyEmail}
-                  disabled={savingEmailKey !== null}
-                  onCheckedChange={(checked) => void onToggleEmailNotify('recieveQAReply', checked)}
-                />
-              </SettingRow>
+              {(
+                [
+                  ['recieveQA', '收到新提问时发送邮件通知', receiveQuestionEmail],
+                  [
+                    'recieveQAReply',
+                    '我发送的提问收到回复时发送邮件通知',
+                    receiveQuestionReplyEmail,
+                  ],
+                ] as const
+              ).map(([key, label, checked]) => (
+                <SettingRow
+                  key={key}
+                  title={label}
+                  variant="compact"
+                >
+                  <Switch
+                    aria-label={label}
+                    checked={checked}
+                    disabled={savingEmail}
+                    onCheckedChange={(next) => void onToggleEmailNotify(key, next)}
+                  />
+                </SettingRow>
+              ))}
             </CardContent>
           </Card>
         </div>

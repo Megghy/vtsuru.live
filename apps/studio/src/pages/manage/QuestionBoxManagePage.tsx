@@ -104,7 +104,7 @@ export default function QuestionBoxManagePage() {
   const [replySaving, setReplySaving] = useState(false)
   const [blockedDialogOpen, setBlockedDialogOpen] = useState(false)
   const [updatingBlocked, setUpdatingBlocked] = useState(false)
-  const [savingEmailKey, setSavingEmailKey] = useState<'recieveQA' | 'recieveQAReply' | null>(null)
+  const [savingEmail, setSavingEmail] = useState(false)
 
   const receiveQuery = useQuery({
     queryKey: ['qa', 'receive', accountId, isDemoMode],
@@ -544,7 +544,7 @@ export default function QuestionBoxManagePage() {
   }
 
   const handleToggleEmailNotify = async (key: 'recieveQA' | 'recieveQAReply', checked: boolean) => {
-    if (savingEmailKey) return
+    if (savingEmail) return
     const current = account?.settings.sendEmail
     const next = {
       recieveQA: current?.recieveQA ?? true,
@@ -552,7 +552,7 @@ export default function QuestionBoxManagePage() {
       receiveOrder: current?.receiveOrder ?? true,
       [key]: checked,
     }
-    setSavingEmailKey(key)
+    setSavingEmail(true)
     try {
       await saveAccountSetting('SendEmail', next, isDemoMode)
       patchLocalSettings('sendEmail', next)
@@ -560,7 +560,7 @@ export default function QuestionBoxManagePage() {
     } catch (error) {
       toast.error(error instanceof Error ? error.message : '通知设置保存失败')
     } finally {
-      setSavingEmailKey(null)
+      setSavingEmail(false)
     }
   }
 
@@ -756,7 +756,7 @@ export default function QuestionBoxManagePage() {
             updatingBlocked={updatingBlocked}
             receiveQuestionEmail={account?.settings.sendEmail.recieveQA ?? true}
             receiveQuestionReplyEmail={account?.settings.sendEmail.recieveQAReply ?? true}
-            savingEmailKey={savingEmailKey}
+            savingEmail={savingEmail}
             onUpdateDraft={updateDraft}
             onSaveDraft={saveDraft}
             onResetDraft={resetDraft}
@@ -766,7 +766,7 @@ export default function QuestionBoxManagePage() {
             onOpenBlockedDialog={() => setBlockedDialogOpen(true)}
             onUnblockUid={handleUnblockUid}
             onClearAnonymousBlocked={handleClearAnonBlocked}
-            onToggleEmailNotify={(key, checked) => handleToggleEmailNotify(key, checked)}
+            onToggleEmailNotify={handleToggleEmailNotify}
           />
         </TabsContent>
       </Tabs>

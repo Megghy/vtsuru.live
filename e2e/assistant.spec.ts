@@ -66,6 +66,32 @@ async function mockStudio(page: Page, proposal: AssistantProposalDto = pointProp
   let stored = proposal
   let sessionTitle = '验收会话'
   let deleted = false
+  const qaQuestion = {
+    id: 77,
+    threadRootId: null,
+    canFollowUp: false,
+    isPublic: false,
+    senderAllowsPublic: true,
+    isSenderRegisted: false,
+    isFavorite: false,
+    isReaded: true,
+    canBlacklistAnonymous: false,
+    isAnonymous: true,
+    anonymousName: '测试观众',
+    isSenderBiliAuthed: false,
+    sender: { id: 1, name: '测试观众', faceUrl: null },
+    target: { id: 562, name: '本地助手验收账号', faceUrl: null },
+    question: { message: '请介绍一下新的提问箱功能' },
+    isEdited: false,
+    sendAt: 1_700_000_000,
+    tag: '功能建议',
+    reviewResult: null,
+    questionImages: [],
+    answerImages: [],
+    isPinned: false,
+    likeCount: 0,
+    isLiked: false,
+  }
   const studioHost = new URL(base!).host
   await page.route(
     (url) => url.host !== studioHost && !url.pathname.startsWith('/api/'),
@@ -85,6 +111,17 @@ async function mockStudio(page: Page, proposal: AssistantProposalDto = pointProp
       if (pathname === '/api/assistant/persona') data = persona
       if (pathname === '/api/assistant/quota') data = { dailyMessageLimit: 20, remainingToday: 14 }
       if (pathname === '/api/point/get-orders') reads++
+      if (pathname === '/api/qa/get-receive') {
+        reads++
+        const answer =
+          stored.status === 'completed'
+            ? { message: '助手起草的回复', createdAt: 1_700_000_001 }
+            : null
+        data = { questions: [{ ...qaQuestion, answer }], reviewCount: 0 }
+      }
+      if (pathname === '/api/qa/blocked-senders')
+        data = { anonymousHashCount: 0, blockedBiliUids: [] }
+      if (pathname === '/api/qa/get-current-and-settings') data = { setting: {} }
       if (pathname === '/api/schedule/get' && stored.status === 'completed') {
         data = [
           {
@@ -177,6 +214,32 @@ async function confirmProposal(page: Page, mutations: string[]) {
   await expect(page.getByText('已执行', { exact: true })).toBeVisible()
   expect(mutations).toEqual([`/api/assistant/actions/${proposalId}/approve`])
 }
+
+test('question box assistant refreshes received questions only after approval', async ({
+  page,
+}) => {
+  const { messages, mutations, reads } = await mockStudio(page, {
+    ...pointProposal,
+    kind: 'qa.reply',
+    title: '起草提问箱回复',
+    preview: [{ op: 'modify', title: '提问 77', before: '未回复', after: '助手起草的回复' }],
+  })
+  await page.goto(`${base}/manage/question-box?token=e2e-assistant`)
+  const inbox = page.getByRole('tabpanel', { name: /收到的提问/ })
+  await expect(inbox.getByText('请介绍一下新的提问箱功能')).toBeVisible()
+  await page.getByRole('button', { name: 'AI 整理/回复' }).click()
+  await expect(page.getByRole('textbox', { name: '消息', exact: true })).toHaveValue(
+    '帮我看看提问箱里还有哪些没回复的提问，按主题归类并给我起草回复建议',
+  )
+  expect(messages).toEqual([])
+  const initialReads = reads()
+  await page.getByRole('button', { name: '发送', exact: true }).click()
+  await expect.poll(() => messages.length).toBe(1)
+  expect(reads()).toBe(initialReads)
+  await confirmProposal(page, mutations)
+  await expect(inbox.getByText('助手起草的回复', { exact: true })).toBeVisible()
+  expect(reads()).toBe(initialReads + 1)
+})
 
 test('points assistant requires explicit approval before refreshing the order list', async ({
   page,
