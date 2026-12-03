@@ -3,6 +3,7 @@ import { Heart, Leaf } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 
 import { readBool, readNum, readStr } from '../lib/obs-params'
+import { ClockDotMatrix, updateClockMatrix } from './clock-dot-matrix'
 import { useWidgetGoogleFont, type ObsWidgetRenderProps } from './widget-types'
 
 type ClockMode = 'clock' | 'countdown' | 'stopwatch'
@@ -111,6 +112,7 @@ function ClockFace({
   const weekRef = useRef<HTMLSpanElement | null>(null)
   const progressRef = useRef<HTMLDivElement | null>(null)
   const statusRef = useRef<HTMLSpanElement | null>(null)
+  const matrixRef = useRef<HTMLDivElement>(null)
   const [ended, setEnded] = useState(false)
 
   useEffect(() => {
@@ -140,11 +142,19 @@ function ClockFace({
       const minutes = mode === 'clock' ? date.getMinutes() : Math.floor(time / 60_000) % 60
       const seconds = mode === 'clock' ? date.getSeconds() : Math.floor(time / 1000) % 60
       if (hoursRef.current) hoursRef.current.hidden = mode !== 'clock' && hours === 0
-      if (hhRef.current)
-        hhRef.current.textContent = pad2(mode === 'clock' && !is24Hour ? hours % 12 || 12 : hours)
-      if (mmRef.current) mmRef.current.textContent = pad2(minutes)
-      if (showSeconds && ssRef.current) ssRef.current.textContent = pad2(seconds)
-      if (msRef.current) msRef.current.textContent = `.${pad2(Math.floor((time % 1000) / 10))}`
+      const hh = pad2(mode === 'clock' && !is24Hour ? hours % 12 || 12 : hours)
+      const mm = pad2(minutes)
+      const ss = pad2(seconds)
+      const ms = `.${pad2(Math.floor((time % 1000) / 10))}`
+      if (hhRef.current) hhRef.current.textContent = hh
+      if (mmRef.current) mmRef.current.textContent = mm
+      if (ssRef.current) ssRef.current.textContent = ss
+      if (msRef.current) msRef.current.textContent = ms
+      if (matrixRef.current) {
+        const hourPrefix = mode === 'clock' || hours > 0 ? `${hh}:` : ''
+        const digits = `${hourPrefix}${mm}${showSeconds ? `:${ss}` : ''}${showMilliseconds ? ms : ''}`
+        updateClockMatrix(matrixRef.current, countdownEnded ? timerEndText : digits)
+      }
       if (ampmRef.current) ampmRef.current.textContent = hours >= 12 ? 'PM' : 'AM'
       if (showDate && dateRef.current)
         dateRef.current.textContent = `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
@@ -184,6 +194,7 @@ function ClockFace({
     timerRunning,
     timerStartTime,
     ended,
+    timerEndText,
   ])
 
   const customRootStyle = {
@@ -454,15 +465,25 @@ function ClockFace({
     case 'dotmatrix':
       return (
         <div
-          className="inline-flex flex-col rounded-lg border-2 border-zinc-700 [--clock-theme-bg:var(--color-zinc-950)] px-5 py-3 font-mono shadow-xl"
-          style={{ ...customRootStyle, color: textColor || accentColor }}
+          className="inline-flex min-w-0 max-w-full flex-col rounded-lg border-2 border-stone-800 [--clock-theme-bg:var(--color-stone-950)] px-3.5 py-2.5 font-mono shadow-xl"
+          style={{ ...customRootStyle, '--clock-ink': textColor || accentColor } as CSSProperties}
         >
-          <div className="mb-1 flex justify-between text-[10px] tracking-widest opacity-65">
-            <span>{title || 'LED-DOT'}</span>
-            {subtitle && <span className="opacity-75">{subtitle}</span>}
+          <div className="mb-1.5 flex justify-between gap-2 text-[10px] font-bold tracking-widest text-(--clock-accent)">
+            <span className="truncate">{title || 'LED MATRIX DISPLAY'}</span>
+            {subtitle && <span className="truncate">{subtitle}</span>}
+            <span
+              ref={statusRef}
+              className="shrink-0"
+            />
           </div>
-          {timeBlock('text-4xl font-black tracking-[0.14em]')}
-          {footerMeta}
+          <ClockDotMatrix displayRef={matrixRef} />
+          {(showDate || showDayOfWeek || (!is24Hour && mode === 'clock')) && (
+            <div className="mt-1.5 flex flex-wrap justify-between gap-x-2 text-[10px] tracking-wide text-stone-400">
+              {showDate && <span ref={dateRef} />}
+              {showDayOfWeek && <span ref={weekRef} />}
+              {!is24Hour && mode === 'clock' && <span ref={ampmRef} />}
+            </div>
+          )}
         </div>
       )
 
