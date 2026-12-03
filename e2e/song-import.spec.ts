@@ -98,7 +98,7 @@ test('desktop directory import keeps the authorized relative path for direct pla
   await page.getByRole('menuitem', { name: '从本地目录导入' }).click()
   const dialog = page.getByRole('dialog', { name: '从本地目录导入' })
   await dialog.getByRole('button', { name: '授权直放目录' }).click()
-  await expect(dialog.getByText('桌面直放')).toBeVisible()
+  await expect(dialog.getByText('桌面直放', { exact: true })).toBeVisible()
   expect(rpcCalls).toContainEqual(['fsPickAndAuthorizeDir', ['music']])
   expect(rpcCalls).toContainEqual(['fsScanAuthorizedDirs', ['music']])
   await dialog.getByRole('button', { name: '全选可导入曲目' }).click()

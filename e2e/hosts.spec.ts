@@ -867,7 +867,7 @@ test('apps/desktop /client workspace routes, AutoAction @xyflow canvas, ECharts 
   await page.goto(`${getBaseUrl()}/danmaku-window?demo=1#overlay`)
   await expect(page).toHaveURL(/\/client\/danmaku-window\?demo=1#overlay$/)
   await expect(page.locator('main[data-host="desktop"]')).toBeVisible()
-  await expect(page.getByText('弹幕浮窗', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: '切换弹幕浮窗交互' })).toBeVisible()
 
   await page.goto(`${getBaseUrl()}/gift-window?demo=1#overlay`)
   await expect(page).toHaveURL(/\/client\/gift-window\?demo=1#overlay$/)
