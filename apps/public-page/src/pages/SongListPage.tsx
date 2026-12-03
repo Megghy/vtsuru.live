@@ -83,53 +83,11 @@ import {
 import { SongListFilters } from './song-list/SongListFilters'
 import { previewAudioUrl } from './song-list/songPreview'
 import { SongRandomDraw } from './song-list/SongRandomDraw'
+import { filterSongText, getSongInitial } from './song-list/songSearch'
 import { chooseSongSort, sortSongs } from './song-list/songSort'
 import type { SongFacetProps, SongStatus } from './song-list/SongTemplateDetails'
 import { TraditionalSongList } from './song-list/TraditionalSongList'
 import { useSongFavorites } from './song-list/useSongFavorites'
-
-const PINYIN_BOUNDARIES: ReadonlyArray<readonly [string, string]> = [
-  ['A', '阿'],
-  ['B', '芭'],
-  ['C', '擦'],
-  ['D', '搭'],
-  ['E', '蛾'],
-  ['F', '发'],
-  ['G', '噶'],
-  ['H', '哈'],
-  ['J', '击'],
-  ['K', '喀'],
-  ['L', '垃'],
-  ['M', '妈'],
-  ['N', '拿'],
-  ['O', '哦'],
-  ['P', '啪'],
-  ['Q', '期'],
-  ['R', '然'],
-  ['S', '撒'],
-  ['T', '塌'],
-  ['W', '挖'],
-  ['X', '昔'],
-  ['Y', '压'],
-  ['Z', '匝'],
-]
-
-const ZH_COLLATOR = new Intl.Collator('zh-CN')
-
-function getSongInitial(name: string): string {
-  const first = name.trim().charAt(0)
-  if (!first) return '#'
-  if (/[A-Za-z]/.test(first)) return first.toUpperCase()
-  if (/[\u4e00-\u9fff]/.test(first)) {
-    for (let i = PINYIN_BOUNDARIES.length - 1; i >= 0; i -= 1) {
-      const boundary = PINYIN_BOUNDARIES[i]
-      if (boundary && ZH_COLLATOR.compare(first, boundary[1]) >= 0) {
-        return boundary[0]
-      }
-    }
-  }
-  return '#'
-}
 
 function readCooldownMs(ownerId: number): number {
   if (typeof window === 'undefined') return 0
@@ -238,7 +196,7 @@ function SongListPage() {
   }, [cooldownRemainingSec])
 
   const artists = [...new Set(songs.flatMap((song) => song.author).filter(Boolean))].toSorted(
-    (left, right) => ZH_COLLATOR.compare(left, right),
+    (left, right) => left.localeCompare(right, 'zh-CN'),
   )
   const languages = [...new Set(songs.flatMap((s) => s.language ?? []).filter(Boolean))]
   const tags = [...new Set(songs.flatMap((s) => s.tags ?? []).filter(Boolean))]
@@ -251,7 +209,7 @@ function SongListPage() {
   const availableInitials = new Set(songs.map((s) => getSongInitial(s.name)))
   const kw = keyword.trim().toLowerCase()
 
-  const matchingSongs = songs.filter((song) => {
+  const matchingSongs = filterSongText(songs, kw).filter((song) => {
     if (hideDisabled && song.isDisabled) return false
     if (
       onlyRequestable &&
@@ -265,19 +223,6 @@ function SongListPage() {
     if (selectedArtist && !song.author.includes(selectedArtist)) return false
     if (onlyFavorites && !favorites.keys.has(song.key)) return false
     if (onlyPlayable && !previewAudioUrl(song)) return false
-    if (kw) {
-      const haystack = [
-        song.name,
-        song.translateName ?? '',
-        ...(song.aliases ?? []),
-        ...song.author,
-        ...song.tags,
-        ...(song.language ?? []),
-      ]
-        .join(' ')
-        .toLowerCase()
-      if (!haystack.includes(kw)) return false
-    }
     if (!matchesSongFacet(song.language, selectedLang)) return false
     if (!matchesSongFacet(song.tags, selectedTag)) return false
     if (selectedProficiency !== 'all' && song.proficiency?.trim() !== selectedProficiency) {

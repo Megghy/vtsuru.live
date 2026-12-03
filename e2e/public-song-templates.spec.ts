@@ -9,6 +9,7 @@ const songs = Array.from({ length: 60 }, (_, id) => ({
   requestCount: id,
   name: `曲目 ${String(id + 1).padStart(2, '0')}`,
   author: [id === 1 ? '另一歌手' : '画廊歌手'],
+  description: id === 1 ? '慢板版' : undefined,
   externalUrl: id === 0 ? 'https://example.org/track' : undefined,
   language: id === 0 ? ['中文'] : [],
   tags: id === 0 ? ['推荐'] : [],
@@ -203,6 +204,11 @@ test('legacy filter links reopen the same catalog and sharing preserves active f
   await expect(search).toHaveValue('曲目 01')
   await expect(catalog.getByRole('article')).toHaveCount(1)
   await expect(catalog.getByRole('article').first()).toHaveAccessibleName('曲目 01')
+  await search.fill('lygs')
+  await expect(catalog.getByRole('article')).toHaveCount(1)
+  await expect(catalog.getByRole('article').first()).toHaveAccessibleName('曲目 02')
+  await search.fill('慢板版')
+  await expect(catalog.getByRole('article').first()).toHaveAccessibleName('曲目 02')
 })
 
 test('traditional rows and standard cards append additional pages for large catalogs', async ({
