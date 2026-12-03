@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 
 import { readBool, readNum, readStr } from '../lib/obs-params'
 import { ClockDotMatrix, updateClockMatrix } from './clock-dot-matrix'
+import { ClockFlipFace, updateClockFlip } from './clock-flip-face'
 import { useWidgetGoogleFont, type ObsWidgetRenderProps } from './widget-types'
 
 type ClockMode = 'clock' | 'countdown' | 'stopwatch'
@@ -113,6 +114,7 @@ function ClockFace({
   const progressRef = useRef<HTMLDivElement | null>(null)
   const statusRef = useRef<HTMLSpanElement | null>(null)
   const matrixRef = useRef<HTMLDivElement>(null)
+  const flipRef = useRef<HTMLDivElement>(null)
   const [ended, setEnded] = useState(false)
 
   useEffect(() => {
@@ -155,12 +157,24 @@ function ClockFace({
         const digits = `${hourPrefix}${mm}${showSeconds ? `:${ss}` : ''}${showMilliseconds ? ms : ''}`
         updateClockMatrix(matrixRef.current, countdownEnded ? timerEndText : digits)
       }
-      if (ampmRef.current) ampmRef.current.textContent = hours >= 12 ? 'PM' : 'AM'
+      const period = hours >= 12 ? 'PM' : 'AM'
+      if (flipRef.current && !countdownEnded) {
+        updateClockFlip(flipRef.current, {
+          hours: mode === 'clock' || hours > 0 ? hh : '',
+          minutes: mm,
+          seconds: showSeconds ? ss : '',
+          fraction: showMilliseconds ? ms : '',
+          period: mode === 'clock' && !is24Hour ? period : '',
+        })
+      }
+      if (ampmRef.current) ampmRef.current.textContent = period
       if (showDate && dateRef.current)
         dateRef.current.textContent = `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
       if (showDayOfWeek && weekRef.current) {
         const weekdays = ENGLISH_WEEKDAY_THEMES.has(theme) ? WEEKDAYS_EN : WEEKDAYS_CN
-        weekRef.current.textContent = weekdays[date.getDay()] ?? ''
+        const day = date.getDay()
+        weekRef.current.textContent =
+          theme === 'flip' ? `${WEEKDAYS_EN[day]} (${WEEKDAYS_CN[day]})` : (weekdays[day] ?? '')
       }
       if (showProgress && progressRef.current)
         progressRef.current.style.transform = `scaleX(${progress})`
@@ -281,7 +295,7 @@ function ClockFace({
     </div>
   )
 
-  const footerMeta = (showDate || showDayOfWeek) && mode === 'clock' && (
+  const footerMeta = (showDate || showDayOfWeek) && (mode === 'clock' || theme === 'flip') && (
     <div className="mt-1 flex items-center gap-2 text-xs opacity-75">
       {showDate && <span ref={dateRef} />}
       {showDayOfWeek && (
@@ -324,15 +338,24 @@ function ClockFace({
     case 'flip':
       return (
         <div
-          className="inline-flex flex-col items-center gap-1.5 rounded-2xl border border-white/12 [--clock-theme-bg:var(--color-slate-950)] px-4 py-3.5 text-slate-50 shadow-2xl"
+          className="inline-flex max-w-full flex-col items-center gap-1.5 rounded-2xl border border-white/12 [--clock-theme-bg:var(--color-slate-950)] px-4 py-3.5 font-mono text-slate-50 shadow-2xl"
           style={customRootStyle}
         >
           {headerLine}
-          {timeBlock(
-            'gap-1.5 font-mono text-4xl font-black',
-            'rounded-lg border border-white/10 bg-slate-800 px-3 py-2 shadow-inner',
-            'px-0.5 text-(--clock-accent)',
+          {ended && mode === 'countdown' ? (
+            <span
+              className="text-center text-2xl font-black [overflow-wrap:anywhere]"
+              style={{ color: textColor || accentColor }}
+            >
+              {timerEndText}
+            </span>
+          ) : (
+            <ClockFlipFace
+              faceRef={flipRef}
+              showSeconds={showSeconds}
+            />
           )}
+          {progressBar}
           {footerMeta}
         </div>
       )

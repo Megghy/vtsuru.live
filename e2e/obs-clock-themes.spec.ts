@@ -59,6 +59,9 @@ for (const [theme, shape] of skins) {
     if (theme === 'dotmatrix') {
       await expect(surface.getByRole('img', { name: '02:35', exact: true })).toBeVisible()
       await expect(surface.getByText('PM', { exact: true })).toBeVisible()
+    } else if (theme === 'flip') {
+      await expect(surface.getByRole('img', { name: '02:35 PM', exact: true })).toBeVisible()
+      await expect(surface.locator('[data-flip-group=seconds]')).toHaveCount(0)
     } else {
       await expect(surface.locator('.tabular-nums')).toHaveText(/^02:35\s*PM$/)
     }
@@ -135,4 +138,82 @@ test('LED countdown renders Latin end text in the matrix', async ({ page }) => {
   const face = surface.getByRole('img', { name: 'LIVE NOW', exact: true })
   await expect(face).toBeVisible()
   await expect(face.locator('[data-lit]')).toHaveAttribute('d', /^M/)
+})
+
+async function watchFlips(page: Page) {
+  await page.addInitScript(() => {
+    const animate = Element.prototype.animate
+    Element.prototype.animate = function (...args) {
+      const animation = animate.apply(this, args)
+      const group = this.closest('[data-flip-group]')?.getAttribute('data-flip-group')
+      if (group) {
+        const groups = document.body.dataset.flippedGroups ?? ''
+        document.body.dataset.flippedGroups = `${groups}${group},`
+        const frames = (animation.effect as KeyframeEffect).getKeyframes()
+        document.body.dataset.flipTurns = String(
+          frames.some((frame) => /rotateX\(-?90deg\)/.test(String(frame.transform))),
+        )
+      }
+      return animation
+    }
+  })
+}
+
+test('mechanical clock turns only changed cards and settles across a minute', async ({
+  page,
+}, info) => {
+  await watchFlips(page)
+  const surface = await openClock(page, 'flip', { showSeconds: true, showMilliseconds: true })
+  const face = surface.getByRole('img')
+  await expect(face).toHaveAttribute('aria-label', '02:35:49.00 PM')
+  const body = page.locator('body')
+  expect(await body.getAttribute('data-flipped-groups')).toBeNull()
+  await page.clock.setFixedTime(new Date('2026-12-04T14:35:59.990Z'))
+  await expect(face).toHaveAttribute('aria-label', '02:35:59.99 PM')
+  await expect(body).toHaveAttribute('data-flipped-groups', 'seconds,seconds,')
+  await expect(body).toHaveAttribute('data-flip-turns', 'true')
+  await page.clock.setFixedTime(new Date('2026-12-04T14:36:00Z'))
+  await expect(face).toHaveAttribute('aria-label', '02:36:00.00 PM')
+  await expect(body).toHaveAttribute(
+    'data-flipped-groups',
+    'seconds,seconds,minutes,minutes,seconds,seconds,',
+  )
+  const minute = face.locator('[data-flip-group=minutes] [data-flip-card]')
+  await expect(minute.locator(':scope > span').nth(2)).toHaveText('36')
+  const bounds = (await surface.boundingBox())!
+  expect(bounds.x).toBeGreaterThanOrEqual(0)
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(360)
+  await page.screenshot({ path: info.outputPath('flip-mechanical.png') })
+})
+
+test('mechanical stopwatch shows hours and respects reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await watchFlips(page)
+  const surface = await openClock(page, 'flip', {
+    mode: 'stopwatch',
+    timerElapsed: 3_599_000,
+    timerRunning: true,
+    timerStartTime: Date.parse('2026-12-04T14:35:49Z'),
+  })
+  await expect(surface.getByRole('img', { name: '59:59' })).toBeVisible()
+  await expect(surface.locator('[data-flip-group=hours]')).toBeHidden()
+  await page.clock.setFixedTime(new Date('2026-12-04T14:35:50Z'))
+  await expect(surface.getByRole('img', { name: '01:00:00' })).toBeVisible()
+  await expect(surface.locator('[data-flip-group=hours]')).toBeVisible()
+  expect(await page.locator('body').getAttribute('data-flipped-groups')).toBeNull()
+})
+
+test('mechanical countdown replaces the cards at zero', async ({ page }) => {
+  const surface = await openClock(page, 'flip', {
+    mode: 'countdown',
+    countdownDuration: 4,
+    timerRunning: true,
+    timerStartTime: Date.parse('2026-12-04T14:35:49Z'),
+    timerEndText: '直播开始',
+  })
+  await expect(surface.getByRole('img', { name: '00:04' })).toBeVisible()
+  await expect(surface.locator('[data-flip-group=hours]')).toBeHidden()
+  await page.clock.setFixedTime(new Date('2026-12-04T14:35:53Z'))
+  await expect(surface.getByText('直播开始', { exact: true })).toBeVisible()
+  await expect(surface.getByRole('img')).toHaveCount(0)
 })
