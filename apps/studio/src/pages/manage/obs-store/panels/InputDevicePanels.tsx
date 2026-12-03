@@ -7,6 +7,13 @@ import {
 } from '@vtsuru/obs-controls/panel-utils'
 import { normalizeStoredGamepadViewBox, resolveGamepadBody } from '@vtsuru/scene-core/obs-scene'
 import {
+  parseTypingCatConfig,
+  serializeTypingCatConfig,
+  TYPING_CAT_COATS,
+  TYPING_CAT_DESK_THEMES,
+  TYPING_CAT_SHAPE_SPECS,
+} from '@vtsuru/shared'
+import {
   Badge,
   Button,
   ColorPicker,
@@ -42,12 +49,7 @@ import {
 } from 'lucide-react'
 import { type ChangeEvent, useEffect, useRef, useState } from 'react'
 
-import {
-  GAMEPAD_BODY_OPTIONS,
-  TYPING_CAT_COATS,
-  TYPING_CAT_DESK_THEMES,
-  TYPING_CAT_SHAPE_SPECS,
-} from '../types'
+import { GAMEPAD_BODY_OPTIONS } from '../types'
 
 export function GamepadPanel({ state, patchState, sendAction }: WidgetPanelProps) {
   const controllerType = strVal(state, 'type', 'xbox') as 'xbox' | 'ps' | 'nintendo'
@@ -469,7 +471,7 @@ export function TypingCatPanel({ state, patchState, sendAction }: WidgetPanelPro
   const [tab, setTab] = useState('style')
 
   const handleExportJson = () => {
-    const json = JSON.stringify(state, null, 2)
+    const json = serializeTypingCatConfig(state)
     const blob = new Blob([json], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -482,7 +484,7 @@ export function TypingCatPanel({ state, patchState, sendAction }: WidgetPanelPro
 
   const handleCopyJson = async () => {
     try {
-      await navigator.clipboard.writeText(JSON.stringify(state, null, 2))
+      await navigator.clipboard.writeText(serializeTypingCatConfig(state))
       toast.success('已复制配置 JSON 到剪贴板')
     } catch {
       toast.error('剪贴板复制失败')
@@ -494,13 +496,7 @@ export function TypingCatPanel({ state, patchState, sendAction }: WidgetPanelPro
     e.target.value = ''
     if (!file) return
     try {
-      const text = await file.text()
-      const parsed: unknown = JSON.parse(text)
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        toast.error('JSON 格式无效')
-        return
-      }
-      patchState(parsed as Record<string, unknown>)
+      patchState(parseTypingCatConfig(await file.text()))
       toast.success('已导入打字猫预设配置')
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '导入 JSON 失败')

@@ -84,3 +84,11 @@ export {
   goalRemainingTime,
   goalTimeDelta,
 } from './obs-goal'
+export {
+  DEFAULT_TYPING_CAT_STATE,
+  TYPING_CAT_COATS,
+  TYPING_CAT_DESK_THEMES,
+  TYPING_CAT_SHAPE_SPECS,
+  parseTypingCatConfig,
+  serializeTypingCatConfig,
+} from './typing-cat-config'

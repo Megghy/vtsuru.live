@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises'
+
 import { expect, test } from '@playwright/test'
 
 import { mockRealtimeGateway, serveBuiltHosts } from './fixtures/hosts'
@@ -251,6 +253,48 @@ test('keycast renders and responds to simulated input in both display modes', as
 })
 
 test.describe('3D typing cat', () => {
+  test('imports Vue and React presets, persists the settings, and exports the Vue format', async ({
+    page,
+  }) => {
+    const openCat = () => page.getByRole('button', { name: /小猫打字/ }).click()
+    await openCat()
+    const frame = page.frameLocator('iframe[aria-label="小猫打字 (3D 桌宠) preview"]')
+    await expect(frame.locator('canvas')).toBeVisible()
+    const speed = frame.getByText('0 KPM', { exact: true })
+    const importPreset = async (preset: object) => {
+      const chooser = page.waitForEvent('filechooser')
+      await page.getByRole('button', { name: '导入', exact: true }).click()
+      await (
+        await chooser
+      ).setFiles({
+        name: 'typing-cat.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(preset)),
+      })
+    }
+    const type = 'vtsuru-typing-cat-config'
+    const config = { coat: 'orange', showSpeedBadge: true, shape: { headW: 1.18 } }
+    await importPreset({ type, version: 1, config })
+    await expect(speed).toBeVisible()
+    await expect(page.getByRole('combobox').filter({ hasText: '橘猫' })).toBeVisible()
+
+    await importPreset({ type, version: 2, config: { coat: 'blue' } })
+    await expect(page.getByText('打字猫配置文件类型或版本不受支持')).toBeVisible()
+    await expect(speed).toBeVisible()
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await openCat()
+    await expect(speed).toBeVisible()
+
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: '导出', exact: true }).click()
+    const exported = JSON.parse(await readFile((await (await download).path())!, 'utf8'))
+    expect(exported).toMatchObject({ type, version: 1, config })
+
+    await importPreset({ coat: 'blue', showSpeedBadge: false })
+    await expect(page.getByRole('combobox').filter({ hasText: '蓝灰猫' })).toBeVisible()
+    await expect(speed).toHaveCount(0)
+  })
+
   test('projects held key labels onto the keyboard and honors the preview controls', async ({
     page,
   }, info) => {
