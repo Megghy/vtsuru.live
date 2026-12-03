@@ -65,6 +65,7 @@ import {
 import type { PublicSongItem, PublicSongRequestItem, PublicSongRequestState } from '../api/types'
 import { usePublicPage } from '../context/public-page-context'
 import { useViewerAuth } from '../context/viewer-auth'
+import { CardSongList } from './song-list/CardSongList'
 import { GallerySongList } from './song-list/GallerySongList'
 import { ImmersiveSongList } from './song-list/ImmersiveSongList'
 import { SongFloatingPlayer } from './song-list/SongFloatingPlayer'
@@ -793,6 +794,16 @@ function SongListPage() {
           firstSong={firstFilteredSong}
           getActions={getActions}
           getStatus={(song) => songStatuses.get(song.key)}
+          {...facetProps}
+        />
+      ) : templateId === 'card' ? (
+        <CardSongList
+          key={songFilterKey}
+          songs={filteredSongs}
+          fixedHeight={appearance.fixedHeight}
+          getActions={getActions}
+          getStatus={(song) => songStatuses.get(song.key)}
+          nowMs={nowMs}
           {...facetProps}
         />
       ) : templateId === 'gallery' ? (

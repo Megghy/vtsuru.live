@@ -8,6 +8,7 @@ const songs = Array.from({ length: 60 }, (_, id) => ({
   id,
   name: `曲目 ${String(id + 1).padStart(2, '0')}`,
   author: ['画廊歌手'],
+  externalUrl: id === 0 ? 'https://example.org/track' : undefined,
   language: id === 0 ? ['中文'] : [],
   tags: id === 0 ? ['推荐'] : [],
   options: id === 0 ? { needJianzhang: true } : undefined,
@@ -69,5 +70,31 @@ test('gallery shows desktop cover actions on hover or focus and keeps them avail
   await page.mouse.move(0, 0)
   await page.setViewportSize({ width: 360, height: 760 })
   await expect(actions).toHaveCSS('opacity', '1')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+})
+
+test('card list separates cover details and filters and keeps its actions available on mobile', async ({
+  page,
+}) => {
+  await page.goto(`${hostUrl()}/@cover-fixture/songs?songTemplate=card`)
+  const list = page.getByRole('region', { name: '卡片列表' })
+  const first = list.getByRole('article', { name: '曲目 01' })
+  await expect(first.getByText('排队中')).toBeVisible()
+  await expect(first.getByText('舰长', { exact: true })).toBeVisible()
+  await expect(first.getByText('画廊歌手')).toBeVisible()
+  await expect(first.getByRole('link', { name: '打开歌曲链接：曲目 01' })).toHaveAttribute(
+    'href',
+    'https://example.org/track',
+  )
+  await first.getByRole('button', { name: '中文' }).click()
+  await expect(list.getByRole('article')).toHaveCount(1)
+  await first.getByRole('button', { name: '中文' }).click()
+
+  const second = list.getByRole('article', { name: '曲目 02' })
+  await second.getByRole('button', { name: '曲目 02', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: '确认在线点歌' })).toContainText('曲目 02')
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 360, height: 760 })
+  await expect(second.getByRole('button', { name: '在线点歌' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
 })

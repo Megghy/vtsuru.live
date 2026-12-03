@@ -3,7 +3,7 @@ import { ExternalLink, Music, Pin } from 'lucide-react'
 
 import { resolveFileUrl } from '../../api/public-queries'
 import type { PublicSongItem } from '../../api/types'
-import { conditionLabels } from './SongListCard'
+import { conditionLabels, type SongListActionProps } from './SongListCard'
 import { songExternalUrl } from './songPreview'
 
 export type SongStatus = '演唱中' | '排队中'
@@ -12,6 +12,13 @@ type SongFacet = 'language' | 'tag'
 export interface SongFacetProps {
   facets: Record<SongFacet, string>
   onFacet: (facet: SongFacet, value: string) => void
+}
+
+export interface SongCatalogListProps extends SongFacetProps {
+  songs: PublicSongItem[]
+  fixedHeight: boolean
+  getActions: (song: PublicSongItem) => SongListActionProps
+  getStatus: (song: PublicSongItem) => SongStatus | undefined
 }
 
 export function SongStateBadges({ song, status }: { song: PublicSongItem; status?: SongStatus }) {
@@ -33,8 +40,10 @@ export function SongFacetChips({
     ['language', song.language ?? []],
     ['tag', song.tags],
   ] as const
+  const conditions = conditionLabels(song)
+  if (conditions.length === 0 && facetGroups.every(([, values]) => values.length === 0)) return null
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden">
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
       {facetGroups.flatMap(([facet, values]) => {
         const shown = compact ? values.slice(0, facet === 'language' ? 1 : 2) : values
         return shown.map((value) => (
@@ -50,7 +59,7 @@ export function SongFacetChips({
           </Button>
         ))
       })}
-      {conditionLabels(song).map((label) => (
+      {conditions.map((label) => (
         <Badge
           key={label}
           variant="secondary"

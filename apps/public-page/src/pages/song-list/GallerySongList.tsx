@@ -9,16 +9,10 @@ import {
   SongPin,
   SongSourceLink,
   SongStateBadges,
+  type SongCatalogListProps,
   type SongFacetProps,
   type SongStatus,
 } from './SongTemplateDetails'
-
-interface GallerySongListProps extends SongFacetProps {
-  songs: PublicSongItem[]
-  fixedHeight: boolean
-  getActions: (song: PublicSongItem) => SongListActionProps
-  getStatus: (song: PublicSongItem) => SongStatus | undefined
-}
 
 function GallerySong({
   song,
@@ -108,7 +102,7 @@ export function GallerySongList({
   getStatus,
   facets,
   onFacet,
-}: GallerySongListProps) {
+}: SongCatalogListProps) {
   return (
     <section
       aria-label="封面画廊"

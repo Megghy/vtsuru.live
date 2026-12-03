@@ -19,7 +19,7 @@ export const songListTemplates = {
     name: '卡片列表',
     grid: 'grid grid-cols-1 gap-2.5 md:grid-cols-2',
     item: '',
-    cover: 'size-12',
+    cover: 'size-9',
   },
   simple: {
     name: '侧栏卡片',
