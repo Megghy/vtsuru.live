@@ -15,10 +15,10 @@ import {
   Switch,
   Textarea,
 } from '@vtsuru/ui'
+import { RichTextEditor } from '@vtsuru/ui/rich-text-editor'
 import { Code2, Plus } from 'lucide-react'
 
 import { generateBlockId } from '../blockCatalog'
-import { RichTextEditor } from '../RichTextEditor'
 import {
   asArr,
   asBool,

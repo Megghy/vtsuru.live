@@ -3,18 +3,6 @@ import { Link } from '@tiptap/extension-link'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { StarterKit } from '@tiptap/starter-kit'
 import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  FormField,
-  Input,
-  Separator,
-  SimpleTooltip,
-} from '@vtsuru/ui'
-import {
   Bold,
   Code,
   Heading2,
@@ -30,14 +18,38 @@ import {
   Strikethrough,
   Undo2,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { type ChangeEvent, useEffect, useRef, useState } from 'react'
+
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  FormField,
+  Input,
+  Separator,
+  SimpleTooltip,
+} from './index'
 
 interface RichTextEditorProps {
   value: string
-  onChange: (html: string) => void
+  onChange: (html: string, isEmpty: boolean) => void
+  label?: string
+  uploadImage?: (file: File) => Promise<{ src: string; alt: string }>
+  onUploadError?: (error: unknown) => void
 }
 
-export function RichTextEditor({ value, onChange }: RichTextEditorProps) {
+export function RichTextEditor({
+  value,
+  onChange,
+  label,
+  uploadImage,
+  onUploadError,
+}: RichTextEditorProps) {
+  const imageInput = useRef<HTMLInputElement>(null)
+  const [uploadingImage, setUploadingImage] = useState(false)
   const [linkDialogOpen, setLinkDialogOpen] = useState(false)
   const [linkUrl, setLinkUrl] = useState('')
   const [imageDialogOpen, setImageDialogOpen] = useState(false)
@@ -61,25 +73,30 @@ export function RichTextEditor({ value, onChange }: RichTextEditorProps) {
       }),
     ],
     content: value,
+    immediatelyRender: false,
+    shouldRerenderOnTransaction: true,
     editorProps: {
       attributes: {
+        role: 'textbox',
+        'aria-multiline': 'true',
+        'aria-label': label ?? '富文本正文',
         class:
           'min-h-40 max-h-72 overflow-y-auto scrollbar-thin px-3 py-2.5 text-xs leading-relaxed outline-none prose prose-sm dark:prose-invert max-w-none',
       },
     },
     onUpdate: ({ editor: ed }) => {
-      onChange(ed.getHTML())
+      onChange(ed.getHTML(), ed.isEmpty)
     },
   })
 
   useEffect(() => {
-    if (!editor) return
+    if (!editor || editor.isDestroyed) return
     if (editor.getHTML() !== value) {
       editor.commands.setContent(value, { emitUpdate: false })
     }
   }, [editor, value])
 
-  if (!editor) {
+  if (!editor || !editor.schema) {
     return (
       <div className="rounded-lg border border-border bg-muted/20 p-3 text-xs text-muted-foreground">
         正在初始化富文本编辑器...
@@ -87,8 +104,34 @@ export function RichTextEditor({ value, onChange }: RichTextEditorProps) {
     )
   }
 
+  async function handleImageFile(event: ChangeEvent<HTMLInputElement>): Promise<void> {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || !uploadImage || !editor) return
+    setUploadingImage(true)
+    try {
+      const image = await uploadImage(file)
+      if (!editor.isDestroyed) editor.chain().focus().setImage(image).run()
+    } catch (error) {
+      onUploadError?.(error)
+    } finally {
+      setUploadingImage(false)
+    }
+  }
+
   return (
-    <div className="rounded-lg border border-input bg-background overflow-hidden">
+    <div className="overflow-hidden rounded-lg border border-input bg-background [&_.tiptap_img]:max-w-full [&_.tiptap_pre]:whitespace-pre-wrap [&_.tiptap]:wrap-anywhere">
+      {uploadImage && (
+        <input
+          ref={imageInput}
+          type="file"
+          accept="image/*"
+          className="sr-only"
+          tabIndex={-1}
+          aria-label="图片文件"
+          onChange={(event) => void handleImageFile(event)}
+        />
+      )}
       <div className="flex flex-wrap items-center gap-0.5 border-b border-border bg-muted/40 p-1">
         <SimpleTooltip content="加粗">
           <Button
@@ -222,15 +265,20 @@ export function RichTextEditor({ value, onChange }: RichTextEditorProps) {
             <Link2 className="size-3.5" />
           </Button>
         </SimpleTooltip>
-        <SimpleTooltip content="插入图片">
+        <SimpleTooltip content={uploadImage ? '上传图片' : '插入图片'}>
           <Button
             variant="ghost"
             size="icon-xs"
+            disabled={uploadingImage}
             onClick={() => {
+              if (uploadImage) {
+                imageInput.current?.click()
+                return
+              }
               setImageUrl('')
               setImageDialogOpen(true)
             }}
-            aria-label="插入图片"
+            aria-label={uploadImage ? '上传图片' : '插入图片'}
           >
             <ImageIcon className="size-3.5" />
           </Button>
