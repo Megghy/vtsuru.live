@@ -131,12 +131,23 @@ export const danmakuClientStore = createStore<DanmakuClientState>((set, get) => 
       unsubRaw = s.onRaw((rawText) =>
         ingestPacket(rawText, roomId, (event) => publishEvent(event, set)),
       )
-      return s.start(abort.signal).then((res) => {
-        if (res.success) {
+      const listenerOptions = { signal: abort.signal }
+      s.socket.addEventListener(
+        'live',
+        () => {
           set({ phase: 'connected', roomId, serverUrl, error: '' })
-        }
-        return res
-      })
+        },
+        listenerOptions,
+      )
+      s.socket.addEventListener(
+        'close',
+        () => {
+          if (get().phase !== 'connected') return
+          set({ phase: 'connecting', error: '弹幕连接已断开，正在重连' })
+        },
+        listenerOptions,
+      )
+      return s.start(abort.signal)
     }
 
     try {

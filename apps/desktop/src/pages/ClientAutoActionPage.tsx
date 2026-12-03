@@ -32,7 +32,7 @@ import {
   Upload,
   Workflow,
 } from 'lucide-react'
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useMemo, useRef, useState } from 'react'
 
 import { ActionHistoryPanel, AutoActionDataManager } from '../auto-action/ActionHistoryAndData'
 import { useAutoActionStore } from '../auto-action/autoActionStore'
@@ -61,7 +61,6 @@ export function ClientAutoActionPage() {
   const globalMode = useAutoActionStore((s) => s.globalMode)
   const checkInConfig = useAutoActionStore((s) => s.checkInConfig)
   const loaded = useAutoActionStore((s) => s.loaded)
-  const init = useAutoActionStore((s) => s.init)
   const createFromRule = useAutoActionStore((s) => s.createFromRule)
   const saveWorkflow = useAutoActionStore((s) => s.saveWorkflow)
   const deleteWorkflow = useAutoActionStore((s) => s.deleteWorkflow)
@@ -81,12 +80,6 @@ export function ClientAutoActionPage() {
   const [testingWorkflow, setTestingWorkflow] = useState<AutoActionWorkflow | null>(null)
   const importInputRef = useRef<HTMLInputElement>(null)
 
-  useEffect(() => {
-    if (!loaded) {
-      void init()
-    }
-  }, [init, loaded])
-
   const activeTrigger = section.kind === 'trigger' ? section.trigger : TriggerType.DANMAKU
   const currentTriggerMeta = useMemo(
     () => TRIGGER_META.find((t) => t.type === activeTrigger) ?? TRIGGER_META[0]!,
@@ -103,6 +96,8 @@ export function ClientAutoActionPage() {
       categoryWorkflows.find((w) => w.id === selectedWorkflowId) ?? categoryWorkflows[0] ?? null,
     [categoryWorkflows, selectedWorkflowId],
   )
+
+  if (!loaded) return <Spin label="正在加载自动操作规则..." />
 
   const handleCreateRule = async () => {
     const rule = createDefaultAutoActionItem(activeTrigger)

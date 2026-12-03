@@ -52,6 +52,7 @@ interface AutoActionState {
   }
   loaded: boolean
   init: () => Promise<void>
+  dispose: () => void
   saveWorkflow: (workflow: AutoActionWorkflow) => Promise<void>
   createFromRule: (rule: AutoActionItem) => Promise<AutoActionWorkflow>
   deleteWorkflow: (id: string) => Promise<void>
@@ -277,19 +278,22 @@ function createStarterWorkflows(): AutoActionWorkflow[] {
   sampleLive.name = '开播系统提醒'
   sampleLive.template = '直播间「{{room.title}}」已顺利开播，注意检查麦克风状态！'
 
-  return [ruleToFlow(sampleGift), ruleToFlow(sampleSc), ruleToFlow(sampleLive)]
+  return [sampleGift, sampleSc, sampleLive].map((rule) => ruleToFlow({ ...rule, enabled: false }))
 }
 
-function rebuildSchedulers() {
+function stopSchedulers() {
   for (const t of independentTimers.values()) clearInterval(t)
   independentTimers.clear()
   if (globalScheduleTimer) {
     clearInterval(globalScheduleTimer)
     globalScheduleTimer = null
   }
+}
 
+function rebuildSchedulers() {
+  stopSchedulers()
   const st = autoActionStore.getState()
-  if (!st.enabledTriggerTypes[TriggerType.SCHEDULED]) return
+  if (!st.loaded || !st.enabledTriggerTypes[TriggerType.SCHEDULED]) return
 
   const scheduled = st.workflows.filter(
     (w) => w.enabled && w.primaryTrigger === TriggerType.SCHEDULED,
@@ -369,10 +373,10 @@ export const autoActionStore = createStore<AutoActionState>((set, get) => ({
       ])
 
     let workflows = Array.isArray(wfList) ? wfList : []
-    if (workflows.length === 0 && Array.isArray(legacyList) && legacyList.length > 0) {
+    if (!Array.isArray(wfList) && Array.isArray(legacyList) && legacyList.length > 0) {
       workflows = legacyList.map(ruleToFlow)
       await desktopKvSet(WORKFLOWS_KEY, workflows)
-    } else if (workflows.length === 0) {
+    } else if (!Array.isArray(wfList)) {
       workflows = createStarterWorkflows()
       await desktopKvSet(WORKFLOWS_KEY, workflows)
     }
@@ -391,7 +395,14 @@ export const autoActionStore = createStore<AutoActionState>((set, get) => ({
       loaded: true,
     }))
 
-    for (const u of unsubEvents) u()
+    let lastDisconnectAt = -Infinity
+    const runEvent = (trigger: TriggerType, event: Record<string, unknown>) => {
+      void get()
+        .runTrigger(trigger, event)
+        .catch((error: unknown) => {
+          toast.error('自动操作执行失败', { description: String(error) })
+        })
+    }
     unsubEvents = [
       danmakuClientStore.getState().onEvent((ev: DanmakuEventModel) => {
         const triggerMap: Partial<Record<DanmakuEventModel['kind'], TriggerType>> = {
@@ -399,23 +410,47 @@ export const autoActionStore = createStore<AutoActionState>((set, get) => ({
           gift: TriggerType.GIFT,
           guard: TriggerType.GUARD,
           enter: TriggerType.ENTER,
+          follow: TriggerType.FOLLOW,
           sc: TriggerType.SUPER_CHAT,
         }
         const t = triggerMap[ev.kind]
-        if (t) void get().runTrigger(t, ev as unknown as Record<string, unknown>)
+        if (t) runEvent(t, { ...ev })
+      }),
+      danmakuClientStore.subscribe((current, previous) => {
+        if (previous.phase !== 'connected' || current.phase !== 'connecting') return
+        const now = Date.now()
+        if (now - lastDisconnectAt < 15_000) return
+        lastDisconnectAt = now
+        runEvent(TriggerType.DANMAKU_DISCONNECTED, {
+          reason: current.error,
+          roomId: current.roomId,
+        })
       }),
       subscribeLiveEdgeChange((isLive) => {
-        void get().runTrigger(isLive ? TriggerType.LIVE_START : TriggerType.LIVE_END, {
+        sentUsersMap.clear()
+        runEvent(isLive ? TriggerType.LIVE_START : TriggerType.LIVE_END, {
           title: infoStore.getState().roomInfo?.title ?? '',
+          reason: isLive ? '直播间已开播' : '直播间已下播',
         })
       }),
       subscribeCookieInvalid((account) => {
-        void get().runTrigger(TriggerType.COOKIE_INVALID, {
+        runEvent(TriggerType.COOKIE_INVALID, {
           account: { name: account.alias || account.name },
         })
       }),
     ]
     rebuildSchedulers()
+  },
+
+  dispose() {
+    stopSchedulers()
+    for (const unsubscribe of unsubEvents) unsubscribe()
+    unsubEvents = []
+    lastExecAt.clear()
+    sentUsersMap.clear()
+    seqLineIdx.clear()
+    globalScheduleIdx = 0
+    set({ loaded: false })
   },
 
   async saveWorkflow(workflow) {

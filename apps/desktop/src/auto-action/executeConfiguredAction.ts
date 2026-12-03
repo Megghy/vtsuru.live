@@ -34,6 +34,7 @@ function requireSuccess({ ok, message }: { ok: boolean; message?: string }) {
 
 const handlers: Record<Exclude<ActionType, ActionType.EXECUTE_COMMAND>, ActionHandler> = {
   [ActionType.SEND_DANMAKU]: async ({ rendered, roomId }) => {
+    if (!rendered.trim()) throw new Error('弹幕内容不能为空')
     const now = Date.now()
     while (danmakuSendTimestamps[0] && now - danmakuSendTimestamps[0] > RATE_LIMIT_WINDOW_MS) {
       danmakuSendTimestamps.shift()
@@ -46,6 +47,7 @@ const handlers: Record<Exclude<ActionType, ActionType.EXECUTE_COMMAND>, ActionHa
   },
   [ActionType.SEND_PRIVATE_MSG]: async ({ rendered, uid }) => {
     if (!uid) throw new Error('事件中缺少接收方 UID')
+    if (!rendered.trim()) throw new Error('私信内容不能为空')
     await biliAccountStore.getState().sendPrivateMessage(uid, rendered)
   },
   [ActionType.SEND_NOTIFICATION]: async ({ cfg, rendered, workflowName }) => {

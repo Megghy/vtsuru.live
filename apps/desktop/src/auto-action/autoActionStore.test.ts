@@ -1,10 +1,22 @@
-import { beforeEach, expect, it, vi } from 'vitest'
+import type { DanmakuEventModel } from '@vtsuru/danmaku'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { autoActionStore } from './autoActionStore'
 import { createDefaultAutoActionItem } from './flowMapper'
 import { ActionType, TriggerType, type ActionConfig } from './types'
 
+interface PhaseSnapshot {
+  phase: string
+  error?: string
+  roomId?: number
+}
+
 const fixture = vi.hoisted(() => ({
+  listeners: {
+    event: undefined as ((event: DanmakuEventModel) => void) | undefined,
+    phase: undefined as ((current: PhaseSnapshot, previous: PhaseSnapshot) => void) | undefined,
+  },
+  notify: vi.fn(),
   storage: new Map<string, unknown>(),
   account: { isValid: true, mid: 100, cookie: 'fixture' },
   publish: vi.fn(),
@@ -26,13 +38,32 @@ vi.mock('../api/biliLiveApi', () => ({
 }))
 vi.mock('../stores/biliAccountStore', () => ({
   biliAccountStore: { getState: () => ({ getMainAccount: () => fixture.account }) },
+  subscribeCookieInvalid: () => () => {},
 }))
-vi.mock('../stores/danmakuClientStore', () => ({}))
+vi.mock('../stores/danmakuClientStore', () => ({
+  danmakuClientStore: {
+    getState: () => ({
+      onEvent: (callback: typeof fixture.listeners.event) => {
+        fixture.listeners.event = callback
+        return () => {
+          fixture.listeners.event = undefined
+        }
+      },
+    }),
+    subscribe: (callback: typeof fixture.listeners.phase) => {
+      fixture.listeners.phase = callback
+      return () => {
+        fixture.listeners.phase = undefined
+      }
+    },
+  },
+}))
 vi.mock('../stores/desktopAuthStore', () => ({
   desktopAuthStore: { getState: () => ({ account: { id: 12, biliRoomId: 34 } }) },
 }))
 vi.mock('../stores/infoStore', () => ({
   infoStore: { getState: () => ({ isLiveStreaming: true }) },
+  subscribeLiveEdgeChange: () => () => {},
 }))
 vi.mock('../stores/obsStore', () => ({
   obsStore: {
@@ -50,7 +81,7 @@ vi.mock('../stores/vtsStore', () => ({
     }),
   },
 }))
-vi.mock('../tauri/notifications', () => ({}))
+vi.mock('../tauri/notifications', () => ({ dispatchDesktopNotification: fixture.notify }))
 vi.mock('../tauri/storage', () => ({
   desktopKvGet: async (key: string) => fixture.storage.get(key),
   desktopKvSet: async (key: string, value: unknown) => fixture.storage.set(key, value),
@@ -63,6 +94,8 @@ beforeEach(() => {
   fixture.account.mid = 100
   autoActionStore.setState({ workflows: [], history: { danmaku: [], privateMsg: [], command: [] } })
 })
+
+afterEach(() => autoActionStore.getState().dispose())
 
 async function run(type: ActionType, config: ActionConfig, template = '') {
   const rule = createDefaultAutoActionItem(TriggerType.DANMAKU, type)
@@ -148,4 +181,41 @@ it('cleans up only the recorded live post for the current Bilibili account and s
     ['fixture', 'live-1'],
   ])
   expect(await run(ActionType.DELETE_LIVE_DYNAMIC, {})).toMatchObject({ ok: false })
+})
+
+it('subscribes to follow and unexpected disconnect events for the desktop session', async () => {
+  await autoActionStore.getState().init()
+  expect(autoActionStore.getState().workflows.every(({ enabled }) => !enabled)).toBe(true)
+  for (const trigger of [TriggerType.FOLLOW, TriggerType.DANMAKU_DISCONNECTED]) {
+    const rule = createDefaultAutoActionItem(trigger, ActionType.SEND_NOTIFICATION)
+    rule.template = trigger === TriggerType.FOLLOW ? '欢迎 {{user.name}}' : '弹幕断开'
+    await autoActionStore.getState().createFromRule(rule)
+  }
+  fixture.listeners.event?.({
+    id: 'follow-1',
+    kind: 'follow',
+    roomId: 34,
+    timestamp: 1,
+    uid: 1,
+    uname: '小满',
+    guardLevel: 0,
+  })
+  fixture.listeners.phase?.({ phase: 'stopped' }, { phase: 'connected' })
+  fixture.listeners.phase?.({ phase: 'connecting' }, { phase: 'stopped' })
+  fixture.listeners.phase?.(
+    { phase: 'connecting', error: '正在重连', roomId: 34 },
+    { phase: 'connected' },
+  )
+  fixture.listeners.phase?.(
+    { phase: 'connecting', error: '正在重连', roomId: 34 },
+    { phase: 'connected' },
+  )
+  await vi.waitFor(() => expect(autoActionStore.getState().history.command).toHaveLength(2))
+  expect(fixture.notify.mock.calls.map(([options]) => options.body)).toEqual([
+    '欢迎 小满',
+    '弹幕断开',
+  ])
+  autoActionStore.getState().dispose()
+  expect(fixture.listeners.event).toBeUndefined()
+  expect(fixture.listeners.phase).toBeUndefined()
 })

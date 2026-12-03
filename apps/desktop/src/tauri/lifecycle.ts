@@ -6,6 +6,7 @@ import { relaunch } from '@tauri-apps/plugin-process'
 import { check as checkAppUpdate } from '@tauri-apps/plugin-updater'
 import { toast } from '@vtsuru/ui'
 
+import { autoActionStore } from '../auto-action/autoActionStore'
 import { biliAccountStore } from '../stores/biliAccountStore'
 import { startDesktopMusicObs } from '../stores/desktopMusicObs'
 import { startDesktopMusicRequests } from '../stores/desktopMusicRequests'
@@ -182,6 +183,8 @@ export async function initDesktopEcosystem(): Promise<() => void> {
     void streamClipStore.getState().stop().catch(reportStreamClipError)
   })
 
+  await autoActionStore.getState().init()
+  cleanupCallbacks.push(autoActionStore.getState().dispose)
   cleanupCallbacks.push(startDesktopBackupSchedule())
 
   const stopInfoPoll = infoStore.getState().startPolling()
