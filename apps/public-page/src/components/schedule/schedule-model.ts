@@ -40,6 +40,9 @@ export function scheduleReserveOptions(userId: number, isDemo: boolean) {
   })
 }
 
+const RESERVE_TAG = '预约'
+const RESERVE_TAG_COLOR = '#FB7299'
+
 export function mergeScheduleReserves(
   weeks: PublicScheduleWeek[],
   items: ResponseBiliLiveReserveItem[],
@@ -62,10 +65,16 @@ export function mergeScheduleReserves(
       !entries.some(
         (entry) =>
           entry.id === `bili-${item.sid}` ||
-          (entry.tag === 'B站预约' && entry.title === item.title && entry.time === item.time),
+          (entry.tag === RESERVE_TAG && entry.title === item.title && entry.time === item.time),
       )
     ) {
-      entries.push({ id: `bili-${item.sid}`, title: item.title, time: item.time, tag: 'B站预约' })
+      entries.push({
+        id: `bili-${item.sid}`,
+        title: item.title,
+        time: item.time,
+        tag: RESERVE_TAG,
+        tagColor: RESERVE_TAG_COLOR,
+      })
     }
     byWeek.set(key, week)
   }

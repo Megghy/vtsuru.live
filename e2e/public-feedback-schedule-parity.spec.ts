@@ -106,6 +106,7 @@ const weeks = [
 interface PublicMocks {
   verifyIdentity?: boolean
   paused?: boolean
+  schedule?: { weeks: typeof weeks; reserve: () => { syncEnabled: boolean; items: unknown[] } }
   submit?: (body: string, captcha: string | null) => void
   request?: (pathname: string) => void
 }
@@ -192,7 +193,10 @@ async function mockPublic(page: Page, mocks: PublicMocks = {}) {
         result = { code: 200, data: {} }
         break
       case '/api/schedule/get':
-        result = { code: 200, data: weeks }
+        result = { code: 200, data: mocks.schedule?.weeks ?? weeks }
+        break
+      case '/api/schedule/bili-reserve':
+        if (mocks.schedule) result = { code: 200, data: mocks.schedule.reserve() }
         break
       case '/api/user-config/get-user':
         if (url.searchParams.get('name') === 'Template.Schedule.Magazine')
@@ -349,4 +353,70 @@ test('schedule previews all legacy template keys and falls back to the default l
   await expect(
     page.locator('[data-schedule-template="default"]').getByText('下周电台').first(),
   ).toBeVisible()
+})
+
+test('schedule sync renders Bilibili reservations with the existing tag and no duplicates', async ({
+  page,
+}) => {
+  const start = new Date('2026-05-18T20:00:00+08:00').getTime() / 1000
+  await page.clock.setFixedTime(new Date('2026-05-18T17:00:00+08:00'))
+  let syncEnabled = true
+  await mockPublic(page, {
+    schedule: {
+      weeks: [
+        {
+          year: 2026,
+          week: 21,
+          days: [[{ title: '已有预约', time: '20:00', tag: '预约' }], [], [], [], [], [], []],
+        },
+      ],
+      reserve: () => ({
+        syncEnabled,
+        items: [
+          {
+            sid: 1,
+            title: '已有预约',
+            time: '20:00',
+            planStart: start,
+            year: 2026,
+            week: 21,
+            dayOfWeek: 0,
+          },
+          {
+            sid: 2,
+            title: '同步直播',
+            time: '21:00',
+            planStart: start + 3600,
+            year: 2026,
+            week: 21,
+            dayOfWeek: 0,
+          },
+          {
+            sid: 3,
+            title: '已过期预约',
+            time: '14:00',
+            planStart: start - 21600,
+            year: 2026,
+            week: 21,
+            dayOfWeek: 0,
+          },
+        ],
+      }),
+    },
+  })
+  await page.goto(`${origin}/@compat/schedule`)
+  const poster = page.locator('[data-schedule-template="magazine"]')
+  const synced = poster.locator('.schedule-poster-event').filter({ hasText: '同步直播' })
+  await expect(synced.getByText('预约', { exact: true })).toBeVisible()
+  await expect(synced.locator('span[aria-hidden="true"]')).toHaveCSS(
+    'background-color',
+    'rgb(251, 114, 153)',
+  )
+  await expect(poster.getByText('已有预约', { exact: true })).toHaveCount(1)
+  await expect(poster.getByText('已过期预约', { exact: true })).toHaveCount(0)
+
+  syncEnabled = false
+  await page.reload()
+  await expect(poster.getByText('已有预约', { exact: true })).toBeVisible()
+  await expect(synced).toHaveCount(0)
 })
