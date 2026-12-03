@@ -195,10 +195,17 @@ test('desktop PNGtuber publishes captured audio and channel controls, then relea
   const account = { id: 562, name: '桌面立绘验收' }
   const channel = 'studio_mic'
   const topic = `pngtuber:channel:${account.id}:${channel}`
+  const roomTopic = 'pngtuber:room:DECK01'
+  const roomEvents: Array<[unknown, unknown]> = []
   let state = { expressionId: 'first', muted: false, away: false, volume: 0, isSpeaking: false }
   const frames: Array<{ volume: number; isSpeaking: boolean; source: string }> = []
   const controls: unknown[] = []
   await mockRealtimeGateway(page, (method, args) => {
+    if (args[0] === roomTopic) {
+      if (method === 'Publish') roomEvents.push([args[1], args[2]])
+      if (method === 'Subscribe') return [roomTopic, 'room_snapshot', { hasPasscode: true }]
+      return undefined
+    }
     if (args[0] !== topic) return undefined
     if (method === 'Subscribe') return [topic, 'state', state]
     if (method !== 'Publish') return undefined
@@ -344,6 +351,19 @@ test('desktop PNGtuber publishes captured audio and channel controls, then relea
     })
   })
   await page.goto(`${hostUrl()}/client/pngtuber?channel=${channel}`)
+  await page.getByLabel('房间码').fill('deck01')
+  await page.getByLabel('房间口令').fill('fixture-room-pass')
+  await page.getByRole('button', { name: '加入房间' }).click()
+  await expect(page.getByText('当前房间：DECK01')).toBeVisible()
+  await expect(page.getByRole('button', { name: '复制合台画布链接' })).toBeVisible()
+  expect(roomEvents[0]).toEqual([
+    'join',
+    {
+      userId: account.id,
+      passcode: 'fixture-room-pass',
+      config: expect.objectContaining({ defaultExpressionId: 'first', inputMode: 'client' }),
+    },
+  ])
   await page.getByRole('combobox', { name: '麦克风' }).click()
   await page.getByRole('option', { name: '验收麦克风' }).click()
   await page.getByRole('button', { name: '启动驱动' }).click()
@@ -353,14 +373,26 @@ test('desktop PNGtuber publishes captured audio and channel controls, then relea
       frames.some((frame) => frame.source === 'client' && frame.volume > 20 && frame.isSpeaking),
     )
     .toBe(true)
+  await expect
+    .poll(() => roomEvents)
+    .toContainEqual(['audio', { userId: account.id, isSpeaking: true, volume: expect.any(Number) }])
   await page.getByRole('button', { name: 'other', exact: true }).click()
   await expect.poll(() => controls).toContainEqual({ expressionId: 'other', durationMs: 0 })
+  await expect
+    .poll(() => roomEvents)
+    .toContainEqual(['control', { userId: account.id, expressionId: 'other', durationMs: 0 }])
   await page.getByRole('button', { name: '一键闭麦' }).click()
+  await expect
+    .poll(() => roomEvents)
+    .toContainEqual(['control', { userId: account.id, muted: true }])
   await expect(page.getByText('实时音量电平 (0%)')).toBeVisible()
   await page.getByRole('button', { name: '取消静音' }).click()
   await expect(page.getByText('说话中', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: '暂离', exact: true }).click()
   await expect.poll(() => controls).toContainEqual({ away: true })
+  await expect
+    .poll(() => roomEvents)
+    .toContainEqual(['control', { userId: account.id, away: true }])
   await expect(page.getByText('实时音量电平 (0%)')).toBeVisible()
   await page.getByRole('button', { name: '结束暂离' }).click()
   await expect(page.getByText('说话中', { exact: true })).toBeVisible()
@@ -395,6 +427,7 @@ test('desktop PNGtuber publishes captured audio and channel controls, then relea
     .poll(registered)
     .toEqual(['Control+Shift+1', 'Control+Shift+6', 'Control+Shift+7', 'Control+Shift+8'])
   await page.getByRole('button', { name: 'PNGtuber 驱动' }).click()
+  await expect(page.getByText('当前房间：DECK01')).toBeVisible()
   const beforeToggle = controls.length
   await pushKey(6, 'Pressed', 'Pressed', 'Released')
   await expect
@@ -415,6 +448,12 @@ test('desktop PNGtuber publishes captured audio and channel controls, then relea
   await expect.poll(registered).toEqual(['Control+Shift+1'])
   await expect.poll(() => controls.at(-1)).toEqual({ expressionId: 'timed', durationMs: 0 })
   await expect.poll(() => frames.at(-1)).toEqual({ volume: 0, isSpeaking: false, source: 'client' })
+  await expect
+    .poll(() => roomEvents.at(-1))
+    .toEqual(['audio', { userId: account.id, volume: 0, isSpeaking: false }])
+  await page.getByRole('button', { name: '离开房间' }).click()
+  await expect(page.getByText('当前房间：DECK01')).toHaveCount(0)
+  await expect.poll(() => roomEvents.at(-1)).toEqual(['leave', { userId: account.id }])
   const ready = await page.evaluate(() =>
     (window as unknown as { fixtureTracks: MediaStreamTrack[] }).fixtureTracks.map(
       (track) => track.readyState,
@@ -436,4 +475,5 @@ test('desktop PNGtuber publishes captured audio and channel controls, then relea
   await expect.poll(trackIsLive).toBe(false)
   await expect(page.getByRole('button', { name: '启动驱动' })).toBeVisible()
   await expect.poll(() => frames.at(-1)).toEqual({ volume: 0, isSpeaking: false, source: 'client' })
+  expect(roomEvents.at(-1)).toEqual(['leave', { userId: account.id }])
 })

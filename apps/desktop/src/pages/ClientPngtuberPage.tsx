@@ -1,5 +1,6 @@
 import { Link, useLocation } from '@tanstack/react-router'
 import { resolveObsSyncChannel } from '@vtsuru/danmaku/engines'
+import { PngtuberRoomControls } from '@vtsuru/obs-controls/pngtuber-room-controls'
 import {
   Alert,
   AlertDescription,
@@ -22,6 +23,7 @@ import { Mic, RefreshCw, Square } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
 import { SectionCard } from '../components/SectionCard'
+import { useDesktopAuth } from '../stores/desktopAuthStore'
 import { useObsStore } from '../stores/obsStore'
 import { usePngtuberStore } from '../stores/pngtuberStore'
 
@@ -190,6 +192,28 @@ function DriverActions() {
   )
 }
 
+function DriverRoom() {
+  const account = useDesktopAuth((state) => state.account)
+  const isDemoMode = useDesktopAuth((state) => state.isDemoMode)
+  const room = usePngtuberStore((state) => state.room)
+  const channel = usePngtuberStore((state) => state.channel)
+  const join = usePngtuberStore((state) => state.joinRoom)
+  const leave = usePngtuberStore((state) => state.leaveRoom)
+  if (!account) return null
+  return (
+    <SectionCard title="多人联动房间">
+      <PngtuberRoomControls
+        room={room}
+        userId={String(account.id)}
+        channel={resolveObsSyncChannel(channel)}
+        isDemoMode={isDemoMode}
+        join={join}
+        leave={leave}
+      />
+    </SectionCard>
+  )
+}
+
 export function ClientPngtuberPage() {
   const { search } = useLocation()
   const routeChannel = typeof search.channel === 'string' ? search.channel : undefined
@@ -243,6 +267,7 @@ export function ClientPngtuberPage() {
           )}
         </SectionCard>
       </div>
+      <DriverRoom />
     </div>
   )
 }

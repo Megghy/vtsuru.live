@@ -1,8 +1,4 @@
-import { getDefaultApiClient, getDefaultRealtimeBus } from '@vtsuru/api'
-import type {
-  PostApiObsStorePngtuberCollabCreateRoomParams,
-  ResponseResultOfResponsePngtuberCollabCreateRoom,
-} from '@vtsuru/api/generated'
+import { getDefaultRealtimeBus } from '@vtsuru/api'
 import {
   getGetApiObsStorePngtuberAssetsUserIdAssetIdUrl,
   postApiObsStorePngtuberAssets,
@@ -11,7 +7,6 @@ import { normalizePngtuberSpeakingAnimation } from '@vtsuru/shared'
 import {
   Badge,
   Button,
-  CopyButton,
   FormField,
   Input,
   NumberField,
@@ -29,18 +24,15 @@ import {
   toast,
 } from '@vtsuru/ui'
 import {
-  Copy,
   Download,
   FolderOpen,
   ImagePlus,
   Mic,
   MicOff,
   Plus,
-  Radio,
   Sparkles,
   Trash2,
   Upload,
-  Users,
   Volume2,
 } from 'lucide-react'
 import { type ChangeEvent, useEffect, useId, useRef, useState } from 'react'
@@ -52,6 +44,7 @@ import { PngtuberAccessories, type PngtuberAccessory } from './PngtuberAccessori
 import { fileToDataUrl, PngtuberAssetLibraryDialog } from './PngtuberAssetLibraryDialog'
 import { PngtuberAudioSettings } from './PngtuberAudioSettings'
 import { PngtuberMotionSettings } from './PngtuberMotionSettings'
+import { PngtuberRoomControls } from './PngtuberRoomControls'
 import { usePngtuberRoom } from './use-pngtuber-room'
 
 interface PngtuberExpression {
@@ -86,22 +79,6 @@ const IMAGE_SLOT_DEFS: Array<{
   { key: 'shoutImage', label: '高音喊叫', hint: '音量超过喊叫阈值时切换' },
 ]
 
-async function createRoom(passcode: string) {
-  const result =
-    await getDefaultApiClient().request<ResponseResultOfResponsePngtuberCollabCreateRoom>(
-      '/api/obs-store/pngtuber/collab/create-room',
-      {
-        method: 'POST',
-        params: {
-          passcode: passcode || undefined,
-        } satisfies PostApiObsStorePngtuberCollabCreateRoomParams,
-      },
-    )
-  if (result.code !== 200 || !result.data?.roomCode)
-    throw new Error(result.message || '创建联动房间失败')
-  return result.data
-}
-
 export function PngtuberPanel({
   state,
   userId,
@@ -109,10 +86,11 @@ export function PngtuberPanel({
   isDemoMode,
   patchState,
   sendAction,
+  showRoomControls = true,
 }: Pick<
   WidgetPanelProps,
   'state' | 'userId' | 'channel' | 'isDemoMode' | 'patchState' | 'sendAction'
->) {
+> & { showRoomControls?: boolean }) {
   const expressions = arrVal<PngtuberExpression>(state, 'expressions')
   const defaultExprId = strVal(state, 'defaultExpressionId', expressions[0]?.id ?? 'default')
   const awayExprId = strVal(state, 'awayExpressionId', '')
@@ -130,19 +108,8 @@ export function PngtuberPanel({
   const [micActive, setMicActive] = useState(false)
   const [micLevel, setMicLevel] = useState(0)
   const [micPending, setMicPending] = useState(false)
-  const [passcode, setPasscode] = useState('')
-  const [joinCode, setJoinCode] = useState('')
-  const {
-    room,
-    join: joinRoom,
-    leave: leaveRoom,
-    publish: publishRoom,
-  } = usePngtuberRoom(userId, isDemoMode, state)
-  const roomCode = room?.code
-  const roomFieldId = useId()
+  const { room, join, leave, publish: publishRoom } = usePngtuberRoom(userId, isDemoMode, state)
   const expressionNameId = useId()
-  const [joinPasscode, setJoinPasscode] = useState('')
-  const [roomBusy, setRoomBusy] = useState(false)
 
   const zipInputRef = useRef<HTMLInputElement | null>(null)
   const slotFileRef = useRef<HTMLInputElement | null>(null)
@@ -346,49 +313,6 @@ export function PngtuberPanel({
     }
   }
 
-  const runRoomAction = async (action: () => Promise<void>) => {
-    setRoomBusy(true)
-    try {
-      await action()
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : '联动房间操作失败')
-    } finally {
-      setRoomBusy(false)
-    }
-  }
-
-  const handleCreateRoom = () =>
-    runRoomAction(async () => {
-      const password = passcode.trim()
-      const result = isDemoMode
-        ? {
-            roomCode: `DEMO${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
-            isLocked: false,
-            hasPasscode: Boolean(password),
-          }
-        : await createRoom(password)
-      await joinRoom(
-        { code: result.roomCode, locked: result.isLocked, hasPasscode: result.hasPasscode },
-        password,
-      )
-      toast.success(`已创建并加入联动房间：${result.roomCode}`)
-    })
-
-  const handleJoinRoom = () =>
-    runRoomAction(async () => {
-      const code = joinCode.trim().toUpperCase()
-      if (!/^[A-Z0-9_-]{4,16}$/.test(code)) throw new Error('请输入有效的房间码')
-      await joinRoom(
-        { code, locked: false, hasPasscode: Boolean(joinPasscode.trim()) },
-        joinPasscode.trim(),
-      )
-      setJoinPasscode('')
-      toast.success(`已加入联动房间：${code}`)
-    })
-
-  const collabObsUrl = roomCode
-    ? buildObsSourceUrl('pngtuber-collab', userId, channel, { room: roomCode })
-    : ''
   const debugObsUrl = buildObsSourceUrl('pngtuber', userId, channel, { debug: 1 })
 
   return (
@@ -758,98 +682,16 @@ export function PngtuberPanel({
           value="collab"
           className="space-y-4 pt-3"
         >
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="rounded-lg border border-border/70 p-3 space-y-3 bg-muted/20">
-              <div className="flex items-center gap-2 text-xs font-medium">
-                <Users className="w-4 h-4 text-primary" />
-                <span>房主创建多人同台房间</span>
-              </div>
-              <FormField
-                label="入房口令（可选）"
-                htmlFor={`${roomFieldId}-host-passcode`}
-              >
-                <Input
-                  id={`${roomFieldId}-host-passcode`}
-                  type="password"
-                  value={passcode}
-                  placeholder="留空则免密加入"
-                  onChange={(e) => setPasscode(e.target.value)}
-                />
-              </FormField>
-              <Button
-                variant="default"
-                disabled={roomBusy}
-                onClick={() => void handleCreateRoom()}
-              >
-                <Radio className="w-4 h-4 mr-1" />
-                创建联动房间
-              </Button>
-            </div>
-
-            <div className="rounded-lg border border-border/70 p-3 space-y-3 bg-muted/20">
-              <div className="flex items-center gap-2 text-xs font-medium">
-                <Copy className="w-4 h-4 text-primary" />
-                <span>加入联动房间</span>
-              </div>
-              <FormField
-                label="房间码"
-                htmlFor={`${roomFieldId}-join-code`}
-              >
-                <Input
-                  id={`${roomFieldId}-join-code`}
-                  value={joinCode}
-                  placeholder="例如 ABC123"
-                  onChange={(e) => setJoinCode(e.target.value)}
-                />
-              </FormField>
-              <FormField
-                label="房间口令"
-                htmlFor={`${roomFieldId}-join-passcode`}
-              >
-                <Input
-                  id={`${roomFieldId}-join-passcode`}
-                  type="password"
-                  value={joinPasscode}
-                  onChange={(event) => setJoinPasscode(event.target.value)}
-                />
-              </FormField>
-              <Button
-                variant="outline"
-                disabled={roomBusy}
-                onClick={() => void handleJoinRoom()}
-              >
-                加入房间
-              </Button>
-            </div>
-          </div>
-
-          {roomCode ? (
-            <div className="rounded-lg border border-primary/40 bg-primary/5 p-3 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Badge variant="default">当前房间：{roomCode}</Badge>
-                  {room?.hasPasscode && <Badge variant="secondary">已设口令</Badge>}
-                  {room?.locked && <Badge variant="secondary">已锁定</Badge>}
-                </div>
-                <Button
-                  variant="outline"
-                  disabled={roomBusy}
-                  onClick={leaveRoom}
-                >
-                  离开房间
-                </Button>
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="truncate text-muted-foreground">
-                  合台画布 OBS 源：{collabObsUrl}
-                </span>
-                <CopyButton
-                  text={collabObsUrl}
-                  label="复制合台画布链接"
-                />
-              </div>
-            </div>
-          ) : null}
+          {showRoomControls && (
+            <PngtuberRoomControls
+              room={room}
+              userId={userId}
+              channel={channel}
+              isDemoMode={isDemoMode}
+              join={join}
+              leave={leave}
+            />
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-border/60">
             <FormField label="合台排列方向">

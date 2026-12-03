@@ -76,6 +76,7 @@ function ModelWorkspace({
               userId={userId}
               channel={channel}
               isDemoMode={isDemoMode}
+              showRoomControls={false}
               patchState={(patch) => updateLocal((previous) => ({ ...previous, ...patch }))}
               sendAction={sendAction}
             />

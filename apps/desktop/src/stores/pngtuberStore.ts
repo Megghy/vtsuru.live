@@ -1,6 +1,7 @@
 import { getDefaultRealtimeBus, unwrapOk } from '@vtsuru/api'
 import { getApiObsStoreSyncGetState } from '@vtsuru/api/generated/obs-store'
 import { resolveObsSyncChannel } from '@vtsuru/danmaku/engines'
+import { createPngtuberMembership, type PngtuberRoom } from '@vtsuru/obs-controls/pngtuber-room'
 import { createAudioGate, parseObsStoreData } from '@vtsuru/shared'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
@@ -27,6 +28,9 @@ interface DriverState extends DriverInputs {
   activeExpression: string
   expressions: Expression[]
   error: string
+  room?: PngtuberRoom
+  joinRoom: (room: PngtuberRoom, passcode: string) => Promise<void>
+  leaveRoom: () => Promise<void>
   setConfig: (patch: Partial<DriverInputs>) => void
   init: () => Promise<void>
   start: () => Promise<void>
@@ -72,6 +76,7 @@ async function loadModel(userId: number, channel: string) {
     ? config.expressions.flatMap(parseExpression)
     : []
   return {
+    config,
     expressions,
     activeExpression:
       typeof config.defaultExpressionId === 'string'
@@ -91,8 +96,11 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-function publishAudio(topic: string, source: Source, volume: number, speaking: boolean) {
-  return getDefaultRealtimeBus().publish(topic, 'audio', { volume, isSpeaking: speaking, source })
+async function publishBoth(tasks: Promise<void>[]) {
+  const results = await Promise.allSettled(tasks)
+  for (const result of results) {
+    if (result.status === 'rejected') throw result.reason
+  }
 }
 
 export const pngtuberStore = createStore<DriverState>((set, get) => {
@@ -102,12 +110,48 @@ export const pngtuberStore = createStore<DriverState>((set, get) => {
         topic: string
         source: Source
         owner: number
+        config: Record<string, unknown>
+        expression: () => string
         shortcuts?: ReturnType<typeof createPngtuberShortcuts>
       }
     | undefined
   let pendingAudio: Promise<void> | undefined
   let release = Promise.resolve()
   let revision = 0
+  let membership: ReturnType<typeof createPngtuberMembership> | undefined
+  let roomRevision = 0
+
+  function report(error: unknown) {
+    set({ error: errorMessage(error) })
+  }
+
+  function publishAudio(topic: string, source: Source, volume: number, isSpeaking: boolean) {
+    const sample = { volume, isSpeaking }
+    return publishBoth([
+      getDefaultRealtimeBus().publish(topic, 'audio', { ...sample, source }),
+      ...(membership ? [membership.publish('audio', sample)] : []),
+    ])
+  }
+
+  function publishControl(topic: string, patch: Record<string, unknown>) {
+    return publishBoth([
+      getDefaultRealtimeBus().publish(topic, 'control', patch),
+      ...(membership ? [membership.publish('control', patch)] : []),
+    ])
+  }
+
+  function syncRoomState() {
+    const { muted, away } = get()
+    return (
+      membership?.publish('control', { muted, away, expressionId: driver?.expression() ?? '' }) ??
+      Promise.resolve()
+    )
+  }
+
+  desktopAuthStore.subscribe((state, previous) => {
+    if (state.account?.id !== previous.account?.id || state.isDemoMode !== previous.isDemoMode)
+      void get().leaveRoom().catch(report)
+  })
 
   async function control(patch: {
     muted?: boolean
@@ -130,7 +174,7 @@ export const pngtuberStore = createStore<DriverState>((set, get) => {
     ) {
       throw new Error('请先启动立绘驱动')
     }
-    await getDefaultRealtimeBus().publish(driver.topic, 'control', patch)
+    await publishControl(driver.topic, patch)
   }
 
   async function runCapture(session: AbortController, inputs: DriverInputs) {
@@ -173,17 +217,28 @@ export const pngtuberStore = createStore<DriverState>((set, get) => {
           current: () => expressionId,
           enabled: () => !session.signal.aborted && get().phase === 'running',
           async control(expressionId, durationMs) {
-            if (ownsAccount()) await bus.publish(topic, 'control', { expressionId, durationMs })
+            if (ownsAccount()) await publishControl(topic, { expressionId, durationMs })
           },
           onError: (error) => set({ error: errorMessage(error) }),
         })
       : undefined
-    driver = { topic, source, owner: account.id, shortcuts }
+    driver = {
+      topic,
+      source,
+      owner: account.id,
+      config: model.config,
+      expression: () => expressionId,
+      shortcuts,
+    }
     set({ expressions: model.expressions, activeExpression: model.activeExpression })
+    await membership?.updateConfig(model.config)
+    if (session.signal.aborted) return
     pendingAudio = publishAudio(topic, source, 0, false).finally(() => {
       pendingAudio = undefined
     })
     await pendingAudio
+    if (session.signal.aborted) return
+    await syncRoomState()
     if (session.signal.aborted) return
 
     const onSample = (level: number) => {
@@ -233,6 +288,33 @@ export const pngtuberStore = createStore<DriverState>((set, get) => {
     activeExpression: '',
     expressions: [],
     error: '',
+    async joinRoom(room, passcode) {
+      const { account, isDemoMode } = desktopAuthStore.getState()
+      if (!account) throw new Error('请先登录')
+      const request = ++roomRevision
+      const channel = resolveObsSyncChannel(get().channel)
+      const config = isDemoMode
+        ? {}
+        : (driver?.config ?? (await loadModel(account.id, channel)).config)
+      if (request !== roomRevision) return
+      const session = (membership ??= createPngtuberMembership({
+        userId: account.id,
+        demo: isDemoMode,
+        onRoom: (room) => set({ room }),
+        onError: report,
+        onRejoin: syncRoomState,
+      }))
+      await session.updateConfig(config)
+      if (request !== roomRevision) return
+      await session.join(room, passcode)
+      if (request === roomRevision && driver) await syncRoomState()
+    },
+    async leaveRoom() {
+      ++roomRevision
+      const session = membership
+      membership = undefined
+      await session?.leave()
+    },
     setConfig(patch) {
       if (get().phase === 'idle') set(patch)
     },

@@ -50,9 +50,15 @@ export async function checkClientAppUpdate(silent = true): Promise<void> {
   }
 }
 
+async function stopPngtuberForExit() {
+  const { stop, leaveRoom } = pngtuberStore.getState()
+  await stop()
+  await leaveRoom().catch((error) => toast.error(String(error)))
+}
+
 export async function gracefulExitDesktopClient(): Promise<void> {
   await Promise.race([
-    Promise.all([webFetcherStore.getState().stop(), pngtuberStore.getState().stop()]),
+    Promise.all([webFetcherStore.getState().stop(), stopPngtuberForExit()]),
     new Promise((r) => setTimeout(r, 1500)),
   ])
   await infoStore
