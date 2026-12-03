@@ -50,10 +50,26 @@ function pad2(n: number): string {
   return String(Math.max(0, Math.floor(n))).padStart(2, '0')
 }
 
-export function ClockWidget({ config, runtime }: ObsWidgetRenderProps) {
+export function ClockWidget(props: ObsWidgetRenderProps) {
+  const theme = resolveTheme(readStr(props.config, ['theme'], 'casio'))
+  // Digits are DOM-driven, so a different face must start with fresh text nodes.
+  return (
+    <ClockFace
+      key={theme}
+      theme={theme}
+      config={props.config}
+      runtime={props.runtime}
+    />
+  )
+}
+
+function ClockFace({
+  config,
+  runtime,
+  theme,
+}: Pick<ObsWidgetRenderProps, 'config' | 'runtime'> & { theme: ClockTheme }) {
   const modeRaw = readStr(config, ['mode'], 'clock').toLowerCase()
   const mode: ClockMode = modeRaw === 'countdown' || modeRaw === 'stopwatch' ? modeRaw : 'clock'
-  const theme = resolveTheme(readStr(config, ['theme'], 'casio'))
   const accentColor = readStr(config, ['accentColor', 'color'], '#38bdf8')
   const textColor = readStr(config, ['textColor'], '')
   const bgColor = readStr(config, ['bgColor', 'backgroundColor'], '')
@@ -439,7 +455,7 @@ export function ClockWidget({ config, runtime }: ObsWidgetRenderProps) {
       return (
         <div
           className="inline-flex flex-col rounded-lg border-2 border-zinc-700 [--clock-theme-bg:var(--color-zinc-950)] px-5 py-3 font-mono shadow-xl"
-          style={{ color: textColor || accentColor, ...customRootStyle }}
+          style={{ ...customRootStyle, color: textColor || accentColor }}
         >
           <div className="mb-1 flex justify-between text-[10px] tracking-widest opacity-65">
             <span>{title || 'LED-DOT'}</span>
@@ -476,7 +492,7 @@ export function ClockWidget({ config, runtime }: ObsWidgetRenderProps) {
     case 'nixie':
       return (
         <div
-          className="inline-flex flex-col items-center rounded-xl border border-amber-500/35 [--clock-theme-bg:var(--color-zinc-950)] px-5 py-3.5 shadow-2xl"
+          className="inline-flex flex-col items-center rounded-xl border border-amber-500/35 [--clock-theme-bg:var(--color-zinc-950)] px-5 py-3.5 text-amber-100 shadow-2xl"
           style={customRootStyle}
         >
           {headerLine}
