@@ -42,3 +42,4 @@ export {
 } from './song-picker'
 export { findActiveLyricIndex, parseLrc, type ParsedLyricLine } from './lyrics'
 export { asRecord, numProp, strProp } from './record'
+export { normalizePngtuberSpeakingAnimation } from './pngtuber'

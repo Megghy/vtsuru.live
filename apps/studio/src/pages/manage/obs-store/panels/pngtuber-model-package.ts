@@ -1,3 +1,4 @@
+import { normalizePngtuberSpeakingAnimation } from '@vtsuru/shared'
 import JSZip from 'jszip'
 
 import { DEFAULT_WIDGET_STATES } from '../types'
@@ -128,11 +129,15 @@ function normalizePackageState(value: unknown, importing = false) {
   const raw = record(value)
   if (!Array.isArray(raw.expressions)) throw new Error('模型包缺少表情列表')
   const state = selectFields(raw, defaults)
+  state.speakingAnimation = normalizePngtuberSpeakingAnimation(state.speakingAnimation as string)
   state.collab = selectFields(state.collab, record(defaults.collab))
   const expressionDefaults = (defaults.expressions as Record<string, unknown>[])[0]!
   const ids = new Set<string>()
   state.expressions = raw.expressions.map((item) => {
     const expression = selectFields(item, expressionDefaults)
+    expression.speakingAnimation = normalizePngtuberSpeakingAnimation(
+      expression.speakingAnimation as string,
+    )
     const id = record(item).id
     if (typeof id !== 'string' || !id || ids.has(id)) throw new Error('表情 ID 为空或重复')
     ids.add(id)

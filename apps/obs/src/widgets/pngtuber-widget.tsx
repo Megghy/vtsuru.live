@@ -1,4 +1,4 @@
-import { isSafeHttpUrl } from '@vtsuru/shared'
+import { isSafeHttpUrl, normalizePngtuberSpeakingAnimation } from '@vtsuru/shared'
 import { Badge, Card, CardContent, CardHeader, CardTitle, cn } from '@vtsuru/ui/lite'
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react'
 
@@ -119,7 +119,9 @@ export function normalizePngtuberConfig(raw: Record<string, unknown>): Normalize
             idleBlinkImage: isImgAllowed(idleBlink) ? idleBlink : '',
             speakingBlinkImage: isImgAllowed(speakBlink) ? speakBlink : '',
             shoutImage: isImgAllowed(shout) ? shout : '',
-            speakingAnimation: readStr(r, ['speakingAnimation'], ''),
+            speakingAnimation: normalizePngtuberSpeakingAnimation(
+              readStr(r, ['speakingAnimation'], ''),
+            ),
             idleAnimation: readStr(r, ['idleAnimation'], ''),
             playback,
             accessories: accs,
@@ -172,7 +174,9 @@ export function normalizePngtuberConfig(raw: Record<string, unknown>): Normalize
     gain: Math.max(0.5, Math.min(3, readNum(raw, ['gain'], 1))),
     noiseSuppression: readBool(raw, ['noiseSuppression'], false),
     inputMode,
-    speakingAnimation: readStr(raw, ['speakingAnimation'], 'bounce'),
+    speakingAnimation: normalizePngtuberSpeakingAnimation(
+      readStr(raw, ['speakingAnimation'], 'bounce'),
+    ),
     idleAnimation: readStr(raw, ['idleAnimation'], 'breathe'),
     intensity,
     motionMode,

@@ -129,3 +129,43 @@ test('blinking preserves the activation of an animated open-eye frame', async ({
   await page.clock.runFor(800)
   await expect(image).toHaveAttribute('src', opened!)
 })
+
+test('runs speaking animations saved under Vue and React names', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'vtsuru:obs:pngtuber:motion-test',
+      JSON.stringify({
+        inputMode: 'controller',
+        expressions: ['jelly', 'squash', 'float', 'wave', 'tremble', 'nod'].map((name) => ({
+          id: name,
+          name,
+          speakingAnimation: name,
+        })),
+        defaultExpressionId: 'jelly',
+      }),
+    )
+  })
+  await page.goto(`${hostUrl()}/obs-store/pngtuber?channel=motion-test&debug=1`)
+  await expect(page.getByText(/表情 jelly/)).toBeVisible()
+  const motion = page.locator('.pngtuber-motion-wrap')
+  for (const [id, keyframes] of [
+    ['jelly', 'jelly'],
+    ['squash', 'jelly'],
+    ['float', 'speaking-float'],
+    ['wave', 'speaking-float'],
+    ['tremble', 'tremble'],
+    ['nod', 'nod'],
+  ]) {
+    await page.evaluate((expressionId) => {
+      const channel = new BroadcastChannel('vtsuru:obs:pngtuber:motion-test')
+      channel.postMessage({ type: 'action', action: { type: 'SET_EXPRESSION', expressionId } })
+      channel.postMessage({
+        type: 'action',
+        action: { type: 'AUDIO_FRAME', level: 64, speaking: true },
+      })
+      channel.close()
+    }, id)
+    await expect(page.getByText(new RegExp(`表情 ${id} ·`))).toBeVisible()
+    await expect(motion).toHaveCSS('animation-name', `pngtuber-${keyframes}`)
+  }
+})

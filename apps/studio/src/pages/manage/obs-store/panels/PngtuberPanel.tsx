@@ -7,6 +7,7 @@ import {
   getGetApiObsStorePngtuberAssetsUserIdAssetIdUrl,
   postApiObsStorePngtuberAssets,
 } from '@vtsuru/api/generated/obs-store'
+import { normalizePngtuberSpeakingAnimation } from '@vtsuru/shared'
 import {
   Badge,
   Button,
@@ -98,12 +99,12 @@ const IMAGE_SLOT_DEFS: Array<{
 const SPEAKING_ANIMS = [
   { value: 'none', label: '无动画' },
   { value: 'bounce', label: '弹跳 (Bounce)' },
-  { value: 'squash', label: '挤压果冻 (Squash)' },
+  { value: 'jelly', label: '挤压果冻' },
   { value: 'pulse', label: '脉冲放大 (Pulse)' },
   { value: 'shake', label: '剧烈晃动 (Shake)' },
   { value: 'tremble', label: '细微颤抖 (Tremble)' },
   { value: 'nod', label: '点头晃脑 (Nod)' },
-  { value: 'wave', label: '摇摆漂浮 (Wave)' },
+  { value: 'float', label: '摇摆漂浮' },
 ]
 
 const IDLE_ANIMS = [
@@ -693,7 +694,9 @@ export function PngtuberPanel({
                 </FormField>
                 <FormField label="该表情专属说话动画">
                   <Select
-                    value={activeExpr.speakingAnimation || '__inherit__'}
+                    value={normalizePngtuberSpeakingAnimation(
+                      activeExpr.speakingAnimation || '__inherit__',
+                    )}
                     onValueChange={(v) =>
                       updateExpression(activeExpr.id, {
                         speakingAnimation: v === '__inherit__' || !v ? '' : v,
@@ -976,7 +979,9 @@ export function PngtuberPanel({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FormField label="说话主动画">
               <Select
-                value={strVal(state, 'speakingAnimation', 'bounce')}
+                value={normalizePngtuberSpeakingAnimation(
+                  strVal(state, 'speakingAnimation', 'bounce'),
+                )}
                 onValueChange={(v) => {
                   if (v) patchState({ speakingAnimation: v })
                 }}

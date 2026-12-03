@@ -193,6 +193,23 @@ body,
       rotate(calc(3.5deg * var(--pngtuber-intensity, 1)));
   }
 }
+@keyframes pngtuber-tremble {
+  from {
+    transform: translateX(calc(-1.5px * var(--pngtuber-intensity, 1)));
+  }
+  to {
+    transform: translateX(calc(1.5px * var(--pngtuber-intensity, 1)));
+  }
+}
+@keyframes pngtuber-nod {
+  from {
+    transform: translateY(0) scaleY(1);
+  }
+  to {
+    transform: translateY(calc(5px * var(--pngtuber-intensity, 1)))
+      scaleY(calc(1 - 0.04 * var(--pngtuber-intensity, 1)));
+  }
+}
 @keyframes pngtuber-pulse {
   0% {
     transform: scale(1);
@@ -254,6 +271,12 @@ body,
 }
 .pngtuber-anim-shake {
   animation: pngtuber-shake 0.18s ease-in-out infinite alternate;
+}
+.pngtuber-anim-tremble {
+  animation: pngtuber-tremble 0.1s ease-in-out infinite alternate;
+}
+.pngtuber-anim-nod {
+  animation: pngtuber-nod 0.24s ease-in-out infinite alternate;
 }
 .pngtuber-anim-pulse {
   animation: pngtuber-pulse 0.24s ease-out infinite alternate;
