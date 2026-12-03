@@ -47,8 +47,40 @@ test('desktop fans, guard expiry, and medal sync use the bound broadcaster', asy
     )
   })
   const syncedMedals: unknown[] = []
+  const profileReads: string[] = []
+  const profileSaves: unknown[] = []
+  let nickname = ''
   await page.route(/\/api\//, async (route) => {
     const url = new URL(route.request().url())
+    if (url.pathname === '/api/fan-profile/detail' || url.pathname === '/api/fan-profile/save') {
+      const saving = url.pathname.endsWith('/save')
+      const uid = url.searchParams.get('uid')
+      if (saving) {
+        const payload = route.request().postDataJSON()
+        profileSaves.push(payload)
+        nickname = payload.nickname
+      } else if (uid) profileReads.push(uid)
+      const id = saving ? 1000 : Number(uid)
+      await route.fulfill({
+        json: {
+          code: 200,
+          data: {
+            canonicalOUId: `ouid-${id}`,
+            uId: id,
+            latestKnownName: `档案粉丝 ${id}`,
+            nickname: id === 1000 ? nickname : '',
+            liveCount: 0,
+            danmakuCount: 0,
+            giftCount: 0,
+            scCount: 0,
+            guardCount: 0,
+            interactCount: 0,
+            totalPrice: 0,
+          },
+        },
+      })
+      return
+    }
     if (url.pathname === '/api/fan-profile/sync-medals') {
       syncedMedals.push(route.request().postDataJSON())
       await route.fulfill({ json: { code: 200, data: { created: 1, updated: 1 } } })
@@ -265,4 +297,31 @@ test('desktop fans, guard expiry, and medal sync use the bound broadcaster', asy
   await expect(panel.getByText('UID 2001', { exact: false })).toContainText('粉丝 500')
   await expect(panel.getByRole('button', { name: '查询粉丝量' })).toBeDisabled()
   expect(statsRequests).toEqual(['2001'])
+
+  await panel
+    .getByRole('listitem')
+    .filter({ hasText: 'UID 1000' })
+    .getByRole('button', { name: '查看或编辑粉丝档案' })
+    .click()
+  const profile = page.getByRole('dialog', { name: /档案粉丝 1000/ })
+  const nicknameInput = profile.getByPlaceholder('如：小张 / 狗哥')
+  await nicknameInput.fill('保留的昵称')
+  await profile.getByRole('button', { name: '保存档案' }).click()
+  await expect(page.getByText('粉丝档案已保存')).toBeVisible()
+  expect(profileSaves).toMatchObject([{ ouId: 'ouid-1000', uId: 1000, nickname: '保留的昵称' }])
+  await profile.getByRole('tab', { name: '互动记录' }).click()
+  await expect(profile.getByRole('button', { name: 'B 站空间' })).toBeVisible()
+  await profile.getByRole('tab', { name: '基础档案' }).click()
+  await nicknameInput.fill('未保存昵称')
+  await profile.getByRole('button', { name: '下一位粉丝' }).click()
+  await page.getByRole('button', { name: '继续编辑', exact: true }).click()
+  await expect(nicknameInput).toHaveValue('未保存昵称')
+  await profile.getByRole('button', { name: '下一位粉丝' }).click()
+  await page.getByRole('button', { name: '放弃修改', exact: true }).click()
+  const nextProfile = page.getByRole('dialog', { name: /档案粉丝 1001/ })
+  await expect(nextProfile).toBeVisible()
+  await nextProfile.getByRole('button', { name: '上一位粉丝' }).click()
+  await expect(nicknameInput).toHaveValue('保留的昵称')
+  expect(profileReads).toEqual(['1000', '1001', '1000'])
+  await profile.screenshot({ path: info.outputPath('desktop-fan-profile.png') })
 })

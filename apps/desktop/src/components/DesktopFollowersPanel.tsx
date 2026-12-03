@@ -1,3 +1,4 @@
+import { usePlatform } from '@vtsuru/platform'
 import {
   Alert,
   AlertDescription,
@@ -19,10 +20,12 @@ import {
   toast,
 } from '@vtsuru/ui'
 import dayjs from 'dayjs'
+import { ExternalLink, UserRoundSearch } from 'lucide-react'
 import { useId, useState } from 'react'
 
 import type { BiliFollowerItem } from '../api/biliLiveApi'
 import { useBiliAccountStore } from '../stores/biliAccountStore'
+import { DesktopFanProfile } from './DesktopFanProfile'
 import { SectionCard } from './SectionCard'
 import { useLoadAllFollowers, type useDesktopFollowers } from './useDesktopFollowers'
 import { useFollowerStats } from './useFollowerStats'
@@ -89,6 +92,7 @@ export function DesktopFollowersPanel({
   const [sort, setSort] = useState<'recent' | 'followers'>('recent')
   const [search, setSearch] = useState('')
   const [relation, setRelation] = useState<RelationFilter>('all')
+  const [profileUid, setProfileUid] = useState<number | null>(null)
   const [working, setWorking] = useState<number | null>(null)
   const byId = new Map(
     query.data?.pages.flatMap(({ list }) => list.map((entry) => [entry.mid, entry] as const)),
@@ -186,6 +190,7 @@ export function DesktopFollowersPanel({
                 entry={entry}
                 working={working !== null}
                 onToggle={toggleRelation}
+                onOpenProfile={() => setProfileUid(entry.mid)}
               />
             ))}
           </ul>
@@ -208,6 +213,15 @@ export function DesktopFollowersPanel({
           </Button>
         )}
       </div>
+      {profileUid !== null && (
+        <DesktopFanProfile
+          uid={profileUid}
+          entries={entries}
+          demo={demo}
+          onSelect={setProfileUid}
+          onClose={() => setProfileUid(null)}
+        />
+      )}
     </SectionCard>
   )
 }
@@ -284,12 +298,15 @@ function FollowerRow({
   entry,
   working,
   onToggle,
+  onOpenProfile,
 }: {
   entry: BiliFollowerItem & { followers?: number }
   working: boolean
   onToggle: (mid: number, followed: boolean) => Promise<void>
+  onOpenProfile: () => void
 }) {
   const addBatchPmRecipients = useBiliAccountStore((state) => state.addBatchPmRecipients)
+  const platform = usePlatform()
   const followed = entry.attribute === 2 || entry.attribute === 6
   return (
     <li className="flex-between flex-wrap gap-2 py-2">
@@ -315,6 +332,22 @@ function FollowerRow({
         </div>
       </div>
       <div className="flex gap-1">
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="查看或编辑粉丝档案"
+          onClick={onOpenProfile}
+        >
+          <UserRoundSearch />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="打开 B 站空间"
+          onClick={() => void platform.openExternal(`https://space.bilibili.com/${entry.mid}`)}
+        >
+          <ExternalLink />
+        </Button>
         <Button
           variant="outline"
           disabled={working}

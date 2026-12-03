@@ -1,6 +1,11 @@
 import { unwrapOk } from '@vtsuru/api'
 import type { FanDetailResponse } from '@vtsuru/api/generated'
 import {
+  getApiFanProfileDetail,
+  postApiFanProfileQuickNote,
+  postApiFanProfileStar,
+} from '@vtsuru/api/generated/fan-profile'
+import {
   Badge,
   Button,
   Checkbox,
@@ -37,10 +42,11 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
-import { useAccountDemoMode } from '../../../../auth/useAccount'
-import { getApiFanProfileDetail, postApiFanProfileQuickNote, postApiFanProfileStar } from './api'
-import { FanBasicTab, FanRecordsTab, FanSongsAndAiTab, FanTodosAndNotesTab } from './FanDetailTabs'
-import { FanMemoryBookletDialog } from './FanDialogs'
+import { FanBasicTab } from './FanBasicTab'
+import { FanMemoryBookletDialog } from './FanMemoryBookletDialog'
+import { FanRecordsTab } from './FanRecordsTab'
+import { FanSongsAndAiTab } from './FanSongsAndAiTab'
+import { FanTodosAndNotesTab } from './FanTodosAndNotesTab'
 import {
   getFanDisplayName,
   getGuardLevelLabel,
@@ -59,6 +65,10 @@ export function FanProfileDetailSheet({
   onTogglePrivacy,
   formatBirthday,
   formatPrice,
+  isDemoMode,
+  streamerName,
+  openPoints,
+  openLive,
   demoDetails,
   onUpdateDemoDetail,
   onUpdated,
@@ -75,6 +85,10 @@ export function FanProfileDetailSheet({
   onTogglePrivacy: () => void
   formatBirthday: (month?: number | null, day?: number | null, revealed?: boolean) => string
   formatPrice: (price: number) => string
+  isDemoMode: boolean
+  streamerName: string
+  openPoints: () => void
+  openLive: (id: string) => void
   demoDetails: FanDetailResponse[]
   onUpdateDemoDetail: (nextDetail: FanDetailResponse) => void
   onUpdated: () => void
@@ -144,6 +158,10 @@ export function FanProfileDetailSheet({
             onTogglePrivacy={onTogglePrivacy}
             formatBirthday={formatBirthday}
             formatPrice={formatPrice}
+            isDemoMode={isDemoMode}
+            streamerName={streamerName}
+            openPoints={openPoints}
+            openLive={openLive}
             demoDetails={demoDetails}
             onUpdateDemoDetail={onUpdateDemoDetail}
             onUpdated={onUpdated}
@@ -165,6 +183,10 @@ function FanProfileDetailBody({
   onTogglePrivacy,
   formatBirthday,
   formatPrice,
+  isDemoMode,
+  streamerName,
+  openPoints,
+  openLive,
   demoDetails,
   onUpdateDemoDetail,
   onUpdated,
@@ -179,13 +201,16 @@ function FanProfileDetailBody({
   onTogglePrivacy: () => void
   formatBirthday: (month?: number | null, day?: number | null, revealed?: boolean) => string
   formatPrice: (price: number) => string
+  isDemoMode: boolean
+  streamerName: string
+  openPoints: () => void
+  openLive: (id: string) => void
   demoDetails: FanDetailResponse[]
   onUpdateDemoDetail: (nextDetail: FanDetailResponse) => void
   onUpdated: () => void
   onDirtyChange: (dirty: boolean) => void
   onNavigate: (dir: 'prev' | 'next') => void
 }) {
-  const isDemoMode = useAccountDemoMode()
   const [loading, setLoading] = useState(!isDemoMode)
   const [togglingStar, setTogglingStar] = useState(false)
   const [bookletOpen, setBookletOpen] = useState(false)
@@ -600,12 +625,13 @@ function FanProfileDetailBody({
               </TabsList>
             </div>
 
-            <ScrollArea className="min-w-0 flex-1">
+            <ScrollArea className="min-h-0 min-w-0 flex-1">
               <TabsContent
                 value="profile"
                 className="mt-0"
               >
                 <FanBasicTab
+                  isDemoMode={isDemoMode}
                   key={detail.canonicalOUId}
                   detail={detail}
                   privacyMode={privacyMode}
@@ -620,6 +646,7 @@ function FanProfileDetailBody({
                 className="mt-0"
               >
                 <FanTodosAndNotesTab
+                  isDemoMode={isDemoMode}
                   detail={detail}
                   onRefreshed={applyDetailUpdate}
                   onChanged={onUpdated}
@@ -632,6 +659,7 @@ function FanProfileDetailBody({
                 className="mt-0"
               >
                 <FanSongsAndAiTab
+                  isDemoMode={isDemoMode}
                   detail={detail}
                   onRefreshed={applyDetailUpdate}
                   onChanged={onUpdated}
@@ -643,9 +671,12 @@ function FanProfileDetailBody({
                 className="mt-0"
               >
                 <FanRecordsTab
+                  isDemoMode={isDemoMode}
                   key={detail.canonicalOUId}
                   detail={detail}
                   formatPrice={formatPrice}
+                  openPoints={openPoints}
+                  openLive={openLive}
                 />
               </TabsContent>
             </ScrollArea>
@@ -692,6 +723,7 @@ function FanProfileDetailBody({
         <FanMemoryBookletDialog
           open={bookletOpen}
           onOpenChange={setBookletOpen}
+          streamerName={streamerName}
           detail={detail}
         />
       ) : null}

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import type { OrgAnalyzeResponse, ResponseOrgLiveInfoModel } from '@vtsuru/api/generated'
+import { EChartBox } from '@vtsuru/live-dashboard'
 import {
   Alert,
   AlertDescription,
@@ -31,7 +32,6 @@ import { Download, Minus, TrendingDown, TrendingUp } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 import { useAccountDemoMode } from '../../auth/useAccount'
-import { EChartBox } from '../../components/EChartBox'
 import { orgGetAnalyze, orgGetLives } from './api'
 import {
   createDemoAnalyze,

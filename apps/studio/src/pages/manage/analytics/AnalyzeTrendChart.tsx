@@ -1,9 +1,9 @@
+import { EChartBox } from '@vtsuru/live-dashboard'
 import { Button, SurfaceCard, ToggleGroup, ToggleGroupItem } from '@vtsuru/ui'
 import type { EChartsCoreOption } from 'echarts'
 import { TrendingUp } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
-import { EChartBox } from '../../../components/EChartBox'
 import type { ChartDayPoint } from './analyzeRange'
 import { formatCurrency, formatNumber, useIsDarkTheme } from './utils'
 

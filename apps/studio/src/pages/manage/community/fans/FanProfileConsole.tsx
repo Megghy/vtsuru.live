@@ -1,6 +1,16 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
 import { unwrapOk } from '@vtsuru/api'
 import type { FanDetailResponse, FanListItemResponse, FanListResponse } from '@vtsuru/api/generated'
+import {
+  FanProfileDetailSheet,
+  downloadBlob,
+  getGuardLevelLabel,
+  getRelationStageLabel,
+  formatShortDate,
+  useFanPrivacy,
+  FAN_RELATION_STAGES,
+} from '@vtsuru/live-dashboard'
 import {
   Badge,
   Button,
@@ -60,18 +70,7 @@ import {
   FanCardSettingsDialog,
   PendingFactsInboxDialog,
 } from './FanDialogs'
-import { FanProfileDetailSheet } from './FanProfileDetailSheet'
-import {
-  buildDemoFanListResponse,
-  buildDemoPendingInbox,
-  createDemoFanDetails,
-  downloadBlob,
-  FAN_RELATION_STAGES,
-  formatShortDate,
-  getGuardLevelLabel,
-  getRelationStageLabel,
-  useFanPrivacy,
-} from './types'
+import { buildDemoFanListResponse, buildDemoPendingInbox, createDemoFanDetails } from './types'
 
 type FilterType =
   | 'all'
@@ -370,6 +369,7 @@ function FanListRow({
 export function FanProfileConsole() {
   const queryClient = useQueryClient()
   const { account, isDemoMode } = useAccount()
+  const navigate = useNavigate()
   const { privacyMode, togglePrivacyMode, formatBirthday, formatPrice } = useFanPrivacy()
 
   const [keyword, setKeyword] = useState('')
@@ -1230,6 +1230,10 @@ export function FanProfileConsole() {
       ) : null}
 
       <FanProfileDetailSheet
+        isDemoMode={isDemoMode}
+        streamerName={account?.name || 'VTsuru 主播'}
+        openPoints={() => void navigate({ to: '/manage/point' })}
+        openLive={(id) => void navigate({ to: '/manage/live/$id', params: { id } })}
         open={detailOpen}
         onOpenChange={setDetailOpen}
         ouid={selectedOuid}

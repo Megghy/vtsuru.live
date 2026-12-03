@@ -7,6 +7,7 @@ import {
   type ResponseLiveRankingEntryModel,
 } from '@vtsuru/api/generated'
 import { loadPersistedMarkersBetween, type DashboardMarker } from '@vtsuru/live-dashboard'
+import { EChartBox } from '@vtsuru/live-dashboard'
 import {
   Avatar,
   AvatarFallback,
@@ -38,7 +39,6 @@ import {
 import { useMemo, useState } from 'react'
 
 import { studioGet } from '../../../auth/account'
-import { EChartBox } from '../../../components/EChartBox'
 import { DEMO_LIVE_RANKING } from './demoData'
 import {
   buildHighlightCommentText,
