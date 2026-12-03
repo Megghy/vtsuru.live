@@ -1,8 +1,10 @@
 import type { EventModel } from '@vtsuru/api/generated'
 import {
+  DEFAULT_COSYVOICE_TTS,
   DEFAULT_MIMO_TTS,
   DEFAULT_OPENAI_TTS,
   normalizeMimoVoice,
+  type CosyVoiceSettings,
   type MimoTtsSettings,
   type OpenAiTtsSettings,
 } from '@vtsuru/shared'
@@ -96,14 +98,6 @@ interface ServerVoiceProviderSettings {
   language?: string
 }
 
-interface CosyVoiceProviderSettings {
-  apiKey: string
-  model: string
-  voice: string
-  customVoices: VoiceOption[]
-  languageHint: string
-}
-
 interface SpeechProvidersMap {
   azure: AzureProviderSettings
   api: CustomApiProviderSettings
@@ -111,7 +105,7 @@ interface SpeechProvidersMap {
   'grok-tts': ServerVoiceProviderSettings
   'qwen-tts': ServerVoiceProviderSettings
   openai: OpenAiTtsSettings
-  cosyvoice: CosyVoiceProviderSettings
+  cosyvoice: CosyVoiceSettings
 }
 
 interface TextReplacementRule {
@@ -149,8 +143,6 @@ export interface SpeechSettings {
   maxQueueSize: number
 }
 
-export const DEFAULT_COSYVOICE_MODEL = 'cosyvoice-v3-flash'
-export const DEFAULT_COSYVOICE_VOICE = 'longanyang'
 const DEFAULT_GROK_VOICE = 'eve'
 const DEFAULT_QWEN_VOICE = 'longanlingxin'
 
@@ -207,13 +199,7 @@ export function createDefaultSpeechSettings(): SpeechSettings {
       'grok-tts': { voice: DEFAULT_GROK_VOICE, language: 'zh' },
       'qwen-tts': { voice: DEFAULT_QWEN_VOICE },
       openai: { ...DEFAULT_OPENAI_TTS },
-      cosyvoice: {
-        apiKey: '',
-        model: DEFAULT_COSYVOICE_MODEL,
-        voice: DEFAULT_COSYVOICE_VOICE,
-        customVoices: [],
-        languageHint: 'zh',
-      },
+      cosyvoice: { ...DEFAULT_COSYVOICE_TTS, customVoices: [] },
     },
   }
 }

@@ -48,13 +48,13 @@ export {
 
 export { fetchObsSongList } from './obs-song-list'
 export { fetchMimoCustomVoices, synthesizeMimoTts } from './mimo-tts'
+export { listCosyVoiceCustomVoices, synthesizeCosyVoiceTts } from './cosyvoice-tts'
 export { synthesizeOpenAiTts } from './openai-tts'
 export {
   fetchTtsVoiceCatalog,
   HOSTED_SPEECH_DEFAULTS,
   isHostedSpeechProvider,
   synthesizeHostedSpeech,
-  synthesizeTtsAudio,
-  ttsAudioUrl,
+  type HostedSpeechAudio,
   type HostedSpeechProvider,
 } from './tts-audio'

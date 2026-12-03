@@ -1,10 +1,10 @@
 import {
   fetchTtsVoiceCatalog,
   isHostedSpeechProvider,
+  synthesizeCosyVoiceTts,
   synthesizeHostedSpeech,
   synthesizeMimoTts,
   synthesizeOpenAiTts,
-  synthesizeTtsAudio,
   unwrapOk,
 } from '@vtsuru/api'
 import type {
@@ -18,25 +18,16 @@ import {
   postApiTtsMimoVoicesCustom,
   putApiTtsMimoVoicesCustomId,
 } from '@vtsuru/api/generated/tts'
-import { OPENAI_TTS_VOICES } from '@vtsuru/shared'
+import { COSYVOICE_SYSTEM_VOICES, OPENAI_TTS_VOICES } from '@vtsuru/shared'
 import EasySpeech from 'easy-speech'
 import {
   clearInterval as clearWorkerInterval,
   setInterval as setWorkerInterval,
 } from 'worker-timers'
 
-import {
-  DEFAULT_COSYVOICE_MODEL,
-  DEFAULT_COSYVOICE_VOICE,
-  type SpeechSettings,
-  type VoiceOption,
-} from './types'
+import type { SpeechSettings, VoiceOption } from './types'
 
 const FETCH_PROXY_URL = 'https://fetch.vtsuru.live/'
-const DASH_SCOPE_TTS_ENDPOINT =
-  'https://dashscope.aliyuncs.com/api/v1/services/audio/tts/SpeechSynthesizer'
-const DASH_SCOPE_CUSTOMIZATION_ENDPOINT =
-  'https://dashscope.aliyuncs.com/api/v1/services/audio/tts/customization'
 
 export const AZURE_LANGUAGES: ReadonlyArray<VoiceOption> = [
   { label: '中文 (普通话)', value: 'zh-CN' },
@@ -45,71 +36,6 @@ export const AZURE_LANGUAGES: ReadonlyArray<VoiceOption> = [
   { label: '日语', value: 'ja-JP' },
   { label: '英语 (美式)', value: 'en-US' },
   { label: '英语 (英式)', value: 'en-GB' },
-]
-
-export const COSYVOICE_MODELS: ReadonlyArray<{
-  label: string
-  value: string
-  price: string
-  note: string
-  customVoiceOnly: boolean
-}> = [
-  {
-    label: 'CosyVoice3 Flash',
-    value: 'cosyvoice-v3-flash',
-    price: '1 元 / 1 万字符',
-    note: '支持系统音色和自定义音色，适合默认读弹幕。',
-    customVoiceOnly: false,
-  },
-  {
-    label: 'CosyVoice3 Plus',
-    value: 'cosyvoice-v3-plus',
-    price: '2 元 / 1 万字符',
-    note: '支持系统音色和自定义音色，质量更高但成本更高。',
-    customVoiceOnly: false,
-  },
-  {
-    label: 'CosyVoice3.5 Flash',
-    value: 'cosyvoice-v3.5-flash',
-    price: '0.8 元 / 1 万字符',
-    note: '仅支持声音复刻/声音设计音色，需填写 DashScope Key 并选择自定义音色。',
-    customVoiceOnly: true,
-  },
-  {
-    label: 'CosyVoice3.5 Plus',
-    value: 'cosyvoice-v3.5-plus',
-    price: '1.5 元 / 1 万字符',
-    note: '仅支持声音复刻/声音设计音色，需填写 DashScope Key 并选择自定义音色。',
-    customVoiceOnly: true,
-  },
-]
-
-export const COSYVOICE_LANGUAGE_HINTS: ReadonlyArray<VoiceOption> = [
-  { label: '自动', value: '' },
-  { label: '中文', value: 'zh' },
-  { label: '英文', value: 'en' },
-  { label: '日语', value: 'ja' },
-  { label: '韩语', value: 'ko' },
-  { label: '法语', value: 'fr' },
-  { label: '德语', value: 'de' },
-  { label: '俄语', value: 'ru' },
-  { label: '葡萄牙语', value: 'pt' },
-  { label: '泰语', value: 'th' },
-  { label: '印尼语', value: 'id' },
-  { label: '越南语', value: 'vi' },
-]
-
-export const COSYVOICE_SYSTEM_VOICES: ReadonlyArray<VoiceOption> = [
-  { label: '龙安洋 - 阳光大男孩 (中/英)', value: 'longanyang', meta: { type: 'system' } },
-  { label: '龙安莉 - 利落从容女 (中/英)', value: 'longanli_v3', meta: { type: 'system' } },
-  { label: '龙安朗 - 清爽利落男 (中/英)', value: 'longanlang_v3', meta: { type: 'system' } },
-  { label: '龙安温 - 优雅知性女 (中/英)', value: 'longanwen_v3', meta: { type: 'system' } },
-  { label: '龙安昀 - 居家暖男 (中/英)', value: 'longanyun_v3', meta: { type: 'system' } },
-  { label: '龙安亲 - 亲和活泼女 (中/英)', value: 'longanqin_v3', meta: { type: 'system' } },
-  { label: '龙安灵 - 思维灵动女 (中/英)', value: 'longanling_v3', meta: { type: 'system' } },
-  { label: '龙安智 - 睿智轻熟男 (中/英)', value: 'longanzhi_v3', meta: { type: 'system' } },
-  { label: '龙安燃 - 活泼质感女 (中/英)', value: 'longanran_v3', meta: { type: 'system' } },
-  { label: '龙安淼 - 甜美软妹女 (中/英)', value: 'longanmiao_v3', meta: { type: 'system' } },
 ]
 
 const providerVoiceCache = new Map<string, VoiceOption[]>()
@@ -329,100 +255,10 @@ export async function removeMimoCustomVoice(id: number): Promise<void> {
   unwrapOk(await deleteApiTtsMimoVoicesCustomId(id), '删除 MiMo 自定义音色失败')
 }
 
-export async function listCosyVoiceCustomVoices(apiKey: string): Promise<VoiceOption[]> {
-  const response = await fetch(DASH_SCOPE_CUSTOMIZATION_ENDPOINT, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: 'voice-enrollment',
-      input: {
-        action: 'list_voice',
-        page_size: 100,
-        page_index: 0,
-      },
-    }),
-  })
-  const payload = await response.json().catch(() => null)
-  if (!response.ok) {
-    throw new Error(payload?.message || payload?.code || `拉取自定义音色失败: ${response.status}`)
-  }
-  const voices = payload?.output?.voice_list
-  if (!Array.isArray(voices)) return []
-  return voices
-    .filter(
-      (v: { voice_id?: string; status?: string }) =>
-        typeof v?.voice_id === 'string' &&
-        v.voice_id.length > 0 &&
-        (!v.status || v.status === 'OK'),
-    )
-    .map((v: { voice_id: string; target_model?: string; status?: string }) => ({
-      label: `${v.voice_id}${v.target_model ? ` (${v.target_model})` : ''}`,
-      value: v.voice_id,
-      meta: { type: 'custom', status: v.status, targetModel: v.target_model },
-    }))
-}
-
 export type SynthesisOutput =
   | { kind: 'local' }
   | { kind: 'url'; url: string }
   | { kind: 'blob'; blob: Blob }
-
-function base64ToArrayBuffer(base64: string): ArrayBuffer {
-  const binary = atob(base64)
-  const bytes = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i)
-  return bytes.buffer
-}
-
-async function synthesizeCosyVoiceDirect(
-  text: string,
-  settings: SpeechSettings,
-  apiKey: string,
-): Promise<Blob> {
-  const cfg = settings.providers.cosyvoice
-  const response = await fetch(DASH_SCOPE_TTS_ENDPOINT, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-      'X-DashScope-SSE': 'enable',
-    },
-    body: JSON.stringify({
-      model: cfg.model || DEFAULT_COSYVOICE_MODEL,
-      input: {
-        text,
-        voice: cfg.voice || DEFAULT_COSYVOICE_VOICE,
-        format: 'mp3',
-        sample_rate: 24000,
-        rate: Math.min(2, Math.max(0.5, settings.speechInfo.rate ?? 1)),
-        pitch: Math.min(2, Math.max(0.5, settings.speechInfo.pitch ?? 1)),
-        language_hints: cfg.languageHint ? [cfg.languageHint] : undefined,
-      },
-    }),
-  })
-  const streamText = await response.text()
-  if (!response.ok) {
-    throw new Error(`CosyVoice 请求失败: ${response.status}`)
-  }
-  const chunks = streamText
-    .split('\n')
-    .filter((line) => line.startsWith('data:'))
-    .map((line) => line.slice(5).trim())
-    .filter(Boolean)
-    .flatMap((json) => {
-      try {
-        const data = JSON.parse(json)?.output?.audio?.data
-        return data ? [base64ToArrayBuffer(data)] : []
-      } catch {
-        return []
-      }
-    })
-  if (chunks.length === 0) throw new Error('CosyVoice 响应中无音频数据')
-  return new Blob(chunks, { type: 'audio/mpeg' })
-}
 
 export async function synthesizeSpeechByProvider(params: {
   text: string
@@ -478,25 +314,12 @@ export async function synthesizeSpeechByProvider(params: {
   }
 
   if (provider === 'cosyvoice') {
-    const cfg = settings.providers.cosyvoice
-    if (cfg.apiKey) {
-      const blob = await synthesizeCosyVoiceDirect(text, settings, cfg.apiKey)
-      return { kind: 'blob', blob }
+    return {
+      kind: 'blob',
+      blob: await synthesizeCosyVoiceTts(text, settings.providers.cosyvoice, settings.speechInfo, {
+        accountToken,
+      }),
     }
-    const blob = await synthesizeTtsAudio(
-      {
-        provider,
-        text,
-        voice: cfg.voice || DEFAULT_COSYVOICE_VOICE,
-        model: cfg.model || DEFAULT_COSYVOICE_MODEL,
-        rate: Math.min(2, Math.max(0.5, settings.speechInfo.rate)),
-        pitch: Math.min(2, Math.max(0.5, settings.speechInfo.pitch)),
-        languageHints: cfg.languageHint ? [cfg.languageHint] : undefined,
-        streaming: true,
-      },
-      accountToken,
-    )
-    return { kind: 'blob', blob }
   }
 
   if (provider === 'openai') {

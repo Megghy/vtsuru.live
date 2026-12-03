@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { listCosyVoiceCustomVoices } from '@vtsuru/api'
 import type { ResponseMimoCustomVoice } from '@vtsuru/api/generated'
 import { DEFAULT_MIMO_TTS } from '@vtsuru/shared'
 import {
@@ -6,6 +7,7 @@ import {
   AlertDescription,
   Badge,
   Button,
+  CosyVoiceTtsFields,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -48,12 +50,8 @@ import { SectionCard } from '../SectionCard'
 import {
   AZURE_LANGUAGES,
   checkTtsHealth,
-  COSYVOICE_LANGUAGE_HINTS,
-  COSYVOICE_MODELS,
-  COSYVOICE_SYSTEM_VOICES,
   createMimoCustomVoice,
   fetchProviderVoices,
-  listCosyVoiceCustomVoices,
   removeMimoCustomVoice,
   updateMimoCustomVoice,
 } from './providers'
@@ -258,7 +256,6 @@ export function VoiceSettingsPanel({
   const [previewText, setPreviewText] = useState('这是一条读弹幕语音测试消息，欢迎来到直播间！')
   const [healthText, setHealthText] = useState<string | null>(null)
   const [checkingHealth, setCheckingHealth] = useState(false)
-  const [fetchingCosyCustom, setFetchingCosyCustom] = useState(false)
   const [mimoDialogOpen, setMimoDialogOpen] = useState(false)
   const [editingMimoVoice, setEditingMimoVoice] = useState<ResponseMimoCustomVoice | null>(null)
 
@@ -312,33 +309,6 @@ export function VoiceSettingsPanel({
       else toast.error(res.statusText)
     } finally {
       setCheckingHealth(false)
-    }
-  }
-
-  const handleSyncCosyCustomVoices = async () => {
-    const apiKey = settings.providers.cosyvoice.apiKey?.trim()
-    if (!apiKey) {
-      toast.warning('请先填写阿里云 DashScope API Key')
-      return
-    }
-    setFetchingCosyCustom(true)
-    try {
-      const list = await listCosyVoiceCustomVoices(apiKey)
-      onUpdateSettings((prev) => ({
-        ...prev,
-        providers: {
-          ...prev.providers,
-          cosyvoice: {
-            ...prev.providers.cosyvoice,
-            customVoices: list,
-          },
-        },
-      }))
-      toast.success(`已拉取 ${list.length} 个自定义音色`)
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : '拉取自定义音色失败')
-    } finally {
-      setFetchingCosyCustom(false)
     }
   }
 
@@ -536,148 +506,19 @@ export function VoiceSettingsPanel({
           )}
 
           {settings.provider === 'cosyvoice' && (
-            <div className="space-y-3">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <FormField label="CosyVoice 模型">
-                  <Select
-                    value={settings.providers.cosyvoice.model}
-                    onValueChange={(v) =>
-                      onUpdateSettings((prev) => ({
-                        ...prev,
-                        providers: {
-                          ...prev.providers,
-                          cosyvoice: {
-                            ...prev.providers.cosyvoice,
-                            model: v ?? 'cosyvoice-v3-flash',
-                          },
-                        },
-                      }))
-                    }
-                  >
-                    <SelectTrigger className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {COSYVOICE_MODELS.map((m) => (
-                        <SelectItem
-                          key={m.value}
-                          value={m.value}
-                        >
-                          {m.label} ({m.price})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </FormField>
-
-                <FormField label="语言提示">
-                  <Select
-                    value={settings.providers.cosyvoice.languageHint || '__auto__'}
-                    onValueChange={(v) =>
-                      onUpdateSettings((prev) => ({
-                        ...prev,
-                        providers: {
-                          ...prev.providers,
-                          cosyvoice: {
-                            ...prev.providers.cosyvoice,
-                            languageHint: v === '__auto__' || !v ? '' : v,
-                          },
-                        },
-                      }))
-                    }
-                  >
-                    <SelectTrigger className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {COSYVOICE_LANGUAGE_HINTS.map((h) => (
-                        <SelectItem
-                          key={h.value || '__auto__'}
-                          value={h.value || '__auto__'}
-                        >
-                          {h.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </FormField>
-              </div>
-
-              <FormField
-                label="音色选择"
-                description="3.5 模型仅支持在 DashScope 训练的自定义复刻音色"
-              >
-                <Select
-                  value={settings.providers.cosyvoice.voice}
-                  onValueChange={(v) =>
-                    onUpdateSettings((prev) => ({
-                      ...prev,
-                      providers: {
-                        ...prev.providers,
-                        cosyvoice: {
-                          ...prev.providers.cosyvoice,
-                          voice: v ?? 'longanyang',
-                        },
-                      },
-                    }))
-                  }
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {COSYVOICE_SYSTEM_VOICES.map((v) => (
-                      <SelectItem
-                        key={v.value}
-                        value={v.value}
-                      >
-                        {v.label}
-                      </SelectItem>
-                    ))}
-                    {settings.providers.cosyvoice.customVoices.map((v) => (
-                      <SelectItem
-                        key={`custom-${v.value}`}
-                        value={v.value}
-                      >
-                        [自定义] {v.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </FormField>
-
-              <FormField
-                label="阿里云 DashScope API Key (可选)"
-                description="留空时走 VTsuru 托管节点；填写后将由浏览器直连阿里云并发起复刻音色拉取"
-              >
-                <div className="flex items-center gap-2">
-                  <Input
-                    type="password"
-                    value={settings.providers.cosyvoice.apiKey}
-                    onChange={(e) =>
-                      onUpdateSettings((prev) => ({
-                        ...prev,
-                        providers: {
-                          ...prev.providers,
-                          cosyvoice: {
-                            ...prev.providers.cosyvoice,
-                            apiKey: e.target.value,
-                          },
-                        },
-                      }))
-                    }
-                    placeholder="sk-..."
-                  />
-                  <Button
-                    variant="outline"
-                    disabled={fetchingCosyCustom}
-                    onClick={() => void handleSyncCosyCustomVoices()}
-                  >
-                    {fetchingCosyCustom ? '同步中...' : '拉取复刻音色'}
-                  </Button>
-                </div>
-              </FormField>
-            </div>
+            <CosyVoiceTtsFields
+              settings={settings.providers.cosyvoice}
+              listCustomVoices={listCosyVoiceCustomVoices}
+              onChange={(patch) =>
+                onUpdateSettings((prev) => ({
+                  ...prev,
+                  providers: {
+                    ...prev.providers,
+                    cosyvoice: { ...prev.providers.cosyvoice, ...patch },
+                  },
+                }))
+              }
+            />
           )}
 
           {settings.provider === 'mimo' && (

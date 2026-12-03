@@ -1,6 +1,7 @@
 import { isHostedSpeechProvider } from '@vtsuru/api'
 import {
   Button,
+  CosyVoiceTtsFields,
   FormField,
   Input,
   NumberField,
@@ -22,8 +23,9 @@ import {
 import { useState } from 'react'
 
 import { SectionCard } from '../components/SectionCard'
+import { listDesktopCosyVoiceCustomVoices } from '../stores/speechPlayback'
 import type { SpeechSettings } from '../stores/speechSettings'
-import { useSpeechStore } from '../stores/speechStore'
+import { speechStore, useSpeechStore } from '../stores/speechStore'
 import { SpeechAudioOutputField } from './SpeechAudioOutputField'
 import { SpeechBroadcastPanel } from './SpeechBroadcastPanel'
 import { SpeechHostedVoiceFields } from './SpeechHostedVoiceFields'
@@ -52,6 +54,7 @@ function SpeechEnginePanel({
               v !== null &&
               (v === 'browser' ||
                 v === 'custom-api' ||
+                v === 'cosyvoice' ||
                 v === 'mimo' ||
                 v === 'openai' ||
                 isHostedSpeechProvider(v)) &&
@@ -69,6 +72,7 @@ function SpeechEnginePanel({
               <SelectItem value="azure">Azure Speech</SelectItem>
               <SelectItem value="grok-tts">Grok TTS</SelectItem>
               <SelectItem value="qwen-tts">通义千问 TTS</SelectItem>
+              <SelectItem value="cosyvoice">阿里云 CosyVoice</SelectItem>
               <SelectItem value="mimo">小米 MiMo TTS</SelectItem>
               <SelectItem value="openai">OpenAI 兼容</SelectItem>
             </SelectContent>
@@ -115,6 +119,17 @@ function SpeechEnginePanel({
             updateSettings={updateSettings}
           />
         )}
+        {provider === 'cosyvoice' && (
+          <CosyVoiceTtsFields
+            settings={settings.cosyvoice}
+            listCustomVoices={listDesktopCosyVoiceCustomVoices}
+            onChange={(patch) =>
+              updateSettings({
+                cosyvoice: { ...speechStore.getState().settings.cosyvoice, ...patch },
+              })
+            }
+          />
+        )}
         {provider === 'mimo' && (
           <SpeechMimoFields
             settings={settings.mimo}
@@ -140,7 +155,10 @@ function SpeechEnginePanel({
               />
             </FormField>
           )}
-          {(provider === 'browser' || provider === 'custom-api' || provider === 'azure') && (
+          {(provider === 'browser' ||
+            provider === 'custom-api' ||
+            provider === 'azure' ||
+            provider === 'cosyvoice') && (
             <FormField label="音调">
               <NumberField
                 min={0.5}

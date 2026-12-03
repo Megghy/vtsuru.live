@@ -1,9 +1,12 @@
 import { fetch as tauriFetch } from '@tauri-apps/plugin-http'
 import {
   isHostedSpeechProvider,
+  listCosyVoiceCustomVoices,
+  synthesizeCosyVoiceTts,
   synthesizeHostedSpeech,
   synthesizeMimoTts,
   synthesizeOpenAiTts,
+  type HostedSpeechAudio,
 } from '@vtsuru/api'
 import EasySpeech from 'easy-speech'
 
@@ -16,6 +19,10 @@ function fetchSpeech(url: string | URL, init?: RequestInit): Promise<Response> {
   return isTauriRuntime() && new URL(url).protocol === 'https:'
     ? tauriFetch(url, init)
     : fetch(url, init)
+}
+
+export function listDesktopCosyVoiceCustomVoices(key: string) {
+  return listCosyVoiceCustomVoices(key, fetchSpeech)
 }
 
 export function loadLocalVoices() {
@@ -76,6 +83,16 @@ async function playBlob(blob: Blob, settings: SpeechSettings, signal: AbortSigna
   }
 }
 
+function playHostedOutput(
+  output: HostedSpeechAudio,
+  settings: SpeechSettings,
+  signal: AbortSignal,
+) {
+  return output.kind === 'url'
+    ? playAudio(output.url, settings, signal)
+    : playBlob(output.blob, settings, signal)
+}
+
 export async function playSpeech(
   text: string,
   settings: SpeechSettings,
@@ -99,13 +116,20 @@ export async function playSpeech(
       undefined,
       signal,
     )
-    if (output.kind === 'url') return playAudio(output.url, settings, signal)
-    return playBlob(output.blob, settings, signal)
+    return playHostedOutput(output, settings, signal)
   }
   if (provider === 'mimo') {
     const output = await synthesizeMimoTts(text, settings.mimo, { signal, fetcher: fetchSpeech })
-    if (output.kind === 'url') return playAudio(output.url, settings, signal)
-    return playBlob(output.blob, settings, signal)
+    return playHostedOutput(output, settings, signal)
+  }
+  if (provider === 'cosyvoice') {
+    const blob = await synthesizeCosyVoiceTts(
+      text,
+      settings.cosyvoice,
+      { rate, pitch },
+      { signal, fetcher: fetchSpeech },
+    )
+    return playBlob(blob, settings, signal)
   }
   if (provider === 'openai') {
     const blob = await synthesizeOpenAiTts(text, settings.openai, rate, {

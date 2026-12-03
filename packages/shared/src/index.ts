@@ -63,3 +63,11 @@ export {
   type OpenAiTtsSettings,
 } from './openai-tts'
 export { DEFAULT_MIMO_TTS, normalizeMimoVoice, type MimoTtsSettings } from './mimo-tts'
+export {
+  COSYVOICE_LANGUAGE_HINTS,
+  COSYVOICE_MODELS,
+  COSYVOICE_SYSTEM_VOICES,
+  DEFAULT_COSYVOICE_TTS,
+  type CosyVoiceOption,
+  type CosyVoiceSettings,
+} from './cosyvoice-tts'

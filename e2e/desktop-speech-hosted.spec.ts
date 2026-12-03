@@ -221,3 +221,46 @@ test('desktop routes audio speech to a saved output and lets users recover when 
   await page.reload()
   await expect(output).toContainText('跟随系统默认输出')
 })
+
+test('desktop plays hosted CosyVoice synthesis and retains model, voice and language', async ({
+  page,
+}) => {
+  const requests: Array<Record<string, unknown>> = []
+  await page.route(/\/api\//, (route) => {
+    const url = new URL(route.request().url())
+    if (url.pathname === '/api/tts/synthesize') requests.push(route.request().postDataJSON())
+    if (url.pathname === '/api/tts/synthesize')
+      return route.fulfill({ contentType: 'audio/wav', body: silentWave(0.2) })
+    return route.fulfill({ json: { code: 200, data: {} } })
+  })
+  await page.goto(`${baseUrl()}/client/read-danmaku?demo=1`)
+  const engine = page.getByRole('combobox', { name: '朗读引擎' })
+  const model = page.getByRole('combobox', { name: 'CosyVoice 模型' })
+  const language = page.getByRole('combobox', { name: '语言提示' })
+  const voice = page.getByRole('combobox', { name: '音色选择' })
+  await engine.click()
+  await page.getByRole('option', { name: '阿里云 CosyVoice' }).click()
+  await model.click()
+  await page.getByRole('option', { name: /CosyVoice3 Plus/ }).click()
+  await language.click()
+  await page.getByRole('option', { name: '日语' }).click()
+  await voice.click()
+  await page.getByRole('option', { name: '龙安莉' }).click()
+  await page.getByRole('textbox', { name: '试听文本' }).fill('CosyVoice 试听')
+  await page.getByRole('button', { name: '试听朗读' }).click()
+  await expect.poll(() => requests).toHaveLength(1)
+  expect(requests[0]).toMatchObject({
+    provider: 'cosyvoice',
+    text: 'CosyVoice 试听',
+    model: 'cosyvoice-v3-plus',
+    voice: 'longanli_v3',
+    languageHints: ['ja'],
+    streaming: true,
+  })
+  await expect(page.getByRole('list', { name: '处理记录' })).toContainText('已播报')
+  await page.reload()
+  await expect(engine).toContainText('阿里云 CosyVoice')
+  await expect(model).toContainText('CosyVoice3 Plus')
+  await expect(language).toContainText('日语')
+  await expect(voice).toContainText('龙安莉')
+})
