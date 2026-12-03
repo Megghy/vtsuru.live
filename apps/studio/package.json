@@ -26,6 +26,7 @@
     "@vtsuru/shared": "workspace:*",
     "@vtsuru/ui": "workspace:*",
     "css-tree": "^3.2.1",
+    "csv-parse": "^7.0.3",
     "dompurify": "^3.5.0",
     "easy-speech": "^2.4.0",
     "echarts": "^6.1.0",

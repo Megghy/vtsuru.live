@@ -71,6 +71,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { studioGet, studioPost } from '../../auth/account'
 import { useAccount } from '../../auth/useAccount'
 import { getStudioOrigin } from './_helpers'
+import { SongCsvImportDialog } from './song-list/SongCsvImportDialog'
 import {
   BatchEditSongsDialog,
   BatchTextImportDialog,
@@ -151,6 +152,7 @@ export default function SongListManagePage() {
   const [isSaving, setIsSaving] = useState(false)
 
   const [neteaseOpen, setNeteaseOpen] = useState(false)
+  const [csvImportOpen, setCsvImportOpen] = useState(false)
   const [textImportOpen, setTextImportOpen] = useState(false)
   const [duplicateOpen, setDuplicateOpen] = useState(false)
   const [batchEditOpen, setBatchEditOpen] = useState(false)
@@ -187,6 +189,19 @@ export default function SongListManagePage() {
     },
     [isDemoMode, queryClient, accountId],
   )
+
+  function applyImportedSongs({ added, updated }: { added: SongModel[]; updated: SongModel[] }) {
+    const updates = new Map(updated.map((song) => [song.key, song]))
+    setSongs((previous) => [
+      ...added,
+      ...previous.map((song) => {
+        const update = updates.get(song.key)
+        return update
+          ? { ...update, requestCount: song.requestCount, finishCount: song.finishCount }
+          : song
+      }),
+    ])
+  }
 
   const publicSongListUrl = `${getStudioOrigin()}/@${encodeURIComponent(account?.name || 'demo')}/songs`
 
@@ -542,6 +557,10 @@ export default function SongListManagePage() {
                 <DropdownMenuItem onClick={() => setTextImportOpen(true)}>
                   <Upload className="size-3.5" />
                   批量文本导入
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setCsvImportOpen(true)}>
+                  <Upload className="size-3.5" />
+                  从 CSV 导入 / 回导更新
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setDuplicateOpen(true)}>
                   <GitMerge className="size-3.5" />
@@ -1194,14 +1213,20 @@ export default function SongListManagePage() {
         onImported={(added) => setSongs((prev) => [...added, ...prev])}
       />
 
+      {csvImportOpen && (
+        <SongCsvImportDialog
+          onClose={() => setCsvImportOpen(false)}
+          songs={songs}
+          isDemoMode={isDemoMode}
+          onImported={applyImportedSongs}
+        />
+      )}
+
       <BatchTextImportDialog
         open={textImportOpen}
         onOpenChange={setTextImportOpen}
         isDemoMode={isDemoMode}
-        onImported={({ added, updated }) => {
-          const updMap = new Map(updated.map((s) => [s.key, s]))
-          setSongs((prev) => [...added, ...prev.map((s) => updMap.get(s.key) ?? s)])
-        }}
+        onImported={applyImportedSongs}
       />
 
       <DuplicateMergeDialog

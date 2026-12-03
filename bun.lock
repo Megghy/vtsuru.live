@@ -73,7 +73,6 @@
         "superjson": "^2.2.6",
         "vtubestudio": "^3.12.0",
         "worker-timers": "^8.0.36",
-        "zod": "^4.6.7",
         "zustand": "^5.1.0",
       },
       "devDependencies": {
@@ -150,6 +149,7 @@
         "@vtsuru/shared": "workspace:*",
         "@vtsuru/ui": "workspace:*",
         "css-tree": "^3.2.1",
+        "csv-parse": "^7.0.3",
         "dompurify": "^3.5.0",
         "easy-speech": "^2.4.0",
         "echarts": "^6.1.0",
@@ -1197,6 +1197,8 @@
     "css.escape": ["css.escape@1.5.1", "https://registry.npmmirror.com/css.escape/-/css.escape-1.5.1.tgz", {}, "sha512-YUifsXXuknHlUsmlgyY0PKzgPOr7/FjCePfHNt0jxm83wHZi44VDMQ7/fGNkjY3/jV1MC+1CmZbaHzugyeRtpg=="],
 
     "csstype": ["csstype@3.2.4", "https://registry.npmmirror.com/csstype/-/csstype-3.2.4.tgz", {}, "sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ=="],
+
+    "csv-parse": ["csv-parse@7.0.3", "https://registry.npmmirror.com/csv-parse/-/csv-parse-7.0.3.tgz", {}, "sha512-YFd3QM/yo17vH91L1IOZuvl09zM0zEEtdfTcOCKWcMdM++MNaQSyp09slXyFCLaPXvHstQFx/xC8myiFHSMUvw=="],
 
     "culori": ["culori@4.0.2", "https://registry.npmmirror.com/culori/-/culori-4.0.2.tgz", {}, "sha512-1+BhOB8ahCn4O0cep0Sh2l9KCOfOdY+BXJnKMHFFzDEouSr/el18QwXEMRlOj9UY5nCeA8UN3a/82rUWRBeyBw=="],
 
