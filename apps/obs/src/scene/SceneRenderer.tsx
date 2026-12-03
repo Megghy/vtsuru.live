@@ -476,6 +476,7 @@ function VtsuruWidgetLayerView({
       scaleMode={widget.scaleMode}
       gamepadParams={widget.gamepadParams}
       mock={demoMode}
+      embedded
     />
   )
 }

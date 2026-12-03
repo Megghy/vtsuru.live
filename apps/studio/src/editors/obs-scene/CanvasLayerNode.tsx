@@ -11,7 +11,6 @@ import { Badge } from '@vtsuru/ui'
 import {
   Box,
   Film,
-  Gamepad2,
   Globe,
   Image as ImageIcon,
   Monitor,
@@ -24,10 +23,51 @@ import { memo } from 'react'
 import { useStore } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
 
+import { useAccountDemoMode } from '../../auth/useAccount'
+import {
+  buildObsSourceUrl,
+  normalizeObsChannel,
+} from '../../pages/manage/obs-store/useObsStoreSync'
 import { OBS_SOURCE_ROLES, VFX_PRESET_OPTIONS } from './layerFactories'
 import type { ObsSceneStore } from './obsSceneStore'
 
-function LayerPreviewBody({ layer, store }: { layer: ObsSceneLayer; store: ObsSceneStore }) {
+interface LayerPreviewProps {
+  layer: ObsSceneLayer
+  store: ObsSceneStore
+  ownerUserId?: number
+}
+
+function SceneWidgetPreview({
+  layer,
+  ownerUserId,
+}: Pick<LayerPreviewProps, 'ownerUserId'> & {
+  layer: Extract<ObsSceneLayer, { type: 'vtsuru-widget' }>
+}) {
+  const demo = useAccountDemoMode()
+  const { widget } = layer
+  const src = buildObsSourceUrl(
+    widget.componentId,
+    ownerUserId ? String(ownerUserId) : '',
+    normalizeObsChannel(widget.channelId),
+    {
+      ...widget.gamepadParams,
+      scaleMode: widget.scaleMode,
+      embedded: true,
+      mock: demo || undefined,
+    },
+  )
+  return (
+    <iframe
+      src={src}
+      aria-label={`${layer.name}预览`}
+      className="size-full border-0 bg-transparent"
+      sandbox="allow-scripts allow-same-origin"
+      allow="microphone 'none'; autoplay"
+    />
+  )
+}
+
+function LayerPreviewBody({ layer, store, ownerUserId }: LayerPreviewProps) {
   switch (layer.type) {
     case 'obs-source': {
       const roleMeta = OBS_SOURCE_ROLES.find((r) => r.value === layer.obsSource.role)
@@ -118,29 +158,10 @@ function LayerPreviewBody({ layer, store }: { layer: ObsSceneLayer; store: ObsSc
 
     case 'vtsuru-widget':
       return (
-        <div className="size-full flex flex-col justify-between p-4 border border-cyan-400/45 bg-slate-900/75 text-slate-100">
-          <div className="flex-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <Gamepad2 className="size-4 shrink-0 text-cyan-400" />
-              <span className="text-sm font-semibold truncate">{layer.name}</span>
-            </div>
-            <Badge
-              variant="outline"
-              className="border-cyan-400/50 text-cyan-200 shrink-0"
-            >
-              {layer.widget.componentId}
-            </Badge>
-          </div>
-          <div className="flex-center gap-3 my-auto">
-            <span className="px-3 py-1 rounded-md bg-cyan-500/25 border border-cyan-400/40 text-xs font-mono">
-              {layer.widget.scaleMode}
-            </span>
-          </div>
-          <div className="text-[11px] text-slate-400 truncate">
-            频道: {layer.widget.channelId || 'default'} ·{' '}
-            {layer.widget.configMode === 'isolated' ? '独立保存' : '复用通道'}
-          </div>
-        </div>
+        <SceneWidgetPreview
+          layer={layer}
+          ownerUserId={ownerUserId}
+        />
       )
 
     case 'text':
@@ -301,6 +322,7 @@ function LayerPreviewBody({ layer, store }: { layer: ObsSceneLayer; store: ObsSc
         <GroupPreview
           store={store}
           layer={layer}
+          ownerUserId={ownerUserId}
         />
       )
   }
@@ -309,8 +331,8 @@ function LayerPreviewBody({ layer, store }: { layer: ObsSceneLayer; store: ObsSc
 function GroupPreview({
   store,
   layer,
-}: {
-  store: ObsSceneStore
+  ownerUserId,
+}: Omit<LayerPreviewProps, 'layer'> & {
   layer: Extract<ObsSceneLayer, { type: 'group' }>
 }) {
   const childIds = useStore(
@@ -333,6 +355,7 @@ function GroupPreview({
           store={store}
           layerId={layerId}
           zIndex={idx + 2}
+          ownerUserId={ownerUserId}
         />
       ))}
     </div>
@@ -343,10 +366,12 @@ export const CanvasLayerNode = memo(function CanvasLayerNode({
   store,
   layerId,
   zIndex,
+  ownerUserId,
 }: {
   store: ObsSceneStore
   layerId: string
   zIndex: number
+  ownerUserId?: number
 }) {
   const { layer, isLocked, isSelected, isEditingGroup, interactionMode } = useStore(
     store,
@@ -415,6 +440,7 @@ export const CanvasLayerNode = memo(function CanvasLayerNode({
         <LayerPreviewBody
           layer={layer}
           store={store}
+          ownerUserId={ownerUserId}
         />
       </div>
     </div>

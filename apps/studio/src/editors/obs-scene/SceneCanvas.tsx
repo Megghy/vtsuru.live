@@ -27,6 +27,7 @@ import {
 
 interface SceneCanvasProps {
   store: ObsSceneStore
+  ownerUserId?: number
   doc: ObsSceneDocument
   selectedLayerIds: string[]
   editingGroupId: string | null
@@ -92,6 +93,7 @@ function isMoveableAreaTarget(target: EventTarget | null): boolean {
 
 export function SceneCanvas({
   store,
+  ownerUserId,
   doc,
   selectedLayerIds,
   editingGroupId,
@@ -1058,6 +1060,7 @@ export function SceneCanvas({
           <CanvasLayerNode
             key={layer.id}
             store={store}
+            ownerUserId={ownerUserId}
             layerId={layer.id}
             zIndex={idx + 1}
           />
@@ -1067,6 +1070,7 @@ export function SceneCanvas({
           <CanvasLayerNode
             key={`global-${layer.id}`}
             store={store}
+            ownerUserId={ownerUserId}
             layerId={layer.id}
             zIndex={1000 + idx}
           />

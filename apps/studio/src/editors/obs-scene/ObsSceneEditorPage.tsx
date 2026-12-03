@@ -348,6 +348,7 @@ export default function ObsSceneEditorPage() {
         />
 
         <SceneCanvas
+          ownerUserId={editor.currentProject?.ownerUserId ?? account?.id}
           store={editor.store}
           doc={editor.doc}
           selectedLayerIds={editor.selectedLayerIds}

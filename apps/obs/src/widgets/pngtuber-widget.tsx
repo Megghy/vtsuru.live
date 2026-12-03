@@ -382,13 +382,13 @@ function PngTuberSoloWidget(props: ObsWidgetRenderProps) {
   const signals = usePngtuberSignals(props, cfg.threshold, cfg.shoutThreshold)
   const rtState = signals.runtime
   const [assetError, setAssetError] = useState('')
-  const localMic = cfg.inputMode === 'microphone' && !props.mock
+  const localMic = cfg.inputMode === 'microphone' && !props.mock && !props.embedded
   const microphone = usePngtuberMicrophone(localMic && Boolean(isReady), Boolean(debug), cfg)
 
   const voice =
     signals.testVoice ??
     signals.audio ??
-    (cfg.inputMode === 'microphone'
+    (localMic
       ? microphone.sample
       : {
           speaking: rtState.isSpeaking ?? readBool(runtime, ['speaking', 'isTalking']),

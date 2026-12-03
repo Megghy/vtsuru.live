@@ -11,6 +11,7 @@ export interface ObsWidgetEmbedProps {
   scaleMode?: 'fit' | 'native'
   roomCode?: string
   debug?: boolean
+  embedded?: boolean
   mock?: boolean
   gamepadParams?: {
     type?: string
@@ -29,6 +30,7 @@ export function ObsWidgetEmbed({
   scaleMode = 'fit',
   roomCode,
   debug,
+  embedded,
   mock,
   gamepadParams,
 }: ObsWidgetEmbedProps) {
@@ -82,6 +84,7 @@ export function ObsWidgetEmbed({
         isReady={Boolean(hash) || Object.keys(state.raw).length > 0}
         roomCode={roomCode}
         debug={debug}
+        embedded={embedded}
         mock={mock}
         config={state.config}
         runtime={state.runtime}
@@ -106,6 +109,8 @@ export default function ObsWidgetHost({ componentId, widgetId, params }: ObsWidg
   const channel = parseStrParam(params, 'channel', 'default')
   const roomCode = parseStrParam(params, 'room').toUpperCase() || undefined
   const debug = parseBoolParam(params, 'debug', false)
+  const embedded = parseBoolParam(params, 'embedded', false)
+  const scaleMode = params.get('scaleMode') === 'native' ? 'native' : 'fit'
   const mock = parseBoolParam(params, 'mock', false) || parseBoolParam(params, 'demo', false)
 
   const type = parseStrParam(params, 'type') || undefined
@@ -139,6 +144,8 @@ export default function ObsWidgetHost({ componentId, widgetId, params }: ObsWidg
       channel={channel}
       roomCode={roomCode}
       debug={debug}
+      embedded={embedded}
+      scaleMode={scaleMode}
       mock={mock}
       gamepadParams={
         hasGamepadParams

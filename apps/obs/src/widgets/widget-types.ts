@@ -9,6 +9,7 @@ export interface ObsWidgetRenderProps {
   isReady?: boolean
   roomCode?: string
   debug?: boolean
+  embedded?: boolean
   mock?: boolean
   config: Record<string, unknown>
   runtime: Record<string, unknown>
