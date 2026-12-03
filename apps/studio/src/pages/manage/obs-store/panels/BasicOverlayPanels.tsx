@@ -1,4 +1,11 @@
 import {
+  arrVal,
+  boolVal,
+  numVal,
+  strVal,
+  type WidgetPanelProps,
+} from '@vtsuru/obs-controls/panel-utils'
+import {
   Badge,
   Button,
   ColorPicker,
@@ -19,7 +26,6 @@ import { Mic, MicOff, Pause, Play, Plus, RotateCcw, Send, Trash2 } from 'lucide-
 import { useEffect, useRef, useState } from 'react'
 
 import { CHECKLIST_TEMPLATES, OBS_WIDGET_THEME_OPTIONS } from '../types'
-import { arrVal, boolVal, numVal, strVal, type WidgetPanelProps } from './panel-utils'
 
 export { ClockPanel, CounterPanel } from './CounterClockPanels'
 

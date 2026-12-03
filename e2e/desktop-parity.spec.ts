@@ -37,23 +37,81 @@ test('desktop diagnostics and PNGtuber model retain workspace and channel', asyn
   await expect(page.getByRole('heading', { name: 'PNGtuber 模型' })).toBeVisible()
   await expect(page.getByTitle('PNGtuber 模型预览')).toHaveAttribute(
     'src',
-    '/obs-store/pngtuber?id=10001&channel=secondary_stage&demo=1',
+    `${baseUrl()}/obs-store/pngtuber?id=10001&channel=secondary_stage&demo=1`,
   )
-  await expect(page.getByRole('link', { name: '编辑模型' })).toHaveAttribute(
-    'href',
-    '/manage/obs-store?component=pngtuber&channel=secondary_stage&demo=1',
-  )
-  const [editor] = await Promise.all([
-    page.waitForEvent('popup'),
-    page.getByRole('link', { name: '编辑模型' }).click(),
-  ])
-  await expect(editor.getByPlaceholder('default')).toHaveValue('secondary_stage')
-  await editor.close()
+  const name = page.getByRole('textbox', { name: '表情名称' })
+  await name.fill('副频道立绘')
+  await page.getByRole('button', { name: '推送同步到 OBS' }).click()
+  await expect(page.getByText('已同步本地预览（通道 secondary_stage）')).toBeVisible()
+  await page.reload()
+  await expect(name).toHaveValue('副频道立绘')
+  await page.getByRole('tab', { name: '语音门限 (VAD)' }).click()
+  await expect(page.getByText('语音输入来源')).toBeVisible()
+  await page.getByRole('tab', { name: '动作与画布' }).click()
+  await expect(page.getByText('启用自动眨眼')).toBeVisible()
+  await page.getByRole('tab', { name: '表情与差分 (1)' }).click()
   await page.screenshot({ path: info.outputPath('desktop-pngtuber-model.png') })
   await page.getByRole('link', { name: '返回音频驱动' }).click()
   await expect(page.getByRole('textbox', { name: '同步通道名' })).toHaveValue('secondary_stage')
   await page.goto(`${baseUrl()}/client/test?demo=1`)
   await expect(startupToggle).toBeChecked()
+})
+
+test('desktop pushes the selected PNGtuber model and Studio reads the same configuration', async ({
+  page,
+}) => {
+  const channel = 'desktop_stage'
+  let model = { inputMode: 'client', expressions: [{ id: 'default', name: '原始表情' }] }
+  let hash = 'initial'
+  const writes: unknown[] = []
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'vtsuru:cookie',
+      JSON.stringify({ cookie: 'fixture-token', refreshDate: Date.now() }),
+    )
+  })
+  await page.route(/\/api\/account\/self/, (route) =>
+    route.fulfill({ json: { code: 200, data: { id: 562, name: '立绘验收' } } }),
+  )
+  await page.route(/\/api\/obs-store\/sync\/get-state/, (route) => {
+    const params = new URL(route.request().url()).searchParams
+    const selected = params.get('channel') === channel
+    return route.fulfill({
+      json: {
+        code: 200,
+        data: {
+          hash: selected ? hash : 'other-channel',
+          changed: true,
+          updatedAt: 1,
+          data: JSON.stringify(selected ? model : {}),
+        },
+      },
+    })
+  })
+  await page.route(/\/api\/obs-store\/sync\/update-state/, (route) => {
+    const body = route.request().postDataJSON()
+    writes.push(body)
+    model = JSON.parse(body.data)
+    hash = 'saved'
+    return route.fulfill({ json: { code: 200, data: { hash, updatedAt: 2 } } })
+  })
+  await page.goto(`${baseUrl()}/client/pngtuber/model?channel=${channel}`)
+  const name = page.getByRole('textbox', { name: '表情名称' })
+  await expect(name).toHaveValue('原始表情')
+  await name.fill('桌面发布表情')
+  expect(writes).toHaveLength(0)
+  await page.getByRole('button', { name: '推送同步到 OBS' }).click()
+  await expect(page.getByText(`已推送至 OBS（通道 ${channel}）`)).toBeVisible()
+  expect(writes).toEqual([
+    { component: 'pngtuber', channel, expectedHash: 'initial', data: expect.any(String) },
+  ])
+  expect(model).toMatchObject({
+    inputMode: 'client',
+    expressions: [{ id: 'default', name: '桌面发布表情' }],
+  })
+
+  await page.goto(`${baseUrl()}/manage/obs-store?component=pngtuber&channel=${channel}`)
+  await expect(name).toHaveValue('桌面发布表情')
 })
 
 test('native IPC reads Vue settings and toggles overlay click-through with the Rust signature', async ({

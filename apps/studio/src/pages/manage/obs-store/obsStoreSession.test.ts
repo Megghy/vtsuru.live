@@ -1,8 +1,8 @@
 import { act, cleanup, renderHook } from '@testing-library/react'
+import { attachObsStoreSession, createObsStoreScope } from '@vtsuru/obs-controls/session'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useObsStoreBridge } from '../../../../../obs/src/widgets/use-obs-store-bridge'
-import { attachObsStoreSession, createObsStoreScope } from './obsStoreSession'
 
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),

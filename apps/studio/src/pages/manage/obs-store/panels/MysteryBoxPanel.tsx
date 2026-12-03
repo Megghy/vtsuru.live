@@ -1,3 +1,4 @@
+import { boolVal, numVal, strVal, type WidgetPanelProps } from '@vtsuru/obs-controls/panel-utils'
 import { applyMysteryBoxPull, readMysteryBoxStats } from '@vtsuru/shared'
 import {
   Button,
@@ -18,7 +19,6 @@ import { Package, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 
 import { OBS_WIDGET_THEME_OPTIONS } from '../types'
-import { boolVal, numVal, strVal, type WidgetPanelProps } from './panel-utils'
 
 export function MysteryBoxPanel({ state, patchState, sendAction }: WidgetPanelProps) {
   const fallbackBoxPrice = numVal(state, 'fallbackBoxPrice', 15)

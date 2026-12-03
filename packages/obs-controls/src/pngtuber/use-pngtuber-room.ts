@@ -2,7 +2,7 @@ import { getDefaultRealtimeBus } from '@vtsuru/api'
 import { toast } from '@vtsuru/ui'
 import { useEffect, useRef, useState } from 'react'
 
-import { boolVal, numVal, strVal } from './panel-utils'
+import { boolVal, numVal, strVal } from '../panel-utils'
 
 type Room = { code: string; locked: boolean; hasPasscode: boolean }
 interface Membership {

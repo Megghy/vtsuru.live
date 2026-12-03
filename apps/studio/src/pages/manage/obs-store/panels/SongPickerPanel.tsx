@@ -1,6 +1,13 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { fetchObsSongList } from '@vtsuru/api'
 import {
+  arrVal,
+  boolVal,
+  numVal,
+  strVal,
+  type WidgetPanelProps,
+} from '@vtsuru/obs-controls/panel-utils'
+import {
   DEMO_PICKER_SONGS,
   extractSongFacets,
   filterPickerSongs,
@@ -28,7 +35,6 @@ import { Music } from 'lucide-react'
 
 import { studioPost } from '../../../../auth/account'
 import { OBS_WIDGET_THEME_OPTIONS } from '../types'
-import { arrVal, boolVal, numVal, strVal, type WidgetPanelProps } from './panel-utils'
 
 function SongFacet({
   label,

@@ -12,6 +12,8 @@
     "packages/danmaku/src/**/*.ts",
     "packages/live-dashboard/src/**/*.ts",
     "packages/live-dashboard/src/**/*.tsx",
+    "packages/obs-controls/src/**/*.ts",
+    "packages/obs-controls/src/**/*.tsx",
     "packages/platform/src/**/*.ts",
     "packages/platform/src/**/*.tsx",
     "packages/scene-core/src/**/*.ts",

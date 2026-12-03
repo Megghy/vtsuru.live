@@ -21,13 +21,13 @@ import {
 import { toast } from '@vtsuru/ui'
 import { createStore } from 'zustand/vanilla'
 
+import { DEFAULT_WIDGET_STATES } from './defaults'
 import {
   applyObsStoreEdits,
   ObsStoreDraft,
   type ObsStoreEdit,
   type StateData,
 } from './obsStoreDraft'
-import { DEFAULT_WIDGET_STATES } from './types'
 
 interface Snapshot {
   hash: string

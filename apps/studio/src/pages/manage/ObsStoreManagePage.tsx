@@ -1,4 +1,12 @@
 import { useLocation, useParams } from '@tanstack/react-router'
+import type { WidgetPanelProps } from '@vtsuru/obs-controls/panel-utils'
+import { PngtuberPanel } from '@vtsuru/obs-controls/pngtuber'
+import {
+  buildObsSourceUrl,
+  isValidObsChannel,
+  normalizeObsChannel,
+  useObsStoreSync,
+} from '@vtsuru/obs-controls/sync'
 import {
   Badge,
   Button,
@@ -50,19 +58,11 @@ import {
 import { GamepadPanel, KeycastPanel, TypingCatPanel } from './obs-store/panels/InputDevicePanels'
 import { AlertBoxPanel, EmoteHypePanel } from './obs-store/panels/InteractivePanels'
 import { MysteryBoxPanel } from './obs-store/panels/MysteryBoxPanel'
-import type { WidgetPanelProps } from './obs-store/panels/panel-utils'
-import { PngtuberPanel } from './obs-store/panels/PngtuberPanel'
 import { SongPickerPanel } from './obs-store/panels/SongPickerPanel'
 import { VoiceAvatarsPanel } from './obs-store/panels/VoiceAvatarsPanel'
 import { WheelPanel } from './obs-store/panels/WheelPanel'
 import { OBS_CATEGORIES, OBS_WIDGET_CATALOG, type ObsWidgetCategory } from './obs-store/types'
 import { useMysteryBoxTracking } from './obs-store/useMysteryBoxTracking'
-import {
-  buildObsSourceUrl,
-  isValidObsChannel,
-  normalizeObsChannel,
-  useObsStoreSync,
-} from './obs-store/useObsStoreSync'
 
 function resolveWidgetFromRouteParam(rawParam?: string): string {
   if (!rawParam) return 'goal'

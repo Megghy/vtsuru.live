@@ -1,3 +1,4 @@
+import { buildObsSourceUrl, normalizeObsChannel } from '@vtsuru/obs-controls/sync'
 import {
   buildMaskClipPath,
   buildSceneDanmujiParams,
@@ -26,10 +27,6 @@ import { useStore } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
 
 import { useAccount, useAccountDemoMode } from '../../auth/useAccount'
-import {
-  buildObsSourceUrl,
-  normalizeObsChannel,
-} from '../../pages/manage/obs-store/useObsStoreSync'
 import { OBS_SOURCE_ROLES, VFX_PRESET_OPTIONS } from './layerFactories'
 import type { ObsSceneStore } from './obsSceneStore'
 

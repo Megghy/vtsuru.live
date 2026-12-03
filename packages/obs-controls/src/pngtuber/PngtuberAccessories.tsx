@@ -15,7 +15,7 @@ import {
 import { Plus, Trash2 } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type PointerEvent } from 'react'
 
-import { boolVal, numVal } from './panel-utils'
+import { boolVal, numVal } from '../panel-utils'
 
 export interface PngtuberAccessory extends PngtuberAccessoryMotion {
   id: string

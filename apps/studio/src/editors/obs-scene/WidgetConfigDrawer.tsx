@@ -1,3 +1,6 @@
+import type { WidgetPanelProps } from '@vtsuru/obs-controls/panel-utils'
+import { PngtuberPanel } from '@vtsuru/obs-controls/pngtuber'
+import { useObsStoreSync } from '@vtsuru/obs-controls/sync'
 import type { VtsuruWidgetLayer } from '@vtsuru/scene-core/obs-scene'
 import {
   Badge,
@@ -39,13 +42,10 @@ import {
   EmoteHypePanel,
 } from '../../pages/manage/obs-store/panels/InteractivePanels'
 import { MysteryBoxPanel } from '../../pages/manage/obs-store/panels/MysteryBoxPanel'
-import type { WidgetPanelProps } from '../../pages/manage/obs-store/panels/panel-utils'
-import { PngtuberPanel } from '../../pages/manage/obs-store/panels/PngtuberPanel'
 import { SongPickerPanel } from '../../pages/manage/obs-store/panels/SongPickerPanel'
 import { VoiceAvatarsPanel } from '../../pages/manage/obs-store/panels/VoiceAvatarsPanel'
 import { WheelPanel } from '../../pages/manage/obs-store/panels/WheelPanel'
 import { OBS_WIDGET_CATALOG } from '../../pages/manage/obs-store/types'
-import { useObsStoreSync } from '../../pages/manage/obs-store/useObsStoreSync'
 
 interface WidgetConfigDrawerProps {
   open: boolean

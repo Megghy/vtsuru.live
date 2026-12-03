@@ -1,0 +1,24 @@
+{
+  "name": "@vtsuru/obs-controls",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./sync": "./src/useObsStoreSync.ts",
+    "./session": "./src/obsStoreSession.ts",
+    "./panel-utils": "./src/panel-utils.ts",
+    "./pngtuber": "./src/pngtuber/PngtuberPanel.tsx"
+  },
+  "dependencies": {
+    "@vtsuru/api": "workspace:*",
+    "@vtsuru/shared": "workspace:*",
+    "@vtsuru/ui": "workspace:*",
+    "jszip": "^3.10.2",
+    "lucide-react": "^1.85.0",
+    "zustand": "^5.1.0"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  }
+}

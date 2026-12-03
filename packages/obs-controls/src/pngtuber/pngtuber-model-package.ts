@@ -1,7 +1,7 @@
 import { normalizePngtuberSpeakingAnimation } from '@vtsuru/shared'
 import JSZip from 'jszip'
 
-import { DEFAULT_WIDGET_STATES } from '../types'
+import { DEFAULT_WIDGET_STATES } from '../defaults'
 import { inflateBounded, inspectPackageZip, PACKAGE_LIMITS } from './pngtuber-package-zip'
 
 const format = 'vtsuru-pngtuber'

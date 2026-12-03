@@ -1,3 +1,10 @@
+import {
+  arrVal,
+  boolVal,
+  numVal,
+  strVal,
+  type WidgetPanelProps,
+} from '@vtsuru/obs-controls/panel-utils'
 import { drawWheel, readWheelSpin, type WheelSegment, type WheelSpin } from '@vtsuru/shared'
 import {
   Badge,
@@ -19,7 +26,6 @@ import { Play, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 
 import { WHEEL_PRESETS } from '../types'
-import { arrVal, boolVal, numVal, strVal, type WidgetPanelProps } from './panel-utils'
 
 export function WheelPanel({ state, patchState, pushPatch, sendAction }: WidgetPanelProps) {
   const segments = arrVal<WheelSegment>(state, 'segments')

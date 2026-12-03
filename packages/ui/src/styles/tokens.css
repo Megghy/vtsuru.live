@@ -3,6 +3,7 @@
 
 @source '../';
 @source '../../../live-dashboard/src';
+@source '../../../obs-controls/src';
 @source '../../../scene-core/src';
 
 @custom-variant dark (&:is(.dark *));

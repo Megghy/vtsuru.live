@@ -10,6 +10,7 @@ import {
   getApiVideoCollectGet,
   postApiVideoCollectSetWatched,
 } from '@vtsuru/api/generated/video-collect'
+import { attachObsStoreSession, createObsStoreScope } from '@vtsuru/obs-controls/session'
 import {
   Button,
   Empty,
@@ -42,7 +43,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { withAsParam } from '../../auth/account'
 import { useAccount } from '../../auth/useAccount'
 import { PublicSiteHeader } from '../../layout/PublicSiteHeader'
-import { attachObsStoreSession, createObsStoreScope } from '../manage/obs-store/obsStoreSession'
 import { BiliVideoPreviewDialog } from '../manage/video-collect/BiliVideoPreviewDialog'
 import { demoSetWatched, getDemoDetail, isDemoTableId } from '../manage/video-collect/demoStore'
 import { buildBiliVideoUrl, getVideoCollectLifecycleState } from '../manage/video-collect/utils'

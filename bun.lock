@@ -56,6 +56,7 @@
         "@vtsuru/api": "workspace:*",
         "@vtsuru/danmaku": "workspace:*",
         "@vtsuru/live-dashboard": "workspace:*",
+        "@vtsuru/obs-controls": "workspace:*",
         "@vtsuru/platform": "workspace:*",
         "@vtsuru/scene-core": "workspace:*",
         "@vtsuru/shared": "workspace:*",
@@ -146,6 +147,7 @@
         "@vtsuru/api": "workspace:*",
         "@vtsuru/danmaku": "workspace:*",
         "@vtsuru/live-dashboard": "workspace:*",
+        "@vtsuru/obs-controls": "workspace:*",
         "@vtsuru/platform": "workspace:*",
         "@vtsuru/scene-core": "workspace:*",
         "@vtsuru/shared": "workspace:*",
@@ -217,6 +219,21 @@
       "peerDependencies": {
         "react": "^19.0.0",
         "react-dom": "^19.0.0",
+      },
+    },
+    "packages/obs-controls": {
+      "name": "@vtsuru/obs-controls",
+      "version": "2.0.0",
+      "dependencies": {
+        "@vtsuru/api": "workspace:*",
+        "@vtsuru/shared": "workspace:*",
+        "@vtsuru/ui": "workspace:*",
+        "jszip": "^3.10.2",
+        "lucide-react": "^1.85.0",
+        "zustand": "^5.1.0",
+      },
+      "peerDependencies": {
+        "react": "^19.0.0",
       },
     },
     "packages/platform": {
@@ -1069,6 +1086,8 @@
     "@vtsuru/danmaku": ["@vtsuru/danmaku@workspace:packages/danmaku"],
 
     "@vtsuru/live-dashboard": ["@vtsuru/live-dashboard@workspace:packages/live-dashboard"],
+
+    "@vtsuru/obs-controls": ["@vtsuru/obs-controls@workspace:packages/obs-controls"],
 
     "@vtsuru/platform": ["@vtsuru/platform@workspace:packages/platform"],
 

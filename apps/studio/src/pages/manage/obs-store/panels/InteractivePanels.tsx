@@ -1,4 +1,11 @@
 import {
+  boolVal,
+  numVal,
+  recVal,
+  strVal,
+  type WidgetPanelProps,
+} from '@vtsuru/obs-controls/panel-utils'
+import {
   Badge,
   Button,
   ColorPicker,
@@ -20,7 +27,6 @@ import { Flame, Send } from 'lucide-react'
 import { useState } from 'react'
 
 import { OBS_WIDGET_THEME_OPTIONS } from '../types'
-import { boolVal, numVal, recVal, strVal, type WidgetPanelProps } from './panel-utils'
 
 const ALERT_EVENT_DEFS: Array<{
   key: 'guard' | 'sc' | 'gift' | 'point_redeem' | 'checkin' | 'follow'

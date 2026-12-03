@@ -1,3 +1,10 @@
+import {
+  boolVal,
+  numVal,
+  recVal,
+  strVal,
+  type WidgetPanelProps,
+} from '@vtsuru/obs-controls/panel-utils'
 import { normalizeStoredGamepadViewBox, resolveGamepadBody } from '@vtsuru/scene-core/obs-scene'
 import {
   Badge,
@@ -41,7 +48,6 @@ import {
   TYPING_CAT_DESK_THEMES,
   TYPING_CAT_SHAPE_SPECS,
 } from '../types'
-import { boolVal, numVal, recVal, strVal, type WidgetPanelProps } from './panel-utils'
 
 export function GamepadPanel({ state, patchState, sendAction }: WidgetPanelProps) {
   const controllerType = strVal(state, 'type', 'xbox') as 'xbox' | 'ps' | 'nintendo'

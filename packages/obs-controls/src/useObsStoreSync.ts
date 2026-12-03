@@ -1,7 +1,6 @@
 import { normalizeObsStoreUserId } from '@vtsuru/shared'
 import { useMemo, useSyncExternalStore } from 'react'
 
-import { buildObsUrl } from '../_helpers'
 import {
   attachObsStoreSession,
   createObsStoreScope,
@@ -26,11 +25,14 @@ export function buildObsSourceUrl(
   channel: string,
   extraParams?: Record<string, string | number | boolean | undefined>,
 ): string {
-  return buildObsUrl(`/obs-store/${widgetId}`, {
-    id: userId,
-    channel,
-    ...extraParams,
-  })
+  const url = new URL(
+    `/obs-store/${widgetId}`,
+    typeof window === 'undefined' ? 'https://vtsuru.live' : window.location.origin,
+  )
+  for (const [key, value] of Object.entries({ id: userId, channel, ...extraParams })) {
+    if (value !== undefined && value !== '') url.searchParams.set(key, String(value))
+  }
+  return url.href
 }
 
 export function useObsStoreSync({

@@ -1,3 +1,10 @@
+import {
+  arrVal,
+  boolVal,
+  numVal,
+  strVal,
+  type WidgetPanelProps,
+} from '@vtsuru/obs-controls/panel-utils'
 import type { VoiceAvatarMember } from '@vtsuru/shared'
 import {
   Button,
@@ -19,7 +26,6 @@ import { Mic, MicOff, Plus, Trash2, Volume2 } from 'lucide-react'
 import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 
 import { OBS_WIDGET_THEME_OPTIONS } from '../types'
-import { arrVal, boolVal, numVal, strVal, type WidgetPanelProps } from './panel-utils'
 import { useVoiceAvatarsMic } from './use-voice-avatars-mic'
 
 export function VoiceAvatarsPanel({ state, patchState, sendAction }: WidgetPanelProps) {

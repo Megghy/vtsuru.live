@@ -11,7 +11,6 @@ import { normalizePngtuberSpeakingAnimation } from '@vtsuru/shared'
 import {
   Badge,
   Button,
-  ColorPicker,
   CopyButton,
   FormField,
   Input,
@@ -22,7 +21,6 @@ import {
   SelectTrigger,
   SelectValue,
   SettingRow,
-  Slider,
   Switch,
   Tabs,
   TabsContent,
@@ -33,7 +31,6 @@ import {
 import {
   Copy,
   Download,
-  ExternalLink,
   FolderOpen,
   ImagePlus,
   Mic,
@@ -48,10 +45,13 @@ import {
 } from 'lucide-react'
 import { type ChangeEvent, useEffect, useId, useRef, useState } from 'react'
 
+import { arrVal, boolVal, numVal, recVal, strVal, type WidgetPanelProps } from '../panel-utils'
 import { buildObsSourceUrl } from '../useObsStoreSync'
-import { arrVal, boolVal, numVal, recVal, strVal, type WidgetPanelProps } from './panel-utils'
+import { SPEAKING_ANIMS } from './animation-options'
 import { PngtuberAccessories, type PngtuberAccessory } from './PngtuberAccessories'
 import { fileToDataUrl, PngtuberAssetLibraryDialog } from './PngtuberAssetLibraryDialog'
+import { PngtuberAudioSettings } from './PngtuberAudioSettings'
+import { PngtuberMotionSettings } from './PngtuberMotionSettings'
 import { usePngtuberRoom } from './use-pngtuber-room'
 
 interface PngtuberExpression {
@@ -86,24 +86,6 @@ const IMAGE_SLOT_DEFS: Array<{
   { key: 'shoutImage', label: '高音喊叫', hint: '音量超过喊叫阈值时切换' },
 ]
 
-const SPEAKING_ANIMS = [
-  { value: 'none', label: '无动画' },
-  { value: 'bounce', label: '弹跳 (Bounce)' },
-  { value: 'jelly', label: '挤压果冻' },
-  { value: 'pulse', label: '脉冲放大 (Pulse)' },
-  { value: 'shake', label: '剧烈晃动 (Shake)' },
-  { value: 'tremble', label: '细微颤抖 (Tremble)' },
-  { value: 'nod', label: '点头晃脑 (Nod)' },
-  { value: 'float', label: '摇摆漂浮' },
-]
-
-const IDLE_ANIMS = [
-  { value: 'none', label: '静止' },
-  { value: 'breathe', label: '呼吸起伏 (Breathe)' },
-  { value: 'float', label: '轻柔悬浮 (Float)' },
-  { value: 'sway', label: '左右轻摆 (Sway)' },
-]
-
 async function createRoom(passcode: string) {
   const result =
     await getDefaultApiClient().request<ResponseResultOfResponsePngtuberCollabCreateRoom>(
@@ -127,7 +109,10 @@ export function PngtuberPanel({
   isDemoMode,
   patchState,
   sendAction,
-}: WidgetPanelProps) {
+}: Pick<
+  WidgetPanelProps,
+  'state' | 'userId' | 'channel' | 'isDemoMode' | 'patchState' | 'sendAction'
+>) {
   const expressions = arrVal<PngtuberExpression>(state, 'expressions')
   const defaultExprId = strVal(state, 'defaultExpressionId', expressions[0]?.id ?? 'default')
   const awayExprId = strVal(state, 'awayExpressionId', '')
@@ -155,6 +140,7 @@ export function PngtuberPanel({
   } = usePngtuberRoom(userId, isDemoMode, state)
   const roomCode = room?.code
   const roomFieldId = useId()
+  const expressionNameId = useId()
   const [joinPasscode, setJoinPasscode] = useState('')
   const [roomBusy, setRoomBusy] = useState(false)
 
@@ -539,8 +525,12 @@ export function PngtuberPanel({
             <div className="rounded-lg border border-border/70 p-3 space-y-4 bg-muted/20">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
-                  <FormField label="表情名称">
+                  <FormField
+                    label="表情名称"
+                    htmlFor={expressionNameId}
+                  >
                     <Input
+                      id={expressionNameId}
                       value={activeExpr.name}
                       onChange={(e) => updateExpression(activeExpr.id, { name: e.target.value })}
                     />
@@ -753,357 +743,16 @@ export function PngtuberPanel({
           ) : null}
         </TabsContent>
 
-        <TabsContent
-          value="vad"
-          className="space-y-4 pt-3"
-        >
-          <FormField label="语音输入来源">
-            <Select
-              value={strVal(state, 'inputMode', 'microphone')}
-              onValueChange={(value) => {
-                if (value) patchState({ inputMode: value })
-              }}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="microphone">浏览器源麦克风</SelectItem>
-                <SelectItem value="controller">网页控制台</SelectItem>
-                <SelectItem value="client">桌面客户端</SelectItem>
-                <SelectItem value="obs">OBS 推送</SelectItem>
-              </SelectContent>
-            </Select>
-          </FormField>
+        <PngtuberAudioSettings
+          state={state}
+          patchState={patchState}
+          debugObsUrl={debugObsUrl}
+        />
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <FormField label={`张嘴开启阈值 (${numVal(state, 'threshold', 15)}%)`}>
-              <div className="pt-2">
-                <Slider
-                  min={1}
-                  max={90}
-                  step={1}
-                  value={[numVal(state, 'threshold', 15)]}
-                  onValueChange={(vals) => {
-                    const v = Array.isArray(vals) ? vals[0] : vals
-                    if (typeof v === 'number') patchState({ threshold: v })
-                  }}
-                />
-              </div>
-            </FormField>
-            <FormField label={`闭嘴迟滞阈值 (${numVal(state, 'closeThreshold', 10)}%)`}>
-              <div className="pt-2">
-                <Slider
-                  min={0}
-                  max={85}
-                  step={1}
-                  value={[numVal(state, 'closeThreshold', 10)]}
-                  onValueChange={(vals) => {
-                    const v = Array.isArray(vals) ? vals[0] : vals
-                    if (typeof v === 'number') patchState({ closeThreshold: v })
-                  }}
-                />
-              </div>
-            </FormField>
-            <FormField label={`高音喊叫阈值 (${numVal(state, 'shoutThreshold', 75)}%)`}>
-              <div className="pt-2">
-                <Slider
-                  min={20}
-                  max={100}
-                  step={1}
-                  value={[numVal(state, 'shoutThreshold', 75)]}
-                  onValueChange={(vals) => {
-                    const v = Array.isArray(vals) ? vals[0] : vals
-                    if (typeof v === 'number') patchState({ shoutThreshold: v })
-                  }}
-                />
-              </div>
-            </FormField>
-            <FormField label={`麦克风增益 (${numVal(state, 'gain', 1).toFixed(1)}x)`}>
-              <div className="pt-2">
-                <Slider
-                  min={0.2}
-                  max={4}
-                  step={0.1}
-                  value={[numVal(state, 'gain', 1)]}
-                  onValueChange={(vals) => {
-                    const v = Array.isArray(vals) ? vals[0] : vals
-                    if (typeof v === 'number') patchState({ gain: v })
-                  }}
-                />
-              </div>
-            </FormField>
-            <FormField label="响应防抖延时 (Attack ms)">
-              <NumberField
-                value={numVal(state, 'attackDelay', 40)}
-                min={0}
-                max={300}
-                step={10}
-                onValueChange={(v) => patchState({ attackDelay: v ?? 40 })}
-              />
-            </FormField>
-            <FormField label="闭嘴保持延时 (Release ms)">
-              <NumberField
-                value={numVal(state, 'releaseDelay', 220)}
-                min={0}
-                max={1500}
-                step={20}
-                onValueChange={(v) => patchState({ releaseDelay: v ?? 220 })}
-              />
-            </FormField>
-          </div>
-
-          <SettingRow
-            title="开启浏览器底层降噪 (Noise Suppression)"
-            variant="compact"
-          >
-            <Switch
-              checked={boolVal(state, 'noiseSuppression', false)}
-              onCheckedChange={(v) => patchState({ noiseSuppression: v })}
-            />
-          </SettingRow>
-
-          <div className="rounded-lg border border-border/70 p-3 flex flex-wrap items-center justify-between gap-2 bg-muted/20">
-            <div className="text-xs text-muted-foreground">
-              调试模式浏览器源链接（画面内显示音量槽与迟滞触发状态）
-            </div>
-            <div className="flex items-center gap-2">
-              <CopyButton
-                text={debugObsUrl}
-                label="复制 Debug URL"
-              />
-              <Button
-                variant="outline"
-                onClick={() => window.open(debugObsUrl, '_blank', 'noopener,noreferrer')}
-              >
-                <ExternalLink className="w-4 h-4 mr-1" />
-                打开调试视图
-              </Button>
-            </div>
-          </div>
-        </TabsContent>
-
-        <TabsContent
-          value="motion"
-          className="space-y-4 pt-3"
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <FormField label="说话主动画">
-              <Select
-                value={normalizePngtuberSpeakingAnimation(
-                  strVal(state, 'speakingAnimation', 'bounce'),
-                )}
-                onValueChange={(v) => {
-                  if (v) patchState({ speakingAnimation: v })
-                }}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {SPEAKING_ANIMS.map((a) => (
-                    <SelectItem
-                      key={a.value}
-                      value={a.value}
-                    >
-                      {a.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FormField>
-            <FormField label="待机循环动画">
-              <Select
-                value={strVal(state, 'idleAnimation', 'breathe')}
-                onValueChange={(v) => {
-                  if (v) patchState({ idleAnimation: v })
-                }}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {IDLE_ANIMS.map((a) => (
-                    <SelectItem
-                      key={a.value}
-                      value={a.value}
-                    >
-                      {a.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FormField>
-            <FormField label="动作幅度">
-              <Select
-                value={strVal(state, 'intensity', 'normal')}
-                onValueChange={(v) => {
-                  if (v) patchState({ intensity: v })
-                }}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="subtle">轻柔 (Subtle)</SelectItem>
-                  <SelectItem value="normal">标准 (Normal)</SelectItem>
-                  <SelectItem value="lively">元气强烈 (Lively)</SelectItem>
-                </SelectContent>
-              </Select>
-            </FormField>
-            <FormField label="说话动作循环方式">
-              <Select
-                value={strVal(state, 'motionMode', 'loop')}
-                onValueChange={(v) => {
-                  if (v) patchState({ motionMode: v })
-                }}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="loop">说话期间持续循环</SelectItem>
-                  <SelectItem value="once">每次开口弹跳一次</SelectItem>
-                </SelectContent>
-              </Select>
-            </FormField>
-
-            <FormField label={`整体缩放 (${numVal(state, 'scale', 1).toFixed(2)}x)`}>
-              <div className="pt-2">
-                <Slider
-                  min={0.4}
-                  max={2}
-                  step={0.05}
-                  value={[numVal(state, 'scale', 1)]}
-                  onValueChange={(vals) => {
-                    const v = Array.isArray(vals) ? vals[0] : vals
-                    if (typeof v === 'number') patchState({ scale: v })
-                  }}
-                />
-              </div>
-            </FormField>
-            <FormField label="说话高光外发光颜色">
-              <ColorPicker
-                value={strVal(state, 'glowColor', '#38bdf8')}
-                onChange={(v) => patchState({ glowColor: v })}
-              />
-            </FormField>
-            <FormField label="切图过渡 (ms)">
-              <NumberField
-                value={numVal(state, 'transitionMs', 0)}
-                min={0}
-                max={1000}
-                step={10}
-                onValueChange={(value) => patchState({ transitionMs: value ?? 0 })}
-              />
-            </FormField>
-            <FormField label="画布参考宽度 (px)">
-              <NumberField
-                value={numVal(state, 'canvasWidth', 400)}
-                min={160}
-                max={1920}
-                step={20}
-                onValueChange={(v) => patchState({ canvasWidth: v ?? 400 })}
-              />
-            </FormField>
-            <FormField label="画布参考高度 (px)">
-              <NumberField
-                value={numVal(state, 'canvasHeight', 500)}
-                min={160}
-                max={1920}
-                step={20}
-                onValueChange={(v) => patchState({ canvasHeight: v ?? 500 })}
-              />
-            </FormField>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-border/60">
-            <FormField label="眨眼最短间隔 (ms)">
-              <NumberField
-                value={numVal(state, 'blinkMin', 3000)}
-                min={500}
-                max={15000}
-                step={200}
-                onValueChange={(v) => patchState({ blinkMin: v ?? 3000 })}
-              />
-            </FormField>
-            <FormField label="眨眼最长间隔 (ms)">
-              <NumberField
-                value={numVal(state, 'blinkMax', 6000)}
-                min={800}
-                max={20000}
-                step={200}
-                onValueChange={(v) => patchState({ blinkMax: v ?? 6000 })}
-              />
-            </FormField>
-            <FormField label="闭眼持续时间 (ms)">
-              <NumberField
-                value={numVal(state, 'blinkDuration', 130)}
-                min={60}
-                max={500}
-                step={10}
-                onValueChange={(v) => patchState({ blinkDuration: v ?? 130 })}
-              />
-            </FormField>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 pt-2 border-t border-border/60">
-            <SettingRow
-              title="启用自动眨眼"
-              variant="compact"
-            >
-              <Switch
-                checked={boolVal(state, 'blinkEnabled', true)}
-                onCheckedChange={(v) => patchState({ blinkEnabled: v })}
-              />
-            </SettingRow>
-            <SettingRow
-              title="水平镜像翻转立绘"
-              variant="compact"
-            >
-              <Switch
-                checked={boolVal(state, 'flipH', false)}
-                onCheckedChange={(v) => patchState({ flipH: v })}
-              />
-            </SettingRow>
-            <SettingRow
-              title="说话时开启边缘发光"
-              variant="compact"
-            >
-              <Switch
-                checked={boolVal(state, 'showGlow', true)}
-                onCheckedChange={(v) => patchState({ showGlow: v })}
-              />
-            </SettingRow>
-            <SettingRow
-              title="未说话时微弱压暗立绘"
-              variant="compact"
-            >
-              <Switch
-                checked={boolVal(state, 'idleDim', false)}
-                onCheckedChange={(v) => patchState({ idleDim: v })}
-              />
-            </SettingRow>
-            <SettingRow
-              title="启用立绘底部投影"
-              variant="compact"
-            >
-              <Switch
-                checked={boolVal(state, 'shadow', true)}
-                onCheckedChange={(v) => patchState({ shadow: v })}
-              />
-            </SettingRow>
-            <SettingRow
-              title="像素风最近邻抗锯齿关闭"
-              variant="compact"
-            >
-              <Switch
-                checked={boolVal(state, 'pixelated', false)}
-                onCheckedChange={(v) => patchState({ pixelated: v })}
-              />
-            </SettingRow>
-          </div>
-        </TabsContent>
+        <PngtuberMotionSettings
+          state={state}
+          patchState={patchState}
+        />
 
         <TabsContent
           value="collab"

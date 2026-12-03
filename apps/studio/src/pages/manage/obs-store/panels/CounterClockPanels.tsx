@@ -1,3 +1,4 @@
+import { boolVal, numVal, strVal, type WidgetPanelProps } from '@vtsuru/obs-controls/panel-utils'
 import {
   Button,
   ColorPicker,
@@ -17,7 +18,6 @@ import { ExternalLink, Pause, Play, RotateCcw } from 'lucide-react'
 import { useEffect, useEffectEvent } from 'react'
 
 import { CLOCK_THEME_PRESETS, OBS_WIDGET_THEME_OPTIONS } from '../types'
-import { boolVal, numVal, strVal, type WidgetPanelProps } from './panel-utils'
 
 function PopoutButton({
   widget,

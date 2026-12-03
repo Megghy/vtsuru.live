@@ -4,6 +4,13 @@ import type {
   ResponseVideoCollectModel,
 } from '@vtsuru/api/generated'
 import {
+  boolVal,
+  numVal,
+  recVal,
+  strVal,
+  type WidgetPanelProps,
+} from '@vtsuru/obs-controls/panel-utils'
+import {
   Badge,
   Button,
   ColorPicker,
@@ -25,7 +32,6 @@ import { ChevronLeft, ChevronRight, Pause, Play, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { OBS_WIDGET_THEME_OPTIONS } from '../types'
-import { boolVal, numVal, recVal, strVal, type WidgetPanelProps } from './panel-utils'
 
 const LIVE_HUD_METRICS: Array<{ key: string; label: string }> = [
   { key: 'onlineRank', label: '高能/在线人数' },
