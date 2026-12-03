@@ -14,9 +14,14 @@ import {
   SettingRow,
   StatusBadge,
   Switch,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
 } from '@vtsuru/ui'
 import { Coins, Lock, MessageSquare, RotateCcw, Sparkles, Unlock } from 'lucide-react'
 
+import { GiftWindowHistoryPanel } from '../components/GiftWindowHistoryPanel'
 import { SectionCard } from '../components/SectionCard'
 import { useOverlayWindowStore } from '../stores/overlayWindowStore'
 
@@ -217,69 +222,86 @@ export function GiftWindowManagerPage() {
         }
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <SectionCard title="礼物统计与排行规则">
-          <div className="flex flex-col gap-3">
-            <FormField label="排序方式">
-              <Select
-                value={cfg.sortBy}
-                onValueChange={(v) => void update({ sortBy: v as 'time' | 'price' })}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="time">按收到时间排序</SelectItem>
-                  <SelectItem value="price">按累计金额降序</SelectItem>
-                </SelectContent>
-              </Select>
-            </FormField>
-
-            <div className="grid grid-cols-2 gap-3">
-              <FormField label="合并时间窗口 (秒)">
-                <NumberField
-                  min={0}
-                  max={60}
-                  value={cfg.mergeWindowSeconds}
-                  onValueChange={(v) => void update({ mergeWindowSeconds: v ?? 8 })}
-                />
-              </FormField>
-              <FormField label="最低展示金额 (元)">
-                <NumberField
-                  min={0}
-                  value={cfg.minPrice}
-                  onValueChange={(v) => void update({ minPrice: v ?? 0 })}
-                />
-              </FormField>
-            </div>
-
-            <SettingRow title="感谢名单按用户去重合并">
-              <Switch
-                checked={cfg.dedupeThankList}
-                onCheckedChange={(v) => void update({ dedupeThankList: v })}
-              />
-            </SettingRow>
-          </div>
-        </SectionCard>
-
-        <SectionCard
-          title="本场感谢名单汇总"
-          actions={
-            <CopyButton
-              text={summaryText}
-              label="复制感谢文本"
-            />
-          }
+      <Tabs defaultValue="current">
+        <TabsList>
+          <TabsTrigger value="current">本场礼物</TabsTrigger>
+          <TabsTrigger value="history">往期榜单</TabsTrigger>
+        </TabsList>
+        <TabsContent
+          value="current"
+          className="mt-4"
         >
-          {giftList.length === 0 ? (
-            <Empty description="暂无礼物流水" />
-          ) : (
-            <pre className="whitespace-pre-wrap text-xs text-muted-foreground rounded bg-muted/30 p-3 max-h-[300px] overflow-y-auto">
-              {summaryText}
-            </pre>
-          )}
-        </SectionCard>
-      </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <SectionCard title="礼物统计与排行规则">
+              <div className="flex flex-col gap-3">
+                <FormField label="排序方式">
+                  <Select
+                    value={cfg.sortBy}
+                    onValueChange={(v) => void update({ sortBy: v as 'time' | 'price' })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="time">按收到时间排序</SelectItem>
+                      <SelectItem value="price">按累计金额降序</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </FormField>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <FormField label="合并时间窗口 (秒)">
+                    <NumberField
+                      min={0}
+                      max={60}
+                      value={cfg.mergeWindowSeconds}
+                      onValueChange={(v) => void update({ mergeWindowSeconds: v ?? 8 })}
+                    />
+                  </FormField>
+                  <FormField label="最低展示金额 (元)">
+                    <NumberField
+                      min={0}
+                      value={cfg.minPrice}
+                      onValueChange={(v) => void update({ minPrice: v ?? 0 })}
+                    />
+                  </FormField>
+                </div>
+
+                <SettingRow title="感谢名单按用户去重合并">
+                  <Switch
+                    checked={cfg.dedupeThankList}
+                    onCheckedChange={(v) => void update({ dedupeThankList: v })}
+                  />
+                </SettingRow>
+              </div>
+            </SectionCard>
+
+            <SectionCard
+              title="本场感谢名单汇总"
+              actions={
+                <CopyButton
+                  text={summaryText}
+                  label="复制感谢文本"
+                />
+              }
+            >
+              {giftList.length === 0 ? (
+                <Empty description="暂无礼物流水" />
+              ) : (
+                <pre className="whitespace-pre-wrap text-xs text-muted-foreground rounded bg-muted/30 p-3 max-h-[300px] overflow-y-auto">
+                  {summaryText}
+                </pre>
+              )}
+            </SectionCard>
+          </div>
+        </TabsContent>
+        <TabsContent
+          value="history"
+          className="mt-4"
+        >
+          <GiftWindowHistoryPanel />
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }
