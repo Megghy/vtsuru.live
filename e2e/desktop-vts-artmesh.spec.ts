@@ -1,62 +1,49 @@
 import { expect, test } from '@playwright/test'
 
 import { serveBuiltHosts } from './fixtures/hosts'
+import { mockVts } from './fixtures/vts'
 
 const baseUrl = serveBuiltHosts(test)
 
 test('VTS targets model parts by name, keyword and tag and resets the entire model', async ({
   page,
 }, info) => {
-  await page.addInitScript(() => {
-    localStorage.setItem(
-      'vtsuru:cookie',
-      JSON.stringify({ cookie: 'fixture-vts-token', refreshDate: Date.now() }),
-    )
-    sessionStorage.setItem('vtsuru.devAutoLoginSuppressed', '1')
-  })
-  await page.route(/\/api\//, (route) => {
-    const self = new URL(route.request().url()).pathname === '/api/account/self'
-    return route.fulfill({ json: { code: 200, data: self ? { id: 42, name: '验收主播' } : null } })
-  })
-  const requests: Array<{ messageType: string; data: Record<string, unknown> }> = []
   let matched = 2
   let confirmSelection = true
-  await page.routeWebSocket(/^ws:\/\/127\.0\.0\.1:8001\/?$/, (socket) => {
-    socket.onMessage((raw) => {
-      const request = JSON.parse(String(raw))
-      requests.push(request)
-      const responses: Record<string, unknown> = {
-        APIStateRequest: { active: true, currentSessionAuthenticated: true },
-        CurrentModelRequest: { modelLoaded: true, modelID: 'fixture-model', modelName: '演示模型' },
-        ArtMeshListRequest: {
-          modelLoaded: true,
-          artMeshNames: ['HairFront', 'HairBack', 'EyeLeft'],
-          artMeshTags: ['Eyes'],
-          artMeshGroups: [],
-          numberOfArtMeshNames: 3,
-          numberOfArtMeshTags: 1,
-          numberOfArtMeshGroups: 0,
-        },
-        ArtMeshSelectionRequest: {
-          success: confirmSelection,
-          activeArtMeshes: ['HairBack'],
-          inactiveArtMeshes: ['HairFront', 'EyeLeft'],
-        },
-        ColorTintRequest: { matchedArtMeshes: matched },
-      }
-      socket.send(
-        JSON.stringify({
-          ...request,
-          messageType: request.messageType.replace(/Request$/, 'Response'),
-          data: responses[request.messageType] ?? {},
-        }),
-      )
-    })
+  const requests = await mockVts(page, ({ messageType }) => {
+    const responses: Record<string, unknown> = {
+      CurrentModelRequest: { modelLoaded: true, modelID: 'fixture-model', modelName: '演示模型' },
+      ArtMeshListRequest: {
+        modelLoaded: true,
+        artMeshNames: ['HairFront', 'HairBack', 'EyeLeft'],
+        artMeshTags: ['Eyes'],
+        artMeshGroups: [],
+        numberOfArtMeshNames: 3,
+        numberOfArtMeshTags: 1,
+        numberOfArtMeshGroups: 0,
+      },
+      ArtMeshSelectionRequest: {
+        success: confirmSelection,
+        activeArtMeshes: ['HairBack'],
+        inactiveArtMeshes: ['HairFront', 'EyeLeft'],
+      },
+      GetCurrentModelPhysicsRequest: {
+        modelLoaded: true,
+        modelID: 'fixture-model',
+        modelHasPhysics: false,
+        physicsGroups: [],
+      },
+      ColorTintRequest: { matchedArtMeshes: matched },
+    }
+    return responses[messageType]
   })
   await page.goto(`${baseUrl()}/client/vts`)
   await page.getByRole('button', { name: '连接 VTS', exact: true }).click()
   await expect(page.getByText(/已连接 · 演示模型/)).toBeVisible()
-  await page.getByRole('tab', { name: '染色 / 道具掉落 / 参数注入' }).click()
+  const tab = page.getByRole('tab', { name: '染色 / 道具掉落 / 参数注入' })
+  await tab.click()
+  await expect(tab).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('heading', { name: '模型材质染色' })).toBeVisible()
   await page.getByRole('combobox', { name: '染色范围' }).click()
   await page.getByRole('option', { name: '分部位' }).click()
   const apply = page.getByRole('button', { name: '应用染色' })

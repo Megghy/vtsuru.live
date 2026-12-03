@@ -26,6 +26,7 @@ import { SectionCard } from '../components/SectionCard'
 import { TranscriptionProfileFields } from '../components/TranscriptionProfileFields'
 import { VtsArtMeshTint } from '../components/VtsArtMeshTint'
 import { VtsMacroLibrary } from '../components/VtsMacroLibrary'
+import { VtsPhysicsPanel } from '../components/VtsPhysicsPanel'
 import { VtsPresetLibrary } from '../components/VtsPresetLibrary'
 import { useObsStore } from '../stores/obsStore'
 import { useTranscriptionStore } from '../stores/transcriptionStore'
@@ -404,6 +405,8 @@ export function ClientVtsPage() {
                 </Button>
               </div>
             </SectionCard>
+
+            <VtsPhysicsPanel key={`physics:${activeInstanceId}:${currentModelId}:${connected}`} />
 
             <SectionCard title="自定义参数注入与锁定 (Hold)">
               <div className="flex flex-col gap-3">

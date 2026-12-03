@@ -105,6 +105,30 @@ const OBS_LINK_KEY = 'vts.obsLink'
 const PANIC_KEY = 'vts.panic'
 const HISTORY_KEY = 'vts.history'
 
+type VtsPhysics = Awaited<ReturnType<VtsApiClient['getCurrentModelPhysics']>>
+type VtsPhysicsOverride = {
+  groupId: string
+  strength: number
+  wind: number
+  setBaseValue: boolean
+  overrideSeconds: number
+}
+
+const demoPhysics: VtsPhysics = {
+  modelLoaded: true,
+  modelName: '星汐 v2.0 Live2D',
+  modelID: 'demo-star-model',
+  modelHasPhysics: true,
+  physicsSwitchedOn: true,
+  usingLegacyPhysics: false,
+  physicsFPSSetting: 60,
+  baseStrength: 50,
+  baseWind: 0,
+  apiPhysicsOverrideActive: false,
+  apiPhysicsOverridePluginName: '',
+  physicsGroups: [{ groupID: 'hair', groupName: '头发', strengthMultiplier: 1, windMultiplier: 1 }],
+}
+
 type VtsArtMeshList = Awaited<ReturnType<VtsApiClient['artMeshList']>>
 type VtsTintMatcher = Pick<
   Parameters<VtsApiClient['colorTint']>[0]['artMeshMatcher'],
@@ -123,6 +147,7 @@ export interface VtsStoreState {
   currentModelId: string | null
   currentModelName: string | null
   artMeshes: VtsArtMeshList | null
+  physics: VtsPhysics | null
   currentModelTransform: { positionX: number; positionY: number; size: number; rotation: number }
   availableModels: VtsModelItem[]
   hotkeys: VtsHotkeyItem[]
@@ -179,6 +204,9 @@ export interface VtsStoreState {
   ) => Promise<void>
   panicCalibrate: () => Promise<void>
   panicResetPhysics: () => Promise<void>
+  refreshModelPhysics: () => Promise<void>
+  setModelPhysics: (override: VtsPhysicsOverride) => Promise<void>
+  resetModelPhysics: () => Promise<void>
   selectArtMeshes: (selected: string[]) => Promise<string[] | null>
   tintModel: (params: {
     colorHex?: string
@@ -252,6 +280,7 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
   currentModelId: null,
   currentModelName: null,
   artMeshes: null,
+  physics: null,
   currentModelTransform: { positionX: 0, positionY: -0.1, size: -25, rotation: 0 },
   availableModels: [],
   hotkeys: [],
@@ -451,7 +480,7 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
     const client = vtsClient as unknown as { disconnect?: () => void } | null
     vtsClient = null
     client?.disconnect?.()
-    set({ connected: false, connecting: false, artMeshes: null })
+    set({ connected: false, connecting: false, artMeshes: null, physics: null })
     notifyVtsStatus()
   },
 
@@ -477,6 +506,7 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
       currentModelId: curModel?.modelID ?? null,
       currentModelName: curModel?.modelName ?? null,
       artMeshes,
+      physics: get().physics?.modelID === curModel?.modelID ? get().physics : null,
       currentModelTransform: curModel?.modelPosition
         ? {
             positionX: curModel.modelPosition.positionX,
@@ -764,12 +794,51 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
       await get().triggerHotkey(id)
       return
     }
-    if (vtsClient) {
-      await vtsClient.setCurrentModelPhysics({
-        strengthOverrides: [],
-        windOverrides: [],
-      })
+    if (get().connected) await get().resetModelPhysics()
+  },
+
+  async refreshModelPhysics() {
+    if (desktopAuthStore.getState().isDemoMode) {
+      set({ physics: get().physics ?? demoPhysics })
+      return
     }
+    const client = vtsClient
+    if (!client) throw new Error('VTS 未连接')
+    const { currentModelId } = get()
+    const physics = await client.getCurrentModelPhysics()
+    if (client !== vtsClient || currentModelId !== get().currentModelId) return
+    set({ physics })
+  },
+
+  async setModelPhysics({ groupId, strength, wind, setBaseValue, overrideSeconds }) {
+    if (desktopAuthStore.getState().isDemoMode) {
+      const physics = get().physics ?? demoPhysics
+      set({
+        physics: {
+          ...physics,
+          baseStrength: setBaseValue && !groupId ? strength : physics.baseStrength,
+          baseWind: setBaseValue && !groupId ? wind : physics.baseWind,
+        },
+      })
+      return
+    }
+    const client = vtsClient
+    if (!client) throw new Error('VTS 未连接')
+    const entry = { id: groupId, setBaseValue, overrideSeconds }
+    await client.setCurrentModelPhysics({
+      strengthOverrides: [{ ...entry, value: strength }],
+      windOverrides: [{ ...entry, value: wind }],
+    })
+  },
+
+  async resetModelPhysics() {
+    await get().setModelPhysics({
+      groupId: '',
+      strength: 0,
+      wind: 0,
+      setBaseValue: false,
+      overrideSeconds: 0.5,
+    })
   },
 
   async selectArtMeshes(selected) {
