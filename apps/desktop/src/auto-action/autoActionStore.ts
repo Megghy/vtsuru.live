@@ -3,18 +3,12 @@ import { toast } from '@vtsuru/ui'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 
-import { publishBiliTextDynamic } from '../api/biliLiveApi'
-import { biliAccountStore, subscribeCookieInvalid } from '../stores/biliAccountStore'
+import { subscribeCookieInvalid } from '../stores/biliAccountStore'
 import { danmakuClientStore } from '../stores/danmakuClientStore'
 import { desktopAuthStore } from '../stores/desktopAuthStore'
 import { infoStore, subscribeLiveEdgeChange } from '../stores/infoStore'
-import { obsStore } from '../stores/obsStore'
-import { pngtuberStore } from '../stores/pngtuberStore'
-import { speechStore } from '../stores/speechStore'
-import { streamClipStore } from '../stores/streamClipStore'
-import { vtsStore } from '../stores/vtsStore'
-import { dispatchDesktopNotification } from '../tauri/notifications'
 import { desktopKvGet, desktopKvSet } from '../tauri/storage'
+import { executeConfiguredAction } from './executeConfiguredAction'
 import {
   buildExecutionContext,
   evaluateExpression,
@@ -44,9 +38,6 @@ const HISTORY_KEYS: Record<'danmaku' | 'privateMsg' | 'command', string> = {
   privateMsg: 'autoAction_history_privateMsg',
   command: 'autoAction_history_command',
 }
-
-const RATE_LIMIT_WINDOW_MS = 60_000
-const RATE_LIMIT_MAX_SENDS = 12
 
 interface AutoActionState {
   workflows: AutoActionWorkflow[]
@@ -83,7 +74,6 @@ interface AutoActionState {
 const lastExecAt = new Map<string, number>()
 const sentUsersMap = new Map<string, Set<string>>()
 const seqLineIdx = new Map<string, number>()
-const danmakuSendTimestamps: number[] = []
 const independentTimers = new Map<string, ReturnType<typeof setInterval>>()
 let globalScheduleTimer: ReturnType<typeof setInterval> | null = null
 let globalScheduleIdx = 0
@@ -231,155 +221,16 @@ async function executeActionNode(
   }
 
   try {
-    switch (actionType) {
-      case ActionType.SEND_DANMAKU: {
-        const now = Date.now()
-        while (danmakuSendTimestamps[0] && now - danmakuSendTimestamps[0] > RATE_LIMIT_WINDOW_MS) {
-          danmakuSendTimestamps.shift()
-        }
-        if (danmakuSendTimestamps.length >= RATE_LIMIT_MAX_SENDS) {
-          throw new Error('触发 60 秒 12 条弹幕发送速率保护阈值')
-        }
-        danmakuSendTimestamps.push(now)
-        await biliAccountStore.getState().sendLiveDanmaku(roomId, rendered)
-        break
-      }
-      case ActionType.SEND_PRIVATE_MSG:
-        if (!uid) throw new Error('事件中缺少接收方 UID')
-        await biliAccountStore.getState().sendPrivateMessage(uid, rendered)
-        break
-      case ActionType.SEND_NOTIFICATION:
-        await dispatchDesktopNotification({
-          title: cfg.notificationTitle || workflow.name,
-          body: rendered || workflow.name,
-          level: cfg.notificationToastLevel ?? 'info',
-          showDesktop: cfg.notificationShowDesktop !== false,
-          showToast: cfg.notificationShowToast !== false,
-          playSound: Boolean(cfg.notificationPlaySound),
-          soundPreset: cfg.notificationSoundPreset ?? 'chime',
-        })
-        break
-      case ActionType.SPEAK_TTS:
-        speechStore.getState().speakText(rendered)
-        break
-      case ActionType.SEND_WEBHOOK: {
-        if (!cfg.webhookUrl?.trim()) throw new Error('未配置 Webhook URL')
-        const headers: Record<string, string> = {
-          'Content-Type': 'application/json',
-          ...(cfg.webhookHeadersJson ? JSON.parse(cfg.webhookHeadersJson) : {}),
-        }
-        const body = cfg.webhookBodyTemplate
-          ? await renderTemplate(cfg.webhookBodyTemplate, ctx)
-          : JSON.stringify({ workflow: workflow.name, message: rendered, event: ctx.event })
-        await fetch(cfg.webhookUrl.trim(), {
-          method: cfg.webhookMethod ?? 'POST',
-          headers,
-          body,
-        })
-        break
-      }
-      case ActionType.PLAY_AUDIO: {
-        if (!cfg.audioSource) throw new Error('未选择音频源')
-        const audio = new Audio(cfg.audioSource)
-        audio.volume = cfg.audioVolume ?? 0.8
-        await audio.play()
-        break
-      }
-      case ActionType.PNGTUBER_EXPRESSION:
-        if (cfg.pngtuberExpressionId) {
-          await pngtuberStore
-            .getState()
-            .switchExpression(cfg.pngtuberExpressionId, cfg.pngtuberDurationMs ?? 5000)
-        }
-        break
-      case ActionType.VTS_HOTKEY:
-        if (cfg.vtsHotkeyId) await vtsStore.getState().triggerHotkey(cfg.vtsHotkeyId)
-        break
-      case ActionType.VTS_EXPRESSION:
-        if (cfg.vtsExpressionFile) {
-          await vtsStore
-            .getState()
-            .setExpression(cfg.vtsExpressionFile, cfg.vtsExpressionActive !== false)
-        }
-        break
-      case ActionType.VTS_PRESET:
-        if (cfg.vtsPresetId) await vtsStore.getState().applyPreset(cfg.vtsPresetId)
-        break
-      case ActionType.VTS_MACRO:
-        if (cfg.vtsMacroId) await vtsStore.getState().runMacro(cfg.vtsMacroId)
-        break
-      case ActionType.VTS_DROP_ITEM:
-        if (cfg.vtsItemFileName) {
-          await vtsStore.getState().dropItem({
-            fileName: cfg.vtsItemFileName,
-            x: cfg.vtsItemDropX,
-            size: cfg.vtsItemDropSize,
-            randomX: cfg.vtsItemRandomX,
-          })
-        }
-        break
-      case ActionType.VTS_PARAM_ADD:
-        if (cfg.vtsParamId) {
-          await vtsStore.getState().injectParameters(
-            [
-              {
-                id: cfg.vtsParamId,
-                value: cfg.vtsParamValue ?? 1,
-                weight: cfg.vtsParamWeight ?? 1,
-              },
-            ],
-            cfg.vtsParamMode ?? 'add',
-          )
-        }
-        break
-      case ActionType.VTS_COLOR_TINT:
-        await vtsStore.getState().tintModel({
-          colorHex: cfg.vtsTintColor,
-          rainbow: cfg.vtsTintRainbow,
-          reset: cfg.vtsTintReset,
-        })
-        break
-      case ActionType.OBS_SWITCH_SCENE:
-        if (cfg.obsSceneName) await obsStore.getState().switchScene(cfg.obsSceneName)
-        break
-      case ActionType.OBS_SCENE_SWITCH:
-        if (cfg.obsSceneProjectId && cfg.obsSubSceneId) {
-          await obsStore.getState().switchCloudSubScene(cfg.obsSceneProjectId, cfg.obsSubSceneId)
-        }
-        break
-      case ActionType.OBS_SOURCE_VISIBLE:
-        if (cfg.obsSceneName && cfg.obsSourceName) {
-          await obsStore
-            .getState()
-            .setSourceVisible(cfg.obsSceneName, cfg.obsSourceName, cfg.obsSourceVisible !== false)
-        }
-        break
-      case ActionType.OBS_SAVE_REPLAY:
-        await obsStore.getState().saveReplayBuffer()
-        break
-      case ActionType.BAN_USER: {
-        if (!uid) throw new Error('缺少目标用户 UID')
-        const guard = Number(ctx.event?.guardLevel ?? 0)
-        if (cfg.banSkipGuard !== false && guard > 0) {
-          throw new Error('命中舰长保护跳过禁言')
-        }
-        await biliAccountStore.getState().banLiveUser(roomId, uid, cfg.banHours ?? 1)
-        break
-      }
-      case ActionType.PUBLISH_DYNAMIC: {
-        const main = biliAccountStore.getState().getMainAccount()
-        if (!main?.isValid) throw new Error('发布动态需要有效主号 Cookie')
-        await publishBiliTextDynamic(main.cookie, rendered)
-        break
-      }
-      case ActionType.SAVE_STREAM_CLIP:
-        await streamClipStore
-          .getState()
-          .saveStreamClip(cfg.clipLabel || workflow.name, cfg.clipDurationSeconds)
-        break
-      default:
-        break
-    }
+    const result =
+      (await executeConfiguredAction(actionType, {
+        cfg,
+        ctx,
+        rendered,
+        roomId,
+        uid,
+        uname,
+        workflowName: workflow.name,
+      })) ?? rendered
 
     await appendHistoryRecord({
       category: resolveHistoryCategory(actionType),
@@ -388,10 +239,10 @@ async function executeActionNode(
       triggerType: workflow.primaryTrigger,
       actionType,
       targetUser: uname || undefined,
-      renderedContent: rendered,
+      renderedContent: result,
       success: true,
     })
-    return { rendered, ok: true }
+    return { rendered: result, ok: true }
   } catch (err) {
     const errorMsg = err instanceof Error ? err.message : String(err)
     await appendHistoryRecord({
@@ -481,7 +332,7 @@ function rebuildSchedulers() {
   }
 }
 
-const autoActionStore = createStore<AutoActionState>((set, get) => ({
+export const autoActionStore = createStore<AutoActionState>((set, get) => ({
   workflows: [],
   enabledTriggerTypes: Object.fromEntries(Object.values(TriggerType).map((t) => [t, true])),
   globalInterval: 300,

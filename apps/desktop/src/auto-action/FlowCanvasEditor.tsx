@@ -36,6 +36,7 @@ import {
 import { AlertTriangle, Clock, Filter, GitBranch, Play, Plus, Trash2, Zap } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
+import { ActionNodeFields } from './ActionNodeFields'
 import { TRIGGER_PLACEHOLDERS } from './expressionEvaluator'
 import { validateWorkflow } from './flowMapper'
 import {
@@ -758,6 +759,16 @@ export default function FlowCanvasEditor({ workflow, onChange }: FlowCanvasEdito
                       />
                     </FormField>
                   )}
+
+                  <ActionNodeFields
+                    type={selectedNode.data.actionType}
+                    config={selectedNode.data.actionConfig ?? {}}
+                    onChange={(patch) =>
+                      updateSelectedNodeData({
+                        actionConfig: { ...selectedNode.data.actionConfig, ...patch },
+                      })
+                    }
+                  />
 
                   <div className="pt-2 border-t border-border">
                     <div className="text-[11px] font-medium text-muted-foreground mb-1.5">

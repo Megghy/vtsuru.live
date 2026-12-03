@@ -85,7 +85,7 @@ export interface TriggerConfig {
   pointIncludeFree?: boolean
 }
 
-interface ActionConfig {
+export interface ActionConfig {
   delaySeconds?: number
   cooldownSeconds?: number
   notificationTitle?: string

@@ -26,7 +26,8 @@ function normalizeNotification(
   if (!rec) return null
   const message = readStr(rec, ['message', 'Message', 'content', 'Content', 'text', 'Text'])
   if (!message) return null
-  const rawType = readStr(rec, ['type', 'Type', 'level', 'Level'], 'info').toLowerCase()
+  const level = readStr(rec, ['type', 'Type', 'level', 'Level'], 'info').toLowerCase()
+  const rawType = level === 'failed' ? 'error' : level
   const type: ActiveObsNotification['type'] =
     rawType === 'success' || rawType === 'warning' || rawType === 'error' ? rawType : 'info'
   const typed = payload as Partial<ObsNotificationPayload>

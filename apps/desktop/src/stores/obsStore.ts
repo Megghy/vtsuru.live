@@ -123,6 +123,11 @@ interface ObsStoreState {
     sourceName: string,
     visible: boolean,
   ) => Promise<{ ok: boolean; message?: string }>
+  setSourceFilterEnabled: (
+    sourceName: string,
+    filterName: string,
+    enabled: boolean,
+  ) => Promise<void>
   setInputMute: (inputName: string, muted?: boolean) => Promise<void>
   setInputVolume: (inputName: string, volumeMul: number) => Promise<void>
   captureScreenshot: (sourceName: string, width?: number, height?: number) => Promise<string | null>
@@ -656,6 +661,15 @@ export const obsStore = createStore<ObsStoreState>((set, get) => ({
     })
     await get().getSceneItemsSnapshot(sceneName)
     return { ok: true }
+  },
+
+  async setSourceFilterEnabled(sourceName, filterName, enabled) {
+    if (!obsClient) throw new Error('OBS 未连接')
+    await obsClient.call('SetSourceFilterEnabled', {
+      sourceName,
+      filterName,
+      filterEnabled: enabled,
+    })
   },
 
   async setInputMute(inputName, muted) {
