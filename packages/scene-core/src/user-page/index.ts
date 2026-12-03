@@ -9,7 +9,13 @@ export {
   resolveOpaqueColor,
   resolveReadableForeground,
 } from './contrast'
-export { consumeDraftPreview, createDraftPreview } from './draft-preview'
+export {
+  CLASSIC_HOME_PREVIEW_MESSAGE,
+  CLASSIC_HOME_PREVIEW_READY,
+  consumeDraftPreview,
+  createDraftPreview,
+  type ClassicHomePreview,
+} from './draft-preview'
 export {
   buildSandboxDocument,
   type BuildSandboxDocumentOptions,

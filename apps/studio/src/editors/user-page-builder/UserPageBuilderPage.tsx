@@ -306,6 +306,16 @@ export default function UserPageBuilderPage() {
           onSelectPage={builder.selectPage}
           onSelectBlock={builder.setSelectedBlockId}
           onOpenDraftPreview={builder.openDraftPreview}
+          classicIndex={
+            isLegacyHome
+              ? {
+                  notification: indexNotificationDraft ?? legacyIndex.settings.notification ?? '',
+                  links: legacyIndex.settings.links,
+                  linkOrder: legacyIndex.settings.linkOrder,
+                  videos: legacyIndex.videos.map(({ id, ...video }) => ({ bvid: id, ...video })),
+                }
+              : undefined
+          }
           onOpenCustomPageCode={openCustomPageCode}
         />
 

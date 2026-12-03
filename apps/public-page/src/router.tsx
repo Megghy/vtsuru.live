@@ -57,6 +57,7 @@ function validatePublicSearch(search: Record<string, unknown>): PublicSearchPara
         ? search.as
         : readOptionalParam(search.as),
     draftPreview: readOptionalParam(search.draftPreview),
+    builder: search.builder === 'classic' ? 'classic' : undefined,
     preview: readOptionalParam(search.preview),
     template: readOptionalParam(search.template),
     songTemplate: readOptionalParam(search.songTemplate),

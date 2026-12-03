@@ -56,3 +56,16 @@ export function consumeDraftPreview(
     return null
   }
 }
+export interface ClassicHomePreview {
+  settings: UserPagesSettings
+  dark: boolean
+  index: {
+    notification: string
+    links: Record<string, string>
+    linkOrder: string[]
+    videos: { bvid: string; title: string; cover?: string; description?: string }[]
+  }
+}
+
+export const CLASSIC_HOME_PREVIEW_MESSAGE = 'vtsuru:user-page:classic-preview'
+export const CLASSIC_HOME_PREVIEW_READY = 'vtsuru:user-page:classic-preview-ready'

@@ -34,7 +34,7 @@ function normalizeIndexSettings(setting?: Partial<SettingIndex>): SettingIndex {
 export function useLegacyIndexSettings(enabled: boolean) {
   const { account, isDemoMode, patchLocalSettings } = useAccount()
   const [busy, setBusy] = useState(false)
-  const [demoTitles, setDemoTitles] = useState<Record<string, string>>({})
+  const [addedVideos, setAddedVideos] = useState<Record<string, VideoData>>({})
   const queryClient = useQueryClient()
   const queryKey = ['user-page-builder', 'index', account?.name]
   const videosQuery = useQuery({
@@ -44,11 +44,11 @@ export function useLegacyIndexSettings(enabled: boolean) {
     enabled: Boolean(enabled && account?.name && !isDemoMode),
   })
   const settings = normalizeIndexSettings(account?.settings.index)
-  const titles = new Map(videosQuery.data?.videos.map((video) => [video.id, video.title]))
-  const videos = settings.videos.map((id) => ({
-    id,
-    title: titles.get(id) ?? demoTitles[id] ?? id,
-  }))
+  const availableVideos = new Map(videosQuery.data?.videos.map((video) => [video.id, video]))
+  const videos = settings.videos.map((id) => {
+    const video = availableVideos.get(id) ?? addedVideos[id]
+    return { id, title: video?.title ?? id, cover: video?.cover, description: video?.description }
+  })
 
   const run = async (operation: () => Promise<void>) => {
     if (!account || busy) return false
@@ -87,8 +87,8 @@ export function useLegacyIndexSettings(enabled: boolean) {
           ? [...settings.videos, savedId]
           : settings.videos.filter((video) => video !== id)
       patchLocalSettings('index', { ...settings, videos: nextVideos })
-      if (action === 'add')
-        setDemoTitles((current) => ({ ...current, [savedId]: result?.title || savedId }))
+      if (action === 'add' && result)
+        setAddedVideos((current) => ({ ...current, [savedId]: result }))
       if (!isDemoMode) void queryClient.invalidateQueries({ queryKey })
     })
 

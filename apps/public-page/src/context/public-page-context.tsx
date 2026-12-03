@@ -7,6 +7,7 @@ import {
   resolvePageBackground,
   resolvePageThemeIsDark,
   resolveSiteTemplateId,
+  type ClassicHomePreview,
   type ResolvedPageBackground,
   type SiteShellMode,
   type SiteTemplateId,
@@ -20,11 +21,13 @@ import { create } from 'zustand'
 
 import { resolveFileUrl } from '../api/public-queries'
 import type { BiliProfile, PublicUserInfo } from '../api/types'
+import { useClassicHomePreview } from './use-classic-home-preview'
 import { ViewerAuthProvider } from './viewer-auth'
 
 export interface PublicSearchParams {
   as?: string | number
   draftPreview?: string
+  builder?: 'classic'
   preview?: string
   template?: string
   songTemplate?: string
@@ -48,6 +51,7 @@ export interface PublicPageContextValue {
   userInfo: PublicUserInfo
   biliInfo: BiliProfile | null
   pagesSettings: UserPagesSettings
+  classicIndexPreview?: ClassicHomePreview['index']
   isDemoFallback: boolean
   activeMenuKey: string
   activeSlug: string | null
@@ -170,7 +174,7 @@ export function PublicPageProvider({
   searchParams,
   userInfo,
   biliInfo,
-  pagesSettings,
+  pagesSettings: publishedSettings,
   isDemoFallback,
   children,
 }: PublicPageProviderProps) {
@@ -183,6 +187,11 @@ export function PublicPageProvider({
     location.pathname,
     routePrefix,
   )
+  const classicPreview = useClassicHomePreview(
+    searchParams.builder === 'classic' && activeMenuKey === 'home',
+    userInfo.id,
+  )
+  const pagesSettings = classicPreview?.settings ?? publishedSettings
   const activePageConfig: UserPageConfig | null =
     activeMenuKey === 'home'
       ? (pagesSettings.home ?? { mode: 'legacy' })
@@ -214,7 +223,7 @@ export function PublicPageProvider({
         ? false
         : getSystemDarkPreference()
 
-  const preferredDark = manualDark ?? templateDefaultDark
+  const preferredDark = classicPreview?.dark ?? manualDark ?? templateDefaultDark
   const isDark = explicitMode ? resolvePageThemeIsDark(explicitMode, preferredDark) : preferredDark
   const themeLocked = explicitMode !== undefined
 
@@ -301,6 +310,7 @@ export function PublicPageProvider({
     userInfo,
     biliInfo,
     pagesSettings,
+    classicIndexPreview: classicPreview?.index,
     isDemoFallback,
     activeMenuKey,
     activeSlug,

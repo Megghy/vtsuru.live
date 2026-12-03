@@ -9,6 +9,7 @@ import {
   resolveSiteTemplateId,
   USER_FEATURE_DEFINITIONS,
   type BlockNode,
+  type ClassicHomePreview,
   type UserPageConfig,
   type UserPagesSettings,
 } from '@vtsuru/scene-core/user-page'
@@ -46,6 +47,7 @@ import { HOME_PAGE_KEY } from './builderPageModel'
 import { BlockPreviewContent } from './BuilderPreviewRenderers'
 import { inspectCustomCssAsync } from './cssAstGuard'
 import { resolveBuilderFileUrl } from './fileResources'
+import { LegacyIndexPreview } from './LegacyIndexPreview'
 import { TsxSandboxPreview } from './TsxSandboxPreview'
 
 interface BuilderPreviewCanvasProps {
@@ -54,6 +56,7 @@ interface BuilderPreviewCanvasProps {
   activePage: UserPageConfig
   blocks: BlockNode[]
   selectedBlockId: string | null
+  classicIndex?: ClassicHomePreview['index']
   onSelectPage: (pageKey: string) => void
   onSelectBlock: (blockId: string | null) => void
   onOpenDraftPreview: () => void
@@ -69,12 +72,13 @@ export function BuilderPreviewCanvas({
   activePage,
   blocks,
   selectedBlockId,
+  classicIndex,
   onSelectPage,
   onSelectBlock,
   onOpenDraftPreview,
   onOpenCustomPageCode,
 }: BuilderPreviewCanvasProps) {
-  const { account } = useAccount()
+  const { account, isDemoMode } = useAccount()
   const [viewport, setViewport] = useState<PreviewViewport>('desktop')
   const [pointerMode, setPointerMode] = useState<CanvasInteractionMode>('select')
   const [previewDarkOverride, setPreviewDarkOverride] = useState<boolean | null>(null)
@@ -201,11 +205,9 @@ export function BuilderPreviewCanvas({
             mode="custom"
           />
         </div>
-      ) : activePage.mode === 'legacy' || activePage.mode === 'contrib' ? (
+      ) : activePage.mode === 'contrib' ? (
         <div className="rounded-[var(--radius)] border border-border bg-card p-6 text-center space-y-2">
-          <div className="text-sm font-semibold text-foreground">
-            {activePage.mode === 'legacy' ? '经典档案主页视图' : '社区投稿展示视图'}
-          </div>
+          <div className="text-sm font-semibold text-foreground">社区投稿展示视图</div>
           <p className="text-xs text-muted-foreground">
             该模式由系统自动排版账号资料与已启用功能模块，完整继承当前整站模板与主题变量。
           </p>
@@ -372,96 +374,156 @@ export function BuilderPreviewCanvas({
       </div>
 
       {/* 实时预览画布 */}
-      <div className="flex-1 min-h-0 overflow-auto scrollbar-thin p-4 md:p-6 flex justify-center">
-        <div
-          data-site-template={templateId}
-          data-shell-mode={templateDef.shellMode}
-          className={`page-root relative w-full transition-[max-width] duration-150 rounded-xl border border-border shadow-lg overflow-hidden flex flex-col min-h-[540px] ${
-            effectiveIsDark ? 'dark' : ''
-          } ${bgClasses} ${viewportClass}`}
-          style={rootCssVars as CSSProperties}
-        >
-          {resolvedBg ? (
-            <>
-              <div className="page-root__bg-layer" />
-              <div className="page-root__scrim-layer" />
-            </>
-          ) : null}
+      {classicIndex && account ? (
+        <div className="flex flex-1 min-h-0 justify-center overflow-auto scrollbar-thin p-4 md:p-6">
+          <LegacyIndexPreview
+            name={account.name}
+            userId={account.id}
+            isDemo={isDemoMode}
+            preview={{ settings, dark: effectiveIsDark, index: classicIndex }}
+            viewportClass={viewportClass}
+          />
+        </div>
+      ) : (
+        <div className="flex-1 min-h-0 overflow-auto scrollbar-thin p-4 md:p-6 flex justify-center">
+          <div
+            data-site-template={templateId}
+            data-shell-mode={templateDef.shellMode}
+            className={`page-root relative w-full transition-[max-width] duration-150 rounded-xl border border-border shadow-lg overflow-hidden flex flex-col min-h-[540px] ${
+              effectiveIsDark ? 'dark' : ''
+            } ${bgClasses} ${viewportClass}`}
+            style={rootCssVars as CSSProperties}
+          >
+            {resolvedBg ? (
+              <>
+                <div className="page-root__bg-layer" />
+                <div className="page-root__scrim-layer" />
+              </>
+            ) : null}
 
-          {/* 7 套模板对应壳层 Chrome */}
-          {templateDef.shellMode === 'classic-sidebar' ? (
-            <div className="relative z-10 flex flex-1 flex-col min-h-0">
-              <header className="h-11 shrink-0 border-b border-border bg-card/85 backdrop-blur-md px-3 flex-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <VtsuruLogo size={16} />
-                  <Avatar className="size-5 border border-border">
-                    {avatarUrl ? (
-                      <AvatarImage
-                        src={avatarUrl}
-                        alt={displayName}
-                      />
-                    ) : null}
-                    <AvatarFallback className="text-[9px]">
-                      {displayName.slice(0, 1).toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
-                  <span className="text-xs font-semibold truncate">{displayName}</span>
+            {/* 7 套模板对应壳层 Chrome */}
+            {templateDef.shellMode === 'classic-sidebar' ? (
+              <div className="relative z-10 flex flex-1 flex-col min-h-0">
+                <header className="h-11 shrink-0 border-b border-border bg-card/85 backdrop-blur-md px-3 flex-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <VtsuruLogo size={16} />
+                    <Avatar className="size-5 border border-border">
+                      {avatarUrl ? (
+                        <AvatarImage
+                          src={avatarUrl}
+                          alt={displayName}
+                        />
+                      ) : null}
+                      <AvatarFallback className="text-[9px]">
+                        {displayName.slice(0, 1).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="text-xs font-semibold truncate">{displayName}</span>
+                  </div>
+                  <Badge
+                    variant="secondary"
+                    className="text-[10px]"
+                  >
+                    {activePage.title || '首页'}
+                  </Badge>
+                </header>
+                <div className="flex flex-1 min-h-0">
+                  {viewport !== 'mobile' ? (
+                    <aside className="w-40 shrink-0 border-r border-border bg-card/75 backdrop-blur-md p-2 space-y-1">
+                      {navItems.map((item) => {
+                        const active = item.key === activePageKey
+                        return (
+                          <Button
+                            key={item.key}
+                            variant={active ? 'default' : 'ghost'}
+                            size="xs"
+                            className="w-full justify-start"
+                            onClick={() => {
+                              if (!item.key.startsWith('feature:')) onSelectPage(item.key)
+                            }}
+                          >
+                            <span className="truncate">{item.label}</span>
+                          </Button>
+                        )
+                      })}
+                    </aside>
+                  ) : null}
+                  <main className="viewer-page-content flex-1 min-w-0 p-4 md:p-6">
+                    {mainContent}
+                  </main>
                 </div>
-                <Badge
-                  variant="secondary"
-                  className="text-[10px]"
-                >
-                  {activePage.title || '首页'}
-                </Badge>
-              </header>
-              <div className="flex flex-1 min-h-0">
-                {viewport !== 'mobile' ? (
-                  <aside className="w-40 shrink-0 border-r border-border bg-card/75 backdrop-blur-md p-2 space-y-1">
-                    {navItems.map((item) => {
-                      const active = item.key === activePageKey
-                      return (
+              </div>
+            ) : templateDef.shellMode === 'top-bar' ? (
+              <div className="relative z-10 flex flex-1 flex-col min-h-0">
+                <header className="h-12 shrink-0 border-b border-border bg-card/85 backdrop-blur-md px-4 flex-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Avatar className="size-6 border border-border">
+                      {avatarUrl ? (
+                        <AvatarImage
+                          src={avatarUrl}
+                          alt={displayName}
+                        />
+                      ) : null}
+                      <AvatarFallback className="text-[10px]">
+                        {displayName.slice(0, 1).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="text-xs font-semibold truncate">{displayName}</span>
+                  </div>
+                  {viewport !== 'mobile' ? (
+                    <nav className="flex items-center gap-1 overflow-x-auto">
+                      {navItems.slice(0, 6).map((item) => (
                         <Button
                           key={item.key}
-                          variant={active ? 'default' : 'ghost'}
+                          variant={item.key === activePageKey ? 'default' : 'ghost'}
                           size="xs"
-                          className="w-full justify-start"
                           onClick={() => {
                             if (!item.key.startsWith('feature:')) onSelectPage(item.key)
                           }}
                         >
-                          <span className="truncate">{item.label}</span>
+                          {item.label}
                         </Button>
-                      )
-                    })}
-                  </aside>
-                ) : null}
+                      ))}
+                    </nav>
+                  ) : (
+                    <Menu className="size-4 text-muted-foreground" />
+                  )}
+                </header>
                 <main className="viewer-page-content flex-1 min-w-0 p-4 md:p-6">{mainContent}</main>
               </div>
-            </div>
-          ) : templateDef.shellMode === 'top-bar' ? (
-            <div className="relative z-10 flex flex-1 flex-col min-h-0">
-              <header className="h-12 shrink-0 border-b border-border bg-card/85 backdrop-blur-md px-4 flex-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <Avatar className="size-6 border border-border">
-                    {avatarUrl ? (
-                      <AvatarImage
-                        src={avatarUrl}
-                        alt={displayName}
-                      />
-                    ) : null}
-                    <AvatarFallback className="text-[10px]">
-                      {displayName.slice(0, 1).toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
-                  <span className="text-xs font-semibold truncate">{displayName}</span>
-                </div>
-                {viewport !== 'mobile' ? (
-                  <nav className="flex items-center gap-1 overflow-x-auto">
-                    {navItems.slice(0, 6).map((item) => (
+            ) : templateDef.shellMode === 'floating-dock' ? (
+              <div className="relative z-10 flex flex-1 flex-col min-h-0">
+                <header className="px-4 pt-3 flex-between gap-2">
+                  <div className="flex items-center gap-1.5 rounded-full border border-border bg-card/80 px-2.5 py-1 backdrop-blur-xl">
+                    <Avatar className="size-5 border border-border">
+                      {avatarUrl ? (
+                        <AvatarImage
+                          src={avatarUrl}
+                          alt={displayName}
+                        />
+                      ) : null}
+                      <AvatarFallback className="text-[9px]">
+                        {displayName.slice(0, 1).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="text-xs font-semibold truncate">{displayName}</span>
+                  </div>
+                  <Badge
+                    variant="outline"
+                    className="rounded-full"
+                  >
+                    {templateDef.shellLabel}
+                  </Badge>
+                </header>
+                <main className="viewer-page-content flex-1 min-w-0 p-4 md:p-6">{mainContent}</main>
+                <div className="pb-3 flex justify-center">
+                  <div className="flex items-center gap-1 rounded-full border border-border bg-card/85 px-2 py-1 backdrop-blur-xl shadow-md">
+                    {navItems.slice(0, 5).map((item) => (
                       <Button
                         key={item.key}
                         variant={item.key === activePageKey ? 'default' : 'ghost'}
                         size="xs"
+                        className="rounded-full"
                         onClick={() => {
                           if (!item.key.startsWith('feature:')) onSelectPage(item.key)
                         }}
@@ -469,46 +531,28 @@ export function BuilderPreviewCanvas({
                         {item.label}
                       </Button>
                     ))}
-                  </nav>
-                ) : (
-                  <Menu className="size-4 text-muted-foreground" />
-                )}
-              </header>
-              <main className="viewer-page-content flex-1 min-w-0 p-4 md:p-6">{mainContent}</main>
-            </div>
-          ) : templateDef.shellMode === 'floating-dock' ? (
-            <div className="relative z-10 flex flex-1 flex-col min-h-0">
-              <header className="px-4 pt-3 flex-between gap-2">
-                <div className="flex items-center gap-1.5 rounded-full border border-border bg-card/80 px-2.5 py-1 backdrop-blur-xl">
-                  <Avatar className="size-5 border border-border">
-                    {avatarUrl ? (
-                      <AvatarImage
-                        src={avatarUrl}
-                        alt={displayName}
-                      />
-                    ) : null}
-                    <AvatarFallback className="text-[9px]">
-                      {displayName.slice(0, 1).toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
-                  <span className="text-xs font-semibold truncate">{displayName}</span>
+                  </div>
                 </div>
-                <Badge
-                  variant="outline"
-                  className="rounded-full"
-                >
-                  {templateDef.shellLabel}
-                </Badge>
-              </header>
-              <main className="viewer-page-content flex-1 min-w-0 p-4 md:p-6">{mainContent}</main>
-              <div className="pb-3 flex justify-center">
-                <div className="flex items-center gap-1 rounded-full border border-border bg-card/85 px-2 py-1 backdrop-blur-xl shadow-md">
+              </div>
+            ) : (
+              /* os-desktop */
+              <div className="relative z-10 flex flex-1 flex-col min-h-0">
+                <header className="h-9 shrink-0 border-b-2 border-primary/50 bg-card/95 px-3 flex-between font-mono text-[11px]">
+                  <span className="inline-flex items-center gap-1 bg-primary px-1.5 py-0.5 font-bold text-primary-foreground">
+                    <Terminal className="size-3" />
+                    VTSURU_OS
+                  </span>
+                  <span className="text-muted-foreground truncate">@{displayName}</span>
+                </header>
+                <main className="viewer-page-content flex-1 min-w-0 p-4 md:p-6">{mainContent}</main>
+                <footer className="h-9 shrink-0 border-t-2 border-primary/50 bg-card/95 px-2.5 flex items-center gap-1.5 font-mono overflow-x-auto">
+                  <Badge className="rounded-none font-bold">START</Badge>
                   {navItems.slice(0, 5).map((item) => (
                     <Button
                       key={item.key}
-                      variant={item.key === activePageKey ? 'default' : 'ghost'}
+                      variant={item.key === activePageKey ? 'default' : 'outline'}
                       size="xs"
-                      className="rounded-full"
+                      className="rounded-none"
                       onClick={() => {
                         if (!item.key.startsWith('feature:')) onSelectPage(item.key)
                       }}
@@ -516,40 +560,12 @@ export function BuilderPreviewCanvas({
                       {item.label}
                     </Button>
                   ))}
-                </div>
+                </footer>
               </div>
-            </div>
-          ) : (
-            /* os-desktop */
-            <div className="relative z-10 flex flex-1 flex-col min-h-0">
-              <header className="h-9 shrink-0 border-b-2 border-primary/50 bg-card/95 px-3 flex-between font-mono text-[11px]">
-                <span className="inline-flex items-center gap-1 bg-primary px-1.5 py-0.5 font-bold text-primary-foreground">
-                  <Terminal className="size-3" />
-                  VTSURU_OS
-                </span>
-                <span className="text-muted-foreground truncate">@{displayName}</span>
-              </header>
-              <main className="viewer-page-content flex-1 min-w-0 p-4 md:p-6">{mainContent}</main>
-              <footer className="h-9 shrink-0 border-t-2 border-primary/50 bg-card/95 px-2.5 flex items-center gap-1.5 font-mono overflow-x-auto">
-                <Badge className="rounded-none font-bold">START</Badge>
-                {navItems.slice(0, 5).map((item) => (
-                  <Button
-                    key={item.key}
-                    variant={item.key === activePageKey ? 'default' : 'outline'}
-                    size="xs"
-                    className="rounded-none"
-                    onClick={() => {
-                      if (!item.key.startsWith('feature:')) onSelectPage(item.key)
-                    }}
-                  >
-                    {item.label}
-                  </Button>
-                ))}
-              </footer>
-            </div>
-          )}
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   )
 }

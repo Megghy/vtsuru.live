@@ -22,6 +22,7 @@ import {
 import { type CSSProperties, type PointerEvent as ReactPointerEvent, useRef, useState } from 'react'
 
 import { userIndexQueryOptions } from '../api/public-queries'
+import type { PublicUserIndexData } from '../api/types'
 import { ShowcaseItemCard } from '../blocks/BlockCard'
 import { type PublicNavItem, usePublicPage } from '../context/public-page-context'
 import {
@@ -38,9 +39,19 @@ import {
 const CURRENT_YEAR = new Date().getFullYear()
 
 export function HomeStageTemplates() {
-  const { userInfo, biliInfo, templateId, navItems, navigateTo, isDemoFallback } = usePublicPage()
+  const {
+    userInfo,
+    biliInfo,
+    templateId,
+    navItems,
+    navigateTo,
+    isDemoFallback,
+    classicIndexPreview,
+  } = usePublicPage()
   const indexQuery = useQuery(userIndexQueryOptions(userInfo.name, isDemoFallback))
-  const indexData = indexQuery.data
+  const indexData: PublicUserIndexData | undefined = classicIndexPreview
+    ? { ...indexQuery.data, ...classicIndexPreview }
+    : indexQuery.data
 
   const [bannerFailed, setBannerFailed] = useState(false)
   const [pendantFailed, setPendantFailed] = useState(false)
