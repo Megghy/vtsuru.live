@@ -511,20 +511,23 @@ export default function FlowCanvasEditor({ workflow, onChange }: FlowCanvasEdito
                     />
                   </div>
 
-                  <div className="flex items-center justify-between py-1">
-                    <span className="text-xs">忽略天选时刻弹幕</span>
-                    <Switch
-                      checked={selectedNode.data.triggerConfig?.ignoreTianXuan ?? true}
-                      onCheckedChange={(checked) =>
-                        updateSelectedNodeData({
-                          triggerConfig: {
-                            ...selectedNode.data.triggerConfig,
-                            ignoreTianXuan: checked,
-                          },
-                        })
-                      }
-                    />
-                  </div>
+                  {selectedNode.data.triggerType === TriggerType.DANMAKU && (
+                    <div className="flex items-center justify-between py-1">
+                      <span className="text-xs">忽略天选时刻弹幕</span>
+                      <Switch
+                        aria-label="忽略天选时刻弹幕"
+                        checked={selectedNode.data.triggerConfig?.ignoreTianXuan ?? true}
+                        onCheckedChange={(checked) =>
+                          updateSelectedNodeData({
+                            triggerConfig: {
+                              ...selectedNode.data.triggerConfig,
+                              ignoreTianXuan: checked,
+                            },
+                          })
+                        }
+                      />
+                    </div>
+                  )}
 
                   <SettingRow
                     title="同一观众每场仅触发一次"

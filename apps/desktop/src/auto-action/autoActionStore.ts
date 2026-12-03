@@ -30,6 +30,7 @@ import {
   type StoredActionHistory,
   type StoredCheckInConfig,
 } from './migrateAutomation'
+import { isTianxuanDanmaku } from './tianxuanTracking'
 import {
   ActionType,
   TriggerType,
@@ -744,6 +745,8 @@ export const autoActionStore = createStore<AutoActionState>((set, get) => ({
       return w.primaryTrigger === trigger
     })
 
+    const roomId = Number(event?.roomId ?? desktopAuthStore.getState().account?.biliRoomId ?? 0)
+    let matchesTianxuan: Promise<boolean> | undefined
     const ctx = createActionContext(event, dryRun)
     const results: Array<{
       workflowId: string
@@ -761,6 +764,15 @@ export const autoActionStore = createStore<AutoActionState>((set, get) => ({
       if (!dryRun) {
         if (trigCfg.onlyDuringLive && !isLive) continue
         if (!matchTriggerConfig(trigger, trigCfg, event)) continue
+        if (
+          trigger === TriggerType.DANMAKU &&
+          trigCfg.ignoreTianXuan !== false &&
+          event &&
+          !desktopAuthStore.getState().isDemoMode
+        ) {
+          matchesTianxuan ??= isTianxuanDanmaku(event, roomId)
+          if (await matchesTianxuan) continue
+        }
         if (trigCfg.preventRepeat && event) {
           const userKey = String(event.uid || event.openId || event.uname || '')
           if (userKey) {

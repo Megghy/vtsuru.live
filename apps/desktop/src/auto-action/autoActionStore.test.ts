@@ -33,6 +33,7 @@ const fixture = vi.hoisted(() => ({
   accessory: vi.fn(),
   postProcessing: vi.fn(),
   publishDynamic: vi.fn(),
+  checkTianxuan: vi.fn(),
   pinDynamic: vi.fn(),
   deleteDynamic: vi.fn(),
 }))
@@ -64,6 +65,7 @@ vi.mock('@vtsuru/api/generated/queue', () => ({
 vi.mock('@vtsuru/ui', () => ({ toast: { success: vi.fn() } }))
 vi.mock('../api/biliLiveApi', () => ({
   publishBiliTextDynamic: fixture.publishDynamic,
+  checkTianxuanStatus: fixture.checkTianxuan,
   toggleTopBiliDynamic: fixture.pinDynamic,
   deleteBiliDynamic: fixture.deleteDynamic,
 }))
@@ -476,4 +478,29 @@ it('assigns guard codes by level, waits for delivery, and does not consume a fai
       }),
     }),
   ])
+})
+
+it('ignores only the active Tianxuan keyword and shares status checks across workflows', async () => {
+  fixture.auth.isDemoMode = false
+  fixture.checkTianxuan.mockResolvedValueOnce({ status: 1, danmu: '我要参加' })
+  const state = autoActionStore.getState()
+  const ignored = createDefaultAutoActionItem(TriggerType.DANMAKU, ActionType.SEND_NOTIFICATION)
+  ignored.ignoreCooldown = true
+  ignored.template = '过滤规则 {{danmaku.msg}}'
+  const enabled = createDefaultAutoActionItem(TriggerType.DANMAKU, ActionType.SEND_NOTIFICATION)
+  enabled.ignoreCooldown = true
+  enabled.triggerConfig.ignoreTianXuan = false
+  enabled.template = '普通规则 {{danmaku.msg}}'
+  await state.createFromRule(ignored)
+  await state.createFromRule(enabled)
+  const event = (msg: string) => ({ msg, roomId: 72 })
+  const optIn = await state.runTrigger(TriggerType.DANMAKU, event('我要参加'))
+  expect(optIn.map(({ rendered }) => rendered)).toEqual(['普通规则 我要参加'])
+  const normal = await state.runTrigger(TriggerType.DANMAKU, event('我想参加'))
+  expect(normal.map(({ rendered }) => rendered)).toEqual(['过滤规则 我想参加', '普通规则 我想参加'])
+  expect(fixture.checkTianxuan.mock.calls).toEqual([['fixture', 72]])
+
+  fixture.checkTianxuan.mockResolvedValueOnce({ status: 2, danmu: '我要参加' })
+  const after = await state.runTrigger(TriggerType.DANMAKU, { ...event('我要参加'), roomId: 73 })
+  expect(after.map(({ rendered }) => rendered)).toEqual(['过滤规则 我要参加', '普通规则 我要参加'])
 })

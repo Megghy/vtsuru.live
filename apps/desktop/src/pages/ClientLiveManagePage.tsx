@@ -71,6 +71,7 @@ import {
   type BiliAreaOption,
   type BiliSilentUserItem,
 } from '../api/biliLiveApi'
+import { invalidateTianxuanCheck } from '../auto-action/tianxuanTracking'
 import { LivePreflightPanel } from '../components/LivePreflightPanel'
 import { SectionCard } from '../components/SectionCard'
 import { useBiliAccountStore } from '../stores/biliAccountStore'
@@ -951,7 +952,14 @@ export function ClientLiveManagePage() {
                     time: txTimeSec,
                     requireType: 0,
                     requireValue: 0,
-                  }).then(() => toast.success('天选时刻已创建'))
+                  })
+                    .then(() => {
+                      invalidateTianxuanCheck(roomId)
+                      toast.success('天选时刻已创建')
+                    })
+                    .catch((error) =>
+                      toast.error('创建天选时刻失败', { description: String(error) }),
+                    )
                 }}
               >
                 <Gift className="size-3.5 mr-1.5" />

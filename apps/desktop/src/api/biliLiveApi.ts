@@ -383,13 +383,18 @@ export async function fetchMyRecentDynamics(
   }))
 }
 
-export async function checkTianxuanStatus(cookie: string, roomId: number): Promise<unknown> {
-  return biliGetJson(
+interface TianxuanStatus {
+  id?: number
+  status?: number
+  danmu?: string
+}
+
+export async function checkTianxuanStatus(cookie: string, roomId: number) {
+  return biliGetJson<TianxuanStatus | null>(
     'https://api.live.bilibili.com/xlive/lottery-interface/v1/Anchor/Check',
     cookie,
-    {
-      roomid: roomId,
-    },
+    { roomid: roomId },
+    { timeoutMs: 3500 },
   )
 }
 
