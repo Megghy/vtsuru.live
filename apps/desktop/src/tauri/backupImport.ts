@@ -3,6 +3,12 @@ import superjson from 'superjson'
 
 import { AUTO_ACTION_USER_DATA_PREFIX } from '../auto-action/expressionEvaluator'
 import { ruleToFlow } from '../auto-action/flowMapper'
+import {
+  migrateActionHistory,
+  migrateCheckInConfig,
+  type StoredActionHistory,
+  type StoredCheckInConfig,
+} from '../auto-action/migrateAutomation'
 import type { AutoActionItem, ActionHistoryRecord } from '../auto-action/types'
 import { migrateDanmakuSettings, migrateGiftSettings } from '../stores/legacyOverlaySettings'
 import { migrateSpeechSettings, SPEECH_KEY } from '../stores/speechSettings'
@@ -90,39 +96,21 @@ export async function inspectDesktopBackup(file: File): Promise<DesktopBackupPre
   }
 }
 
-type LegacyHistoryRecord = Omit<
-  ActionHistoryRecord,
-  'category' | 'workflowId' | 'workflowName' | 'triggerType' | 'renderedContent' | 'targetUser'
-> & {
-  actionId: string
-  actionName: string
-  content: string
-  target?: string
-}
-
 function upgradeHistory(
   entries: Map<string, unknown>,
   key: string,
   category: ActionHistoryRecord['category'],
 ) {
-  const history = entries.get(key) as LegacyHistoryRecord[] | undefined
-  if (!history) return
-  entries.set(
-    key,
-    history.map(({ actionId, actionName, content, target, ...item }) => ({
-      ...item,
-      category,
-      workflowId: actionId,
-      workflowName: actionName,
-      renderedContent: content,
-      targetUser: target,
-    })),
-  )
+  const history = entries.get(key) as StoredActionHistory | undefined
+  if (Array.isArray(history)) entries.set(key, migrateActionHistory(history, category))
 }
 
 function upgradeActionConfig(entries: Map<string, unknown>) {
   const items = entries.get('autoAction.items') as AutoActionItem[] | undefined
   if (items) entries.set('autoAction.workflows.v2', items.map(ruleToFlow))
+  const checkInKey = 'autoAction.checkin.config'
+  const checkIn = entries.get(checkInKey) as StoredCheckInConfig | undefined
+  if (checkIn) entries.set(checkInKey, migrateCheckInConfig(checkIn))
   const interval = entries.get('autoAction.globalInterval')
   const mode = entries.get('autoAction.globalMode')
   if (interval !== undefined || mode !== undefined) {

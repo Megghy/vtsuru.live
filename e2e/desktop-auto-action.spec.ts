@@ -253,3 +253,41 @@ test('webhook action saves the method and renders the request body, then records
   expect(request.postDataJSON()).toEqual({ name: '测试舰长' })
   await expect(dialog.getByText('Webhook 请求失败（HTTP 422）')).toBeVisible()
 })
+
+test('desktop migrates Vue automation and sign-in templates once on workspace startup', async ({
+  page,
+}) => {
+  const legacy = createDefaultAutoActionItem(TriggerType.DANMAKU, ActionType.SEND_NOTIFICATION)
+  legacy.name = '旧版欢迎规则'
+  legacy.template = '欢迎回来'
+  legacy.enabled = false
+  await page.addInitScript((rule) => {
+    if (sessionStorage.getItem('fixture-legacy-seeded')) return
+    sessionStorage.setItem('fixture-legacy-seeded', '1')
+    sessionStorage.setItem('vtsuru.devAutoLoginSuppressed', '1')
+    localStorage.setItem('autoAction.items', JSON.stringify([rule]))
+    localStorage.setItem(
+      'autoAction.checkin.config',
+      JSON.stringify({
+        sendReply: true,
+        successAction: { ...rule, template: '已完成旧版签到' },
+      }),
+    )
+  }, legacy)
+  await page.goto(`${baseUrl()}/client`)
+  await page.getByRole('button', { name: '体验演示客户端' }).click()
+  await page.goto(`${baseUrl()}/client/auto-action`)
+  await expect(page.getByText('旧版欢迎规则', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '弹幕签到配置' }).click()
+  await expect(page.getByText('弹幕每日签到自动回复')).toBeVisible()
+  await expect(page.getByRole('textbox').first()).toHaveValue('已完成旧版签到')
+
+  await page.evaluate(() => {
+    localStorage.removeItem('autoAction.items')
+    localStorage.removeItem('autoAction.checkin.config')
+  })
+  await page.reload()
+  await expect(page.getByText('旧版欢迎规则', { exact: true })).toHaveCount(1)
+  await page.getByRole('button', { name: '弹幕签到配置' }).click()
+  await expect(page.getByRole('textbox').first()).toHaveValue('已完成旧版签到')
+})

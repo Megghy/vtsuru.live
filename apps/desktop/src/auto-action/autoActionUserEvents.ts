@@ -1,7 +1,7 @@
 import { getDefaultRealtimeBus } from '@vtsuru/api'
 
 import type { EmitAutoActionEvent } from './autoActionQueueEvents'
-import { TriggerType, type CheckInConfig } from './types'
+import { TriggerType, type CheckInConfig, type AutoActionItem } from './types'
 
 function fields(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -58,7 +58,7 @@ export function watchPointOrders(ownerId: number, emit: EmitAutoActionEvent) {
 export function watchCheckInResults(
   ownerId: number,
   getSettings: () => { config: CheckInConfig; liveStartedAt: number | null },
-  reply: (template: string, source: Record<string, unknown>) => void,
+  reply: (action: AutoActionItem, source: Record<string, unknown>) => void,
 ) {
   const seen = new Set<string>()
   return getDefaultRealtimeBus().subscribe(`user:events:${ownerId}`, 'CheckInResult', (payload) => {
@@ -76,17 +76,17 @@ export function watchCheckInResults(
     const timestamp = Number(result.timestamp ?? Date.now())
     const elapsed = liveStartedAt === null ? Infinity : timestamp - liveStartedAt
     const earlyBird = config.earlyBird.enabled && elapsed >= 0 && elapsed < 30 * 60_000
-    const template = success
+    const action = success
       ? earlyBird
         ? config.earlyBird.successAction
         : config.successAction
       : duplicate
         ? config.cooldownAction
-        : ''
-    if (!template.trim() || !remember(seen, `${timestamp}/${uid}/${openId}/${uname}/${success}`))
+        : undefined
+    if (!action?.enabled || !remember(seen, `${timestamp}/${uid}/${openId}/${uname}/${success}`))
       return
 
-    reply(template, {
+    reply(action, {
       uid,
       uname,
       openId,

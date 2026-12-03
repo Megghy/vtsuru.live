@@ -7,7 +7,7 @@ import { subscribeCookieInvalid } from '../stores/biliAccountStore'
 import { danmakuClientStore } from '../stores/danmakuClientStore'
 import { desktopAuthStore } from '../stores/desktopAuthStore'
 import { infoStore, subscribeLiveEdgeChange } from '../stores/infoStore'
-import { desktopKvGet, desktopKvSet } from '../tauri/storage'
+import { desktopKvGet, desktopKvSet, readPreviousDesktopKv } from '../tauri/storage'
 import {
   watchQueueEvents,
   watchSongRequestEvents,
@@ -22,6 +22,13 @@ import {
   type ExecutionContext,
 } from './expressionEvaluator'
 import { createDefaultAutoActionItem, flowToRule, ruleToFlow } from './flowMapper'
+import {
+  defaultCheckInConfig,
+  migrateCheckInConfig,
+  migrateActionHistory,
+  type StoredActionHistory,
+  type StoredCheckInConfig,
+} from './migrateAutomation'
 import {
   ActionType,
   TriggerType,
@@ -398,12 +405,8 @@ function bindWebsiteEvents(emit: EmitAutoActionEvent, onError: (error: unknown) 
               liveStartedAt: info.isLiveStreaming ? info.streamingInfo.liveStartTimeMs : null,
             }
           },
-          (template, event) => {
-            const rule = createDefaultAutoActionItem(TriggerType.DANMAKU)
-            rule.id = 'server-checkin'
-            rule.name = '服务端签到回复'
-            rule.template = template
-            const workflow = ruleToFlow(rule)
+          (action, event) => {
+            const workflow = ruleToFlow(action)
             const node = workflow.nodes.find(({ type }) => type === 'action')!
             void executeActionNode(workflow, node, createActionContext(event), false).catch(onError)
           },
@@ -444,21 +447,28 @@ function bindWebsiteEvents(emit: EmitAutoActionEvent, onError: (error: unknown) 
   }
 }
 
+const defaultEnabledTriggers = Object.fromEntries(
+  Object.values(TriggerType).map((type) => [type, true]),
+)
+
+async function loadGlobalSchedule() {
+  const value = await desktopKvGet<{ interval: number; mode: 'random' | 'sequential' }>(
+    GLOBAL_SCHEDULE_KEY,
+  )
+  if (value) return value
+  const [interval, mode] = await Promise.all([
+    readPreviousDesktopKv<number>('autoAction.globalInterval'),
+    readPreviousDesktopKv<'random' | 'sequential'>('autoAction.globalMode'),
+  ])
+  return { interval: interval ?? 300, mode: mode ?? 'random' }
+}
+
 export const autoActionStore = createStore<AutoActionState>((set, get) => ({
   workflows: [],
-  enabledTriggerTypes: Object.fromEntries(Object.values(TriggerType).map((t) => [t, true])),
+  enabledTriggerTypes: defaultEnabledTriggers,
   globalInterval: 300,
   globalMode: 'random',
-  checkInConfig: {
-    enabled: false,
-    sendReply: true,
-    successAction: '签到成功！今天也是元气满满的一天~',
-    cooldownAction: '你今天已经签到过啦，明天再来吧！',
-    earlyBird: {
-      enabled: false,
-      successAction: '早鸟签到成功！开播前 30 分钟打卡双倍快乐！',
-    },
-  },
+  checkInConfig: defaultCheckInConfig,
   history: {
     danmaku: [],
     privateMsg: [],
@@ -468,40 +478,50 @@ export const autoActionStore = createStore<AutoActionState>((set, get) => ({
 
   async init() {
     if (get().loaded) return
-    const [wfList, legacyList, enabledMap, globalCfg, checkinCfg, histDm, histPm, histCmd] =
-      await Promise.all([
-        desktopKvGet<AutoActionWorkflow[]>(WORKFLOWS_KEY),
-        desktopKvGet<AutoActionItem[]>(LEGACY_RULES_KEY),
-        desktopKvGet<Record<string, boolean>>(ENABLED_TRIGGERS_KEY),
-        desktopKvGet<{ interval: number; mode: 'random' | 'sequential' }>(GLOBAL_SCHEDULE_KEY),
-        desktopKvGet<CheckInConfig>(CHECKIN_KEY),
-        desktopKvGet<ActionHistoryRecord[]>(HISTORY_KEYS.danmaku),
-        desktopKvGet<ActionHistoryRecord[]>(HISTORY_KEYS.privateMsg),
-        desktopKvGet<ActionHistoryRecord[]>(HISTORY_KEYS.command),
-      ])
+    const [wfList, enabledMap, globalCfg, checkinCfg, histDm, histPm, histCmd] = await Promise.all([
+      desktopKvGet<AutoActionWorkflow[]>(WORKFLOWS_KEY),
+      readPreviousDesktopKv<Record<string, boolean>>(ENABLED_TRIGGERS_KEY),
+      loadGlobalSchedule(),
+      readPreviousDesktopKv<StoredCheckInConfig>(CHECKIN_KEY),
+      readPreviousDesktopKv<StoredActionHistory>(HISTORY_KEYS.danmaku),
+      readPreviousDesktopKv<StoredActionHistory>(HISTORY_KEYS.privateMsg),
+      readPreviousDesktopKv<StoredActionHistory>(HISTORY_KEYS.command),
+    ])
 
-    let workflows = Array.isArray(wfList) ? wfList : []
-    if (!Array.isArray(wfList) && Array.isArray(legacyList) && legacyList.length > 0) {
-      workflows = legacyList.map(ruleToFlow)
-      await desktopKvSet(WORKFLOWS_KEY, workflows)
-    } else if (!Array.isArray(wfList)) {
-      workflows = createStarterWorkflows()
+    const enabledTriggerTypes = { ...defaultEnabledTriggers, ...enabledMap }
+    const checkInConfig = migrateCheckInConfig(checkinCfg)
+    const history = {
+      danmaku: migrateActionHistory(histDm ?? [], 'danmaku'),
+      privateMsg: migrateActionHistory(histPm ?? [], 'privateMsg'),
+      command: migrateActionHistory(histCmd ?? [], 'command'),
+    }
+    let workflows = wfList
+    if (!Array.isArray(workflows)) {
+      const legacy =
+        (await readPreviousDesktopKv<AutoActionItem[]>('autoAction.items')) ??
+        (await readPreviousDesktopKv<AutoActionItem[]>(LEGACY_RULES_KEY))
+      workflows = Array.isArray(legacy) ? legacy.map(ruleToFlow) : createStarterWorkflows()
+      await Promise.all([
+        desktopKvSet(ENABLED_TRIGGERS_KEY, enabledTriggerTypes),
+        desktopKvSet(GLOBAL_SCHEDULE_KEY, globalCfg),
+        desktopKvSet(CHECKIN_KEY, checkInConfig),
+        desktopKvSet(HISTORY_KEYS.danmaku, history.danmaku),
+        desktopKvSet(HISTORY_KEYS.privateMsg, history.privateMsg),
+        desktopKvSet(HISTORY_KEYS.command, history.command),
+      ])
       await desktopKvSet(WORKFLOWS_KEY, workflows)
     }
+    const loadedWorkflows = workflows
 
-    set((s) => ({
-      workflows,
-      enabledTriggerTypes: enabledMap ?? s.enabledTriggerTypes,
-      globalInterval: globalCfg?.interval ?? s.globalInterval,
-      globalMode: globalCfg?.mode ?? s.globalMode,
-      checkInConfig: checkinCfg ?? s.checkInConfig,
-      history: {
-        danmaku: histDm ?? [],
-        privateMsg: histPm ?? [],
-        command: histCmd ?? [],
-      },
+    set({
+      workflows: loadedWorkflows,
+      enabledTriggerTypes,
+      globalInterval: globalCfg.interval,
+      globalMode: globalCfg.mode,
+      checkInConfig,
+      history,
       loaded: true,
-    }))
+    })
 
     let lastDisconnectAt = -Infinity
     const reportError = (error: unknown) => {

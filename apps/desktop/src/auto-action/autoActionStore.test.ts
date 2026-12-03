@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { autoActionStore } from './autoActionStore'
 import { createDefaultAutoActionItem } from './flowMapper'
+import { createCheckInReply } from './migrateAutomation'
 import { ActionType, TriggerType, type ActionConfig } from './types'
 
 interface PhaseSnapshot {
@@ -120,6 +121,7 @@ vi.mock('../stores/vtsStore', () => ({
 vi.mock('../tauri/notifications', () => ({ dispatchDesktopNotification: fixture.notify }))
 vi.mock('../tauri/storage', () => ({
   desktopKvGet: async (key: string) => fixture.storage.get(key),
+  readPreviousDesktopKv: async (key: string) => fixture.storage.get(key),
   desktopKvSet: async (key: string, value: unknown) => fixture.storage.set(key, value),
   desktopKvRemove: async (key: string) => fixture.storage.delete(key),
 }))
@@ -323,9 +325,12 @@ it('filters and deduplicates point orders and uses signed-in check-in responses'
   await state.updateCheckInConfig({
     enabled: true,
     sendReply: true,
-    successAction: '{{user.name}}签到，{{checkin.points}}分',
-    cooldownAction: '已签到',
-    earlyBird: { enabled: true, successAction: '早鸟第{{checkin.todayRank}}位' },
+    successAction: createCheckInReply('ok', '签到', '{{user.name}}签到，{{checkin.points}}分'),
+    cooldownAction: createCheckInReply('duplicate', '重复签到', '已签到'),
+    earlyBird: {
+      enabled: true,
+      successAction: createCheckInReply('early', '早鸟签到', '早鸟第{{checkin.todayRank}}位'),
+    },
   })
   const onCheckIn = fixture.handlers.get('user:events:12/CheckInResult')!
   onCheckIn({ Status: 0, TodayRank: 3, Timestamp: 5000, Event: { UName: '小满', UId: 1 } })
@@ -363,4 +368,59 @@ it('keeps an audio action running until its configured end event and preserves m
   expect(audio.volume).toBe(0)
   audio.dispatchEvent(new Event('ended'))
   await expect(result).resolves.toMatchObject({ ok: true })
+})
+
+it('loads Vue workspaces and preserves their check-in actions, schedule, and existing history', async () => {
+  fixture.auth.isDemoMode = false
+  const follow = createDefaultAutoActionItem(TriggerType.FOLLOW, ActionType.SEND_NOTIFICATION)
+  follow.name = '旧关注规则'
+  fixture.storage.set('autoAction.items', [follow])
+  fixture.storage.set('autoAction.globalInterval', 75)
+  fixture.storage.set('autoAction.globalMode', 'sequential')
+  fixture.storage.set('autoAction.enabledTriggers', { follow: false })
+  const reply = createDefaultAutoActionItem(TriggerType.DANMAKU, ActionType.SEND_NOTIFICATION)
+  reply.name = '旧签到通知'
+  reply.template = '收到{{user.name}}的签到'
+  reply.actionConfig = { notificationTitle: '直播助手', notificationShowDesktop: false }
+  fixture.storage.set('autoAction.checkin.config', {
+    sendReply: true,
+    successAction: reply,
+    cooldownAction: '重复签到',
+  })
+  fixture.storage.set('autoAction_history_danmaku', [
+    {
+      id: 'old-1',
+      actionId: follow.id,
+      actionName: follow.name,
+      actionType: ActionType.SEND_DANMAKU,
+      content: '旧历史',
+      target: '小满',
+      timestamp: 1000,
+      success: true,
+    },
+  ])
+  await autoActionStore.getState().init()
+  expect(autoActionStore.getState()).toMatchObject({
+    workflows: [{ id: follow.id, name: '旧关注规则' }],
+    globalInterval: 75,
+    globalMode: 'sequential',
+    enabledTriggerTypes: { follow: false, danmaku: true },
+    history: {
+      danmaku: [{ workflowId: follow.id, renderedContent: '旧历史', targetUser: '小满' }],
+    },
+    checkInConfig: {
+      enabled: true,
+      successAction: reply,
+      cooldownAction: { template: '重复签到' },
+    },
+  })
+  fixture.handlers.get('user:events:12/CheckInResult')?.({
+    Success: true,
+    Event: { UId: 1, UName: '小满' },
+  })
+  await vi.waitFor(() => expect(fixture.notify).toHaveBeenCalledOnce())
+  expect(fixture.notify).toHaveBeenCalledWith(
+    expect.objectContaining({ title: '直播助手', body: '收到小满的签到', showDesktop: false }),
+  )
+  expect(fixture.sendDanmaku).not.toHaveBeenCalled()
 })

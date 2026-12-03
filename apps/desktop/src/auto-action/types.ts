@@ -210,11 +210,11 @@ export interface AutoActionWorkflow {
 export interface CheckInConfig {
   enabled: boolean
   sendReply: boolean
-  successAction: string
-  cooldownAction: string
+  successAction: AutoActionItem
+  cooldownAction: AutoActionItem
   earlyBird: {
     enabled: boolean
-    successAction: string
+    successAction: AutoActionItem
   }
 }
 

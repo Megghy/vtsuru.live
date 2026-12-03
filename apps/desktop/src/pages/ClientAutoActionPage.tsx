@@ -505,15 +505,26 @@ export function ClientAutoActionPage() {
                 <FormField label="签到成功回复模板">
                   <Textarea
                     rows={2}
-                    value={checkInConfig.successAction}
-                    onChange={(e) => void updateCheckInConfig({ successAction: e.target.value })}
+                    value={checkInConfig.successAction.template}
+                    onChange={(e) =>
+                      void updateCheckInConfig({
+                        successAction: { ...checkInConfig.successAction, template: e.target.value },
+                      })
+                    }
                   />
                 </FormField>
                 <FormField label="重复签到提示模板">
                   <Textarea
                     rows={2}
-                    value={checkInConfig.cooldownAction}
-                    onChange={(e) => void updateCheckInConfig({ cooldownAction: e.target.value })}
+                    value={checkInConfig.cooldownAction.template}
+                    onChange={(e) =>
+                      void updateCheckInConfig({
+                        cooldownAction: {
+                          ...checkInConfig.cooldownAction,
+                          template: e.target.value,
+                        },
+                      })
+                    }
                   />
                 </FormField>
                 <SettingRow title="启用早鸟签到特别回复">
@@ -529,12 +540,15 @@ export function ClientAutoActionPage() {
                 <FormField label="早鸟签到回复模板">
                   <Textarea
                     rows={2}
-                    value={checkInConfig.earlyBird.successAction}
+                    value={checkInConfig.earlyBird.successAction.template}
                     onChange={(e) =>
                       void updateCheckInConfig({
                         earlyBird: {
                           ...checkInConfig.earlyBird,
-                          successAction: e.target.value,
+                          successAction: {
+                            ...checkInConfig.earlyBird.successAction,
+                            template: e.target.value,
+                          },
                         },
                       })
                     }

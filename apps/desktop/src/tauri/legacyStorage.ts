@@ -47,7 +47,7 @@ async function readLegacyDatabase(
 export async function readLegacyDesktopKv<T>(key: string): Promise<T | null> {
   const stored = await readLegacyDatabase('vtsuru.live', 'kv', key)
   if (stored != null) return decode<T>(stored)
-  if (key.startsWith('autoAction.')) {
+  if (key.startsWith('autoAction.') || key.startsWith('autoAction_history_')) {
     const stored = await readLegacyDatabase('keyval-store', 'keyval', key)
     if (stored != null) return decode<T>(stored)
   }
