@@ -36,6 +36,10 @@ import { musicBridgeStore } from './speechAndMediaStore'
 import { speechStore } from './speechStore'
 import { subscribeVtsStatusChanged, vtsStore } from './vtsStore'
 
+interface RpcEventPayload {
+  conn_id: string
+}
+
 interface RpcConnectionEntry {
   connId: string
   origin: string
@@ -291,59 +295,43 @@ export const rpcServerStore = createStore<RpcServerState>((set, get) => ({
     }
 
     try {
-      const unOpen = await listen<{ connId?: string; id?: string; origin?: string }>(
-        'rpc://open',
-        (ev) => {
-          const connId = ev.payload.connId || ev.payload.id || ''
-          const origin = ev.payload.origin || 'http://localhost'
-          if (!connId) return
-          let msgHandler: ((data: string) => void) | null = null
-          const entry: RpcConnectionEntry = {
-            connId,
-            origin,
-            writeAllowed: isOriginWriteAllowed(origin),
-            connectedAt: Date.now(),
-            danmakuSubscriptions: new Set(),
-            subscribeObs: false,
-            subscribeVts: false,
-            client: null as unknown as BirpcReturn<ClientFunctions, ServerFunctions>,
-            dispatchIncoming(data: string) {
-              msgHandler?.(data)
-            },
-          }
-          entry.client = createBirpc<ClientFunctions, ServerFunctions>(
-            buildServerFunctions(entry),
-            {
-              post: (data) => {
-                void safeInvoke('rpc_send', { connId, data })
-              },
-              on: (fn) => {
-                msgHandler = fn
-              },
-              serialize: (v) => JSON.stringify(v),
-              deserialize: (v) => JSON.parse(String(v)),
-              eventNames: [...CLIENT_EVENT_NAMES],
-            },
-          )
-          activeConnections.set(connId, entry)
-          syncConnectionList()
-        },
-      )
+      const unOpen = await listen<RpcEventPayload & { origin: string }>('rpc://open', (ev) => {
+        const { conn_id: connId, origin } = ev.payload
+        let msgHandler: ((data: string) => void) | null = null
+        const entry: RpcConnectionEntry = {
+          connId,
+          origin,
+          writeAllowed: isOriginWriteAllowed(origin),
+          connectedAt: Date.now(),
+          danmakuSubscriptions: new Set(),
+          subscribeObs: false,
+          subscribeVts: false,
+          client: null as unknown as BirpcReturn<ClientFunctions, ServerFunctions>,
+          dispatchIncoming(data: string) {
+            msgHandler?.(data)
+          },
+        }
+        entry.client = createBirpc<ClientFunctions, ServerFunctions>(buildServerFunctions(entry), {
+          post: (data) => {
+            void safeInvoke('rpc_send', { connId, data })
+          },
+          on: (fn) => {
+            msgHandler = fn
+          },
+          serialize: (v) => JSON.stringify(v),
+          deserialize: (v) => JSON.parse(String(v)),
+          eventNames: [...CLIENT_EVENT_NAMES],
+        })
+        activeConnections.set(connId, entry)
+        syncConnectionList()
+      })
 
-      const unMsg = await listen<{ connId?: string; id?: string; data: string }>(
-        'rpc://message',
-        (ev) => {
-          const connId = ev.payload.connId || ev.payload.id || ''
-          const entry = activeConnections.get(connId)
-          if (entry && ev.payload.data) {
-            entry.dispatchIncoming(ev.payload.data)
-          }
-        },
-      )
+      const unMsg = await listen<RpcEventPayload & { data: string }>('rpc://message', (ev) => {
+        activeConnections.get(ev.payload.conn_id)?.dispatchIncoming(ev.payload.data)
+      })
 
-      const unClose = await listen<{ connId?: string; id?: string }>('rpc://close', (ev) => {
-        const connId = ev.payload.connId || ev.payload.id || ''
-        if (activeConnections.delete(connId)) {
+      const unClose = await listen<RpcEventPayload>('rpc://close', (ev) => {
+        if (activeConnections.delete(ev.payload.conn_id)) {
           syncConnectionList()
         }
       })
