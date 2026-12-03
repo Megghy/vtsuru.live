@@ -138,6 +138,7 @@ export function PngtuberPanel({
   const [zipBusy, setZipBusy] = useState(false)
   const [micActive, setMicActive] = useState(false)
   const [micLevel, setMicLevel] = useState(0)
+  const [micPending, setMicPending] = useState(false)
   const [passcode, setPasscode] = useState('')
   const [joinCode, setJoinCode] = useState('')
   const [roomCode, setRoomCode] = useState('')
@@ -194,13 +195,24 @@ export function PngtuberPanel({
       setMicLevel(0)
       return
     }
+    setMicPending(true)
+    let disposed = false
+    let stream: MediaStream | undefined
+    audioCleanupRef.current = () => {
+      disposed = true
+      stream?.getTracks().forEach((track) => track.stop())
+    }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
+      stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           noiseSuppression: boolVal(state, 'noiseSuppression', false),
           echoCancellation: true,
         },
       })
+      if (disposed) {
+        stream.getTracks().forEach((track) => track.stop())
+        return
+      }
       const ctx = new AudioContext()
       const source = ctx.createMediaStreamSource(stream)
       const analyser = ctx.createAnalyser()
@@ -210,7 +222,28 @@ export function PngtuberPanel({
 
       let rafId = 0
       let lastBroadcast = 0
-      let disposed = false
+      let pendingPublish = Promise.resolve()
+      let publishing = false
+      let reportedFailure = false
+      const publishAudio = (volume: number, isSpeaking: boolean) => {
+        if (isDemoMode || !userId) {
+          sendAction({ type: 'AUDIO_FRAME', level: volume, speaking: isSpeaking })
+          return Promise.resolve()
+        }
+        return getDefaultRealtimeBus()
+          .publish(`pngtuber:channel:${userId}:${channel}`, 'audio', {
+            volume,
+            isSpeaking,
+            source: 'controller',
+          })
+          .catch((error: unknown) => {
+            if (reportedFailure || disposed) return
+            reportedFailure = true
+            toast.error(
+              `立绘音频推送失败：${error instanceof Error ? error.message : String(error)}`,
+            )
+          })
+      }
 
       const tick = () => {
         if (disposed) return
@@ -226,29 +259,12 @@ export function PngtuberPanel({
         setMicLevel(pct)
 
         const now = Date.now()
-        if (now - lastBroadcast >= 60) {
+        if (!publishing && now - lastBroadcast >= 60) {
           lastBroadcast = now
-          const threshold = numVal(state, 'threshold', 15)
-          const shoutThreshold = numVal(state, 'shoutThreshold', 75)
-          const speaking = pct >= threshold
-          const shout = pct >= shoutThreshold
-          sendAction({
-            type: 'AUDIO_FRAME',
-            level: pct,
-            speaking,
-            shout,
-            expressionId: activeExpr?.id ?? defaultExprId,
+          publishing = true
+          pendingPublish = publishAudio(pct, pct >= numVal(state, 'threshold', 15)).finally(() => {
+            publishing = false
           })
-          if (!isDemoMode && userId) {
-            void getDefaultRealtimeBus()
-              .publish(`pngtuber:channel:${userId}:${channel}`, 'AudioFrame', {
-                level: pct,
-                speaking,
-                shout,
-                expressionId: activeExpr?.id ?? defaultExprId,
-              })
-              .catch(() => {})
-          }
         }
         rafId = window.requestAnimationFrame(tick)
       }
@@ -257,24 +273,33 @@ export function PngtuberPanel({
       audioCleanupRef.current = () => {
         disposed = true
         window.cancelAnimationFrame(rafId)
-        for (const track of stream.getTracks()) track.stop()
+        for (const track of stream?.getTracks() ?? []) track.stop()
         void ctx.close()
+        void pendingPublish.then(() => publishAudio(0, false))
       }
       setMicActive(true)
       toast.success('已开启本地麦克风实时音量监听与推送')
     } catch (err) {
+      if (disposed) return
+      stream?.getTracks().forEach((track) => track.stop())
+      audioCleanupRef.current = null
       toast.error(`无法访问麦克风：${err instanceof Error ? err.message : String(err)}`)
+    } finally {
+      if (!disposed) setMicPending(false)
     }
   }
 
   const triggerRuntimeExpression = (expressionId: string) => {
     setEditingExprId(expressionId)
-    sendAction({ type: 'SET_EXPRESSION', expressionId })
-    if (!isDemoMode && userId) {
-      void getDefaultRealtimeBus()
-        .publish(`pngtuber:channel:${userId}:${channel}`, 'SetExpression', { expressionId })
-        .catch(() => {})
+    if (isDemoMode || !userId) {
+      sendAction({ type: 'SET_EXPRESSION', expressionId })
+      return
     }
+    void getDefaultRealtimeBus()
+      .publish(`pngtuber:channel:${userId}:${channel}`, 'control', { expressionId })
+      .catch((error: unknown) => {
+        toast.error(`表情切换失败：${error instanceof Error ? error.message : String(error)}`)
+      })
   }
 
   const handleExportZip = async () => {
@@ -462,6 +487,7 @@ export function PngtuberPanel({
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant={micActive ? 'destructive' : 'default'}
+            disabled={micPending}
             onClick={() => void toggleMicMonitor()}
           >
             {micActive ? <MicOff className="w-4 h-4 mr-1" /> : <Mic className="w-4 h-4 mr-1" />}
@@ -864,6 +890,25 @@ export function PngtuberPanel({
           value="vad"
           className="space-y-4 pt-3"
         >
+          <FormField label="语音输入来源">
+            <Select
+              value={strVal(state, 'inputMode', 'microphone')}
+              onValueChange={(value) => {
+                if (value) patchState({ inputMode: value })
+              }}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="microphone">浏览器源麦克风</SelectItem>
+                <SelectItem value="controller">网页控制台</SelectItem>
+                <SelectItem value="client">桌面客户端</SelectItem>
+                <SelectItem value="obs">OBS 推送</SelectItem>
+              </SelectContent>
+            </Select>
+          </FormField>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FormField label={`张嘴开启阈值 (${numVal(state, 'threshold', 15)}%)`}>
               <div className="pt-2">

@@ -117,7 +117,12 @@ function renderWidgetConfigPanel(widgetId: string, props: WidgetPanelProps) {
     case 'subtitle':
       return <SubtitlePanel {...props} />
     case 'pngtuber':
-      return <PngtuberPanel {...props} />
+      return (
+        <PngtuberPanel
+          key={`${props.userId}:${props.channel}`}
+          {...props}
+        />
+      )
     default:
       return null
   }

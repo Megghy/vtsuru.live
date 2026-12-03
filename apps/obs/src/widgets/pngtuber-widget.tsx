@@ -1,10 +1,10 @@
-import { getDefaultRealtimeBus } from '@vtsuru/api'
 import { isSafeHttpUrl } from '@vtsuru/shared'
 import { Badge, Card, CardContent, CardHeader, CardTitle, cn } from '@vtsuru/ui/lite'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 
 import { asRecord, readArray, readBool, readNum, readStr } from '../lib/obs-params'
 import { PngTuberCollabWidget } from './pngtuber-collab-widget'
+import { usePngtuberSignals } from './use-pngtuber-signals'
 import type { ObsWidgetRenderProps } from './widget-types'
 
 interface PngtuberAccessorySpec {
@@ -385,69 +385,21 @@ export function PngTuberWidget(props: ObsWidgetRenderProps) {
   if (props.roomCode) {
     return <PngTuberCollabWidget {...props} />
   }
-  return <PngTuberSoloWidget {...props} />
+  return (
+    <PngTuberSoloWidget
+      key={JSON.stringify([props.userId, props.channel, props.mock])}
+      {...props}
+    />
+  )
 }
 
-function PngTuberSoloWidget({
-  userId = '',
-  channel = 'default',
-  config,
-  runtime,
-  debug,
-  isReady,
-  subscribeFrame,
-}: ObsWidgetRenderProps) {
+function PngTuberSoloWidget(props: ObsWidgetRenderProps) {
+  const { userId = '', channel = 'default', config, runtime, debug, isReady } = props
   const cfg = normalizePngtuberConfig(config)
   const fallbackName = readStr(config, ['name', 'label'], 'PNGTuber')
-
-  const [rtState, setRtState] = useState({
-    expressionId: '',
-    isSpeaking: false,
-    volume: 0,
-    muted: false,
-    away: false,
-    source: '',
-    connected: false,
-  })
+  const signals = usePngtuberSignals(props, cfg.threshold, cfg.shoutThreshold)
+  const rtState = signals.runtime
   const [micSample, setMicSample] = useState({ volume: 0, speaking: false, error: '' })
-
-  // SignalR pngtuber:channel:{userId}:{channel} subscription
-  useEffect(() => {
-    if (!userId) return
-    const bus = getDefaultRealtimeBus()
-    const topic = `pngtuber:channel:${userId}:${channel}`
-    const unsub = bus.subscribe(topic, 'state', (payload) => {
-      const rec = asRecord(payload)
-      if (!rec) return
-      setRtState((prev) => ({
-        expressionId:
-          rec.expressionId !== undefined ? readStr(rec, ['expressionId'], '') : prev.expressionId,
-        isSpeaking: rec.isSpeaking !== undefined ? Boolean(rec.isSpeaking) : prev.isSpeaking,
-        volume: rec.volume !== undefined ? readNum(rec, ['volume'], 0) : prev.volume,
-        muted: rec.muted !== undefined ? Boolean(rec.muted) : prev.muted,
-        away: rec.away !== undefined ? Boolean(rec.away) : prev.away,
-        source: rec.source !== undefined ? readStr(rec, ['source'], '') : prev.source,
-        connected: true,
-      }))
-    })
-    return () => unsub()
-  }, [channel, userId])
-
-  // Frame subscription (for local Studio preview / controller tests)
-  useEffect(() => {
-    return subscribeFrame?.((payload) => {
-      const level = readNum(payload, ['level', 'volume'], Number.NaN)
-      const sp = payload.speaking ?? payload.isSpeaking
-      if (Number.isFinite(level) || typeof sp === 'boolean') {
-        const vol = Number.isFinite(level) ? (level <= 1 ? level * 100 : level) : sp ? 60 : 0
-        setMicSample({
-          volume: vol,
-          speaking: typeof sp === 'boolean' ? sp : vol >= cfg.threshold,
-          error: '',
-        })
-      }
-    })
-  }, [cfg.threshold, subscribeFrame])
 
   // Local microphone VAD when inputMode === 'microphone'
   useEffect(() => {
@@ -549,16 +501,19 @@ function PngTuberSoloWidget({
     isReady,
   ])
 
-  const effectiveSpeaking =
-    cfg.inputMode === 'microphone'
-      ? micSample.speaking || readBool(runtime, ['speaking', 'isTalking'], false)
-      : rtState.isSpeaking || readBool(runtime, ['speaking', 'isTalking'], false)
-  const effectiveVolume =
-    cfg.inputMode === 'microphone'
-      ? micSample.volume
-      : rtState.volume || readNum(runtime, ['volume'], 0)
+  const voice =
+    signals.testVoice ??
+    signals.audio ??
+    (cfg.inputMode === 'microphone'
+      ? micSample
+      : {
+          speaking: rtState.isSpeaking ?? readBool(runtime, ['speaking', 'isTalking']),
+          volume: rtState.volume ?? readNum(runtime, ['volume']),
+        })
+  const effectiveSpeaking = voice.speaking
+  const effectiveVolume = voice.volume
   const effectiveExpr =
-    rtState.expressionId || readStr(runtime, ['expressionId'], cfg.defaultExpressionId)
+    rtState.expressionId ?? readStr(runtime, ['expressionId'], cfg.defaultExpressionId)
 
   return (
     <div className="relative flex size-full items-center justify-center">
@@ -567,8 +522,8 @@ function PngTuberSoloWidget({
         isSpeaking={effectiveSpeaking}
         volume={effectiveVolume}
         expressionId={effectiveExpr}
-        muted={rtState.muted}
-        away={rtState.away}
+        muted={rtState.muted ?? false}
+        away={rtState.away ?? false}
         fallbackName={fallbackName}
       />
 
@@ -577,7 +532,7 @@ function PngTuberSoloWidget({
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center justify-between text-xs">
               <span>PNGTuber · OBS 诊断</span>
-              <Badge variant="secondary">{rtState.connected ? '已连接' : '待机'}</Badge>
+              <Badge variant="secondary">{signals.connected ? '已连接' : '待机'}</Badge>
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-1 text-[11px] text-slate-300">

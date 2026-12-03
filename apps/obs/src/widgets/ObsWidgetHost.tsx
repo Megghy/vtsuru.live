@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useCallback, useRef } from 'react'
 
 import { parseBoolParam, parseNumParam, parseStrParam } from '../lib/obs-params'
 import { ObsWidgetRenderer } from './renderers'
@@ -35,19 +35,19 @@ export function ObsWidgetEmbed({
   const frameListenersRef = useRef<Set<(payload: Record<string, unknown>) => void>>(new Set())
   const actionListenersRef = useRef<Set<(action: Record<string, unknown>) => void>>(new Set())
 
-  const subscribeFrame = (listener: (payload: Record<string, unknown>) => void) => {
+  const subscribeFrame = useCallback((listener: (payload: Record<string, unknown>) => void) => {
     frameListenersRef.current.add(listener)
     return () => {
       frameListenersRef.current.delete(listener)
     }
-  }
+  }, [])
 
-  const subscribeAction = (listener: (action: Record<string, unknown>) => void) => {
+  const subscribeAction = useCallback((listener: (action: Record<string, unknown>) => void) => {
     actionListenersRef.current.add(listener)
     return () => {
       actionListenersRef.current.delete(listener)
     }
-  }
+  }, [])
 
   const { state, connected, hash } = useObsStoreBridge(
     userId,
