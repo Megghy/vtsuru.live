@@ -2,10 +2,10 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider } from '@tanstack/react-router'
 import { isTauri } from '@tauri-apps/api/core'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import { createAppQueryClient } from '@vtsuru/api'
 import { createWebPlatformAdapter, PlatformProvider, type PlatformAdapter } from '@vtsuru/platform'
 import { useEffect } from 'react'
 
+import { desktopQueryClient } from './api/queryClient'
 import { desktopRouter } from './router'
 import { createDesktopLiveBridge } from './stores/rpcServerStore'
 import { startDesktopHeartbeat } from './tauri/heartbeat'
@@ -32,7 +32,6 @@ function createDesktopPlatformAdapter(): PlatformAdapter {
   }
 }
 
-const queryClient = createAppQueryClient()
 const platform = createDesktopPlatformAdapter()
 
 export function DesktopApp() {
@@ -42,7 +41,7 @@ export function DesktopApp() {
 
   return (
     <PlatformProvider adapter={platform}>
-      <QueryClientProvider client={queryClient}>
+      <QueryClientProvider client={desktopQueryClient}>
         <RouterProvider router={desktopRouter} />
       </QueryClientProvider>
     </PlatformProvider>

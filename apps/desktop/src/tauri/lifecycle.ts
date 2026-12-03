@@ -7,6 +7,7 @@ import { check as checkAppUpdate } from '@tauri-apps/plugin-updater'
 import { toast } from '@vtsuru/ui'
 
 import { biliAccountStore } from '../stores/biliAccountStore'
+import { startDesktopMusicRequests } from '../stores/desktopMusicRequests'
 import { infoStore } from '../stores/infoStore'
 import { desktopMusicPlayer, reportMusicError } from '../stores/musicPlayerStore'
 import { obsStore } from '../stores/obsStore'
@@ -77,6 +78,7 @@ export async function gracefulExitDesktopClient(): Promise<void> {
 export async function initDesktopEcosystem(): Promise<() => void> {
   if (initialized) return () => {}
   initialized = true
+  cleanupCallbacks.push(startDesktopMusicRequests())
 
   await clientRuntimeStore.getState().refresh()
   await settingsStore.getState().init()

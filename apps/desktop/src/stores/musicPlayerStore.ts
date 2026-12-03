@@ -8,6 +8,7 @@ import {
   type DesktopMusicTrack,
   type MusicHistoryEntry,
   type QueueEntry,
+  type RequestMetadata,
 } from './musicPlayerLibrary'
 import { resolveLibraryTrack } from './musicSiteLibrary'
 import { musicBridgeStore } from './speechAndMediaStore'
@@ -23,7 +24,11 @@ interface MusicPlayerState {
   duration: number
   history: MusicHistoryEntry[]
   init: () => Promise<void>
-  append: (track: DesktopMusicTrack) => Promise<void>
+  append: (
+    track: DesktopMusicTrack,
+    request?: RequestMetadata,
+    validate?: (queue: QueueEntry[]) => void,
+  ) => Promise<void>
   remove: (id: string) => Promise<void>
   playNow: (track: DesktopMusicTrack) => Promise<void>
   playFromQueue: (id: string) => Promise<void>

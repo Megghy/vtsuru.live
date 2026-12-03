@@ -1,5 +1,5 @@
 import { extractBootstrapToken, getDefaultAuthSession, unwrapOk } from '@vtsuru/api'
-import type { ResponseAccountInfo } from '@vtsuru/api/generated'
+import type { ResponseAccountInfo, SettingMusicRequest } from '@vtsuru/api/generated'
 import { postApiAccountLogin, postApiAccountSelf } from '@vtsuru/api/generated/account'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
@@ -18,6 +18,8 @@ export interface DesktopAccount {
   isBiliVerified: boolean
   isBiliAuthed: boolean
   token: string
+  musicRequest?: SettingMusicRequest
+  biliBlackList?: Record<string, string>
 }
 
 const DEMO_MODE_KEY = 'vtsuru:desktop:demo-mode'
@@ -53,6 +55,8 @@ function normalizeServerAccount(raw: ResponseAccountInfo, token: string): Deskto
     isBiliVerified: Boolean(raw.isBiliVerified),
     isBiliAuthed: Boolean(raw.isBiliVerified || raw.isBiliAuthed || biliInfo?.userId),
     token,
+    musicRequest: raw.settings?.musicRequest,
+    biliBlackList: raw.biliBlackList,
   }
 }
 

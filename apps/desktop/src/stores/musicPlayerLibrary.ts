@@ -20,11 +20,15 @@ export type DesktopMusicTrack = TrackInfo &
     | { source: 'library'; song: ResponseSongModel }
   )
 
-export interface QueueEntry {
+export interface RequestMetadata {
+  requester?: string
+  requesterKey?: string
+  pinned?: boolean
+}
+
+export interface QueueEntry extends RequestMetadata {
   id: string
   track: DesktopMusicTrack
-  requester?: string
-  pinned?: boolean
 }
 
 export interface MusicHistoryEntry extends TrackInfo {
@@ -45,7 +49,7 @@ interface VueHistoryEntry {
 type PreviousHistoryEntry = DesktopMusicTrack & Pick<MusicHistoryEntry, 'status' | 'time'>
 interface VueQueueEntry {
   requestId?: string
-  from?: { name?: string }
+  from?: { name?: string; uid?: number | null; oid?: string | null }
   music: ResponseSongModel
   isPinned?: boolean
 }
@@ -71,6 +75,9 @@ async function importVueQueue(library: Library): Promise<Library> {
       id,
       track: libraryTrack(entry.music),
       requester: entry.from?.name,
+      requesterKey:
+        entry.from &&
+        (String(entry.from.uid || entry.from.oid || entry.from.name || '') || undefined),
       pinned: entry.isPinned,
     })
   }
@@ -157,11 +164,17 @@ export function createMusicLibrary(set: (library: Library) => void, get: () => L
   return {
     init,
     readQueue,
-    append: (track: DesktopMusicTrack) =>
-      update(({ queue, history }) => ({
-        queue: [...queue, { id: crypto.randomUUID(), track }],
-        history,
-      })),
+    append: (
+      track: DesktopMusicTrack,
+      request?: RequestMetadata,
+      validate?: (queue: QueueEntry[]) => void,
+    ) =>
+      update(({ queue, history }) => {
+        validate?.(queue)
+        const entry = { id: crypto.randomUUID(), track, ...request }
+        const index = entry.pinned ? queue.findIndex((item) => !item.pinned) : -1
+        return { queue: index < 0 ? [...queue, entry] : queue.toSpliced(index, 0, entry), history }
+      }),
     finishEntry: (id: string, status: MusicHistoryEntry['status']) =>
       update(({ queue, history }) => {
         const entry = queue.find((item) => item.id === id)

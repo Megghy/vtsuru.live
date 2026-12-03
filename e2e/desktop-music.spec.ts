@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type WebSocketRoute } from '@playwright/test'
 
 import { serveBuiltHosts } from './fixtures/hosts'
 import { silentWave } from './fixtures/media'
@@ -51,6 +51,8 @@ test.beforeEach(async ({ page }) => {
           switch (command) {
             case 'plugin:store|load':
               return 1
+            case 'plugin:store|keys':
+              return [...entries.keys()]
             case 'plugin:store|get':
               if (args.key === libraryKey || args.key === vueQueueKey) {
                 const value = localStorage.getItem(String(args.key))
@@ -444,4 +446,160 @@ test('desktop imports the Vue waiting queue once while keeping the existing queu
   await expect(rows).toHaveCount(3)
   await expect(history).toContainText('置顶旧曲目')
   await expect(queue).not.toContainText('置顶旧曲目')
+})
+
+function danmakuFrame(operation: number, message: unknown): Buffer {
+  const payload = Buffer.from(JSON.stringify(message))
+  const frame = Buffer.alloc(16 + payload.length)
+  frame.writeUInt32BE(frame.length, 0)
+  frame.writeUInt16BE(16, 4)
+  frame.writeUInt32BE(operation, 8)
+  frame.writeUInt32BE(1, 12)
+  payload.copy(frame, 16)
+  return frame
+}
+
+test('desktop applies account music request rules to room messages while off the music page', async ({
+  page,
+}) => {
+  const roomId = 1942
+  const address = 'wss://desktop-music-fixture.example/ws'
+  const sockets: WebSocketRoute[] = []
+  await page.routeWebSocket(/\/hub\/web-fetcher(?:\?|$)/, (socket) => {
+    socket.onMessage((message) => {
+      if (typeof message !== 'string') {
+        if (message.includes(Buffer.from('SetSelfInfo'))) {
+          // Completion [type, headers, invocation id, void result].
+          socket.send(Buffer.from([6, 0x94, 3, 0x80, 0xa1, 0x30, 2]))
+        }
+        return
+      }
+      if (!message.includes('"protocol":"messagepack"')) return
+      socket.send('{}\x1e')
+      // Length-prefixed MessagePack invocation [type, headers, id, target, args].
+      socket.send(
+        Buffer.concat([
+          Buffer.from([14, 0x95, 1, 0x80, 0xc0, 0xa8]),
+          Buffer.from('Finished'),
+          Buffer.from([0x90]),
+        ]),
+      )
+    })
+  })
+  await page.routeWebSocket(address, (socket) => {
+    let welcomed = false
+    socket.onMessage(() => {
+      if (welcomed) return
+      welcomed = true
+      socket.send(danmakuFrame(8, { code: 0 }))
+      sockets.push(socket)
+    })
+  })
+  await page.route('**/api/account/self', (route) =>
+    route.fulfill({
+      json: {
+        code: 200,
+        data: {
+          id: 42,
+          name: '点歌规则主播',
+          biliRoomId: roomId,
+          settings: {
+            musicRequest: {
+              enabled: true,
+              orderPrefix: '唱',
+              onlyAllowLibrary: true,
+              blacklist: ['禁歌'],
+              requireFansMedal: true,
+              minFansMedalLevel: 3,
+              orderCooldown: 60,
+              maxWaitingSize: 3,
+              maxSongsPerUser: 1,
+              preventDuplicateInQueue: true,
+              guardIgnoreCooldown: true,
+              guardAutoPin: true,
+              allowCancelCommand: true,
+              cancelPrefix: '撤回',
+            },
+          },
+        },
+      },
+    }),
+  )
+  await page.route('**/api/open-live/start-internal', (route) =>
+    route.fulfill({
+      json: {
+        code: 200,
+        data: {
+          anchor_info: { room_id: roomId },
+          websocket_info: { auth_body: '{}', wss_link: [address] },
+        },
+      },
+    }),
+  )
+  await page.route('**/api/music-request/get', (route) =>
+    route.fulfill({
+      json: {
+        code: 200,
+        data: [
+          { key: 'a', name: '晴天', from: 1, id: 42, author: [], aliases: ['晴 天'] },
+          { key: 'b', name: '晚安', from: 1, id: 43, author: [] },
+          { key: 'c', name: '第三首', from: 1, id: 44, author: [] },
+        ],
+      },
+    }),
+  )
+  await page.reload()
+  await page.getByRole('button', { name: 'EventFetcher', exact: true }).click()
+  await page.getByRole('button', { name: '启动采集' }).click()
+  await expect(page.getByText('openlive 已连')).toBeVisible()
+  await expect(page.getByRole('button', { name: '上报:在线' })).toBeVisible()
+  await expect.poll(() => sockets.length).toBeGreaterThan(1)
+  let sequence = 0
+  const emit = (
+    uid: number,
+    msg: string,
+    options: { guard?: number; medal?: number; roomId?: number } = {},
+  ) => {
+    sockets.at(-1)?.send(
+      danmakuFrame(5, {
+        cmd: 'LIVE_OPEN_PLATFORM_DM',
+        data: {
+          uid,
+          uname: `观众 ${uid}`,
+          msg,
+          msg_id: String(++sequence),
+          room_id: options.roomId ?? roomId,
+          guard_level: options.guard ?? 0,
+          fans_medal_wearing_status: Boolean(options.medal),
+          fans_medal_level: options.medal ?? 0,
+        },
+      }),
+    )
+  }
+  emit(1, '唱 晴天')
+  await expect(page.getByText(/观众 1 · 未达到粉丝牌要求/)).toBeVisible()
+  emit(2, '唱 禁歌', { medal: 3 })
+  await expect(page.getByText(/观众 2 · 歌名命中点歌黑名单/)).toBeVisible()
+  emit(2, '唱 晴 天', { medal: 3 })
+  emit(2, '唱 第三首', { medal: 3 })
+  await expect(page.getByText(/观众 2 · 点歌仍在冷却中/)).toBeVisible()
+  emit(3, '唱 晴天', { medal: 3 })
+  await expect(page.getByText(/观众 3 · 曲目已在待播或播放中/)).toBeVisible()
+  emit(4, '唱 晚安', { guard: 3 })
+  emit(5, '唱 第三首', { guard: 3, roomId: roomId + 1 })
+  emit(4, '唱 第三首', { guard: 3 })
+  await expect(page.getByText(/观众 4 · 已达到单人待播上限/)).toBeVisible()
+
+  await page.getByRole('button', { name: '点歌控制台' }).click()
+  const rows = page.getByRole('list', { name: '待播队列' }).getByRole('listitem')
+  await expect(rows).toHaveCount(2)
+  await expect(rows.first()).toContainText('晚安')
+  await expect(rows.first().getByText('置顶', { exact: true })).toBeVisible()
+  await expect(rows.nth(1)).toContainText('晴天')
+  emit(2, '撤回')
+  await expect(rows).toHaveCount(1)
+  await expect(page.getByRole('list', { name: '播放历史' })).toContainText('观众 2')
+  emit(2, '唱 第三首', { medal: 3 })
+  await expect(rows).toHaveCount(2)
+  await expect(rows.nth(1)).toContainText('第三首')
 })
