@@ -29,7 +29,7 @@ export const songListTemplates = {
   },
   gallery: {
     name: '封面画廊',
-    grid: 'grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4',
+    grid: 'grid grid-cols-2 gap-3 @min-[480px]/gallery:grid-cols-3 @min-[640px]/gallery:grid-cols-4 @min-[940px]/gallery:grid-cols-6',
     item: 'flex-col items-stretch',
     cover: 'aspect-square w-full',
   },

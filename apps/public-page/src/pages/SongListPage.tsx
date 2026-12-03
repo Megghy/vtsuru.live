@@ -65,11 +65,13 @@ import {
 import type { PublicSongItem, PublicSongRequestItem, PublicSongRequestState } from '../api/types'
 import { usePublicPage } from '../context/public-page-context'
 import { useViewerAuth } from '../context/viewer-auth'
+import { GallerySongList } from './song-list/GallerySongList'
 import { ImmersiveSongList } from './song-list/ImmersiveSongList'
 import { SongFloatingPlayer } from './song-list/SongFloatingPlayer'
 import { SongListCard, type SongListActionProps } from './song-list/SongListCard'
 import { previewAudioUrl } from './song-list/songPreview'
 import { SongRandomDraw } from './song-list/SongRandomDraw'
+import type { SongFacetProps, SongStatus } from './song-list/SongTemplateDetails'
 import { TraditionalSongList } from './song-list/TraditionalSongList'
 import { useSongFavorites } from './song-list/useSongFavorites'
 
@@ -487,13 +489,33 @@ function SongListPage() {
     },
     onRequest: () => handleRequestSong(song),
   })
-  const songStatuses = new Map<string, '演唱中' | '排队中'>()
+  const songStatuses = new Map<string, SongStatus>()
   for (const entry of queueSongs) {
     if (!entry.song?.key) continue
     if (entry.status === SongRequestStatus.Singing) songStatuses.set(entry.song.key, '演唱中')
     else if (entry.status === SongRequestStatus.Waiting && !songStatuses.has(entry.song.key))
       songStatuses.set(entry.song.key, '排队中')
   }
+
+  const facetProps: SongFacetProps = {
+    facets: { language: selectedLang, tag: selectedTag },
+    onFacet: (facet, value) => {
+      if (facet === 'language') setSelectedLang(value === selectedLang ? 'all' : value)
+      else setSelectedTag(value === selectedTag ? 'all' : value)
+    },
+  }
+  const songFilterKey = JSON.stringify([
+    userInfo.id,
+    kw,
+    selectedArtist,
+    selectedLang,
+    selectedTag,
+    selectedProficiency,
+    selectedInitial,
+    onlyFavorites,
+    onlyPlayable,
+    specialFilter,
+  ])
 
   return (
     <div
@@ -771,11 +793,16 @@ function SongListPage() {
           firstSong={firstFilteredSong}
           getActions={getActions}
           getStatus={(song) => songStatuses.get(song.key)}
-          facets={{ language: selectedLang, tag: selectedTag }}
-          onFacet={(facet, value) => {
-            if (facet === 'language') setSelectedLang(value === selectedLang ? 'all' : value)
-            else setSelectedTag(value === selectedTag ? 'all' : value)
-          }}
+          {...facetProps}
+        />
+      ) : templateId === 'gallery' ? (
+        <GallerySongList
+          key={songFilterKey}
+          songs={filteredSongs}
+          fixedHeight={appearance.fixedHeight}
+          getActions={getActions}
+          getStatus={(song) => songStatuses.get(song.key)}
+          {...facetProps}
         />
       ) : (
         <div

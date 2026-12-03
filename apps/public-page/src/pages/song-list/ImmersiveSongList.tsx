@@ -1,32 +1,26 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { Badge, Button, ZoomableImage, buttonVariants, cn } from '@vtsuru/ui'
-import { ExternalLink, Music, Pin } from 'lucide-react'
+import { Button, ZoomableImage, cn } from '@vtsuru/ui'
+import { Music } from 'lucide-react'
 import { useRef, useState } from 'react'
 
 import { resolveFileUrl } from '../../api/public-queries'
 import type { PublicSongItem } from '../../api/types'
-import { SongListActions, conditionLabels, type SongListActionProps } from './SongListCard'
-import { songExternalUrl } from './songPreview'
+import { SongListActions, type SongListActionProps } from './SongListCard'
+import {
+  SongArt,
+  SongFacetChips,
+  SongPin,
+  SongSourceLink,
+  SongStateBadges,
+  type SongFacetProps,
+  type SongStatus,
+} from './SongTemplateDetails'
 
-type SongStatus = '演唱中' | '排队中'
-type SongFacet = 'language' | 'tag'
-
-interface ImmersiveSongListProps {
+interface ImmersiveSongListProps extends SongFacetProps {
   songs: PublicSongItem[]
   firstSong: PublicSongItem
   getActions: (song: PublicSongItem) => SongListActionProps
   getStatus: (song: PublicSongItem) => SongStatus | undefined
-  facets: Record<SongFacet, string>
-  onFacet: (facet: SongFacet, value: string) => void
-}
-
-function SongStatusBadges({ song, status }: { song: PublicSongItem; status?: SongStatus }) {
-  return (
-    <>
-      {status && <Badge variant={status === '演唱中' ? 'default' : 'outline'}>{status}</Badge>}
-      {song.isDisabled && <Badge variant="secondary">暂不接歌</Badge>}
-    </>
-  )
 }
 
 function SongStage({
@@ -40,11 +34,6 @@ function SongStage({
   status?: SongStatus
   actions: SongListActionProps
 }) {
-  const url = songExternalUrl(song)
-  const facetGroups = [
-    ['language', song.language ?? []],
-    ['tag', song.tags],
-  ] as const
   return (
     <section
       className="min-w-0 space-y-3"
@@ -65,14 +54,9 @@ function SongStage({
         )}
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
-        {song.isPinned && (
-          <Pin
-            className="size-3.5 shrink-0 text-primary"
-            aria-label="置顶"
-          />
-        )}
+        {song.isPinned && <SongPin />}
         <h2 className="text-lg font-bold [overflow-wrap:anywhere]">{song.name}</h2>
-        <SongStatusBadges
+        <SongStateBadges
           song={song}
           status={status}
         />
@@ -84,45 +68,17 @@ function SongStage({
       {song.description && (
         <p className="whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{song.description}</p>
       )}
-      <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
-        {facetGroups.flatMap(([facet, values]) =>
-          values.map((value) => (
-            <Button
-              key={`${facet}:${value}`}
-              variant={facets[facet] === value ? 'secondary' : 'outline'}
-              size="xs"
-              aria-pressed={facets[facet] === value}
-              onClick={() => onFacet(facet, value)}
-            >
-              {value}
-            </Button>
-          )),
-        )}
-        {conditionLabels(song).map((label) => (
-          <Badge
-            key={label}
-            variant="secondary"
-          >
-            {label}
-          </Badge>
-        ))}
-      </div>
+      <SongFacetChips
+        song={song}
+        facets={facets}
+        onFacet={onFacet}
+      />
       <div className="flex flex-wrap items-center gap-2">
         <SongListActions
           song={song}
           {...actions}
         />
-        {url && (
-          <a
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={buttonVariants({ variant: 'outline', size: 'xs' })}
-          >
-            <ExternalLink />
-            打开歌曲链接
-          </a>
-        )}
+        <SongSourceLink song={song} />
       </div>
     </section>
   )
@@ -151,34 +107,18 @@ function SongLibraryRow({
         status === '演唱中' && 'border-s-primary',
       )}
     >
-      <span className="flex-center size-9 shrink-0 overflow-hidden rounded-sm bg-muted text-muted-foreground">
-        {song.cover ? (
-          <img
-            src={resolveFileUrl(song.cover)}
-            className="size-full object-cover"
-            alt=""
-            loading="lazy"
-          />
-        ) : (
-          <Music
-            className="size-4"
-            aria-hidden
-          />
-        )}
-      </span>
+      <SongArt
+        song={song}
+        className="size-9"
+      />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-1.5">
-          {song.isPinned && (
-            <Pin
-              className="size-3 text-primary"
-              aria-label="置顶"
-            />
-          )}
+          {song.isPinned && <SongPin />}
           <span className="truncate text-sm font-semibold">{song.name}</span>
         </span>
         <span className="truncate text-muted-foreground">{song.author.join(' / ')}</span>
       </span>
-      <SongStatusBadges
+      <SongStateBadges
         song={song}
         status={status}
       />
