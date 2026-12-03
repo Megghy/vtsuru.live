@@ -5,8 +5,10 @@ import { createAudioGate, parseObsStoreData } from '@vtsuru/shared'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 
+import { isTauriRuntime } from '../tauri/runtime'
 import { desktopAuthStore } from './desktopAuthStore'
 import { captureMicrophone, captureObsVolume } from './pngtuberCapture'
+import { createPngtuberShortcuts, type ExpressionShortcut } from './pngtuberShortcuts'
 
 type DriverInputs = {
   channel: string
@@ -42,6 +44,21 @@ const demoExpressions = [
 ]
 const idleSample = { volume: 0, speaking: false }
 
+function parseExpression(value: unknown): (Expression & ExpressionShortcut)[] {
+  const config = parseObsStoreData(value)
+  if (typeof config?.id !== 'string' || typeof config.name !== 'string') return []
+  const { id, name, hotkey, hotkeyMode, durationMs } = config
+  return [
+    {
+      id,
+      name,
+      hotkey: typeof hotkey === 'string' ? hotkey.trim() : '',
+      hotkeyMode: hotkeyMode === 'hold' || hotkeyMode === 'timed' ? hotkeyMode : 'toggle',
+      durationMs: typeof durationMs === 'number' ? durationMs : 5000,
+    },
+  ]
+}
+
 async function loadModel(userId: number, channel: string) {
   const data = unwrapOk(
     await getApiObsStoreSyncGetState({ component: 'pngtuber', channel, id: userId }),
@@ -51,13 +68,8 @@ async function loadModel(userId: number, channel: string) {
   const number = (key: string, fallback: number) =>
     typeof config[key] === 'number' ? config[key] : fallback
   const threshold = number('threshold', 15)
-  const expressions: Expression[] = Array.isArray(config.expressions)
-    ? config.expressions.flatMap((value: unknown) => {
-        const expression = parseObsStoreData(value)
-        return typeof expression?.id === 'string' && typeof expression.name === 'string'
-          ? [{ id: expression.id, name: expression.name }]
-          : []
-      })
+  const expressions = Array.isArray(config.expressions)
+    ? config.expressions.flatMap(parseExpression)
     : []
   return {
     expressions,
@@ -85,7 +97,14 @@ function publishAudio(topic: string, source: Source, volume: number, speaking: b
 
 export const pngtuberStore = createStore<DriverState>((set, get) => {
   let capture: AbortController | undefined
-  let driver: { topic: string; source: Source; owner: number } | undefined
+  let driver:
+    | {
+        topic: string
+        source: Source
+        owner: number
+        shortcuts?: ReturnType<typeof createPngtuberShortcuts>
+      }
+    | undefined
   let pendingAudio: Promise<void> | undefined
   let release = Promise.resolve()
   let revision = 0
@@ -132,11 +151,14 @@ export const pngtuberStore = createStore<DriverState>((set, get) => {
     const topic = `pngtuber:channel:${account.id}:${inputs.channel}`
     const bus = getDefaultRealtimeBus()
     const gate = createAudioGate()
+    let expressionId = ''
     const unsubscribe = bus.subscribe(topic, 'state', (payload) => {
       const state = parseObsStoreData(payload)
       if (!state || session.signal.aborted) return
-      if (typeof state.expressionId === 'string')
-        set({ activeExpression: state.expressionId || model.activeExpression })
+      if (typeof state.expressionId === 'string') {
+        expressionId = state.expressionId
+        set({ activeExpression: expressionId || model.activeExpression })
+      }
       if (typeof state.muted === 'boolean') set({ muted: state.muted })
       if (typeof state.away === 'boolean') set({ away: state.away })
       if (state.muted === true || state.away === true) {
@@ -145,7 +167,18 @@ export const pngtuberStore = createStore<DriverState>((set, get) => {
       }
     })
     session.signal.addEventListener('abort', unsubscribe, { once: true })
-    driver = { topic, source, owner: account.id }
+    const ownsAccount = () => account.id === desktopAuthStore.getState().account?.id
+    const shortcuts = isTauriRuntime()
+      ? createPngtuberShortcuts({
+          current: () => expressionId,
+          enabled: () => !session.signal.aborted && get().phase === 'running',
+          async control(expressionId, durationMs) {
+            if (ownsAccount()) await bus.publish(topic, 'control', { expressionId, durationMs })
+          },
+          onError: (error) => set({ error: errorMessage(error) }),
+        })
+      : undefined
+    driver = { topic, source, owner: account.id, shortcuts }
     set({ expressions: model.expressions, activeExpression: model.activeExpression })
     pendingAudio = publishAudio(topic, source, 0, false).finally(() => {
       pendingAudio = undefined
@@ -183,6 +216,8 @@ export const pngtuberStore = createStore<DriverState>((set, get) => {
         },
       )
     }
+    if (session.signal.aborted) return
+    await shortcuts?.register(model.expressions)
     if (!session.signal.aborted) set({ phase: 'running' })
   }
 
@@ -254,10 +289,11 @@ export const pngtuberStore = createStore<DriverState>((set, get) => {
       driver = undefined
       set({ phase: 'idle', ...idleSample, muted: false, away: false })
       if (previous) {
-        release = Promise.resolve(pendingAudio)
-          .then(async () => {
+        release = Promise.allSettled([pendingAudio, previous.shortcuts?.dispose()])
+          .then(async ([, cleanup]) => {
             if (desktopAuthStore.getState().account?.id === previous.owner)
               await publishAudio(previous.topic, previous.source, 0, false)
+            if (cleanup.status === 'rejected') throw cleanup.reason
           })
           .catch((error) => set({ error: errorMessage(error) }))
       }

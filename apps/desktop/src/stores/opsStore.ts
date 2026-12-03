@@ -1,10 +1,10 @@
-import { register, unregisterAll } from '@tauri-apps/plugin-global-shortcut'
 import { toast } from '@vtsuru/ui'
 import JSZip from 'jszip'
 import superjson from 'superjson'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 
+import { createOwnedShortcuts } from '../tauri/ownedShortcuts'
 import {
   isTauriRuntime,
   safeInvoke,
@@ -195,6 +195,8 @@ interface OpsState {
   exportDiagnosticsZip: () => Promise<Blob>
 }
 
+const opsShortcuts = createOwnedShortcuts()
+
 export const opsStore = createStore<OpsState>((set, get) => ({
   toolsSnapshot: {},
   customObsPath: '',
@@ -300,18 +302,25 @@ export const opsStore = createStore<OpsState>((set, get) => ({
     set({ shortcuts: items })
     await desktopKvSet(SHORTCUTS_KEY, items)
     if (!isTauriRuntime()) return
+    const bindings = items.flatMap((item) => {
+      const shortcut = item.accelerator.trim()
+      if (!item.enabled || !shortcut) return []
+      return [
+        {
+          shortcut,
+          handler: ({ state }: { state: string }) => {
+            if (state === 'Pressed') {
+              void get().executeShortcutAction(item.action, item.param).catch(reportShortcutError)
+            }
+          },
+        },
+      ]
+    })
     try {
-      await unregisterAll().catch(() => {})
-      for (const item of items) {
-        if (!item.enabled || !item.accelerator.trim()) continue
-        await register(item.accelerator.trim(), (ev) => {
-          if (ev.state === 'Pressed') {
-            void get().executeShortcutAction(item.action, item.param).catch(reportShortcutError)
-          }
-        }).catch(() => {})
-      }
-    } catch {
-      // ignore global shortcut error
+      const failures = await opsShortcuts.replace(bindings, false)
+      if (failures.length) reportShortcutError(new Error(failures.join('；')))
+    } catch (error) {
+      reportShortcutError(error)
     }
   },
 

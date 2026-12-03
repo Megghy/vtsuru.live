@@ -73,7 +73,7 @@ export function ClientToolsHubPage() {
       },
     ])
     setNewParam('')
-    toast.success('已添加并注册全局快捷键')
+    toast.success('已保存快捷键配置')
   }
 
   return (

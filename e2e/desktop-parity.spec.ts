@@ -206,8 +206,10 @@ test('native and test buttons run the song and audience queue shortcuts', async 
               return ['main']
             case 'plugin:event|listen':
               return 1
-            case 'plugin:global-shortcut|unregister_all':
-              handlers.clear()
+            case 'plugin:global-shortcut|is_registered':
+              return handlers.has(String(args.shortcut))
+            case 'plugin:global-shortcut|unregister':
+              for (const shortcut of args.shortcuts as string[]) handlers.delete(shortcut)
               return null
             case 'plugin:global-shortcut|register':
               handlers.set((args.shortcuts as [string])[0], {

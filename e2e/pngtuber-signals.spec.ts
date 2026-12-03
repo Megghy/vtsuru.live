@@ -227,7 +227,20 @@ test('desktop PNGtuber publishes captured audio and channel controls, then relea
                 inputMode: 'client',
                 threshold: 20,
                 defaultExpressionId: 'first',
-                expressions: expressions(hostUrl()),
+                expressions: [
+                  ...expressions(hostUrl()).map((expression, index) => ({
+                    ...expression,
+                    hotkey: `Control+Shift+${index + 6}`,
+                    hotkeyMode: index === 0 ? 'toggle' : 'hold',
+                  })),
+                  {
+                    id: 'timed',
+                    name: '定时表情',
+                    hotkey: 'Control+Shift+8',
+                    hotkeyMode: 'timed',
+                    durationMs: 350,
+                  },
+                ],
               }),
             }
           : null
@@ -238,6 +251,67 @@ test('desktop PNGtuber publishes captured audio and channel controls, then relea
       'vtsuru:cookie',
       JSON.stringify({ cookie: 'fixture-token', refreshDate: Date.now() }),
     )
+    const callbacks = new Map<number, (value: unknown) => void>()
+    const shortcuts = new Map<string, { id: number; index: number }>()
+    const kv = new Map<string, unknown>([
+      ['settings', { enableEventFetcher: false, dev_disableDanmakuClient: true }],
+      [
+        'client.globalShortcuts',
+        [
+          {
+            id: 'operations',
+            accelerator: 'Control+Shift+1',
+            action: 'obs_save_replay',
+            enabled: true,
+          },
+        ],
+      ],
+    ])
+    let callbackId = 0
+    Object.assign(window, {
+      isTauri: true,
+      fixtureShortcuts: shortcuts,
+      fireExpressionKey(key: string, state: string) {
+        const handler = shortcuts.get(key)
+        if (handler) callbacks.get(handler.id)?.({ index: handler.index++, message: { state } })
+      },
+      __TAURI_INTERNALS__: {
+        metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main' } },
+        transformCallback(callback: (value: unknown) => void) {
+          callbacks.set(++callbackId, callback)
+          return callbackId
+        },
+        async invoke(command: string, args: Record<string, unknown> = {}) {
+          switch (command) {
+            case 'plugin:store|load':
+              return 1
+            case 'plugin:store|get':
+              return [kv.get(String(args.key)), kv.has(String(args.key))]
+            case 'plugin:store|set':
+              kv.set(String(args.key), args.value)
+              return null
+            case 'plugin:window|get_all_windows':
+              return ['main']
+            case 'plugin:event|listen':
+              return 1
+            case 'plugin:global-shortcut|is_registered':
+              return shortcuts.has(String(args.shortcut))
+            case 'plugin:global-shortcut|unregister':
+              for (const key of args.shortcuts as string[]) shortcuts.delete(key)
+              return null
+            case 'plugin:global-shortcut|register':
+              shortcuts.set((args.shortcuts as [string])[0], {
+                id: (args.handler as { id: number }).id,
+                index: 0,
+              })
+              return null
+            default:
+              return null
+          }
+        },
+      },
+      __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: () => {} },
+    })
     const devices = [{ deviceId: 'fixture-microphone', label: '验收麦克风', kind: 'audioinput' }]
     Object.defineProperty(navigator.mediaDevices, 'enumerateDevices', {
       value: async () => devices,
@@ -290,8 +364,56 @@ test('desktop PNGtuber publishes captured audio and channel controls, then relea
   await expect(page.getByText('实时音量电平 (0%)')).toBeVisible()
   await page.getByRole('button', { name: '结束暂离' }).click()
   await expect(page.getByText('说话中', { exact: true })).toBeVisible()
+  const pushKey = (key: number, ...events: string[]) =>
+    page.evaluate(
+      ({ key, events }) => {
+        const fixture = window as unknown as {
+          fireExpressionKey: (key: string, state: string) => void
+        }
+        for (const event of events) fixture.fireExpressionKey(`Control+Shift+${key}`, event)
+      },
+      { key, events },
+    )
+  const registered = () =>
+    page.evaluate(() =>
+      [
+        ...(
+          window as unknown as { fixtureShortcuts: Map<string, unknown> }
+        ).fixtureShortcuts.keys(),
+      ].sort(),
+    )
+  await expect
+    .poll(registered)
+    .toEqual(['Control+Shift+1', 'Control+Shift+6', 'Control+Shift+7', 'Control+Shift+8'])
+  await page.getByRole('button', { name: '工具与启动台' }).click()
+  await page.getByRole('tab', { name: '全局快捷键 (1)' }).click()
+  const operationsSwitch = page.getByRole('switch')
+  await operationsSwitch.click()
+  await expect.poll(registered).toEqual(['Control+Shift+6', 'Control+Shift+7', 'Control+Shift+8'])
+  await operationsSwitch.click()
+  await expect
+    .poll(registered)
+    .toEqual(['Control+Shift+1', 'Control+Shift+6', 'Control+Shift+7', 'Control+Shift+8'])
+  await page.getByRole('button', { name: 'PNGtuber 驱动' }).click()
+  const beforeToggle = controls.length
+  await pushKey(6, 'Pressed', 'Pressed', 'Released')
+  await expect
+    .poll(() => controls.slice(beforeToggle))
+    .toEqual([{ expressionId: 'first', durationMs: 0 }])
+  await pushKey(6, 'Pressed', 'Released')
+  await expect.poll(() => controls.at(-1)).toEqual({ expressionId: '', durationMs: 0 })
+  await pushKey(7, 'Pressed')
+  await expect.poll(() => controls.at(-1)).toEqual({ expressionId: 'other', durationMs: 0 })
+  await pushKey(7, 'Released')
+  await expect.poll(() => controls.at(-1)).toEqual({ expressionId: '', durationMs: 0 })
+  await pushKey(8, 'Pressed', 'Released')
+  await expect.poll(() => controls.at(-1)).toEqual({ expressionId: 'timed', durationMs: 350 })
+  await pushKey(7, 'Pressed')
+  await expect.poll(() => controls.at(-1)).toEqual({ expressionId: 'other', durationMs: 0 })
   await page.screenshot({ path: info.outputPath('desktop-pngtuber-driving.png') })
   await page.getByRole('button', { name: '停止驱动' }).click()
+  await expect.poll(registered).toEqual(['Control+Shift+1'])
+  await expect.poll(() => controls.at(-1)).toEqual({ expressionId: 'timed', durationMs: 0 })
   await expect.poll(() => frames.at(-1)).toEqual({ volume: 0, isSpeaking: false, source: 'client' })
   const ready = await page.evaluate(() =>
     (window as unknown as { fixtureTracks: MediaStreamTrack[] }).fixtureTracks.map(
