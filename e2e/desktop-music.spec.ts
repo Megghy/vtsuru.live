@@ -22,6 +22,7 @@ test.beforeEach(async ({ page }) => {
     const resolvedSongs: number[] = []
     const qrKeys: string[] = []
     const queueKey = 'client.musicPlayer.queue'
+    const historyKey = 'client.musicPlayer.history'
     const entries = new Map<string, unknown>([
       ['settings', { enableEventFetcher: false, dev_disableDanmakuClient: true }],
       [
@@ -51,16 +52,16 @@ test.beforeEach(async ({ page }) => {
             case 'plugin:store|load':
               return 1
             case 'plugin:store|get':
-              if (args.key === queueKey) {
-                const queue = localStorage.getItem(queueKey)
-                return queue ? [JSON.parse(queue), true] : [null, false]
+              if (args.key === queueKey || args.key === historyKey) {
+                const value = localStorage.getItem(String(args.key))
+                return value ? [JSON.parse(value), true] : [null, false]
               }
               return [entries.get(String(args.key)), entries.has(String(args.key))]
             case 'plugin:store|set':
-              if (args.key === queueKey) {
+              if (args.key === queueKey || args.key === historyKey) {
                 const delay = Number(sessionStorage.getItem('musicFixtureQueueWriteDelay'))
                 if (delay) await new Promise((resolve) => setTimeout(resolve, delay))
-                localStorage.setItem(queueKey, JSON.stringify(args.value))
+                localStorage.setItem(String(args.key), JSON.stringify(args.value))
               }
               entries.set(String(args.key), args.value)
               return null
@@ -251,4 +252,39 @@ test('a short track advances once even when saving its removal is slow', async (
   expect(
     await page.evaluate(() => (window as unknown as MusicFixtureWindow).resolvedSongs),
   ).toEqual([42])
+})
+
+test('desktop music records, restores, requeues, and clears playback history', async ({ page }) => {
+  await page.route('**/music-fixture/online.wav', (route) =>
+    route.fulfill({ contentType: 'audio/wav', body: silentWave(60) }),
+  )
+  await page.getByPlaceholder('输入歌名或歌手试搜').fill('测试伴奏')
+  await page.getByRole('button', { name: '搜索', exact: true }).click()
+  await page.getByRole('button', { name: '加入队列 测试伴奏' }).click()
+  const queue = page.getByRole('list', { name: '待播队列' })
+  await queue.getByRole('button', { name: '播放 测试伴奏' }).click()
+  await expect(page.getByRole('list', { name: '播放历史' }).getByRole('listitem')).toHaveCount(1)
+  await expect(page.getByRole('list', { name: '播放历史' })).toContainText('已播放')
+
+  await page.getByRole('textbox', { name: '本地曲库 (1)' }).fill('本地')
+  await page.getByRole('button', { name: '加入队列 本地伴奏.wav' }).click()
+  await queue.getByRole('button', { name: '移出队列 本地伴奏.wav' }).click()
+  await expect(page.getByRole('list', { name: '播放历史' }).getByRole('listitem')).toHaveCount(2)
+  await expect(page.getByRole('list', { name: '播放历史' })).toContainText('已取消')
+
+  await page.reload()
+  await expect(page.getByRole('list', { name: '播放历史' }).getByRole('listitem')).toHaveCount(2)
+  await page
+    .getByRole('list', { name: '播放历史' })
+    .getByRole('button', { name: '再次加入' })
+    .first()
+    .click()
+  await expect(queue.getByRole('listitem')).toHaveCount(1)
+  await expect(queue).toContainText('本地伴奏.wav')
+
+  await page.getByRole('button', { name: '清空' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: '清空' }).click()
+  await expect(page.getByText('播放历史 (0)')).toBeVisible()
+  await page.reload()
+  await expect(page.getByText('播放历史 (0)')).toBeVisible()
 })

@@ -1,13 +1,16 @@
+import { SongPlatform, type ResponseSongModel } from '@vtsuru/api/generated'
 import type { RpcLocalFileEntry } from '@vtsuru/platform/rpc'
 import { toast } from '@vtsuru/ui'
 import { useStore } from 'zustand'
 import { createStore, type StoreApi } from 'zustand/vanilla'
 
 import { dispatchInternalAction, resolveAuthorizedFileUrl } from '../rpc/internalActionRegistry'
-import { desktopKvGet, desktopKvSet } from '../tauri/storage'
+import { desktopKvGet, desktopKvSet, readPreviousDesktopKv } from '../tauri/storage'
 import { musicBridgeStore } from './speechAndMediaStore'
 
 const queueKey = 'client.musicPlayer.queue'
+const historyKey = 'client.musicPlayer.history'
+const legacyHistoryKey = 'vtsuru:setting:music-request:history'
 
 interface TrackInfo {
   title: string
@@ -22,6 +25,22 @@ interface QueueEntry {
   track: DesktopMusicTrack
 }
 
+export interface MusicHistoryEntry {
+  title: string
+  artist?: string
+  status: 'played' | 'cancelled'
+  time: number
+  source: DesktopMusicTrack['source']
+  songId?: number
+  file?: RpcLocalFileEntry
+}
+
+interface LegacyHistoryEntry {
+  music?: ResponseSongModel
+  status?: MusicHistoryEntry['status']
+  time?: number
+}
+
 interface MusicPlayerState {
   queue: QueueEntry[]
   current: DesktopMusicTrack | null
@@ -29,6 +48,7 @@ interface MusicPlayerState {
   loading: boolean
   position: number
   duration: number
+  history: MusicHistoryEntry[]
   init: () => Promise<void>
   append: (track: DesktopMusicTrack) => Promise<void>
   remove: (id: string) => Promise<void>
@@ -37,6 +57,8 @@ interface MusicPlayerState {
   next: () => Promise<void>
   toggle: () => Promise<void>
   seek: (seconds: number) => void
+  requeueHistory: (entry: MusicHistoryEntry) => Promise<void>
+  clearHistory: () => Promise<void>
 }
 
 export function reportMusicError(error: unknown): void {
@@ -71,10 +93,59 @@ function createQueueStorage(set: PlayerStore['setState'], get: PlayerStore['getS
   let initialized: Promise<void> | undefined
   let queueWrites = Promise.resolve()
 
+  function normalizeHistoryEntry(entry: LegacyHistoryEntry): MusicHistoryEntry | null {
+    const music = entry.music
+    if (!music || !entry.status || !entry.time) return null
+    if (music.from === SongPlatform.Netease && music.id > 0) {
+      return {
+        title: music.name,
+        artist: music.author?.join(' / '),
+        status: entry.status,
+        time: entry.time,
+        source: 'netease',
+        songId: music.id,
+      }
+    }
+    if (music.from === SongPlatform.Local && music.sourceId) {
+      return {
+        title: music.name,
+        artist: music.author?.join(' / '),
+        status: entry.status,
+        time: entry.time,
+        source: 'local',
+        file: {
+          fileId: music.sourceId,
+          dirRoot: '',
+          relativePath: music.name,
+          fileName: music.name,
+          ext: '',
+          size: 0,
+          fingerprint: music.key,
+        },
+      }
+    }
+    return null
+  }
+
+  function toHistoryEntry(
+    track: DesktopMusicTrack,
+    status: MusicHistoryEntry['status'],
+  ): MusicHistoryEntry {
+    return { ...track, status, time: Date.now() }
+  }
+
   function init() {
-    initialized ??= desktopKvGet<QueueEntry[]>(queueKey)
-      .then((queue) => {
-        if (queue) set({ queue })
+    initialized ??= Promise.all([
+      desktopKvGet<QueueEntry[]>(queueKey),
+      desktopKvGet<MusicHistoryEntry[] | LegacyHistoryEntry[]>(historyKey),
+      readPreviousDesktopKv<LegacyHistoryEntry[]>(legacyHistoryKey),
+    ])
+      .then(([queue, history, legacyHistory]) => {
+        const normalized = (history ?? legacyHistory ?? [])
+          .map((entry) => ('title' in entry ? entry : normalizeHistoryEntry(entry)))
+          .filter((entry): entry is MusicHistoryEntry => entry !== null)
+          .slice(0, 200)
+        set({ queue: queue ?? [], history: normalized })
       })
       .catch((error: unknown) => {
         initialized = undefined
@@ -94,16 +165,36 @@ function createQueueStorage(set: PlayerStore['setState'], get: PlayerStore['getS
     return operation
   }
 
+  async function updateHistory(entry: MusicHistoryEntry) {
+    await init()
+    const history = [entry, ...get().history].slice(0, 200)
+    await desktopKvSet(historyKey, history)
+    set({ history })
+  }
+
   async function readQueue() {
     await init()
     await queueWrites
     return get().queue
   }
 
-  return { init, readQueue, updateQueue }
+  async function clearHistory() {
+    await init()
+    await desktopKvSet(historyKey, [])
+    set({ history: [] })
+  }
+
+  return { init, readQueue, updateQueue, updateHistory, toHistoryEntry, clearHistory }
 }
 
-function createAudioPlayer(set: PlayerStore['setState'], get: PlayerStore['getState']) {
+function createAudioPlayer(
+  set: PlayerStore['setState'],
+  get: PlayerStore['getState'],
+  queue: Pick<
+    ReturnType<typeof createQueueStorage>,
+    'updateQueue' | 'updateHistory' | 'toHistoryEntry'
+  >,
+) {
   let active: HTMLAudioElement | null = null
   let revision = 0
   let currentQueueId: string | undefined
@@ -189,7 +280,11 @@ function createAudioPlayer(set: PlayerStore['setState'], get: PlayerStore['getSt
     try {
       audio = await start(track, started)
       if (!audio || started !== revision) return
-      if (queueId) await get().remove(queueId)
+      if (queueId) {
+        const entry = get().queue.find((item) => item.id === queueId)
+        await queue.updateQueue((queue) => queue.filter((item) => item.id !== queueId))
+        if (entry) await queue.updateHistory(queue.toHistoryEntry(entry.track, 'played'))
+      }
       if (started === revision) currentQueueId = undefined
     } finally {
       if (started === revision) {
@@ -217,11 +312,17 @@ function createAudioPlayer(set: PlayerStore['setState'], get: PlayerStore['getSt
 }
 
 export const desktopMusicPlayer = createStore<MusicPlayerState>((set, get) => {
-  const { init, readQueue, updateQueue } = createQueueStorage(set, get)
-  const { play, toggleActive, seek, getCurrentQueueId } = createAudioPlayer(set, get)
+  const { init, readQueue, updateQueue, updateHistory, toHistoryEntry, clearHistory } =
+    createQueueStorage(set, get)
+  const { play, toggleActive, seek, getCurrentQueueId } = createAudioPlayer(set, get, {
+    updateQueue,
+    updateHistory,
+    toHistoryEntry,
+  })
 
   return {
     queue: [],
+    history: [],
     current: null,
     playing: false,
     loading: false,
@@ -231,7 +332,11 @@ export const desktopMusicPlayer = createStore<MusicPlayerState>((set, get) => {
     append(track) {
       return updateQueue((queue) => [...queue, { id: crypto.randomUUID(), track }])
     },
-    remove: (id) => updateQueue((queue) => queue.filter((entry) => entry.id !== id)),
+    remove: async (id) => {
+      const entry = get().queue.find((item) => item.id === id)
+      await updateQueue((queue) => queue.filter((item) => item.id !== id))
+      if (entry) await updateHistory(toHistoryEntry(entry.track, 'cancelled'))
+    },
     playNow: (track) => play(track),
     async playFromQueue(id) {
       const entry = (await readQueue()).find((item) => item.id === id)
@@ -256,6 +361,34 @@ export const desktopMusicPlayer = createStore<MusicPlayerState>((set, get) => {
       throw new Error('请先添加待播曲目')
     },
     seek,
+    requeueHistory: async (entry) => {
+      if (entry.source === 'netease' && entry.songId !== undefined) {
+        const songId = entry.songId
+        return updateQueue((queue) => [
+          ...queue,
+          {
+            id: crypto.randomUUID(),
+            track: {
+              source: 'netease',
+              songId,
+              title: entry.title,
+              artist: entry.artist,
+            },
+          },
+        ])
+      }
+      if (entry.source === 'local' && entry.file !== undefined) {
+        const file = entry.file
+        return updateQueue((queue) => [
+          ...queue,
+          {
+            id: crypto.randomUUID(),
+            track: { source: 'local', file, title: entry.title, artist: entry.artist },
+          },
+        ])
+      }
+    },
+    clearHistory,
   }
 })
 

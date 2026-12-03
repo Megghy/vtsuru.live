@@ -1,17 +1,37 @@
-import { Button, Empty, Slider } from '@vtsuru/ui'
-import { Pause, Play, Plus, SkipForward, Trash2 } from 'lucide-react'
+import { Button, confirm, Empty, Slider } from '@vtsuru/ui'
+import { History, Pause, Play, Plus, RotateCcw, SkipForward, Trash2 } from 'lucide-react'
 
 import { SectionCard } from '../components/SectionCard'
 import {
   desktopMusicPlayer,
   reportMusicError,
   type DesktopMusicTrack,
+  type MusicHistoryEntry,
   useDesktopMusicPlayer,
 } from '../stores/musicPlayerStore'
 
 function formatPosition(seconds: number): string {
   const wholeSeconds = Math.floor(seconds)
   return `${Math.floor(wholeSeconds / 60)}:${String(wholeSeconds % 60).padStart(2, '0')}`
+}
+
+function formatHistoryTime(time: number): string {
+  return new Intl.DateTimeFormat('zh-CN', {
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(time)
+}
+
+function historyTrack(entry: MusicHistoryEntry): DesktopMusicTrack | null {
+  if (entry.source === 'netease' && entry.songId !== undefined) {
+    return { source: 'netease', songId: entry.songId, title: entry.title, artist: entry.artist }
+  }
+  if (entry.source === 'local' && entry.file) {
+    return { source: 'local', file: entry.file, title: entry.title, artist: entry.artist }
+  }
+  return null
 }
 
 export function MusicTrackRow({ track, queueId }: { track: DesktopMusicTrack; queueId?: string }) {
@@ -50,8 +70,20 @@ export function MusicTrackRow({ track, queueId }: { track: DesktopMusicTrack; qu
 }
 
 export function MusicPlayerSection() {
-  const { current, queue, playing, position, duration, loading, seek, next, toggle } =
-    useDesktopMusicPlayer((state) => state)
+  const {
+    current,
+    queue,
+    history,
+    playing,
+    position,
+    duration,
+    loading,
+    seek,
+    next,
+    toggle,
+    requeueHistory,
+    clearHistory,
+  } = useDesktopMusicPlayer((state) => state)
   const playbackLabel = playing ? '暂停' : '播放'
   return (
     <SectionCard title="音乐播放器">
@@ -108,6 +140,57 @@ export function MusicPlayerSection() {
           </ol>
         ) : (
           <Empty description="可从搜索结果或本地曲库添加曲目" />
+        )}
+        <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
+          <div className="flex items-center gap-1.5 font-medium">
+            <History className="size-4" /> 播放历史 ({history.length})
+          </div>
+          <Button
+            variant="ghost"
+            disabled={!history.length}
+            onClick={async () => {
+              if (await confirm({ title: '清空播放历史？', confirmText: '清空' })) {
+                await clearHistory().catch(reportMusicError)
+              }
+            }}
+          >
+            清空
+          </Button>
+        </div>
+        {history.length ? (
+          <ol
+            className="flex max-h-60 flex-col gap-1.5 overflow-y-auto"
+            aria-label="播放历史"
+          >
+            {history.map((entry, index) => {
+              const track = historyTrack(entry)
+              return (
+                <li
+                  key={`${entry.time}-${entry.title}-${index}`}
+                  className="flex items-center justify-between gap-2 rounded border border-border px-3 py-1.5"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate font-medium">{entry.title}</div>
+                    <div className="truncate text-muted-foreground">
+                      {entry.status === 'played' ? '已播放' : '已取消'} ·{' '}
+                      {formatHistoryTime(entry.time)}
+                    </div>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    disabled={!track}
+                    onClick={() => {
+                      void requeueHistory(entry).catch(reportMusicError)
+                    }}
+                  >
+                    <RotateCcw /> 再次加入
+                  </Button>
+                </li>
+              )
+            })}
+          </ol>
+        ) : (
+          <Empty description="播放或移除曲目后会显示在这里" />
         )}
       </div>
     </SectionCard>
