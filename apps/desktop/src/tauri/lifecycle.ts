@@ -18,6 +18,7 @@ import { musicBridgeStore } from '../stores/speechAndMediaStore'
 import { speechStore } from '../stores/speechStore'
 import { streamClipStore, reportStreamClipError } from '../stores/streamClipStore'
 import { transcriptionStore } from '../stores/transcriptionStore'
+import { startVtsDeckShortcuts } from '../stores/vtsDeckShortcuts'
 import { vtsStore } from '../stores/vtsStore'
 import { webFetcherStore } from '../stores/webFetcherStore'
 import { startDesktopBackupSchedule } from './desktopBackup'
@@ -182,6 +183,7 @@ export async function initDesktopEcosystem(): Promise<() => void> {
   cleanupCallbacks.push(stopInfoPoll)
 
   if (isTauriRuntime()) {
+    cleanupCallbacks.push(startVtsDeckShortcuts())
     await rpcServerStore.getState().start()
     cleanupCallbacks.push(() => rpcServerStore.getState().stop())
   }
