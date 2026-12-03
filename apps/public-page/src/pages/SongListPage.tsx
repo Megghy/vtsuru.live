@@ -7,7 +7,6 @@ import {
   Button,
   Checkbox,
   cn,
-  CopyButton,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -39,6 +38,7 @@ import {
   ArrowUp,
   Copy,
   Disc3,
+  Heart,
   ListMusic,
   Music,
   Radio,
@@ -63,6 +63,9 @@ import {
 import type { PublicSongItem, PublicSongRequestItem, PublicSongRequestState } from '../api/types'
 import { usePublicPage } from '../context/public-page-context'
 import { useViewerAuth } from '../context/viewer-auth'
+import { SongListCard } from './song-list/SongListCard'
+import { SongRandomDraw } from './song-list/SongRandomDraw'
+import { useSongFavorites } from './song-list/useSongFavorites'
 
 const PINYIN_BOUNDARIES: ReadonlyArray<readonly [string, string]> = [
   ['A', '阿'],
@@ -192,6 +195,8 @@ function SongListPage() {
   const [selectedTag, setSelectedTag] = useState('all')
   const [selectedProficiency, setSelectedProficiency] = useState('all')
   const [selectedInitial, setSelectedInitial] = useState('all')
+  const [onlyFavorites, setOnlyFavorites] = useState(false)
+  const favorites = useSongFavorites(userInfo.id)
   const [specialFilter, setSpecialFilter] = useState<'all' | 'sc' | 'guard'>('all')
   const [queueOpen, setQueueOpen] = useState(() => location.pathname.endsWith('/live-request'))
   const [pendingSong, setPendingSong] = useState<PublicSongItem | null>(null)
@@ -226,6 +231,7 @@ function SongListPage() {
   const kw = keyword.trim().toLowerCase()
 
   const filteredSongs = songs.filter((song) => {
+    if (onlyFavorites && !favorites.keys.has(song.key)) return false
     if (kw) {
       const haystack = [
         song.name,
@@ -261,6 +267,7 @@ function SongListPage() {
     selectedTag !== 'all' ||
     selectedProficiency !== 'all' ||
     selectedInitial !== 'all' ||
+    onlyFavorites ||
     specialFilter !== 'all'
 
   const resetFilters = () => {
@@ -269,6 +276,7 @@ function SongListPage() {
     setSelectedTag('all')
     setSelectedProficiency('all')
     setSelectedInitial('all')
+    setOnlyFavorites(false)
     setSpecialFilter('all')
   }
 
@@ -547,6 +555,21 @@ function SongListPage() {
               <TabsTrigger value="guard">舰长专属</TabsTrigger>
             </TabsList>
           </Tabs>
+          <Button
+            variant={onlyFavorites ? 'secondary' : 'outline'}
+            aria-pressed={onlyFavorites}
+            disabled={favorites.loading || favorites.unavailable}
+            onClick={() => setOnlyFavorites(!onlyFavorites)}
+          >
+            <Heart className={cn(onlyFavorites && 'fill-current')} />
+            我的收藏
+          </Button>
+          <SongRandomDraw
+            songs={filteredSongs}
+            orderPrefix={orderPrefix}
+            allowWebRequest={Boolean(setting?.allowFromWeb)}
+            onRequest={handleRequestSong}
+          />
           {hasActiveFilter && (
             <Button
               variant="ghost"
@@ -683,115 +706,20 @@ function SongListPage() {
             appearance.fixedHeight && 'max-h-[min(68dvh,44rem)] overflow-y-auto scrollbar-thin',
           )}
         >
-          {filteredSongs.map((song) => {
-            const command = `${orderPrefix} ${song.name}`.trim()
-            const guardRequired = song.options?.needZongdu
-              ? '总督'
-              : song.options?.needTidu
-                ? '提督'
-                : song.options?.needJianzhang
-                  ? '舰长'
-                  : null
-            const webEligible =
-              Boolean(setting?.allowFromWeb) &&
-              !song.isDisabled &&
-              !(song.options?.scMinPrice && song.options.scMinPrice > 0) &&
-              !(song.options?.fanMedalMinLevel && song.options.fanMedalMinLevel > 0)
-
-            return (
-              <SurfaceCard
-                key={song.key}
-                padding="sm"
-                interactive
-                className={cn('flex min-w-0 items-center justify-between gap-2', template.item)}
-              >
-                {template.cover &&
-                  (song.cover ? (
-                    <img
-                      src={resolveFileUrl(song.cover)}
-                      alt=""
-                      loading="lazy"
-                      className={cn('shrink-0 rounded-sm object-cover bg-muted', template.cover)}
-                    />
-                  ) : (
-                    <div
-                      className={cn(
-                        'flex-center shrink-0 rounded-sm bg-muted text-muted-foreground',
-                        template.cover,
-                      )}
-                    >
-                      <Disc3 className="size-4" />
-                    </div>
-                  ))}
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-baseline gap-1.5">
-                    <span className="truncate text-sm font-semibold text-foreground">
-                      {song.name}
-                    </span>
-                    {song.translateName && (
-                      <span className="truncate text-[11px] text-muted-foreground">
-                        ({song.translateName})
-                      </span>
-                    )}
-                    {song.keyShift && (
-                      <span className="font-mono text-[10px] text-muted-foreground">
-                        [{song.keyShift}]
-                      </span>
-                    )}
-                  </div>
-                  <div className="truncate text-xs text-muted-foreground">
-                    {song.author.join(' / ') || '未知原唱'}
-                    {song.description ? ` · ${song.description}` : ''}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                    {(song.language ?? []).map((lang) => (
-                      <Badge
-                        key={lang}
-                        variant="outline"
-                      >
-                        {lang}
-                      </Badge>
-                    ))}
-                    {song.proficiency && <Badge variant="secondary">{song.proficiency}</Badge>}
-                    {song.tags.map((tag) => (
-                      <Badge
-                        key={tag}
-                        variant="secondary"
-                      >
-                        {tag}
-                      </Badge>
-                    ))}
-                    {song.options?.scMinPrice ? (
-                      <Badge
-                        variant="default"
-                        className="tabular-nums"
-                      >
-                        SC ¥{song.options.scMinPrice}
-                      </Badge>
-                    ) : null}
-                    {guardRequired && <Badge variant="default">{guardRequired}专属</Badge>}
-                  </div>
-                </div>
-                <div className="flex shrink-0 flex-wrap items-center gap-1">
-                  <CopyButton
-                    text={command}
-                    iconOnly
-                    variant="ghost"
-                    tooltip={`复制点歌指令：${command}`}
-                    toastMessage={`已复制点歌指令：${command}`}
-                  />
-                  <Button
-                    variant={webEligible ? 'default' : 'outline'}
-                    size="xs"
-                    disabled={Boolean(song.isDisabled)}
-                    onClick={() => handleRequestSong(song)}
-                  >
-                    {webEligible ? '在线点歌' : '复制点歌'}
-                  </Button>
-                </div>
-              </SurfaceCard>
-            )
-          })}
+          {filteredSongs.map((song) => (
+            <SongListCard
+              key={song.key}
+              song={song}
+              template={template}
+              orderPrefix={orderPrefix}
+              allowWebRequest={Boolean(setting?.allowFromWeb)}
+              favorite={favorites.keys.has(song.key)}
+              favoriteDisabled={favorites.loading || favorites.savingKey === song.key}
+              favoriteUnavailable={favorites.unavailable}
+              onFavorite={() => favorites.toggle(song.key)}
+              onRequest={() => handleRequestSong(song)}
+            />
+          ))}
         </div>
       )}
 

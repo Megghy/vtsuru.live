@@ -1,0 +1,147 @@
+import { Badge, Button, CopyButton, SurfaceCard, cn, songListTemplates } from '@vtsuru/ui'
+import { Disc3 } from 'lucide-react'
+
+import { resolveFileUrl } from '../../api/public-queries'
+import type { PublicSongItem } from '../../api/types'
+import { FavoriteSongButton } from './FavoriteSongButton'
+
+type Template = (typeof songListTemplates)[keyof typeof songListTemplates]
+
+interface SongListCardProps {
+  song: PublicSongItem
+  template: Template
+  orderPrefix: string
+  allowWebRequest: boolean
+  favorite: boolean
+  favoriteDisabled: boolean
+  favoriteUnavailable: boolean
+  onFavorite: () => void
+  onRequest: () => void
+}
+
+export function canRequestSongFromWeb(song: PublicSongItem, allowWebRequest: boolean): boolean {
+  return (
+    allowWebRequest &&
+    !song.isDisabled &&
+    (song.options?.scMinPrice ?? 0) <= 0 &&
+    (song.options?.fanMedalMinLevel ?? 0) <= 0
+  )
+}
+
+function requiredGuard(song: PublicSongItem): string | null {
+  if (song.options?.needZongdu) return '总督'
+  if (song.options?.needTidu) return '提督'
+  if (song.options?.needJianzhang) return '舰长'
+  return null
+}
+
+export function SongListCard({
+  song,
+  template,
+  orderPrefix,
+  allowWebRequest,
+  favorite,
+  favoriteDisabled,
+  favoriteUnavailable,
+  onFavorite,
+  onRequest,
+}: SongListCardProps) {
+  const command = `${orderPrefix} ${song.name}`.trim()
+  const guardRequired = requiredGuard(song)
+  const webEligible = canRequestSongFromWeb(song, allowWebRequest)
+  return (
+    <SurfaceCard
+      padding="sm"
+      interactive
+      className={cn('flex min-w-0 items-center justify-between gap-2', template.item)}
+    >
+      {template.cover &&
+        (song.cover ? (
+          <img
+            src={resolveFileUrl(song.cover)}
+            alt=""
+            loading="lazy"
+            className={cn('shrink-0 rounded-sm object-cover bg-muted', template.cover)}
+          />
+        ) : (
+          <div
+            className={cn(
+              'flex-center shrink-0 rounded-sm bg-muted text-muted-foreground',
+              template.cover,
+            )}
+          >
+            <Disc3 className="size-4" />
+          </div>
+        ))}
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex flex-wrap items-baseline gap-1.5">
+          <span className="truncate text-sm font-semibold text-foreground">{song.name}</span>
+          {song.translateName && (
+            <span className="truncate text-[11px] text-muted-foreground">
+              ({song.translateName})
+            </span>
+          )}
+          {song.keyShift && (
+            <span className="font-mono text-[10px] text-muted-foreground">[{song.keyShift}]</span>
+          )}
+        </div>
+        <div className="truncate text-xs text-muted-foreground">
+          {song.author.join(' / ') || '未知原唱'}
+          {song.description ? ` · ${song.description}` : ''}
+        </div>
+        <div className="flex flex-wrap items-center gap-1 pt-0.5">
+          {(song.language ?? []).map((lang) => (
+            <Badge
+              key={lang}
+              variant="outline"
+            >
+              {lang}
+            </Badge>
+          ))}
+          {song.proficiency && <Badge variant="secondary">{song.proficiency}</Badge>}
+          {song.tags.map((tag) => (
+            <Badge
+              key={tag}
+              variant="secondary"
+            >
+              {tag}
+            </Badge>
+          ))}
+          {song.options?.scMinPrice ? (
+            <Badge
+              variant="default"
+              className="tabular-nums"
+            >
+              SC ¥{song.options.scMinPrice}
+            </Badge>
+          ) : null}
+          {guardRequired && <Badge variant="default">{guardRequired}专属</Badge>}
+        </div>
+      </div>
+      <div className="flex shrink-0 flex-wrap items-center gap-1">
+        <FavoriteSongButton
+          name={song.name}
+          selected={favorite}
+          disabled={favoriteDisabled}
+          unavailable={favoriteUnavailable}
+          onClick={onFavorite}
+        />
+        <CopyButton
+          text={command}
+          iconOnly
+          variant="ghost"
+          tooltip={`复制点歌指令：${command}`}
+          toastMessage={`已复制点歌指令：${command}`}
+        />
+        <Button
+          variant={webEligible ? 'default' : 'outline'}
+          size="xs"
+          disabled={Boolean(song.isDisabled)}
+          onClick={onRequest}
+        >
+          {webEligible ? '在线点歌' : '复制点歌'}
+        </Button>
+      </div>
+    </SurfaceCard>
+  )
+}
