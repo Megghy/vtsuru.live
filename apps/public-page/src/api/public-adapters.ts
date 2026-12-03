@@ -4,6 +4,7 @@ import type {
   APIFileModel,
   ResponseBasePointGoodsModel,
   ResponseForumCommentBaseModel,
+  ResponseForumTopicModel,
   ResponseForumTopicSimpleModel,
   ResponsePointGoodsModel,
   ResponsePointOrder2UserModel,
@@ -143,7 +144,7 @@ export function toPublicQueueState(data: ResponseQueueResponseAndSettings): Publ
 }
 
 export function toPublicForumTopic(
-  topic: ResponseForumTopicSimpleModel,
+  topic: ResponseForumTopicSimpleModel | ResponseForumTopicModel,
   contentHtml?: string,
 ): PublicForumTopic {
   return {
@@ -155,6 +156,9 @@ export function toPublicForumTopic(
     tags: topic.section ? [topic.section.name] : undefined,
     pinned: topic.isPinned,
     isLocked: topic.isLocked,
+    isDeleted: topic.isDeleted,
+    isAdmin: 'isAdmin' in topic && topic.isAdmin,
+    authorId: topic.user.id,
     liked: topic.isLiked,
     viewCount: topic.viewCount,
     replyCount: topic.commentCount,

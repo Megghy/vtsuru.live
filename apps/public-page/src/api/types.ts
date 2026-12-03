@@ -442,6 +442,9 @@ export interface PublicForumTopic {
   tags?: string[]
   pinned?: boolean
   isLocked?: boolean
+  isDeleted?: boolean
+  isAdmin?: boolean
+  authorId?: number
   liked?: boolean
   viewCount: number
   replyCount: number

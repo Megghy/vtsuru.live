@@ -38,6 +38,7 @@ import type { PublicForumComment, PublicForumPage, PublicForumTopic } from '../a
 import { SafeHtml } from '../components/SafeHtml'
 import { usePublicPage } from '../context/public-page-context'
 import { ForumAccessNotice, useForumAccess } from './forum/ForumAccess'
+import { ForumTopicActions } from './forum/ForumTopicActions'
 
 function pad2(n: number): string {
   return String(n).padStart(2, '0')
@@ -321,6 +322,7 @@ function ForumTopicView({
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 {topic.pinned && <Badge variant="default">置顶</Badge>}
+                {topic.isDeleted && <Badge variant="secondary">已删除</Badge>}
                 {topic.isLocked && (
                   <Badge
                     variant="secondary"
@@ -366,7 +368,7 @@ function ForumTopicView({
                   <Button
                     variant={topic.liked ? 'default' : 'outline'}
                     size="xs"
-                    disabled={likeTopicMutation.isPending}
+                    disabled={!access.canInteract || topic.isDeleted || likeTopicMutation.isPending}
                     onClick={() => likeTopicMutation.mutate(!topic.liked)}
                   >
                     <ThumbsUp className="size-3" />
@@ -382,6 +384,12 @@ function ForumTopicView({
               html={topic.contentHtml || `<p>${topic.summary || ''}</p>`}
               className="prose prose-sm max-w-none break-words text-sm leading-relaxed text-foreground [&_a]:text-primary [&_a]:underline [&_img]:max-w-full [&_img]:rounded-md"
             />
+            <ForumTopicActions
+              topic={topic}
+              topicKey={topicKey}
+              credentialRevision={access.credentialRevision}
+              canInteract={access.canInteract}
+            />
           </SurfaceCard>
 
           <SurfaceCard className="space-y-4">
@@ -391,7 +399,7 @@ function ForumTopicView({
               </h2>
             </div>
 
-            {access.canInteract && !topic.isLocked ? (
+            {access.canInteract && !topic.isDeleted && !topic.isLocked ? (
               <div className="space-y-2.5 rounded-[var(--radius)] border border-border/70 bg-muted/20 p-3">
                 <FormField label="发表评论">
                   <Textarea
@@ -482,7 +490,9 @@ function ForumTopicView({
                       <Button
                         variant={comment.liked ? 'default' : 'ghost'}
                         size="xs"
-                        disabled={likeCommentMutation.isPending}
+                        disabled={
+                          !access.canInteract || topic.isDeleted || likeCommentMutation.isPending
+                        }
                         onClick={() =>
                           likeCommentMutation.mutate({ id: comment.id, like: !comment.liked })
                         }
@@ -490,7 +500,7 @@ function ForumTopicView({
                         <ThumbsUp className="size-3" />
                         <span>{comment.likeCount}</span>
                       </Button>
-                      {access.canInteract && !topic.isLocked && (
+                      {access.canInteract && !topic.isDeleted && !topic.isLocked && (
                         <Button
                           variant="ghost"
                           size="xs"
@@ -523,7 +533,7 @@ function ForumTopicView({
                                 {rep.replyToName && <span>回复 {rep.replyToName}</span>}
                                 <span className="tabular-nums">{formatDateTime(rep.createAt)}</span>
                               </div>
-                              {access.canInteract && !topic.isLocked && (
+                              {access.canInteract && !topic.isDeleted && !topic.isLocked && (
                                 <Button
                                   variant="ghost"
                                   size="xs"
@@ -581,7 +591,9 @@ function ForumTopicView({
 
       <Dialog
         open={
-          access.canView && access.canInteract && Boolean(topic && !topic.isLocked && replyTarget)
+          access.canView &&
+          access.canInteract &&
+          Boolean(topic && !topic.isDeleted && !topic.isLocked && replyTarget)
         }
         onOpenChange={(open) => {
           if (!open) setReplyTarget(null)

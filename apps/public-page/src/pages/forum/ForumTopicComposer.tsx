@@ -1,6 +1,5 @@
-import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
+import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { getDefaultApiEndpoints, unwrapOk } from '@vtsuru/api'
-import { getApiAccountSelf } from '@vtsuru/api/generated/account'
 import { postApiFilesUpload } from '@vtsuru/api/generated/file'
 import {
   Button,
@@ -22,6 +21,7 @@ import { lazy, Suspense, useId, useState } from 'react'
 import { postForumTopic } from '../../api/public-mutations'
 import type { PublicForumPage, PublicForumTopic } from '../../api/types'
 import { usePublicPage } from '../../context/public-page-context'
+import { useForumAccount } from './useForumAccount'
 
 const RichTextEditor = lazy(() =>
   import('@vtsuru/ui/rich-text-editor').then(({ RichTextEditor }) => ({ default: RichTextEditor })),
@@ -70,14 +70,7 @@ async function uploadForumImage(file: File): Promise<{ src: string; alt: string 
 
 export function ForumTopicComposer(props: ComposerProps) {
   const [open, setOpen] = useState(false)
-  const account = useQuery({
-    queryKey: ['public-page', 'forum-draft-account', props.credentialRevision],
-    enabled: open && !props.isDemo,
-    queryFn: async ({ signal }) => {
-      const data = unwrapOk(await getApiAccountSelf({ signal }), '无法获取当前登录账号')
-      return data.id
-    },
-  })
+  const account = useForumAccount(props.credentialRevision, open && !props.isDemo)
   const accountId = account.data
   const draftKey =
     props.isDemo || accountId === undefined

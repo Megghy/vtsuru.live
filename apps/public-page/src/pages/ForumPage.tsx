@@ -175,6 +175,7 @@ function ForumPage() {
                         <span>置顶</span>
                       </Badge>
                     )}
+                    {topic.isDeleted && <Badge variant="secondary">已删除</Badge>}
                     <h2 className="m-0 min-w-0 wrap-anywhere text-sm font-semibold text-foreground">
                       {topic.title}
                     </h2>
