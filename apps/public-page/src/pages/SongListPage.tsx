@@ -162,7 +162,7 @@ function SongListPage() {
   const { userInfo, isDemoFallback, searchParams } = usePublicPage()
   const { viewer, isAuthed, isSiteLoggedIn, openAuthDialog } = useViewerAuth()
   const templateId = resolveSongListTemplate(
-    searchParams.template ?? userInfo.extra?.templateTypes?.songlist,
+    searchParams.songTemplate ?? userInfo.extra?.templateTypes?.songlist,
   )
   const template = songListTemplates[templateId]
   const config = useQuery({

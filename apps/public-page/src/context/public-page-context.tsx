@@ -27,6 +27,7 @@ export interface PublicSearchParams {
   draftPreview?: string
   preview?: string
   template?: string
+  songTemplate?: string
   mode?: string
   'fan-card'?: 1
 }

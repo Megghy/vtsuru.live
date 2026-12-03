@@ -139,7 +139,7 @@ function SongTemplateEditor({
   })
   const busy = saveAppearance.isPending || saveTemplate.isPending || upload.isPending
   const previewUrl = new URL(publicUrl)
-  previewUrl.searchParams.set('template', templateId)
+  previewUrl.searchParams.set('songTemplate', templateId)
 
   return (
     <SheetContent
@@ -148,7 +148,7 @@ function SongTemplateEditor({
     >
       <SheetHeader>
         <SheetTitle>公开歌单展示模板</SheetTitle>
-        <SheetDescription>外观设置由六套模板共用。</SheetDescription>
+        <SheetDescription>外观设置由所有歌单模板共用。</SheetDescription>
       </SheetHeader>
       <div className="flex-1 space-y-4 overflow-y-auto px-4 pb-4">
         <div className="flex flex-wrap items-end gap-2">

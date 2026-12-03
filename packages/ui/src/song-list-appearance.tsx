@@ -9,6 +9,12 @@ export const songListConfigName = 'Template.SongList.Traditional'
 
 export const songListTemplates = {
   traditional: { name: '列表', grid: 'grid grid-cols-1 gap-px', item: 'rounded-none', cover: '' },
+  standard: {
+    name: '标准卡片',
+    grid: 'grid grid-cols-1 gap-2.5 md:grid-cols-2',
+    item: '',
+    cover: '',
+  },
   card: {
     name: '卡片列表',
     grid: 'grid grid-cols-1 gap-2.5 md:grid-cols-2',
@@ -45,6 +51,8 @@ export type SongListTemplateId = keyof typeof songListTemplates
 
 export function resolveSongListTemplate(id?: string | null): SongListTemplateId {
   switch (id?.toLowerCase()) {
+    case 'standard':
+      return 'standard'
     case 'card':
     case 'cards':
       return 'card'

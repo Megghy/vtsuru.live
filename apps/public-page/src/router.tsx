@@ -59,6 +59,7 @@ function validatePublicSearch(search: Record<string, unknown>): PublicSearchPara
     draftPreview: readOptionalParam(search.draftPreview),
     preview: readOptionalParam(search.preview),
     template: readOptionalParam(search.template),
+    songTemplate: readOptionalParam(search.songTemplate),
     mode: readOptionalParam(search.mode),
     'fan-card': search['fan-card'] === 1 || search['fan-card'] === '1' ? 1 : undefined,
   }

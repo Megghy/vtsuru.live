@@ -41,6 +41,9 @@ test('song template changes preview live and the public song list reads the save
       case '/api/user-config/get':
         if (url.searchParams.get('name') === configName) data = JSON.stringify(appearance)
         break
+      case '/api/user-pages/get-user':
+        data = JSON.stringify({ version: 2, siteTemplate: 'editorial-zine' })
+        break
       case '/api/user-config/set': {
         const body = request.postDataJSON()
         writes.push(body)
@@ -60,6 +63,14 @@ test('song template changes preview live and the public song list reads the save
             id: 123,
             from: 0,
             name: '预览曲目',
+            author: ['测试歌手'],
+            tags: [],
+          },
+          {
+            key: 'other-template-song',
+            id: 124,
+            from: 0,
+            name: '另一首预览曲目',
             author: ['测试歌手'],
             tags: [],
           },
@@ -97,10 +108,17 @@ test('song template changes preview live and the public song list reads the save
   await editor.getByRole('combobox', { name: '展示模板' }).click()
   await page.getByRole('option', { name: '封面画廊' }).click()
   await expect(preview.locator('[data-song-template="gallery"]')).toBeVisible()
+  await editor.getByRole('combobox', { name: '展示模板' }).click()
+  await page.getByRole('option', { name: '标准卡片' }).click()
+  await expect(preview.locator('[data-song-template="standard"]')).toBeVisible()
+  await expect(editor.getByRole('link', { name: '打开公开页' })).toHaveAttribute(
+    'href',
+    /\?songTemplate=standard$/,
+  )
   await editor.getByRole('button', { name: '应用模板' }).click()
   await expect(page.getByText('歌单模板已应用')).toBeVisible()
   expect(writes[1]).toMatchObject({
-    songListTemplate: 'gallery',
+    songListTemplate: 'standard',
     updateSongListTemplate: true,
     updateScheduleTemplate: false,
   })
@@ -111,12 +129,25 @@ test('song template changes preview live and the public song list reads the save
 
   await page.goto(`${hostUrl()}/@song-template-fixture/songs`, { waitUntil: 'domcontentloaded' })
   await expect(page.getByRole('heading', { name: '现场演唱曲库' })).toBeVisible()
-  await expect(page.locator('[data-song-template="gallery"]').getByText('预览曲目')).toBeVisible()
+  const songs = page.locator('[data-song-template="standard"]')
+  const firstTitle = songs.getByText('预览曲目', { exact: true })
+  const secondTitle = songs.getByText('另一首预览曲目', { exact: true })
+  await expect(firstTitle).toBeVisible()
+  await expect(secondTitle).toBeVisible()
+  expect((await firstTitle.boundingBox())?.y).toBeCloseTo((await secondTitle.boundingBox())!.y, 0)
   await expect(page.getByRole('link', { name: '演出档案' })).toHaveAttribute(
     'href',
     'https://example.test/events',
   )
   await page.setViewportSize({ width: 390, height: 844 })
-  await expect(page.getByText('预览曲目')).toBeVisible()
+  await expect(firstTitle).toBeVisible()
+  expect((await secondTitle.boundingBox())!.y).toBeGreaterThan((await firstTitle.boundingBox())!.y)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391)
+
+  await page.goto(`${hostUrl()}/@song-template-fixture/songs?songTemplate=compact`, {
+    waitUntil: 'domcontentloaded',
+  })
+  await expect(
+    page.locator('[data-site-template="editorial-zine"] [data-song-template="compact"]'),
+  ).toBeVisible()
 })
