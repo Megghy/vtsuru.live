@@ -7,6 +7,7 @@ export {
   loadPersistedMarkersBetween,
   savePersistedEvents,
 } from './db'
+export { createDashboardEventStream } from './incomingEvents'
 export { LiveDashboardView, type LiveDashboardViewProps } from './LiveDashboardView'
 export {
   collapseRepeatedDanmaku,

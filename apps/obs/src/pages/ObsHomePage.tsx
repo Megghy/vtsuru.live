@@ -53,7 +53,9 @@ export interface ObsHomePageProps {
 }
 
 export default function ObsHomePage({ pathname }: ObsHomePageProps) {
-  const { active, visible, inObs } = useObsStudio()
+  const active = useObsStudio((state) => state.active)
+  const visible = useObsStudio((state) => state.visible)
+  const inObs = useObsStudio((state) => state.inObs)
 
   return (
     <div className="flex h-full w-full items-center justify-center overflow-y-auto p-5">

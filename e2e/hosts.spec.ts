@@ -3,7 +3,13 @@ import http from 'node:http'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+
+import { EventDataTypes } from '../packages/api/src/generated/model/eventDataTypes'
+import type { RequestObsSyncUpdate } from '../packages/api/src/generated/model/requestObsSyncUpdate'
+import type { ResponseVideoCollectDetail } from '../packages/api/src/generated/model/responseVideoCollectDetail'
+import { VideoFrom } from '../packages/api/src/generated/model/videoFrom'
+import { VideoStatus } from '../packages/api/src/generated/model/videoStatus'
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const distRoot = path.join(repoRoot, 'dist')
@@ -250,15 +256,167 @@ test('Batch 5 workbenches: live-dashboard, obs-scene-editor and user-page-builde
   await expect(slotDialog.getByRole('textbox').first()).toHaveValue(/\/obs\/scene\?/)
   await page.keyboard.press('Escape')
 
+  const textLayers = page.locator('[data-layer-type="text"]')
+  const initialTextLayerCount = await textLayers.count()
+  await page.getByRole('button', { name: '添加图层' }).click()
+  await page.getByRole('menuitem', { name: /文字标签/ }).click()
+  await expect(textLayers).toHaveCount(initialTextLayerCount + 1)
+  await page.getByRole('button', { name: '撤销', exact: true }).click()
+  await expect(textLayers).toHaveCount(initialTextLayerCount)
+  await page.getByRole('button', { name: '重做', exact: true }).click()
+  await expect(textLayers).toHaveCount(initialTextLayerCount + 1)
+
+  await expect(page.getByText('有未保存更改', { exact: true })).toBeVisible()
+  await expect(page.getByText('已同步', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '新建场景项目' }).click()
+  const projectDialog = page.getByRole('dialog', { name: '新建 OBS 场景项目' })
+  await projectDialog.getByRole('textbox').fill('场景历史隔离')
+  await projectDialog.getByRole('button', { name: '创建项目' }).click()
+  await expect(textLayers).toHaveCount(initialTextLayerCount)
+  await expect(page.getByRole('button', { name: '撤销', exact: true })).toBeDisabled()
+  await page.getByRole('combobox').filter({ hasText: '场景历史隔离' }).click()
+  await page.getByRole('option', { name: '默认直播场景包' }).click()
+  await expect(textLayers).toHaveCount(initialTextLayerCount + 1)
+  await expect(page.getByRole('button', { name: '撤销', exact: true })).toBeDisabled()
+
   // 3. 个人主页可视化构建器（7 套模板 + 智能取色 + 全量 46 类 Block）
   await page.goto(`${baseUrl}/manage/user-page-builder`, { waitUntil: 'domcontentloaded' })
   await expect(page.getByText('区块编排')).toBeVisible()
+
+  const headings = page
+    .getByRole('complementary')
+    .filter({ has: page.getByText(/^区块编排 \(/) })
+    .getByText('标题区块', { exact: true })
+  const initialHeadingCount = await headings.count()
+  await page.getByRole('button', { name: '添加区块', exact: true }).click()
+  await page
+    .getByRole('dialog', { name: /添加页面区块/ })
+    .getByRole('button', { name: /标题区块/ })
+    .click()
+  await expect(headings).toHaveCount(initialHeadingCount + 1)
+  await page.getByRole('button', { name: '撤销', exact: true }).click()
+  await expect(headings).toHaveCount(initialHeadingCount)
+  await page.getByRole('button', { name: '重做', exact: true }).click()
+  await expect(headings).toHaveCount(initialHeadingCount + 1)
+
+  await page.getByRole('button', { name: '保存草稿', exact: true }).click()
+  await expect(page.getByText('个人主页草稿已保存', { exact: true })).toBeVisible()
+  await page.reload()
+  await expect(headings).toHaveCount(initialHeadingCount + 1)
+  await expect(page.getByRole('button', { name: '撤销', exact: true })).toBeDisabled()
+
   const themeBtn = page.getByRole('button', { name: '模板与主题' })
   await expect(themeBtn).toBeVisible()
   await themeBtn.click()
   await expect(
     page.getByRole('tabpanel', { name: '整站模板 (7)' }).getByText('信号控制台'),
   ).toBeVisible()
+
+  expect(errors).toEqual([])
+})
+
+function mockRealtimeGateway(
+  page: Page,
+  onInvocation: (target: string, args: unknown[]) => unknown[] | undefined,
+  handshake = Promise.resolve(),
+) {
+  const delimiter = '\x1e'
+  return page.routeWebSocket(/\/hub\/realtime(?:\?|$)/, (socket) => {
+    socket.onMessage((message) => {
+      for (const text of message.toString().split(delimiter).filter(Boolean)) {
+        const frame: {
+          protocol?: string
+          invocationId?: string
+          target?: string
+          arguments?: unknown[]
+        } = JSON.parse(text)
+        if (frame.protocol) {
+          void (async () => {
+            await handshake
+            socket.send(`{}${delimiter}`)
+          })()
+        }
+        if (frame.invocationId === undefined || !frame.target) continue
+        socket.send(`${JSON.stringify({ type: 3, invocationId: frame.invocationId })}${delimiter}`)
+        const event = onInvocation(frame.target, frame.arguments ?? [])
+        if (event) {
+          socket.send(
+            `${JSON.stringify({ type: 1, target: 'Event', arguments: event })}${delimiter}`,
+          )
+        }
+      }
+    })
+  })
+}
+
+test('dashboard renders realtime gateway events for the signed-in Studio account', async ({
+  page,
+}) => {
+  const apiHost = /^https:\/\/(?:failover-)?api\.vtsuru\.suki\.club\//
+  const account = { id: 562, name: '本地验收主播', roomId: 5566, isServerFetcherOnline: true }
+  await page.route(apiHost, async (route) => {
+    const self = new URL(route.request().url()).pathname === '/api/account/self'
+    await route.fulfill({ json: { code: 200, data: self ? account : null } })
+  })
+
+  const topic = `user:events:${account.id}`
+  await mockRealtimeGateway(page, (target, args) => {
+    if (target !== 'Subscribe' || args[0] !== topic) return
+    return [
+      topic,
+      'NewDanmaku',
+      {
+        time: Date.now(),
+        type: EventDataTypes.Message,
+        uId: 72,
+        uName: '验收观众',
+        msg: '网关测试弹幕 562',
+      },
+    ]
+  })
+
+  await page.goto(`${baseUrl}/live-dashboard?token=local-e2e-fixture`)
+  await expect(page.getByText('网关测试弹幕 562', { exact: true })).toBeVisible()
+
+  await page.goto(`${baseUrl}/manage`)
+  await page.getByRole('button', { name: /本地验收主播/ }).click()
+  await page.getByRole('menuitem', { name: '退出登录' }).click()
+  await expect(page.getByRole('button', { name: '使用演示账号体验工作台' })).toBeVisible()
+})
+
+test('open-live consoles apply simulated events and restore persisted queues', async ({ page }) => {
+  const errors = trackRuntimeErrors(page)
+  const openLive = `${baseUrl}/open-live`
+  const demoCode = 'Code=DEMO-OPEN-LIVE-CODE'
+
+  await page.goto(`${openLive}/danmuji?${demoCode}`)
+  await page.getByRole('button', { name: '模拟弹幕', exact: true }).click()
+  await expect(page.getByText('主播声音好好听！', { exact: true })).toBeVisible()
+
+  await page.goto(`${openLive}/queue?${demoCode}`)
+  await page.getByRole('button', { name: '模拟排队', exact: true }).click()
+  const queue = page.getByRole('tab', { name: '当前队列 (1)' })
+  await expect(queue).toBeVisible()
+  await page.reload()
+  await expect(queue).toBeVisible()
+  await page.getByRole('button', { name: '下一组上场 (1 人)' }).click()
+  await expect(page.getByRole('button', { name: '下一组上场 (0 人)' })).toBeDisabled()
+
+  await page.goto(`${openLive}/live-request?${demoCode}`)
+  await page.getByRole('button', { name: '模拟点歌弹幕', exact: true }).click()
+  const request = page.getByRole('tab', { name: '待播队列 (1)' })
+  await expect(request).toBeVisible()
+  await page.reload()
+  await expect(request).toBeVisible()
+
+  await page.goto(`${openLive}/lottery?${demoCode}`)
+  const simulateEntry = page.getByRole('button', { name: '模拟入池', exact: true })
+  await page.getByRole('button', { name: '暂停收集', exact: true }).click()
+  await simulateEntry.click()
+  await expect(page.getByText('参与观众池 (0)', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '开始收集', exact: true }).click()
+  await simulateEntry.click()
+  await expect(page.getByText('参与观众池 (1)', { exact: true })).toBeVisible()
 
   expect(errors).toEqual([])
 })
@@ -296,6 +454,198 @@ test('apps/obs mounts transparent scene player, danmuji demo and legacy /obs-sto
   expect(errors).toEqual([])
 })
 
+test('empty OBS channels show confirmed subscriptions and release replaced channels', async ({
+  page,
+}) => {
+  const userId = 562
+  await page.route(/^https:\/\/(?:failover-)?api\.vtsuru\.suki\.club\//, async (route) => {
+    const endpoint = new URL(route.request().url()).pathname
+    const data =
+      endpoint === '/api/account/self'
+        ? { id: userId, name: '本地验收主播' }
+        : endpoint === '/api/obs-store/sync/get-state'
+          ? { hash: '', changed: false, data: null }
+          : null
+    await route.fulfill({ json: { code: 200, data } })
+  })
+
+  const handshake = Promise.withResolvers<void>()
+  const calls: Array<{ target: string; channel: string }> = []
+  await mockRealtimeGateway(
+    page,
+    (target, [topic]) => {
+      if (typeof topic === 'string' && topic.startsWith(`obs-store:state:${userId}:`)) {
+        calls.push({ target, channel: topic.split(':').at(-1)! })
+      }
+      return undefined
+    },
+    handshake.promise,
+  )
+
+  await page.goto(`${baseUrl}/manage/obs-store?token=local-e2e-fixture`)
+  const channel = page.getByPlaceholder('default', { exact: true })
+  await expect(page.getByText('HTTP 同步就绪', { exact: true })).toBeVisible()
+  await channel.fill('discarded')
+  await channel.fill('live')
+  handshake.resolve()
+  await expect(page.getByText('SignalR 实时连通', { exact: true })).toBeVisible()
+  expect(calls.filter(({ target }) => target === 'Subscribe')).toEqual([
+    { target: 'Subscribe', channel: 'live' },
+  ])
+
+  await channel.fill('next')
+  await expect
+    .poll(() => calls.slice(-2))
+    .toEqual([
+      { target: 'Unsubscribe', channel: 'live' },
+      { target: 'Subscribe', channel: 'next' },
+    ])
+  await expect(page.getByText('SignalR 实时连通', { exact: true })).toBeVisible()
+})
+
+test('OBS widgets receive updates only for their preview channel', async ({ page, context }) => {
+  const other = await context.newPage()
+  await Promise.all([
+    page.goto(`${baseUrl}/obs-store/counter?id=7301&channel=first&mock=1`),
+    other.goto(`${baseUrl}/obs-store/counter?id=7301&channel=other&mock=1`),
+  ])
+  await expect(page.getByText('计数器', { exact: true })).toBeVisible()
+  await expect(other.getByText('计数器', { exact: true })).toBeVisible()
+
+  await page.evaluate(() => {
+    for (const [channel, title] of [
+      ['first', '第一路计数'],
+      ['other', '第二路计数'],
+    ]) {
+      const bus = new BroadcastChannel(`vtsuru:obs-demo:7301:counter:${channel}`)
+      bus.postMessage({ type: 'state', state: { title } })
+      bus.close()
+    }
+  })
+  await expect(page.getByText('第一路计数')).toBeVisible()
+  await expect(other.getByText('第二路计数')).toBeVisible()
+  await expect(page.getByText('第二路计数')).toHaveCount(0)
+  await expect(other.getByText('第一路计数')).toHaveCount(0)
+})
+
+test('video collection pushes the selected video only to its owner’s OBS source', async ({
+  page,
+  context,
+}) => {
+  const userId = 562
+  const tableId = 'obs-sync-fixture'
+  const title = '视频征集验收标题'
+  const bvid = 'BV1xx411c7mD'
+  const now = Date.now()
+  const detail: ResponseVideoCollectDetail = {
+    table: {
+      id: tableId,
+      shortId: tableId,
+      description: '',
+      owner: { id: userId, name: '本地验收主播', isBiliAuthed: false },
+      name: '视频征集验收',
+      createAt: now,
+      startAt: now - 60_000,
+      endAt: now + 60_000,
+      videoCount: 1,
+      maxVideoCount: 10,
+      minVideoDuration: 0,
+      maxVideoDuration: 600,
+      allowedPartitions: [],
+      allowUnregisteredUser: true,
+      maxVideoPerUser: 1,
+      requireDescription: false,
+      duplicatePolicy: 0,
+      isFinish: false,
+    },
+    videos: [
+      {
+        info: {
+          bvid,
+          status: VideoStatus.Accepted,
+          watched: false,
+          page: 1,
+          senders: [{ from: VideoFrom.Collect, sender: '投稿观众', sendAt: now }],
+        },
+        video: {
+          id: bvid,
+          title,
+          ownerName: '视频作者',
+          description: '',
+          cover: '',
+          partitionId: 1,
+          partitionName: '验收分区',
+          ownerUId: 42,
+          length: 120,
+          publistTime: now,
+          createTime: new Date(now).toISOString(),
+          updateTime: new Date(now).toISOString(),
+          isDeleted: false,
+          sort: 0,
+        },
+      },
+    ],
+  }
+  const writes: RequestObsSyncUpdate[] = []
+  let snapshot = { hash: 'before', changed: true, data: JSON.stringify({ badgeLabel: '直播鉴赏' }) }
+
+  await context.route(/^https:\/\/(?:failover-)?api\.vtsuru\.suki\.club\//, async (route) => {
+    const request = route.request()
+    const { pathname, searchParams } = new URL(request.url())
+    if (pathname === '/api/obs-store/sync/update-state') {
+      const write: RequestObsSyncUpdate = request.postDataJSON()
+      writes.push(write)
+      if (writes.length === 1) {
+        snapshot = {
+          hash: 'concurrent',
+          changed: true,
+          data: JSON.stringify({ badgeLabel: '最新鉴赏设置' }),
+        }
+        await route.fulfill({ json: { code: 409, data: snapshot } })
+        return
+      }
+      snapshot = { hash: 'after', changed: true, data: write.data }
+      await route.fulfill({
+        json: { code: 200, data: { ...snapshot, changed: false, data: null } },
+      })
+      return
+    }
+    const data =
+      pathname === '/api/account/self'
+        ? { id: userId, name: '本地验收主播' }
+        : pathname === '/api/video-collect/get'
+          ? detail
+          : pathname === '/api/obs-store/sync/get-state' &&
+              searchParams.get('id') === String(userId)
+            ? snapshot
+            : null
+    await route.fulfill({ json: { code: 200, data } })
+  })
+
+  const target = await context.newPage()
+  const other = await context.newPage()
+  await Promise.all([page, target, other].map((tab) => mockRealtimeGateway(tab, () => undefined)))
+  await Promise.all([
+    page.goto(`${baseUrl}/video-collect/list/${tableId}?token=local-e2e-fixture`),
+    target.goto(`${baseUrl}/obs-store/video-collect?id=${userId}`),
+    other.goto(`${baseUrl}/obs-store/video-collect?id=${userId + 1}`),
+  ])
+  await expect(target.getByText('直播鉴赏', { exact: true })).toBeVisible()
+  await expect(other.getByText('正在鉴赏', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '同步到 OBS 鉴赏角标', exact: true }).click()
+
+  await expect(target.getByText(title, { exact: true })).toBeVisible()
+  await expect(target.getByText('最新鉴赏设置', { exact: true })).toBeVisible()
+  await expect(other.getByText(title, { exact: true })).toHaveCount(0)
+  expect(writes.map(({ expectedHash }) => expectedHash)).toEqual(['before', 'concurrent'])
+  expect(JSON.parse(snapshot.data)).toMatchObject({
+    badgeLabel: '最新鉴赏设置',
+    selectedTableId: tableId,
+    currentBvid: bvid,
+  })
+  await target.screenshot({ path: test.info().outputPath('video-collect-obs.png') })
+})
+
 test('apps/public-page mounts /@demo, /%40demo, /user/demo and 4 site shell templates', async ({
   page,
 }) => {
@@ -328,6 +678,30 @@ test('apps/public-page mounts /@demo, /%40demo, /user/demo and 4 site shell temp
   expect(errors).toEqual([])
 })
 
+test('public-page theme and viewer authentication controls stay in sync', async ({ page }) => {
+  await page.goto(`${baseUrl}/@demo?template=default`)
+  const themeToggle = page.getByRole('button', { name: '切换深色模式' }).first()
+  await themeToggle.click()
+  const lightToggle = page.getByRole('button', { name: '切换浅色模式' }).first()
+  await expect(lightToggle).toBeVisible()
+  await page.reload()
+  await expect(lightToggle).toBeVisible()
+
+  const guestButton = page.getByRole('button', { name: '观众认证', exact: true }).first()
+  await guestButton.click()
+  const dialog = page.getByRole('dialog', { name: '观众身份认证' })
+  await dialog.getByRole('button', { name: '一键体验观众登录' }).click()
+  await expect(dialog).toBeHidden()
+  await page
+    .getByRole('button', { name: /星尘观测员/ })
+    .first()
+    .click()
+  await expect(dialog.getByText('已认证', { exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: '退出认证' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(guestButton).toBeVisible()
+})
+
 test('apps/public-page has zero horizontal overflow at 360px mobile viewport', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 })
   for (const route of [
@@ -355,6 +729,50 @@ test('apps/public-page renders isolated .tsx sandbox iframe in custom mode', asy
   const frame = page.frameLocator('iframe[sandbox*="allow-scripts"]').first()
   await expect(frame.getByText('TSX SANDBOX LIVE')).toBeVisible({ timeout: 10_000 })
   expect(errors).toEqual([])
+})
+
+test('studio theme stays synchronized across command palette and header', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.goto(`${baseUrl}/manage`)
+  await page.getByRole('button', { name: '使用演示账号体验工作台' }).click()
+
+  const root = page.locator('html')
+  await expect(root).toHaveClass(/\bdark\b/)
+  await expect(page.getByRole('button', { name: '切换主题，当前 跟随系统' })).toBeVisible()
+  await page.getByRole('button', { name: '打开命令面板 (Ctrl+K)' }).click()
+  await page.getByText('切换明暗主题（当前：跟随系统）', { exact: true }).click()
+  await expect(page.getByRole('button', { name: '切换主题，当前 浅色模式' })).toBeVisible()
+  await expect(root).toHaveCSS('color-scheme', 'light')
+
+  await page.reload()
+  await page.getByRole('button', { name: '切换主题，当前 浅色模式' }).click()
+  await expect(root).toHaveCSS('color-scheme', 'dark')
+  await page.getByRole('button', { name: '切换主题，当前 深色模式' }).click()
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect(root).toHaveCSS('color-scheme', 'light')
+})
+
+test('OBS host handles visibility and activity callbacks independently', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.obsstudio = {
+      onActiveChange: (active) =>
+        document.documentElement.setAttribute('data-host-callback', String(active)),
+    }
+  })
+  await page.goto(`${baseUrl}/obs`)
+  const main = page.locator('main[data-host="obs"]')
+  await expect(page.getByText('OBS 环境')).toBeVisible()
+
+  await page.evaluate(() => window.obsstudio?.onActiveChange?.(false))
+  await expect(main).toHaveAttribute('data-obs-active', '0')
+  await expect(page.locator('html')).toHaveAttribute('data-host-callback', 'false')
+  await page.evaluate(() => window.obsstudio?.onVisibilityChange?.(false))
+  await expect(main).toHaveAttribute('data-obs-visible', '0')
+  await page.evaluate(() => window.obsstudio?.onActiveChange?.(true))
+  await expect(main).toHaveAttribute('data-obs-active', '1')
+  await expect(main).toHaveAttribute('data-obs-visible', '0')
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(main).toHaveAttribute('data-obs-visible', '1')
 })
 
 test('missing hashed asset returns 404 instead of HTML fallback', async ({ request }) => {

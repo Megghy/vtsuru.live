@@ -24,7 +24,7 @@ import {
 import { Clock, Download, MessageSquare, Search, Users, Wallet } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
-import { useAccount } from '../../auth/useAccount'
+import { useAccountDemoMode } from '../../auth/useAccount'
 import { orgGetLives } from './api'
 import {
   createDemoLives,
@@ -50,7 +50,7 @@ export function OrgLivesTab({
   streamerOptions,
   refreshTick,
 }: OrgLivesTabProps) {
-  const { isDemoMode } = useAccount()
+  const isDemoMode = useAccountDemoMode()
   const [rangeDays, setRangeDays] = useState<number>(60)
   const [streamerFilter, setStreamerFilter] = useState<number>(0)
   const [sortKey, setSortKey] = useState<LiveSortKey>('startAt')

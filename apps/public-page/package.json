@@ -20,7 +20,8 @@
     "lucide-react": "^1.85.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "sucrase": "^3.35.1"
+    "sucrase": "^3.35.1",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@types/css-tree": "^3.2.0"

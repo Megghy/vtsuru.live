@@ -20,7 +20,7 @@ import {
 import { ArrowDown, ArrowUp, FolderOpen, Music, Trash2, Upload } from 'lucide-react'
 import { type ReactNode, useRef, useState } from 'react'
 
-import { useAccount } from '../../../auth/useAccount'
+import { useAccountDemoMode } from '../../../auth/useAccount'
 import { resolveBuilderFileUrl, resolveFileModelUrl, uploadBuilderFiles } from '../fileResources'
 import { ResourcePickerDialog } from '../ResourcePickerDialog'
 
@@ -100,7 +100,7 @@ export function FileAssetField({
   onFileChange: (file: { id?: number; path?: string; name?: string } | null) => void
   onUrlChange?: (url: string) => void
 }) {
-  const { isDemoMode } = useAccount()
+  const isDemoMode = useAccountDemoMode()
   const inputRef = useRef<HTMLInputElement | null>(null)
   const [uploading, setUploading] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)

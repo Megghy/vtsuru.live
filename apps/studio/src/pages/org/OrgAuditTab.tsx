@@ -21,7 +21,7 @@ import {
 import { Search } from 'lucide-react'
 import { useState } from 'react'
 
-import { useAccount } from '../../auth/useAccount'
+import { useAccountDemoMode } from '../../auth/useAccount'
 import { orgGetAudit } from './api'
 import { createDemoOrgAudits, formatOrgDateTime, getOrgAuditActionLabel } from './types'
 
@@ -41,7 +41,7 @@ interface OrgAuditTabProps {
 }
 
 export function OrgAuditTab({ orgId, refreshTick }: OrgAuditTabProps) {
-  const { isDemoMode } = useAccount()
+  const isDemoMode = useAccountDemoMode()
   const [preset, setPreset] = useState('all')
   const [customPrefix, setCustomPrefix] = useState('')
   const [appliedCustom, setAppliedCustom] = useState('')

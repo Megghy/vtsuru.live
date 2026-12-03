@@ -1,5 +1,4 @@
 import { useNavigate } from '@tanstack/react-router'
-import { DanmakuEventEmitter, type DanmakuEventModel } from '@vtsuru/danmaku'
 import {
   Alert,
   AlertDescription,
@@ -46,14 +45,10 @@ import {
   X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 
 import { useStudioTheme } from '../../auth/theme'
-import {
-  useStudioDanmakuBridge,
-  type OpenLiveAuthInfo,
-  type StudioDanmakuBridgeState,
-} from '../../realtime/useStudioDanmakuBridge'
+import type { OpenLiveControllerState } from './useOpenLiveController'
 
 interface OpenLiveModuleMeta {
   id: 'lottery' | 'live-request' | 'queue' | 'danmuji' | 'speech' | 'tools'
@@ -110,243 +105,6 @@ export const OPEN_LIVE_MODULES: OpenLiveModuleMeta[] = [
   },
 ]
 
-const DEMO_CODE = 'DEMO-OPEN-LIVE-CODE'
-
-function getParamCI(sp: URLSearchParams, ...names: string[]): string {
-  for (const name of names) {
-    const direct = sp.get(name)
-    if (direct && direct.trim()) return direct.trim()
-  }
-  for (const [key, val] of sp.entries()) {
-    const lower = key.toLowerCase()
-    if (names.some((n) => n.toLowerCase() === lower) && val.trim()) {
-      return val.trim()
-    }
-  }
-  return ''
-}
-
-function parseOpenLiveAuthFromLocation(): OpenLiveAuthInfo | null {
-  if (typeof window === 'undefined') return null
-  const sp = new URLSearchParams(window.location.search)
-  const code = getParamCI(sp, 'Code', 'code')
-  if (!code) return null
-  const mid = getParamCI(sp, 'Mid', 'mid')
-  const caller = getParamCI(sp, 'Caller', 'caller')
-  const codeSign = getParamCI(sp, 'CodeSign', 'codeSign')
-  const timestamp = getParamCI(sp, 'Timestamp', 'timestamp')
-  return {
-    Code: code,
-    Mid: mid,
-    Caller: caller,
-    CodeSign: codeSign,
-    Timestamp: timestamp,
-    code,
-    mid,
-    caller,
-    codeSign,
-    timestamp,
-  }
-}
-
-function buildOpenLiveSearchSuffix(auth: OpenLiveAuthInfo | null): string {
-  if (!auth?.Code) return ''
-  const sp = new URLSearchParams()
-  sp.set('Code', auth.Code)
-  if (auth.Mid) sp.set('Mid', auth.Mid)
-  if (auth.Caller) sp.set('Caller', auth.Caller)
-  if (auth.CodeSign) sp.set('CodeSign', auth.CodeSign)
-  if (auth.Timestamp) sp.set('Timestamp', auth.Timestamp)
-  return `?${sp.toString()}`
-}
-
-export interface OpenLiveControllerState {
-  auth: OpenLiveAuthInfo | null
-  code: string
-  hasCode: boolean
-  isDemoPreview: boolean
-  searchSuffix: string
-  bridge: StudioDanmakuBridgeState
-  emitSimulatedEvent: (partial?: Partial<DanmakuEventModel>) => DanmakuEventModel
-  applyManualAuth: (nextCode: string) => void
-  enterDemoPreview: () => void
-  clearAuth: () => void
-}
-
-const SAMPLE_UNAMES = ['星野观众', '白雾旅人', '雾岛晴空', '夜航船长', '青空柠檬']
-const SAMPLE_MSGS = ['晚上好！', '点歌 群青', '排队', '666666', '取消排队']
-
-export function useOpenLiveController(): OpenLiveControllerState {
-  const [auth, setAuth] = useState<OpenLiveAuthInfo | null>(parseOpenLiveAuthFromLocation)
-  const [demoPreview, setDemoPreview] = useState<boolean>(
-    () => parseOpenLiveAuthFromLocation()?.Code === DEMO_CODE,
-  )
-  const [simEmitter] = useState(() => new DanmakuEventEmitter(2048))
-  const [simEventCount, setSimEventCount] = useState(0)
-
-  const realAuth = auth && auth.Code !== DEMO_CODE ? auth : null
-  const rawBridge = useStudioDanmakuBridge({
-    autoConnect: Boolean(realAuth?.Code),
-    externalAuth: realAuth,
-  })
-
-  useEffect(() => {
-    return rawBridge.onEvent((ev) => {
-      simEmitter.emit(ev)
-    })
-  }, [rawBridge, simEmitter])
-
-  const emitSimulatedEvent = useCallback(
-    (partial?: Partial<DanmakuEventModel>): DanmakuEventModel => {
-      const idx = Math.floor(Math.random() * SAMPLE_UNAMES.length)
-      const uname = partial?.uname ?? SAMPLE_UNAMES[idx]!
-      const ev: DanmakuEventModel = {
-        id: `sim-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        kind: 'danmaku',
-        roomId: rawBridge.roomId || 223344,
-        timestamp: Date.now(),
-        uid: 100000 + Math.floor(Math.random() * 900000),
-        openId: `open-sim-${uname}`,
-        uname,
-        uface: '',
-        guardLevel: (idx % 4) as 0 | 1 | 2 | 3,
-        fansMedalLevel: 10 + idx * 3,
-        fansMedalName: '璃音',
-        fansMedalWearing: true,
-        msg: partial?.msg ?? SAMPLE_MSGS[idx % SAMPLE_MSGS.length]!,
-        ...partial,
-      }
-      simEmitter.emit(ev)
-      setSimEventCount((c) => c + 1)
-      return ev
-    },
-    [rawBridge.roomId, simEmitter],
-  )
-
-  const syncUrlParams = useCallback((nextAuth: OpenLiveAuthInfo | null) => {
-    if (typeof window === 'undefined') return
-    const url = new URL(window.location.href)
-    for (const k of ['Code', 'code', 'Mid', 'mid', 'Caller', 'caller', 'CodeSign', 'Timestamp']) {
-      url.searchParams.delete(k)
-    }
-    if (nextAuth?.Code) {
-      url.searchParams.set('Code', nextAuth.Code)
-      if (nextAuth.Mid) url.searchParams.set('Mid', nextAuth.Mid)
-      if (nextAuth.Caller) url.searchParams.set('Caller', nextAuth.Caller)
-      if (nextAuth.CodeSign) url.searchParams.set('CodeSign', nextAuth.CodeSign)
-      if (nextAuth.Timestamp) url.searchParams.set('Timestamp', nextAuth.Timestamp)
-    }
-    window.history.replaceState(null, '', url.pathname + url.search + url.hash)
-  }, [])
-
-  const applyManualAuth = useCallback(
-    (nextCode: string) => {
-      const trimmed = nextCode.trim()
-      if (!trimmed) {
-        setAuth(null)
-        setDemoPreview(false)
-        syncUrlParams(null)
-        return
-      }
-      const next: OpenLiveAuthInfo = {
-        Code: trimmed,
-        Mid: auth?.Mid ?? '',
-        Caller: auth?.Caller ?? '',
-        CodeSign: auth?.CodeSign ?? '',
-        Timestamp: auth?.Timestamp ?? '',
-        code: trimmed,
-        mid: auth?.Mid ?? '',
-        caller: auth?.Caller ?? '',
-        codeSign: auth?.CodeSign ?? '',
-        timestamp: auth?.Timestamp ?? '',
-      }
-      setAuth(next)
-      setDemoPreview(trimmed === DEMO_CODE)
-      syncUrlParams(next)
-    },
-    [auth?.Caller, auth?.CodeSign, auth?.Mid, auth?.Timestamp, syncUrlParams],
-  )
-
-  const enterDemoPreview = useCallback(() => {
-    const next: OpenLiveAuthInfo = {
-      Code: DEMO_CODE,
-      Mid: '',
-      Caller: 'demo',
-      CodeSign: '',
-      Timestamp: '',
-      code: DEMO_CODE,
-      mid: '',
-      caller: 'demo',
-      codeSign: '',
-      timestamp: '',
-    }
-    setAuth(next)
-    setDemoPreview(true)
-    syncUrlParams(next)
-  }, [syncUrlParams])
-
-  const clearAuth = useCallback(() => {
-    rawBridge.disconnect()
-    setAuth(null)
-    setDemoPreview(false)
-    syncUrlParams(null)
-  }, [rawBridge, syncUrlParams])
-
-  const isDemoPreview = demoPreview || auth?.Code === DEMO_CODE
-  const code = auth?.Code ?? ''
-  const hasCode = Boolean(code.trim())
-  const searchSuffix = buildOpenLiveSearchSuffix(auth)
-
-  const effectiveBridge = useMemo<StudioDanmakuBridgeState>(() => {
-    if (isDemoPreview) {
-      return {
-        status: 'connected',
-        roomId: 223344,
-        anchorName: '开放平台演示直播间',
-        anchorAvatar: '',
-        gameId: 'demo-open-live',
-        sessionInfo: {
-          game_info: { game_id: 'demo-open-live' },
-          anchor_info: {
-            room_id: 223344,
-            uid: 10001,
-            uname: '开放平台演示直播间',
-            uface: '',
-          },
-        },
-        error: '',
-        isServerFetcherOnline: false,
-        eventCount: simEventCount,
-        connect: async () => {
-          toast.success('本地演示连接已就绪')
-        },
-        disconnect: () => {
-          setDemoPreview(false)
-        },
-        onEvent: (handler) => simEmitter.on('*', handler),
-      }
-    }
-    return {
-      ...rawBridge,
-      eventCount: rawBridge.eventCount + simEventCount,
-      onEvent: (handler) => simEmitter.on('*', handler),
-    }
-  }, [isDemoPreview, rawBridge, simEmitter, simEventCount])
-
-  return {
-    auth,
-    code,
-    hasCode,
-    isDemoPreview,
-    searchSuffix,
-    bridge: effectiveBridge,
-    emitSimulatedEvent,
-    applyManualAuth,
-    enterDemoPreview,
-    clearAuth,
-  }
-}
-
 interface OpenLiveShellProps {
   controller: OpenLiveControllerState
   activeKey: string
@@ -363,7 +121,8 @@ export function OpenLiveShell({
   children,
 }: OpenLiveShellProps) {
   const navigate = useNavigate()
-  const { mode, cycleTheme } = useStudioTheme()
+  const mode = useStudioTheme((state) => state.mode)
+  const cycleTheme = useStudioTheme((state) => state.cycleTheme)
   const [siderCollapsed, setSiderCollapsed] = useState(false)
   const [bannerDismissed, setBannerDismissed] = useState(false)
   const [codeDialogOpen, setCodeDialogOpen] = useState(false)

@@ -31,7 +31,7 @@ import {
 import { Download, Edit3, FilterX, RefreshCw, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
-import { useAccount } from '../../auth/useAccount'
+import { useAccountDemoMode } from '../../auth/useAccount'
 import { getOrderStatusLabel, getOrderStatusTone } from '../manage/point/PointOrderDetailSheet'
 import {
   downloadCsv,
@@ -62,7 +62,7 @@ interface OrgOrdersTabProps {
 }
 
 export function OrgOrdersTab({ orgId, streamerOptions, refreshTick }: OrgOrdersTabProps) {
-  const { isDemoMode } = useAccount()
+  const isDemoMode = useAccountDemoMode()
   const queryClient = useQueryClient()
 
   const [streamerFilter, setStreamerFilter] = useState<string>('all')

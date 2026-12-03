@@ -37,7 +37,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
-import { useAccount } from '../../../../auth/useAccount'
+import { useAccountDemoMode } from '../../../../auth/useAccount'
 import { getApiFanProfileDetail, postApiFanProfileQuickNote, postApiFanProfileStar } from './api'
 import { FanBasicTab, FanRecordsTab, FanSongsAndAiTab, FanTodosAndNotesTab } from './FanDetailTabs'
 import { FanMemoryBookletDialog } from './FanDialogs'
@@ -185,7 +185,7 @@ function FanProfileDetailBody({
   onDirtyChange: (dirty: boolean) => void
   onNavigate: (dir: 'prev' | 'next') => void
 }) {
-  const { isDemoMode } = useAccount()
+  const isDemoMode = useAccountDemoMode()
   const [loading, setLoading] = useState(!isDemoMode)
   const [togglingStar, setTogglingStar] = useState(false)
   const [bookletOpen, setBookletOpen] = useState(false)

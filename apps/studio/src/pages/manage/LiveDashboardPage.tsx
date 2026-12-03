@@ -2,6 +2,7 @@ import { useRouter } from '@tanstack/react-router'
 import { useRealtimeTopic } from '@vtsuru/api'
 import { EventDataTypes, type DanmakuModel } from '@vtsuru/api/generated'
 import {
+  createDashboardEventStream,
   fromDanmakuEventModel,
   LiveDashboardView,
   type DanmakuConnectionInfo,
@@ -12,6 +13,7 @@ import {
 import { toast } from '@vtsuru/ui'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import type { AccountInfo } from '../../auth/account'
 import { useAccount } from '../../auth/useAccount'
 import { useStudioDanmakuBridge } from '../../realtime/useStudioDanmakuBridge'
 
@@ -93,20 +95,29 @@ function formatSpeechText(ev: DashboardEvent): string {
 }
 
 export default function LiveDashboardPage() {
-  const router = useRouter()
   const { account, isDemoMode } = useAccount()
+  return (
+    <LiveDashboardRoom
+      key={isDemoMode ? 'demo' : account?.id}
+      account={account}
+      isDemoMode={isDemoMode}
+    />
+  )
+}
+
+function LiveDashboardRoom({
+  account,
+  isDemoMode,
+}: {
+  account: AccountInfo | null
+  isDemoMode: boolean
+}) {
+  const router = useRouter()
   const bridge = useStudioDanmakuBridge({ autoConnect: true })
 
-  const [externalEvents, setExternalEvents] = useState<DashboardEvent[]>([])
+  const [stream] = useState(createDashboardEventStream)
   const seqRef = useRef(0)
-
-  const appendEvent = useCallback((ev: DashboardEvent | null) => {
-    if (!ev) return
-    setExternalEvents((prev) => {
-      if (prev.some((item) => item.id === ev.id)) return prev
-      return [...prev.slice(-1999), ev]
-    })
-  }, [])
+  const { onEvent } = bridge
 
   // --- 轻量 Web Speech 播报队列（供播控台顶部胶囊与右键朗读） ---
   const [canSpeech, setCanSpeech] = useState(false)
@@ -192,16 +203,20 @@ export default function LiveDashboardPage() {
     [pumpSpeechQueue],
   )
 
-  useEffect(() => {
-    return bridge.onEvent((model) => {
-      const ev = fromDanmakuEventModel(model)
-      appendEvent(ev)
-      if (ev) {
-        const text = formatSpeechText(ev)
-        if (text) enqueueSpeechText(text)
-      }
-    })
-  }, [appendEvent, bridge, enqueueSpeechText])
+  const receiveEvent = useCallback(
+    (event: DashboardEvent | null) => {
+      if (!event) return
+      stream.getState().append(event)
+      const text = formatSpeechText(event)
+      if (text) enqueueSpeechText(text)
+    },
+    [stream, enqueueSpeechText],
+  )
+
+  useEffect(
+    () => onEvent((event) => receiveEvent(fromDanmakuEventModel(event))),
+    [onEvent, receiveEvent],
+  )
 
   const userEventsTopic =
     !isDemoMode && bridge.isServerFetcherOnline && account?.id && account.id > 0
@@ -213,12 +228,7 @@ export default function LiveDashboardPage() {
     'NewDanmaku',
     (payload) => {
       seqRef.current += 1
-      const ev = mapSignalRDanmaku(payload as DanmakuModel, seqRef.current)
-      appendEvent(ev)
-      if (ev) {
-        const text = formatSpeechText(ev)
-        if (text) enqueueSpeechText(text)
-      }
+      receiveEvent(mapSignalRDanmaku(payload as DanmakuModel, seqRef.current))
     },
     { enabled: Boolean(userEventsTopic) },
   )
@@ -335,7 +345,7 @@ export default function LiveDashboardPage() {
         accountName={account?.name}
         biliAuthCode={account?.biliAuthCode}
         isDemoMode={isDemoMode}
-        externalEvents={externalEvents}
+        incomingEvents={stream}
         defaultDemoRunning={isDemoMode}
         danmakuConnection={danmakuConnection}
         speech={speechState}

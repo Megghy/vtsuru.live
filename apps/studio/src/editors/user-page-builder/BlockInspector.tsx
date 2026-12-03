@@ -44,7 +44,7 @@ import { InteractionLayoutInspectorRouter } from './block-inspectors/Interaction
 import { renderMediaBlockInspector } from './block-inspectors/MediaBlockInspectors'
 import { BLOCK_CATALOG_MAP } from './blockCatalog'
 import { findParentGridInfo } from './blockTree'
-import { HOME_PAGE_KEY } from './useUserPageBuilder'
+import { HOME_PAGE_KEY } from './builderPageModel'
 
 interface BlockInspectorProps {
   settings: UserPagesSettings

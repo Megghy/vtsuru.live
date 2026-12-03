@@ -40,7 +40,7 @@ import {
 import { Code2, Maximize2, RotateCcw, Sparkles, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 
-import { useAccount } from '../../../auth/useAccount'
+import { useAccountDemoMode } from '../../../auth/useAccount'
 import {
   detectVfxMediaFormat,
   getVfxPresetMeta,
@@ -65,7 +65,7 @@ export function VfxInspector({
   canvasHeight,
   onUpdateLayer,
 }: VfxInspectorProps) {
-  const { isDemoMode } = useAccount()
+  const isDemoMode = useAccountDemoMode()
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [uploading, setUploading] = useState(false)
   const [shaderDialogOpen, setShaderDialogOpen] = useState(false)

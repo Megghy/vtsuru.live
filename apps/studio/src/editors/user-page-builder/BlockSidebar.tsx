@@ -61,7 +61,7 @@ import {
   type BlockCategory,
 } from './blockCatalog'
 import { blockContainsId, flattenBlocks, getLayoutChildrenReadonly } from './blockTree'
-import { HOME_PAGE_KEY, MAX_SUB_PAGES, validatePageSlug } from './useUserPageBuilder'
+import { HOME_PAGE_KEY, MAX_SUB_PAGES, validatePageSlug } from './builderPageModel'
 
 interface BlockSidebarProps {
   settings: UserPagesSettings

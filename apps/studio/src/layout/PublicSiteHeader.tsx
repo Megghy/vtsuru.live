@@ -15,7 +15,8 @@ export function PublicSiteHeader() {
   const location = useLocation()
   const navigate = useNavigate()
   const { account } = useAccount()
-  const { mode, cycleTheme } = useStudioTheme()
+  const mode = useStudioTheme((state) => state.mode)
+  const cycleTheme = useStudioTheme((state) => state.cycleTheme)
 
   const ThemeIcon = mode === 'dark' ? Moon : mode === 'light' ? Sun : Monitor
   const themeLabel = mode === 'dark' ? '深色模式' : mode === 'light' ? '浅色模式' : '跟随系统'

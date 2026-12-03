@@ -61,9 +61,9 @@ import { useEffect, useRef, useState } from 'react'
 
 import { useAccount } from '../../auth/useAccount'
 import { FileAssetField } from './block-inspectors/inspectorShared'
+import { HOME_PAGE_KEY } from './builderPageModel'
 import { inspectCustomCssAsync } from './cssAstGuard'
 import { resolveBuilderFileUrl, resolveFileModelUrl } from './fileResources'
-import { HOME_PAGE_KEY } from './useUserPageBuilder'
 
 interface ThemeDrawerProps {
   open: boolean

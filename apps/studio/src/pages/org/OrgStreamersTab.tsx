@@ -22,7 +22,7 @@ import {
 import { Search, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
-import { useAccount } from '../../auth/useAccount'
+import { useAccountDemoMode } from '../../auth/useAccount'
 import {
   orgCreateStreamerInvite,
   orgGetStreamerInvites,
@@ -64,7 +64,7 @@ export function OrgStreamersTab({
   onReloadStreamers,
   refreshTick,
 }: OrgStreamersTabProps) {
-  const { isDemoMode } = useAccount()
+  const isDemoMode = useAccountDemoMode()
   const queryClient = useQueryClient()
   const [search, setSearch] = useState('')
   const [creatingInvite, setCreatingInvite] = useState(false)

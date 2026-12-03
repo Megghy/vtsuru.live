@@ -41,7 +41,8 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useStore } from 'zustand'
 
 import { buildObsUrl } from '../manage/_helpers'
 import {
@@ -52,128 +53,27 @@ import {
   SONG_REQUEST_STATUS,
   type LiveRequestItem,
 } from '../manage/live-request/types'
-import { readLocalJson, writeLocalJson } from '../manage/lottery/types'
-import type { OpenLiveControllerState } from './openLiveContext'
-
-const STORAGE_KEY_ITEMS = 'vtsuru:open-live:live-request:items'
-const STORAGE_KEY_CFG = 'vtsuru:open-live:live-request:config'
-
-interface OpenLiveRequestConfig {
-  enabled: boolean
-  orderPrefix: string
-  queueMaxSize: number
-  maxPerUser: number
-  guardOnly: boolean
-  minMedalLevel: number
-  allowSC: boolean
-  scMinPrice: number
-  scIgnoreLimit: boolean
-  blacklistText: string
-}
-
-const DEFAULT_CFG: OpenLiveRequestConfig = {
-  enabled: true,
-  orderPrefix: '点歌',
-  queueMaxSize: 40,
-  maxPerUser: 2,
-  guardOnly: false,
-  minMedalLevel: 0,
-  allowSC: true,
-  scMinPrice: 30,
-  scIgnoreLimit: true,
-  blacklistText: '',
-}
+import { writeLocalJson } from '../manage/lottery/types'
+import { createRequestStore, STORAGE_KEY_CFG, STORAGE_KEY_ITEMS } from './requestStore'
+import type { OpenLiveControllerState } from './useOpenLiveController'
 
 export function OpenLiveRequestConsole({ controller }: { controller: OpenLiveControllerState }) {
   const { bridge, code, emitSimulatedEvent } = controller
   const roomId = bridge.roomId
 
-  const [items, setItems] = useState<LiveRequestItem[]>(() =>
-    readLocalJson<LiveRequestItem[]>(STORAGE_KEY_ITEMS, []),
-  )
-  const [cfg, setCfg] = useState<OpenLiveRequestConfig>(() => ({
-    ...DEFAULT_CFG,
-    ...readLocalJson<Partial<OpenLiveRequestConfig>>(STORAGE_KEY_CFG, {}),
-  }))
+  const [store] = useState(createRequestStore)
+  const cfg = useStore(store, (state) => state.cfg)
+  const items = useStore(store, (state) => state.items)
+  const { updateConfig, updateItems, receiveEvent } = store.getState()
   const [tab, setTab] = useState<'queue' | 'history' | 'settings'>('queue')
   const [manualOpen, setManualOpen] = useState(false)
   const [manualSong, setManualSong] = useState('')
   const [manualRequester, setManualRequester] = useState('')
 
-  const cfgRef = useRef(cfg)
-  const itemsRef = useRef(items)
-  useEffect(() => {
-    cfgRef.current = cfg
-    writeLocalJson(STORAGE_KEY_CFG, cfg)
-  }, [cfg])
-
-  useEffect(() => {
-    itemsRef.current = items
-    writeLocalJson(STORAGE_KEY_ITEMS, items)
-  }, [items])
-
-  useEffect(() => {
-    return bridge.onEvent((event) => {
-      const c = cfgRef.current
-      if (!c.enabled) return
-
-      const isSc = event.kind === 'sc'
-      if (event.kind !== 'danmaku' && !isSc) return
-      if (isSc && !c.allowSC) return
-
-      const rawMsg = (event.msg ?? '').trim()
-      const prefix = c.orderPrefix.trim()
-      let songName = ''
-      if (prefix) {
-        if (!rawMsg.startsWith(prefix)) return
-        songName = rawMsg.slice(prefix.length).trim()
-      } else {
-        songName = rawMsg
-      }
-      if (!songName) return
-
-      const blacklist = c.blacklistText
-        .split(/\r?\n/)
-        .map((s) => s.trim().toLowerCase())
-        .filter(Boolean)
-      if (blacklist.some((kw) => songName.toLowerCase().includes(kw))) return
-
-      const scBypass = isSc && c.scIgnoreLimit && (event.price ?? 0) >= c.scMinPrice
-      if (!scBypass) {
-        if (c.guardOnly && event.guardLevel === 0) return
-        if (c.minMedalLevel > 0 && (event.fansMedalLevel ?? 0) < c.minMedalLevel) return
-      }
-
-      const active = itemsRef.current.filter(
-        (i) => i.status === SONG_REQUEST_STATUS.Waiting || i.status === SONG_REQUEST_STATUS.Singing,
-      )
-      if (c.queueMaxSize > 0 && active.length >= c.queueMaxSize) return
-      if (c.maxPerUser > 0) {
-        const userCount = active.filter((i) => i.user?.name === event.uname).length
-        if (userCount >= c.maxPerUser) return
-      }
-
-      const newItem: LiveRequestItem = {
-        id: Date.now() + Math.floor(Math.random() * 1000),
-        songName,
-        status: SONG_REQUEST_STATUS.Waiting,
-        from: isSc ? SONG_REQUEST_FROM.SC : SONG_REQUEST_FROM.Danmaku,
-        price: isSc ? (event.price ?? 0) : null,
-        pointRefunded: false,
-        priorityLevel: isSc ? 10 : 0,
-        isPinned: false,
-        user: {
-          name: event.uname,
-          uid: event.uid,
-          guard_level: event.guardLevel,
-          fans_medal_level: event.fansMedalLevel,
-          fans_medal_name: event.fansMedalName,
-        },
-        createAt: Date.now(),
-      }
-      setItems((prev) => [...prev, newItem])
-    })
-  }, [bridge])
+  useEffect(() => writeLocalJson(STORAGE_KEY_CFG, cfg), [cfg])
+  useEffect(() => writeLocalJson(STORAGE_KEY_ITEMS, items), [items])
+  const { onEvent } = bridge
+  useEffect(() => onEvent(receiveEvent), [onEvent, receiveEvent])
 
   const singingItem = useMemo(
     () => items.find((i) => i.status === SONG_REQUEST_STATUS.Singing) ?? null,
@@ -206,7 +106,7 @@ export function OpenLiveRequestConsole({ controller }: { controller: OpenLiveCon
   })
 
   const startSinging = (id: number) => {
-    setItems((prev) =>
+    updateItems((prev) =>
       prev.map((item) => {
         if (item.id === id) {
           return { ...item, status: SONG_REQUEST_STATUS.Singing, startSingAt: Date.now() }
@@ -220,13 +120,13 @@ export function OpenLiveRequestConsole({ controller }: { controller: OpenLiveCon
   }
 
   const finishItem = (id: number, status: 2 | 3) => {
-    setItems((prev) =>
+    updateItems((prev) =>
       prev.map((item) => (item.id === id ? { ...item, status, finishAt: Date.now() } : item)),
     )
   }
 
   const togglePin = (id: number) => {
-    setItems((prev) =>
+    updateItems((prev) =>
       prev.map((item) => (item.id === id ? { ...item, isPinned: !item.isPinned } : item)),
     )
   }
@@ -248,7 +148,7 @@ export function OpenLiveRequestConsole({ controller }: { controller: OpenLiveCon
       user: { name: manualRequester.trim() || '主播手动添加' },
       createAt: Date.now(),
     }
-    setItems((prev) => [...prev, nextItem])
+    updateItems((prev) => [...prev, nextItem])
     setManualSong('')
     setManualRequester('')
     setManualOpen(false)
@@ -276,7 +176,7 @@ export function OpenLiveRequestConsole({ controller }: { controller: OpenLiveCon
           </StatusBadge>
           <Switch
             checked={cfg.enabled}
-            onCheckedChange={(v) => setCfg((c) => ({ ...c, enabled: Boolean(v) }))}
+            onCheckedChange={(v) => updateConfig((c) => ({ ...c, enabled: Boolean(v) }))}
           />
         </div>
 
@@ -374,7 +274,9 @@ export function OpenLiveRequestConsole({ controller }: { controller: OpenLiveCon
                 confirmText="清空"
                 destructive
                 onConfirm={() =>
-                  setItems((prev) => prev.filter((i) => i.status !== SONG_REQUEST_STATUS.Waiting))
+                  updateItems((prev) =>
+                    prev.filter((i) => i.status !== SONG_REQUEST_STATUS.Waiting),
+                  )
                 }
               >
                 <Button
@@ -495,7 +397,7 @@ export function OpenLiveRequestConsole({ controller }: { controller: OpenLiveCon
                 variant="outline"
                 disabled={historyItems.length === 0}
                 onClick={() =>
-                  setItems((prev) =>
+                  updateItems((prev) =>
                     prev.filter(
                       (i) =>
                         i.status === SONG_REQUEST_STATUS.Waiting ||
@@ -550,7 +452,7 @@ export function OpenLiveRequestConsole({ controller }: { controller: OpenLiveCon
                 <FormField label="点歌指令前缀">
                   <Input
                     value={cfg.orderPrefix}
-                    onChange={(e) => setCfg((c) => ({ ...c, orderPrefix: e.target.value }))}
+                    onChange={(e) => updateConfig((c) => ({ ...c, orderPrefix: e.target.value }))}
                     placeholder="默认：点歌"
                   />
                 </FormField>
@@ -559,7 +461,7 @@ export function OpenLiveRequestConsole({ controller }: { controller: OpenLiveCon
                     min={1}
                     max={200}
                     value={cfg.queueMaxSize}
-                    onValueChange={(v) => setCfg((c) => ({ ...c, queueMaxSize: v ?? 40 }))}
+                    onValueChange={(v) => updateConfig((c) => ({ ...c, queueMaxSize: v ?? 40 }))}
                   />
                 </FormField>
                 <FormField label="单人同时待播上限">
@@ -567,7 +469,7 @@ export function OpenLiveRequestConsole({ controller }: { controller: OpenLiveCon
                     min={1}
                     max={20}
                     value={cfg.maxPerUser}
-                    onValueChange={(v) => setCfg((c) => ({ ...c, maxPerUser: v ?? 2 }))}
+                    onValueChange={(v) => updateConfig((c) => ({ ...c, maxPerUser: v ?? 2 }))}
                   />
                 </FormField>
               </div>
@@ -578,14 +480,14 @@ export function OpenLiveRequestConsole({ controller }: { controller: OpenLiveCon
                     min={0}
                     max={40}
                     value={cfg.minMedalLevel}
-                    onValueChange={(v) => setCfg((c) => ({ ...c, minMedalLevel: v ?? 0 }))}
+                    onValueChange={(v) => updateConfig((c) => ({ ...c, minMedalLevel: v ?? 0 }))}
                   />
                 </FormField>
                 <FormField label="SC 最低金额 (元)">
                   <NumberField
                     min={1}
                     value={cfg.scMinPrice}
-                    onValueChange={(v) => setCfg((c) => ({ ...c, scMinPrice: v ?? 30 }))}
+                    onValueChange={(v) => updateConfig((c) => ({ ...c, scMinPrice: v ?? 30 }))}
                   />
                 </FormField>
               </div>
@@ -593,13 +495,13 @@ export function OpenLiveRequestConsole({ controller }: { controller: OpenLiveCon
               <SettingRow title="仅限大航海点歌">
                 <Checkbox
                   checked={cfg.guardOnly}
-                  onCheckedChange={(v) => setCfg((c) => ({ ...c, guardOnly: Boolean(v) }))}
+                  onCheckedChange={(v) => updateConfig((c) => ({ ...c, guardOnly: Boolean(v) }))}
                 />
               </SettingRow>
               <SettingRow title="允许醒目留言 (SC) 点歌">
                 <Checkbox
                   checked={cfg.allowSC}
-                  onCheckedChange={(v) => setCfg((c) => ({ ...c, allowSC: Boolean(v) }))}
+                  onCheckedChange={(v) => updateConfig((c) => ({ ...c, allowSC: Boolean(v) }))}
                 />
               </SettingRow>
               <SettingRow
@@ -608,7 +510,9 @@ export function OpenLiveRequestConsole({ controller }: { controller: OpenLiveCon
               >
                 <Checkbox
                   checked={cfg.scIgnoreLimit}
-                  onCheckedChange={(v) => setCfg((c) => ({ ...c, scIgnoreLimit: Boolean(v) }))}
+                  onCheckedChange={(v) =>
+                    updateConfig((c) => ({ ...c, scIgnoreLimit: Boolean(v) }))
+                  }
                 />
               </SettingRow>
 
@@ -619,7 +523,7 @@ export function OpenLiveRequestConsole({ controller }: { controller: OpenLiveCon
                 <Textarea
                   rows={3}
                   value={cfg.blacklistText}
-                  onChange={(e) => setCfg((c) => ({ ...c, blacklistText: e.target.value }))}
+                  onChange={(e) => updateConfig((c) => ({ ...c, blacklistText: e.target.value }))}
                   placeholder="输入屏蔽曲目或关键词..."
                 />
               </FormField>

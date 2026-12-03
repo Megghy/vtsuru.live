@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   collapseRepeatedDanmaku,
   computeDanmakuPulse,
+  createDashboardEventStream,
   createEventSearchPredicate,
   exportEventsToCsv,
   exportEventsToJson,
@@ -343,5 +344,24 @@ describe('types and exports', () => {
 
     const byRecent = createEventSearchPredicate('time:10m', undefined, BASE_TIME)
     expect(events.filter(byRecent).map((e) => e.id)).toEqual(['n1'])
+  })
+})
+
+describe('dashboard event stream', () => {
+  it('keeps the most recent 2000 events, deduplicates them and isolates mounted dashboards', () => {
+    const stream = createDashboardEventStream()
+    const other = createDashboardEventStream()
+    const { append } = stream.getState()
+    const event = SAMPLE_EVENTS[0]!
+
+    for (let id = 0; id <= 2000; id++) append({ ...event, id: String(id) })
+
+    const snapshot = stream.getState().events
+    expect(snapshot).toHaveLength(2000)
+    expect(snapshot[0]?.id).toBe('1')
+    expect(snapshot.at(-1)?.id).toBe('2000')
+    append({ ...event, id: '1' })
+    expect(stream.getState().events).toBe(snapshot)
+    expect(other.getState().events).toEqual([])
   })
 })

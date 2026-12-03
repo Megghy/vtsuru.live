@@ -1,3 +1,5 @@
+import { createStore } from 'zustand/vanilla'
+
 import { userKeyOf, type DashboardEvent } from './types'
 
 interface CardUser {
@@ -6,7 +8,7 @@ interface CardUser {
   lastAt: number
 }
 
-export interface DanmakuCard {
+interface DanmakuCard {
   text: string
   display: DashboardEvent
   count: number
@@ -14,7 +16,7 @@ export interface DanmakuCard {
   users: Map<string, CardUser>
 }
 
-export interface CardGridOptions {
+interface CardGridOptions {
   autoHide: boolean
   autoHideThreshold: number
   autoHideSeconds: number
@@ -27,7 +29,7 @@ function normalizeCardText(msg: string): string {
 /**
  * 卡片模式：固定槽位，相同内容原地累加，满格时覆盖最早沉寂槽位（悬停保护槽除外）。
  */
-export class CardGrid {
+class CardGrid {
   slots: Array<DanmakuCard | null>
   muted = new Map<string, number>()
   hidden = new Set<string>()
@@ -74,22 +76,20 @@ export class CardGrid {
     if (existingIdx >= 0) {
       const card = this.slots[existingIdx]
       if (!card) return
-      card.count += 1
-      card.lastAt = event.timestamp
-      card.display = event
+      const users = new Map(card.users)
       const userKey = userKeyOf(event)
-      const user = card.users.get(userKey)
-      if (user) {
-        user.count += 1
-        user.lastAt = event.timestamp
-        user.uname = event.username
-      } else {
-        card.users.set(userKey, { uname: event.username, count: 1, lastAt: event.timestamp })
-      }
-
-      if (options.autoHide && card.count >= options.autoHideThreshold) {
+      const user = users.get(userKey)
+      users.set(userKey, {
+        uname: event.username,
+        count: (user?.count ?? 0) + 1,
+        lastAt: event.timestamp,
+      })
+      const count = card.count + 1
+      if (options.autoHide && count >= options.autoHideThreshold) {
         this.muted.set(text, event.timestamp + options.autoHideSeconds * 1000)
         this.slots[existingIdx] = null
+      } else {
+        this.slots[existingIdx] = { ...card, count, lastAt: event.timestamp, display: event, users }
       }
       return
     }
@@ -114,8 +114,45 @@ export class CardGrid {
     this.hidden.add(card.text)
     this.slots[index] = null
   }
+}
 
-  clear(): void {
-    this.slots = this.slots.map(() => null)
-  }
+interface CardGridState {
+  slots: readonly (DanmakuCard | null)[]
+  victim: number | undefined
+  ingest: (events: DashboardEvent[], options: CardGridOptions) => void
+  resize: (size: number) => void
+  hide: (index: number) => void
+  protect: (index: number | undefined) => void
+}
+
+export function createCardGridStore(initialSize: number) {
+  const grid = new CardGrid(initialSize)
+  return createStore<CardGridState>((set) => {
+    function publish() {
+      set({ slots: [...grid.slots], victim: grid.nextVictim() })
+    }
+    return {
+      slots: [...grid.slots],
+      victim: undefined,
+      ingest: (events, options) => {
+        if (!events.length) return
+        for (const event of events) grid.ingest(event, options)
+        publish()
+      },
+      resize: (size) => {
+        const previous = grid.slots
+        grid.resize(size)
+        if (previous !== grid.slots) publish()
+      },
+      hide: (index) => {
+        if (!grid.slots[index]) return
+        grid.hide(index)
+        publish()
+      },
+      protect: (index) => {
+        grid.protectedIndex = index
+        set({ victim: grid.nextVictim() })
+      },
+    }
+  })
 }

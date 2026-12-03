@@ -44,38 +44,40 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useStore } from 'zustand'
 
 import { buildObsUrl } from '../manage/_helpers'
 import {
-  DEFAULT_LIVE_LOTTERY_OPTION,
   formatLotteryAvatar,
   getLiveLotteryUserKey,
   getSecureRandomInt,
-  isLiveUserValid,
-  readLocalJson,
   STORAGE_KEY_LIVE_HISTORY,
   STORAGE_KEY_LIVE_OPTION,
   writeLocalJson,
-  type LiveLotteryHistoryItem,
-  type LiveLotteryOption,
 } from '../manage/lottery/types'
-import type { OpenLiveControllerState } from './openLiveContext'
+import { createLotteryStore } from './lotteryStore'
+import type { OpenLiveControllerState } from './useOpenLiveController'
 
 export function OpenLiveLotteryConsole({ controller }: { controller: OpenLiveControllerState }) {
   const { bridge, code, emitSimulatedEvent } = controller
   const roomId = bridge.roomId
 
-  const [option, setOption] = useState<LiveLotteryOption>(() => ({
-    ...DEFAULT_LIVE_LOTTERY_OPTION,
-    ...readLocalJson<Partial<LiveLotteryOption>>(STORAGE_KEY_LIVE_OPTION, {}),
-  }))
-  const [history, setHistory] = useState<LiveLotteryHistoryItem[]>(() =>
-    readLocalJson<LiveLotteryHistoryItem[]>(STORAGE_KEY_LIVE_HISTORY, []),
-  )
-  const [users, setUsers] = useState<LiveLotteryUserInfo[]>([])
-  const [winners, setWinners] = useState<LiveLotteryUserInfo[]>([])
-  const [isCapturing, setIsCapturing] = useState(true)
+  const [store] = useState(createLotteryStore)
+  const option = useStore(store, (state) => state.option)
+  const history = useStore(store, (state) => state.history)
+  const users = useStore(store, (state) => state.users)
+  const winners = useStore(store, (state) => state.winners)
+  const isCapturing = useStore(store, (state) => state.isCapturing)
+  const {
+    updateOption,
+    updateUsers,
+    setWinners,
+    updateHistory,
+    toggleCapture,
+    resetPool,
+    receiveEvent,
+  } = store.getState()
   const [isDrawing, setIsDrawing] = useState(false)
 
   const [addModalOpen, setAddModalOpen] = useState(false)
@@ -88,46 +90,10 @@ export function OpenLiveLotteryConsole({ controller }: { controller: OpenLiveCon
   )
   const [obsMode, setObsMode] = useState<'card' | 'banner' | 'compact' | 'grid'>('card')
 
-  const usersRef = useRef(users)
-  useEffect(() => {
-    usersRef.current = users
-  }, [users])
-
-  useEffect(() => {
-    writeLocalJson(STORAGE_KEY_LIVE_OPTION, option)
-  }, [option])
-
-  useEffect(() => {
-    writeLocalJson(STORAGE_KEY_LIVE_HISTORY, history)
-  }, [history])
-
-  useEffect(() => {
-    return bridge.onEvent((event) => {
-      if (!isCapturing) return
-      if (option.type === 'danmaku' && event.kind !== 'danmaku') return
-      if (option.type === 'gift' && event.kind !== 'gift') return
-
-      const candidate: LiveLotteryUserInfo = {
-        uId: event.uid,
-        openId: event.openId ?? '',
-        name: event.uname,
-        avatar: event.uface ?? '',
-        fans_medal_level: event.fansMedalLevel ?? 0,
-        fans_medal_name: event.fansMedalName ?? '',
-        fans_medal_wearing_status: Boolean(event.fansMedalWearing),
-        guard_level: event.guardLevel ?? 0,
-      }
-      const key = getLiveLotteryUserKey(candidate)
-      if (!key) return
-      if (usersRef.current.some((u) => getLiveLotteryUserKey(u) === key)) return
-      if (!isLiveUserValid(candidate, event, option)) return
-
-      setUsers((prev) => {
-        if (prev.some((u) => getLiveLotteryUserKey(u) === key)) return prev
-        return [...prev, candidate]
-      })
-    })
-  }, [bridge, isCapturing, option])
+  useEffect(() => writeLocalJson(STORAGE_KEY_LIVE_OPTION, option), [option])
+  useEffect(() => writeLocalJson(STORAGE_KEY_LIVE_HISTORY, history), [history])
+  const { onEvent } = bridge
+  useEffect(() => onEvent(receiveEvent), [onEvent, receiveEvent])
 
   const obsUrl = buildObsUrl('/obs/live-lottery', {
     code: code || undefined,
@@ -158,7 +124,7 @@ export function OpenLiveLotteryConsole({ controller }: { controller: OpenLiveCon
         if (chosen) picked.push(chosen)
       }
       setWinners(picked)
-      setHistory((prev) => [{ users: picked, time: Date.now() }, ...prev].slice(0, 50))
+      updateHistory((prev) => [{ users: picked, time: Date.now() }, ...prev].slice(0, 50))
       toast.success(`已抽出 ${picked.length} 位中奖观众`)
     } finally {
       setIsDrawing(false)
@@ -197,7 +163,7 @@ export function OpenLiveLotteryConsole({ controller }: { controller: OpenLiveCon
       fans_medal_wearing_status: manualMedalLevel > 0,
       guard_level: 0,
     }
-    setUsers((prev) => [...prev, candidate])
+    updateUsers((prev) => [...prev, candidate])
     setManualName('')
     setAddModalOpen(false)
     toast.success(`已将「${name}」加入抽奖池`)
@@ -217,7 +183,7 @@ export function OpenLiveLotteryConsole({ controller }: { controller: OpenLiveCon
         <div className="flex items-center gap-2 flex-wrap">
           <Button
             variant={isCapturing ? 'outline' : 'brand'}
-            onClick={() => setIsCapturing((v) => !v)}
+            onClick={toggleCapture}
           >
             {isCapturing ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
             {isCapturing ? '暂停收集' : '开始收集'}
@@ -264,7 +230,7 @@ export function OpenLiveLotteryConsole({ controller }: { controller: OpenLiveCon
               <Select
                 value={option.type}
                 onValueChange={(v) => {
-                  if (v === 'danmaku' || v === 'gift') setOption((o) => ({ ...o, type: v }))
+                  if (v === 'danmaku' || v === 'gift') updateOption((o) => ({ ...o, type: v }))
                 }}
               >
                 <SelectTrigger className="w-full">
@@ -284,7 +250,7 @@ export function OpenLiveLotteryConsole({ controller }: { controller: OpenLiveCon
                     value={option.danmakuFilterType}
                     onValueChange={(v) => {
                       if (v === 'all' || v === 'contains' || v === 'regex') {
-                        setOption((o) => ({ ...o, danmakuFilterType: v }))
+                        updateOption((o) => ({ ...o, danmakuFilterType: v }))
                       }
                     }}
                   >
@@ -301,7 +267,9 @@ export function OpenLiveLotteryConsole({ controller }: { controller: OpenLiveCon
                 <FormField label="弹幕口令">
                   <Input
                     value={option.danmakuKeyword}
-                    onChange={(e) => setOption((o) => ({ ...o, danmakuKeyword: e.target.value }))}
+                    onChange={(e) =>
+                      updateOption((o) => ({ ...o, danmakuKeyword: e.target.value }))
+                    }
                     placeholder="留空不限内容"
                   />
                 </FormField>
@@ -311,7 +279,7 @@ export function OpenLiveLotteryConsole({ controller }: { controller: OpenLiveCon
                 <FormField label="指定礼物名称">
                   <Input
                     value={option.giftName}
-                    onChange={(e) => setOption((o) => ({ ...o, giftName: e.target.value }))}
+                    onChange={(e) => updateOption((o) => ({ ...o, giftName: e.target.value }))}
                     placeholder="留空任意礼物"
                   />
                 </FormField>
@@ -320,7 +288,7 @@ export function OpenLiveLotteryConsole({ controller }: { controller: OpenLiveCon
                     min={0}
                     step={0.1}
                     value={option.giftMinPrice}
-                    onValueChange={(v) => setOption((o) => ({ ...o, giftMinPrice: v ?? 0 }))}
+                    onValueChange={(v) => updateOption((o) => ({ ...o, giftMinPrice: v ?? 0 }))}
                   />
                 </FormField>
               </div>
@@ -332,7 +300,7 @@ export function OpenLiveLotteryConsole({ controller }: { controller: OpenLiveCon
                   min={1}
                   max={100}
                   value={option.resultCount}
-                  onValueChange={(v) => setOption((o) => ({ ...o, resultCount: v ?? 1 }))}
+                  onValueChange={(v) => updateOption((o) => ({ ...o, resultCount: v ?? 1 }))}
                 />
               </FormField>
               <FormField label="最低粉丝牌等级">
@@ -342,7 +310,7 @@ export function OpenLiveLotteryConsole({ controller }: { controller: OpenLiveCon
                   value={option.needFanMedal ? option.fanCardLevel : 0}
                   onValueChange={(v) => {
                     const lv = v ?? 0
-                    setOption((o) => ({
+                    updateOption((o) => ({
                       ...o,
                       needFanMedal: lv > 0,
                       fanCardLevel: Math.max(1, lv),
@@ -358,7 +326,9 @@ export function OpenLiveLotteryConsole({ controller }: { controller: OpenLiveCon
             >
               <Checkbox
                 checked={option.needWearFanMedal}
-                onCheckedChange={(v) => setOption((o) => ({ ...o, needWearFanMedal: Boolean(v) }))}
+                onCheckedChange={(v) =>
+                  updateOption((o) => ({ ...o, needWearFanMedal: Boolean(v) }))
+                }
               />
             </SettingRow>
 
@@ -368,7 +338,7 @@ export function OpenLiveLotteryConsole({ controller }: { controller: OpenLiveCon
             >
               <Checkbox
                 checked={option.needGuard}
-                onCheckedChange={(v) => setOption((o) => ({ ...o, needGuard: Boolean(v) }))}
+                onCheckedChange={(v) => updateOption((o) => ({ ...o, needGuard: Boolean(v) }))}
               />
             </SettingRow>
 
@@ -387,8 +357,7 @@ export function OpenLiveLotteryConsole({ controller }: { controller: OpenLiveCon
                 confirmText="清空"
                 destructive
                 onConfirm={() => {
-                  setUsers([])
-                  setWinners([])
+                  resetPool()
                 }}
               >
                 <Button
@@ -494,7 +463,7 @@ export function OpenLiveLotteryConsole({ controller }: { controller: OpenLiveCon
                           size="icon-xs"
                           aria-label="移出抽奖池"
                           onClick={() =>
-                            setUsers((prev) =>
+                            updateUsers((prev) =>
                               prev.filter((item) => getLiveLotteryUserKey(item) !== key),
                             )
                           }
@@ -669,7 +638,7 @@ export function OpenLiveLotteryConsole({ controller }: { controller: OpenLiveCon
           <DialogFooter className="pt-2 border-t border-border/60">
             <Button
               variant="outline"
-              onClick={() => setHistory([])}
+              onClick={() => updateHistory(() => [])}
               disabled={history.length === 0}
             >
               清空记录

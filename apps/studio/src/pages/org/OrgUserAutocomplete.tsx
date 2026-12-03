@@ -13,7 +13,7 @@ import {
 import { Check, ChevronsUpDown, Search, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
-import { useAccount } from '../../auth/useAccount'
+import { useAccountDemoMode } from '../../auth/useAccount'
 import { searchUserAutocomplete } from './api'
 import { withImageSize } from './types'
 
@@ -53,7 +53,7 @@ export function OrgUserAutocomplete({
   onChange,
   placeholder = '输入用户名或 B 站 UID 搜索',
 }: OrgUserAutocompleteProps) {
-  const { isDemoMode } = useAccount()
+  const isDemoMode = useAccountDemoMode()
   const [open, setOpen] = useState(false)
   const [keyword, setKeyword] = useState('')
   const [loading, setLoading] = useState(false)

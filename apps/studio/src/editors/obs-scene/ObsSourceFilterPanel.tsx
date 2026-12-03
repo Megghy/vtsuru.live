@@ -53,7 +53,7 @@ import {
 } from 'lucide-react'
 import { useRef, useState } from 'react'
 
-import { useAccount } from '../../auth/useAccount'
+import { useAccountDemoMode } from '../../auth/useAccount'
 import { uploadObsSceneVfxAsset } from './obsSceneApi'
 import type { ObsLocalBridgeHandle } from './obsWebsocketBridge'
 
@@ -95,7 +95,7 @@ export function ObsSourceFilterPanel({
   onChange,
   onOpenObsLink,
 }: ObsSourceFilterPanelProps) {
-  const { isDemoMode } = useAccount()
+  const isDemoMode = useAccountDemoMode()
   const lutFileInputRef = useRef<HTMLInputElement | null>(null)
   const shaderFileInputRef = useRef<HTMLInputElement | null>(null)
 

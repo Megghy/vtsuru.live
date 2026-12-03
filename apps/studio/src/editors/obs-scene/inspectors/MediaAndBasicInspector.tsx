@@ -34,7 +34,7 @@ import {
 import { FolderInput, Maximize2, Plus, Trash2, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 
-import { useAccount } from '../../../auth/useAccount'
+import { useAccountDemoMode } from '../../../auth/useAccount'
 import { generateSceneId } from '../layerFactories'
 import { uploadObsSceneAsset } from '../obsSceneApi'
 
@@ -232,7 +232,7 @@ export function ImageLayerInspector({
   canvasHeight,
   onUpdateLayer,
 }: BasicInspectorBaseProps & { layer: ImageLayer; canvasWidth: number; canvasHeight: number }) {
-  const { isDemoMode } = useAccount()
+  const isDemoMode = useAccountDemoMode()
   const fileRef = useRef<HTMLInputElement | null>(null)
   const [uploading, setUploading] = useState(false)
 
@@ -392,7 +392,7 @@ export function MarqueeLayerInspector({
   layer,
   onUpdateLayer,
 }: BasicInspectorBaseProps & { layer: MarqueeLayer }) {
-  const { isDemoMode } = useAccount()
+  const isDemoMode = useAccountDemoMode()
   const multiRef = useRef<HTMLInputElement | null>(null)
   const [newUrl, setNewUrl] = useState('')
   const [uploading, setUploading] = useState(false)
@@ -628,7 +628,7 @@ export function SlideshowLayerInspector({
   layer,
   onUpdateLayer,
 }: BasicInspectorBaseProps & { layer: SlideshowLayer }) {
-  const { isDemoMode } = useAccount()
+  const isDemoMode = useAccountDemoMode()
   const multiRef = useRef<HTMLInputElement | null>(null)
   const [uploading, setUploading] = useState(false)
 

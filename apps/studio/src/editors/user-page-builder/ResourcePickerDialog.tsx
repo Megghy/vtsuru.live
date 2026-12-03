@@ -32,7 +32,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { useAccount } from '../../auth/useAccount'
+import { useAccountDemoMode } from '../../auth/useAccount'
 import {
   deleteBuilderFile,
   formatFileSize,
@@ -69,7 +69,7 @@ export function ResourcePickerDialog({
   title = '媒体资源库',
   onSelect,
 }: ResourcePickerDialogProps) {
-  const { isDemoMode } = useAccount()
+  const isDemoMode = useAccountDemoMode()
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [files, setFiles] = useState<APIFileModel[]>([])
   const [loading, setLoading] = useState(false)

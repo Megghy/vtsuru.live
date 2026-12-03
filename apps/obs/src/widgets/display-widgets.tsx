@@ -833,15 +833,36 @@ export function VideoCollectWidget({ config, runtime }: ObsWidgetRenderProps) {
   const showUpName = readBool(config, ['showUpName'], true)
   const fontCss = useWidgetGoogleFont(readStr(config, ['fontFamily'], ''))
 
+  const pushed = asRecord(runtime.currentVideo)
+  const currentVideo =
+    mode === 'watch' &&
+    !readBool(config, ['useSampleData'], true) &&
+    pushed?.bvid === config.currentBvid
+      ? pushed
+      : null
   const title = readStr(
-    config,
-    ['manualTitle'],
-    readStr(runtime, ['currentTitle', 'title'], '【手书】主播一周年高能名场面混剪'),
+    currentVideo,
+    ['title'],
+    readStr(
+      config,
+      ['manualTitle'],
+      readStr(runtime, ['currentTitle', 'title'], '【手书】主播一周年高能名场面混剪'),
+    ),
   )
-  const sender = readStr(config, ['manualSender'], readStr(runtime, ['sender'], '茶话会课代表'))
-  const upName = readStr(config, ['manualUpName'], '剪辑小能手')
-  const message = readStr(config, ['manualMessage'], '欢迎投递视频征集！')
-  const indexLabel = readStr(config, ['manualIndexLabel'], '1 / 12')
+  const sender = currentVideo
+    ? readStr(currentVideo, ['sender'])
+    : readStr(config, ['manualSender'], readStr(runtime, ['sender'], '茶话会课代表'))
+  const upName = currentVideo
+    ? readStr(currentVideo, ['upName'])
+    : readStr(config, ['manualUpName'], '剪辑小能手')
+  const message = currentVideo
+    ? readStr(currentVideo, ['message'])
+    : readStr(config, ['manualMessage'], '欢迎投递视频征集！')
+  const indexLabel = readStr(
+    currentVideo,
+    ['indexLabel'],
+    readStr(config, ['manualIndexLabel'], '1 / 12'),
+  )
 
   return (
     <div

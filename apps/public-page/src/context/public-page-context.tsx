@@ -15,7 +15,8 @@ import {
   type UserPagesSettings,
   type UserPageThemeConfig,
 } from '@vtsuru/scene-core/user-page'
-import { createContext, type ReactNode, useContext, useState } from 'react'
+import { createContext, type ReactNode, useContext } from 'react'
+import { create } from 'zustand'
 
 import { resolveFileUrl } from '../api/public-queries'
 import type { BiliProfile, PublicUserInfo } from '../api/types'
@@ -64,10 +65,29 @@ export interface PublicPageContextValue {
 
 const PublicPageContext = createContext<PublicPageContextValue | null>(null)
 
+const PUBLIC_THEME_STORAGE_KEY = 'vtsuru:public-theme'
+
+interface PublicThemePreference {
+  manualDark: boolean | null
+  setManualDark: (manualDark: boolean) => void
+}
+
+const usePublicTheme = create<PublicThemePreference>()((set) => ({
+  manualDark: getStoredManualDark(),
+  setManualDark: (manualDark) => {
+    try {
+      localStorage.setItem(PUBLIC_THEME_STORAGE_KEY, manualDark ? 'dark' : 'light')
+    } catch {
+      // Storage may be unavailable in embedded pages.
+    }
+    set({ manualDark })
+  },
+}))
+
 function getStoredManualDark(): boolean | null {
   if (typeof window === 'undefined') return null
   try {
-    const stored = window.localStorage.getItem('vtsuru:public-theme')
+    const stored = window.localStorage.getItem(PUBLIC_THEME_STORAGE_KEY)
     if (stored === 'dark') return true
     if (stored === 'light') return false
   } catch {
@@ -135,7 +155,8 @@ export function PublicPageProvider({
 }: PublicPageProviderProps) {
   const location = useLocation()
   const navigate = useNavigate()
-  const [manualDark, setManualDark] = useState<boolean | null>(getStoredManualDark)
+  const manualDark = usePublicTheme((state) => state.manualDark)
+  const setManualDark = usePublicTheme((state) => state.setManualDark)
 
   const { menuKey: activeMenuKey, slug: activeSlug } = resolveRouteSlice(
     location.pathname,
@@ -182,13 +203,7 @@ export function PublicPageProvider({
 
   const toggleDark = () => {
     if (themeLocked) return
-    const next = !isDark
-    setManualDark(next)
-    try {
-      window.localStorage.setItem('vtsuru:public-theme', next ? 'dark' : 'light')
-    } catch {
-      // ignore storage errors
-    }
+    setManualDark(!isDark)
   }
 
   const resolvedBg = resolvePageBackground(

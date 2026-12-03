@@ -41,7 +41,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 
-import type { CardGrid } from './cardGrid'
+import type { createCardGridStore } from './cardGrid'
 import { CardModeGrid } from './CardModeGrid'
 import { DanmakuMessageContent, EventBadges } from './DanmakuMessageContent'
 import { DanmakuPulseBar } from './DanmakuPulseBar'
@@ -55,7 +55,7 @@ export interface DanmakuStreamPanelProps {
   interactionEvents: readonly DashboardEvent[]
   pulse: DanmakuPulseResult
   emojis: EmojiMap
-  cardGrid: CardGrid
+  cardGrid: ReturnType<typeof createCardGridStore>
   cardMode: boolean
   showDanmakuPulse: boolean
   showAvatar: boolean
@@ -81,7 +81,6 @@ export interface DanmakuStreamPanelProps {
   onSpeakEvent?: (event: DashboardEvent) => void
   onRememberEvent: (event: DashboardEvent) => void
   onSaveImage: (event: DashboardEvent) => void
-  onHideCardSlot: (index: number) => void
   onApplyKeywordFilter: (word: string) => void
 }
 
@@ -141,7 +140,6 @@ export function DanmakuStreamPanel({
   onSpeakEvent,
   onRememberEvent,
   onSaveImage,
-  onHideCardSlot,
   onApplyKeywordFilter,
 }: DanmakuStreamPanelProps) {
   'use no memo'
@@ -190,7 +188,6 @@ export function DanmakuStreamPanel({
             getFanMeta={getFanMeta}
             onOpenUserMenu={(ev, e) => onOpenUserMenu(ev, e)}
             onOpenContextMenu={(ev) => setContextMenuRowId(ev.id)}
-            onHideSlot={onHideCardSlot}
           />
         </div>
       ) : (

@@ -135,7 +135,8 @@ export function ManageLayout({ children }: ManageLayoutProps) {
     logout,
     exitDemoMode,
   } = useAccount()
-  const { mode, cycleTheme } = useStudioTheme()
+  const mode = useStudioTheme((state) => state.mode)
+  const cycleTheme = useStudioTheme((state) => state.cycleTheme)
 
   const [collapsed, setCollapsed] = useState<boolean>(() => readLocalPref(KEY_COLLAPSED, false))
   const [mobileOpen, setMobileOpen] = useState(false)

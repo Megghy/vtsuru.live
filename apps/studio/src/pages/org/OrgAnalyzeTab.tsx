@@ -30,7 +30,7 @@ import type { EChartsCoreOption } from 'echarts'
 import { Download, Minus, TrendingDown, TrendingUp } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
-import { useAccount } from '../../auth/useAccount'
+import { useAccountDemoMode } from '../../auth/useAccount'
 import { EChartBox } from '../../components/EChartBox'
 import { orgGetAnalyze, orgGetLives } from './api'
 import {
@@ -87,7 +87,7 @@ interface OrgAnalyzeTabProps {
 }
 
 export function OrgAnalyzeTab({ orgId, canViewRevenue, refreshTick }: OrgAnalyzeTabProps) {
-  const { isDemoMode } = useAccount()
+  const isDemoMode = useAccountDemoMode()
   const [range, setRange] = useState<SummaryRange>('last7Days')
   const [chartDays, setChartDays] = useState<number>(30)
   const [selectedMetrics, setSelectedMetrics] = useState<string[]>(() =>

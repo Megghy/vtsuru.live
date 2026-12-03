@@ -20,7 +20,7 @@ import { acquireGoogleFont, getGoogleFontFamilyCss, isSafeHttpUrl } from '@vtsur
 import { cn } from '@vtsuru/ui/lite'
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react'
 
-import { useObsStudio } from '../obs-layout'
+import { useObsRunning } from '../obs-layout'
 import { ObsWidgetEmbed } from '../widgets/ObsWidgetHost'
 import { VfxLayerView } from './VfxLayerView'
 
@@ -158,7 +158,7 @@ function VideoLayerView({ layer }: { layer: VideoLayer }) {
 
 function MarqueeLayerView({ layer }: { layer: MarqueeLayer }) {
   const { marquee } = layer
-  const { visible, active } = useObsStudio()
+  const running = useObsRunning()
   const trackRef = useRef<HTMLDivElement | null>(null)
   const primaryRef = useRef<HTMLDivElement | null>(null)
 
@@ -185,7 +185,7 @@ function MarqueeLayerView({ layer }: { layer: MarqueeLayer }) {
       const dt = Math.min(0.1, (ts - lastTs) / 1000)
       lastTs = ts
 
-      if (visible && active && pxPerSec > 0) {
+      if (running && pxPerSec > 0) {
         const size = isVertical ? primary.scrollHeight : primary.scrollWidth
         const cycle = Math.max(1, size + (marquee.gap || 0))
         offset = (offset + pxPerSec * dt) % cycle
@@ -199,7 +199,7 @@ function MarqueeLayerView({ layer }: { layer: MarqueeLayer }) {
 
     rafId = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(rafId)
-  }, [active, isReverse, isVertical, marquee.gap, marquee.speed, visible])
+  }, [isReverse, isVertical, marquee.gap, marquee.speed, running])
 
   const fontCss = marquee.fontFamily ? getGoogleFontFamilyCss(marquee.fontFamily) : undefined
   const textItems = marquee.items
@@ -284,7 +284,7 @@ function MarqueeLayerView({ layer }: { layer: MarqueeLayer }) {
 
 function SlideshowLayerView({ layer }: { layer: SlideshowLayer }) {
   const { slideshow } = layer
-  const { visible, active } = useObsStudio()
+  const running = useObsRunning()
   const images = slideshow.images.filter((img) => isSafeMediaSrc(img.url))
   const [index, setIndex] = useState(0)
 
@@ -292,11 +292,11 @@ function SlideshowLayerView({ layer }: { layer: SlideshowLayer }) {
     if (images.length <= 1) return
     const intervalMs = Math.max(1000, Math.round((slideshow.intervalSec || 5) * 1000))
     const timer = window.setInterval(() => {
-      if (!visible || !active) return
+      if (!running) return
       setIndex((prev) => (prev + 1) % images.length)
     }, intervalMs)
     return () => window.clearInterval(timer)
-  }, [active, images.length, slideshow.intervalSec, visible])
+  }, [images.length, running, slideshow.intervalSec])
 
   if (images.length === 0) return null
   const currentIdx = index % images.length
@@ -461,9 +461,11 @@ function ObsModuleLayerView({
 function VtsuruWidgetLayerView({
   layer,
   ownerUserId,
+  demoMode,
 }: {
   layer: VtsuruWidgetLayer
   ownerUserId?: number
+  demoMode?: boolean
 }) {
   const { widget } = layer
   return (
@@ -473,6 +475,7 @@ function VtsuruWidgetLayerView({
       channel={widget.channelId || 'default'}
       scaleMode={widget.scaleMode}
       gamepadParams={widget.gamepadParams}
+      mock={demoMode}
     />
   )
 }
@@ -541,6 +544,7 @@ function SceneLayerNode({
           <VtsuruWidgetLayerView
             layer={layer}
             ownerUserId={ownerUserId}
+            demoMode={demoMode}
           />
         )
       case 'obs-module':

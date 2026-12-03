@@ -472,13 +472,23 @@ export async function studioPost<T>(
   return extractPayload(res)
 }
 
-export async function fetchSelfAccount(): Promise<AccountInfo | null> {
+export async function fetchSelfAccount(
+  impersonatingAs: string | null,
+  signal: AbortSignal,
+): Promise<AccountInfo | null> {
   const auth = getDefaultAuthSession()
   if (!auth.token) {
     return null
   }
   try {
-    const data = await studioPost<RawServerAccount>('/api/account/self')
+    const response = await getDefaultApiClient().request<
+      APIRoot<RawServerAccount> | RawServerAccount
+    >('/api/account/self', {
+      method: 'POST',
+      params: { as: impersonatingAs },
+      signal,
+    })
+    const data = extractPayload(response)
     return normalizeAccountInfo(data)
   } catch {
     return null

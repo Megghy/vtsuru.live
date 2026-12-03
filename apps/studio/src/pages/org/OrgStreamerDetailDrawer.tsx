@@ -35,7 +35,7 @@ import {
 import { Clock, Heart, MessageSquare, ShieldOff, Users, Wallet } from 'lucide-react'
 import { useState } from 'react'
 
-import { useAccount } from '../../auth/useAccount'
+import { useAccountDemoMode } from '../../auth/useAccount'
 import { orgGetStreamerDetail, orgRemoveStreamer, orgUpdateStreamer } from './api'
 import {
   createDemoStreamerDetail,
@@ -108,7 +108,7 @@ function OrgStreamerDetailBody({
   canViewRevenue: boolean
   onSaved: () => void
 }) {
-  const { isDemoMode } = useAccount()
+  const isDemoMode = useAccountDemoMode()
   const [days, setDays] = useState<number>(180)
   const [extraLives, setExtraLives] = useState<ResponseLiveInfoModel[]>([])
   const [page, setPage] = useState(1)

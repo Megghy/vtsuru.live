@@ -18,7 +18,7 @@ import {
 import { ArrowLeftRight, Copy, Languages } from 'lucide-react'
 import { useState } from 'react'
 
-import { useAccount } from '../../../auth/useAccount'
+import { useAccountDemoMode } from '../../../auth/useAccount'
 import { SectionCard } from './toolShared'
 
 const TRANSLATE_LANG_OPTIONS: ReadonlyArray<{ label: string; value: string }> = [
@@ -47,7 +47,7 @@ interface BrowserTranslatorApi {
 }
 
 export function ToolTranslate({ initialText = '' }: { initialText?: string }) {
-  const { isDemoMode } = useAccount()
+  const isDemoMode = useAccountDemoMode()
   const browserApiAvailable = typeof globalThis !== 'undefined' && 'Translator' in globalThis
 
   const [mode, setMode] = useState<'browser' | 'cloud'>(browserApiAvailable ? 'browser' : 'cloud')

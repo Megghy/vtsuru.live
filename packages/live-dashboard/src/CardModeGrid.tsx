@@ -1,15 +1,16 @@
 import { Button, Popover, PopoverContent, PopoverTrigger, SimpleTooltip, cn } from '@vtsuru/ui'
 import dayjs from 'dayjs'
 import { EyeOff } from 'lucide-react'
-import { useState, type MouseEvent } from 'react'
+import { memo, type MouseEvent } from 'react'
+import { useStore } from 'zustand'
 
-import type { CardGrid } from './cardGrid'
+import type { createCardGridStore } from './cardGrid'
 import { DanmakuMessageContent, EventBadges } from './DanmakuMessageContent'
 import type { EmojiMap } from './message'
 import type { DashboardEvent } from './types'
 import type { FanInlineMeta } from './useFanProfiles'
 
-export function CardModeGrid({
+export const CardModeGrid = memo(function CardModeGrid({
   grid,
   emojis,
   showMedal,
@@ -17,23 +18,22 @@ export function CardModeGrid({
   getFanMeta,
   onOpenUserMenu,
   onOpenContextMenu,
-  onHideSlot,
 }: {
-  grid: CardGrid
+  grid: ReturnType<typeof createCardGridStore>
   emojis: EmojiMap
   showMedal: boolean
   translations: ReadonlyMap<string, string>
   getFanMeta: (event: DashboardEvent) => FanInlineMeta
   onOpenUserMenu: (event: DashboardEvent, e: MouseEvent) => void
   onOpenContextMenu: (event: DashboardEvent, e: MouseEvent) => void
-  onHideSlot: (index: number) => void
 }) {
-  const [protectedIdx, setProtectedIdx] = useState<number | undefined>(undefined)
-  const victim = grid.nextVictim(protectedIdx)
+  const slots = useStore(grid, (state) => state.slots)
+  const victim = useStore(grid, (state) => state.victim)
+  const { hide, protect } = grid.getState()
 
   return (
     <div className="scrollbar-thin grid h-full content-start grid-cols-[repeat(auto-fill,minmax(180px,1fr))] auto-rows-[minmax(72px,auto)] gap-1.5 overflow-y-auto p-2">
-      {grid.slots.map((card, index) => {
+      {slots.map((card, index) => {
         const isVictim = index === victim
         if (!card) {
           return (
@@ -52,14 +52,8 @@ export function CardModeGrid({
         return (
           <div
             key={`${index}-${card.text}`}
-            onMouseEnter={() => {
-              grid.protectedIndex = index
-              setProtectedIdx(index)
-            }}
-            onMouseLeave={() => {
-              grid.protectedIndex = undefined
-              setProtectedIdx(undefined)
-            }}
+            onMouseEnter={() => protect(index)}
+            onMouseLeave={() => protect(undefined)}
             onContextMenu={(e) => {
               e.preventDefault()
               onOpenContextMenu(card.display, e)
@@ -128,7 +122,7 @@ export function CardModeGrid({
                     'opacity-0 transition-opacity group-hover/slot:opacity-90',
                     card.count <= 1 && 'ml-auto',
                   )}
-                  onClick={() => onHideSlot(index)}
+                  onClick={() => hide(index)}
                   aria-label="隐藏卡片"
                 >
                   <EyeOff />
@@ -149,4 +143,4 @@ export function CardModeGrid({
       })}
     </div>
   )
-}
+})

@@ -2,10 +2,11 @@ import { usePlatform } from '@vtsuru/platform'
 import { TooltipProvider, cn, toast } from '@vtsuru/ui'
 import dayjs from 'dayjs'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useStore } from 'zustand'
 
 import { translateText, useLiveEmojis } from './api'
 import { BridgeBar } from './BridgeBar'
-import { CardGrid } from './cardGrid'
+import { createDashboardSession, SETTINGS_STORAGE_KEY } from './dashboardSession'
 import { DashboardToolbar, type HistoryRangeMode } from './DashboardToolbar'
 import { DashboardWorkspace, computeWorkspaceLayoutKey } from './DashboardWorkspace'
 import {
@@ -22,9 +23,9 @@ import {
   savePersistedMarker,
   saveUserNote,
 } from './db'
-import { createNextDemoEvent, createSeedDemoEvents } from './demoStream'
 import { ExportModal } from './ExportModal'
 import { FanAlertStrip, FanTodayReminderDialog } from './FanComponents'
+import { emptyDashboardEventStream, type DashboardEventStream } from './incomingEvents'
 import { SaveImageModal, type SaveImageTarget } from './SaveImageModal'
 import {
   collapseRepeatedDanmaku,
@@ -36,7 +37,6 @@ import { SettingsDrawer } from './SettingsDrawer'
 import { ShortcutsModal } from './ShortcutsModal'
 import {
   ALL_PANEL_IDS,
-  DEFAULT_DASHBOARD_SETTINGS,
   LAYOUT_PRESETS,
   userKeyOf,
   type DanmakuConnectionInfo,
@@ -48,7 +48,6 @@ import {
   type SpeechControlActions,
   type SpeechControlState,
   type TranscriptEntry,
-  type UserNote,
 } from './types'
 import { useFanProfiles } from './useFanProfiles'
 import { UserMenu } from './UserMenu'
@@ -63,7 +62,7 @@ export interface LiveDashboardViewProps {
   biliAuthCode?: string | null
   isDemoMode?: boolean
   initialEvents?: DashboardEvent[]
-  externalEvents?: DashboardEvent[]
+  incomingEvents?: DashboardEventStream
   defaultDemoRunning?: boolean
   danmakuConnection?: DanmakuConnectionInfo
   speech?: SpeechControlState
@@ -71,37 +70,6 @@ export interface LiveDashboardViewProps {
   transcripts?: readonly TranscriptEntry[]
   onNavigateManage?: (path: string) => void
   className?: string
-}
-
-const SETTINGS_STORAGE_KEY = 'vtsuru:live-dashboard:settings:v2'
-
-function loadStoredSettings(): DashboardSettings {
-  if (typeof localStorage === 'undefined') return DEFAULT_DASHBOARD_SETTINGS
-  try {
-    const raw = localStorage.getItem(SETTINGS_STORAGE_KEY)
-    if (!raw) return DEFAULT_DASHBOARD_SETTINGS
-    const parsed = JSON.parse(raw) as Partial<DashboardSettings>
-    return {
-      ...DEFAULT_DASHBOARD_SETTINGS,
-      ...parsed,
-      activePanels: Array.isArray(parsed.activePanels)
-        ? parsed.activePanels.filter((id): id is PanelId => ALL_PANEL_IDS.includes(id))
-        : DEFAULT_DASHBOARD_SETTINGS.activePanels,
-      panelOrder: Array.isArray(parsed.panelOrder)
-        ? [
-            ...parsed.panelOrder.filter((id): id is PanelId => ALL_PANEL_IDS.includes(id)),
-            ...ALL_PANEL_IDS.filter((id) => !parsed.panelOrder?.includes(id)),
-          ]
-        : DEFAULT_DASHBOARD_SETTINGS.panelOrder,
-      panelSizesByPreset:
-        parsed.panelSizesByPreset && typeof parsed.panelSizesByPreset === 'object'
-          ? parsed.panelSizesByPreset
-          : {},
-      blockedUids: Array.isArray(parsed.blockedUids) ? parsed.blockedUids : [],
-    }
-  } catch {
-    return DEFAULT_DASHBOARD_SETTINGS
-  }
 }
 
 function isEditableElement(target: EventTarget | null): boolean {
@@ -129,7 +97,7 @@ export function LiveDashboardView({
   biliAuthCode,
   isDemoMode = false,
   initialEvents,
-  externalEvents,
+  incomingEvents = emptyDashboardEventStream,
   defaultDemoRunning = false,
   danmakuConnection,
   speech,
@@ -142,16 +110,30 @@ export function LiveDashboardView({
   const bridge = platform.liveBridge
   const canBanUser = Boolean(bridge?.banRoomUser && bridge.getCapabilities().canManageRoom)
 
-  const [settings, setSettings] = useState<DashboardSettings>(loadStoredSettings)
-  const [localEvents, setLocalEvents] = useState<DashboardEvent[]>(
-    () => initialEvents ?? (isDemoMode || defaultDemoRunning ? createSeedDemoEvents() : []),
+  const [session] = useState(() =>
+    createDashboardSession(initialEvents, isDemoMode || defaultDemoRunning),
   )
-  const [dbEvents, setDbEvents] = useState<DashboardEvent[]>([])
-  const [eventStateOverrides, setEventStateOverrides] = useState<
-    Record<string, { read?: boolean; highlighted?: boolean }>
-  >({})
-  const [markers, setMarkers] = useState<DashboardMarker[]>([])
-  const [userNotesMap, setUserNotesMap] = useState<Map<string, UserNote>>(() => new Map())
+  const settings = useStore(session, (state) => state.settings)
+  const localEvents = useStore(session, (state) => state.localEvents)
+  const externalEvents = useStore(incomingEvents, (state) => state.events)
+  const dbEvents = useStore(session, (state) => state.dbEvents)
+  const eventStateOverrides = useStore(session, (state) => state.eventStateOverrides)
+  const markers = useStore(session, (state) => state.markers)
+  const userNotesMap = useStore(session, (state) => state.userNotesMap)
+  const historyLoadedEvents = useStore(session, (state) => state.historyLoadedEvents)
+  const {
+    setSettings,
+    appendLocal,
+    appendDemo,
+    restore,
+    updateDbEvents,
+    setEventStateOverrides,
+    setMarkers,
+    setUserNotesMap,
+    setHistoryLoadedEvents,
+    clearHistory,
+    cardGrid,
+  } = session.getState()
   const [translations, setTranslations] = useState<Map<string, string>>(() => new Map())
   const [blockedUsersMap, setBlockedUsersMap] = useState<Map<number, string>>(() => new Map())
 
@@ -159,7 +141,6 @@ export function LiveDashboardView({
   const roomTitle = roomTitleOverride ?? initialRoomTitle
   const [searchQuery, setSearchQuery] = useState('')
   const [demoRunning, setDemoRunning] = useState(defaultDemoRunning)
-  const [, setDemoSeq] = useState(100)
   const [nowMs, setNowMs] = useState(() => Date.now())
 
   const [historyRange, setHistoryRange] = useState<HistoryRangeMode>('session')
@@ -167,7 +148,6 @@ export function LiveDashboardView({
     dayjs().subtract(6, 'hour').format('YYYY-MM-DDTHH:mm'),
   )
   const [historyCustomEnd, setHistoryCustomEnd] = useState(() => dayjs().format('YYYY-MM-DDTHH:mm'))
-  const [historyLoadedEvents, setHistoryLoadedEvents] = useState<DashboardEvent[] | null>(null)
 
   const [markerDialogOpen, setMarkerDialogOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -178,13 +158,9 @@ export function LiveDashboardView({
   const [activeUserEvent, setActiveUserEvent] = useState<DashboardEvent | null>(null)
   const [saveImageTarget, setSaveImageTarget] = useState<SaveImageTarget | null>(null)
 
-  const [cardGrid] = useState(() => new CardGrid(settings.cardSize))
-  const [, setCardGridTick] = useState(0)
-
   const searchInputRef = useRef<HTMLInputElement>(null)
   const persistedIdsRef = useRef<Set<string>>(new Set())
   const processedTriggerIdsRef = useRef<Set<string>>(new Set())
-  const cardIngestedIdsRef = useRef<Set<string>>(new Set())
   const reminderShownRef = useRef(false)
 
   useEffect(() => {
@@ -235,9 +211,7 @@ export function LiveDashboardView({
           for (const ev of scoped) {
             persistedIdsRef.current.add(ev.id)
           }
-          setDbEvents(scoped)
-          setMarkers(loadedMarkers)
-          setUserNotesMap(new Map(loadedNotes.map((n) => [n.userKey, n])))
+          restore(scoped, loadedMarkers, loadedNotes)
         } catch {
           // IndexedDB 不可用时保持内存态
         }
@@ -247,27 +221,17 @@ export function LiveDashboardView({
       active = false
       window.clearTimeout(timer)
     }
-  }, [settings.historyHours])
+  }, [restore, settings.historyHours])
 
   useEffect(() => {
     if (!demoRunning) return
-    const timer = window.setInterval(() => {
-      setDemoSeq((seq) => {
-        const nextEvent = createNextDemoEvent(seq)
-        setLocalEvents((prev) => [...prev.slice(-1499), nextEvent])
-        return seq + 1
-      })
-    }, 2400)
+    const timer = window.setInterval(appendDemo, 2400)
     return () => window.clearInterval(timer)
-  }, [demoRunning])
+  }, [appendDemo, demoRunning])
 
   const allEvents = useMemo(() => {
     const merged = new Map<string, DashboardEvent>()
-    const sourceList = historyLoadedEvents ?? [
-      ...dbEvents,
-      ...localEvents,
-      ...(externalEvents ?? []),
-    ]
+    const sourceList = historyLoadedEvents ?? [...dbEvents, ...localEvents, ...externalEvents]
     for (const item of sourceList) {
       const override = eventStateOverrides[item.id]
       merged.set(item.id, override ? { ...item, ...override } : item)
@@ -278,7 +242,7 @@ export function LiveDashboardView({
   useEffect(() => {
     if (!settings.persistToDb) return
     const unpersisted: DashboardEvent[] = []
-    for (const ev of [...localEvents, ...(externalEvents ?? [])]) {
+    for (const ev of [...localEvents, ...externalEvents]) {
       if (!persistedIdsRef.current.has(ev.id)) {
         persistedIdsRef.current.add(ev.id)
         unpersisted.push(ev)
@@ -318,11 +282,11 @@ export function LiveDashboardView({
       }
       toast.success(`已记录高光打点：${trimmed}`)
     },
-    [bridge, settings.autoSaveReplayOnMark, settings.persistToDb],
+    [bridge, settings.autoSaveReplayOnMark, settings.persistToDb, setMarkers],
   )
 
   useEffect(() => {
-    let addedCard = false
+    const cardEvents: DashboardEvent[] = []
     const prefix = settings.danmakuMarkPrefix.trim().toLowerCase()
     for (const ev of allEvents) {
       if (processedTriggerIdsRef.current.has(ev.id)) continue
@@ -330,15 +294,7 @@ export function LiveDashboardView({
 
       fanProfiles.evaluateRealtimeTriggers(ev)
 
-      if (ev.type === 'danmaku' && !cardIngestedIdsRef.current.has(ev.id)) {
-        cardIngestedIdsRef.current.add(ev.id)
-        cardGrid.ingest(ev, {
-          autoHide: settings.cardAutoHide,
-          autoHideThreshold: settings.cardAutoHideThreshold,
-          autoHideSeconds: settings.cardAutoHideSeconds,
-        })
-        addedCard = true
-      }
+      if (ev.type === 'danmaku') cardEvents.push(ev)
 
       if (
         prefix &&
@@ -369,14 +325,17 @@ export function LiveDashboardView({
         }, 0)
       }
     }
-    if (addedCard) {
-      window.setTimeout(() => setCardGridTick((t) => t + 1), 0)
-    }
+    cardGrid.getState().ingest(cardEvents, {
+      autoHide: settings.cardAutoHide,
+      autoHideThreshold: settings.cardAutoHideThreshold,
+      autoHideSeconds: settings.cardAutoHideSeconds,
+    })
   }, [
     allEvents,
     bridge,
     cardGrid,
     fanProfiles,
+    setMarkers,
     settings.autoSaveReplayOnMark,
     settings.cardAutoHide,
     settings.cardAutoHideSeconds,
@@ -472,70 +431,84 @@ export function LiveDashboardView({
   const updateSettings = useCallback(
     (patch: Partial<DashboardSettings>) => {
       if (patch.cardSize !== undefined) {
-        cardGrid.resize(patch.cardSize)
-        setCardGridTick((t) => t + 1)
+        cardGrid.getState().resize(patch.cardSize)
       }
       setSettings((prev) => ({ ...prev, ...patch }))
     },
-    [cardGrid],
+    [cardGrid, setSettings],
   )
 
-  const applyPreset = useCallback((presetId: LayoutPresetId) => {
-    const preset = LAYOUT_PRESETS[presetId]
-    setSettings((prev) => ({
-      ...prev,
-      layoutPreset: presetId,
-      columnsOverride: undefined,
-      activePanels: [...preset.activePanels],
-      panelOrder: [...preset.panelOrder],
-    }))
-    toast.success(`已切换布局预设：${preset.name}`)
-  }, [])
-
-  const togglePanel = useCallback((panelId: PanelId) => {
-    setSettings((prev) => {
-      const exists = prev.activePanels.includes(panelId)
-      const nextActive = exists
-        ? prev.activePanels.filter((id) => id !== panelId)
-        : [...prev.activePanels, panelId]
-      return {
+  const applyPreset = useCallback(
+    (presetId: LayoutPresetId) => {
+      const preset = LAYOUT_PRESETS[presetId]
+      setSettings((prev) => ({
         ...prev,
-        activePanels: nextActive.length > 0 ? nextActive : ['danmaku'],
-      }
-    })
-  }, [])
+        layoutPreset: presetId,
+        columnsOverride: undefined,
+        activePanels: [...preset.activePanels],
+        panelOrder: [...preset.panelOrder],
+      }))
+      toast.success(`已切换布局预设：${preset.name}`)
+    },
+    [setSettings],
+  )
 
-  const movePanel = useCallback((panelId: PanelId, delta: -1 | 1) => {
-    setSettings((prev) => {
-      const activeSet = new Set(prev.activePanels)
-      const orderedActive = prev.panelOrder.filter((id) => activeSet.has(id))
-      const index = orderedActive.indexOf(panelId)
-      const targetIndex = index + delta
-      if (index < 0 || targetIndex < 0 || targetIndex >= orderedActive.length) return prev
+  const togglePanel = useCallback(
+    (panelId: PanelId) => {
+      setSettings((prev) => {
+        const exists = prev.activePanels.includes(panelId)
+        const nextActive = exists
+          ? prev.activePanels.filter((id) => id !== panelId)
+          : [...prev.activePanels, panelId]
+        return {
+          ...prev,
+          activePanels: nextActive.length > 0 ? nextActive : ['danmaku'],
+        }
+      })
+    },
+    [setSettings],
+  )
 
-      const nextActiveOrder = [...orderedActive]
-      const temp = nextActiveOrder[index]!
-      nextActiveOrder[index] = nextActiveOrder[targetIndex]!
-      nextActiveOrder[targetIndex] = temp
+  const movePanel = useCallback(
+    (panelId: PanelId, delta: -1 | 1) => {
+      setSettings((prev) => {
+        const activeSet = new Set(prev.activePanels)
+        const orderedActive = prev.panelOrder.filter((id) => activeSet.has(id))
+        const index = orderedActive.indexOf(panelId)
+        const targetIndex = index + delta
+        if (index < 0 || targetIndex < 0 || targetIndex >= orderedActive.length) return prev
 
-      const nextOrder = [...nextActiveOrder, ...prev.panelOrder.filter((id) => !activeSet.has(id))]
-      return { ...prev, panelOrder: nextOrder }
-    })
-  }, [])
+        const nextActiveOrder = [...orderedActive]
+        const temp = nextActiveOrder[index]!
+        nextActiveOrder[index] = nextActiveOrder[targetIndex]!
+        nextActiveOrder[targetIndex] = temp
 
-  const reorderPanels = useCallback((sourceId: PanelId, targetId: PanelId) => {
-    if (sourceId === targetId) return
-    setSettings((prev) => {
-      const nextOrder = [...prev.panelOrder]
-      const sourceIndex = nextOrder.indexOf(sourceId)
-      const targetIndex = nextOrder.indexOf(targetId)
-      if (sourceIndex < 0 || targetIndex < 0) return prev
-      const [removed] = nextOrder.splice(sourceIndex, 1)
-      if (!removed) return prev
-      nextOrder.splice(targetIndex, 0, removed)
-      return { ...prev, panelOrder: nextOrder }
-    })
-  }, [])
+        const nextOrder = [
+          ...nextActiveOrder,
+          ...prev.panelOrder.filter((id) => !activeSet.has(id)),
+        ]
+        return { ...prev, panelOrder: nextOrder }
+      })
+    },
+    [setSettings],
+  )
+
+  const reorderPanels = useCallback(
+    (sourceId: PanelId, targetId: PanelId) => {
+      if (sourceId === targetId) return
+      setSettings((prev) => {
+        const nextOrder = [...prev.panelOrder]
+        const sourceIndex = nextOrder.indexOf(sourceId)
+        const targetIndex = nextOrder.indexOf(targetId)
+        if (sourceIndex < 0 || targetIndex < 0) return prev
+        const [removed] = nextOrder.splice(sourceIndex, 1)
+        if (!removed) return prev
+        nextOrder.splice(targetIndex, 0, removed)
+        return { ...prev, panelOrder: nextOrder }
+      })
+    },
+    [setSettings],
+  )
 
   const handleMarkRead = useCallback(
     (ids: readonly string[], read: boolean) => {
@@ -551,7 +524,7 @@ export function LiveDashboardView({
         void markEventReadInDb(ids, read).catch(() => {})
       }
     },
-    [settings.persistToDb],
+    [settings.persistToDb, setEventStateOverrides],
   )
 
   const handleMarkHighlight = useCallback(
@@ -573,21 +546,26 @@ export function LiveDashboardView({
         )
       }
     },
-    [handleQuickMark, settings.persistToDb],
+    [handleQuickMark, settings.persistToDb, setEventStateOverrides],
   )
 
-  const handleBlockUser = useCallback((uid: number, username: string) => {
-    if (uid <= 0) return
-    setBlockedUsersMap((prev) => {
-      const next = new Map(prev)
-      next.set(uid, username)
-      return next
-    })
-    setSettings((prev) =>
-      prev.blockedUids.includes(uid) ? prev : { ...prev, blockedUids: [...prev.blockedUids, uid] },
-    )
-    toast.info(`已在本场屏蔽 ${username}（UID: ${uid}）`)
-  }, [])
+  const handleBlockUser = useCallback(
+    (uid: number, username: string) => {
+      if (uid <= 0) return
+      setBlockedUsersMap((prev) => {
+        const next = new Map(prev)
+        next.set(uid, username)
+        return next
+      })
+      setSettings((prev) =>
+        prev.blockedUids.includes(uid)
+          ? prev
+          : { ...prev, blockedUids: [...prev.blockedUids, uid] },
+      )
+      toast.info(`已在本场屏蔽 ${username}（UID: ${uid}）`)
+    },
+    [setSettings],
+  )
 
   const handleBanUser = useCallback(
     async (uid: number, username: string) => {
@@ -629,18 +607,21 @@ export function LiveDashboardView({
     [translations],
   )
 
-  const handleSaveUserNote = useCallback(async (userKey: string, uname: string, note: string) => {
-    await saveUserNote(userKey, uname, note)
-    setUserNotesMap((prev) => {
-      const next = new Map(prev)
-      if (!note.trim()) {
-        next.delete(userKey)
-      } else {
-        next.set(userKey, { userKey, uname, note: note.trim(), updatedAt: Date.now() })
-      }
-      return next
-    })
-  }, [])
+  const handleSaveUserNote = useCallback(
+    async (userKey: string, uname: string, note: string) => {
+      await saveUserNote(userKey, uname, note)
+      setUserNotesMap((prev) => {
+        const next = new Map(prev)
+        if (!note.trim()) {
+          next.delete(userKey)
+        } else {
+          next.set(userKey, { userKey, uname, note: note.trim(), updatedAt: Date.now() })
+        }
+        return next
+      })
+    },
+    [setUserNotesMap],
+  )
 
   const handleLoadHistoryRange = useCallback(
     async (range: HistoryRangeMode) => {
@@ -667,17 +648,16 @@ export function LiveDashboardView({
         toast.error('查询本机历史记录失败')
       }
     },
-    [historyCustomEnd, historyCustomStart],
+    [historyCustomEnd, historyCustomStart, setHistoryLoadedEvents],
   )
 
   const handleClearLocalDb = useCallback(async () => {
     await clearPersistedEvents()
     persistedIdsRef.current.clear()
-    setDbEvents([])
-    setHistoryLoadedEvents(null)
+    clearHistory()
     setHistoryRange('session')
     toast.success('已清空本机历史弹幕数据库')
-  }, [])
+  }, [clearHistory])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -726,15 +706,18 @@ export function LiveDashboardView({
 
   const layoutKey = computeWorkspaceLayoutKey(settings)
 
-  const handleLayoutChanged = useCallback((targetKey: string, layout: Record<string, number>) => {
-    setSettings((prev) => ({
-      ...prev,
-      panelSizesByPreset: {
-        ...prev.panelSizesByPreset,
-        [targetKey]: { ...prev.panelSizesByPreset[targetKey], ...layout },
-      },
-    }))
-  }, [])
+  const handleLayoutChanged = useCallback(
+    (targetKey: string, layout: Record<string, number>) => {
+      setSettings((prev) => ({
+        ...prev,
+        panelSizesByPreset: {
+          ...prev.panelSizesByPreset,
+          [targetKey]: { ...prev.panelSizesByPreset[targetKey], ...layout },
+        },
+      }))
+    },
+    [setSettings],
+  )
 
   return (
     <TooltipProvider delay={200}>
@@ -804,20 +787,17 @@ export function LiveDashboardView({
             roomTitle={roomTitle}
             onRoomTitleChange={setRoomTitleOverride}
             onLocalDanmakuSent={(msg) => {
-              setLocalEvents((prev) => [
-                ...prev,
-                {
-                  id: `self-${Date.now()}`,
-                  key: `self-${Date.now()}`,
-                  type: 'danmaku',
-                  timestamp: Date.now(),
-                  time: Date.now(),
-                  uid: accountId ?? 0,
-                  username: accountName || '主播本人',
-                  message: msg,
-                  isAdmin: true,
-                },
-              ])
+              appendLocal({
+                id: `self-${Date.now()}`,
+                key: `self-${Date.now()}`,
+                type: 'danmaku',
+                timestamp: Date.now(),
+                time: Date.now(),
+                uid: accountId ?? 0,
+                username: accountName || '主播本人',
+                message: msg,
+                isAdmin: true,
+              })
             }}
             onQuickMark={(label) => handleQuickMark(label, undefined, 'shortcut')}
           />
@@ -867,10 +847,6 @@ export function LiveDashboardView({
           onTranslateEvent={(ev) => void handleTranslateEvent(ev)}
           onRememberEvent={(ev) => void fanProfiles.rememberEvent(ev)}
           onSaveImage={setSaveImageTarget}
-          onHideCardSlot={(slotIdx) => {
-            cardGrid.hide(slotIdx)
-            setCardGridTick((t) => t + 1)
-          }}
           onNavigateManage={onNavigateManage}
         />
 
@@ -909,7 +885,7 @@ export function LiveDashboardView({
           markers={markers}
           persistToDb={settings.persistToDb}
           onImportedEvents={(imported) => {
-            setDbEvents((prev) => {
+            updateDbEvents((prev) => {
               const map = new Map(prev.map((e) => [e.id, e]))
               for (const ev of imported) map.set(ev.id, ev)
               return Array.from(map.values())

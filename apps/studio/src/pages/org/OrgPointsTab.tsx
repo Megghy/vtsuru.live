@@ -39,7 +39,7 @@ import {
 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 
-import { useAccount } from '../../auth/useAccount'
+import { useAccountDemoMode } from '../../auth/useAccount'
 import { orgGetPointsGoods, orgGetPointsStats } from './api'
 import { OrgPointSettingsEditor } from './OrgPointSettingsEditor'
 import { createDemoOrgPointGoods, type StreamerOption } from './types'
@@ -51,7 +51,7 @@ interface OrgPointsTabProps {
 }
 
 export function OrgPointsTab({ orgId, streamerOptions, refreshTick }: OrgPointsTabProps) {
-  const { isDemoMode } = useAccount()
+  const isDemoMode = useAccountDemoMode()
   const [selectedStreamerId, setSelectedStreamerId] = useState<number | null>(null)
   const [pendingStreamerId, setPendingStreamerId] = useState<number | null | undefined>(undefined)
   const [goodsSearch, setGoodsSearch] = useState('')

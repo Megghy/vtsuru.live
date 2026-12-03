@@ -1,7 +1,7 @@
 import { cn } from '@vtsuru/ui/lite'
 import { useEffect, useRef, type ReactNode } from 'react'
 
-import { useObsStudio } from '../obs-layout'
+import { useObsRunning } from '../obs-layout'
 
 export interface AutoScrollListProps {
   /** Base speed multiplier (1 = 28px/s; 0 disables auto scroll) */
@@ -31,7 +31,7 @@ export function AutoScrollList({
   className,
   children,
 }: AutoScrollListProps) {
-  const { visible, active } = useObsStudio()
+  const running = useObsRunning()
   const viewportRef = useRef<HTMLDivElement | null>(null)
   const trackRef = useRef<HTMLDivElement | null>(null)
   const primaryRef = useRef<HTMLDivElement | null>(null)
@@ -61,7 +61,7 @@ export function AutoScrollList({
 
       const viewportH = viewport.clientHeight
       const contentH = primary.scrollHeight
-      const shouldScroll = pxPerSec > 0 && visible && active && contentH > viewportH + 4
+      const shouldScroll = pxPerSec > 0 && running && contentH > viewportH + 4
 
       clone.style.display = shouldScroll ? 'flex' : 'none'
 
@@ -81,7 +81,7 @@ export function AutoScrollList({
       cancelAnimationFrame(rafId)
       reset()
     }
-  }, [active, gap, speed, visible])
+  }, [gap, running, speed])
 
   const gapClass = getGapClass(gap)
 

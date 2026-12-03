@@ -3,7 +3,14 @@ export {
   extractBootstrapToken,
   getDefaultAuthSession,
   type StoredAuthCookie,
+  useAuthCredentialRevision,
 } from './auth'
+export {
+  getSelectedBiliCredential,
+  readSelectedBiliToken,
+  useSelectedBiliCredential,
+  writeSelectedBiliToken,
+} from './bili-credential'
 export {
   ApiBusinessError,
   ApiClient,

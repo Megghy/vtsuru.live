@@ -28,7 +28,7 @@ import {
 import { Bot, CheckCircle2, RefreshCw, ShieldAlert, Trash2, Unplug } from 'lucide-react'
 import { useState } from 'react'
 
-import { useAccount } from '../../../../auth/useAccount'
+import { useAccountDemoMode } from '../../../../auth/useAccount'
 import { SectionCard } from '../SectionCard'
 
 type NotifyKey = keyof QqBotGroupNotifyModel
@@ -92,7 +92,7 @@ function createDemoGroups(): QqBotGroupModel[] {
 }
 
 export function QqBotConsole() {
-  const { isDemoMode } = useAccount()
+  const isDemoMode = useAccountDemoMode()
   const queryClient = useQueryClient()
 
   const [demoGroups, setDemoGroups] = useState<QqBotGroupModel[]>(createDemoGroups)

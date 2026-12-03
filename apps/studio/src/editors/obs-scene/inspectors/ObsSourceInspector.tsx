@@ -27,7 +27,7 @@ import {
 import { Maximize2, RefreshCw, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 
-import { useAccount } from '../../../auth/useAccount'
+import { useAccountDemoMode } from '../../../auth/useAccount'
 import { OBS_SOURCE_ROLE_PRESETS } from '../layerFactories'
 import { uploadObsSceneAsset } from '../obsSceneApi'
 import { ObsSourceFilterPanel } from '../ObsSourceFilterPanel'
@@ -50,7 +50,7 @@ export function ObsSourceInspector({
   onUpdateLayer,
   onOpenObsLink,
 }: ObsSourceInspectorProps) {
-  const { isDemoMode } = useAccount()
+  const isDemoMode = useAccountDemoMode()
   const refInputRef = useRef<HTMLInputElement | null>(null)
   const [uploadingRef, setUploadingRef] = useState(false)
 

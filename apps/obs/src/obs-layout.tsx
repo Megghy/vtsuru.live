@@ -1,4 +1,5 @@
-import { createContext, type ReactNode, useContext, useEffect, useState } from 'react'
+import { type ReactNode, useEffect } from 'react'
+import { create } from 'zustand'
 
 interface ObsStudioApi {
   pluginVersion?: string
@@ -13,77 +14,73 @@ declare global {
   }
 }
 
-export interface ObsStudioState {
+interface ObsStudioState {
   active: boolean
   visible: boolean
   inObs: boolean
 }
 
-const ObsStudioContext = createContext<ObsStudioState>({
-  active: true,
-  visible: true,
-  inObs: false,
-})
-
-export function useObsStudio(): ObsStudioState {
-  return useContext(ObsStudioContext)
-}
-
-export interface OBSLayoutProps {
-  children: ReactNode
-}
-
-export function OBSLayout({ children }: OBSLayoutProps) {
-  const [state, setState] = useState<ObsStudioState>(() => ({
+function readObsStudioState(): ObsStudioState {
+  return {
     active: true,
-    visible: typeof document !== 'undefined' ? document.visibilityState !== 'hidden' : true,
-    inObs: typeof window !== 'undefined' && Boolean(window.obsstudio),
-  }))
+    visible: document.visibilityState !== 'hidden',
+    inObs: Boolean(window.obsstudio),
+  }
+}
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return
+export const useObsStudio = create<ObsStudioState>()(readObsStudioState)
 
-    const obs = window.obsstudio
-    const prevVisibility = obs?.onVisibilityChange
-    const prevActive = obs?.onActiveChange
+function bindObsStudio(): () => void {
+  useObsStudio.setState(readObsStudioState())
+  const obs = window.obsstudio
+  const previousVisibility = obs?.onVisibilityChange
+  const previousActive = obs?.onActiveChange
 
-    if (obs) {
-      obs.onVisibilityChange = (visible: boolean) => {
-        setState((prev) => (prev.visible === visible ? prev : { ...prev, visible, inObs: true }))
-        prevVisibility?.(visible)
-      }
-      obs.onActiveChange = (active: boolean) => {
-        setState((prev) => (prev.active === active ? prev : { ...prev, active, inObs: true }))
-        prevActive?.(active)
-      }
-    }
+  function updateVisible(visible: boolean) {
+    if (useObsStudio.getState().visible !== visible) useObsStudio.setState({ visible })
+  }
 
-    const onDocumentVisibility = () => {
-      const nextVisible = document.visibilityState !== 'hidden'
-      setState((prev) => (prev.visible === nextVisible ? prev : { ...prev, visible: nextVisible }))
-    }
+  function onVisibilityChange(visible: boolean) {
+    updateVisible(visible)
+    previousVisibility?.call(obs, visible)
+  }
 
-    document.addEventListener('visibilitychange', onDocumentVisibility)
+  function onActiveChange(active: boolean) {
+    if (useObsStudio.getState().active !== active) useObsStudio.setState({ active })
+    previousActive?.call(obs, active)
+  }
 
-    return () => {
-      document.removeEventListener('visibilitychange', onDocumentVisibility)
-      if (obs) {
-        obs.onVisibilityChange = prevVisibility
-        obs.onActiveChange = prevActive
-      }
-    }
-  }, [])
+  if (obs) {
+    obs.onVisibilityChange = onVisibilityChange
+    obs.onActiveChange = onActiveChange
+  }
+
+  const onDocumentVisibility = () => updateVisible(document.visibilityState !== 'hidden')
+  document.addEventListener('visibilitychange', onDocumentVisibility)
+  return () => {
+    document.removeEventListener('visibilitychange', onDocumentVisibility)
+    if (obs?.onVisibilityChange === onVisibilityChange) obs.onVisibilityChange = previousVisibility
+    if (obs?.onActiveChange === onActiveChange) obs.onActiveChange = previousActive
+  }
+}
+
+export function useObsRunning(): boolean {
+  return useObsStudio(({ active, visible }) => active && visible)
+}
+
+export function OBSLayout({ children }: { children: ReactNode }) {
+  const active = useObsStudio((state) => state.active)
+  const visible = useObsStudio((state) => state.visible)
+  useEffect(bindObsStudio, [])
 
   return (
-    <ObsStudioContext.Provider value={state}>
-      <main
-        data-host="obs"
-        data-obs-active={state.active ? '1' : '0'}
-        data-obs-visible={state.visible ? '1' : '0'}
-        className="relative h-screen w-screen overflow-hidden bg-transparent"
-      >
-        {children}
-      </main>
-    </ObsStudioContext.Provider>
+    <main
+      data-host="obs"
+      data-obs-active={active ? '1' : '0'}
+      data-obs-visible={visible ? '1' : '0'}
+      className="relative h-screen w-screen overflow-hidden bg-transparent"
+    >
+      {children}
+    </main>
   )
 }

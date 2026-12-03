@@ -1,7 +1,7 @@
 import { getDefaultRealtimeBus, type RealtimeEventHandler } from '@vtsuru/api'
 import { useEffect, useEffectEvent, useState } from 'react'
 
-import { useObsStudio } from '../obs-layout'
+import { useObsRunning } from '../obs-layout'
 
 export interface UseObsRealtimeSyncOptions {
   /** SignalR topic to subscribe (null/empty disables subscription) */
@@ -36,7 +36,7 @@ export interface ObsRealtimeStatus {
  * - 页面隐藏或非激活时自动降频（4x），减轻 OBS 浏览器源开销
  */
 export function useObsRealtimeSync(options: UseObsRealtimeSyncOptions): ObsRealtimeStatus {
-  const { visible, active } = useObsStudio()
+  const running = useObsRunning()
   const {
     topic,
     eventName = '*',
@@ -100,7 +100,7 @@ export function useObsRealtimeSync(options: UseObsRealtimeSyncOptions): ObsRealt
       void runSync(abortController.signal)
     }, 0)
 
-    const isHidden = throttleWhenHidden && (!visible || !active)
+    const isHidden = throttleWhenHidden && !running
     const factor = isHidden ? 4 : 1
     let lastPollAt = Date.now()
 
@@ -130,7 +130,7 @@ export function useObsRealtimeSync(options: UseObsRealtimeSyncOptions): ObsRealt
       unsubscribe?.()
     }
   }, [
-    active,
+    running,
     connectedRefreshMs,
     enabled,
     eventName,
@@ -138,7 +138,6 @@ export function useObsRealtimeSync(options: UseObsRealtimeSyncOptions): ObsRealt
     throttleWhenHidden,
     topic,
     topicKey,
-    visible,
   ])
 
   return status

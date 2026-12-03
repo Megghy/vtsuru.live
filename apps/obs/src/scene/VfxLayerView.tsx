@@ -3,7 +3,7 @@ import { isSafeHttpUrl } from '@vtsuru/shared'
 import { cn } from '@vtsuru/ui/lite'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 
-import { useObsStudio } from '../obs-layout'
+import { useObsRunning } from '../obs-layout'
 import {
   detectVfxMediaFormat,
   mountLottiePlayer,
@@ -71,7 +71,7 @@ interface Particle {
 
 function VfxParticleCanvas({ preset }: { preset: VfxLayerConfig['preset'] }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const { visible, active } = useObsStudio()
+  const running = useObsRunning()
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -123,7 +123,7 @@ function VfxParticleCanvas({ preset }: { preset: VfxLayerConfig['preset'] }) {
       const dt = Math.min(0.05, (ts - lastTs) / 1000)
       lastTs = ts
 
-      if (!visible || !active) {
+      if (!running) {
         rafId = requestAnimationFrame(drawFrame)
         return
       }
@@ -266,7 +266,7 @@ function VfxParticleCanvas({ preset }: { preset: VfxLayerConfig['preset'] }) {
       cancelAnimationFrame(rafId)
       observer.disconnect()
     }
-  }, [active, preset, visible])
+  }, [preset, running])
 
   return (
     <canvas
@@ -315,7 +315,7 @@ void main() {
 
 function WebglShaderCanvas({ shader }: { shader: VfxLayerConfig['shader'] }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const { visible, active } = useObsStudio()
+  const running = useObsRunning()
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -414,7 +414,7 @@ function WebglShaderCanvas({ shader }: { shader: VfxLayerConfig['shader'] }) {
     let rafId = 0
 
     const render = (now: number) => {
-      if (visible && active) {
+      if (running) {
         const sec = ((now - startTime) / 1000) * (shader.speed ?? 1)
         gl.clearColor(0, 0, 0, 0)
         gl.clear(gl.COLOR_BUFFER_BIT)
@@ -441,7 +441,7 @@ function WebglShaderCanvas({ shader }: { shader: VfxLayerConfig['shader'] }) {
       gl.deleteBuffer(quadBuffer)
       gl.deleteProgram(program)
     }
-  }, [active, shader, visible])
+  }, [running, shader])
 
   return (
     <canvas
@@ -521,12 +521,12 @@ function VfxMediaView({
   const riveCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const svgaCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const pagCanvasRef = useRef<HTMLCanvasElement | null>(null)
-  const { visible, active } = useObsStudio()
-  const activeStateRef = useRef(visible && active)
+  const running = useObsRunning()
+  const activeStateRef = useRef(running)
 
   useEffect(() => {
-    activeStateRef.current = visible && active
-  }, [active, visible])
+    activeStateRef.current = running
+  }, [running])
 
   const [runtimeError, setRuntimeError] = useState('')
 

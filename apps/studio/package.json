@@ -19,6 +19,7 @@
     "@tiptap/react": "^3.20.1",
     "@tiptap/starter-kit": "^3.20.1",
     "@vtsuru/api": "workspace:*",
+    "@vtsuru/danmaku": "workspace:*",
     "@vtsuru/live-dashboard": "workspace:*",
     "@vtsuru/platform": "workspace:*",
     "@vtsuru/scene-core": "workspace:*",
@@ -41,7 +42,8 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sucrase": "^3.35.1",
-    "worker-timers": "^8.0.36"
+    "worker-timers": "^8.0.36",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@types/css-tree": "^3.2.0"

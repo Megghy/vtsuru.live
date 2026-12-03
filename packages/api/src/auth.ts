@@ -1,4 +1,5 @@
 import { createTypedChannel, type TypedChannel } from '@vtsuru/shared'
+import { useSyncExternalStore } from 'react'
 
 export interface StoredAuthCookie {
   cookie: string
@@ -27,6 +28,7 @@ function readLocalJson<T>(key: string): T | null {
 
 export class AuthSessionManager {
   private current: StoredAuthCookie | null
+  private revision = 0
   private readonly channel: TypedChannel<AuthChannelEvents>
   private readonly listeners = new Set<(session: StoredAuthCookie | null) => void>()
 
@@ -46,6 +48,11 @@ export class AuthSessionManager {
 
   get token(): string | null {
     return this.current?.cookie ?? null
+  }
+
+  /** Opaque cache scope; never use the token itself as a query key. */
+  get credentialRevision(): number {
+    return this.revision
   }
 
   get session(): StoredAuthCookie | null {
@@ -93,6 +100,7 @@ export class AuthSessionManager {
   }
 
   private notify(): void {
+    this.revision += 1
     for (const listener of this.listeners) {
       listener(this.current)
     }
@@ -139,4 +147,16 @@ export function getDefaultAuthSession(): AuthSessionManager {
     defaultSession = new AuthSessionManager()
   }
   return defaultSession
+}
+
+function subscribeToAuth(listener: () => void): () => void {
+  return getDefaultAuthSession().subscribe(listener)
+}
+
+function getAuthRevision(): number {
+  return getDefaultAuthSession().credentialRevision
+}
+
+export function useAuthCredentialRevision(): number {
+  return useSyncExternalStore(subscribeToAuth, getAuthRevision)
 }

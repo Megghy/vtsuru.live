@@ -4,10 +4,12 @@ import {
   createRouter,
   Outlet,
   redirect,
+  retainSearchParams,
 } from '@tanstack/react-router'
 import { ConfirmHost, Spin, Toaster } from '@vtsuru/ui'
 import { lazy, Suspense, type ComponentType, type ReactNode } from 'react'
 
+import { AccountProvider } from './auth/useAccount'
 import { ManageLayout } from './layout/ManageLayout'
 
 function LazyRouteView({
@@ -67,15 +69,24 @@ function wrapNamedLazy<K extends string>(
 }
 
 const rootRoute = createRootRoute({
+  validateSearch: (search: Record<string, unknown>): { as?: string } => {
+    const as = search.as
+    return typeof as === 'string' || typeof as === 'number'
+      ? { as: String(as).trim() || undefined }
+      : {}
+  },
+  search: { middlewares: [retainSearchParams(['as'])] },
   component: () => (
-    <main
-      data-host="studio"
-      className="min-h-screen bg-background text-foreground"
-    >
-      <Outlet />
-      <ConfirmHost />
-      <Toaster richColors />
-    </main>
+    <AccountProvider>
+      <main
+        data-host="studio"
+        className="min-h-screen bg-background text-foreground"
+      >
+        <Outlet />
+        <ConfirmHost />
+        <Toaster richColors />
+      </main>
+    </AccountProvider>
   ),
 })
 

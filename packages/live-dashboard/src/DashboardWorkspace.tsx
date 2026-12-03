@@ -2,7 +2,7 @@ import { Button, ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@v
 import { Coins, LayoutGrid, MessageSquare, MessageSquareHeart } from 'lucide-react'
 import { Fragment, useMemo, useState, type DragEvent } from 'react'
 
-import type { CardGrid } from './cardGrid'
+import type { createCardGridStore } from './cardGrid'
 import { DanmakuStreamPanel } from './DanmakuStreamPanel'
 import type { EmojiMap } from './message'
 import { PanelFrame } from './PanelFrame'
@@ -36,7 +36,7 @@ export interface DashboardWorkspaceProps {
   interactionEvents: readonly DashboardEvent[]
   pulse: DanmakuPulseResult
   emojis: EmojiMap
-  cardGrid: CardGrid
+  cardGrid: ReturnType<typeof createCardGridStore>
   unreadPaidCount: number
   accountId?: number
   accountName?: string
@@ -68,7 +68,6 @@ export interface DashboardWorkspaceProps {
   onTranslateEvent: (event: DashboardEvent) => void
   onRememberEvent: (event: DashboardEvent) => void
   onSaveImage: (target: SaveImageTarget) => void
-  onHideCardSlot: (slotIndex: number) => void
   onNavigateManage?: (path: string) => void
 }
 
@@ -113,7 +112,6 @@ export function DashboardWorkspace({
   onTranslateEvent,
   onRememberEvent,
   onSaveImage,
-  onHideCardSlot,
   onNavigateManage,
 }: DashboardWorkspaceProps) {
   const [draggedPanelId, setDraggedPanelId] = useState<PanelId | null>(null)
@@ -248,7 +246,6 @@ export function DashboardWorkspace({
             onSpeakEvent={speechActions?.speakEvent}
             onRememberEvent={onRememberEvent}
             onSaveImage={(ev) => onSaveImage({ kind: 'single', event: ev })}
-            onHideCardSlot={onHideCardSlot}
             onApplyKeywordFilter={(word) => onFilterByUser(0, word)}
           />
         </PanelFrame>

@@ -28,6 +28,14 @@ export interface RealtimeBusOptions {
 interface TopicSubscription {
   key: string | null
   listeners: Map<string, Set<RealtimeEventHandler>>
+  statusListeners: Set<(connected: boolean) => void>
+  subscribed: boolean
+}
+
+function setTopicSubscribed(subscription: TopicSubscription, subscribed: boolean) {
+  if (subscription.subscribed === subscribed) return
+  subscription.subscribed = subscribed
+  for (const listener of subscription.statusListeners) listener(subscribed)
 }
 
 export class RealtimeBus {
@@ -69,20 +77,33 @@ export class RealtimeBus {
       this.dispatch(topic, eventName, payload)
     })
 
+    const clearSubscriptionStatus = () => {
+      if (this.connection !== conn) return
+      for (const subscription of this.topics.values()) setTopicSubscribed(subscription, false)
+    }
+    conn.onreconnecting(clearSubscriptionStatus)
+    conn.onclose(clearSubscriptionStatus)
     conn.onreconnected(async () => {
       log.info('reconnected, restoring subscriptions', { count: this.topics.size })
       await Promise.allSettled(
-        Array.from(this.topics.entries(), async ([topic, sub]) => {
-          try {
-            await conn.invoke('Subscribe', topic, sub.key)
-          } catch (err) {
-            log.warn(`failed to resubscribe ${topic}`, err)
-          }
-        }),
+        Array.from(this.topics, ([topic, subscription]) => this.join(conn, topic, subscription)),
       )
     })
 
     return conn
+  }
+
+  private async join(conn: HubConnection, topic: string, subscription: TopicSubscription) {
+    const isCurrent = () => this.connection === conn && this.topics.get(topic) === subscription
+    if (!isCurrent()) return
+    try {
+      await conn.invoke('Subscribe', topic, subscription.key)
+      if (isCurrent() && conn.state === HubConnectionState.Connected) {
+        setTopicSubscribed(subscription, true)
+      }
+    } catch (error) {
+      if (isCurrent()) log.warn(`subscribe failed for ${topic}`, error)
+    }
   }
 
   async ensureConnected(): Promise<void> {
@@ -117,13 +138,14 @@ export class RealtimeBus {
     eventName: string,
     handler: RealtimeEventHandler,
     key: string | null = null,
+    onSubscriptionChange?: (connected: boolean) => void,
   ): () => void {
     const normalizedEvent = eventName.toLowerCase()
     let sub = this.topics.get(topic)
     const isNewTopic = !sub
 
     if (!sub) {
-      sub = { key, listeners: new Map() }
+      sub = { key, listeners: new Map(), statusListeners: new Set(), subscribed: false }
       this.topics.set(topic, sub)
     }
 
@@ -134,15 +156,25 @@ export class RealtimeBus {
     }
     set.add(handler)
 
-    if (isNewTopic) {
+    const subscription = sub
+    if (onSubscriptionChange) {
+      subscription.statusListeners.add(onSubscriptionChange)
+      onSubscriptionChange(subscription.subscribed)
+    }
+    if (isNewTopic && this.connection?.state !== HubConnectionState.Reconnecting) {
       void this.ensureConnected()
-        .then(() => this.connection?.invoke('Subscribe', topic, key))
-        .catch((err) => log.warn(`subscribe failed for ${topic}`, err))
+        .then(() => {
+          const conn = this.connection
+          if (conn) return this.join(conn, topic, subscription)
+          return undefined
+        })
+        .catch((err) => log.warn(`connect failed for ${topic}`, err))
     }
 
     return () => {
       const current = this.topics.get(topic)
-      if (!current) return
+      if (current !== subscription) return
+      if (onSubscriptionChange) current.statusListeners.delete(onSubscriptionChange)
       const eventSet = current.listeners.get(normalizedEvent)
       eventSet?.delete(handler)
       if (eventSet && eventSet.size === 0) {
@@ -163,6 +195,7 @@ export class RealtimeBus {
   }
 
   async stop(): Promise<void> {
+    for (const subscription of this.topics.values()) setTopicSubscribed(subscription, false)
     this.topics.clear()
     const conn = this.connection
     this.connection = null

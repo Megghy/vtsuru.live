@@ -15,7 +15,7 @@ import { Check, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 import { studioGet, studioPost } from '../../../auth/account'
-import { useAccount } from '../../../auth/useAccount'
+import { useAccountDemoMode } from '../../../auth/useAccount'
 import { getStudioOrigin } from '../_helpers'
 import { BiliCollectionImportDialog } from './BiliCollectionImportDialog'
 import { BiliVideoPreviewDialog } from './BiliVideoPreviewDialog'
@@ -63,7 +63,7 @@ export default function VideoCollectDetailPage() {
   const id = params.id ?? ''
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { isDemoMode } = useAccount()
+  const isDemoMode = useAccountDemoMode()
 
   const useDemoData = isDemoMode || isDemoTableId(id)
 

@@ -31,7 +31,7 @@ import { Info, Plus, Search, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState, type MutableRefObject } from 'react'
 
 import { createDefaultSettingPoint } from '../../auth/account'
-import { useAccount } from '../../auth/useAccount'
+import { useAccountDemoMode } from '../../auth/useAccount'
 import { orgGetPointsSettingsDetail, orgUpdatePointsSettings } from './api'
 import { createDemoOrgSettingPoint } from './types'
 
@@ -54,7 +54,7 @@ export function OrgPointSettingsEditor({
   streamerId: number
   dirtyRef: MutableRefObject<boolean>
 }) {
-  const { isDemoMode } = useAccount()
+  const isDemoMode = useAccountDemoMode()
   const queryClient = useQueryClient()
   const [giftSearch, setGiftSearch] = useState('')
   const [showAddGiftModal, setShowAddGiftModal] = useState(false)

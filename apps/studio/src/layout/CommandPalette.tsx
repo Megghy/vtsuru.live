@@ -98,7 +98,8 @@ export function CommandPalette({
   publicPageHref,
 }: CommandPaletteProps) {
   const navigate = useNavigate()
-  const { mode, cycleTheme } = useStudioTheme()
+  const mode = useStudioTheme((state) => state.mode)
+  const cycleTheme = useStudioTheme((state) => state.cycleTheme)
   const [query, setQuery] = useState('')
   const [selectedIndex, setSelectedIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement | null>(null)

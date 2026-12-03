@@ -23,7 +23,7 @@ import {
 import { Download, History, Link2, Play, Settings2, Target, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { useAccount } from '../../../auth/useAccount'
+import { useAccountDemoMode } from '../../../auth/useAccount'
 import {
   createDemoDynamicUsers,
   DEFAULT_DYNAMIC_LOTTERY_OPTION,
@@ -70,7 +70,7 @@ function dedupeUsers(users: LotteryUserInfo[]): LotteryUserInfo[] {
 }
 
 export function DynamicLotteryPanel() {
-  const { isDemoMode } = useAccount()
+  const isDemoMode = useAccountDemoMode()
 
   const [option, setOption] = useState<DynamicLotteryOption>(() => ({
     ...DEFAULT_DYNAMIC_LOTTERY_OPTION,

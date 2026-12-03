@@ -65,7 +65,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
-import { useAccount } from '../../../../auth/useAccount'
+import { useAccount, useAccountDemoMode } from '../../../../auth/useAccount'
 import {
   getApiForumGetForum,
   getApiForumGetManagedForums,
@@ -179,7 +179,7 @@ function UserLookupCard({
   resolved: ResponseUserBasicInfo | null
   onResolved: (info: ResponseUserBasicInfo | null) => void
 }) {
-  const { isDemoMode } = useAccount()
+  const isDemoMode = useAccountDemoMode()
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {

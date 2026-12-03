@@ -5,7 +5,6 @@ import {
   isLayerEffectivelyLocked,
   OBS_MODULE_LIST,
   type ObsNativeFilterConfig,
-  type ObsSceneDocument,
   type ObsSceneLayer,
 } from '@vtsuru/scene-core/obs-scene'
 import { Badge } from '@vtsuru/ui'
@@ -21,24 +20,14 @@ import {
   Tv,
   Video,
 } from 'lucide-react'
+import { memo } from 'react'
+import { useStore } from 'zustand'
+import { useShallow } from 'zustand/react/shallow'
 
 import { OBS_SOURCE_ROLES, VFX_PRESET_OPTIONS } from './layerFactories'
+import type { ObsSceneStore } from './obsSceneStore'
 
-function LayerPreviewBody({
-  layer,
-  doc,
-  selectedLayerIds,
-  editingGroupId,
-  interactionMode,
-  zIndexBase,
-}: {
-  layer: ObsSceneLayer
-  doc: ObsSceneDocument
-  selectedLayerIds: string[]
-  editingGroupId: string | null
-  interactionMode: 'select' | 'interact'
-  zIndexBase: number
-}) {
+function LayerPreviewBody({ layer, store }: { layer: ObsSceneLayer; store: ObsSceneStore }) {
   switch (layer.type) {
     case 'obs-source': {
       const roleMeta = OBS_SOURCE_ROLES.find((r) => r.value === layer.obsSource.role)
@@ -307,56 +296,69 @@ function LayerPreviewBody({
         </div>
       )
 
-    case 'group': {
-      const childLayers = layer.group.childIds
-        .map((cid) => doc.layers[cid])
-        .filter((l): l is ObsSceneLayer => Boolean(l && l.visible))
+    case 'group':
       return (
-        <div className="relative size-full">
-          {childLayers.length === 0 ? (
-            <div className="size-full border-2 border-dashed border-sky-400/50 bg-sky-500/5 p-3 text-sky-200">
-              <div className="inline-flex items-center gap-1.5 text-xs font-medium">
-                <Box className="size-3.5" />
-                <span>{layer.name}（空分组，可拖入图层）</span>
-              </div>
-            </div>
-          ) : null}
-          {childLayers.map((child, idx) => (
-            <CanvasLayerNode
-              key={child.id}
-              doc={doc}
-              layer={child}
-              zIndex={zIndexBase + idx + 1}
-              selectedLayerIds={selectedLayerIds}
-              editingGroupId={editingGroupId}
-              interactionMode={interactionMode}
-            />
-          ))}
-        </div>
+        <GroupPreview
+          store={store}
+          layer={layer}
+        />
       )
-    }
   }
 }
 
-export function CanvasLayerNode({
-  doc,
+function GroupPreview({
+  store,
   layer,
-  zIndex,
-  selectedLayerIds,
-  editingGroupId,
-  interactionMode,
 }: {
-  doc: ObsSceneDocument
-  layer: ObsSceneLayer
-  zIndex: number
-  selectedLayerIds: string[]
-  editingGroupId: string | null
-  interactionMode: 'select' | 'interact'
+  store: ObsSceneStore
+  layer: Extract<ObsSceneLayer, { type: 'group' }>
 }) {
-  if (!layer.visible) return null
-  const isLocked = isLayerEffectivelyLocked(doc, layer.id)
-  const isSelected = selectedLayerIds.includes(layer.id)
-  const isEditingGroup = layer.type === 'group' && editingGroupId === layer.id
+  const childIds = useStore(
+    store,
+    useShallow((state) => layer.group.childIds.filter((id) => state.doc.layers[id]?.visible)),
+  )
+  return (
+    <div className="relative size-full">
+      {childIds.length === 0 ? (
+        <div className="size-full border-2 border-dashed border-sky-400/50 bg-sky-500/5 p-3 text-sky-200">
+          <div className="inline-flex items-center gap-1.5 text-xs font-medium">
+            <Box className="size-3.5" />
+            <span>{layer.name}（空分组，可拖入图层）</span>
+          </div>
+        </div>
+      ) : null}
+      {childIds.map((layerId, idx) => (
+        <CanvasLayerNode
+          key={layerId}
+          store={store}
+          layerId={layerId}
+          zIndex={idx + 2}
+        />
+      ))}
+    </div>
+  )
+}
+
+export const CanvasLayerNode = memo(function CanvasLayerNode({
+  store,
+  layerId,
+  zIndex,
+}: {
+  store: ObsSceneStore
+  layerId: string
+  zIndex: number
+}) {
+  const { layer, isLocked, isSelected, isEditingGroup, interactionMode } = useStore(
+    store,
+    useShallow((state) => ({
+      layer: state.doc.layers[layerId],
+      isLocked: isLayerEffectivelyLocked(state.doc, layerId),
+      isSelected: state.selectedLayerIds.includes(layerId),
+      isEditingGroup: state.editingGroupId === layerId,
+      interactionMode: state.interactionMode,
+    })),
+  )
+  if (!layer?.visible) return null
 
   const maskClipPath = buildMaskClipPath(
     layer.maskShape,
@@ -412,13 +414,9 @@ export function CanvasLayerNode({
       >
         <LayerPreviewBody
           layer={layer}
-          doc={doc}
-          selectedLayerIds={selectedLayerIds}
-          editingGroupId={editingGroupId}
-          interactionMode={interactionMode}
-          zIndexBase={1}
+          store={store}
         />
       </div>
     </div>
   )
-}
+})

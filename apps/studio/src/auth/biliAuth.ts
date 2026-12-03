@@ -1,7 +1,14 @@
-import { getDefaultApiClient, unwrapOk, type ApiRequestOptions, type APIRoot } from '@vtsuru/api'
+import {
+  getDefaultApiClient,
+  readSelectedBiliToken,
+  writeSelectedBiliToken,
+  unwrapOk,
+  type ApiRequestOptions,
+  type APIRoot,
+} from '@vtsuru/api'
 import type { ResponseBiliAuthModel } from '@vtsuru/api/generated'
+import { create } from 'zustand'
 
-const KEY_BILI_SELECTED = 'Bili.Auth.Selected'
 const KEY_BILI_TOKENS = 'Bili.Auth.Tokens'
 
 export interface StoredBiliTokenEntry {
@@ -11,22 +18,7 @@ export interface StoredBiliTokenEntry {
   token: string
 }
 
-export function readSelectedBiliToken(): string | null {
-  if (typeof localStorage === 'undefined') return null
-  const raw = localStorage.getItem(KEY_BILI_SELECTED)?.trim()
-  return raw || null
-}
-
-export function writeSelectedBiliToken(token: string | null): void {
-  if (typeof localStorage === 'undefined') return
-  if (token && token.trim()) {
-    localStorage.setItem(KEY_BILI_SELECTED, token.trim())
-  } else {
-    localStorage.removeItem(KEY_BILI_SELECTED)
-  }
-}
-
-export function readStoredBiliTokens(): StoredBiliTokenEntry[] {
+function readStoredBiliTokens(): StoredBiliTokenEntry[] {
   if (typeof localStorage === 'undefined') return []
   try {
     const raw = localStorage.getItem(KEY_BILI_TOKENS)
@@ -45,9 +37,22 @@ export function readStoredBiliTokens(): StoredBiliTokenEntry[] {
   }
 }
 
+export const useStoredBiliTokens = create<{ entries: StoredBiliTokenEntry[] }>(() => ({
+  entries: readStoredBiliTokens(),
+}))
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key === KEY_BILI_TOKENS || event.key === null) {
+      useStoredBiliTokens.setState({ entries: readStoredBiliTokens() })
+    }
+  })
+}
+
 function writeStoredBiliTokens(entries: StoredBiliTokenEntry[]): void {
   if (typeof localStorage === 'undefined') return
   localStorage.setItem(KEY_BILI_TOKENS, JSON.stringify(entries))
+  useStoredBiliTokens.setState({ entries })
 }
 
 function upsertStoredBiliToken(entry: StoredBiliTokenEntry): StoredBiliTokenEntry[] {
@@ -62,11 +67,13 @@ function upsertStoredBiliToken(entry: StoredBiliTokenEntry): StoredBiliTokenEntr
 }
 
 export function removeStoredBiliToken(tokenOrId: string | number): StoredBiliTokenEntry[] {
-  const next = readStoredBiliTokens().filter((item) =>
-    typeof tokenOrId === 'number' ? item.id !== tokenOrId : item.token !== tokenOrId,
-  )
+  const stored = readStoredBiliTokens()
+  const matches = (item: StoredBiliTokenEntry) =>
+    typeof tokenOrId === 'number' ? item.id === tokenOrId : item.token === tokenOrId
+  const next = stored.filter((item) => !matches(item))
   writeStoredBiliTokens(next)
-  if (typeof tokenOrId === 'string' && readSelectedBiliToken() === tokenOrId) {
+  const selected = readSelectedBiliToken()
+  if (selected === tokenOrId || stored.some((item) => matches(item) && item.token === selected)) {
     writeSelectedBiliToken(next[0]?.token ?? null)
   }
   return next
@@ -143,33 +150,36 @@ export async function biliPost<T>(
 
 export interface FetchBiliInfoResult {
   info: ResponseBiliAuthModel | null
-  requiresMigrationToken: string | null
-  isInvalid: boolean
+  requiresMigration: boolean
 }
 
-export async function fetchStandaloneBiliInfo(token: string): Promise<FetchBiliInfoResult> {
-  if (!token) {
-    return { info: null, requiresMigrationToken: null, isInvalid: false }
-  }
+export async function fetchStandaloneBiliInfo(
+  token: string,
+  signal: AbortSignal,
+): Promise<FetchBiliInfoResult> {
   try {
-    const client = getDefaultApiClient()
-    const res = await client.request<APIRoot<ResponseBiliAuthModel>>('/api/bili-auth/info', {
-      method: 'GET',
-      headers: { 'Bili-Auth': token },
-    })
+    const res = await getDefaultApiClient().request<APIRoot<ResponseBiliAuthModel>>(
+      '/api/bili-auth/info',
+      {
+        method: 'GET',
+        headers: { 'Bili-Auth': token },
+        signal,
+      },
+    )
     if (res.code === 200 && res.data) {
-      upsertStoredBiliToken({
-        id: res.data.id,
-        uId: res.data.userId,
-        name: res.data.name ?? undefined,
-        token,
-      })
-      return { info: res.data, requiresMigrationToken: null, isInvalid: false }
+      if (!signal.aborted && readSelectedBiliToken() === token) {
+        upsertStoredBiliToken({
+          id: res.data.id,
+          uId: res.data.userId,
+          name: res.data.name ?? undefined,
+          token,
+        })
+      }
+      return { info: res.data, requiresMigration: false }
     }
-    const needsMigrate = res.message === '旧版认证链接需要迁移' ? token : null
-    return { info: null, requiresMigrationToken: needsMigrate, isInvalid: true }
+    return { info: null, requiresMigration: res.message === '旧版认证链接需要迁移' }
   } catch {
-    return { info: null, requiresMigrationToken: null, isInvalid: true }
+    return { info: null, requiresMigration: false }
   }
 }
 
@@ -183,7 +193,6 @@ export async function rotateStandaloneBiliSession(token: string): Promise<string
   if (!data?.token) {
     throw new Error('轮换快捷认证会话失败')
   }
-  writeSelectedBiliToken(data.token)
   return data.token
 }
 
@@ -197,6 +206,5 @@ export async function migrateStandaloneBiliToken(legacyToken: string): Promise<s
   if (!data?.token) {
     throw new Error('迁移旧版认证凭证失败')
   }
-  writeSelectedBiliToken(data.token)
   return data.token
 }

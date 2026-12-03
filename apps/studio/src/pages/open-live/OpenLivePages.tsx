@@ -5,11 +5,12 @@ import { useState } from 'react'
 
 import { SpeechConsole } from '../manage/community/speech/SpeechConsole'
 import { ToolDetailView, ToolsCatalogView } from '../manage/tools/ToolsHub'
-import { OPEN_LIVE_MODULES, OpenLiveShell, useOpenLiveController } from './openLiveContext'
+import { OPEN_LIVE_MODULES, OpenLiveShell } from './openLiveContext'
 import { OpenLiveDanmujiConsole } from './OpenLiveDanmujiConsole'
 import { OpenLiveLotteryConsole } from './OpenLiveLotteryConsole'
 import { OpenLiveQueueConsole } from './OpenLiveQueueConsole'
 import { OpenLiveRequestConsole } from './OpenLiveRequestConsole'
+import { useOpenLiveController } from './useOpenLiveController'
 
 export function OpenLiveIndexPage() {
   const navigate = useNavigate()

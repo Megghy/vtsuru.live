@@ -37,6 +37,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { studioGet, studioPost } from '../../auth/account'
 import { useAccount } from '../../auth/useAccount'
 import { PublicSiteHeader } from '../../layout/PublicSiteHeader'
+import { attachObsStoreSession, createObsStoreScope } from '../manage/obs-store/obsStoreSession'
 import { BiliVideoPreviewDialog } from '../manage/video-collect/BiliVideoPreviewDialog'
 import { demoSetWatched, getDemoDetail, isDemoTableId } from '../manage/video-collect/demoStore'
 import { buildBiliVideoUrl, getVideoCollectLifecycleState } from '../manage/video-collect/utils'
@@ -242,32 +243,36 @@ export default function VideoCollectListPage() {
         0,
         acceptedVideos.findIndex((v) => v.info.bvid === item.info.bvid),
       )
-      const payload = {
-        mode: 'watch',
-        selectedTableId: table.id,
-        currentIndex: index,
-        currentBvid: item.info.bvid,
-        useSampleData: false,
-      }
-      if (typeof BroadcastChannel !== 'undefined') {
-        const bc = new BroadcastChannel('vtsuru:obs:video-collect:default')
-        bc.postMessage(payload)
-        bc.close()
-      }
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem('vtsuru:obs:video-collect:default', JSON.stringify(payload))
-      }
-      if (!useDemoData && accountId) {
-        void studioPost(
-          `/api/obs-store/sync/${encodeURIComponent(String(accountId))}/video-collect/default`,
-          payload,
-        ).catch(() => {})
-      }
-      if (!silent) {
-        toast.success(`已推送至 OBS 角标：${item.video.title}`)
-      }
+      const recommendation = item.info.senders[0]
+      const scope = createObsStoreScope(
+        String(table.owner.id),
+        'video-collect',
+        'default',
+        useDemoData,
+      )
+      const { session, release } = attachObsStoreSession(scope)
+      void session
+        .pushPatch(
+          {
+            mode: 'watch',
+            selectedTableId: table.id,
+            currentIndex: index,
+            currentBvid: item.info.bvid,
+            useSampleData: false,
+            currentVideo: {
+              bvid: item.info.bvid,
+              title: item.video.title,
+              sender: recommendation?.sender ?? '',
+              upName: item.video.ownerName,
+              message: recommendation?.description ?? '',
+              indexLabel: `${index + 1} / ${acceptedVideos.length}`,
+            },
+          },
+          silent,
+        )
+        .finally(release)
     },
-    [isOwner, table, acceptedVideos, useDemoData, accountId],
+    [isOwner, table, acceptedVideos, useDemoData],
   )
 
   const persistWatchedChange = useCallback(

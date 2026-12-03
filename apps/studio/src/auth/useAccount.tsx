@@ -1,356 +1,281 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { extractBootstrapToken, getDefaultAuthSession } from '@vtsuru/api'
-import type { ResponseBiliAuthModel } from '@vtsuru/api/generated'
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { useLocation } from '@tanstack/react-router'
 import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from 'react'
+  extractBootstrapToken,
+  getDefaultAuthSession,
+  getSelectedBiliCredential,
+  useAuthCredentialRevision,
+  useSelectedBiliCredential,
+  writeSelectedBiliToken,
+} from '@vtsuru/api'
+import type { ResponseBiliAuthModel } from '@vtsuru/api/generated'
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react'
+import { useStore } from 'zustand'
 
 import {
-  createDemoAccount,
   createDemoBiliAuth,
   fetchSelfAccount,
-  getImpersonationTarget,
   type AccountInfo,
   type AccountSettings,
   type BiliUserAuthInfo,
 } from './account'
+import { createAccountStore } from './account-store'
 import {
   biliGet,
   captureBiliAuthHash,
   fetchStandaloneBiliInfo,
   migrateStandaloneBiliToken,
-  readSelectedBiliToken,
-  readStoredBiliTokens,
   removeStoredBiliToken,
   rotateStandaloneBiliSession,
-  writeSelectedBiliToken,
-  type StoredBiliTokenEntry,
+  useStoredBiliTokens,
 } from './biliAuth'
 
-const KEY_DEMO_MODE = 'vtsuru:studio:demo-mode'
+type AccountStore = ReturnType<typeof createAccountStore>
+const AccountStoreContext = createContext<AccountStore | null>(null)
+const AccountQueryContext = createContext<AccountQueryState | null>(null)
+const DEMO_BILI_AUTH = createDemoBiliAuth()
+const SELF = ['account', 'self'] as const
+const STANDALONE = ['bili-auth', 'standalone-info'] as const
+const GRANTS = ['user-center', 'grants-count'] as const
 
-export interface AccountContextValue {
-  account: AccountInfo | null
-  biliAuth: BiliUserAuthInfo | null
-  biliAuthRaw: ResponseBiliAuthModel | null
-  biliSelectedToken: string | null
-  biliTokenList: StoredBiliTokenEntry[]
-  biliLegacyMigrationToken: string | null
-  userUnclaimedGrantCount: number
-  isLoading: boolean
-  isDemoMode: boolean
-  impersonatingAs: string | null
-  refreshAccount: () => Promise<void>
-  refreshBiliAuth: () => Promise<void>
-  refreshGrantCount: () => Promise<void>
-  switchBiliToken: (token: string) => Promise<void>
-  removeBiliToken: (tokenOrId: string | number) => void
-  rotateBiliToken: () => Promise<void>
-  migrateBiliToken: () => Promise<boolean>
-  enterDemoMode: () => void
-  exitDemoMode: () => void
-  logout: () => void
-  patchLocalSettings: <K extends keyof AccountSettings>(key: K, value: AccountSettings[K]) => void
-  patchLocalAccount: (patch: Partial<AccountInfo>) => void
+function useAccountStore(): AccountStore {
+  const store = useContext(AccountStoreContext)
+  if (!store) throw new Error('useAccount must be used inside AccountProvider')
+  return store
 }
 
-const AccountContext = createContext<AccountContextValue | null>(null)
-
-function readInitialDemoFlag(): boolean {
-  if (typeof window === 'undefined') return false
-  const params = new URLSearchParams(window.location.search)
-  if (params.get('demo') === '1') {
-    sessionStorage.setItem(KEY_DEMO_MODE, '1')
-    return true
-  }
-  return sessionStorage.getItem(KEY_DEMO_MODE) === '1'
+export function useAccountDemoMode(): boolean {
+  return useStore(useAccountStore(), (state) => state.isDemoMode)
 }
 
 export function AccountProvider({ children }: { children: ReactNode }) {
-  const queryClient = useQueryClient()
-  const auth = getDefaultAuthSession()
-  const [authVersion, setAuthVersion] = useState(0)
-  const [isDemoMode, setIsDemoMode] = useState<boolean>(readInitialDemoFlag)
-  const [demoAccount, setDemoAccount] = useState<AccountInfo>(createDemoAccount)
-  const [demoBiliAuth] = useState<BiliUserAuthInfo>(createDemoBiliAuth)
-  const [biliSelectedToken, setBiliSelectedToken] = useState<string | null>(
-    () => captureBiliAuthHash() ?? readSelectedBiliToken(),
-  )
-  const [biliTokenRevision, setBiliTokenRevision] = useState(0)
-  const impersonatingAs = getImpersonationTarget()
-
+  const [store] = useState(createAccountStore)
   useEffect(() => {
-    const devToken =
-      typeof import.meta.env.VITE_DEV_LOGIN_TOKEN === 'string'
-        ? import.meta.env.VITE_DEV_LOGIN_TOKEN
-        : undefined
-    const bootToken = extractBootstrapToken({
-      devLoginToken: devToken,
+    const auth = getDefaultAuthSession()
+    const token = extractBootstrapToken({
+      devLoginToken: import.meta.env.VITE_DEV_LOGIN_TOKEN,
       isDev: import.meta.env.DEV,
       suppressed: auth.isDevAutoLoginSuppressed(),
     })
-    if (bootToken && bootToken !== auth.token) {
-      auth.setToken(bootToken)
+    if (token && token !== auth.token) auth.setToken(token)
+    captureBiliAuthHash()
+    if (new URLSearchParams(window.location.search).get('demo') === '1')
+      store.getState().setDemoMode(true)
+  }, [store])
+
+  return (
+    <AccountStoreContext.Provider value={store}>
+      <AccountQueries>{children}</AccountQueries>
+    </AccountStoreContext.Provider>
+  )
+}
+
+function normalizeBiliAuth(
+  raw: ResponseBiliAuthModel | null,
+  account: AccountInfo | null,
+): BiliUserAuthInfo | null {
+  if (raw && raw.id > 0) {
+    return {
+      id: raw.id,
+      uid: raw.userId,
+      name: raw.name || `用户 ${raw.userId}`,
+      avatarUrl: raw.avatar ?? '',
+      isAuthed: true,
     }
+  }
+  if (!account?.isBiliVerified) return null
+  return {
+    id: account.id,
+    uid: account.biliId,
+    name: account.name,
+    avatarUrl: account.avatarUrl,
+    isAuthed: true,
+  }
+}
 
-    return auth.subscribe(() => {
-      setAuthVersion((v) => v + 1)
-      void queryClient.invalidateQueries({ queryKey: ['account', 'self'] })
-    })
-  }, [auth, queryClient])
-
-  const accountQuery = useQuery({
-    queryKey: ['account', 'self', authVersion, impersonatingAs],
-    queryFn: fetchSelfAccount,
-    enabled: !isDemoMode && Boolean(auth.token),
+function useAccountQueries() {
+  const isDemoMode = useAccountDemoMode()
+  const authRevision = useAuthCredentialRevision()
+  const { token: biliSelectedToken, revision: biliRevision } = useSelectedBiliCredential()
+  const impersonatingAs = useLocation({
+    select: (location) => {
+      const value = location.search.as
+      return typeof value === 'string' || typeof value === 'number'
+        ? String(value).trim() || null
+        : null
+    },
+  })
+  const hasStationSession = Boolean(getDefaultAuthSession().token)
+  const selfKey = useMemo(
+    () => [...SELF, authRevision, impersonatingAs] as const,
+    [authRevision, impersonatingAs],
+  )
+  const self = useQuery({
+    queryKey: selfKey,
+    queryFn: ({ signal }) => fetchSelfAccount(impersonatingAs, signal),
+    enabled: !isDemoMode && hasStationSession,
     staleTime: 30_000,
     refetchInterval: impersonatingAs ? false : 60_000,
     retry: false,
   })
-
-  const account = isDemoMode ? demoAccount : (accountQuery.data ?? null)
-  const hasStationSession = !isDemoMode && Boolean(auth.token)
-
-  const standaloneBiliQuery = useQuery({
-    queryKey: ['bili-auth', 'standalone-info', biliSelectedToken ?? ''],
-    queryFn: () => fetchStandaloneBiliInfo(biliSelectedToken ?? ''),
+  const standalone = useQuery({
+    queryKey: [...STANDALONE, biliRevision],
+    queryFn: ({ signal }) => fetchStandaloneBiliInfo(biliSelectedToken!, signal),
     enabled: !isDemoMode && !hasStationSession && Boolean(biliSelectedToken),
     staleTime: 60_000,
     retry: false,
   })
-
-  const biliTokenList = useMemo(() => {
-    void biliTokenRevision
-    const stored = readStoredBiliTokens()
-    const info = standaloneBiliQuery.data?.info
-    if (!info || !biliSelectedToken) return stored
-    const entry: StoredBiliTokenEntry = {
-      id: info.id,
-      uId: info.userId,
-      name: info.name ?? undefined,
-      token: biliSelectedToken,
-    }
-    const idx = stored.findIndex(
-      (item) => (entry.id > 0 && item.id === entry.id) || item.token === entry.token,
-    )
-    return idx >= 0 ? stored.map((item, i) => (i === idx ? entry : item)) : [...stored, entry]
-  }, [biliSelectedToken, biliTokenRevision, standaloneBiliQuery.data?.info])
-
-  const stationBiliRaw = account?.biliUserAuthInfo ?? null
-  const biliAuthRaw = isDemoMode
-    ? (demoAccount.biliUserAuthInfo ?? null)
-    : hasStationSession
-      ? stationBiliRaw
-      : (standaloneBiliQuery.data?.info ?? null)
-
-  const biliAuth: BiliUserAuthInfo | null = isDemoMode
-    ? demoBiliAuth
-    : biliAuthRaw && biliAuthRaw.id > 0
-      ? {
-          id: biliAuthRaw.id,
-          uid: biliAuthRaw.userId,
-          name: biliAuthRaw.name || `用户 ${biliAuthRaw.userId}`,
-          avatarUrl: biliAuthRaw.avatar ?? '',
-          isAuthed: true,
-        }
-      : account?.isBiliVerified
-        ? {
-            id: account.id,
-            uid: account.biliId,
-            name: account.name,
-            avatarUrl: account.avatarUrl,
-            isAuthed: true,
-          }
-        : null
-
-  const grantCountQuery = useQuery({
-    queryKey: [
-      'user-center',
-      'grants-count',
-      account?.id ?? 0,
-      biliAuth?.id ?? 0,
-      biliSelectedToken ?? '',
-    ],
-    queryFn: async () => {
-      try {
-        const count = await biliGet<number>(
-          '/api/point/user/grants/count',
-          undefined,
-          hasStationSession,
-        )
-        return typeof count === 'number' ? count : 0
-      } catch {
-        return 0
-      }
-    },
+  const account = hasStationSession ? (self.data ?? null) : null
+  const biliAuthRaw = hasStationSession
+    ? (account?.biliUserAuthInfo ?? null)
+    : (standalone.data?.info ?? null)
+  const biliAuth = useMemo(() => normalizeBiliAuth(biliAuthRaw, account), [biliAuthRaw, account])
+  const grants = useQuery({
+    queryKey: [...GRANTS, authRevision, biliRevision, account?.id ?? 0, biliAuth?.id ?? 0],
+    queryFn: ({ signal }) =>
+      biliGet<number>(
+        '/api/point/user/grants/count',
+        {
+          signal,
+          headers:
+            !hasStationSession && biliSelectedToken ? { 'Bili-Auth': biliSelectedToken } : {},
+        },
+        hasStationSession,
+      ),
     enabled: !isDemoMode && Boolean(biliAuth?.isAuthed),
     staleTime: 30_000,
     retry: false,
   })
+  const isLoading =
+    !isDemoMode &&
+    (hasStationSession ? self.isPending : Boolean(biliSelectedToken) && standalone.isPending)
+  const biliLegacyMigrationToken = !hasStationSession && Boolean(standalone.data?.requiresMigration)
+  return {
+    selfKey,
+    account,
+    biliAuth,
+    biliAuthRaw,
+    biliSelectedToken,
+    isLoading,
+    impersonatingAs,
+    biliLegacyMigrationToken,
+    userUnclaimedGrantCount: grants.data ?? 0,
+  }
+}
 
-  const refreshAccount = useCallback(async () => {
-    if (isDemoMode) return
-    await queryClient.invalidateQueries({ queryKey: ['account', 'self'] })
-  }, [isDemoMode, queryClient])
+type AccountQueryState = ReturnType<typeof useAccountQueries> &
+  ReturnType<typeof createAccountActions>
 
-  const refreshBiliAuth = useCallback(async () => {
-    if (isDemoMode) return
-    if (hasStationSession) {
-      await queryClient.invalidateQueries({ queryKey: ['account', 'self'] })
-    } else {
-      await queryClient.invalidateQueries({ queryKey: ['bili-auth', 'standalone-info'] })
+function createAccountActions(
+  store: AccountStore,
+  client: QueryClient,
+  selfKey: ReturnType<typeof useAccountQueries>['selfKey'],
+) {
+  const isDemo = () => store.getState().isDemoMode
+  const hasStationSession = () => Boolean(getDefaultAuthSession().token) && !isDemo()
+  const refresh = async (queryKey: readonly unknown[]) => {
+    if (!isDemo()) await client.invalidateQueries({ queryKey })
+  }
+  const selectBili = async (token: string) => {
+    writeSelectedBiliToken(token)
+    const selected = getSelectedBiliCredential()
+    if (!isDemo() && selected.token) {
+      await client.fetchQuery({
+        queryKey: [...STANDALONE, selected.revision],
+        queryFn: ({ signal }) => fetchStandaloneBiliInfo(selected.token!, signal),
+        staleTime: 60_000,
+      })
     }
-  }, [hasStationSession, isDemoMode, queryClient])
-
-  const refreshGrantCount = useCallback(async () => {
-    if (isDemoMode) return
-    await queryClient.invalidateQueries({ queryKey: ['user-center', 'grants-count'] })
-  }, [isDemoMode, queryClient])
-
-  const switchBiliToken = useCallback(
-    async (token: string) => {
-      if (hasStationSession) {
-        throw new Error('请先退出站内账号，再切换独立快捷认证账号')
-      }
-      writeSelectedBiliToken(token)
-      setBiliSelectedToken(token)
-      await queryClient.invalidateQueries({ queryKey: ['bili-auth', 'standalone-info'] })
-      await queryClient.invalidateQueries({ queryKey: ['user-center'] })
+  }
+  const replaceBili = async (replace: (token: string) => Promise<string>) => {
+    const selected = getSelectedBiliCredential()
+    const authRevision = getDefaultAuthSession().credentialRevision
+    if (!selected.token || hasStationSession()) throw new Error('当前无独立快捷认证会话')
+    const next = await replace(selected.token)
+    if (
+      selected !== getSelectedBiliCredential() ||
+      authRevision !== getDefaultAuthSession().credentialRevision
+    )
+      return
+    await selectBili(next)
+  }
+  const patchAccount = (update: (account: AccountInfo) => AccountInfo) => {
+    if (isDemo()) store.setState((state) => ({ demoAccount: update(state.demoAccount) }))
+    else if (selfKey[2] === getDefaultAuthSession().credentialRevision) {
+      client.setQueryData<AccountInfo | null>(selfKey, (account) => account && update(account))
+    }
+  }
+  const exitDemoMode = () => store.getState().setDemoMode(false)
+  return {
+    refreshAccount: () => refresh(SELF),
+    refreshBiliAuth: () => refresh(hasStationSession() ? SELF : STANDALONE),
+    refreshGrantCount: () => refresh(GRANTS),
+    async switchBiliToken(token: string) {
+      if (hasStationSession()) throw new Error('请先退出站内账号，再切换独立快捷认证账号')
+      await selectBili(token)
+      await client.invalidateQueries({ queryKey: ['user-center'] })
     },
-    [hasStationSession, queryClient],
-  )
-
-  const removeBiliToken = useCallback(
-    (tokenOrId: string | number) => {
+    removeBiliToken(tokenOrId: string | number) {
       removeStoredBiliToken(tokenOrId)
-      setBiliTokenRevision((v) => v + 1)
-      setBiliSelectedToken(readSelectedBiliToken())
-      void queryClient.invalidateQueries({ queryKey: ['bili-auth', 'standalone-info'] })
     },
-    [queryClient],
+    rotateBiliToken: () => replaceBili(rotateStandaloneBiliSession),
+    async migrateBiliToken() {
+      if (hasStationSession()) return false
+      const { revision } = getSelectedBiliCredential()
+      const data = client.getQueryData<Awaited<ReturnType<typeof fetchStandaloneBiliInfo>>>([
+        ...STANDALONE,
+        revision,
+      ])
+      if (!data?.requiresMigration) return false
+      await replaceBili(migrateStandaloneBiliToken)
+      return true
+    },
+    enterDemoMode: () => store.getState().setDemoMode(true),
+    exitDemoMode,
+    logout() {
+      exitDemoMode()
+      getDefaultAuthSession().clear('manual-logout')
+      client.removeQueries({ queryKey: SELF })
+    },
+    patchLocalSettings<K extends keyof AccountSettings>(key: K, value: AccountSettings[K]) {
+      patchAccount((account) => ({ ...account, settings: { ...account.settings, [key]: value } }))
+    },
+    patchLocalAccount(patch: Partial<AccountInfo>) {
+      patchAccount((account) => ({ ...account, ...patch }))
+    },
+  }
+}
+
+function AccountQueries({ children }: { children: ReactNode }) {
+  const query = useAccountQueries()
+  const store = useAccountStore()
+  const client = useQueryClient()
+  const actions = useMemo(
+    () => createAccountActions(store, client, query.selfKey),
+    [store, client, query.selfKey],
   )
-
-  const rotateBiliToken = useCallback(async () => {
-    if (!biliSelectedToken) throw new Error('当前无独立快捷认证会话')
-    const nextToken = await rotateStandaloneBiliSession(biliSelectedToken)
-    setBiliSelectedToken(nextToken)
-    await refreshBiliAuth()
-  }, [biliSelectedToken, refreshBiliAuth])
-
-  const migrateBiliToken = useCallback(async () => {
-    const legacy = standaloneBiliQuery.data?.requiresMigrationToken
-    if (!legacy) return false
-    const nextToken = await migrateStandaloneBiliToken(legacy)
-    setBiliSelectedToken(nextToken)
-    await refreshBiliAuth()
-    return true
-  }, [refreshBiliAuth, standaloneBiliQuery.data?.requiresMigrationToken])
-
-  const enterDemoMode = () => {
-    if (typeof sessionStorage !== 'undefined') {
-      sessionStorage.setItem(KEY_DEMO_MODE, '1')
-    }
-    setIsDemoMode(true)
-  }
-
-  const exitDemoMode = () => {
-    if (typeof sessionStorage !== 'undefined') {
-      sessionStorage.removeItem(KEY_DEMO_MODE)
-    }
-    setIsDemoMode(false)
-  }
-
-  const logout = () => {
-    exitDemoMode()
-    auth.clear('manual-logout')
-    queryClient.setQueryData(['account', 'self'], null)
-  }
-
-  const patchLocalSettings = <K extends keyof AccountSettings>(
-    key: K,
-    value: AccountSettings[K],
-  ) => {
-    if (isDemoMode) {
-      setDemoAccount((prev) => ({
-        ...prev,
-        settings: {
-          ...prev.settings,
-          [key]: value,
-        },
-      }))
-      return
-    }
-    queryClient.setQueryData<AccountInfo | null>(
-      ['account', 'self', authVersion, impersonatingAs],
-      (prev) =>
-        prev
-          ? {
-              ...prev,
-              settings: {
-                ...prev.settings,
-                [key]: value,
-              },
-            }
-          : prev,
-    )
-  }
-
-  const patchLocalAccount = (patch: Partial<AccountInfo>) => {
-    if (isDemoMode) {
-      setDemoAccount((prev) => ({ ...prev, ...patch }))
-      return
-    }
-    queryClient.setQueryData<AccountInfo | null>(
-      ['account', 'self', authVersion, impersonatingAs],
-      (prev) => (prev ? { ...prev, ...patch } : prev),
-    )
-  }
-
   return (
-    <AccountContext.Provider
-      value={{
-        account,
-        biliAuth,
-        biliAuthRaw,
-        biliSelectedToken,
-        biliTokenList,
-        biliLegacyMigrationToken: standaloneBiliQuery.data?.requiresMigrationToken ?? null,
-        userUnclaimedGrantCount: isDemoMode ? 1 : (grantCountQuery.data ?? 0),
-        isLoading:
-          !isDemoMode &&
-          ((Boolean(auth.token) && accountQuery.isPending) ||
-            (!hasStationSession && Boolean(biliSelectedToken) && standaloneBiliQuery.isPending)),
-        isDemoMode,
-        impersonatingAs,
-        refreshAccount,
-        refreshBiliAuth,
-        refreshGrantCount,
-        switchBiliToken,
-        removeBiliToken,
-        rotateBiliToken,
-        migrateBiliToken,
-        enterDemoMode,
-        exitDemoMode,
-        logout,
-        patchLocalSettings,
-        patchLocalAccount,
-      }}
-    >
+    <AccountQueryContext.Provider value={{ ...query, ...actions }}>
       {children}
-    </AccountContext.Provider>
+    </AccountQueryContext.Provider>
   )
 }
 
-export function useAccount(): AccountContextValue {
-  const ctx = useContext(AccountContext)
-  if (!ctx) {
-    throw new Error('useAccount must be used inside AccountProvider')
+export function useAccount() {
+  const query = useContext(AccountQueryContext)
+  if (!query) throw new Error('useAccount must be used inside AccountProvider')
+  const store = useAccountStore()
+  const isDemoMode = useStore(store, (state) => state.isDemoMode)
+  const demoAccount = useStore(store, (state) => (state.isDemoMode ? state.demoAccount : null))
+  const biliTokenList = useStoredBiliTokens((state) => state.entries)
+  return {
+    ...query,
+    isDemoMode,
+    account: isDemoMode ? demoAccount : query.account,
+    biliAuth: isDemoMode ? DEMO_BILI_AUTH : query.biliAuth,
+    biliAuthRaw: isDemoMode ? (demoAccount?.biliUserAuthInfo ?? null) : query.biliAuthRaw,
+    biliLegacyMigrationToken: !isDemoMode && query.biliLegacyMigrationToken,
+    biliTokenList,
+    userUnclaimedGrantCount: isDemoMode ? 1 : query.userUnclaimedGrantCount,
   }
-  return ctx
 }

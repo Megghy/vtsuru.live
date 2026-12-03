@@ -46,7 +46,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { useAccount } from '../../../../auth/useAccount'
+import { useAccount, useAccountDemoMode } from '../../../../auth/useAccount'
 import {
   getApiFanProfilePendingFacts,
   getApiLiveGetAll,
@@ -379,7 +379,7 @@ function PendingFactsInboxBody({
   onChanged: () => void
   onOpenFan: (ouid: string, uid?: number | null) => void
 }) {
-  const { isDemoMode } = useAccount()
+  const isDemoMode = useAccountDemoMode()
   const [loading, setLoading] = useState(!isDemoMode)
   const [submitting, setSubmitting] = useState(false)
   const [remoteItems, setRemoteItems] = useState<PendingFactInboxItem[]>([])
@@ -697,7 +697,7 @@ export function ExtractLiveFactsDialog({
 }
 
 function ExtractLiveFactsBody({ onChanged }: { onChanged: () => void }) {
-  const { isDemoMode } = useAccount()
+  const isDemoMode = useAccountDemoMode()
   const [recentLives, setRecentLives] = useState<ResponseLiveInfoModel[]>(() =>
     isDemoMode ? createDemoRecentLives() : [],
   )
@@ -900,7 +900,7 @@ function CreateManualFanBody({
   onClose: () => void
   onCreated: (detail: FanDetailResponse) => void
 }) {
-  const { isDemoMode } = useAccount()
+  const isDemoMode = useAccountDemoMode()
   const [creating, setCreating] = useState(false)
   const [uid, setUid] = useState('')
   const [name, setName] = useState('')

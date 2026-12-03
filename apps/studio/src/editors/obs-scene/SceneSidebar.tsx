@@ -70,7 +70,7 @@ import {
 import { useEffect, useRef, useState } from 'react'
 
 import { LAYER_TYPE_LABEL_MAP, LAYER_TYPE_META, WIDGET_COMPONENT_OPTIONS } from './layerFactories'
-import type { ObsSceneProjectRecord } from './useObsSceneEditor'
+import type { ObsSceneProjectRecord } from './obsSceneProjectModel'
 
 interface SceneSidebarProps {
   projects: ObsSceneProjectRecord[]

@@ -168,6 +168,7 @@ export default function ObsStoreManagePage() {
   const sourceUrl = useMemo(() => {
     if (selectedId === 'gamepad') {
       return buildObsSourceUrl('gamepad', userId, activeChannel, {
+        demo: isDemoMode || undefined,
         type: typeof sync.state.type === 'string' ? sync.state.type : 'xbox',
         bodyId: typeof sync.state.bodyId === 'string' ? sync.state.bodyId : 'xsx-black',
         pressedColor:
@@ -178,8 +179,8 @@ export default function ObsStoreManagePage() {
         deadzone: typeof sync.state.deadzone === 'number' ? sync.state.deadzone : 0.08,
       })
     }
-    return buildObsSourceUrl(selectedId, userId, activeChannel)
-  }, [activeChannel, selectedId, sync.state, userId])
+    return buildObsSourceUrl(selectedId, userId, activeChannel, { demo: isDemoMode || undefined })
+  }, [activeChannel, isDemoMode, selectedId, sync.state, userId])
 
   const {
     state: widgetState,

@@ -4,6 +4,7 @@ import {
   getDefaultApiClient,
   getDefaultApiEndpoints,
   getDefaultAuthSession,
+  readSelectedBiliToken,
   unwrapOk,
 } from '@vtsuru/api'
 import {
@@ -46,31 +47,14 @@ import type {
   ViewerShippingAddress,
 } from './types'
 
-const BILI_AUTH_STORAGE_KEY = 'Bili.Auth.Selected'
-
 export function resolveFileUrl(input?: string | null): string {
   if (!input) return ''
   return getDefaultApiEndpoints().resolveFileUrl(input)
 }
 
-export function readStoredBiliToken(): string | null {
-  if (typeof window === 'undefined') return null
-  try {
-    const raw = window.localStorage.getItem(BILI_AUTH_STORAGE_KEY)
-    if (!raw) return null
-    if (raw.startsWith('"')) {
-      const parsed = JSON.parse(raw) as unknown
-      return typeof parsed === 'string' && parsed.trim() ? parsed.trim() : null
-    }
-    return raw.trim() || null
-  } catch {
-    return null
-  }
-}
-
 export function getViewerAuthHeaders(): Record<string, string> {
   if (getDefaultAuthSession().token) return {}
-  const biliToken = readStoredBiliToken()
+  const biliToken = readSelectedBiliToken()
   return biliToken ? { 'Bili-Auth': biliToken } : {}
 }
 
@@ -1045,7 +1029,7 @@ export async function fetchViewerBiliIdentity(
   signal?: AbortSignal,
 ): Promise<ViewerBiliIdentity | null> {
   const hasSiteToken = Boolean(getDefaultAuthSession().token)
-  const biliToken = readStoredBiliToken()
+  const biliToken = readSelectedBiliToken()
   if (!hasSiteToken && !biliToken) return null
   try {
     const resp = await getDefaultApiClient().request<APIRoot<Record<string, unknown>>>(

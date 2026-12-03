@@ -37,7 +37,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 
 import { studioGet } from '../../auth/account'
 import { biliGet, biliPost } from '../../auth/biliAuth'
-import { useStudioTheme } from '../../auth/theme'
+import { useStudioIsDark } from '../../auth/theme'
 import { useAccount } from '../../auth/useAccount'
 import { PublicSiteHeader } from '../../layout/PublicSiteHeader'
 import {
@@ -69,13 +69,7 @@ export default function VideoCollectPublicPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { biliAuth, isDemoMode } = useAccount()
-  const { mode } = useStudioTheme()
-
-  const isDark =
-    mode === 'dark' ||
-    (mode === 'system' &&
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-color-scheme: dark)').matches)
+  const isDark = useStudioIsDark()
 
   const useDemoData = isDemoMode || isDemoTableId(id)
   const hasStationToken = !useDemoData && Boolean(getDefaultAuthSession().token)

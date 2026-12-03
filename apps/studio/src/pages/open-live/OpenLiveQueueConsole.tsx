@@ -43,152 +43,37 @@ import {
   Trash2,
   Users,
 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useStore } from 'zustand'
 
 import { buildObsUrl } from '../manage/_helpers'
-import { readLocalJson, writeLocalJson } from '../manage/lottery/types'
+import { writeLocalJson } from '../manage/lottery/types'
 import { formatQueueShortTime, getGuardLabel } from '../manage/queue/types'
-import type { OpenLiveControllerState } from './openLiveContext'
-
-const STORAGE_KEY_QUEUE = 'vtsuru:open-live:queue:items'
-const STORAGE_KEY_QUEUE_CFG = 'vtsuru:open-live:queue:config'
-
-type LocalQueueStatus = 'waiting' | 'active' | 'completed' | 'cancelled'
-
-interface OpenLiveQueueMember {
-  id: number
-  uname: string
-  uid: number
-  guardLevel: number
-  fansMedalLevel: number
-  fansMedalName: string
-  note: string
-  status: LocalQueueStatus
-  joinedAt: number
-  finishedAt?: number
-}
-
-interface OpenLiveQueueConfig {
-  enabled: boolean
-  keyword: string
-  leaveKeyword: string
-  teamSize: 1 | 2 | 3 | 4 | 5
-  maxQueueSize: number
-  guardOnly: boolean
-  minMedalLevel: number
-  allowGift: boolean
-  minGiftPrice: number
-  isReverse: boolean
-}
-
-const DEFAULT_QUEUE_CFG: OpenLiveQueueConfig = {
-  enabled: true,
-  keyword: '排队',
-  leaveKeyword: '取消排队',
-  teamSize: 1,
-  maxQueueSize: 50,
-  guardOnly: false,
-  minMedalLevel: 0,
-  allowGift: false,
-  minGiftPrice: 1,
-  isReverse: false,
-}
+import {
+  createQueueStore,
+  STORAGE_KEY_QUEUE,
+  STORAGE_KEY_QUEUE_CFG,
+  type OpenLiveQueueMember,
+} from './queueStore'
+import type { OpenLiveControllerState } from './useOpenLiveController'
 
 export function OpenLiveQueueConsole({ controller }: { controller: OpenLiveControllerState }) {
   const { bridge, code, emitSimulatedEvent } = controller
   const roomId = bridge.roomId
 
-  const [items, setItems] = useState<OpenLiveQueueMember[]>(() =>
-    readLocalJson<OpenLiveQueueMember[]>(STORAGE_KEY_QUEUE, []),
-  )
-  const [cfg, setCfg] = useState<OpenLiveQueueConfig>(() => ({
-    ...DEFAULT_QUEUE_CFG,
-    ...readLocalJson<Partial<OpenLiveQueueConfig>>(STORAGE_KEY_QUEUE_CFG, {}),
-  }))
+  const [store] = useState(createQueueStore)
+  const cfg = useStore(store, (state) => state.cfg)
+  const items = useStore(store, (state) => state.items)
+  const { updateConfig, updateItems, receiveEvent } = store.getState()
   const [tab, setTab] = useState<'queue' | 'completed' | 'settings'>('queue')
   const [addOpen, setAddOpen] = useState(false)
   const [manualName, setManualName] = useState('')
   const [manualNote, setManualNote] = useState('')
 
-  const cfgRef = useRef(cfg)
-  const itemsRef = useRef(items)
-  useEffect(() => {
-    cfgRef.current = cfg
-    writeLocalJson(STORAGE_KEY_QUEUE_CFG, cfg)
-  }, [cfg])
-
-  useEffect(() => {
-    itemsRef.current = items
-    writeLocalJson(STORAGE_KEY_QUEUE, items)
-  }, [items])
-
-  useEffect(() => {
-    return bridge.onEvent((event) => {
-      const c = cfgRef.current
-      if (!c.enabled) return
-
-      if (event.kind === 'danmaku') {
-        const msg = (event.msg ?? '').trim()
-        if (!msg) return
-        if (c.leaveKeyword.trim() && msg === c.leaveKeyword.trim()) {
-          setItems((prev) =>
-            prev.map((m) =>
-              m.uname === event.uname && m.status === 'waiting'
-                ? { ...m, status: 'cancelled', finishedAt: Date.now() }
-                : m,
-            ),
-          )
-          return
-        }
-        const kw = c.keyword.trim()
-        if (kw && !msg.startsWith(kw)) return
-        if (c.guardOnly && event.guardLevel === 0) return
-        if (c.minMedalLevel > 0 && (event.fansMedalLevel ?? 0) < c.minMedalLevel) return
-
-        const activeOrWaiting = itemsRef.current.filter(
-          (m) => m.status === 'waiting' || m.status === 'active',
-        )
-        if (activeOrWaiting.some((m) => m.uname === event.uname)) return
-        if (c.maxQueueSize > 0 && activeOrWaiting.length >= c.maxQueueSize) return
-
-        const note = kw ? msg.slice(kw.length).trim() : msg
-        setItems((prev) => [
-          ...prev,
-          {
-            id: Date.now() + Math.floor(Math.random() * 1000),
-            uname: event.uname,
-            uid: event.uid,
-            guardLevel: event.guardLevel,
-            fansMedalLevel: event.fansMedalLevel ?? 0,
-            fansMedalName: event.fansMedalName ?? '',
-            note,
-            status: 'waiting',
-            joinedAt: Date.now(),
-          },
-        ])
-      } else if (event.kind === 'gift' && c.allowGift) {
-        if ((event.price ?? 0) < c.minGiftPrice) return
-        const activeOrWaiting = itemsRef.current.filter(
-          (m) => m.status === 'waiting' || m.status === 'active',
-        )
-        if (activeOrWaiting.some((m) => m.uname === event.uname)) return
-        setItems((prev) => [
-          ...prev,
-          {
-            id: Date.now() + Math.floor(Math.random() * 1000),
-            uname: event.uname,
-            uid: event.uid,
-            guardLevel: event.guardLevel,
-            fansMedalLevel: event.fansMedalLevel ?? 0,
-            fansMedalName: event.fansMedalName ?? '',
-            note: `礼物 ${event.giftName ?? ''} x${event.num ?? 1}`,
-            status: 'waiting',
-            joinedAt: Date.now(),
-          },
-        ])
-      }
-    })
-  }, [bridge])
+  useEffect(() => writeLocalJson(STORAGE_KEY_QUEUE_CFG, cfg), [cfg])
+  useEffect(() => writeLocalJson(STORAGE_KEY_QUEUE, items), [items])
+  const { onEvent } = bridge
+  useEffect(() => onEvent(receiveEvent), [onEvent, receiveEvent])
 
   const activeList = useMemo(() => items.filter((m) => m.status === 'active'), [items])
   const waitingList = useMemo(() => {
@@ -227,7 +112,7 @@ export function OpenLiveQueueConsole({ controller }: { controller: OpenLiveContr
     }
     const nextIds = new Set(nextGroup.map((m) => m.id))
     const now = Date.now()
-    setItems((prev) =>
+    updateItems((prev) =>
       prev.map((m) => {
         if (m.status === 'active') return { ...m, status: 'completed', finishedAt: now }
         if (nextIds.has(m.id)) return { ...m, status: 'active' }
@@ -243,7 +128,7 @@ export function OpenLiveQueueConsole({ controller }: { controller: OpenLiveContr
       toast.warning('请填写观众名称')
       return
     }
-    setItems((prev) => [
+    updateItems((prev) => [
       ...prev,
       {
         id: Date.now(),
@@ -273,7 +158,7 @@ export function OpenLiveQueueConsole({ controller }: { controller: OpenLiveContr
           </StatusBadge>
           <Switch
             checked={cfg.enabled}
-            onCheckedChange={(v) => setCfg((c) => ({ ...c, enabled: Boolean(v) }))}
+            onCheckedChange={(v) => updateConfig((c) => ({ ...c, enabled: Boolean(v) }))}
           />
         </div>
 
@@ -352,7 +237,7 @@ export function OpenLiveQueueConsole({ controller }: { controller: OpenLiveContr
                 variant="outline"
                 disabled={activeList.length === 0}
                 onClick={() =>
-                  setItems((prev) =>
+                  updateItems((prev) =>
                     prev.map((m) =>
                       m.status === 'active'
                         ? { ...m, status: 'completed', finishedAt: Date.now() }
@@ -389,7 +274,7 @@ export function OpenLiveQueueConsole({ controller }: { controller: OpenLiveContr
                         size="icon-xs"
                         aria-label="完成"
                         onClick={() =>
-                          setItems((prev) =>
+                          updateItems((prev) =>
                             prev.map((x) =>
                               x.id === m.id
                                 ? { ...x, status: 'completed', finishedAt: Date.now() }
@@ -416,7 +301,7 @@ export function OpenLiveQueueConsole({ controller }: { controller: OpenLiveContr
                 title="确认清空所有等待中的观众吗？"
                 confirmText="清空"
                 destructive
-                onConfirm={() => setItems((prev) => prev.filter((m) => m.status !== 'waiting'))}
+                onConfirm={() => updateItems((prev) => prev.filter((m) => m.status !== 'waiting'))}
               >
                 <Button
                   variant="ghost"
@@ -488,7 +373,7 @@ export function OpenLiveQueueConsole({ controller }: { controller: OpenLiveContr
                                 size="icon-xs"
                                 aria-label="移出队列"
                                 onClick={() =>
-                                  setItems((prev) =>
+                                  updateItems((prev) =>
                                     prev.map((x) =>
                                       x.id === m.id
                                         ? { ...x, status: 'cancelled', finishedAt: Date.now() }
@@ -524,7 +409,7 @@ export function OpenLiveQueueConsole({ controller }: { controller: OpenLiveContr
                 variant="outline"
                 disabled={completedList.length === 0}
                 onClick={() =>
-                  setItems((prev) =>
+                  updateItems((prev) =>
                     prev.filter((m) => m.status === 'waiting' || m.status === 'active'),
                   )
                 }
@@ -572,13 +457,13 @@ export function OpenLiveQueueConsole({ controller }: { controller: OpenLiveContr
                 <FormField label="排队关键词">
                   <Input
                     value={cfg.keyword}
-                    onChange={(e) => setCfg((c) => ({ ...c, keyword: e.target.value }))}
+                    onChange={(e) => updateConfig((c) => ({ ...c, keyword: e.target.value }))}
                   />
                 </FormField>
                 <FormField label="退队关键词">
                   <Input
                     value={cfg.leaveKeyword}
-                    onChange={(e) => setCfg((c) => ({ ...c, leaveKeyword: e.target.value }))}
+                    onChange={(e) => updateConfig((c) => ({ ...c, leaveKeyword: e.target.value }))}
                   />
                 </FormField>
                 <FormField label="每车组队人数 (1~5)">
@@ -587,7 +472,7 @@ export function OpenLiveQueueConsole({ controller }: { controller: OpenLiveContr
                     onValueChange={(v) => {
                       const n = Number(v)
                       if (n >= 1 && n <= 5) {
-                        setCfg((c) => ({ ...c, teamSize: n as 1 | 2 | 3 | 4 | 5 }))
+                        updateConfig((c) => ({ ...c, teamSize: n as 1 | 2 | 3 | 4 | 5 }))
                       }
                     }}
                   >
@@ -611,7 +496,7 @@ export function OpenLiveQueueConsole({ controller }: { controller: OpenLiveContr
                     min={1}
                     max={500}
                     value={cfg.maxQueueSize}
-                    onValueChange={(v) => setCfg((c) => ({ ...c, maxQueueSize: v ?? 50 }))}
+                    onValueChange={(v) => updateConfig((c) => ({ ...c, maxQueueSize: v ?? 50 }))}
                   />
                 </FormField>
                 <FormField label="最低粉丝牌等级 (0 不限)">
@@ -619,7 +504,7 @@ export function OpenLiveQueueConsole({ controller }: { controller: OpenLiveContr
                     min={0}
                     max={40}
                     value={cfg.minMedalLevel}
-                    onValueChange={(v) => setCfg((c) => ({ ...c, minMedalLevel: v ?? 0 }))}
+                    onValueChange={(v) => updateConfig((c) => ({ ...c, minMedalLevel: v ?? 0 }))}
                   />
                 </FormField>
               </div>
@@ -627,13 +512,13 @@ export function OpenLiveQueueConsole({ controller }: { controller: OpenLiveContr
               <SettingRow title="仅限大航海加入">
                 <Checkbox
                   checked={cfg.guardOnly}
-                  onCheckedChange={(v) => setCfg((c) => ({ ...c, guardOnly: Boolean(v) }))}
+                  onCheckedChange={(v) => updateConfig((c) => ({ ...c, guardOnly: Boolean(v) }))}
                 />
               </SettingRow>
               <SettingRow title="允许送礼自动入队">
                 <Checkbox
                   checked={cfg.allowGift}
-                  onCheckedChange={(v) => setCfg((c) => ({ ...c, allowGift: Boolean(v) }))}
+                  onCheckedChange={(v) => updateConfig((c) => ({ ...c, allowGift: Boolean(v) }))}
                 />
               </SettingRow>
               <SettingRow
@@ -642,7 +527,7 @@ export function OpenLiveQueueConsole({ controller }: { controller: OpenLiveContr
               >
                 <Checkbox
                   checked={cfg.isReverse}
-                  onCheckedChange={(v) => setCfg((c) => ({ ...c, isReverse: Boolean(v) }))}
+                  onCheckedChange={(v) => updateConfig((c) => ({ ...c, isReverse: Boolean(v) }))}
                 />
               </SettingRow>
             </CardContent>

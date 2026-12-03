@@ -58,7 +58,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
-import { useAccount } from '../../../../auth/useAccount'
+import { useAccountDemoMode } from '../../../../auth/useAccount'
 import { EChartBox } from '../../../../components/EChartBox'
 import {
   getApiFanProfileDanmakus,
@@ -136,7 +136,7 @@ export function FanBasicTab({
   onRefreshed: (nextDetail: FanDetailResponse) => void
   onDirtyChange: (dirty: boolean) => void
 }) {
-  const { isDemoMode } = useAccount()
+  const isDemoMode = useAccountDemoMode()
   const [form, setForm] = useState<BasicFormState>(() => createInitialBasicState(detail))
   const [savedSnapshot, setSavedSnapshot] = useState<string>(() =>
     serializeBasicState(createInitialBasicState(detail)),
@@ -849,7 +849,7 @@ export function FanTodosAndNotesTab({
   onChanged: () => void
   onOpenBooklet: () => void
 }) {
-  const { isDemoMode } = useAccount()
+  const isDemoMode = useAccountDemoMode()
   const [newTodoText, setNewTodoText] = useState('')
   const [newTodoDue, setNewTodoDue] = useState('')
   const [addingTodo, setAddingTodo] = useState(false)
@@ -1475,7 +1475,7 @@ export function FanSongsAndAiTab({
   onRefreshed: (nextDetail: FanDetailResponse) => void
   onChanged: () => void
 }) {
-  const { isDemoMode } = useAccount()
+  const isDemoMode = useAccountDemoMode()
   const [newSongName, setNewSongName] = useState('')
   const [newSongArtist, setNewSongArtist] = useState('')
   const [newSongScene, setNewSongScene] = useState('常点')
@@ -1897,7 +1897,7 @@ export function FanRecordsTab({
   formatPrice: (price: number) => string
 }) {
   const navigate = useNavigate()
-  const { isDemoMode } = useAccount()
+  const isDemoMode = useAccountDemoMode()
   const [dmFilterType, setDmFilterType] = useState<string>('all')
   const [dmList, setDmList] = useState<FanDanmakuItem[]>(() => [...(detail.recentDanmakus ?? [])])
   const [dmLoading, setDmLoading] = useState(false)

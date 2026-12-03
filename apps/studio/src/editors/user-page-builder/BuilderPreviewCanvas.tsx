@@ -42,11 +42,11 @@ import { type CSSProperties, useEffect, useMemo, useState } from 'react'
 
 import { useAccount } from '../../auth/useAccount'
 import { BLOCK_CATALOG_MAP } from './blockCatalog'
+import { HOME_PAGE_KEY } from './builderPageModel'
 import { BlockPreviewContent } from './BuilderPreviewRenderers'
 import { inspectCustomCssAsync } from './cssAstGuard'
 import { resolveBuilderFileUrl } from './fileResources'
 import { TsxSandboxPreview } from './TsxSandboxPreview'
-import { HOME_PAGE_KEY } from './useUserPageBuilder'
 
 interface BuilderPreviewCanvasProps {
   settings: UserPagesSettings

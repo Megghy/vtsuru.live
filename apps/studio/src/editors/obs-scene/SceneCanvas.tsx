@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { CanvasLayerNode } from './CanvasLayerNode'
 import { LAYER_TYPE_LABEL_MAP } from './layerFactories'
+import type { ObsSceneStore } from './obsSceneStore'
 import { SceneCanvasContextMenu } from './SceneCanvasContextMenu'
 import {
   applyGroupSubtreeScale,
@@ -25,6 +26,7 @@ import {
 } from './sceneTreeUtils'
 
 interface SceneCanvasProps {
+  store: ObsSceneStore
   doc: ObsSceneDocument
   selectedLayerIds: string[]
   editingGroupId: string | null
@@ -89,6 +91,7 @@ function isMoveableAreaTarget(target: EventTarget | null): boolean {
 }
 
 export function SceneCanvas({
+  store,
   doc,
   selectedLayerIds,
   editingGroupId,
@@ -1054,24 +1057,18 @@ export function SceneCanvas({
         {sceneLayers.map((layer, idx) => (
           <CanvasLayerNode
             key={layer.id}
-            doc={doc}
-            layer={layer}
+            store={store}
+            layerId={layer.id}
             zIndex={idx + 1}
-            selectedLayerIds={selectedLayerIds}
-            editingGroupId={editingGroupId}
-            interactionMode={interactionMode}
           />
         ))}
 
         {globalLayers.map((layer, idx) => (
           <CanvasLayerNode
             key={`global-${layer.id}`}
-            doc={doc}
-            layer={layer}
+            store={store}
+            layerId={layer.id}
             zIndex={1000 + idx}
-            selectedLayerIds={selectedLayerIds}
-            editingGroupId={editingGroupId}
-            interactionMode={interactionMode}
           />
         ))}
       </div>

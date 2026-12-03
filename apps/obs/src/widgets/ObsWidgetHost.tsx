@@ -63,6 +63,7 @@ export function ObsWidgetEmbed({
         listener(action)
       }
     },
+    mock,
   )
 
   return (
@@ -105,7 +106,7 @@ export default function ObsWidgetHost({ componentId, widgetId, params }: ObsWidg
   const channel = parseStrParam(params, 'channel', 'default')
   const roomCode = parseStrParam(params, 'room').toUpperCase() || undefined
   const debug = parseBoolParam(params, 'debug', false)
-  const mock = parseBoolParam(params, 'mock', false)
+  const mock = parseBoolParam(params, 'mock', false) || parseBoolParam(params, 'demo', false)
 
   const type = parseStrParam(params, 'type') || undefined
   const bodyId = parseStrParam(params, 'bodyId') || undefined
