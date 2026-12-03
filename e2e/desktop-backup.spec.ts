@@ -170,6 +170,10 @@ test('native backup writes a redacted archive, retains recent backups and runs a
     mimeType: 'application/zip',
     buffer: await zip.generateAsync({ type: 'nodebuffer' }),
   })
+  await page
+    .getByRole('dialog', { name: '恢复备份' })
+    .getByRole('button', { name: '恢复所选配置' })
+    .click()
   await expect(page.getByText(/已恢复 \d+ 项配置/)).toBeVisible()
   const restored = Object.fromEntries((await readFixture()).entries)
   expect(restored['webfetcher.obsConfig']).toEqual({
@@ -179,4 +183,154 @@ test('native backup writes a redacted archive, retains recent backups and runs a
   expect(restored['Setting.Speech']).toEqual({
     mimo: { model: 'mimo-test', mimoApiKey: 'fixture-mimo-key' },
   })
+})
+
+async function legacyBackup(corrupt = false) {
+  const zip = new JSZip()
+  const payloads = {
+    tauriStore: [
+      'tauri-store.json',
+      [['settings', { backup: { includeSensitiveCredentials: true } }]],
+    ],
+    persistKv: [
+      'idb-persist-kv.json',
+      [['vtsuru:setting:danmaku-window', { displayStyle: 'text', showFansMedal: false }]],
+    ],
+    autoActionConfig: [
+      'idb-autoaction-config.json',
+      [
+        [
+          'autoAction.items',
+          [
+            {
+              id: 'legacy-rule',
+              name: '旧版欢迎规则',
+              enabled: false,
+              triggerType: 'danmaku',
+              actionType: 'send_danmaku',
+              template: '欢迎',
+              triggerConfig: {},
+              actionConfig: {},
+            },
+          ],
+        ],
+        ['autoAction.globalInterval', 45],
+        ['autoAction.globalMode', 'sequential'],
+      ],
+    ],
+    autoActionUserData: ['idb-autoaction-user-data.json', [['last-count', 15]]],
+    autoActionHistory: [
+      'idb-autoaction-history.json',
+      [
+        [
+          'autoAction_history_danmaku',
+          [
+            {
+              id: 'legacy-history',
+              actionId: 'legacy-rule',
+              actionName: '旧版欢迎规则',
+              actionType: 'send_danmaku',
+              timestamp: 1_790_000_000_000,
+              content: '旧版执行记录',
+              target: '42',
+              success: true,
+            },
+          ],
+        ],
+      ],
+    ],
+  } as const
+  const modules = Object.fromEntries(
+    Object.entries(payloads).map(([id, [file, entries]]) => {
+      if (!(corrupt && id === 'autoActionHistory'))
+        zip.file(file, JSON.stringify({ json: entries }))
+      return [id, { file, count: entries.length }]
+    }),
+  )
+  zip.file(
+    'manifest.json',
+    JSON.stringify({
+      app: 'vtsuru-client',
+      schemaVersion: 1,
+      encoding: 'superjson',
+      includesSensitiveCredentials: false,
+      modules,
+    }),
+  )
+  return {
+    name: 'vue-backup.zip',
+    mimeType: 'application/zip',
+    buffer: await zip.generateAsync({ type: 'nodebuffer' }),
+  }
+}
+
+test('legacy backup validates modules and restores only selected data across reload', async ({
+  page,
+}, info) => {
+  await page.goto(`${baseUrl()}/client/settings?demo=1`)
+  const showBackup = () => page.getByRole('tab', { name: '备份与恢复' }).click()
+  await showBackup()
+  const input = page.getByLabel('备份 ZIP 文件')
+  const dialog = page.getByRole('dialog', { name: '恢复备份' })
+  const fixture = await legacyBackup()
+  await input.setInputFiles(await legacyBackup(true))
+  await expect(page.getByText(/无法读取备份.*idb-autoaction-history.json/)).toBeVisible()
+  await expect(dialog).toHaveCount(0)
+  await input.setInputFiles(fixture)
+  await expect(dialog.getByRole('checkbox')).toHaveCount(5)
+  await dialog.getByRole('button', { name: '取消' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '重新加载以应用全部设置' })).toHaveCount(0)
+
+  await input.setInputFiles(fixture)
+  await dialog.getByRole('checkbox', { name: '客户端设置' }).uncheck()
+  await page.screenshot({ path: info.outputPath('desktop-legacy-backup.png') })
+  await dialog.getByRole('button', { name: '恢复所选配置' }).click()
+  await expect(page.getByText('已恢复 5 项配置')).toBeVisible()
+  await page.getByRole('button', { name: '重新加载以应用全部设置' }).click()
+  await showBackup()
+  await expect(page.getByRole('switch', { name: '备份中包含敏感凭据' })).not.toBeChecked()
+  await page.goto(`${baseUrl()}/client/auto-action?demo=1`)
+  await expect(page.getByText('旧版欢迎规则', { exact: true })).toBeVisible()
+  const data = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('vtsuru.desktop')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    try {
+      const store = db.transaction('kv').objectStore('kv')
+      const keys = [
+        'Setting.DanmakuWindow',
+        'autoAction.globalSchedule',
+        'autoAction.userData.last-count',
+        'autoAction_history_danmaku',
+      ]
+      return await Promise.all(
+        keys.map(
+          (key) =>
+            new Promise<unknown>((resolve, reject) => {
+              const request = store.get(key)
+              request.onsuccess = () => resolve(request.result?.value)
+              request.onerror = () => reject(request.error)
+            }),
+        ),
+      )
+    } finally {
+      db.close()
+    }
+  })
+  expect(data).toMatchObject([
+    { style: 'text', showMedal: false },
+    { interval: 45, mode: 'sequential' },
+    15,
+    [
+      {
+        category: 'danmaku',
+        workflowId: 'legacy-rule',
+        workflowName: '旧版欢迎规则',
+        renderedContent: '旧版执行记录',
+      },
+    ],
+  ])
 })

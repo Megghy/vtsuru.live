@@ -2,6 +2,7 @@ import {
   Alert,
   AlertDescription,
   Button,
+  Input,
   Label,
   NumberField,
   Select,
@@ -14,11 +15,13 @@ import {
   toast,
 } from '@vtsuru/ui'
 import { Download, FolderOpen, Upload } from 'lucide-react'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { useStore } from 'zustand'
 
 import { opsStore } from '../stores/opsStore'
-import { useDesktopSettings } from '../stores/settingsStore'
+import { settingsStore, useDesktopSettings } from '../stores/settingsStore'
+import { buildDesktopBackupArchive, restoreDesktopBackup } from '../tauri/backupArchive'
+import { inspectDesktopBackup, type DesktopBackupPreview } from '../tauri/backupImport'
 import {
   backupIntervalHours,
   createDesktopBackup,
@@ -26,6 +29,7 @@ import {
   pickDesktopBackupDirectory,
 } from '../tauri/desktopBackup'
 import { isTauriRuntime } from '../tauri/runtime'
+import { BackupRestoreDialog } from './BackupRestoreDialog'
 import { SectionCard } from './SectionCard'
 
 const backupPresets = [0, 6, 12, 24, 72] as const
@@ -132,8 +136,9 @@ function NativeBackupSettings() {
   )
 }
 
-async function downloadBrowserBackup() {
-  const blob = await opsStore.getState().exportBackupZip()
+async function downloadBrowserBackup(includeSensitive: boolean) {
+  const zip = await buildDesktopBackupArchive(includeSensitive)
+  const blob = await zip.generateAsync({ type: 'blob' })
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
@@ -147,11 +152,41 @@ function BackupActions() {
   const busy = useStore(desktopBackupState, (state) => state.busy)
   const backup = useDesktopSettings((state) => state.settings.backup)
   const inputRef = useRef<HTMLInputElement>(null)
+  const [preview, setPreview] = useState<DesktopBackupPreview | null>(null)
+  const [restoring, setRestoring] = useState(false)
+  const [restartNeeded, setRestartNeeded] = useState(false)
+
+  async function restore(archive: DesktopBackupPreview, selected: ReadonlySet<string>) {
+    setRestoring(true)
+    try {
+      const importedKeys = await restoreDesktopBackup(archive, selected)
+      await settingsStore.getState().init()
+      await opsStore.getState().init()
+      setPreview(null)
+      setRestartNeeded(true)
+      toast.success(`已恢复 ${importedKeys} 项配置`)
+    } catch (error) {
+      toast.error(`恢复失败：${String(error)}`)
+    } finally {
+      setRestoring(false)
+    }
+  }
+
+  async function chooseFile(file: File) {
+    setRestoring(true)
+    try {
+      setPreview(await inspectDesktopBackup(file))
+    } catch (error) {
+      toast.error(`无法读取备份：${String(error)}`)
+    } finally {
+      setRestoring(false)
+    }
+  }
 
   async function saveBackup() {
     try {
       if (native) await createDesktopBackup()
-      else await downloadBrowserBackup()
+      else await downloadBrowserBackup(backup.includeSensitiveCredentials)
       toast.success('已保存客户端配置备份')
     } catch (error) {
       toast.error(`备份失败：${String(error)}`)
@@ -161,7 +196,7 @@ function BackupActions() {
   return (
     <div className="flex flex-wrap gap-2">
       <Button
-        disabled={busy || (native && !backup.directory.trim())}
+        disabled={busy || restoring || (native && !backup.directory.trim())}
         onClick={() => void saveBackup()}
       >
         <Download />
@@ -169,12 +204,12 @@ function BackupActions() {
       </Button>
       <Button
         variant="outline"
-        disabled={busy}
+        disabled={busy || restoring}
         onClick={() => inputRef.current?.click()}
       >
         <Upload />从 ZIP 恢复配置
       </Button>
-      <input
+      <Input
         ref={inputRef}
         type="file"
         accept=".zip,application/zip"
@@ -183,15 +218,25 @@ function BackupActions() {
         onChange={(event) => {
           const file = event.target.files?.[0]
           event.target.value = ''
-          if (file) {
-            void opsStore
-              .getState()
-              .importBackupZip(file)
-              .then(({ importedKeys }) => toast.success(`已恢复 ${importedKeys} 项配置`))
-              .catch((error) => toast.error(String(error)))
-          }
+          if (file) void chooseFile(file)
         }}
       />
+      {preview && (
+        <BackupRestoreDialog
+          preview={preview}
+          busy={restoring}
+          onClose={() => setPreview(null)}
+          onRestore={(selected) => void restore(preview, selected)}
+        />
+      )}
+      {restartNeeded && (
+        <Button
+          variant="outline"
+          onClick={() => window.location.reload()}
+        >
+          重新加载以应用全部设置
+        </Button>
+      )}
     </div>
   )
 }

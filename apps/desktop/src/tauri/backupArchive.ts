@@ -1,7 +1,8 @@
 import JSZip from 'jszip'
 import superjson from 'superjson'
 
-import { exportDesktopKvEntries } from './storage'
+import { selectBackupEntries, type DesktopBackupPreview } from './backupImport'
+import { desktopKvGet, desktopKvSet, exportDesktopKvEntries, flushDesktopKv } from './storage'
 
 const sensitiveEntry = /cookie|token|password|secret|credential|api[-_]?key/i
 const sensitiveField =
@@ -23,7 +24,7 @@ function withoutCredentials(value: unknown): unknown {
   )
 }
 
-export function restoreLocalCredentials(incoming: unknown, local: unknown): unknown {
+function restoreLocalCredentials(incoming: unknown, local: unknown): unknown {
   if (Array.isArray(incoming) && Array.isArray(local)) {
     const previousById = new Map(
       local
@@ -39,10 +40,34 @@ export function restoreLocalCredentials(incoming: unknown, local: unknown): unkn
   return Object.fromEntries([
     ...Object.entries(incoming).map(([key, value]) => [
       key,
-      restoreLocalCredentials(value, local[key]),
+      restoreLocalCredentials(value, Object.hasOwn(local, key) ? local[key] : undefined),
     ]),
     ...Object.entries(local).filter(([key]) => sensitiveField.test(key)),
   ])
+}
+
+function isSensitiveEntry(key: string) {
+  return (
+    key.startsWith('user.bilibili.') || key === 'webfetcher.rtmpInfo' || sensitiveEntry.test(key)
+  )
+}
+
+export async function restoreDesktopBackup(
+  preview: DesktopBackupPreview,
+  selected: ReadonlySet<string>,
+) {
+  const writes = []
+  for (const [key, incoming] of selectBackupEntries(preview, selected)) {
+    if (['__proto__', 'constructor', 'prototype'].includes(key)) throw new Error('备份配置键无效')
+    if (!preview.includesSensitiveCredentials && isSensitiveEntry(key)) continue
+    const value = preview.includesSensitiveCredentials
+      ? incoming
+      : restoreLocalCredentials(withoutCredentials(incoming), await desktopKvGet(key))
+    writes.push([key, value] as const)
+  }
+  for (const [key, value] of writes) await desktopKvSet(key, value)
+  await flushDesktopKv()
+  return writes.length
 }
 
 export async function buildDesktopBackupArchive(
@@ -54,12 +79,7 @@ export async function buildDesktopBackupArchive(
     ? entries
     : Object.fromEntries(
         Object.entries(entries)
-          .filter(
-            ([key]) =>
-              !key.startsWith('user.bilibili.') &&
-              key !== 'webfetcher.rtmpInfo' &&
-              !sensitiveEntry.test(key),
-          )
+          .filter(([key]) => !isSensitiveEntry(key))
           .map(([key, value]) => [key, withoutCredentials(value)]),
       )
   const zip = new JSZip()

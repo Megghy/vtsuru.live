@@ -1,10 +1,7 @@
 import { toast } from '@vtsuru/ui'
-import JSZip from 'jszip'
-import superjson from 'superjson'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 
-import { buildDesktopBackupArchive, restoreLocalCredentials } from '../tauri/backupArchive'
 import { createOwnedShortcuts } from '../tauri/ownedShortcuts'
 import {
   isTauriRuntime,
@@ -18,7 +15,6 @@ import { desktopMusicPlayer } from './musicPlayerStore'
 import { obsStore } from './obsStore'
 import { overlayWindowStore } from './overlayWindowStore'
 import { runAudienceQueueShortcut, runSongQueueShortcut } from './queueShortcuts'
-import { settingsStore } from './settingsStore'
 import { speechStore } from './speechStore'
 import { vtsStore } from './vtsStore'
 
@@ -188,8 +184,6 @@ interface OpsState {
   updateRoutineConfig: (patch: Partial<LiveRoutineConfig>) => Promise<void>
   executeStartRoutine: () => Promise<void>
   executeStopRoutine: () => Promise<void>
-  exportBackupZip: () => Promise<Blob>
-  importBackupZip: (file: File) => Promise<{ importedKeys: number }>
 }
 
 const opsShortcuts = createOwnedShortcuts()
@@ -490,33 +484,6 @@ export const opsStore = createStore<OpsState>((set, get) => ({
     } finally {
       set({ routineRunning: false })
     }
-  },
-
-  async exportBackupZip() {
-    const includeSensitive = settingsStore.getState().settings.backup.includeSensitiveCredentials
-    const zip = await buildDesktopBackupArchive(includeSensitive)
-    return zip.generateAsync({ type: 'blob' })
-  },
-
-  async importBackupZip(file) {
-    const zip = await JSZip.loadAsync(file)
-    const storeFile = zip.file('tauri-store.json')
-    if (!storeFile) {
-      throw new Error('备份压缩包缺少 tauri-store.json')
-    }
-    const text = await storeFile.async('string')
-    const parsed = superjson.parse<Record<string, unknown>>(text)
-    const manifest = await zip.file('manifest.json')?.async('string')
-    const includesSensitive = manifest && JSON.parse(manifest).includesSensitiveCredentials === true
-    let count = 0
-    for (const [k, v] of Object.entries(parsed)) {
-      const value = includesSensitive ? v : restoreLocalCredentials(v, await desktopKvGet(k))
-      await desktopKvSet(k, value)
-      count += 1
-    }
-    await settingsStore.getState().init()
-    await get().init()
-    return { importedKeys: count }
   },
 }))
 
