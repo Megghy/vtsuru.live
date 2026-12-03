@@ -109,8 +109,8 @@ export function MysteryBoxPanel({ state, patchState, sendAction }: WidgetPanelPr
       </div>
 
       <FormField
-        label="盲盒礼物关键词（逗号分隔，留空使用内置匹配）"
-        description="例如：心动盲盒,星愿礼盒"
+        label="盲盒关键词（逗号分隔）"
+        description="留空时记录所有带盲盒名称的礼物。"
       >
         <Input
           value={strVal(state, 'boxKeywords', '')}

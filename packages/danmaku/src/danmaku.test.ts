@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { connectDanmaku, createDanmakuSocket, rawEventText } from './index'
+import { connectDanmaku, createDanmakuSocket, normalizeRawDanmakuPacket, rawEventText } from './index'
 
 const mocks = vi.hoisted(() => {
   class KeepLiveWSMock extends EventTarget {
@@ -143,4 +143,15 @@ describe('danmaku socket', () => {
     await expect(pending).resolves.toEqual({ success: false, message: '弹幕客户端启动已取消' })
     expect(mocks.KeepLiveWSMock.instances[0]?.closed).toBe(true)
   })
+})
+
+it('normalizes a blind box gift to the opened value and total box cost', () => {
+  const blind = { original_gift_name: '心动盲盒', original_gift_price: 15000, gift_tip_price: 26000 }
+  expect(normalizeRawDanmakuPacket({ cmd: 'SEND_GIFT', data: {
+    uid: 7, num: 2, coin_type: 'gold', total_coin: 30000, blind_gift: blind,
+  } })).toMatchObject({ price: 52, mysteryBoxName: '心动盲盒', mysteryBoxCost: 30 })
+  expect(normalizeRawDanmakuPacket({ cmd: 'LIVE_OPEN_PLATFORM_SEND_GIFT', data: {
+    uid: 7, gift_num: 2, paid: true, price: 15000,
+    mystery_box: { box_name: '心动盲盒', box_price: 15000 }, gift_info: { price: 26000 },
+  } })).toMatchObject({ price: 52, mysteryBoxName: '心动盲盒', mysteryBoxCost: 30 })
 })

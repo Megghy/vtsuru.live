@@ -59,6 +59,7 @@ import { PngtuberPanel } from './obs-store/panels/PngtuberPanel'
 import { SongPickerPanel } from './obs-store/panels/SongPickerPanel'
 import { WheelPanel } from './obs-store/panels/WheelPanel'
 import { OBS_CATEGORIES, OBS_WIDGET_CATALOG, type ObsWidgetCategory } from './obs-store/types'
+import { useMysteryBoxTracking } from './obs-store/useMysteryBoxTracking'
 import {
   buildObsSourceUrl,
   isValidObsChannel,
@@ -217,6 +218,19 @@ export default function ObsStoreManagePage() {
     sendAction,
   } = sync
 
+  const trackingMysteryBox = selectedId === 'mystery-box' && danmakuStreamEnabled && !isDemoMode
+  const mysteryBoxServerTopic =
+    trackingMysteryBox && danmakuBridge.isServerFetcherOnline && account?.id
+      ? `user:events:${account.id}`
+      : null
+  const trackMysteryGift = useMysteryBoxTracking({
+    topic: mysteryBoxServerTopic,
+    scope: `${userId}:${activeChannel}`,
+    updateLocal,
+    pushPatch,
+    sendAction,
+  })
+
   const patchState = useCallback(
     (patch: Record<string, unknown>) => {
       updateLocal((prev) => ({ ...prev, ...patch }))
@@ -348,6 +362,22 @@ export default function ObsStoreManagePage() {
           message: raw.msg,
         })
       } else if (raw.kind === 'gift') {
+        if (trackingMysteryBox) {
+          if (mysteryBoxServerTopic) return
+          trackMysteryGift({
+            id: raw.id,
+            userKey: raw.openId || String(raw.uid || raw.uname),
+            uname: raw.uname,
+            uface: raw.uface,
+            giftName: raw.giftName,
+            name: raw.mysteryBoxName,
+            totalCost: raw.mysteryBoxCost,
+            value: raw.price,
+            num: raw.num,
+            timestamp: raw.timestamp,
+          })
+          return
+        }
         applySimulatedOrLiveEvent({
           kind: 'gift',
           user: raw.uname,
@@ -373,7 +403,14 @@ export default function ObsStoreManagePage() {
         })
       }
     })
-  }, [applySimulatedOrLiveEvent, danmakuBridge, danmakuStreamEnabled])
+  }, [
+    applySimulatedOrLiveEvent,
+    danmakuBridge,
+    danmakuStreamEnabled,
+    mysteryBoxServerTopic,
+    trackMysteryGift,
+    trackingMysteryBox,
+  ])
 
   const handleToggleDanmakuBridge = async () => {
     if (danmakuStreamEnabled) {
@@ -383,7 +420,8 @@ export default function ObsStoreManagePage() {
     }
     setDanmakuStreamEnabled(true)
     if (!isDemoMode) {
-      await danmakuBridge.connect()
+      if (selectedId !== 'mystery-box' || !danmakuBridge.isServerFetcherOnline)
+        await danmakuBridge.connect()
     } else {
       toast.info('当前为演示模式，可使用下方模拟事件按钮触发组件联动')
     }

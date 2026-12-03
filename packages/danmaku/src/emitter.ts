@@ -75,6 +75,19 @@ function toGuardLevel(value: unknown): 0 | 1 | 2 | 3 {
   return 0
 }
 
+function giftAmounts(data: Record<string, unknown>, count: number, defaultValue: number) {
+  const blind = asRecord(data.blind_gift)
+  const mystery = asRecord(data.mystery_box)
+  const name = toString(blind?.original_gift_name || mystery?.box_name).trim()
+  const unitCost = toNumber(blind?.original_gift_price ?? mystery?.box_price)
+  const openedUnitValue = toNumber(blind?.gift_tip_price ?? (mystery ? asRecord(data.gift_info)?.price : undefined), -1)
+  return {
+    price: openedUnitValue >= 0 ? openedUnitValue * count / 1000 : defaultValue,
+    mysteryBoxName: name || undefined,
+    mysteryBoxCost: unitCost > 0 ? unitCost * count / 1000 : undefined,
+  }
+}
+
 /**
  * 将 B 站开放平台（LIVE_OPEN_PLATFORM_*）或直连 WSS 原始命令包归一化为统一 DanmakuEventModel。
  */
@@ -125,7 +138,7 @@ export function normalizeRawDanmakuPacket(packet: unknown, fallbackRoomId = 0): 
       giftId: toNumber(data.gift_id),
       giftName: toString(data.gift_name, '礼物'),
       num: toNumber(data.gift_num, 1),
-      price: data.paid ? (toNumber(data.price) * toNumber(data.gift_num, 1)) / 1000 : 0,
+      ...giftAmounts(data, toNumber(data.gift_num, 1), data.paid ? (toNumber(data.price) * toNumber(data.gift_num, 1)) / 1000 : 0),
       raw: packet,
     }
   }
@@ -242,7 +255,7 @@ export function normalizeRawDanmakuPacket(packet: unknown, fallbackRoomId = 0): 
       giftId: toNumber(data.giftId),
       giftName: toString(data.giftName, '礼物'),
       num: toNumber(data.num, 1),
-      price: data.coin_type === 'gold' ? toNumber(data.total_coin) / 1000 : 0,
+      ...giftAmounts(data, toNumber(data.num, 1), data.coin_type === 'gold' ? toNumber(data.total_coin) / 1000 : 0),
       raw: packet,
     }
   }

@@ -34,6 +34,8 @@ export interface DanmakuEventModel {
   price?: number
   num?: number
   giftName?: string
+  mysteryBoxName?: string
+  mysteryBoxCost?: number
   giftId?: number
   scDuration?: number
   scBgColor?: string
