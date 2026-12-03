@@ -22,8 +22,16 @@ import {
   TabsTrigger,
   toast,
 } from '@vtsuru/ui'
-import { CalendarCheck, CheckCircle2, Flame, RefreshCw, Sparkles, Trophy } from 'lucide-react'
-import { useState } from 'react'
+import {
+  CalendarCheck,
+  CheckCircle2,
+  Flame,
+  IdCard,
+  RefreshCw,
+  Sparkles,
+  Trophy,
+} from 'lucide-react'
+import { lazy, Suspense, useState } from 'react'
 
 import { performViewerCheckIn } from '../api/public-mutations'
 import {
@@ -34,6 +42,8 @@ import {
 import type { PublicCheckInRankItem, ViewerCheckInStatus } from '../api/types'
 import { usePublicPage } from '../context/public-page-context'
 import { useViewerAuth } from '../context/viewer-auth'
+
+const ViewerFanCardDialog = lazy(() => import('../components/ViewerFanCardDialog'))
 
 function getRangeStartMs(period: 'all' | 'today' | 'week' | 'month'): number | null {
   if (period === 'all') return null
@@ -60,6 +70,11 @@ function CheckInPage() {
   const queryClient = useQueryClient()
   const { userInfo, isDemoFallback } = usePublicPage()
   const { viewer, isAuthed, openAuthDialog } = useViewerAuth()
+  const [fanCard, setFanCard] = useState<{
+    ouid: string
+    name: string
+    trigger: HTMLButtonElement
+  } | null>(null)
 
   const [period, setPeriod] = useState<'all' | 'today' | 'week' | 'month'>('all')
   const [userFilter, setUserFilter] = useState('')
@@ -316,6 +331,7 @@ function CheckInPage() {
                 <TableBody>
                   {pagedItems.map((item, idx) => {
                     const rank = (safePage - 1) * pageSize + idx + 1
+                    const ouid = isDemoFallback ? undefined : item.ouId
                     return (
                       <TableRow key={`${item.ouId ?? item.name}-${rank}`}>
                         <TableCell>
@@ -337,9 +353,28 @@ function CheckInPage() {
                               )}
                               <AvatarFallback>{item.name.slice(0, 1).toUpperCase()}</AvatarFallback>
                             </Avatar>
-                            <span className="max-w-[140px] truncate text-xs font-medium text-foreground sm:max-w-xs">
-                              {item.name}
-                            </span>
+                            {ouid ? (
+                              <Button
+                                variant="ghost"
+                                size="xs"
+                                className="h-auto min-w-0 max-w-[140px] justify-start gap-1 px-0 py-0 font-medium sm:max-w-xs"
+                                aria-label={`查看${item.name}的公开粉丝名片`}
+                                onClick={(event) =>
+                                  setFanCard({
+                                    ouid,
+                                    name: item.name,
+                                    trigger: event.currentTarget,
+                                  })
+                                }
+                              >
+                                <span className="truncate">{item.name}</span>
+                                <IdCard className="size-3.5 shrink-0 text-muted-foreground" />
+                              </Button>
+                            ) : (
+                              <span className="max-w-[140px] truncate text-xs font-medium text-foreground sm:max-w-xs">
+                                {item.name}
+                              </span>
+                            )}
                             {item.isAuthed && (
                               <Badge
                                 variant="outline"
@@ -394,6 +429,15 @@ function CheckInPage() {
           </>
         )}
       </SurfaceCard>
+      {fanCard && (
+        <Suspense fallback={null}>
+          <ViewerFanCardDialog
+            {...fanCard}
+            streamerId={userInfo.id}
+            onClose={() => setFanCard(null)}
+          />
+        </Suspense>
+      )}
     </div>
   )
 }

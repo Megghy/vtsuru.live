@@ -4,6 +4,8 @@ import type { SubmitFanSelfCardRequest } from '../packages/api/src/generated/mod
 import { serveBuiltHosts } from './fixtures/hosts'
 
 const getBaseUrl = serveBuiltHosts(test)
+const publicViewerId = '8d453b3d-7417-4b0b-a8d7-843bc3d3834a'
+const privateViewerId = '8d453b3d-7417-4b0b-a8d7-843bc3d3834b'
 
 async function mockPublicPage(page: Page) {
   const config = {
@@ -74,6 +76,23 @@ async function mockPublicPage(page: Page) {
         case '/api/fan-card/public/config':
           expect(searchParams.get('target')).toBe('42')
           return ok(config)
+        case '/api/checkin/keyword':
+          return ok({ keyword: '签到' })
+        case '/api/checkin/ranking': {
+          const rank = {
+            consecutiveDays: 12,
+            points: 880,
+            lastCheckInTime: Date.now(),
+            isAuthed: true,
+            monthlyCheckInCount: 8,
+            totalCheckInCount: 24,
+          }
+          return ok([
+            { ...rank, ouId: publicViewerId, name: '签到观众' },
+            { ...rank, ouId: privateViewerId, name: '私密观众' },
+            { ...rank, name: '无标识观众' },
+          ])
+        }
         case '/api/fan-card/viewer/streamer':
           expect(route.request().headers()['bili-auth']).toBe('fixture-verified-viewer')
           expect(searchParams.get('target')).toBe('42')
@@ -179,6 +198,71 @@ test('uses saved site backgrounds and established public navigation selectors', 
   )
   await sidebar.getByRole('button', { name: '投稿文章' }).click()
   await expect(page.getByRole('alert').getByText('此社区投稿页面尚未发布或已下架。')).toBeVisible()
+})
+
+test('check-in ranking shows only the selected viewer’s public card', async ({
+  page,
+}, testInfo) => {
+  await mockPublicPage(page)
+  const lookups: string[] = []
+  const writes: string[] = []
+  page.on('request', (request) => {
+    if (request.method() !== 'GET' && new URL(request.url()).pathname.startsWith('/api/fan-card/'))
+      writes.push(request.url())
+  })
+  await page.route('**/api/fan-card/public/card?*', (route) => {
+    const request = route.request()
+    const params = new URL(request.url()).searchParams
+    expect(params.get('target')).toBe('42')
+    expect(request.headers()['bili-auth']).toBeUndefined()
+    const ouid = params.get('ouid')!
+    lookups.push(ouid)
+    const ok = (data: unknown) => route.fulfill({ json: { code: 200, data } })
+    if (ouid === privateViewerId) return ok(null)
+    expect(ouid).toBe(publicViewerId)
+    if (lookups.length === 1) return route.fulfill({ json: { code: 400, message: '模拟查询失败' } })
+    return ok({
+      canonicalOUId: publicViewerId,
+      displayName: '签到观众',
+      preferredNickname: '观测员',
+      pronunciation: 'guān cè yuán',
+      birthdayMonth: 12,
+      birthdayDay: 4,
+      likes: '点歌',
+      interactionPreference: '文字互动',
+      bio: '观众本人填写的公开简介',
+      isActiveGuard: true,
+      guardLevel: 3,
+      accompanyDays: 42,
+    })
+  })
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto(`${getBaseUrl()}/@sample/check-in`)
+  const trigger = page.getByRole('button', { name: '查看签到观众的公开粉丝名片' })
+  await expect(trigger).toBeVisible()
+  await expect(page.getByText('无标识观众', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /查看无标识观众/ })).toHaveCount(0)
+  expect(lookups).toEqual([])
+  await trigger.press('Enter')
+  const dialog = page.getByRole('dialog', { name: '粉丝名片', exact: true })
+  await expect(dialog.getByText('无法加载粉丝名片')).toBeVisible()
+  await dialog.getByRole('button', { name: '重试' }).click()
+  await expect(dialog.getByText('观测员', { exact: true })).toBeVisible()
+  await expect(dialog.getByText('观众本人填写的公开简介')).toBeVisible()
+  await expect(dialog.getByText('舰长', { exact: true })).toBeVisible()
+  await expect(dialog.getByText('12 月 4 日')).toBeVisible()
+  await expect(dialog.getByRole('button', { name: '登录或认证' })).toHaveCount(0)
+  await expect(dialog).toBeInViewport()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+  await page.screenshot({ path: testInfo.outputPath('public-fan-card-mobile.png') })
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+  await page.getByRole('button', { name: '查看私密观众的公开粉丝名片' }).click()
+  await expect(dialog.getByText('「私密观众」暂未公开展示粉丝名片')).toBeVisible()
+  await expect(dialog.getByText('观测员', { exact: true })).toHaveCount(0)
+  expect(lookups).toEqual([publicViewerId, publicViewerId, privateViewerId])
+  expect(writes).toEqual([])
 })
 
 test('opens the legacy fan card link and keeps the other URL parameters', async ({ page }) => {
