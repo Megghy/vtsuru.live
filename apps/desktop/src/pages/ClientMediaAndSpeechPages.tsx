@@ -27,6 +27,7 @@ import { TranscriptionProfileFields } from '../components/TranscriptionProfileFi
 import { VtsArtMeshTint } from '../components/VtsArtMeshTint'
 import { VtsMacroLibrary } from '../components/VtsMacroLibrary'
 import { VtsPhysicsPanel } from '../components/VtsPhysicsPanel'
+import { VtsPostProcessingPanel } from '../components/VtsPostProcessingPanel'
 import { VtsPresetLibrary } from '../components/VtsPresetLibrary'
 import { useObsStore } from '../stores/obsStore'
 import { useTranscriptionStore } from '../stores/transcriptionStore'
@@ -226,7 +227,11 @@ export function ClientVtsPage() {
                       size="sm"
                       variant="secondary"
                       className="justify-start truncate"
-                      onClick={() => void runDeckTile(tile.id)}
+                      onClick={() =>
+                        void runDeckTile(tile.id).catch((error: unknown) =>
+                          toast.error('执行快捷动作失败', { description: String(error) }),
+                        )
+                      }
                     >
                       <Zap className="size-3.5 mr-1.5 text-brand shrink-0" />
                       <span className="truncate">{tile.title}</span>
@@ -373,6 +378,10 @@ export function ClientVtsPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <VtsArtMeshTint key={`${activeInstanceId}:${currentModelId}:${connected}`} />
 
+            <VtsPostProcessingPanel key={`post-processing:${activeInstanceId}:${connected}`} />
+
+            <VtsPhysicsPanel key={`physics:${activeInstanceId}:${currentModelId}:${connected}`} />
+
             <SectionCard title="道具物理掉落">
               <div className="flex flex-col gap-3">
                 <FormField label="道具文件名 (Items 目录)">
@@ -405,8 +414,6 @@ export function ClientVtsPage() {
                 </Button>
               </div>
             </SectionCard>
-
-            <VtsPhysicsPanel key={`physics:${activeInstanceId}:${currentModelId}:${connected}`} />
 
             <SectionCard title="自定义参数注入与锁定 (Hold)">
               <div className="flex flex-col gap-3">

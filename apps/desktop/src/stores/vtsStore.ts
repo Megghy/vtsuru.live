@@ -49,7 +49,7 @@ export interface VtsDeckTile {
   title: string
   color?: string
   shortcut?: string
-  action: RpcVtsSceneActionParams
+  action: RpcVtsSceneActionParams | { postProcessing: { enabled: boolean; preset?: string } }
 }
 
 export interface VtsObsLinkConfig {
@@ -105,6 +105,25 @@ const OBS_LINK_KEY = 'vts.obsLink'
 const PANIC_KEY = 'vts.panic'
 const HISTORY_KEY = 'vts.history'
 
+type VtsPostProcessing = Pick<
+  Awaited<ReturnType<VtsApiClient['postProcessingList']>>,
+  | 'postProcessingSupported'
+  | 'postProcessingActive'
+  | 'canSendPostProcessingUpdateRequestRightNow'
+  | 'presetIsActive'
+  | 'activePreset'
+  | 'postProcessingPresets'
+>
+
+const demoPostProcessing: VtsPostProcessing = {
+  postProcessingSupported: true,
+  postProcessingActive: false,
+  canSendPostProcessingUpdateRequestRightNow: true,
+  presetIsActive: false,
+  activePreset: '',
+  postProcessingPresets: ['暖色柔光', '冷色电影'],
+}
+
 type VtsPhysics = Awaited<ReturnType<VtsApiClient['getCurrentModelPhysics']>>
 type VtsPhysicsOverride = {
   groupId: string
@@ -148,6 +167,7 @@ export interface VtsStoreState {
   currentModelName: string | null
   artMeshes: VtsArtMeshList | null
   physics: VtsPhysics | null
+  postProcessing: VtsPostProcessing | null
   currentModelTransform: { positionX: number; positionY: number; size: number; rotation: number }
   availableModels: VtsModelItem[]
   hotkeys: VtsHotkeyItem[]
@@ -195,6 +215,8 @@ export interface VtsStoreState {
   stopMacro: () => void
   setAccessoryVisible: (id: string, visible: boolean) => Promise<void>
   runPrank: (id: string) => Promise<{ ok: boolean; message?: string }>
+  refreshPostProcessing: () => Promise<void>
+  addPostProcessingTile: (preset?: string) => Promise<void>
   setPostProcessing: (enabled: boolean, preset?: string, fadeTime?: number) => Promise<void>
   saveDeckTiles: (tiles: VtsDeckTile[]) => Promise<void>
   runDeckTile: (tileId: string) => Promise<void>
@@ -281,6 +303,7 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
   currentModelName: null,
   artMeshes: null,
   physics: null,
+  postProcessing: null,
   currentModelTransform: { positionX: 0, positionY: -0.1, size: -25, rotation: 0 },
   availableModels: [],
   hotkeys: [],
@@ -480,7 +503,13 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
     const client = vtsClient as unknown as { disconnect?: () => void } | null
     vtsClient = null
     client?.disconnect?.()
-    set({ connected: false, connecting: false, artMeshes: null, physics: null })
+    set({
+      connected: false,
+      connecting: false,
+      artMeshes: null,
+      physics: null,
+      postProcessing: null,
+    })
     notifyVtsStatus()
   },
 
@@ -718,17 +747,63 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
     set({ runningMacroId: null, macroProgress: 0 })
   },
 
+  async refreshPostProcessing() {
+    if (desktopAuthStore.getState().isDemoMode) {
+      set({ postProcessing: get().postProcessing ?? demoPostProcessing })
+      return
+    }
+    const client = vtsClient
+    if (!client) throw new Error('VTS 未连接')
+    const postProcessing = await client.postProcessingList({ fillPostProcessingPresetsArray: true })
+    if (client === vtsClient) set({ postProcessing })
+  },
+
   async setPostProcessing(enabled, preset, fadeTime = 0.3) {
-    if (!desktopAuthStore.getState().isDemoMode) {
-      if (!vtsClient) throw new Error('VTS 未连接')
-      await vtsClient.postProcessingUpdate({
+    const current = get().postProcessing
+    if (desktopAuthStore.getState().isDemoMode) {
+      const previous = current ?? demoPostProcessing
+      const activePreset = enabled ? (preset ?? previous.activePreset) : ''
+      set({
+        postProcessing: {
+          ...previous,
+          postProcessingActive: enabled,
+          presetIsActive: Boolean(activePreset),
+          activePreset,
+        },
+      })
+    } else {
+      const client = vtsClient
+      if (!client) throw new Error('VTS 未连接')
+      const status = await client.postProcessingUpdate({
         postProcessingOn: enabled,
         setPostProcessingPreset: Boolean(enabled && preset),
-        presetToSet: preset,
+        presetToSet: enabled ? preset : undefined,
         postProcessingFadeTime: fadeTime,
       })
+      const previous = get().postProcessing
+      if (client === vtsClient && previous) set({ postProcessing: { ...previous, ...status } })
     }
     await appendHistory('postProcessing', enabled ? preset || '开启滤镜' : '关闭滤镜', true, 0)
+  },
+
+  async addPostProcessingTile(preset) {
+    const tiles = get().deckTiles
+    const enabled = preset !== undefined
+    if (
+      tiles.some(
+        ({ action }) => 'postProcessing' in action && action.postProcessing.preset === preset,
+      )
+    )
+      return
+    await get().saveDeckTiles([
+      ...tiles,
+      {
+        id: crypto.randomUUID(),
+        group: '视觉',
+        title: preset ?? '关闭滤镜',
+        action: { postProcessing: { enabled, preset } },
+      },
+    ])
   },
 
   async setAccessoryVisible(id, visible) {
@@ -767,7 +842,13 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
   async runDeckTile(tileId) {
     const tile = get().deckTiles.find((t) => t.id === tileId)
     if (!tile) return
-    await get().runSceneAction(tile.action)
+    if ('postProcessing' in tile.action) {
+      const { enabled, preset } = tile.action.postProcessing
+      await get().setPostProcessing(enabled, preset)
+      return
+    }
+    const result = await get().runSceneAction(tile.action)
+    if (!result.ok) throw new Error(result.message ?? '操作执行失败')
   },
 
   async updateObsLink(patch) {
