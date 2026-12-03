@@ -1,8 +1,9 @@
-import { boolVal, numVal, strVal } from '@vtsuru/obs-controls/panel-utils'
+import { boolVal, numVal, strProp as strVal } from './record'
 
 type GoalState = Record<string, unknown>
 
 interface GoalEvent {
+  id?: string
   kind: string
   item?: string
   count?: number
@@ -77,6 +78,8 @@ export function goalDeltaLabel(amount: number, unit: string) {
 }
 
 export function goalEventPatch(state: GoalState, event: GoalEvent, now = Date.now()) {
+  const recentIds = Array.isArray(state.recentGoalEventIds) ? state.recentGoalEventIds : []
+  if (event.id && recentIds.includes(event.id)) return null
   const mode = strVal(state, 'mode', 'combo')
   const count = Math.max(1, event.count ?? 1)
   const price = Math.max(0, event.priceYuan ?? 0)
@@ -89,6 +92,7 @@ export function goalEventPatch(state: GoalState, event: GoalEvent, now = Date.no
   return {
     ...(progress > 0 && goalProgressDelta(state, progress)),
     ...(seconds > 0 && goalTimeDelta(state, seconds, now)),
+    ...(event.id && { recentGoalEventIds: [...recentIds.slice(-63), event.id] }),
     lastDeltaTick: now,
     lastDeltaText: labels.join(' / '),
   }

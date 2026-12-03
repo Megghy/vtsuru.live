@@ -6,6 +6,13 @@ import {
   type WidgetPanelProps,
 } from '@vtsuru/obs-controls/panel-utils'
 import {
+  defaultGoalCountdownMs,
+  goalDeltaLabel,
+  goalProgressDelta,
+  goalRemainingTime,
+  goalTimeDelta,
+} from '@vtsuru/shared'
+import {
   Badge,
   Button,
   ColorPicker,
@@ -25,13 +32,6 @@ import {
 import { Mic, MicOff, Pause, Play, Plus, RotateCcw, Send, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-import {
-  defaultGoalCountdownMs,
-  goalDeltaLabel,
-  goalProgressDelta,
-  goalRemainingTime,
-  goalTimeDelta,
-} from '../goalState'
 import { CHECKLIST_TEMPLATES, OBS_WIDGET_THEME_OPTIONS } from '../types'
 
 export { ClockPanel, CounterPanel } from './CounterClockPanels'
@@ -244,6 +244,18 @@ export function GoalPanel({ state, patchState, pushPatch }: WidgetPanelProps) {
         state={state}
         patchState={patchState}
       />
+
+      <SettingRow
+        title="OBS 浏览器源独立统计"
+        description="使用同账号登录的独立浏览器源可直接接收直播事件。"
+        variant="compact"
+      >
+        <Switch
+          aria-label="OBS 浏览器源独立统计"
+          checked={boolVal(state, 'directTrackOnObs')}
+          onCheckedChange={(v) => patchState({ directTrackOnObs: v })}
+        />
+      </SettingRow>
 
       <SettingRow
         title="允许超出 100%"

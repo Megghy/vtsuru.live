@@ -7,6 +7,7 @@ import {
   normalizeObsChannel,
   useObsStoreSync,
 } from '@vtsuru/obs-controls/sync'
+import { goalEventPatch } from '@vtsuru/shared'
 import {
   Badge,
   Button,
@@ -39,7 +40,6 @@ import { AssistantTrigger } from '../../assistant/AssistantHost'
 import { subscribeToAssistantChanges } from '../../assistant/proposal-events'
 import { useAccount } from '../../auth/useAccount'
 import { useStudioDanmakuBridge } from '../../realtime/useStudioDanmakuBridge'
-import { goalEventPatch } from './obs-store/goalState'
 import { hypeEventAction } from './obs-store/hypeEvents'
 import { ObsWidgetPreview } from './obs-store/ObsWidgetPreview'
 import {

@@ -41,7 +41,7 @@ export {
   type SongPickerState,
 } from './song-picker'
 export { findActiveLyricIndex, parseLrc, type ParsedLyricLine } from './lyrics'
-export { asRecord, numProp, strProp } from './record'
+export { asRecord, boolVal, numProp, numVal, strProp } from './record'
 export {
   normalizePngtuberSpeakingAnimation,
   pngtuberAccessoryTransform,
@@ -76,3 +76,11 @@ export {
   type CosyVoiceOption,
   type CosyVoiceSettings,
 } from './cosyvoice-tts'
+export {
+  defaultGoalCountdownMs,
+  goalDeltaLabel,
+  goalEventPatch,
+  goalProgressDelta,
+  goalRemainingTime,
+  goalTimeDelta,
+} from './obs-goal'

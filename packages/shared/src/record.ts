@@ -14,3 +14,13 @@ export function numProp(props: Record<string, unknown>, key: string, fallback: n
   const val = Number(props[key])
   return Number.isFinite(val) ? val : fallback
 }
+
+export function numVal(state: Record<string, unknown>, key: string, fallback = 0): number {
+  const v = state[key]
+  return typeof v === 'number' && Number.isFinite(v) ? v : fallback
+}
+
+export function boolVal(state: Record<string, unknown>, key: string, fallback = false): boolean {
+  const v = state[key]
+  return typeof v === 'boolean' ? v : fallback
+}
