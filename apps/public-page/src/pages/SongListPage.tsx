@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation } from '@tanstack/react-router'
 import { unwrapOk } from '@vtsuru/api'
+import { SongRequestStatus } from '@vtsuru/api/generated'
 import { getApiUserConfigGetUser } from '@vtsuru/api/generated/config'
 import {
   Badge,
@@ -65,9 +66,10 @@ import type { PublicSongItem, PublicSongRequestItem, PublicSongRequestState } fr
 import { usePublicPage } from '../context/public-page-context'
 import { useViewerAuth } from '../context/viewer-auth'
 import { SongFloatingPlayer } from './song-list/SongFloatingPlayer'
-import { SongListCard } from './song-list/SongListCard'
+import { SongListCard, type SongListActionProps } from './song-list/SongListCard'
 import { previewAudioUrl } from './song-list/songPreview'
 import { SongRandomDraw } from './song-list/SongRandomDraw'
+import { TraditionalSongList } from './song-list/TraditionalSongList'
 import { useSongFavorites } from './song-list/useSongFavorites'
 
 const PINYIN_BOUNDARIES: ReadonlyArray<readonly [string, string]> = [
@@ -195,6 +197,7 @@ function SongListPage() {
 
   const [keyword, setKeyword] = useState('')
   const [selectedLang, setSelectedLang] = useState('all')
+  const [selectedArtist, setSelectedArtist] = useState<string | null>(null)
   const [selectedTag, setSelectedTag] = useState('all')
   const [selectedProficiency, setSelectedProficiency] = useState('all')
   const [selectedInitial, setSelectedInitial] = useState('all')
@@ -237,6 +240,7 @@ function SongListPage() {
   const kw = keyword.trim().toLowerCase()
 
   const filteredSongs = songs.filter((song) => {
+    if (selectedArtist && !song.author.includes(selectedArtist)) return false
     if (onlyFavorites && !favorites.keys.has(song.key)) return false
     if (onlyPlayable && !previewAudioUrl(song)) return false
     if (kw) {
@@ -270,6 +274,7 @@ function SongListPage() {
 
   const hasActiveFilter =
     kw.length > 0 ||
+    selectedArtist !== null ||
     selectedLang !== 'all' ||
     selectedTag !== 'all' ||
     selectedProficiency !== 'all' ||
@@ -281,6 +286,7 @@ function SongListPage() {
   const resetFilters = () => {
     setKeyword('')
     setSelectedLang('all')
+    setSelectedArtist(null)
     setSelectedTag('all')
     setSelectedProficiency('all')
     setSelectedInitial('all')
@@ -464,6 +470,27 @@ function SongListPage() {
 
     setUsePriority(false)
     setPendingSong(song)
+  }
+
+  const getActions = (song: PublicSongItem): SongListActionProps => ({
+    orderPrefix,
+    allowWebRequest: Boolean(setting?.allowFromWeb),
+    favorite: favorites.keys.has(song.key),
+    favoriteDisabled: favorites.loading || favorites.savingKey === song.key,
+    favoriteUnavailable: favorites.unavailable,
+    onFavorite: () => favorites.toggle(song.key),
+    onPreview: (url) => {
+      setPreviewMinimized(false)
+      setPreview({ song, url })
+    },
+    onRequest: () => handleRequestSong(song),
+  })
+  const songStatuses = new Map<string, '演唱中' | '排队中'>()
+  for (const entry of queueSongs) {
+    if (!entry.song?.key) continue
+    if (entry.status === SongRequestStatus.Singing) songStatuses.set(entry.song.key, '演唱中')
+    else if (entry.status === SongRequestStatus.Waiting && !songStatuses.has(entry.song.key))
+      songStatuses.set(entry.song.key, '排队中')
   }
 
   return (
@@ -694,6 +721,17 @@ function SongListPage() {
         </div>
       </SurfaceCard>
 
+      {selectedArtist && (
+        <Button
+          variant="outline"
+          aria-label={`清除歌手筛选：${selectedArtist}`}
+          onClick={() => setSelectedArtist(null)}
+        >
+          {selectedArtist}
+          <X />
+        </Button>
+      )}
+
       {songsQuery.isLoading ? (
         <div className="flex-center py-12">
           <Spin label="加载歌单..." />
@@ -716,6 +754,15 @@ function SongListPage() {
             ) : undefined
           }
         />
+      ) : templateId === 'traditional' ? (
+        <TraditionalSongList
+          songs={filteredSongs}
+          fixedHeight={appearance.fixedHeight}
+          getActions={getActions}
+          getStatus={(song) => songStatuses.get(song.key)}
+          selectedArtist={selectedArtist}
+          onArtist={(artist) => setSelectedArtist(artist === selectedArtist ? null : artist)}
+        />
       ) : (
         <div
           className={cn(
@@ -728,17 +775,7 @@ function SongListPage() {
               key={song.key}
               song={song}
               template={template}
-              orderPrefix={orderPrefix}
-              allowWebRequest={Boolean(setting?.allowFromWeb)}
-              favorite={favorites.keys.has(song.key)}
-              favoriteDisabled={favorites.loading || favorites.savingKey === song.key}
-              favoriteUnavailable={favorites.unavailable}
-              onFavorite={() => favorites.toggle(song.key)}
-              onPreview={(url) => {
-                setPreviewMinimized(false)
-                setPreview({ song, url })
-              }}
-              onRequest={() => handleRequestSong(song)}
+              {...getActions(song)}
             />
           ))}
         </div>

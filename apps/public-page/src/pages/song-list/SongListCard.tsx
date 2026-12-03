@@ -16,9 +16,7 @@ import { previewAudioUrl } from './songPreview'
 
 type Template = (typeof songListTemplates)[keyof typeof songListTemplates]
 
-interface SongListCardProps {
-  song: PublicSongItem
-  template: Template
+export interface SongListActionProps {
   orderPrefix: string
   allowWebRequest: boolean
   favorite: boolean
@@ -48,19 +46,9 @@ function requiredGuard(song: PublicSongItem): string | null {
 export function SongListCard({
   song,
   template,
-  orderPrefix,
-  allowWebRequest,
-  favorite,
-  favoriteDisabled,
-  favoriteUnavailable,
-  onFavorite,
-  onPreview,
-  onRequest,
-}: SongListCardProps) {
-  const command = `${orderPrefix} ${song.name}`.trim()
+  ...actions
+}: SongListActionProps & { song: PublicSongItem; template: Template }) {
   const guardRequired = requiredGuard(song)
-  const audioUrl = previewAudioUrl(song)
-  const webEligible = canRequestSongFromWeb(song, allowWebRequest)
   return (
     <SurfaceCard
       padding="sm"
@@ -130,42 +118,64 @@ export function SongListCard({
           {guardRequired && <Badge variant="default">{guardRequired}专属</Badge>}
         </div>
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-1">
-        <FavoriteSongButton
-          name={song.name}
-          selected={favorite}
-          disabled={favoriteDisabled}
-          unavailable={favoriteUnavailable}
-          onClick={onFavorite}
-        />
-        {audioUrl && (
-          <SimpleTooltip content="试听">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`试听：${song.name}`}
-              onClick={() => onPreview(audioUrl)}
-            >
-              <Play className="size-3.5" />
-            </Button>
-          </SimpleTooltip>
-        )}
-        <CopyButton
-          text={command}
-          iconOnly
-          variant="ghost"
-          tooltip={`复制点歌指令：${command}`}
-          toastMessage={`已复制点歌指令：${command}`}
-        />
-        <Button
-          variant={webEligible ? 'default' : 'outline'}
-          size="xs"
-          disabled={Boolean(song.isDisabled)}
-          onClick={onRequest}
-        >
-          {webEligible ? '在线点歌' : '复制点歌'}
-        </Button>
-      </div>
+      <SongListActions
+        {...actions}
+        song={song}
+      />
     </SurfaceCard>
+  )
+}
+
+export function SongListActions({
+  song,
+  orderPrefix,
+  allowWebRequest,
+  favorite,
+  favoriteDisabled,
+  favoriteUnavailable,
+  onFavorite,
+  onPreview,
+  onRequest,
+}: SongListActionProps & { song: PublicSongItem }) {
+  const command = `${orderPrefix} ${song.name}`.trim()
+  const audioUrl = previewAudioUrl(song)
+  const webEligible = canRequestSongFromWeb(song, allowWebRequest)
+  return (
+    <div className="flex shrink-0 flex-wrap items-center gap-1">
+      <FavoriteSongButton
+        name={song.name}
+        selected={favorite}
+        disabled={favoriteDisabled}
+        unavailable={favoriteUnavailable}
+        onClick={onFavorite}
+      />
+      {audioUrl && (
+        <SimpleTooltip content="试听">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`试听：${song.name}`}
+            onClick={() => onPreview(audioUrl)}
+          >
+            <Play className="size-3.5" />
+          </Button>
+        </SimpleTooltip>
+      )}
+      <CopyButton
+        text={command}
+        iconOnly
+        variant="ghost"
+        tooltip={`复制点歌指令：${command}`}
+        toastMessage={`已复制点歌指令：${command}`}
+      />
+      <Button
+        variant={webEligible ? 'default' : 'outline'}
+        size="xs"
+        disabled={Boolean(song.isDisabled)}
+        onClick={onRequest}
+      >
+        {webEligible ? '在线点歌' : '复制点歌'}
+      </Button>
+    </div>
   )
 }
