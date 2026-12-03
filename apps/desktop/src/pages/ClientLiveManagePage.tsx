@@ -19,10 +19,8 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  SettingRow,
   StatMetric,
   StatusBadge,
-  Switch,
   Tabs,
   TabsContent,
   TabsList,
@@ -34,7 +32,6 @@ import {
   Camera,
   Eye,
   EyeOff,
-  Film,
   Gift,
   MessageSquareOff,
   Pin,
@@ -44,7 +41,6 @@ import {
   Shield,
   Square,
   Trash2,
-  Video,
   Volume2,
   VolumeX,
 } from 'lucide-react'
@@ -80,7 +76,7 @@ import { useBiliAccountStore } from '../stores/biliAccountStore'
 import { useDesktopAuth } from '../stores/desktopAuthStore'
 import { useDesktopInfo } from '../stores/infoStore'
 import { useObsStore } from '../stores/obsStore'
-import { useOpsStore } from '../stores/opsStore'
+import { StreamClipPanel } from './StreamClipPanel'
 
 export function ClientLiveManagePage() {
   const isDemoMode = useDesktopAuth((s) => s.isDemoMode)
@@ -92,7 +88,6 @@ export function ClientLiveManagePage() {
   const isLive = useDesktopInfo((s) => s.isLiveStreaming)
 
   const obs = useObsStore((s) => s)
-  const ops = useOpsStore((s) => s)
 
   const [areas, setAreas] = useState<BiliAreaOption[]>([])
   const [selectedAreaDraft, setSelectedAreaId] = useState<string | null>(null)
@@ -125,8 +120,6 @@ export function ClientLiveManagePage() {
   const [txAwardNum, setTxAwardNum] = useState(1)
   const [txTimeSec, setTxTimeSec] = useState(180)
   const [txStatusText, setTxStatusText] = useState('')
-
-  const [clipLabel, setClipLabel] = useState('精彩操作')
 
   const cookie = mainAccount?.cookie ?? ''
   const accountMid = mainAccount?.mid ?? 0
@@ -970,83 +963,7 @@ export function ClientLiveManagePage() {
           value="clip"
           className="mt-4"
         >
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <SectionCard
-              title="直播高能切片 (FFmpeg Stream Clip)"
-              actions={
-                <StatusBadge tone={ops.clipBuffering ? 'success' : 'neutral'}>
-                  {ops.clipBuffering ? '缓存录制中' : '未开启缓存'}
-                </StatusBadge>
-              }
-            >
-              <div className="flex flex-col gap-3">
-                <SettingRow title="弹幕高频爆发自动触发高能切片">
-                  <Switch
-                    checked={ops.clipConfig.autoTriggerOnBurst}
-                    onCheckedChange={(v) => void ops.updateClipConfig({ autoTriggerOnBurst: v })}
-                  />
-                </SettingRow>
-                <FormField label="切片标注名称">
-                  <Input
-                    value={clipLabel}
-                    onChange={(e) => setClipLabel(e.target.value)}
-                  />
-                </FormField>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    size="sm"
-                    disabled={ops.clipBuffering}
-                    onClick={() => void ops.startClipBuffer()}
-                  >
-                    <Video className="size-3.5 mr-1.5" />
-                    启动缓存
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={!ops.clipBuffering}
-                    onClick={() => void ops.stopClipBuffer()}
-                  >
-                    停止缓存
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() =>
-                      void ops
-                        .saveStreamClip(clipLabel, ops.clipConfig.defaultClipSeconds)
-                        .then(() => toast.success('高能切片任务已触发'))
-                    }
-                  >
-                    <Film className="size-3.5 mr-1.5" />
-                    立即切出 {ops.clipConfig.defaultClipSeconds}s 片段
-                  </Button>
-                </div>
-              </div>
-            </SectionCard>
-
-            <SectionCard title={`已保存切片 (${ops.savedClips.length})`}>
-              {ops.savedClips.length === 0 ? (
-                <Empty description="暂无已导出的高能片段" />
-              ) : (
-                <div className="flex flex-col gap-1.5">
-                  {ops.savedClips.map((c) => (
-                    <div
-                      key={c.id}
-                      className="flex items-center justify-between rounded border border-border px-2.5 py-1.5 text-xs"
-                    >
-                      <span className="truncate">
-                        {c.label} ({c.durationSeconds}s)
-                      </span>
-                      <span className="font-mono text-[11px] text-muted-foreground truncate max-w-[180px]">
-                        {c.path}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </SectionCard>
-          </div>
+          <StreamClipPanel />
         </TabsContent>
       </Tabs>
 

@@ -332,3 +332,15 @@ test('native and test buttons run the song and audience queue shortcuts', async 
     'POST /api/queue/next-batch',
   ])
 })
+
+test('clip panel does not offer an export without a live buffer', async ({ page }) => {
+  await page.goto(`${baseUrl()}/client/live-manage?demo=1`)
+  await page.getByRole('tab', { name: '高能录制切片' }).click()
+  await expect(page.getByRole('heading', { name: '直播高能切片' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '切出最近 45 秒' })).toBeDisabled()
+  await expect(page.getByRole('heading', { name: '已保存切片 (0)' })).toBeVisible()
+  await page.getByRole('button', { name: '启动缓存' }).click()
+  await expect(page.getByText('请在桌面客户端登录并绑定 B 站直播间')).toBeVisible()
+  await expect(page.getByRole('button', { name: '停止缓存' })).toBeDisabled()
+  await expect(page.getByRole('heading', { name: '已保存切片 (0)' })).toBeVisible()
+})

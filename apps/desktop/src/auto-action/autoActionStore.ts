@@ -9,8 +9,8 @@ import { danmakuClientStore } from '../stores/danmakuClientStore'
 import { desktopAuthStore } from '../stores/desktopAuthStore'
 import { infoStore, subscribeLiveEdgeChange } from '../stores/infoStore'
 import { obsStore } from '../stores/obsStore'
-import { opsStore } from '../stores/opsStore'
 import { pngtuberStore, speechStore } from '../stores/speechAndMediaStore'
+import { streamClipStore } from '../stores/streamClipStore'
 import { vtsStore } from '../stores/vtsStore'
 import { dispatchDesktopNotification } from '../tauri/notifications'
 import { desktopKvGet, desktopKvSet } from '../tauri/storage'
@@ -375,7 +375,7 @@ async function executeActionNode(
         break
       }
       case ActionType.SAVE_STREAM_CLIP:
-        await opsStore
+        await streamClipStore
           .getState()
           .saveStreamClip(cfg.clipLabel || workflow.name, cfg.clipDurationSeconds)
         break

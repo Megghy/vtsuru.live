@@ -14,6 +14,7 @@ import { overlayWindowStore } from '../stores/overlayWindowStore'
 import { rpcServerStore } from '../stores/rpcServerStore'
 import { settingsStore } from '../stores/settingsStore'
 import { musicBridgeStore, pngtuberStore, speechStore } from '../stores/speechAndMediaStore'
+import { streamClipStore, reportStreamClipError } from '../stores/streamClipStore'
 import { transcriptionStore } from '../stores/transcriptionStore'
 import { vtsStore } from '../stores/vtsStore'
 import { webFetcherStore } from '../stores/webFetcherStore'
@@ -151,10 +152,15 @@ export async function initDesktopEcosystem(): Promise<() => void> {
     speechStore.getState().init(),
     pngtuberStore.getState().init(),
     opsStore.getState().init(),
+    streamClipStore.getState().init(),
     transcriptionStore.getState().init(),
     musicBridgeStore.getState().refreshNeteaseStatus(),
     musicBridgeStore.getState().initNowPlayingConfig(),
   ])
+
+  cleanupCallbacks.push(() => {
+    void streamClipStore.getState().stop().catch(reportStreamClipError)
+  })
 
   const stopInfoPoll = infoStore.getState().startPolling()
   cleanupCallbacks.push(stopInfoPoll)

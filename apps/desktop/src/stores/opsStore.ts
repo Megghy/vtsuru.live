@@ -1,5 +1,3 @@
-import { appLocalDataDir, join } from '@tauri-apps/api/path'
-import { mkdir } from '@tauri-apps/plugin-fs'
 import { register, unregisterAll } from '@tauri-apps/plugin-global-shortcut'
 import { toast } from '@vtsuru/ui'
 import JSZip from 'jszip'
@@ -7,8 +5,6 @@ import superjson from 'superjson'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 
-import { biliGetJson } from '../api/biliHttp'
-import { spawnFfmpegJob, stopFfmpegJob } from '../tauri/ffmpeg'
 import {
   isTauriRuntime,
   safeInvoke,
@@ -17,7 +13,6 @@ import {
   type ManagedToolSnapshot,
 } from '../tauri/runtime'
 import { desktopKvGet, desktopKvSet, exportDesktopKvEntries } from '../tauri/storage'
-import { biliAccountStore } from './biliAccountStore'
 import { desktopAuthStore } from './desktopAuthStore'
 import { desktopMusicPlayer } from './musicPlayerStore'
 import { obsStore } from './obsStore'
@@ -146,23 +141,6 @@ export interface LiveRoutineConfig {
   startTranscription: boolean
 }
 
-export interface StreamClipConfig {
-  bufferSeconds: number
-  segmentSeconds: number
-  defaultClipSeconds: number
-  outputDir: string
-  autoTriggerOnBurst: boolean
-  burstThreshold: number
-}
-
-export interface SavedStreamClip {
-  id: string
-  label: string
-  path: string
-  durationSeconds: number
-  createdAt: number
-}
-
 const DEFAULT_ROUTINE: LiveRoutineConfig = {
   launchVts: true,
   launchObs: true,
@@ -181,8 +159,6 @@ const DEFAULT_ROUTINE: LiveRoutineConfig = {
 
 const SHORTCUTS_KEY = 'client.globalShortcuts'
 const ROUTINE_KEY = 'client.liveRoutineConfig'
-const CLIP_CFG_KEY = 'vtsuru-stream-clip-config-v1'
-const CLIP_HISTORY_KEY = 'vtsuru-stream-clip-history-v1'
 
 interface OpsState {
   toolsSnapshot: ManagedToolSnapshot
@@ -192,10 +168,6 @@ interface OpsState {
   routineConfig: LiveRoutineConfig
   routineRunning: boolean
   routineLogs: string[]
-  clipConfig: StreamClipConfig
-  clipBuffering: boolean
-  clipActiveJobId: string | null
-  savedClips: SavedStreamClip[]
   diagnostics: ClientDiagnosticsInfo | null
   init: () => Promise<void>
   refreshManagedTools: () => Promise<void>
@@ -217,10 +189,6 @@ interface OpsState {
   updateRoutineConfig: (patch: Partial<LiveRoutineConfig>) => Promise<void>
   executeStartRoutine: () => Promise<void>
   executeStopRoutine: () => Promise<void>
-  updateClipConfig: (patch: Partial<StreamClipConfig>) => Promise<void>
-  startClipBuffer: () => Promise<void>
-  stopClipBuffer: () => Promise<void>
-  saveStreamClip: (label?: string, seconds?: number) => Promise<void>
   refreshDiagnostics: () => Promise<void>
   exportBackupZip: () => Promise<Blob>
   importBackupZip: (file: File) => Promise<{ importedKeys: number }>
@@ -235,32 +203,14 @@ export const opsStore = createStore<OpsState>((set, get) => ({
   routineConfig: DEFAULT_ROUTINE,
   routineRunning: false,
   routineLogs: [],
-  clipConfig: {
-    bufferSeconds: 180,
-    segmentSeconds: 10,
-    defaultClipSeconds: 45,
-    outputDir: '',
-    autoTriggerOnBurst: false,
-    burstThreshold: 35,
-  },
-  clipBuffering: false,
-  clipActiveJobId: null,
-  savedClips: [],
   diagnostics: null,
 
   async init() {
-    const [shortcuts, routine, clipCfg, clipHistory] = await Promise.all([
+    const [shortcuts, routine] = await Promise.all([
       desktopKvGet<ClientShortcutItem[]>(SHORTCUTS_KEY),
       desktopKvGet<Partial<LiveRoutineConfig>>(ROUTINE_KEY),
-      desktopKvGet<Partial<StreamClipConfig>>(CLIP_CFG_KEY),
-      desktopKvGet<SavedStreamClip[]>(CLIP_HISTORY_KEY),
     ])
-    set((s) => ({
-      shortcuts: shortcuts ?? [],
-      routineConfig: { ...DEFAULT_ROUTINE, ...routine },
-      clipConfig: { ...s.clipConfig, ...clipCfg },
-      savedClips: clipHistory ?? [],
-    }))
+    set({ shortcuts: shortcuts ?? [], routineConfig: { ...DEFAULT_ROUTINE, ...routine } })
     await get().refreshManagedTools()
     await get().saveShortcuts(get().shortcuts)
   },
@@ -535,98 +485,6 @@ export const opsStore = createStore<OpsState>((set, get) => ({
     } finally {
       set({ routineRunning: false })
     }
-  },
-
-  async updateClipConfig(patch) {
-    const next = { ...get().clipConfig, ...patch }
-    set({ clipConfig: next })
-    await desktopKvSet(CLIP_CFG_KEY, next)
-  },
-
-  async startClipBuffer() {
-    if (desktopAuthStore.getState().isDemoMode) {
-      set({ clipBuffering: true, clipActiveJobId: 'demo-clip-buffer' })
-      toast.success('已开启高能切片循环缓冲（演示模式）')
-      return
-    }
-    const roomId = desktopAuthStore.getState().account?.biliRoomId
-    const mainCookie = biliAccountStore.getState().getMainAccount()?.cookie
-    if (!roomId || !isTauriRuntime()) {
-      throw new Error('需要在桌面端连接且存在有效直播间号')
-    }
-    const playInfo = await biliGetJson<{
-      playurl_info?: {
-        playurl?: {
-          stream?: Array<{
-            format?: Array<{
-              codec?: Array<{
-                base_url?: string
-                url_info?: Array<{ host?: string; extra?: string }>
-              }>
-            }>
-          }>
-        }
-      }
-    }>('https://api.live.bilibili.com/xlive/web-room/v2/index/getRoomPlayInfo', mainCookie, {
-      room_id: roomId,
-      protocol: '0,1',
-      format: '0,1,2',
-      codec: '0,1',
-      qn: 10000,
-    })
-    const codec = playInfo?.playurl_info?.playurl?.stream?.[0]?.format?.[0]?.codec?.[0]
-    const hostInfo = codec?.url_info?.[0]
-    const streamUrl =
-      codec?.base_url && hostInfo?.host
-        ? `${hostInfo.host}${codec.base_url}${hostInfo.extra ?? ''}`
-        : ''
-    if (!streamUrl) throw new Error('未能解析当前直播间播放流（请确认正在开播）')
-
-    const baseDir = await appLocalDataDir()
-    const bufDir = await join(baseDir, 'stream-clip-buffer')
-    await mkdir(bufDir, { recursive: true })
-    const { job } = await spawnFfmpegJob('stream-clip-buffer', [
-      '-y',
-      '-i',
-      streamUrl,
-      '-c',
-      'copy',
-      '-f',
-      'segment',
-      '-segment_time',
-      String(get().clipConfig.segmentSeconds),
-      '-segment_wrap',
-      String(
-        Math.max(3, Math.ceil(get().clipConfig.bufferSeconds / get().clipConfig.segmentSeconds)),
-      ),
-      '-reset_timestamps',
-      '1',
-      await join(bufDir, 'seg_%03d.ts'),
-    ])
-    set({ clipBuffering: true, clipActiveJobId: job.id })
-  },
-
-  async stopClipBuffer() {
-    const jobId = get().clipActiveJobId
-    if (jobId && jobId !== 'demo-clip-buffer' && isTauriRuntime()) {
-      await stopFfmpegJob(jobId)
-    }
-    set({ clipBuffering: false, clipActiveJobId: null })
-  },
-
-  async saveStreamClip(label = '高光时刻', seconds) {
-    const dur = seconds ?? get().clipConfig.defaultClipSeconds
-    const clip: SavedStreamClip = {
-      id: `clip-${Date.now()}`,
-      label,
-      path: `${get().clipConfig.outputDir || 'Videos/VTsuruClips'}/clip_${Date.now()}.mp4`,
-      durationSeconds: dur,
-      createdAt: Date.now(),
-    }
-    const next = [clip, ...get().savedClips].slice(0, 50)
-    set({ savedClips: next })
-    await desktopKvSet(CLIP_HISTORY_KEY, next)
-    toast.success(`已保存高能切片「${label}」 (${dur}s)`)
   },
 
   async refreshDiagnostics() {
