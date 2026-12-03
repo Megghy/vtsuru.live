@@ -84,7 +84,24 @@ export interface GiftWindowSettings {
   interactive: boolean
   contentProtected: boolean
   filterTypes: Array<'gift' | 'sc' | 'guard'>
-  sortBy: 'time' | 'price'
+  sortBy: 'time' | 'price' | 'num'
+  reverseOrder: boolean
+  fontFamily: string
+  fontSize: number
+  backgroundColor: string
+  windowBackgroundColor: string
+  textColor: string
+  highlightColor: string
+  borderRadius: number
+  itemSpacing: number
+  maxItemCount: number
+  autoDisappearTime: number
+  showAvatar: boolean
+  showPrice: boolean
+  showTime: boolean
+  compactMode: boolean
+  showGiftList: boolean
+  showScrollbar: boolean
   minPrice: number
   mergeWindowSeconds: number
   rankDisplayCount: number
@@ -96,6 +113,7 @@ export interface GiftWindowSettings {
 export interface AggregatedGiftEntry {
   id: string
   uid: number
+  openId?: string
   uname: string
   uface?: string
   type: 'gift' | 'sc' | 'guard'
@@ -149,7 +167,7 @@ const DEFAULT_DANMAKU_SETTINGS: DanmakuWindowSettings = {
   },
 }
 
-const DEFAULT_GIFT_SETTINGS: GiftWindowSettings = {
+export const DEFAULT_GIFT_SETTINGS: GiftWindowSettings = {
   x: 520,
   y: 100,
   width: 400,
@@ -161,6 +179,23 @@ const DEFAULT_GIFT_SETTINGS: GiftWindowSettings = {
   contentProtected: false,
   filterTypes: ['gift', 'sc', 'guard'],
   sortBy: 'time',
+  reverseOrder: false,
+  fontFamily: '',
+  fontSize: 13,
+  backgroundColor: '',
+  windowBackgroundColor: '',
+  textColor: '',
+  highlightColor: '',
+  borderRadius: 10,
+  itemSpacing: 6,
+  maxItemCount: 300,
+  autoDisappearTime: 0,
+  showAvatar: false,
+  showPrice: true,
+  showTime: false,
+  compactMode: false,
+  showGiftList: true,
+  showScrollbar: true,
   minPrice: 0,
   mergeWindowSeconds: 8,
   rankDisplayCount: 30,
@@ -353,7 +388,7 @@ export const overlayWindowStore = createStore<OverlayWindowState>((set, get) => 
         }
 
         if (event.kind === 'gift' || event.kind === 'sc' || event.kind === 'guard') {
-          const mergeSec = get().giftSettings.mergeWindowSeconds || 8
+          const mergeSec = get().giftSettings.mergeWindowSeconds
           const now = event.timestamp
           const giftName =
             event.kind === 'sc'
@@ -368,7 +403,10 @@ export const overlayWindowStore = createStore<OverlayWindowState>((set, get) => 
             const list = [...s.giftList]
             const existingIdx = list.findIndex(
               (item) =>
+                mergeSec > 0 &&
                 item.uid === event.uid &&
+                (event.uid > 0 ||
+                  (event.openId ? item.openId === event.openId : item.uname === event.uname)) &&
                 item.type === event.kind &&
                 item.name === giftName &&
                 Math.abs(now - item.timestamp) <= mergeSec * 1000,
@@ -385,6 +423,7 @@ export const overlayWindowStore = createStore<OverlayWindowState>((set, get) => 
               list.unshift({
                 id: event.id,
                 uid: event.uid,
+                openId: event.openId,
                 uname: event.uname,
                 uface: event.uface,
                 type: event.kind as 'gift' | 'sc' | 'guard',

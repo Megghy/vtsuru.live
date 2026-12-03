@@ -57,7 +57,7 @@ export function migrateGiftSettings(
   return {
     ...common,
     ...(rankViewMode && { rankViewMode: LEGACY_RANK_MODE[rankViewMode] }),
-    ...(sortBy && { sortBy: sortBy === 'price' ? 'price' : 'time' }),
+    ...(sortBy && { sortBy }),
     ...(filterTypes && {
       filterTypes: (['gift', 'sc', 'guard'] as const).filter((type) =>
         filterTypes.some((legacy) => legacy.toLowerCase() === type),

@@ -1,5 +1,6 @@
 import {
   Button,
+  Checkbox,
   Empty,
   FormField,
   GoogleFontPicker,
@@ -20,9 +21,11 @@ import {
 } from '@vtsuru/ui'
 import { Coins, Lock, MessageSquare, RotateCcw, Sparkles, Unlock } from 'lucide-react'
 
+import { GiftWindowAppearancePanel } from '../components/GiftWindowAppearancePanel'
 import { GiftWindowHistoryPanel } from '../components/GiftWindowHistoryPanel'
 import { GiftWindowThankPanel } from '../components/GiftWindowThankPanel'
 import { SectionCard } from '../components/SectionCard'
+import { useGiftOverlayEntries } from '../stores/giftOverlayPresentation'
 import { useOverlayWindowStore } from '../stores/overlayWindowStore'
 
 export function DanmakuWindowManagerPage() {
@@ -179,11 +182,8 @@ export function DanmakuWindowManagerPage() {
 export function GiftWindowManagerPage() {
   const open = useOverlayWindowStore((s) => s.giftOpen)
   const cfg = useOverlayWindowStore((s) => s.giftSettings)
-  const giftList = useOverlayWindowStore((s) => s.giftList)
-    .filter((gift) => cfg.filterTypes.includes(gift.type) && gift.totalPrice >= cfg.minPrice)
-    .toSorted((a, b) =>
-      cfg.sortBy === 'price' ? b.totalPrice - a.totalPrice : b.timestamp - a.timestamp,
-    )
+  const gifts = useOverlayWindowStore((s) => s.giftList)
+  const { displayedGifts: giftList } = useGiftOverlayEntries(gifts, cfg)
   const toggleWindow = useOverlayWindowStore((s) => s.toggleWindow)
   const resetPosition = useOverlayWindowStore((s) => s.resetPosition)
   const update = useOverlayWindowStore((s) => s.updateGiftSettings)
@@ -228,6 +228,7 @@ export function GiftWindowManagerPage() {
           <TabsTrigger value="current">本场礼物</TabsTrigger>
           <TabsTrigger value="thanks">下播感谢</TabsTrigger>
           <TabsTrigger value="history">往期榜单</TabsTrigger>
+          <TabsTrigger value="appearance">浮窗外观</TabsTrigger>
         </TabsList>
         <TabsContent
           value="current"
@@ -239,7 +240,7 @@ export function GiftWindowManagerPage() {
                 <FormField label="排序方式">
                   <Select
                     value={cfg.sortBy}
-                    onValueChange={(v) => void update({ sortBy: v as 'time' | 'price' })}
+                    onValueChange={(v) => void update({ sortBy: v as typeof cfg.sortBy })}
                   >
                     <SelectTrigger>
                       <SelectValue />
@@ -247,6 +248,7 @@ export function GiftWindowManagerPage() {
                     <SelectContent>
                       <SelectItem value="time">按收到时间排序</SelectItem>
                       <SelectItem value="price">按累计金额降序</SelectItem>
+                      <SelectItem value="num">按礼物数量降序</SelectItem>
                     </SelectContent>
                   </Select>
                 </FormField>
@@ -268,6 +270,43 @@ export function GiftWindowManagerPage() {
                     />
                   </FormField>
                 </div>
+                <SettingRow
+                  title="倒序显示"
+                  variant="line"
+                >
+                  <Switch
+                    aria-label="倒序显示"
+                    checked={cfg.reverseOrder}
+                    onCheckedChange={(reverseOrder) => void update({ reverseOrder })}
+                  />
+                </SettingRow>
+                <FormField label="礼物类型">
+                  <div className="flex flex-wrap gap-3">
+                    {(
+                      [
+                        ['gift', '礼物'],
+                        ['sc', 'SC'],
+                        ['guard', '大航海'],
+                      ] as const
+                    ).map(([type, label]) => (
+                      <label
+                        key={type}
+                        className="flex items-center gap-2"
+                      >
+                        <Checkbox
+                          checked={cfg.filterTypes.includes(type)}
+                          onCheckedChange={(checked) => {
+                            const filterTypes = checked
+                              ? [...cfg.filterTypes, type]
+                              : cfg.filterTypes.filter((item) => item !== type)
+                            void update({ filterTypes })
+                          }}
+                        />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
+                </FormField>
               </div>
             </SectionCard>
 
@@ -303,6 +342,12 @@ export function GiftWindowManagerPage() {
           className="mt-4"
         >
           <GiftWindowHistoryPanel />
+        </TabsContent>
+        <TabsContent
+          value="appearance"
+          className="mt-4"
+        >
+          <GiftWindowAppearancePanel />
         </TabsContent>
       </Tabs>
     </div>
