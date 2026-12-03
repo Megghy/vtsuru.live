@@ -11,9 +11,7 @@ interface MusicFixtureWindow extends Window {
   qrKeys: string[]
 }
 
-test('desktop music plays native search and local files across the shortcut page', async ({
-  page,
-}) => {
+test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     sessionStorage.setItem('vtsuru.devAutoLoginSuppressed', '1')
     localStorage.setItem(
@@ -23,6 +21,7 @@ test('desktop music plays native search and local files across the shortcut page
     const musicWrites: string[] = []
     const resolvedSongs: number[] = []
     const qrKeys: string[] = []
+    const queueKey = 'client.musicPlayer.queue'
     const entries = new Map<string, unknown>([
       ['settings', { enableEventFetcher: false, dev_disableDanmakuClient: true }],
       [
@@ -52,8 +51,17 @@ test('desktop music plays native search and local files across the shortcut page
             case 'plugin:store|load':
               return 1
             case 'plugin:store|get':
+              if (args.key === queueKey) {
+                const queue = localStorage.getItem(queueKey)
+                return queue ? [JSON.parse(queue), true] : [null, false]
+              }
               return [entries.get(String(args.key)), entries.has(String(args.key))]
             case 'plugin:store|set':
+              if (args.key === queueKey) {
+                const delay = Number(sessionStorage.getItem('musicFixtureQueueWriteDelay'))
+                if (delay) await new Promise((resolve) => setTimeout(resolve, delay))
+                localStorage.setItem(queueKey, JSON.stringify(args.value))
+              }
               entries.set(String(args.key), args.value)
               return null
             case 'plugin:window|get_all_windows':
@@ -132,6 +140,11 @@ test('desktop music plays native search and local files across the shortcut page
   )
 
   await page.goto(`${baseUrl()}/client/music-request`)
+})
+
+test('desktop music plays native search and local files across the shortcut page', async ({
+  page,
+}) => {
   await expect(page.getByText('音乐账号 (VIP)')).toBeVisible()
   await expect(page.getByPlaceholder('例如: C:\\Stream\\now_playing.txt')).toHaveValue(
     'C:\\Broadcast\\now_playing.txt',
@@ -181,4 +194,61 @@ test('desktop music plays native search and local files across the shortcut page
   await page.getByRole('button', { name: '点歌控制台' }).click()
   await expect(page.locator('[aria-live="polite"]').getByText('本地伴奏.wav')).toBeVisible()
   await expect(page.getByRole('button', { name: '下一首', exact: true })).toBeDisabled()
+})
+
+test('desktop music restores the queue and keeps a failed track until playback starts', async ({
+  page,
+}) => {
+  let onlineAvailable = false
+  const wave = silentWave(60)
+  await page.route('**/music-fixture/online.wav', (route) =>
+    onlineAvailable ? route.fulfill({ contentType: 'audio/wav', body: wave }) : route.abort(),
+  )
+  await page.getByPlaceholder('输入歌名或歌手试搜').fill('测试伴奏')
+  await page.getByRole('button', { name: '搜索', exact: true }).click()
+  await page.getByRole('button', { name: '加入队列 测试伴奏' }).click()
+  await page.getByRole('textbox', { name: '本地曲库 (1)' }).fill('本地')
+  await page.getByRole('button', { name: '加入队列 本地伴奏.wav' }).click()
+  const queue = page.getByRole('list', { name: '待播队列' })
+  await expect(queue.getByRole('listitem')).toHaveCount(2)
+  await page.reload()
+  await expect(queue.getByRole('listitem').nth(0)).toContainText('测试伴奏')
+  await expect(queue.getByRole('listitem').nth(1)).toContainText('本地伴奏.wav')
+
+  await queue.getByRole('button', { name: '播放 测试伴奏' }).click()
+  await expect(page.getByText(/播放《测试伴奏》失败/)).toBeVisible()
+  await expect(queue.getByRole('listitem')).toHaveCount(2)
+
+  onlineAvailable = true
+  await page.getByRole('button', { name: '播放', exact: true }).click()
+  await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
+  await expect(queue.getByRole('listitem')).toHaveCount(1)
+  await expect(queue.getByRole('listitem')).toContainText('本地伴奏.wav')
+  await page.reload()
+  await expect(queue.getByRole('listitem')).toHaveCount(1)
+  await queue.getByRole('button', { name: '移出队列 本地伴奏.wav' }).click()
+  await expect(page.getByText('待播队列 (0)')).toBeVisible()
+  await page.reload()
+  await expect(page.getByText('待播队列 (0)')).toBeVisible()
+  await expect(page.getByRole('textbox', { name: '本地曲库 (1)' })).toBeVisible()
+  await expect(queue).toHaveCount(0)
+})
+
+test('a short track advances once even when saving its removal is slow', async ({ page }) => {
+  await page.route('**/music-fixture/online.wav', (route) =>
+    route.fulfill({ contentType: 'audio/wav', body: silentWave(0.1) }),
+  )
+  await page.getByPlaceholder('输入歌名或歌手试搜').fill('测试伴奏')
+  await page.getByRole('button', { name: '搜索', exact: true }).click()
+  await page.getByRole('button', { name: '加入队列 测试伴奏' }).click()
+  await page.getByRole('textbox', { name: '本地曲库 (1)' }).fill('本地')
+  await page.getByRole('button', { name: '加入队列 本地伴奏.wav' }).click()
+  await expect(page.getByRole('list', { name: '待播队列' }).getByRole('listitem')).toHaveCount(2)
+  await page.evaluate(() => sessionStorage.setItem('musicFixtureQueueWriteDelay', '800'))
+  await page.getByRole('button', { name: '播放', exact: true }).click()
+  await expect(page.locator('[aria-live="polite"]').getByText('本地伴奏.wav')).toBeVisible()
+  await expect(page.getByText('待播队列 (0)')).toBeVisible()
+  expect(
+    await page.evaluate(() => (window as unknown as MusicFixtureWindow).resolvedSongs),
+  ).toEqual([42])
 })

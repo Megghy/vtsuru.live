@@ -8,6 +8,7 @@ import { toast } from '@vtsuru/ui'
 
 import { biliAccountStore } from '../stores/biliAccountStore'
 import { infoStore } from '../stores/infoStore'
+import { desktopMusicPlayer, reportMusicError } from '../stores/musicPlayerStore'
 import { obsStore } from '../stores/obsStore'
 import { opsStore } from '../stores/opsStore'
 import { overlayWindowStore } from '../stores/overlayWindowStore'
@@ -161,6 +162,7 @@ export async function initDesktopEcosystem(): Promise<() => void> {
     biliAccountStore.getState().init(),
     obsStore.getState().init(),
     vtsStore.getState().init(),
+    desktopMusicPlayer.getState().init().catch(reportMusicError),
     overlayWindowStore.getState().init(),
     speechStore.getState().init(),
     pngtuberStore.getState().init(),

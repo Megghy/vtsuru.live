@@ -37,7 +37,9 @@ export function MusicTrackRow({ track, queueId }: { track: DesktopMusicTrack; qu
         <Button
           variant="ghost"
           aria-label={`${queueId ? '移出队列' : '加入队列'} ${track.title}`}
-          onClick={() => (queueId ? player.remove(queueId) : player.append(track))}
+          onClick={() =>
+            void (queueId ? player.remove(queueId) : player.append(track)).catch(reportMusicError)
+          }
         >
           {queueId ? <Trash2 /> : <Plus />}
           {queueId ? '移除' : '加入队列'}
