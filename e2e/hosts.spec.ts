@@ -5,9 +5,9 @@ import type { RequestObsSyncUpdate } from '../packages/api/src/generated/model/r
 import type { ResponseVideoCollectDetail } from '../packages/api/src/generated/model/responseVideoCollectDetail'
 import { VideoFrom } from '../packages/api/src/generated/model/videoFrom'
 import { VideoStatus } from '../packages/api/src/generated/model/videoStatus'
-import { mockRealtimeGateway, registerHostServer } from './host-fixture'
+import { mockRealtimeGateway, serveBuiltHosts } from './fixtures/hosts'
 
-const hostUrl = registerHostServer()
+const hostUrl = serveBuiltHosts(test)
 
 function trackRuntimeErrors(page: import('@playwright/test').Page): string[] {
   const errors: string[] = []

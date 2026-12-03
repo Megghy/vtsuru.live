@@ -3,9 +3,9 @@ import { expect, test, type Page, type WebSocketRoute } from '@playwright/test'
 import { EventDataTypes } from '../packages/api/src/generated/model/eventDataTypes'
 import type { RequestObsSyncUpdate } from '../packages/api/src/generated/model/requestObsSyncUpdate'
 import type { RequestSaveDraft } from '../packages/api/src/generated/model/requestSaveDraft'
-import { mockRealtimeGateway, registerHostServer } from './host-fixture'
+import { mockRealtimeGateway, serveBuiltHosts } from './fixtures/hosts'
 
-const hostUrl = registerHostServer()
+const hostUrl = serveBuiltHosts(test)
 
 const api = /^https:\/\/(?:failover-)?api\.vtsuru\.suki\.club\//
 const account = { id: 562, name: '本地验收主播' }

@@ -3,9 +3,9 @@ import http from 'node:http'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { test, type Page } from '@playwright/test'
+import type { Page, test as playwrightTest } from '@playwright/test'
 
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const distRoot = path.join(repoRoot, 'dist')
 
 const mimeTypes: Record<string, string> = {
@@ -58,7 +58,7 @@ function resolveDistFile(pathname: string): { filePath: string; status: number }
   return { filePath: path.join(distRoot, 'index.html'), status: 200 }
 }
 
-export function registerHostServer() {
+export function serveBuiltHosts(test: typeof playwrightTest): () => string {
   let server: http.Server | null = null
   let baseUrl = process.env.E2E_BASE_URL ?? ''
 
