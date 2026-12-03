@@ -1,4 +1,5 @@
 import { getDefaultApiEndpoints } from '@vtsuru/api'
+import { QueueSortType, QueueStatus } from '@vtsuru/api/generated'
 import type {
   APIFileModel,
   ReponseVideoCollectVideo,
@@ -11,6 +12,7 @@ import type {
   ResponseQueueResponseAndSettings,
   ResponseUserInfo,
 } from '@vtsuru/api/generated'
+import { sortQueue, type QueueOrder } from '@vtsuru/danmaku/engines'
 
 import type {
   PublicForumComment,
@@ -97,13 +99,35 @@ export function toPublicPointOrder(order: ResponsePointOrder2UserModel): PublicP
   }
 }
 
+const queueOrders = {
+  [QueueSortType.GuardFirst]: 'guard',
+  [QueueSortType.PaymentFist]: 'price',
+  [QueueSortType.TimeFirst]: 'time',
+  [QueueSortType.FansMedalFirst]: 'medal',
+} satisfies Record<QueueSortType, QueueOrder>
+
 export function toPublicQueueState(data: ResponseQueueResponseAndSettings): PublicQueueState {
   const { setting, queue } = data
+  const progressing = queue.filter((entry) => entry.status === QueueStatus.Progressing)
+  const waiting = sortQueue(
+    queue.filter((entry) => entry.status === QueueStatus.Waiting),
+    queueOrders[setting.sortType],
+    setting.isReverse,
+    (entry) => ({
+      createdAt: entry.createAt,
+      guardLevel: entry.user?.guard_level,
+      price: entry.giftPrice,
+      medalLevel: entry.user?.fans_medal_level,
+      wearingMedal: entry.user?.fans_medal_wearing_status,
+      priorityLevel: entry.priorityLevel,
+      sortOrder: entry.sortOrder,
+      isPinned: entry.isPinned,
+    }),
+  )
   return {
     ...setting,
-    isOpen: setting.allowFromWeb,
     maxSize: setting.queueMaxSize,
-    items: queue.map((entry, index) => ({
+    items: [...progressing, ...waiting].map((entry, index) => ({
       id: entry.id,
       name: entry.user?.name || `观众 #${index + 1}`,
       avatar: entry.user?.face ? resolveFileUrl(entry.user.face) : undefined,

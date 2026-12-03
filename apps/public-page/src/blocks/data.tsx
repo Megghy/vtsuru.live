@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { QueueStatus } from '@vtsuru/api/generated'
 import { Badge, Button, CopyButton, Empty, Progress, Spin, SurfaceCard } from '@vtsuru/ui'
 import { BarChart3, Disc3, Gift, Music, PlayCircle, Trophy, Users, Video } from 'lucide-react'
 
@@ -509,19 +510,20 @@ export function QueueStatusBlock({ node }: BlockRendererProps) {
       {query.isLoading ? (
         <Spin />
       ) : !state || state.items.length === 0 ? (
-        <Empty title={state?.isOpen ? '队列空闲，可随时加入' : '当前未开启排队'} />
+        <Empty title="当前没有排队记录" />
       ) : (
         <div className="space-y-1.5">
-          {state.items.slice(0, 5).map((item, idx) => (
+          {state.items.slice(0, 5).map((item) => (
             <div
               key={item.id}
               className="flex-between rounded-md border border-border/70 bg-muted/40 px-3 py-1.5 text-xs"
             >
-              <span className="truncate font-medium text-foreground">
-                #{idx + 1} {item.name}
-              </span>
-              <Badge variant={idx === 0 ? 'default' : 'secondary'}>
-                {item.note || (idx === 0 ? '进行中' : '等待中')}
+              <div className="min-w-0">
+                <div className="truncate font-medium text-foreground">{item.name}</div>
+                {item.note && <div className="truncate text-muted-foreground">{item.note}</div>}
+              </div>
+              <Badge variant={item.status === QueueStatus.Progressing ? 'default' : 'secondary'}>
+                {item.status === QueueStatus.Progressing ? '进行中' : '等待中'}
               </Badge>
             </div>
           ))}

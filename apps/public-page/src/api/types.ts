@@ -1,4 +1,4 @@
-import type { ShippingAddressInfo } from '@vtsuru/api/generated'
+import type { QueueFrom, QueueStatus, ShippingAddressInfo } from '@vtsuru/api/generated'
 import type { UserPagesSettings } from '@vtsuru/scene-core/user-page'
 
 interface PublicStreamerInfo {
@@ -334,8 +334,8 @@ export interface PublicQueueEntry {
   id: number | string
   name: string
   avatar?: string
-  status?: number
-  from?: number
+  status: QueueStatus
+  from: QueueFrom
   joinAt: number
   note?: string
   uid?: number
@@ -346,7 +346,6 @@ export interface PublicQueueEntry {
 }
 
 export interface PublicQueueState {
-  isOpen: boolean
   title?: string
   description?: string
   maxSize?: number

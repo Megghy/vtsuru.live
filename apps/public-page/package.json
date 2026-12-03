@@ -12,6 +12,7 @@
     "@tanstack/react-router": "^1.170.46",
     "@tanstack/react-virtual": "3.14.31",
     "@vtsuru/api": "workspace:*",
+    "@vtsuru/danmaku": "workspace:*",
     "@vtsuru/platform": "workspace:*",
     "@vtsuru/scene-core": "workspace:*",
     "@vtsuru/shared": "workspace:*",

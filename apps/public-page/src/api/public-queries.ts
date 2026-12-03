@@ -493,9 +493,9 @@ export async function fetchPublicQueueState(
 ): Promise<PublicQueueState> {
   if (isDemo) return (await loadDemoData()).DEMO_QUEUE_STATE
   const resp = await getApiQueueGetActiveAndSettings({ id: userId }, { signal })
-  if (resp.code === 404) return { isOpen: false, items: [] }
+  if (resp.code === 404) return { items: [] }
   const data = unwrapOk(resp, '无法获取排队信息')
-  return data ? toPublicQueueState(data) : { isOpen: false, items: [] }
+  return data ? toPublicQueueState(data) : { items: [] }
 }
 
 export async function fetchPublicVideoCollects(

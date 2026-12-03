@@ -1,3 +1,4 @@
+import { QueueFrom } from '@vtsuru/api/generated'
 import type { SiteTemplateId, UserPagesSettings } from '@vtsuru/scene-core/user-page'
 import { isValidSiteTemplateId } from '@vtsuru/scene-core/user-page'
 
@@ -542,7 +543,6 @@ export const DEMO_CHECKIN_RANKING: PublicCheckInRankItem[] = [
 ]
 
 export const DEMO_QUEUE_STATE: PublicQueueState = {
-  isOpen: true,
   title: '周五联机水友赛排队',
   description: '在直播间发送排队口令或通过网页自助加入，轮到时会按顺序语音通知。',
   maxSize: 20,
@@ -560,7 +560,7 @@ export const DEMO_QUEUE_STATE: PublicQueueState = {
       id: 'q1',
       name: '观测站一号',
       status: 1,
-      from: 0,
+      from: QueueFrom.Danmaku,
       joinAt: now - 1200_000,
       note: '辅助位 / 语音中',
       batchNo: 1,
@@ -569,13 +569,20 @@ export const DEMO_QUEUE_STATE: PublicQueueState = {
       id: 'q2',
       name: '星海漫游者',
       status: 0,
-      from: 2,
+      from: QueueFrom.Web,
       joinAt: now - 900_000,
       note: '可补位',
       priorityLevel: 1,
       pointCost: 100,
     },
-    { id: 'q3', name: '白茶清欢', status: 0, from: 0, joinAt: now - 420_000, note: '输出位' },
+    {
+      id: 'q3',
+      name: '白茶清欢',
+      status: 0,
+      from: QueueFrom.Danmaku,
+      joinAt: now - 420_000,
+      note: '输出位',
+    },
   ],
 }
 
