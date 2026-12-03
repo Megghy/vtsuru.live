@@ -265,6 +265,89 @@ test('check-in ranking shows only the selected viewer’s public card', async ({
   expect(writes).toEqual([])
 })
 
+test.describe('check-in outside the service timezone', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' })
+
+  test('public check-in ranking paginates and filters by Shanghai calendar dates', async ({
+    page,
+  }, testInfo) => {
+    await mockPublicPage(page)
+    await page.clock.setFixedTime(new Date('2026-12-01T16:30:00Z'))
+    await page.setViewportSize({ width: 360, height: 800 })
+    const times = [
+      '2026-12-01T16:00:00Z', // December 2 in Shanghai
+      '2026-12-01T15:59:59Z', // December 1 in Shanghai
+      '2026-11-30T15:59:59Z', // November 30 in Shanghai
+      '2026-11-29T15:59:59Z', // November 29 in Shanghai
+    ]
+    const items = Array.from({ length: 31 }, (_, index) => ({
+      ouId: index === 0 ? publicViewerId : undefined,
+      name: index === 0 ? '一位名字特别长的观众'.repeat(10) : `签到用户${index + 1}`,
+      consecutiveDays: 31 - index,
+      lastCheckInTime: Date.parse(times[Math.min(index, 3)]!),
+      monthlyCheckInCount: 8,
+      totalCheckInCount: 24,
+      points: -1,
+    }))
+    let reads = 0
+    await page.route(
+      (url) => url.pathname === '/api/checkin/ranking',
+      (route) => {
+        const query = new URL(route.request().url()).searchParams
+        expect(Object.fromEntries(query)).toEqual({ vId: '42', count: '100' })
+        const json =
+          ++reads === 1 ? { code: 400, message: '模拟访问失败' } : { code: 200, data: items }
+        return route.fulfill({ json })
+      },
+    )
+    await page.goto(`${getBaseUrl()}/@sample/check-in`)
+    await expect(page.getByText('模拟访问失败')).toBeVisible()
+    await page.getByRole('button', { name: '重试' }).click()
+    const ranking = page.getByRole('table', { name: '签到排行榜' })
+    const rows = ranking.getByRole('row')
+    const pagination = page.getByRole('navigation', { name: '签到榜分页' })
+    await expect(rows).toHaveCount(11)
+    await expect(rows.nth(1).getByRole('cell', { name: '24 次' })).toBeVisible()
+    await expect(ranking.getByRole('columnheader', { name: '累计签到' })).toBeVisible()
+    await expect(ranking.getByRole('columnheader', { name: '积分' })).toHaveCount(0)
+    expect(await ranking.evaluate((table) => table.parentElement!.scrollWidth)).toBe(
+      await ranking.evaluate((table) => table.parentElement!.clientWidth),
+    )
+    await page.screenshot({
+      path: testInfo.outputPath('check-in-ranking-mobile.png'),
+      fullPage: true,
+    })
+    await pagination.getByRole('button', { name: '下一页' }).click()
+    await expect(rows.nth(1).getByText('#11', { exact: true })).toBeVisible()
+    const size = pagination.getByRole('combobox', { name: '每页条数' })
+    await size.click()
+    await page.getByRole('option', { name: '20 条/页' }).click()
+    await expect(rows).toHaveCount(21)
+    await expect(rows.nth(1).getByText('#1', { exact: true })).toBeVisible()
+    await size.click()
+    await page.getByRole('option', { name: '50 条/页' }).click()
+    await expect(rows).toHaveCount(32)
+    for (const [label, count] of [
+      ['今日', 1],
+      ['本周', 3],
+      ['本月', 2],
+    ] as const) {
+      await page.getByRole('tab', { name: label, exact: true }).click()
+      await expect(rows).toHaveCount(count + 1)
+    }
+    expect(reads).toBe(2)
+    await page.getByRole('textbox', { name: '搜索签到用户' }).fill('签到用户2')
+    await expect(rows).toHaveCount(2)
+    await expect(rows.nth(1)).toContainText('签到用户2')
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await rows
+      .nth(1)
+      .getByRole('button', { name: /^30\s*分钟前$/ })
+      .hover()
+    await expect(page.locator('[data-slot=tooltip-content]')).toContainText('23:59:59（北京时间）')
+  })
+})
+
 test('opens the legacy fan card link and keeps the other URL parameters', async ({ page }) => {
   await mockPublicPage(page)
   await page.goto(`${getBaseUrl()}/@sample?fan-card=1&as=120#test-title`)

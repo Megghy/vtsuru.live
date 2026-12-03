@@ -1,36 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
   Badge,
   Button,
   CopyButton,
-  Empty,
   Input,
-  Spin,
   StatMetric,
   SurfaceCard,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
   Tabs,
   TabsList,
   TabsTrigger,
   toast,
 } from '@vtsuru/ui'
-import {
-  CalendarCheck,
-  CheckCircle2,
-  Flame,
-  IdCard,
-  RefreshCw,
-  Sparkles,
-  Trophy,
-} from 'lucide-react'
+import { CalendarCheck, CheckCircle2, Flame, RefreshCw, Trophy } from 'lucide-react'
 import { lazy, Suspense, useState } from 'react'
 
 import { performViewerCheckIn } from '../api/public-mutations'
@@ -42,29 +23,10 @@ import {
 import type { PublicCheckInRankItem, ViewerCheckInStatus } from '../api/types'
 import { usePublicPage } from '../context/public-page-context'
 import { useViewerAuth } from '../context/viewer-auth'
+import { CheckInRanking } from './check-in/CheckInRanking'
+import { getCheckInRangeStart, type CheckInPeriod } from './check-in/ranking-date'
 
 const ViewerFanCardDialog = lazy(() => import('../components/ViewerFanCardDialog'))
-
-function getRangeStartMs(period: 'all' | 'today' | 'week' | 'month'): number | null {
-  if (period === 'all') return null
-  const now = new Date()
-  if (period === 'today') {
-    now.setHours(0, 0, 0, 0)
-    return now.getTime()
-  }
-  if (period === 'week') {
-    now.setDate(now.getDate() - ((now.getDay() || 7) - 1))
-    now.setHours(0, 0, 0, 0)
-    return now.getTime()
-  }
-  return new Date(now.getFullYear(), now.getMonth(), 1).getTime()
-}
-
-function formatDateTime(ts: number): string {
-  const date = new Date(ts < 1e12 ? ts * 1000 : ts)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${date.getMonth() + 1}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
-}
 
 function CheckInPage() {
   const queryClient = useQueryClient()
@@ -76,10 +38,11 @@ function CheckInPage() {
     trigger: HTMLButtonElement
   } | null>(null)
 
-  const [period, setPeriod] = useState<'all' | 'today' | 'week' | 'month'>('all')
+  const [period, setPeriod] = useState<CheckInPeriod>('all')
   const [userFilter, setUserFilter] = useState('')
   const [page, setPage] = useState(1)
-  const pageSize = 15
+  const [pageSize, setPageSize] = useState(10)
+  const rankingKey = ['public-page', 'checkin-ranking', userInfo.id, isDemoFallback]
 
   const keywordQuery = useQuery({
     queryKey: ['public-page', 'checkin-keyword', userInfo.id, isDemoFallback],
@@ -87,14 +50,10 @@ function CheckInPage() {
   })
 
   const rankingQuery = useQuery({
-    queryKey: ['public-page', 'checkin-ranking', userInfo.id, period === 'month', isDemoFallback],
+    queryKey: rankingKey,
     queryFn: ({ signal }) =>
-      fetchPublicCheckInRanking(
-        userInfo.id,
-        isDemoFallback,
-        { count: 100, monthly: period === 'month' },
-        signal,
-      ),
+      fetchPublicCheckInRanking(userInfo.id, isDemoFallback, { count: 100 }, signal),
+    retry: false,
   })
 
   const statusKey = ['public-page', 'checkin-status', userInfo.id, viewer?.id, isDemoFallback]
@@ -120,24 +79,21 @@ function CheckInPage() {
           todayRank: res.todayRank,
           lastCheckInTime: Date.now(),
         })
-        queryClient.setQueryData<PublicCheckInRankItem[]>(
-          ['public-page', 'checkin-ranking', userInfo.id, period === 'month', isDemoFallback],
-          (prev) => {
-            const name = viewer?.name ?? '星尘观测员'
-            const existing = (prev ?? []).filter((r) => r.name !== name)
-            const mine: PublicCheckInRankItem = {
-              ouId: 'ou-demo-me',
-              name,
-              consecutiveDays: res.consecutiveDays,
-              points: res.points,
-              lastCheckInTime: Date.now(),
-              isAuthed: true,
-              monthlyCheckInCount: 12,
-              totalCheckInCount: 25,
-            }
-            return [mine, ...existing].toSorted((a, b) => b.points - a.points)
-          },
-        )
+        queryClient.setQueryData<PublicCheckInRankItem[]>(rankingKey, (prev) => {
+          const name = viewer?.name ?? '星尘观测员'
+          const existing = (prev ?? []).filter((r) => r.name !== name)
+          const mine: PublicCheckInRankItem = {
+            ouId: 'ou-demo-me',
+            name,
+            consecutiveDays: res.consecutiveDays,
+            points: res.points,
+            lastCheckInTime: Date.now(),
+            isAuthed: true,
+            monthlyCheckInCount: 12,
+            totalCheckInCount: 25,
+          }
+          return [mine, ...existing].toSorted((a, b) => b.consecutiveDays - a.consecutiveDays)
+        })
       } else {
         void queryClient.invalidateQueries({ queryKey: ['public-page', 'checkin-status'] })
         void queryClient.invalidateQueries({ queryKey: ['public-page', 'checkin-ranking'] })
@@ -152,24 +108,13 @@ function CheckInPage() {
 
   const keyword = keywordQuery.data ?? '签到'
   const rawItems = rankingQuery.data ?? []
-  const rangeStart = getRangeStartMs(period)
+  const rangeStart = getCheckInRangeStart(period)
   const kw = userFilter.trim().toLowerCase()
 
-  const filteredItems = rawItems.filter((item) => {
-    if (rangeStart !== null) {
-      const ts = item.lastCheckInTime < 1e12 ? item.lastCheckInTime * 1000 : item.lastCheckInTime
-      if (ts < rangeStart) return false
-    }
-    if (kw && !item.name.toLowerCase().includes(kw)) return false
-    return true
-  })
-
-  const totalPages = Math.max(1, Math.ceil(filteredItems.length / pageSize))
-  const safePage = Math.min(page, totalPages)
-  const pagedItems = filteredItems.slice((safePage - 1) * pageSize, safePage * pageSize)
-
+  const filteredItems = rawItems.filter(
+    (item) => item.lastCheckInTime >= rangeStart && item.name.toLowerCase().includes(kw),
+  )
   const topStreak = rawItems.reduce((max, item) => Math.max(max, item.consecutiveDays), 0)
-  const topPoints = rawItems.reduce((max, item) => Math.max(max, item.points), 0)
   const myStatus = statusQuery.data
 
   return (
@@ -188,7 +133,7 @@ function CheckInPage() {
         <Tabs
           value={period}
           onValueChange={(v) => {
-            setPeriod(v as 'all' | 'today' | 'week' | 'month')
+            setPeriod(v as CheckInPeriod)
             setPage(1)
           }}
         >
@@ -243,7 +188,7 @@ function CheckInPage() {
         </div>
       </SurfaceCard>
 
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
         <StatMetric
           label="上榜人数"
           value={filteredItems.length}
@@ -253,11 +198,6 @@ function CheckInPage() {
           label="最高连签"
           value={`${topStreak} 天`}
           icon={<Flame className="size-3.5" />}
-        />
-        <StatMetric
-          label="最高积分"
-          value={topPoints.toLocaleString()}
-          icon={<Sparkles className="size-3.5" />}
         />
         <StatMetric
           label="弹幕口令"
@@ -290,7 +230,10 @@ function CheckInPage() {
             variant="outline"
             size="xs"
             disabled={rankingQuery.isFetching}
-            onClick={() => void rankingQuery.refetch()}
+            onClick={() => {
+              setPage(1)
+              void rankingQuery.refetch()
+            }}
           >
             <RefreshCw className="size-3.5" />
             <span>刷新</span>
@@ -298,137 +241,22 @@ function CheckInPage() {
         </div>
       </SurfaceCard>
 
-      <SurfaceCard
-        padding="none"
-        className="overflow-hidden"
-      >
-        {rankingQuery.isLoading ? (
-          <div className="flex-center py-12">
-            <Spin label="加载签到榜单..." />
-          </div>
-        ) : pagedItems.length === 0 ? (
-          <div className="p-6">
-            <Empty
-              icon={<Trophy className="size-5" />}
-              title="暂无签到数据"
-              description="当前筛选条件下还没有观众打卡记录。"
-            />
-          </div>
-        ) : (
-          <>
-            <div className="w-full overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-16">排名</TableHead>
-                    <TableHead>观众</TableHead>
-                    <TableHead className="text-right">连续签到</TableHead>
-                    <TableHead className="hidden text-right sm:table-cell">本月 / 累计</TableHead>
-                    <TableHead className="hidden text-right md:table-cell">最近签到</TableHead>
-                    <TableHead className="text-right">积分</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {pagedItems.map((item, idx) => {
-                    const rank = (safePage - 1) * pageSize + idx + 1
-                    const ouid = isDemoFallback ? undefined : item.ouId
-                    return (
-                      <TableRow key={`${item.ouId ?? item.name}-${rank}`}>
-                        <TableCell>
-                          <Badge
-                            variant={rank <= 3 ? 'default' : 'secondary'}
-                            className="tabular-nums"
-                          >
-                            #{rank}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex min-w-0 items-center gap-2">
-                            <Avatar className="size-6 shrink-0 border border-border">
-                              {item.avatar && (
-                                <AvatarImage
-                                  src={item.avatar}
-                                  alt={item.name}
-                                />
-                              )}
-                              <AvatarFallback>{item.name.slice(0, 1).toUpperCase()}</AvatarFallback>
-                            </Avatar>
-                            {ouid ? (
-                              <Button
-                                variant="ghost"
-                                size="xs"
-                                className="h-auto min-w-0 max-w-[140px] justify-start gap-1 px-0 py-0 font-medium sm:max-w-xs"
-                                aria-label={`查看${item.name}的公开粉丝名片`}
-                                onClick={(event) =>
-                                  setFanCard({
-                                    ouid,
-                                    name: item.name,
-                                    trigger: event.currentTarget,
-                                  })
-                                }
-                              >
-                                <span className="truncate">{item.name}</span>
-                                <IdCard className="size-3.5 shrink-0 text-muted-foreground" />
-                              </Button>
-                            ) : (
-                              <span className="max-w-[140px] truncate text-xs font-medium text-foreground sm:max-w-xs">
-                                {item.name}
-                              </span>
-                            )}
-                            {item.isAuthed && (
-                              <Badge
-                                variant="outline"
-                                className="hidden sm:inline-flex"
-                              >
-                                已认证
-                              </Badge>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-right text-xs tabular-nums">
-                          {item.consecutiveDays} 天
-                        </TableCell>
-                        <TableCell className="hidden text-right text-xs text-muted-foreground tabular-nums sm:table-cell">
-                          {item.monthlyCheckInCount} / {item.totalCheckInCount}
-                        </TableCell>
-                        <TableCell className="hidden text-right text-[11px] text-muted-foreground tabular-nums md:table-cell">
-                          {formatDateTime(item.lastCheckInTime)}
-                        </TableCell>
-                        <TableCell className="text-right text-xs font-semibold text-primary tabular-nums">
-                          {item.points.toLocaleString()}
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-            {totalPages > 1 && (
-              <div className="flex items-center justify-center gap-2 border-t border-border/60 p-3">
-                <Button
-                  variant="outline"
-                  size="xs"
-                  disabled={safePage <= 1}
-                  onClick={() => setPage(Math.max(1, safePage - 1))}
-                >
-                  上一页
-                </Button>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {safePage} / {totalPages}
-                </span>
-                <Button
-                  variant="outline"
-                  size="xs"
-                  disabled={safePage >= totalPages}
-                  onClick={() => setPage(Math.min(totalPages, safePage + 1))}
-                >
-                  下一页
-                </Button>
-              </div>
-            )}
-          </>
-        )}
-      </SurfaceCard>
+      <CheckInRanking
+        items={filteredItems}
+        page={page}
+        pageSize={pageSize}
+        onPageChange={setPage}
+        onPageSizeChange={(size) => {
+          setPageSize(size)
+          setPage(1)
+        }}
+        loading={rankingQuery.isLoading}
+        error={rankingQuery.error?.message}
+        onRetry={() => void rankingQuery.refetch()}
+        onFanCard={
+          isDemoFallback ? undefined : (ouid, name, trigger) => setFanCard({ ouid, name, trigger })
+        }
+      />
       {fanCard && (
         <Suspense fallback={null}>
           <ViewerFanCardDialog
