@@ -39,6 +39,7 @@ import { AssistantTrigger } from '../../assistant/AssistantHost'
 import { subscribeToAssistantChanges } from '../../assistant/proposal-events'
 import { useAccount } from '../../auth/useAccount'
 import { useStudioDanmakuBridge } from '../../realtime/useStudioDanmakuBridge'
+import { goalEventPatch } from './obs-store/goalState'
 import { ObsWidgetPreview } from './obs-store/ObsWidgetPreview'
 import {
   ChecklistPanel,
@@ -242,7 +243,7 @@ export default function ObsStoreManagePage() {
 
   const applySimulatedOrLiveEvent = useCallback(
     (evt: {
-      kind: 'danmaku' | 'gift' | 'sc' | 'guard' | 'checkin' | 'follow'
+      kind: 'danmaku' | 'gift' | 'sc' | 'guard' | 'checkin' | 'follow' | 'like'
       user: string
       message?: string
       item?: string
@@ -301,19 +302,12 @@ export default function ObsStoreManagePage() {
           sendAction({ type: 'POUNCE' })
         }
       } else if (selectedId === 'goal') {
-        const metric = typeof cur.metric === 'string' ? cur.metric : 'guard'
-        let delta = 0
-        if (metric === 'guard' && evt.kind === 'guard') delta = count
-        else if (metric === 'amount' && price > 0) delta = price
-        else if (metric === 'gift_count' && evt.kind === 'gift') delta = count
-        else if (metric === 'fans' && evt.kind === 'follow') delta = 1
-        if (delta > 0) {
-          const prevCount = typeof cur.current === 'number' ? cur.current : 0
-          const target = typeof cur.target === 'number' ? cur.target : 30
-          const allowOverflow = cur.allowOverflow !== false
-          const nextCount = allowOverflow ? prevCount + delta : Math.min(target, prevCount + delta)
-          patchState({ current: nextCount })
-        }
+        let patch: ReturnType<typeof goalEventPatch> = null
+        updateLocal((previous) => {
+          patch = goalEventPatch(previous, evt)
+          return patch ? { ...previous, ...patch } : previous
+        })
+        if (patch) void pushPatch(patch, true)
       } else if (
         selectedId === 'gift-board' &&
         (evt.kind === 'gift' || evt.kind === 'sc' || evt.kind === 'guard')
@@ -351,12 +345,16 @@ export default function ObsStoreManagePage() {
         sendAction({ type: 'DANMAKU_EVENT', ...evt })
       }
     },
-    [patchState, selectedId, sendAction, widgetState],
+    [patchState, pushPatch, selectedId, sendAction, updateLocal, widgetState],
   )
 
   useEffect(() => {
     if (!danmakuStreamEnabled) return
     return danmakuBridge.onEvent((raw) => {
+      if (raw.kind === 'like' || raw.kind === 'follow') {
+        applySimulatedOrLiveEvent({ kind: raw.kind, user: raw.uname, count: raw.num })
+        return
+      }
       if (raw.kind === 'danmaku') {
         applySimulatedOrLiveEvent({
           kind: 'danmaku',
@@ -723,6 +721,17 @@ export default function ObsStoreManagePage() {
                   <Heart className="w-3.5 h-3.5 mr-1" />
                   模拟关注
                 </Button>
+                {selectedId === 'goal' && (
+                  <Button
+                    variant="outline"
+                    onClick={() =>
+                      applySimulatedOrLiveEvent({ kind: 'like', user: '点赞观众', count: 5 })
+                    }
+                  >
+                    <Heart className="size-3.5" />
+                    模拟点赞
+                  </Button>
+                )}
               </div>
             </SurfaceCard>
           ) : null}

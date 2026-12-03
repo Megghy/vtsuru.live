@@ -25,6 +25,13 @@ import {
 import { Mic, MicOff, Pause, Play, Plus, RotateCcw, Send, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
+import {
+  defaultGoalCountdownMs,
+  goalDeltaLabel,
+  goalProgressDelta,
+  goalRemainingTime,
+  goalTimeDelta,
+} from '../goalState'
 import { CHECKLIST_TEMPLATES, OBS_WIDGET_THEME_OPTIONS } from '../types'
 
 export { ClockPanel, CounterPanel } from './CounterClockPanels'
@@ -76,11 +83,45 @@ function ThemeAndFontFields({
   )
 }
 
-export function GoalPanel({ state, patchState, sendAction }: WidgetPanelProps) {
+export function GoalPanel({ state, patchState, pushPatch }: WidgetPanelProps) {
   const mode = strVal(state, 'mode', 'combo')
   const metric = strVal(state, 'metric', 'guard')
   const milestones = arrVal<{ id: string; target: number; label: string }>(state, 'milestones')
   const paused = boolVal(state, 'countdownPaused', true)
+
+  function adjustProgress(amount: number) {
+    void pushPatch(
+      {
+        ...goalProgressDelta(state, amount),
+        lastDeltaTick: Date.now(),
+        lastDeltaText: goalDeltaLabel(amount, strVal(state, 'unit')),
+      },
+      true,
+    )
+  }
+
+  function adjustTime(minutes: number) {
+    const now = Date.now()
+    void pushPatch(
+      {
+        ...goalTimeDelta(state, minutes * 60, now),
+        lastDeltaTick: now,
+        lastDeltaText: goalDeltaLabel(minutes, ' 分钟'),
+      },
+      true,
+    )
+  }
+
+  function toggleCountdown() {
+    const now = Date.now()
+    const remaining = goalRemainingTime(state, now)
+    void pushPatch(
+      paused
+        ? { countdownPaused: false, countdownEndAt: now + remaining }
+        : { countdownPaused: true, pausedRemainingMs: remaining, countdownEndAt: 0 },
+      true,
+    )
+  }
 
   return (
     <div className="space-y-4">
@@ -171,6 +212,34 @@ export function GoalPanel({ state, patchState, sendAction }: WidgetPanelProps) {
         )}
       </div>
 
+      {mode !== 'subathon' && (
+        <SettingRow
+          title="手动调整进度"
+          variant="compact"
+        >
+          <div className="flex flex-wrap gap-1.5">
+            <Button
+              variant="outline"
+              onClick={() => adjustProgress(-1)}
+            >
+              −1
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => adjustProgress(1)}
+            >
+              +1
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => adjustProgress(5)}
+            >
+              +5
+            </Button>
+          </div>
+        </SettingRow>
+      )}
+
       <ThemeAndFontFields
         state={state}
         patchState={patchState}
@@ -194,35 +263,42 @@ export function GoalPanel({ state, patchState, sendAction }: WidgetPanelProps) {
             <div className="flex items-center gap-1.5">
               <Button
                 variant="outline"
-                onClick={() => {
-                  const nextPaused = !paused
-                  patchState({
-                    countdownPaused: nextPaused,
-                    countdownEndAt: nextPaused
-                      ? 0
-                      : Date.now() + numVal(state, 'pausedRemainingMs', 3600_000),
-                  })
-                }}
+                onClick={toggleCountdown}
               >
                 {paused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
                 {paused ? '开始倒计时' : '暂停倒计时'}
               </Button>
               <Button
                 variant="secondary"
-                onClick={() => sendAction({ type: 'DELTA_TIME', seconds: 300, label: '+5 分钟' })}
+                onClick={() => adjustTime(5)}
               >
                 +5 分钟
               </Button>
               <Button
                 variant="outline"
-                onClick={() => {
-                  patchState({
-                    countdownPaused: true,
-                    pausedRemainingMs: 3600_000,
-                    countdownEndAt: 0,
-                  })
-                  sendAction({ type: 'RESET' })
-                }}
+                onClick={() => adjustTime(10)}
+              >
+                +10 分钟
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => adjustTime(-5)}
+              >
+                −5 分钟
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() =>
+                  void pushPatch(
+                    {
+                      countdownPaused: true,
+                      pausedRemainingMs: defaultGoalCountdownMs,
+                      countdownEndAt: 0,
+                      lastDeltaText: '',
+                    },
+                    true,
+                  )
+                }
               >
                 <RotateCcw className="size-3.5" />
                 重置

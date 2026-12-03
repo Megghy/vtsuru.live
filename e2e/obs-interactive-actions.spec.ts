@@ -15,6 +15,52 @@ test.beforeEach(async ({ page }) => {
   await page.goto(`${hostUrl()}/manage/obs-store`, { waitUntil: 'domcontentloaded' })
 })
 
+test('goal tracks live-event rules and keeps countdown adjustments after reloading', async ({
+  page,
+}) => {
+  const frame = page.frameLocator('iframe[aria-label="目标进度与耐久加钟 preview"]')
+  const clock = frame.getByText(/^\d{2}:\d{2}:\d{2}$/)
+  await expect(clock).toHaveText('01:00:00')
+  await page.getByRole('button', { name: '模拟上舰' }).click()
+  await expect(clock).toHaveText('01:05:00')
+  await expect(frame.getByText('1舰', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '模拟礼物 (￥10)' }).click()
+  await expect(clock).toHaveText('01:07:30')
+  await expect(frame.getByText('1舰', { exact: true })).toBeVisible()
+
+  await page.getByRole('combobox').filter({ hasText: '大航海数量' }).click()
+  await page.getByRole('option', { name: '指定礼物数量' }).click()
+  await page.getByPlaceholder('留空则统计全部礼物').fill('星球')
+  await page.getByRole('button', { name: '模拟礼物 (￥10)' }).click()
+  await expect(clock).toHaveText('01:10:00')
+  await expect(frame.getByText('1舰', { exact: true })).toBeVisible()
+  await page.getByPlaceholder('留空则统计全部礼物').fill('小花')
+  await page.getByRole('button', { name: '模拟礼物 (￥10)' }).click()
+  await expect(frame.getByText('11舰', { exact: true })).toBeVisible()
+  await expect(clock).toHaveText('01:12:30')
+
+  await page.getByRole('button', { name: '−5 分钟' }).click()
+  await expect(clock).toHaveText('01:07:30')
+  await page.getByRole('button', { name: '开始倒计时' }).click()
+  await expect(frame.getByText('耐久剩余时间')).toBeVisible()
+  await expect(clock).toHaveText('01:07:29')
+  await page.getByRole('button', { name: '暂停倒计时' }).click()
+  await expect(frame.getByText('耐久已暂停')).toBeVisible()
+  await expect(clock).toHaveText(/^01:07:2[6-9]$/)
+  const pausedTime = await clock.textContent()
+
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await expect(clock).toHaveText(pausedTime!)
+  await expect(frame.getByText('11舰', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '开始倒计时' }).click()
+  await expect(frame.getByText('耐久剩余时间')).toBeVisible()
+  await expect(clock).toHaveText(/^01:07:2[5-9]$/)
+  await page.getByRole('button', { name: '重置', exact: true }).click()
+  await expect(clock).toHaveText('01:00:00')
+  await expect(frame.getByText('11舰', { exact: true })).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('goal.png') })
+})
+
 test('the alert test button previews the event rule and its configured image', async ({ page }) => {
   const mediaUrl = `${hostUrl()}/alert-fixture.svg`
   await page.route(mediaUrl, (route) =>

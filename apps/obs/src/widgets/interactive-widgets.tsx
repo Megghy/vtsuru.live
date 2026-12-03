@@ -12,12 +12,15 @@ import {
   type ObsWidgetRenderProps,
 } from './widget-types'
 
-export function GoalWidget({ config, runtime, subscribeAction }: ObsWidgetRenderProps) {
+export function GoalWidget({ config, runtime }: ObsWidgetRenderProps) {
   const theme = parseWidgetTheme(config.theme)
   const title = readStr(config, ['title', 'label'], '直播目标')
   const subtitle = readStr(config, ['subtitle'], '')
   const mode = readStr(config, ['mode'], 'combo').toLowerCase()
-  const baseCurrent = readNum(runtime, ['current', 'value'], readNum(config, ['current'], 0))
+  const current = Math.max(
+    0,
+    readNum(runtime, ['current', 'value'], readNum(config, ['current'], 0)),
+  )
   const target = Math.max(1, readNum(config, ['target', 'goal', 'max'], 100))
   const unit = readStr(config, ['unit'], '')
   const accent = readStr(config, ['accentColor', 'color'], '#f43f5e')
@@ -30,9 +33,6 @@ export function GoalWidget({ config, runtime, subscribeAction }: ObsWidgetRender
   const pausedRemainingMs = readNum(config, ['pausedRemainingMs'], 3600_000)
   const countdownPaused = readBool(config, ['countdownPaused'], true)
 
-  const [deltaProgress, setDeltaProgress] = useState(0)
-  const [deltaSec, setDeltaSec] = useState(0)
-  const [flashText, setFlashText] = useState('')
   const [nowMs, setNowMs] = useState(() => Date.now())
 
   useEffect(() => {
@@ -42,52 +42,13 @@ export function GoalWidget({ config, runtime, subscribeAction }: ObsWidgetRender
     return () => window.clearInterval(timer)
   }, [])
 
-  useEffect(() => {
-    let flashTimer = 0
-    const unsub = subscribeAction?.((action) => {
-      const t = readStr(action, ['type'])
-      if (t === 'DELTA_PROGRESS') {
-        setDeltaProgress((v) => v + readNum(action, ['amount'], 0))
-        const lbl = readStr(action, ['label'])
-        if (lbl) {
-          setFlashText(lbl)
-          window.clearTimeout(flashTimer)
-          flashTimer = window.setTimeout(() => setFlashText(''), 2600)
-        }
-      } else if (t === 'DELTA_TIME') {
-        setDeltaSec((v) => v + readNum(action, ['seconds'], 0))
-        const lbl = readStr(action, ['label'])
-        if (lbl) {
-          setFlashText(lbl)
-          window.clearTimeout(flashTimer)
-          flashTimer = window.setTimeout(() => setFlashText(''), 2600)
-        }
-      } else if (t === 'RESET') {
-        setDeltaProgress(0)
-        setDeltaSec(0)
-        setFlashText('')
-      }
-    })
-    return () => {
-      window.clearTimeout(flashTimer)
-      unsub?.()
-    }
-  }, [subscribeAction])
-
-  const current = Math.max(0, baseCurrent + deltaProgress)
+  const lastDeltaTick = readNum(config, ['lastDeltaTick'], 0)
+  const flashText = nowMs - lastDeltaTick < 2600 ? readStr(config, ['lastDeltaText']) : ''
   const rawPct = (current / target) * 100
   const pct = allowOverflow ? Math.max(0, rawPct) : Math.min(100, Math.max(0, rawPct))
   const barWidth = Math.min(100, Math.max(0, rawPct))
 
-  const remainMs = Math.max(
-    0,
-    (countdownPaused
-      ? pausedRemainingMs
-      : countdownEndAt > 0
-        ? countdownEndAt - nowMs
-        : pausedRemainingMs) +
-      deltaSec * 1000,
-  )
+  const remainMs = Math.max(0, countdownPaused ? pausedRemainingMs : countdownEndAt - nowMs)
   const totalSec = Math.floor(remainMs / 1000)
   const ch = Math.floor(totalSec / 3600)
   const cm = Math.floor((totalSec % 3600) / 60)
@@ -151,8 +112,8 @@ export function GoalWidget({ config, runtime, subscribeAction }: ObsWidgetRender
           </div>
           <div className="h-2.5 overflow-hidden rounded-full bg-slate-400/20">
             <div
-              className="h-full rounded-full transition-[width] duration-250 ease-out"
-              style={{ width: `${barWidth}%`, backgroundColor: accent }}
+              className="h-full origin-left rounded-full transition-transform duration-200 ease-out"
+              style={{ transform: `scaleX(${barWidth / 100})`, backgroundColor: accent }}
             />
           </div>
         </>
