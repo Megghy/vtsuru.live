@@ -9,14 +9,28 @@ import {
   Switch,
   toast,
 } from '@vtsuru/ui'
-import { Link2, Plus } from 'lucide-react'
-import { useId, useState } from 'react'
+import { Download, Link2, Plus, Upload } from 'lucide-react'
+import { useId, useRef, useState } from 'react'
 
+import { exportVtsProfileFile } from '../stores/vtsProfileFile'
 import type { VtsProfile } from '../stores/vtsProfiles'
 import { useVtsStore } from '../stores/vtsStore'
 import { SectionCard } from './SectionCard'
 
 type RunProfileAction = (action: () => Promise<void>, success: string) => Promise<void>
+
+async function downloadProfile(profile: VtsProfile) {
+  const file = exportVtsProfileFile(profile)
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }),
+  )
+  const anchor = document.createElement('a')
+  const safeName = profile.name.replace(/[\\/:*?"<>|]/g, '_').slice(0, 60)
+  anchor.href = url
+  anchor.download = `vts_profile_${safeName}.json`
+  anchor.click()
+  URL.revokeObjectURL(url)
+}
 
 function ProfileItem({
   profile,
@@ -132,6 +146,13 @@ function ProfileItem({
           用当前配置覆盖
         </Button>
         <Button
+          variant="outline"
+          disabled={busy}
+          onClick={() => void run(() => downloadProfile(profile), '已导出配置文件')}
+        >
+          <Download /> 导出方案
+        </Button>
+        <Button
           variant="ghost"
           disabled={busy}
           onClick={() => void confirmAction(() => remove(id), '删除配置方案', `删除「${name}」？`)}
@@ -148,6 +169,8 @@ export function VtsProfilePanel() {
   const activeId = useVtsStore((state) => state.currentProfileId)
   const modelName = useVtsStore((state) => state.currentModelName)
   const create = useVtsStore((state) => state.createProfile)
+  const importProfile = useVtsStore((state) => state.importProfile)
+  const picker = useRef<HTMLInputElement>(null)
   const lastError = useVtsStore((state) => state.lastError)
   const [busy, setBusy] = useState(false)
 
@@ -167,17 +190,45 @@ export function VtsProfilePanel() {
     <SectionCard
       title="配置方案"
       actions={
-        <Button
-          disabled={busy}
-          onClick={() =>
-            void run(() => create(modelName ? `${modelName} 方案` : '新配置方案'), '已创建配置方案')
-          }
-        >
-          <Plus />
-          新建方案
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => picker.current?.click()}
+          >
+            <Upload /> 导入方案
+          </Button>
+          <Button
+            disabled={busy}
+            onClick={() =>
+              void run(
+                () => create(modelName ? `${modelName} 方案` : '新配置方案'),
+                '已创建配置方案',
+              )
+            }
+          >
+            <Plus />
+            新建方案
+          </Button>
+        </div>
       }
     >
+      <Input
+        ref={picker}
+        type="file"
+        accept=".json,application/json"
+        hidden
+        aria-label="配置方案 JSON 文件"
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ''
+          if (file)
+            void run(async () => {
+              if (file.size > 20 * 1024 * 1024) throw new Error('配置文件不能超过 20 MB')
+              await importProfile(JSON.parse((await file.text()).replace(/^\uFEFF/, '')))
+            }, '已导入配置方案')
+        }}
+      />
       {lastError && (
         <p
           role="status"

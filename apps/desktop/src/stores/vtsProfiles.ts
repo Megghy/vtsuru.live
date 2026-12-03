@@ -84,3 +84,11 @@ export async function persistVtsProfileSelection(profile: VtsProfile) {
     )
   throw new Error('应用方案失败，已恢复原配置', { cause: failure.reason })
 }
+
+export function uniqueVtsProfileName(profiles: VtsProfile[], name: string) {
+  const names = new Set(profiles.map((profile) => profile.name))
+  let unique = name
+  let suffix = 2
+  while (names.has(unique)) unique = `${name} (${suffix++})`
+  return unique
+}

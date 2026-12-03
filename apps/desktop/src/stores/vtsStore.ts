@@ -15,6 +15,8 @@ import {
   injectVtsParamSlots,
   type VtsParamSlot,
 } from './vtsParamSlots'
+import { runVueDeckAction, type VueDeckAction } from './vtsProfileDeck'
+import { importVtsProfileFile, parseVtsProfileFile } from './vtsProfileFile'
 import {
   currentProfileKey,
   findVtsProfile,
@@ -22,6 +24,7 @@ import {
   profileFields,
   profilesKey,
   snapshotVtsProfile,
+  uniqueVtsProfileName,
   type VtsProfile,
 } from './vtsProfiles'
 import { moveVtsModel, runVtsStagePreview, type VtsTransform } from './vtsStagePreview'
@@ -66,7 +69,10 @@ export interface VtsDeckTile {
   title: string
   color?: string
   shortcut?: string
-  action: RpcVtsSceneActionParams | { postProcessing: { enabled: boolean; preset?: string } }
+  action:
+    | RpcVtsSceneActionParams
+    | VueDeckAction
+    | { postProcessing: { enabled: boolean; preset?: string } }
 }
 
 export interface VtsObsLinkConfig {
@@ -216,6 +222,7 @@ export interface VtsStoreState {
   history: VtsOpRecord[]
   init: () => Promise<void>
   createProfile: (name: string) => Promise<void>
+  importProfile: (value: unknown) => Promise<void>
   saveProfile: (profile: VtsProfile) => Promise<void>
   captureProfile: (id: string) => Promise<void>
   applyProfile: (id: string) => Promise<void>
@@ -553,19 +560,22 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
   async createProfile(name) {
     const state = get()
     const baseName = name.trim() || '新配置方案'
-    const names = new Set(state.profiles.map((profile) => profile.name))
-    let uniqueName = baseName
-    let suffix = 2
-    while (names.has(uniqueName)) uniqueName = `${baseName} (${suffix++})`
     const profile: VtsProfile = {
       id: crypto.randomUUID(),
-      name: uniqueName,
+      name: uniqueVtsProfileName(state.profiles, baseName),
       modelId: state.currentModelId ?? undefined,
       modelName: state.currentModelName ?? undefined,
       autoApplyOnModelLoad: false,
       data: snapshotVtsProfile(state),
     }
     await state.saveProfile(profile)
+  },
+
+  async importProfile(value) {
+    const file = parseVtsProfileFile(value)
+    const state = get()
+    const name = uniqueVtsProfileName(state.profiles, file.name)
+    await state.saveProfile(importVtsProfileFile(file, crypto.randomUUID(), name, state.deckTiles))
   },
 
   async saveProfile(profile) {
@@ -1051,8 +1061,12 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
       await get().setPostProcessing(enabled, preset)
       return
     }
-    const result = await get().runSceneAction(tile.action)
-    if (!result.ok) throw new Error(result.message ?? '操作执行失败')
+    const state = get()
+    const result =
+      'vueDeck' in tile.action
+        ? await runVueDeckAction(tile, tile.action.vueDeck, state)
+        : await state.runSceneAction(tile.action)
+    if (result && !result.ok) throw new Error(result.message ?? '操作执行失败')
   },
 
   async updateObsLink(patch) {
