@@ -271,6 +271,10 @@ test.describe('3D typing cat', () => {
     await canvas.dispatchEvent('keyup', { code: 'KeyF', key: 'f' })
     await expect(label('KeyF')).toHaveCount(0)
     await expect(label('Enter')).toBeVisible()
+    await canvas.evaluate((node) =>
+      node.ownerDocument.defaultView?.dispatchEvent(new Event('blur')),
+    )
+    await expect(label('Enter')).toHaveCount(0)
     const show = page.getByRole('switch', { name: '显示按键标签' })
     await show.click()
     await expect(label('Enter')).toHaveCount(0)

@@ -9,6 +9,10 @@ import type {
 } from './typing-cat-engine'
 import type { ObsWidgetRenderProps } from './widget-types'
 
+function mouseButtonName(button: number) {
+  return ['left', 'middle', 'right'][button] ?? `btn${button}`
+}
+
 export function TypingCatWidget({ config, subscribeFrame, subscribeAction }: ObsWidgetRenderProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const engineRef = useRef<TypingCatController | null>(null)
@@ -54,6 +58,7 @@ export function TypingCatWidget({ config, subscribeFrame, subscribeAction }: Obs
     loafOnIdle,
     allowPetting,
     turboTailTyping,
+    turboSensitivity: readStr(config, ['turboSensitivity'], 'normal'),
     accessories: {
       headphones: readBool(accRaw, ['headphones'], false),
       collar: readBool(accRaw, ['collar'], false),
@@ -90,13 +95,17 @@ export function TypingCatWidget({ config, subscribeFrame, subscribeAction }: Obs
     const onKeyUp = (e: KeyboardEvent) => {
       ctrl?.keyUp(e.code || e.key)
     }
-    const onMouseDown = (e: MouseEvent) => {
-      ctrl?.mouseHit(String(e.button))
-    }
+    const onMouseDown = (e: MouseEvent) => ctrl?.mouseDown(mouseButtonName(e.button))
+    const onMouseUp = (e: MouseEvent) => ctrl?.mouseUp(mouseButtonName(e.button))
+    const onMouseMove = (e: MouseEvent) => ctrl?.mouseMove(e.movementX, e.movementY)
+    const onBlur = () => ctrl?.clearInput()
 
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('mousedown', onMouseDown)
+    window.addEventListener('mouseup', onMouseUp)
+    window.addEventListener('mousemove', onMouseMove)
+    window.addEventListener('blur', onBlur)
 
     const unsubFrame = subscribeFrame?.((payload) => {
       const code = readStr(payload, ['code', 'key'])
@@ -112,7 +121,11 @@ export function TypingCatWidget({ config, subscribeFrame, subscribeAction }: Obs
       } else if (type === 'KEY_TAP') {
         ctrl?.tapKey(readStr(action, ['code']))
       } else if (type === 'MOUSE_DOWN') {
-        ctrl?.mouseHit(readStr(action, ['button']))
+        ctrl?.mouseDown(readStr(action, ['button'], 'left'))
+      } else if (type === 'MOUSE_UP') {
+        ctrl?.mouseUp(readStr(action, ['button'], 'left'))
+      } else if (type === 'MOUSE_MOVE') {
+        ctrl?.mouseMove(readNum(action, ['dx'], 0), readNum(action, ['dy'], 0))
       } else if (type) {
         ctrl?.triggerAction(type)
       }
@@ -123,6 +136,9 @@ export function TypingCatWidget({ config, subscribeFrame, subscribeAction }: Obs
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('mousedown', onMouseDown)
+      window.removeEventListener('mouseup', onMouseUp)
+      window.removeEventListener('mousemove', onMouseMove)
+      window.removeEventListener('blur', onBlur)
       unsubFrame?.()
       unsubAction?.()
       ctrl?.destroy()

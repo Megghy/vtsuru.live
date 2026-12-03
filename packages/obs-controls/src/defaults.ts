@@ -272,6 +272,7 @@ export const DEFAULT_WIDGET_STATES: Record<string, Record<string, unknown>> = {
     loafOnIdle: true,
     allowPetting: true,
     turboTailTyping: true,
+    turboSensitivity: 'normal',
     accessories: { headphones: false, collar: false, glasses: false, crown: false },
     liveReactions: { enabled: false, onDanmaku: true, onGift: true, onGuardOrSc: true },
     colors: {},

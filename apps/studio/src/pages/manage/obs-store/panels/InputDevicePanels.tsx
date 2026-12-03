@@ -545,6 +545,20 @@ export function TypingCatPanel({ state, patchState, sendAction }: WidgetPanelPro
             <Sun className="mr-1 size-4" />
             唤醒
           </Button>
+          {[
+            { type: 'STRETCH', label: '伸懒腰' },
+            { type: 'YAWN', label: '打哈欠' },
+            { type: 'LICK', label: '舔爪' },
+            { type: 'LOAF', label: '猫咪趴下' },
+          ].map(({ type, label }) => (
+            <Button
+              key={type}
+              variant="outline"
+              onClick={() => sendAction({ type })}
+            >
+              {label}
+            </Button>
+          ))}
         </div>
         <div className="flex flex-wrap gap-1.5">
           <Button
@@ -883,6 +897,7 @@ export function TypingCatPanel({ state, patchState, sendAction }: WidgetPanelPro
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="off">关闭闲置动作</SelectItem>
                   <SelectItem value="calm">安静乖巧</SelectItem>
                   <SelectItem value="normal">正常东张西望</SelectItem>
                   <SelectItem value="lively">活泼好动</SelectItem>
@@ -937,6 +952,28 @@ export function TypingCatPanel({ state, patchState, sendAction }: WidgetPanelPro
                 onCheckedChange={(v) => patchState({ turboTailTyping: v })}
               />
             </SettingRow>
+            {boolVal(state, 'turboTailTyping', true) && (
+              <SettingRow
+                title="涡轮摇尾灵敏度"
+                variant="compact"
+              >
+                <Select
+                  value={strVal(state, 'turboSensitivity', 'normal')}
+                  onValueChange={(value) => {
+                    if (value) patchState({ turboSensitivity: value })
+                  }}
+                >
+                  <SelectTrigger aria-label="涡轮摇尾灵敏度">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="easy">高</SelectItem>
+                    <SelectItem value="normal">中</SelectItem>
+                    <SelectItem value="hard">低</SelectItem>
+                  </SelectContent>
+                </Select>
+              </SettingRow>
+            )}
           </div>
 
           <div className="pt-2 border-t border-border/60 space-y-1">
