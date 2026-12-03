@@ -27,6 +27,7 @@ import { TranscriptionProfileFields } from '../components/TranscriptionProfileFi
 import { VtsArtMeshTint } from '../components/VtsArtMeshTint'
 import { VtsHotkeyBoard } from '../components/VtsHotkeyBoard'
 import { VtsMacroLibrary } from '../components/VtsMacroLibrary'
+import { VtsParamSlotPanel } from '../components/VtsParamSlotPanel'
 import { VtsPhysicsPanel } from '../components/VtsPhysicsPanel'
 import { VtsPostProcessingPanel } from '../components/VtsPostProcessingPanel'
 import { VtsPresetLibrary } from '../components/VtsPresetLibrary'
@@ -48,7 +49,6 @@ export function ClientVtsPage() {
   const hotkeys = useVtsStore((s) => s.hotkeys)
   const expressions = useVtsStore((s) => s.expressions)
   const items = useVtsStore((s) => s.items)
-  const inputParameters = useVtsStore((s) => s.inputParameters)
   const presets = useVtsStore((s) => s.presets)
   const deckTiles = useVtsStore((s) => s.deckTiles)
   const history = useVtsStore((s) => s.history)
@@ -67,9 +67,6 @@ export function ClientVtsPage() {
   const saveDeckTiles = useVtsStore((s) => s.saveDeckTiles)
   const runDeckTile = useVtsStore((s) => s.runDeckTile)
   const dropItem = useVtsStore((s) => s.dropItem)
-  const injectParameters = useVtsStore((s) => s.injectParameters)
-  const toggleParamHold = useVtsStore((s) => s.toggleParamHold)
-  const heldParams = useVtsStore((s) => s.heldParams)
   const updatePanic = useVtsStore((s) => s.updatePanic)
   const panicCalibrate = useVtsStore((s) => s.panicCalibrate)
   const panicResetPhysics = useVtsStore((s) => s.panicResetPhysics)
@@ -78,8 +75,6 @@ export function ClientVtsPage() {
 
   const resetHotkeyId = useId()
   const [dropFile, setDropFile] = useState('')
-  const [injectParamId, setInjectParamId] = useState('')
-  const [injectValue, setInjectValue] = useState(1)
   const [tileTitle, setTileTitle] = useState('')
   const [tileHotkey, setTileHotkey] = useState('')
   const obsScenes = useObsStore((s) => s.scenes)
@@ -405,58 +400,8 @@ export function ClientVtsPage() {
                 </Button>
               </div>
             </SectionCard>
-
-            <SectionCard title="自定义参数注入与锁定 (Hold)">
-              <div className="flex flex-col gap-3">
-                <FormField label="参数 ID">
-                  <Select
-                    value={injectParamId}
-                    onValueChange={(v) => setInjectParamId(v ?? '')}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="选择 Live2D 参数" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {inputParameters.map((p) => (
-                        <SelectItem
-                          key={p.name}
-                          value={p.name}
-                        >
-                          {p.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </FormField>
-                <FormField label="目标数值">
-                  <NumberField
-                    step={0.1}
-                    value={injectValue}
-                    onValueChange={(v) => setInjectValue(v ?? 0)}
-                  />
-                </FormField>
-                <div className="flex gap-2">
-                  <Button
-                    size="xs"
-                    disabled={!injectParamId}
-                    onClick={() =>
-                      void injectParameters([{ id: injectParamId, value: injectValue }], 'set')
-                    }
-                  >
-                    单次注入
-                  </Button>
-                  <Button
-                    size="xs"
-                    variant={heldParams[injectParamId] ? 'destructive' : 'outline'}
-                    disabled={!injectParamId}
-                    onClick={() => toggleParamHold(injectParamId, injectValue)}
-                  >
-                    {heldParams[injectParamId] ? '解除 Hold' : '持续 Hold'}
-                  </Button>
-                </div>
-              </div>
-            </SectionCard>
           </div>
+          <VtsParamSlotPanel />
         </TabsContent>
 
         <TabsContent

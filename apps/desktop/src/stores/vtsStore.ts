@@ -10,6 +10,12 @@ import type { VtsHotkeyCustomization } from './vtsHotkeyCustomizations'
 import { runVtsMacroStep } from './vtsMacroRuntime'
 import { migrateVtsMacros, type VtsMacro } from './vtsMacros'
 import {
+  defaultVtsParamSlots,
+  inactiveVtsParamSlots,
+  injectVtsParamSlots,
+  type VtsParamSlot,
+} from './vtsParamSlots'
+import {
   currentProfileKey,
   findVtsProfile,
   persistVtsProfileSelection,
@@ -109,6 +115,7 @@ interface VtsParamItem {
 const INSTANCES_KEY = 'vts.instances'
 const {
   hotkeyCustomizations: HOTKEY_CUSTOM_KEY,
+  paramSlots: PARAM_SLOTS_KEY,
   presets: PRESETS_KEY,
   macros: MACROS_KEY,
   accessories: ACCESSORIES_KEY,
@@ -201,7 +208,11 @@ export interface VtsStoreState {
   panic: { calibrateHotkeyId: string; resetPhysicsHotkeyId: string }
   runningMacroId: string | null
   macroProgress: number
-  heldParams: Record<string, { value: number; weight: number }>
+  paramSlots: VtsParamSlot[]
+  heldSlotIds: string[]
+  saveParamSlot: (slot: VtsParamSlot) => Promise<void>
+  deleteParamSlot: (id: string) => Promise<void>
+  stopParamHolds: () => void
   history: VtsOpRecord[]
   init: () => Promise<void>
   createProfile: (name: string) => Promise<void>
@@ -269,7 +280,7 @@ export interface VtsStoreState {
     values: Array<{ id: string; value: number; weight?: number }>,
     mode?: 'add' | 'set',
   ) => Promise<{ ok: boolean; message?: string }>
-  toggleParamHold: (paramId: string, value: number) => void
+  toggleParamHold: (slotId: string) => void
   runSceneAction: (params: RpcVtsSceneActionParams) => Promise<{ ok: boolean; message?: string }>
   getStatusSnapshot: () => RpcVtsStatus
 }
@@ -328,7 +339,7 @@ export function previewVtsStage(readDraft: () => VtsTransform, signal: AbortSign
 }
 let applyingProfile: Promise<void> = Promise.resolve()
 let macroAbort: AbortController | null = null
-let holdTimer: ReturnType<typeof setInterval> | null = null
+let holdSession: AbortController | undefined
 let obsLinkTimer: ReturnType<typeof setTimeout> | null = null
 let unsubObsLink: (() => void) | null = null
 
@@ -430,13 +441,15 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
   currentProfileId: null,
   runningMacroId: null,
   macroProgress: 0,
-  heldParams: {},
+  paramSlots: defaultVtsParamSlots,
+  heldSlotIds: [],
   history: [],
 
   async init() {
     const [
       instances,
       hotkeyCustomizations,
+      paramSlots,
       presets,
       macros,
       accessories,
@@ -450,6 +463,7 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
     ] = await Promise.all([
       desktopKvGet<VtsInstanceConfig[]>(INSTANCES_KEY),
       readPreviousDesktopKv<VtsHotkeyCustomization[]>(HOTKEY_CUSTOM_KEY),
+      readPreviousDesktopKv<VtsParamSlot[]>(PARAM_SLOTS_KEY),
       readPreviousDesktopKv<VtsPreset[]>(PRESETS_KEY),
       readPreviousDesktopKv<Parameters<typeof migrateVtsMacros>[0]>(MACROS_KEY),
       readPreviousDesktopKv<VtsAccessory[]>(ACCESSORIES_KEY),
@@ -464,6 +478,7 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
     set((s) => ({
       instances: instances && instances.length > 0 ? instances : s.instances,
       hotkeyCustomizations: hotkeyCustomizations ?? [],
+      paramSlots: paramSlots ? inactiveVtsParamSlots(paramSlots) : s.paramSlots,
       presets: presets ?? s.presets,
       macros: macros ? migrateVtsMacros(macros) : s.macros,
       accessories: accessories ?? [],
@@ -475,7 +490,11 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
       profiles:
         profiles?.map((profile) => ({
           ...profile,
-          data: { ...profile.data, hotkeyCustomizations: profile.data.hotkeyCustomizations ?? [] },
+          data: {
+            ...profile.data,
+            hotkeyCustomizations: profile.data.hotkeyCustomizations ?? [],
+            paramSlots: inactiveVtsParamSlots(profile.data.paramSlots ?? defaultVtsParamSlots),
+          },
         })) ?? [],
       currentProfileId: profiles?.some(({ id }) => id === currentProfileId)
         ? currentProfileId
@@ -570,6 +589,7 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
       const profile = findVtsProfile(state.profiles, id)
       await persistVtsProfileSelection(profile)
       state.stopMacro()
+      state.stopParamHolds()
       set({ ...profile.data, currentProfileId: id })
       notifyVtsStatus()
     })
@@ -623,6 +643,9 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
       })
 
       vtsClient = client
+      client.on('disconnect', () => {
+        if (client === vtsClient) get().stopParamHolds()
+      })
       // vtubestudio ApiClient 构造后会自动连接并触发 connect 事件
       await new Promise<void>((resolve, reject) => {
         const timeout = setTimeout(() => reject(new Error('连接 VTube Studio 超时')), 6000)
@@ -659,10 +682,7 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
   disconnect() {
     modelPreview?.abort()
     get().stopMacro()
-    if (holdTimer) {
-      clearInterval(holdTimer)
-      holdTimer = null
-    }
+    get().stopParamHolds()
     const client = vtsClient as unknown as { disconnect?: () => void } | null
     vtsClient = null
     client?.disconnect?.()
@@ -694,6 +714,7 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
 
     const previousModelId = get().currentModelId
     const currentModelId = curModel?.modelLoaded ? curModel.modelID : null
+    if (currentModelId !== previousModelId) get().stopParamHolds()
     set({
       lastRttMs: Math.round(performance.now() - t0),
       fps: statsRes?.framerate ?? 60,
@@ -728,14 +749,16 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
           name: e.name,
           active: e.active,
         })) ?? [],
-      inputParameters:
-        paramsRes?.defaultParameters?.map((p) => ({
-          name: p.name,
-          value: p.value,
-          min: p.min,
-          max: p.max,
-          defaultValue: p.defaultValue,
-        })) ?? [],
+      inputParameters: [
+        ...(paramsRes?.defaultParameters ?? []),
+        ...(paramsRes?.customParameters ?? []),
+      ].map((p) => ({
+        name: p.name,
+        value: p.value,
+        min: p.min,
+        max: p.max,
+        defaultValue: p.defaultValue,
+      })),
     })
     notifyVtsStatus()
     if (currentModelId && currentModelId !== previousModelId) {
@@ -1215,30 +1238,59 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
     return { ok: true }
   },
 
-  toggleParamHold(paramId, value) {
-    const next = { ...get().heldParams }
-    if (next[paramId]) {
-      delete next[paramId]
-    } else {
-      next[paramId] = { value, weight: 1 }
+  async saveParamSlot(slot) {
+    const { paramSlots } = get()
+    const saved = { ...slot, hold: false }
+    const next = paramSlots.some(({ id }) => id === slot.id)
+      ? paramSlots.map((item) => (item.id === slot.id ? saved : item))
+      : [...paramSlots, saved]
+    await desktopKvSet(PARAM_SLOTS_KEY, next)
+    set({ paramSlots: next })
+  },
+
+  async deleteParamSlot(id) {
+    const { paramSlots, heldSlotIds } = get()
+    if (heldSlotIds.includes(id)) get().toggleParamHold(id)
+    const next = paramSlots.filter((slot) => slot.id !== id)
+    await desktopKvSet(PARAM_SLOTS_KEY, next)
+    set({ paramSlots: next })
+  },
+
+  stopParamHolds() {
+    holdSession?.abort()
+    holdSession = undefined
+    set({ heldSlotIds: [] })
+  },
+
+  toggleParamHold(id) {
+    const state = get()
+    if (!state.connected) return
+    const ids = state.heldSlotIds.includes(id)
+      ? state.heldSlotIds.filter((item) => item !== id)
+      : [...state.heldSlotIds, id]
+    if (ids.length === 0) return state.stopParamHolds()
+    set({ heldSlotIds: ids })
+    if (holdSession) return
+    const session = new AbortController()
+    holdSession = session
+    async function tick() {
+      if (session.signal.aborted) return
+      const { paramSlots, heldSlotIds, injectParameters } = get()
+      try {
+        await injectVtsParamSlots(
+          paramSlots.filter((slot) => heldSlotIds.includes(slot.id)),
+          injectParameters,
+          session.signal,
+        )
+      } catch (error) {
+        if (session.signal.aborted) return
+        get().stopParamHolds()
+        set({ lastError: `保持 VTS 参数失败：${String(error)}` })
+        return
+      }
+      if (!session.signal.aborted) setTimeout(() => void tick(), 120)
     }
-    set({ heldParams: next })
-    const keys = Object.keys(next)
-    if (keys.length === 0 && holdTimer) {
-      clearInterval(holdTimer)
-      holdTimer = null
-    } else if (keys.length > 0 && !holdTimer) {
-      holdTimer = setInterval(() => {
-        const current = Object.entries(get().heldParams).map(([id, cfg]) => ({
-          id,
-          value: cfg.value,
-          weight: cfg.weight,
-        }))
-        if (current.length > 0) {
-          void get().injectParameters(current, 'set')
-        }
-      }, 120)
-    }
+    void tick()
   },
 
   async runSceneAction(params) {
