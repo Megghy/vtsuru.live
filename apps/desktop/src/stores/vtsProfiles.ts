@@ -2,6 +2,7 @@ import { desktopKvGet, desktopKvRemove, desktopKvSet } from '../tauri/storage'
 import type { VtsStoreState } from './vtsStore'
 
 export const profileFields = {
+  hotkeyCustomizations: 'vts.hotkeyCustom',
   presets: 'vts.presets',
   macros: 'vts.macros',
   accessories: 'vts.accessories',
@@ -26,8 +27,9 @@ export type VtsProfile = {
 }
 
 export function snapshotVtsProfile(state: VtsProfileData): VtsProfileData {
-  const { presets, macros, accessories, pranks, deckTiles, obsLink, panic } = state
-  return { presets, macros, accessories, pranks, deckTiles, obsLink, panic }
+  const { hotkeyCustomizations, presets, macros, accessories, pranks, deckTiles, obsLink, panic } =
+    state
+  return { hotkeyCustomizations, presets, macros, accessories, pranks, deckTiles, obsLink, panic }
 }
 
 export function findVtsProfile(profiles: VtsProfile[], id: string): VtsProfile {

@@ -6,6 +6,7 @@ import { createStore } from 'zustand/vanilla'
 import { desktopKvGet, desktopKvSet, readPreviousDesktopKv } from '../tauri/storage'
 import { desktopAuthStore } from './desktopAuthStore'
 import { subscribeObsSceneChanged } from './obsStore'
+import type { VtsHotkeyCustomization } from './vtsHotkeyCustomizations'
 import { runVtsMacroStep } from './vtsMacroRuntime'
 import { migrateVtsMacros, type VtsMacro } from './vtsMacros'
 import {
@@ -78,7 +79,7 @@ export interface VtsOpRecord {
   payload?: unknown
 }
 
-interface VtsHotkeyItem {
+export interface VtsHotkeyItem {
   hotkeyID: string
   name: string
   type: string
@@ -107,6 +108,7 @@ interface VtsParamItem {
 
 const INSTANCES_KEY = 'vts.instances'
 const {
+  hotkeyCustomizations: HOTKEY_CUSTOM_KEY,
   presets: PRESETS_KEY,
   macros: MACROS_KEY,
   accessories: ACCESSORIES_KEY,
@@ -183,6 +185,8 @@ export interface VtsStoreState {
   currentModelTransform: { positionX: number; positionY: number; size: number; rotation: number }
   availableModels: VtsModelItem[]
   hotkeys: VtsHotkeyItem[]
+  hotkeyCustomizations: VtsHotkeyCustomization[]
+  saveHotkeyCustomization: (id: string, value?: VtsHotkeyCustomization) => Promise<void>
   expressions: VtsExpressionItem[]
   inputParameters: VtsParamItem[]
   items: Array<{ fileName: string; loadedCount: number; instanceID?: string }>
@@ -378,6 +382,7 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
   currentModelTransform: { positionX: 0, positionY: -0.1, size: -25, rotation: 0 },
   availableModels: [],
   hotkeys: [],
+  hotkeyCustomizations: [],
   expressions: [],
   inputParameters: [],
   items: [],
@@ -431,6 +436,7 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
   async init() {
     const [
       instances,
+      hotkeyCustomizations,
       presets,
       macros,
       accessories,
@@ -443,6 +449,7 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
       currentProfileId,
     ] = await Promise.all([
       desktopKvGet<VtsInstanceConfig[]>(INSTANCES_KEY),
+      readPreviousDesktopKv<VtsHotkeyCustomization[]>(HOTKEY_CUSTOM_KEY),
       readPreviousDesktopKv<VtsPreset[]>(PRESETS_KEY),
       readPreviousDesktopKv<Parameters<typeof migrateVtsMacros>[0]>(MACROS_KEY),
       readPreviousDesktopKv<VtsAccessory[]>(ACCESSORIES_KEY),
@@ -456,6 +463,7 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
     ])
     set((s) => ({
       instances: instances && instances.length > 0 ? instances : s.instances,
+      hotkeyCustomizations: hotkeyCustomizations ?? [],
       presets: presets ?? s.presets,
       macros: macros ? migrateVtsMacros(macros) : s.macros,
       accessories: accessories ?? [],
@@ -464,7 +472,11 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
       obsLink: obsLink ?? s.obsLink,
       panic: panic ?? s.panic,
       history: history ?? [],
-      profiles: profiles ?? [],
+      profiles:
+        profiles?.map((profile) => ({
+          ...profile,
+          data: { ...profile.data, hotkeyCustomizations: profile.data.hotkeyCustomizations ?? [] },
+        })) ?? [],
       currentProfileId: profiles?.some(({ id }) => id === currentProfileId)
         ? currentProfileId
         : null,
@@ -752,6 +764,13 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
     await get().refreshMetadata()
     await appendHistory('loadModel', modelId, true, Math.round(performance.now() - t0), { modelId })
     return { ok: true }
+  },
+
+  async saveHotkeyCustomization(id, value) {
+    const remaining = get().hotkeyCustomizations.filter((item) => item.hotkeyID !== id)
+    const next = value ? [...remaining, { ...value, hotkeyID: id }] : remaining
+    await desktopKvSet(HOTKEY_CUSTOM_KEY, next)
+    set({ hotkeyCustomizations: next })
   },
 
   async triggerHotkey(hotkeyId) {

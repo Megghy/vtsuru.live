@@ -19,12 +19,13 @@ import {
   TabsTrigger,
   toast,
 } from '@vtsuru/ui'
-import { Download, History, Play, Plus, RefreshCw, Sparkles, Square, Zap } from 'lucide-react'
+import { Download, History, Play, Plus, RefreshCw, Square, Zap } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 
 import { SectionCard } from '../components/SectionCard'
 import { TranscriptionProfileFields } from '../components/TranscriptionProfileFields'
 import { VtsArtMeshTint } from '../components/VtsArtMeshTint'
+import { VtsHotkeyBoard } from '../components/VtsHotkeyBoard'
 import { VtsMacroLibrary } from '../components/VtsMacroLibrary'
 import { VtsPhysicsPanel } from '../components/VtsPhysicsPanel'
 import { VtsPostProcessingPanel } from '../components/VtsPostProcessingPanel'
@@ -60,7 +61,6 @@ export function ClientVtsPage() {
   const disconnect = useVtsStore((s) => s.disconnect)
   const refreshMetadata = useVtsStore((s) => s.refreshMetadata)
   const loadModel = useVtsStore((s) => s.loadModel)
-  const triggerHotkey = useVtsStore((s) => s.triggerHotkey)
   const setExpression = useVtsStore((s) => s.setExpression)
   const clearExpressions = useVtsStore((s) => s.clearExpressions)
   const moveModel = useVtsStore((s) => s.moveModel)
@@ -215,7 +215,7 @@ export function ClientVtsPage() {
           </SectionCard>
 
           <SectionCard title="常用一键动作">
-            {deckTiles.length === 0 && hotkeys.length === 0 ? (
+            {deckTiles.length === 0 ? (
               <div className="text-xs text-muted-foreground py-6 text-center">
                 连接 VTS 后将自动读取热键与表情列表
               </div>
@@ -249,22 +249,10 @@ export function ClientVtsPage() {
                     </Button>
                   </div>
                 ))}
-
-                {hotkeys.map((h) => (
-                  <Button
-                    key={h.hotkeyID}
-                    size="sm"
-                    variant="outline"
-                    className="justify-start truncate"
-                    onClick={() => void triggerHotkey(h.hotkeyID)}
-                  >
-                    <Sparkles className="size-3.5 mr-1.5 shrink-0" />
-                    <span className="truncate">{h.name}</span>
-                  </Button>
-                ))}
               </div>
             )}
           </SectionCard>
+          <VtsHotkeyBoard />
         </TabsContent>
 
         <TabsContent
