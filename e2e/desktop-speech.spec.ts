@@ -68,3 +68,43 @@ test('desktop speech filters events, moves waiting entries and skips to the next
   await expect(page.getByRole('list', { name: '处理记录' }).getByText('已播报')).toBeVisible()
   await expect(page.getByText('暂无待播')).toBeVisible()
 })
+
+test('desktop plays a configured timed broadcast away from the speech page and retains settings', async ({
+  page,
+}, info) => {
+  test.slow()
+  const played: string[] = []
+  await page.route(/\/api\//, (route) => route.fulfill({ json: { code: 200, data: {} } }))
+  await page.route('**/broadcast-fixture.wav?*', (route) => {
+    played.push(new URL(route.request().url()).searchParams.get('text') ?? '')
+    return route.fulfill({ contentType: 'audio/wav', body: silentWave(0.2) })
+  })
+  await page.goto(`${baseUrl()}/client/read-danmaku?demo=1`)
+  await page.getByRole('combobox', { name: '朗读引擎' }).click()
+  await page.getByRole('option', { name: '外部自定义 HTTP 音频接口' }).click()
+  await page
+    .getByRole('textbox', { name: 'HTTP API URL 模板' })
+    .fill(`${baseUrl()}/broadcast-fixture.wav?text={text}`)
+  const tab = page.getByRole('tab', { name: '定时播报' })
+  await tab.click()
+  const interval = page.getByLabel('播报间隔（分钟）')
+  await interval.fill('1')
+  await interval.press('Tab')
+  await expect(interval).toHaveValue('1')
+  const lines = page.getByLabel('播报文案（每行一条）')
+  await lines.fill('第一条定时播报\n第二条定时播报')
+  const enabled = page.getByRole('switch', { name: '启用定时播报' })
+  await enabled.check()
+  await page.screenshot({ path: info.outputPath('desktop-speech-broadcast.png') })
+  await page.getByRole('button', { name: 'EventFetcher', exact: true }).click()
+  await expect.poll(() => played, { timeout: 70_000, intervals: [500] }).toEqual(['第一条定时播报'])
+  await page.getByRole('button', { name: 'TTS 读弹幕', exact: true }).click()
+  const history = page.getByRole('list', { name: '处理记录' })
+  await expect(history.getByText('第一条定时播报')).toBeVisible()
+  await expect(history.getByText('已播报')).toBeVisible()
+  await page.reload()
+  await tab.click()
+  await expect(enabled).toBeChecked()
+  await expect(interval).toHaveValue('1')
+  await expect(lines).toHaveValue('第一条定时播报\n第二条定时播报')
+})

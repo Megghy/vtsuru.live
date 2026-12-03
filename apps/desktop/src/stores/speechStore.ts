@@ -3,6 +3,7 @@ import { createStore } from 'zustand/vanilla'
 
 import { desktopKvSet } from '../tauri/storage'
 import { danmakuClientStore } from './danmakuClientStore'
+import { createSpeechBroadcast } from './speechBroadcast'
 import { loadLocalVoices, playSpeech } from './speechPlayback'
 import { createSpeechFilter, type SpeechEvent } from './speechRules'
 import {
@@ -42,6 +43,15 @@ export const speechStore = createStore<SpeechState>((set, get) => {
   let initialization: Promise<void> | undefined
   let revision = 0
   let id = 0
+  const broadcast = createSpeechBroadcast(
+    () => {
+      const { isPaused, queue, canSpeech, settings } = get()
+      const hasVoice =
+        settings.provider === 'browser' ? canSpeech : settings.customApiUrl.trim() !== ''
+      return hasVoice && !isPaused && !active && !queue.length
+    },
+    (text) => get().speakText(text),
+  )
 
   function record(item: HistoryItem) {
     set(({ history }) => ({ history: [item, ...history].slice(0, 100) }))
@@ -104,6 +114,7 @@ export const speechStore = createStore<SpeechState>((set, get) => {
     const settings = await readSpeechSettings()
     if (current !== revision) return
     set({ settings })
+    broadcast.configure(settings.timedBroadcast)
     listener = danmakuClientStore.getState().onEvent((event) => {
       const cfg = get().settings
       if (!cfg.enabled) return
@@ -142,6 +153,7 @@ export const speechStore = createStore<SpeechState>((set, get) => {
       listener?.()
       listener = undefined
       initialization = undefined
+      broadcast.stop()
       cancel()
       filter.clear()
       set({ queue: [], history: [], isPaused: false, settings: DEFAULT_SPEECH_SETTINGS })
@@ -149,6 +161,7 @@ export const speechStore = createStore<SpeechState>((set, get) => {
     async updateSettings(patch) {
       const settings = { ...get().settings, ...patch }
       set({ settings })
+      if (patch.timedBroadcast && listener) broadcast.configure(settings.timedBroadcast)
       await desktopKvSet(SPEECH_KEY, settings)
     },
     speakText(text) {

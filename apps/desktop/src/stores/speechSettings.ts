@@ -10,9 +10,12 @@ export interface SpeechSettings extends SpeechPolicy {
   volume: number
   customApiUrl: string
   outputDeviceId: string
+  timedBroadcast: { enabled: boolean; intervalMinutes: number; texts: string[] }
 }
 
 export const SPEECH_KEY = 'Setting.Speech'
+export const MIN_BROADCAST_MINUTES = 1
+export const MAX_BROADCAST_MINUTES = 1440
 export const DEFAULT_SPEECH_SETTINGS: SpeechSettings = {
   enabled: false,
   provider: 'browser',
@@ -22,6 +25,7 @@ export const DEFAULT_SPEECH_SETTINGS: SpeechSettings = {
   volume: 0.9,
   customApiUrl: '',
   outputDeviceId: 'default',
+  timedBroadcast: { enabled: false, intervalMinutes: 10, texts: [] },
   enabledEvents: {
     message: true,
     gift: true,
@@ -63,10 +67,13 @@ type LegacyFlatSettings = {
   enterTemplate?: string
   blockWords?: string[]
 }
-type StoredSpeechSettings = Partial<Omit<SpeechSettings, 'templates' | 'enabledEvents'>> &
+type StoredSpeechSettings = Partial<
+  Omit<SpeechSettings, 'templates' | 'enabledEvents' | 'timedBroadcast'>
+> &
   LegacyFlatSettings & {
     templates?: Partial<SpeechSettings['templates']>
     enabledEvents?: Partial<SpeechSettings['enabledEvents']>
+    timedBroadcast?: Partial<SpeechSettings['timedBroadcast']>
     speechInfo?: { voice?: string; rate?: number; pitch?: number; volume?: number }
   }
 
@@ -96,6 +103,19 @@ export function migrateSpeechSettings(
     provider: !fromVue && saved.provider === 'custom-api' ? 'custom-api' : defaults.provider,
     customApiUrl: saved.customApiUrl ?? defaults.customApiUrl,
     outputDeviceId: saved.outputDeviceId ?? defaults.outputDeviceId,
+    timedBroadcast: {
+      ...defaults.timedBroadcast,
+      ...saved.timedBroadcast,
+      intervalMinutes: Math.max(
+        MIN_BROADCAST_MINUTES,
+        Math.min(
+          MAX_BROADCAST_MINUTES,
+          Math.round(
+            saved.timedBroadcast?.intervalMinutes ?? defaults.timedBroadcast.intervalMinutes,
+          ),
+        ),
+      ),
+    },
     voiceName: saved.voiceName ?? saved.speechInfo?.voice ?? defaults.voiceName,
     rate: saved.rate ?? saved.speechInfo?.rate ?? defaults.rate,
     pitch: saved.pitch ?? saved.speechInfo?.pitch ?? defaults.pitch,

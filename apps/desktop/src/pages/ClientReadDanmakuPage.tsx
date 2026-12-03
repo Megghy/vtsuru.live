@@ -22,6 +22,7 @@ import { useState } from 'react'
 import { SectionCard } from '../components/SectionCard'
 import type { SpeechSettings } from '../stores/speechSettings'
 import { useSpeechStore } from '../stores/speechStore'
+import { SpeechBroadcastPanel } from './SpeechBroadcastPanel'
 import { SpeechRulesPanel, SpeechFilterPanel, SpeechQueuePanel } from './speechPanels'
 
 function SpeechEnginePanel({
@@ -169,6 +170,7 @@ export function ClientReadDanmakuPage() {
             <TabsTrigger value="engine">语音引擎</TabsTrigger>
             <TabsTrigger value="rules">事件模板</TabsTrigger>
             <TabsTrigger value="filters">过滤与队列规则</TabsTrigger>
+            <TabsTrigger value="broadcast">定时播报</TabsTrigger>
           </TabsList>
           <TabsContent value="engine">
             <SpeechEnginePanel
@@ -186,6 +188,12 @@ export function ClientReadDanmakuPage() {
             <SpeechFilterPanel
               settings={settings}
               updateSettings={updateSettings}
+            />
+          </TabsContent>
+          <TabsContent value="broadcast">
+            <SpeechBroadcastPanel
+              settings={settings.timedBroadcast}
+              onChange={(timedBroadcast) => updateSettings({ timedBroadcast })}
             />
           </TabsContent>
         </Tabs>
