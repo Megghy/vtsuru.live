@@ -4,7 +4,7 @@ const LEGACY_LOCAL_KEYS: Record<string, string> = {
   'vtsuru:setting:danmaku-window': 'Setting.DanmakuWindow',
   'vtsuru:setting:gift-window': 'Setting.GiftWindow',
   'vtsuru:setting:speech': 'Setting.Speech',
-  'client.musicPlayer.history': 'Setting.MusicRequest.History',
+  'vtsuru:setting:music-request:history': 'Setting.MusicRequest.History',
   'vtsuru:user:bilibili:cookie': 'user.bilibili.cookie',
 }
 

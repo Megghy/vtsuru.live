@@ -21,8 +21,7 @@ test.beforeEach(async ({ page }) => {
     const musicWrites: string[] = []
     const resolvedSongs: number[] = []
     const qrKeys: string[] = []
-    const queueKey = 'client.musicPlayer.queue'
-    const historyKey = 'client.musicPlayer.history'
+    const libraryKey = 'client.musicPlayer.library'
     const entries = new Map<string, unknown>([
       ['settings', { enableEventFetcher: false, dev_disableDanmakuClient: true }],
       [
@@ -52,13 +51,13 @@ test.beforeEach(async ({ page }) => {
             case 'plugin:store|load':
               return 1
             case 'plugin:store|get':
-              if (args.key === queueKey || args.key === historyKey) {
+              if (args.key === libraryKey) {
                 const value = localStorage.getItem(String(args.key))
                 return value ? [JSON.parse(value), true] : [null, false]
               }
               return [entries.get(String(args.key)), entries.has(String(args.key))]
             case 'plugin:store|set':
-              if (args.key === queueKey || args.key === historyKey) {
+              if (args.key === libraryKey) {
                 const delay = Number(sessionStorage.getItem('musicFixtureQueueWriteDelay'))
                 if (delay) await new Promise((resolve) => setTimeout(resolve, delay))
                 localStorage.setItem(String(args.key), JSON.stringify(args.value))
@@ -287,4 +286,52 @@ test('desktop music records, restores, requeues, and clears playback history', a
   await expect(page.getByText('播放历史 (0)')).toBeVisible()
   await page.reload()
   await expect(page.getByText('播放历史 (0)')).toBeVisible()
+})
+
+test('desktop music keeps legacy history and writes concurrent queue removals with their records', async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    localStorage.setItem(
+      'Setting.MusicRequest.History',
+      JSON.stringify([
+        {
+          music: { name: '旧网易云曲目', from: 1, id: 42, author: ['旧歌手'] },
+          from: { name: '旧观众' },
+          status: 'played',
+          time: 1720000000000,
+        },
+        {
+          music: { name: '旧 B 站曲目', from: 4, author: [] },
+          status: 'cancelled',
+          time: 1719999999000,
+        },
+      ]),
+    )
+  })
+  await page.reload()
+  const history = page.getByRole('list', { name: '播放历史' })
+  const legacyTrack = history.getByRole('listitem').filter({ hasText: '旧网易云曲目' })
+  await expect(legacyTrack).toContainText('旧观众')
+  await expect(legacyTrack).toContainText('旧歌手')
+  await expect(
+    history.getByRole('listitem').filter({ hasText: '旧 B 站曲目' }).getByRole('button'),
+  ).toBeDisabled()
+  await legacyTrack.getByRole('button', { name: '再次加入' }).click()
+  await page.getByRole('textbox', { name: '本地曲库 (1)' }).fill('本地')
+  await page.getByRole('button', { name: '加入队列 本地伴奏.wav' }).click()
+  const queue = page.getByRole('list', { name: '待播队列' })
+  await expect(queue.getByRole('listitem')).toHaveCount(2)
+  await page.evaluate(() => sessionStorage.setItem('musicFixtureQueueWriteDelay', '500'))
+  await queue.evaluate((list) => {
+    for (const button of list.querySelectorAll<HTMLButtonElement>('button[aria-label^="移出队列"]'))
+      button.click()
+  })
+  await expect(history.getByRole('listitem')).toHaveCount(4)
+  await expect(queue).toHaveCount(0)
+  await page.reload()
+  await expect(history.getByRole('listitem')).toHaveCount(4)
+  await expect(queue).toHaveCount(0)
+  await expect(history.getByRole('listitem').first()).toContainText('本地伴奏.wav')
+  await expect(history.getByRole('listitem').first()).toContainText('已取消')
 })

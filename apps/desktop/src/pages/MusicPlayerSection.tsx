@@ -6,7 +6,6 @@ import {
   desktopMusicPlayer,
   reportMusicError,
   type DesktopMusicTrack,
-  type MusicHistoryEntry,
   useDesktopMusicPlayer,
 } from '../stores/musicPlayerStore'
 
@@ -22,16 +21,6 @@ function formatHistoryTime(time: number): string {
     hour: '2-digit',
     minute: '2-digit',
   }).format(time)
-}
-
-function historyTrack(entry: MusicHistoryEntry): DesktopMusicTrack | null {
-  if (entry.source === 'netease' && entry.songId !== undefined) {
-    return { source: 'netease', songId: entry.songId, title: entry.title, artist: entry.artist }
-  }
-  if (entry.source === 'local' && entry.file) {
-    return { source: 'local', file: entry.file, title: entry.title, artist: entry.artist }
-  }
-  return null
 }
 
 export function MusicTrackRow({ track, queueId }: { track: DesktopMusicTrack; queueId?: string }) {
@@ -81,7 +70,7 @@ export function MusicPlayerSection() {
     seek,
     next,
     toggle,
-    requeueHistory,
+    append,
     clearHistory,
   } = useDesktopMusicPlayer((state) => state)
   const playbackLabel = playing ? '暂停' : '播放'
@@ -162,11 +151,11 @@ export function MusicPlayerSection() {
             className="flex max-h-60 flex-col gap-1.5 overflow-y-auto"
             aria-label="播放历史"
           >
-            {history.map((entry, index) => {
-              const track = historyTrack(entry)
+            {history.map((entry) => {
+              const { track } = entry
               return (
                 <li
-                  key={`${entry.time}-${entry.title}-${index}`}
+                  key={entry.id}
                   className="flex items-center justify-between gap-2 rounded border border-border px-3 py-1.5"
                 >
                   <div className="min-w-0">
@@ -174,13 +163,15 @@ export function MusicPlayerSection() {
                     <div className="truncate text-muted-foreground">
                       {entry.status === 'played' ? '已播放' : '已取消'} ·{' '}
                       {formatHistoryTime(entry.time)}
+                      {entry.requester && ` · ${entry.requester}`}
+                      {entry.artist && ` · ${entry.artist}`}
                     </div>
                   </div>
                   <Button
                     variant="ghost"
                     disabled={!track}
                     onClick={() => {
-                      void requeueHistory(entry).catch(reportMusicError)
+                      if (track) void append(track).catch(reportMusicError)
                     }}
                   >
                     <RotateCcw /> 再次加入
