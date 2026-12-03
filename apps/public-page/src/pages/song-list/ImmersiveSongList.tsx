@@ -1,7 +1,6 @@
-import { useVirtualizer } from '@tanstack/react-virtual'
 import { Button, ZoomableImage, cn } from '@vtsuru/ui'
 import { Music } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 
 import { resolveFileUrl } from '../../api/public-queries'
 import type { PublicSongItem } from '../../api/types'
@@ -15,6 +14,7 @@ import {
   type SongFacetProps,
   type SongStatus,
 } from './SongTemplateDetails'
+import { VirtualSongs } from './VirtualSongs'
 
 interface ImmersiveSongListProps extends SongFacetProps {
   songs: PublicSongItem[]
@@ -135,18 +135,6 @@ function SongLibrary({
   selectedKey: string
   onSelect: (key: string) => void
 }) {
-  'use no memo'
-  const scrollRef = useRef<HTMLDivElement>(null)
-
-  // oxlint-disable-next-line react-hooks/incompatible-library react/incompatible-library
-  const library = useVirtualizer({
-    count: songs.length,
-    getScrollElement: () => scrollRef.current,
-    getItemKey: (index) => songs[index]?.key ?? index,
-    estimateSize: () => 58,
-    overscan: 10,
-  })
-
   return (
     <section
       className="min-w-0 space-y-2"
@@ -161,39 +149,20 @@ function SongLibrary({
         </h2>
         <span className="text-sm tabular-nums text-muted-foreground">{songs.length} 首</span>
       </div>
-      <div
-        ref={scrollRef}
-        role="region"
-        aria-label="曲库"
-        tabIndex={0}
-        className="h-[clamp(18rem,62dvh,47.5rem)] overflow-y-auto scrollbar-thin rounded-lg border border-border bg-card p-1.5"
-      >
-        <ul
-          className="relative"
-          style={{ height: library.getTotalSize() }}
-        >
-          {library.getVirtualItems().map((row) => {
-            const song = songs[row.index]
-            if (!song) return null
-            return (
-              <li
-                key={row.key}
-                aria-posinset={row.index + 1}
-                aria-setsize={songs.length}
-                className="absolute inset-x-0 top-0"
-                style={{ height: row.size, transform: `translateY(${row.start}px)` }}
-              >
-                <SongLibraryRow
-                  song={song}
-                  status={getStatus(song)}
-                  selected={selectedKey === song.key}
-                  onSelect={() => onSelect(song.key)}
-                />
-              </li>
-            )
-          })}
-        </ul>
-      </div>
+      <VirtualSongs
+        songs={songs}
+        label="曲库"
+        className="h-[clamp(18rem,62dvh,47.5rem)] p-1.5"
+        rowHeight={58}
+        renderSong={(song) => (
+          <SongLibraryRow
+            song={song}
+            status={getStatus(song)}
+            selected={selectedKey === song.key}
+            onSelect={() => onSelect(song.key)}
+          />
+        )}
+      />
     </section>
   )
 }

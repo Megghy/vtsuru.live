@@ -98,3 +98,27 @@ test('card list separates cover details and filters and keeps its actions availa
   await expect(second.getByRole('button', { name: '在线点歌' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
 })
+
+test('compact list virtualizes numbered rows and keeps point requests within a phone viewport', async ({
+  page,
+}) => {
+  await page.goto(`${hostUrl()}/@cover-fixture/songs?songTemplate=compact`)
+  const list = page.getByRole('region', { name: '紧凑列表' })
+  const first = list.getByRole('listitem').filter({ hasText: '曲目 01' })
+  await expect(first).toContainText('排队中')
+  await expect(first.getByRole('button', { name: '推荐' })).toBeVisible()
+  await first.getByRole('button', { name: '推荐' }).click()
+  await expect(list.getByRole('listitem')).toHaveCount(1)
+  await first.getByRole('button', { name: '推荐' }).click()
+  await expect.poll(() => list.getByRole('listitem').count()).toBeLessThan(30)
+  await list.evaluate((element) => {
+    element.scrollTop = element.scrollHeight
+  })
+  const last = list.getByRole('listitem').filter({ hasText: '曲目 60' })
+  await expect(last).toHaveAttribute('aria-posinset', '60')
+  await page.setViewportSize({ width: 360, height: 760 })
+  await last.getByRole('button', { name: '在线点歌：曲目 60' }).click()
+  await expect(page.getByRole('dialog', { name: '确认在线点歌' })).toContainText('曲目 60')
+  await page.keyboard.press('Escape')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+})

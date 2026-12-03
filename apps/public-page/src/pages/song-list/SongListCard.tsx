@@ -7,7 +7,7 @@ import {
   cn,
   songListTemplates,
 } from '@vtsuru/ui'
-import { Disc3, Play } from 'lucide-react'
+import { Disc3, ListPlus, Play } from 'lucide-react'
 
 import { resolveFileUrl } from '../../api/public-queries'
 import type { PublicSongItem } from '../../api/types'
@@ -147,12 +147,14 @@ export function SongListActions({
   onFavorite,
   onPreview,
   onRequest,
-}: SongListActionProps & { song: PublicSongItem }) {
+  compact = false,
+}: SongListActionProps & { song: PublicSongItem; compact?: boolean }) {
   const command = `${orderPrefix} ${song.name}`.trim()
   const audioUrl = previewAudioUrl(song)
   const webEligible = canRequestSongFromWeb(song, allowWebRequest)
+  const requestLabel = webEligible ? '在线点歌' : '复制点歌'
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-1">
+    <div className={cn('flex shrink-0 items-center', compact ? 'gap-0.5' : 'flex-wrap gap-1')}>
       <FavoriteSongButton
         name={song.name}
         selected={favorite}
@@ -172,21 +174,37 @@ export function SongListActions({
           </Button>
         </SimpleTooltip>
       )}
-      <CopyButton
-        text={command}
-        iconOnly
-        variant="ghost"
-        tooltip={`复制点歌指令：${command}`}
-        toastMessage={`已复制点歌指令：${command}`}
-      />
-      <Button
-        variant={webEligible ? 'default' : 'outline'}
-        size="xs"
-        disabled={Boolean(song.isDisabled)}
-        onClick={onRequest}
-      >
-        {webEligible ? '在线点歌' : '复制点歌'}
-      </Button>
+      {(!compact || webEligible) && (
+        <CopyButton
+          text={command}
+          iconOnly
+          variant="ghost"
+          tooltip={`复制点歌指令：${command}`}
+          toastMessage={`已复制点歌指令：${command}`}
+        />
+      )}
+      {compact ? (
+        <SimpleTooltip content={requestLabel}>
+          <Button
+            variant={webEligible ? 'default' : 'outline'}
+            size="icon-xs"
+            disabled={Boolean(song.isDisabled)}
+            onClick={onRequest}
+            aria-label={`${requestLabel}：${song.name}`}
+          >
+            <ListPlus />
+          </Button>
+        </SimpleTooltip>
+      ) : (
+        <Button
+          variant={webEligible ? 'default' : 'outline'}
+          size="xs"
+          disabled={Boolean(song.isDisabled)}
+          onClick={onRequest}
+        >
+          {requestLabel}
+        </Button>
+      )}
     </div>
   )
 }
