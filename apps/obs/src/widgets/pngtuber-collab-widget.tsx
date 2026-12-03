@@ -1,6 +1,6 @@
 import { getDefaultRealtimeBus } from '@vtsuru/api'
-import { Badge, cn, Progress } from '@vtsuru/ui/lite'
-import { useEffect, useState } from 'react'
+import { cn, Progress } from '@vtsuru/ui/lite'
+import { lazy, Suspense, useEffect, useState } from 'react'
 
 import { asRecord, readArray, readBool, readNum, readStr } from '../lib/obs-params'
 import {
@@ -86,37 +86,15 @@ function mapCollabMember(raw: unknown): CollabMemberItem {
   }
 }
 
-export function PngTuberCollabWidget({
-  roomCode = '',
-  config,
-  runtime,
-  mock,
-  debug,
-}: ObsWidgetRenderProps) {
-  const collabCfg = asRecord(config.collab) ?? {}
-  const gap = Math.max(0, Math.min(200, readNum(collabCfg, ['gap'], 32)))
-  const baseScale = Math.max(0.4, Math.min(2.0, readNum(collabCfg, ['scale'], 1)))
-  const layout = readStr(collabCfg, ['layout'], 'row')
-  const alignment = readStr(collabCfg, ['alignment'], 'bottom')
-  const spotlight = readBool(collabCfg, ['spotlight'], true)
-  const activeScale = Math.max(1.0, Math.min(1.25, readNum(collabCfg, ['activeScale'], 1.03)))
-  const inactiveOpacity = Math.max(
-    0.2,
-    Math.min(1.0, readNum(collabCfg, ['inactiveOpacity'], 0.75)),
-  )
-  const showNames = readBool(collabCfg, ['showNames'], true)
-  const showVolumeBar = readBool(collabCfg, ['showVolumeBar'], true)
-  const padding = Math.max(0, Math.min(80, readNum(collabCfg, ['padding'], 16)))
-
-  const [roomMembers, setRoomMembers] = useState<CollabMemberItem[]>([])
+function useRoomMembers(roomCode: string) {
+  const [roomMembers, setRoomMembers] = useState<CollabMemberItem[] | null>(null)
   const [closedReason, setClosedReason] = useState('')
 
   useEffect(() => {
-    const cleanCode = roomCode.trim().toUpperCase()
-    if (!cleanCode || mock) return
+    if (!roomCode) return
 
     const bus = getDefaultRealtimeBus()
-    const topic = `pngtuber:room:${cleanCode}`
+    const topic = `pngtuber:room:${roomCode}`
     const unsubs = [
       bus.subscribe(topic, 'room_snapshot', (payload) => {
         const rec = asRecord(payload)
@@ -133,13 +111,14 @@ export function PngTuberCollabWidget({
         const m = mapCollabMember(payload)
         if (!m.userId) return
         setRoomMembers((prev) => {
-          const idx = prev.findIndex((item) => item.userId === m.userId)
+          const members = prev ?? []
+          const idx = members.findIndex((item) => item.userId === m.userId)
           if (idx >= 0) {
-            const next = [...prev]
+            const next = [...members]
             next[idx] = m
             return next
           }
-          return [...prev, m]
+          return [...members, m]
         })
       }),
       bus.subscribe(topic, 'member_config', (payload) => {
@@ -147,90 +126,126 @@ export function PngTuberCollabWidget({
         const uid = readNum(rec, ['userId'], 0)
         if (!uid) return
         const mapped = mapCollabMember({ userId: uid, config: rec?.config })
-        setRoomMembers((prev) =>
-          prev.map((m) => (m.userId === uid ? { ...m, config: mapped.config } : m)),
+        setRoomMembers(
+          (prev) =>
+            prev?.map((m) => (m.userId === uid ? { ...m, config: mapped.config } : m)) ?? null,
         )
       }),
       bus.subscribe(topic, 'member_audio', (payload) => {
         const rec = asRecord(payload)
         const uid = readNum(rec, ['userId'], 0)
         if (!uid) return
-        setRoomMembers((prev) =>
-          prev.map((m) =>
-            m.userId === uid
-              ? {
-                  ...m,
-                  volume: readNum(rec, ['volume'], 0),
-                  isSpeaking: readBool(rec, ['isSpeaking'], false),
-                }
-              : m,
-          ),
+        setRoomMembers(
+          (prev) =>
+            prev?.map((m) =>
+              m.userId === uid
+                ? {
+                    ...m,
+                    volume: readNum(rec, ['volume'], 0),
+                    isSpeaking: readBool(rec, ['isSpeaking'], false),
+                  }
+                : m,
+            ) ?? null,
         )
       }),
       bus.subscribe(topic, 'member_control', (payload) => {
         const rec = asRecord(payload)
         const uid = readNum(rec, ['userId'], 0)
         if (!uid) return
-        setRoomMembers((prev) =>
-          prev.map((m) => {
-            if (m.userId !== uid) return m
-            const muted = rec?.muted !== undefined ? Boolean(rec.muted) : m.muted
-            const away = rec?.away !== undefined ? Boolean(rec.away) : m.away
-            return {
-              ...m,
-              expressionId:
-                rec?.expressionId !== undefined
-                  ? readStr(rec, ['expressionId'], m.expressionId)
-                  : m.expressionId,
-              muted,
-              away,
-              volume: muted || away ? 0 : readNum(rec, ['volume'], m.volume),
-              isSpeaking:
-                muted || away
-                  ? false
-                  : rec?.isSpeaking !== undefined
-                    ? Boolean(rec.isSpeaking)
-                    : m.isSpeaking,
-            }
-          }),
+        setRoomMembers(
+          (prev) =>
+            prev?.map((m) => {
+              if (m.userId !== uid) return m
+              const muted = rec?.muted !== undefined ? Boolean(rec.muted) : m.muted
+              const away = rec?.away !== undefined ? Boolean(rec.away) : m.away
+              return {
+                ...m,
+                expressionId:
+                  rec?.expressionId !== undefined
+                    ? readStr(rec, ['expressionId'], m.expressionId)
+                    : m.expressionId,
+                muted,
+                away,
+                volume: muted || away ? 0 : readNum(rec, ['volume'], m.volume),
+                isSpeaking:
+                  muted || away
+                    ? false
+                    : rec?.isSpeaking !== undefined
+                      ? Boolean(rec.isSpeaking)
+                      : m.isSpeaking,
+              }
+            }) ?? null,
         )
       }),
       bus.subscribe(topic, 'member_left', (payload) => {
         const rec = asRecord(payload)
         const uid = readNum(rec, ['userId'], 0)
         if (!uid) return
-        setRoomMembers((prev) => prev.filter((m) => m.userId !== uid))
+        setRoomMembers((prev) => prev?.filter((m) => m.userId !== uid) ?? null)
       }),
     ]
 
     return () => {
       for (const u of unsubs) u()
     }
-  }, [mock, roomCode])
+  }, [roomCode])
 
-  const fallbackRuntimeMembers = readArray(runtime, ['members'])
-  const members: CollabMemberItem[] = mock
-    ? MOCK_MEMBERS
-    : roomMembers.length > 0
-      ? roomMembers
-      : fallbackRuntimeMembers.map(mapCollabMember)
+  return { roomMembers, closedReason }
+}
 
-  if (!roomCode && !mock && members.length === 0) {
-    return (
-      <div className="rounded-lg border border-white/10 bg-slate-950/75 px-3.5 py-2 text-xs text-slate-300">
-        多人联动画面就绪 · 请在 URL 附加{' '}
-        <span className="font-mono text-sky-300">?room=房间码</span>
-      </div>
-    )
-  }
+const PngtuberCollabDebug = lazy(() => import('./pngtuber-collab-debug'))
 
-  if (members.length === 0) {
-    return (
-      <div className="rounded-lg border border-white/10 bg-slate-950/75 px-3.5 py-2 text-xs text-slate-300">
-        {closedReason || `联动房间 [${roomCode}] 就绪 · 等待成员加入…`}
-      </div>
-    )
-  }
+export function PngTuberCollabWidget(props: ObsWidgetRenderProps) {
+  const roomCode = props.roomCode?.trim().toUpperCase() ?? ''
+  return (
+    <CollabRoom
+      key={JSON.stringify([roomCode, props.mock])}
+      {...props}
+      roomCode={roomCode}
+    />
+  )
+}
+
+function mockMembers(count: number, speaker: number): CollabMemberItem[] {
+  return Array.from({ length: count }, (_, index) => {
+    const member = MOCK_MEMBERS[index] ?? {
+      ...MOCK_MEMBERS[0]!,
+      userId: 101 + index,
+      name: `队友 ${index + 1}`,
+    }
+    return { ...member, isSpeaking: index === speaker, volume: index === speaker ? 64 : 0 }
+  })
+}
+
+function CollabRoom({ roomCode = '', config, runtime, mock, debug }: ObsWidgetRenderProps) {
+  const collabCfg = asRecord(config.collab) ?? {}
+  const [debugHidden, setDebugHidden] = useState(false)
+  const [mockCount, setMockCount] = useState(mock ? MOCK_MEMBERS.length : 0)
+  const [speaker, setSpeaker] = useState(0)
+  const [gapOverride, setGapOverride] = useState<number>()
+  const [scaleOverride, setScaleOverride] = useState<number>()
+  const gap = gapOverride ?? Math.max(0, Math.min(200, readNum(collabCfg, ['gap'], 32)))
+  const baseScale = scaleOverride ?? Math.max(0.4, Math.min(2.0, readNum(collabCfg, ['scale'], 1)))
+  const layout = readStr(collabCfg, ['layout'], 'row')
+  const alignment = readStr(collabCfg, ['alignment'], 'bottom')
+  const spotlight = readBool(collabCfg, ['spotlight'], true)
+  const activeScale = Math.max(1.0, Math.min(1.25, readNum(collabCfg, ['activeScale'], 1.03)))
+  const inactiveOpacity = Math.max(
+    0.2,
+    Math.min(1.0, readNum(collabCfg, ['inactiveOpacity'], 0.75)),
+  )
+  const showNames = readBool(collabCfg, ['showNames'], true)
+  const showVolumeBar = readBool(collabCfg, ['showVolumeBar'], true)
+  const padding = Math.max(0, Math.min(80, readNum(collabCfg, ['padding'], 16)))
+
+  const { roomMembers, closedReason } = useRoomMembers(roomCode)
+  const members =
+    mockCount > 0
+      ? mockMembers(mockCount, speaker)
+      : (roomMembers ?? readArray(runtime, ['members']).map(mapCollabMember))
+  const emptyMessage = roomCode
+    ? closedReason || `联动房间 [${roomCode}] 就绪 · 等待成员加入…`
+    : '多人联动画面就绪 · 请在 URL 附加 ?room=房间码'
 
   const hasActiveSpeaker = spotlight && members.some((m) => m.isSpeaking)
   const layoutClass =
@@ -255,71 +270,93 @@ export function PngTuberCollabWidget({
           )
 
   return (
-    <div
-      className={cn('fixed inset-0 overflow-hidden select-none', layoutClass)}
-      style={{ gap, padding }}
-    >
-      {members.map((m) => {
-        const scale = spotlight && m.isSpeaking ? baseScale * activeScale : baseScale
-        const opacity = hasActiveSpeaker && !m.isSpeaking ? inactiveOpacity : 1
-        return (
-          <div
-            key={m.userId}
-            className={cn(
-              'flex flex-col items-center transition-all duration-200 ease-out',
-              m.isSpeaking && 'z-10',
-            )}
-            style={{
-              transform: `scale(${scale.toFixed(3)})`,
-              opacity,
-            }}
-          >
-            <div className="h-[280px] w-[220px]">
-              <PngtuberStage
-                cfg={m.config}
-                isSpeaking={m.isSpeaking}
-                volume={m.volume}
-                expressionId={m.expressionId}
-                muted={m.muted}
-                away={m.away}
-                fallbackName={m.name}
-              />
-            </div>
-            {showNames && (
-              <div
-                className={cn(
-                  'mt-1 flex flex-col items-center gap-1 rounded-full border bg-black/65 px-2.5 py-1 shadow-lg backdrop-blur-md',
-                  m.isSpeaking ? 'border-sky-400/80' : 'border-white/15',
-                )}
-              >
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-white">
-                  <span
-                    className={cn(
-                      'size-2 shrink-0 rounded-full',
-                      m.isSpeaking ? 'animate-pulse bg-emerald-400' : 'bg-white/30',
-                    )}
-                  />
-                  <span className="max-w-[120px] truncate">{m.name}</span>
-                </div>
-                {showVolumeBar && m.isSpeaking && (
-                  <Progress
-                    value={Math.min(100, Math.max(0, Math.round(m.volume)))}
-                    className="h-1 w-16 bg-white/20"
-                  />
-                )}
+    <>
+      <div
+        className={cn('pointer-events-none fixed inset-0 overflow-hidden select-none', layoutClass)}
+        data-pngtuber-collab
+        style={{ gap, padding }}
+      >
+        {members.map((m) => {
+          const scale = spotlight && m.isSpeaking ? baseScale * activeScale : baseScale
+          const opacity = hasActiveSpeaker && !m.isSpeaking ? inactiveOpacity : 1
+          return (
+            <div
+              key={m.userId}
+              data-speaking={m.isSpeaking}
+              className={cn(
+                'flex flex-col items-center transition-[transform,opacity] duration-200 ease-out',
+                m.isSpeaking && 'z-10',
+                alignment === 'top' && 'origin-top',
+                alignment === 'bottom' && 'origin-bottom',
+              )}
+              style={{
+                transform: `scale(${scale.toFixed(3)})`,
+                opacity,
+              }}
+            >
+              <div className="h-[280px] w-[220px]">
+                <PngtuberStage
+                  cfg={m.config}
+                  isSpeaking={m.isSpeaking}
+                  volume={m.volume}
+                  expressionId={m.expressionId}
+                  muted={m.muted}
+                  away={m.away}
+                  fallbackName={m.name}
+                />
               </div>
-            )}
-          </div>
-        )
-      })}
-      {debug && (
-        <Badge
-          variant="secondary"
-          className="fixed bottom-3 right-3 border-white/15 bg-slate-950/85 text-slate-200"
-        >
-          联动调试 · {members.length} 人
-        </Badge>
+              {showNames && (
+                <div
+                  className={cn(
+                    'mt-1 flex flex-col items-center gap-1 rounded-full border bg-black/65 px-2.5 py-1 shadow-lg backdrop-blur-md',
+                    m.isSpeaking ? 'border-sky-400/80' : 'border-white/15',
+                  )}
+                >
+                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-white">
+                    <span
+                      className={cn(
+                        'size-2 shrink-0 rounded-full',
+                        m.isSpeaking ? 'animate-pulse bg-emerald-400' : 'bg-white/30',
+                      )}
+                    />
+                    <span className="max-w-[120px] truncate">{m.name}</span>
+                  </div>
+                  {showVolumeBar && m.isSpeaking && (
+                    <Progress
+                      value={Math.min(100, Math.max(0, Math.round(m.volume)))}
+                      className="h-1 w-16 bg-white/20"
+                    />
+                  )}
+                </div>
+              )}
+            </div>
+          )
+        })}
+        {members.length === 0 && (
+          <p className="self-center rounded-lg border border-white/10 bg-slate-950/75 px-3.5 py-2 text-xs text-slate-300">
+            {emptyMessage}
+          </p>
+        )}
+      </div>
+      {(debug || mock) && !debugHidden && (
+        <Suspense>
+          <PngtuberCollabDebug
+            mock={mockCount > 0}
+            count={members.length}
+            gap={gap}
+            scale={baseScale}
+            onToggle={() => {
+              setMockCount(mockCount ? 0 : MOCK_MEMBERS.length)
+              setSpeaker(0)
+            }}
+            onCycle={() => setSpeaker((value) => (value + 1) % mockCount)}
+            onAdd={() => setMockCount((value) => value + 1)}
+            onGapChange={setGapOverride}
+            onScaleChange={setScaleOverride}
+            onClose={() => setDebugHidden(true)}
+          />
+        </Suspense>
       )}
-    </div>
+    </>
   )
 }
