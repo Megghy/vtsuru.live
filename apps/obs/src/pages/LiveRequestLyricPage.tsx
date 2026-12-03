@@ -163,7 +163,13 @@ function parsePlaybackPayload(raw: unknown, prev: PlaybackSnapshot): PlaybackSna
       : prev.baseTimeMs
   const lyricOffsetMs = readNum(body, ['lyricOffsetMs'], prev.lyricOffsetMs)
   const isPlaying = readBool(body, ['isPlaying', 'playing'], prev.isPlaying)
-  const lines = lrcRaw ? parseLrc(lrcRaw, transRaw || null, romajiRaw || null) : prev.lines
+  const sameRequest = requestId === prev.requestId && songTitle === prev.songTitle
+  const lines =
+    typeof body.lrc === 'string' || lrcRaw
+      ? parseLrc(lrcRaw, transRaw || null, romajiRaw || null)
+      : sameRequest
+        ? prev.lines
+        : []
 
   return {
     source,
@@ -286,7 +292,8 @@ export default function LiveRequestLyricPage({
       try {
         bc = new BroadcastChannel('vtsuru:playback-sync')
         bc.addEventListener('message', (ev: MessageEvent) => {
-          applyState(ev.data)
+          const localUserId = readNum(asRecord(ev.data), ['userId'])
+          if (!localUserId || localUserId === Number(id)) applyState(ev.data)
         })
       } catch {
         // Ignore isolated frame BroadcastChannel error
@@ -339,13 +346,7 @@ export default function LiveRequestLyricPage({
       let currentMs = 0
       if (snap.durationMs > 0 || snap.baseTimeMs > 0 || snap.isPlaying) {
         const elapsed = snap.isPlaying ? performance.now() - snap.receivedPerfMs : 0
-        currentMs = Math.max(
-          0,
-          snap.baseTimeMs +
-            elapsed +
-            (snap.lyricOffsetMs || activeSinging?.lyricOffsetMs || 0) +
-            offsetMs,
-        )
+        currentMs = Math.max(0, snap.baseTimeMs + elapsed + snap.lyricOffsetMs + offsetMs)
       } else if (activeSinging?.startSingAtMs) {
         currentMs = Math.max(
           0,

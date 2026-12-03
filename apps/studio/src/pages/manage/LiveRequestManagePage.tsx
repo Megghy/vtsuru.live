@@ -73,6 +73,7 @@ import { useCallback, useMemo, useState } from 'react'
 
 import { studioGet, studioPost, updateEnableFunctions } from '../../auth/account'
 import { useAccount } from '../../auth/useAccount'
+import { KaraokeWorkbench } from './live-request/karaoke/KaraokeWorkbench'
 import { LiveRequestHistoryTab } from './live-request/LiveRequestHistoryTab'
 import {
   LiveRequestObsPreview,
@@ -784,6 +785,7 @@ export default function LiveRequestManagePage() {
 
         <TabsContent
           value="queue"
+          keepMounted
           className="pt-1"
         >
           <div className="grid grid-cols-1 lg:grid-cols-[1fr_290px] gap-3.5 items-start">
@@ -913,6 +915,15 @@ export default function LiveRequestManagePage() {
                   </div>
                 </CardContent>
               </Card>
+
+              {singingItem && accountId && (
+                <KaraokeWorkbench
+                  key={singingItem.id}
+                  request={singingItem}
+                  userId={accountId}
+                  isDemoMode={isDemoMode}
+                />
+              )}
 
               {/* 待唱队列主卡 */}
               <Card>

@@ -2,6 +2,7 @@ import type {
   DanmakuUserInfo,
   QueueSortType,
   ResponseLiveRequestStatsModel,
+  ResponseSongModel,
   ResponseSongRequestModel,
   SettingSongRequest,
 } from '@vtsuru/api/generated'
@@ -41,6 +42,7 @@ type DanmakuUserLite = Partial<
 export interface LiveRequestItem {
   id: number
   songName: string
+  song?: ResponseSongModel
   status: SongRequestStatusValue
   from: SongRequestFromValue
   price?: number | null
@@ -190,6 +192,7 @@ export function normalizeLiveRequestItem(raw: ResponseSongRequestModel): LiveReq
   return {
     id: raw.id,
     songName: raw.songName,
+    song: raw.song,
     status: raw.status,
     from: raw.from,
     price: raw.price ?? null,
