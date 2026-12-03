@@ -34,6 +34,7 @@ interface MusicPlayerState {
   playNow: (track: DesktopMusicTrack) => Promise<void>
   playFromQueue: (id: string) => Promise<void>
   next: () => Promise<void>
+  startWaitingRequest: (prioritize: boolean, isCurrentAccount: () => boolean) => Promise<void>
   skipRequest: (request: QueueEntry) => Promise<void>
   toggle: () => Promise<void>
   seek: (seconds: number) => void
@@ -227,6 +228,13 @@ export const desktopMusicPlayer = createStore<MusicPlayerState>((set, get) => {
       const [entry] = await readQueue()
       if (!entry) throw new Error('待播队列为空')
       await play(entry.track, entry)
+    },
+    async startWaitingRequest(prioritize, isCurrentAccount) {
+      const [entry] = await readQueue()
+      const { currentRequest, playing, loading } = get()
+      if (entry && isCurrentAccount() && !loading && !currentRequest && (prioritize || !playing)) {
+        await play(entry.track, entry)
+      }
     },
     async skipRequest(request) {
       const [entry] = await readQueue()

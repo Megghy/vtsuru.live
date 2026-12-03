@@ -1,4 +1,4 @@
-import { expect, test, type WebSocketRoute } from '@playwright/test'
+import { expect, test, type Page, type WebSocketRoute } from '@playwright/test'
 
 import { serveBuiltHosts } from './fixtures/hosts'
 import { silentWave } from './fixtures/media'
@@ -459,9 +459,7 @@ function danmakuFrame(operation: number, message: unknown): Buffer {
   return frame
 }
 
-test('desktop applies account music request rules to room messages while off the music page', async ({
-  page,
-}) => {
+async function prepareRoomRequests(page: Page, orderMusicFirst = false) {
   const roomId = 1942
   const address = 'wss://desktop-music-fixture.example/ws'
   const sockets: WebSocketRoute[] = []
@@ -508,6 +506,7 @@ test('desktop applies account music request rules to room messages while off the
             musicRequest: {
               enabled: true,
               orderPrefix: '唱',
+              orderMusicFirst,
               onlyAllowLibrary: true,
               blacklist: ['禁歌'],
               requireFansMedal: true,
@@ -551,20 +550,23 @@ test('desktop applies account music request rules to room messages while off the
       },
     }),
   )
-  await page.route('**/api/music/resolve?*', (route) =>
-    route.fulfill({
-      json: {
-        code: 200,
-        data: { proxyStreamUrl: new URL('/music-fixture/online.wav', page.url()).href },
-      },
-    }),
+  await page.route('**/music-fixture/short.wav', (route) =>
+    route.fulfill({ contentType: 'audio/wav', body: silentWave(3) }),
   )
+  await page.route('**/api/music/resolve?*', (route) => {
+    const songId = new URL(route.request().url()).searchParams.get('id')
+    const filename = orderMusicFirst && songId === '42' ? 'short.wav' : 'online.wav'
+    const proxyStreamUrl = new URL(`/music-fixture/${filename}`, page.url()).href
+    return route.fulfill({ json: { code: 200, data: { proxyStreamUrl } } })
+  })
   await page.reload()
-  await page.getByRole('button', { name: 'EventFetcher', exact: true }).click()
-  await page.getByRole('button', { name: '启动采集' }).click()
-  await expect(page.getByText('openlive 已连')).toBeVisible()
-  await expect(page.getByRole('button', { name: '上报:在线' })).toBeVisible()
-  await expect.poll(() => sockets.length).toBeGreaterThan(1)
+  async function connect() {
+    await page.getByRole('button', { name: 'EventFetcher', exact: true }).click()
+    await page.getByRole('button', { name: '启动采集' }).click()
+    await expect(page.getByText('openlive 已连')).toBeVisible()
+    await expect(page.getByRole('button', { name: '上报:在线' })).toBeVisible()
+    expect(sockets).toHaveLength(1)
+  }
   let sequence = 0
   const emit = (
     uid: number,
@@ -587,6 +589,16 @@ test('desktop applies account music request rules to room messages while off the
       }),
     )
   }
+  return { connect, emit, roomId }
+}
+
+test('desktop applies account music request rules to room messages while off the music page', async ({
+  page,
+}) => {
+  const { connect, emit, roomId } = await prepareRoomRequests(page)
+  await page.getByRole('button', { name: '播放 本地伴奏.wav' }).click()
+  await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
+  await connect()
   emit(1, '唱 晴天')
   await expect(page.getByText(/观众 1 · 未达到粉丝牌要求/)).toBeVisible()
   emit(2, '唱 禁歌', { medal: 3 })
@@ -627,4 +639,24 @@ test('desktop applies account music request rules to room messages while off the
   await expect(page.getByRole('list', { name: '播放历史' })).toContainText('晚安')
   emit(4, '换一首')
   await expect(page.getByText('暂无播放曲目')).toBeVisible()
+})
+
+test('prioritized desktop requests interrupt background audio and advance in queue order', async ({
+  page,
+}) => {
+  const { connect, emit } = await prepareRoomRequests(page, true)
+  await page.getByRole('button', { name: '播放 本地伴奏.wav' }).click()
+  await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
+  await connect()
+  emit(2, '唱 晴天', { medal: 3 })
+  await page.getByRole('button', { name: '点歌控制台' }).click()
+  const history = page.getByRole('list', { name: '播放历史' })
+  const rows = page.getByRole('list', { name: '待播队列' }).getByRole('listitem')
+  await expect(history).toContainText('晴天')
+  await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
+  emit(4, '唱 晚安', { guard: 3 })
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText('晚安')
+  await expect(history).toContainText('晚安')
+  await expect(rows).toHaveCount(0)
 })

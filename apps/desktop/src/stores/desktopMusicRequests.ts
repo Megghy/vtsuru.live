@@ -171,7 +171,8 @@ export function startDesktopMusicRequests() {
     event: DanmakuEventModel,
     action: RequestCommand,
   ) {
-    if (!active || desktopAuthStore.getState().account?.id !== account.id) return
+    const isCurrentAccount = () => active && desktopAuthStore.getState().account?.id === account.id
+    if (!isCurrentAccount()) return
     if (scope !== account.id) {
       cooldowns.clear()
       scope = account.id
@@ -206,7 +207,7 @@ export function startDesktopMusicRequests() {
     if (deniedByKeyword(settings, songName)) throw new Error('歌名命中点歌黑名单')
     validateQueue(desktopMusicPlayer.getState().queue, settings, userKey)
     const song = await findSong(account.id, settings, songName)
-    if (!active || desktopAuthStore.getState().account?.id !== account.id) return
+    if (!isCurrentAccount()) return
     if (!song) throw new Error(`未找到可播放曲目《${songName}》`)
     const artist = song.author?.join(' / ')
     if (deniedByKeyword(settings, `${song.name} ${artist ?? ''}`))
@@ -217,8 +218,7 @@ export function startDesktopMusicRequests() {
       pinned: event.guardLevel > 0 && settings.guardAutoPin,
     }
     await player.append({ source: 'library', song, title: song.name, artist }, meta, (queue) => {
-      if (!active || desktopAuthStore.getState().account?.id !== account.id)
-        throw new Error('点歌账号已切换')
+      if (!isCurrentAccount()) throw new Error('点歌账号已切换')
       validateQueue(queue, settings, userKey, song)
     })
     if (!bypass && settings.orderCooldown > 0) {
@@ -226,6 +226,7 @@ export function startDesktopMusicRequests() {
       for (const [key, expiresAt] of cooldowns) if (expiresAt <= now) cooldowns.delete(key)
       cooldowns.set(userKey, now + settings.orderCooldown * 1000)
     }
+    await player.startWaitingRequest(settings.orderMusicFirst, isCurrentAccount)
   }
 
   const unsubscribe = danmakuClientStore.getState().onEvent((event) => {

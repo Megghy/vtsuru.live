@@ -144,7 +144,6 @@ export function ClientFetcherPage() {
                 size="sm"
                 variant="destructive"
                 onClick={() => {
-                  danmaku.stop()
                   void fetcher.stop()
                 }}
               >
@@ -154,10 +153,8 @@ export function ClientFetcherPage() {
             ) : (
               <Button
                 size="sm"
-                onClick={() => {
-                  void danmaku.start(danmaku.mode)
-                  void fetcher.start(danmaku.mode)
-                }}
+                disabled={fetcher.state === 'connecting'}
+                onClick={() => void fetcher.start(danmaku.mode)}
               >
                 <Play className="size-3.5 mr-1.5" />
                 启动采集
