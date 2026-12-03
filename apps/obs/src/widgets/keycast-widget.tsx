@@ -230,9 +230,9 @@ export function KeycastWidget({ config, subscribeFrame, subscribeAction }: ObsWi
   const opacity = Math.max(20, Math.min(100, readNum(config, ['opacity'], 100)))
   const fontCss = useWidgetGoogleFont(readStr(config, ['fontFamily'], ''))
 
-  if (displayMode === 'stream') {
+  if (displayMode !== 'stream') {
     return (
-      <KeycastStreamCanvas
+      <KeycastKeyboardCanvas
         layoutPreset={layoutPreset}
         showMouse={showMouse}
         showKeyCount={showKeyCount}
@@ -251,7 +251,7 @@ export function KeycastWidget({ config, subscribeFrame, subscribeAction }: ObsWi
   }
 
   return (
-    <KeycastOverlayChips
+    <KeycastStreamChips
       direction={direction}
       maxKeys={maxKeys}
       fadeDelayMs={fadeDelayMs}
@@ -267,7 +267,7 @@ export function KeycastWidget({ config, subscribeFrame, subscribeAction }: ObsWi
   )
 }
 
-function KeycastOverlayChips({
+function KeycastStreamChips({
   direction,
   maxKeys,
   fadeDelayMs,
@@ -452,7 +452,7 @@ function KeycastOverlayChips({
   )
 }
 
-function KeycastStreamCanvas({
+function KeycastKeyboardCanvas({
   layoutPreset,
   showMouse,
   showKeyCount,

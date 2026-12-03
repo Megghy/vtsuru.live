@@ -195,7 +195,9 @@ export function KeycastPanel({ state, patchState, sendAction }: WidgetPanelProps
         </div>
         <Button
           variant="outline"
-          onClick={() => sendAction({ type: 'SIMULATE_KEY', key: 'Space' })}
+          onClick={() =>
+            sendAction({ type: 'KEY_PRESS', payload: { code: 'Space', label: 'Space' } })
+          }
         >
           模拟按键触发
         </Button>
