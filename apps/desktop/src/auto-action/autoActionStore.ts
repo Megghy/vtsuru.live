@@ -8,6 +8,12 @@ import { danmakuClientStore } from '../stores/danmakuClientStore'
 import { desktopAuthStore } from '../stores/desktopAuthStore'
 import { infoStore, subscribeLiveEdgeChange } from '../stores/infoStore'
 import { desktopKvGet, desktopKvSet } from '../tauri/storage'
+import {
+  watchQueueEvents,
+  watchSongRequestEvents,
+  type EmitAutoActionEvent,
+} from './autoActionQueueEvents'
+import { watchCheckInResults, watchPointOrders } from './autoActionUserEvents'
 import { executeConfiguredAction } from './executeConfiguredAction'
 import {
   buildExecutionContext,
@@ -184,6 +190,19 @@ function matchTriggerConfig(
       if (cfg.scMinPrice !== undefined && price < cfg.scMinPrice) return false
       if (cfg.scMaxPrice !== undefined && price > cfg.scMaxPrice) return false
     }
+  } else if (trigger === TriggerType.POINT_REDEEM) {
+    const order = event.pointOrder as
+      | { goodsId: number; goodsName: string; isFree: boolean }
+      | undefined
+    if (!order) return false
+    if (cfg.pointIncludeFree === false && order.isFree) return false
+    if (cfg.pointGoodsIds?.length && !cfg.pointGoodsIds.includes(order.goodsId)) return false
+    const name = order.goodsName.toLowerCase()
+    if (
+      cfg.pointGoodsNameKeywords?.length &&
+      !cfg.pointGoodsNameKeywords.some((keyword) => name.includes(keyword.toLowerCase()))
+    )
+      return false
   } else if (trigger === TriggerType.ENTER) {
     if (cfg.filterMode === 'guard' && guardLevel <= 0) return false
     if (cfg.filterMode === 'medal' && medalLevel < (cfg.enterMedalMinLevel ?? 1)) return false
@@ -336,6 +355,95 @@ function rebuildSchedulers() {
   }
 }
 
+function createActionContext(event?: Record<string, unknown>, dryRun = false) {
+  return buildExecutionContext(
+    event,
+    {
+      room: { title: infoStore.getState().roomInfo?.title || '直播间' },
+      reason: event?.reason,
+      account: event?.account,
+      song: event?.song,
+      queue: event?.queue,
+      pointOrder: event?.pointOrder,
+      point: event?.pointOrder,
+      checkin: event?.checkin,
+    },
+    dryRun,
+  )
+}
+
+function bindWebsiteEvents(emit: EmitAutoActionEvent, onError: (error: unknown) => void) {
+  const { account, isDemoMode } = desktopAuthStore.getState()
+  if (!account || isDemoMode) return () => {}
+  const owner = account.id
+  const sources = [
+    {
+      triggers: [TriggerType.SONG_REQUEST, TriggerType.SONG_START],
+      watch: () => watchSongRequestEvents(owner, emit, onError),
+    },
+    {
+      triggers: [TriggerType.QUEUE_JOIN, TriggerType.QUEUE_NEXT_BATCH],
+      watch: () => watchQueueEvents(owner, emit, onError),
+    },
+    { triggers: [TriggerType.POINT_REDEEM], watch: () => watchPointOrders(owner, emit) },
+    {
+      triggers: [],
+      watch: () =>
+        watchCheckInResults(
+          owner,
+          () => {
+            const info = infoStore.getState()
+            return {
+              config: autoActionStore.getState().checkInConfig,
+              liveStartedAt: info.isLiveStreaming ? info.streamingInfo.liveStartTimeMs : null,
+            }
+          },
+          (template, event) => {
+            const rule = createDefaultAutoActionItem(TriggerType.DANMAKU)
+            rule.id = 'server-checkin'
+            rule.name = '服务端签到回复'
+            rule.template = template
+            const workflow = ruleToFlow(rule)
+            const node = workflow.nodes.find(({ type }) => type === 'action')!
+            void executeActionNode(workflow, node, createActionContext(event), false).catch(onError)
+          },
+        ),
+    },
+  ]
+  const active = new Map<(typeof sources)[number], () => void>()
+  function sync(state: AutoActionState) {
+    for (const source of sources) {
+      const enabled = source.triggers.length
+        ? state.workflows.some(
+            (rule) =>
+              rule.enabled &&
+              state.enabledTriggerTypes[rule.primaryTrigger] &&
+              source.triggers.includes(rule.primaryTrigger),
+          )
+        : state.checkInConfig.enabled && state.checkInConfig.sendReply
+      const unsubscribe = active.get(source)
+      if (enabled && !unsubscribe) active.set(source, source.watch())
+      if (!enabled && unsubscribe) {
+        unsubscribe()
+        active.delete(source)
+      }
+    }
+  }
+  sync(autoActionStore.getState())
+  const unsubscribe = autoActionStore.subscribe((state, previous) => {
+    if (
+      state.workflows !== previous.workflows ||
+      state.enabledTriggerTypes !== previous.enabledTriggerTypes ||
+      state.checkInConfig !== previous.checkInConfig
+    )
+      sync(state)
+  })
+  return () => {
+    unsubscribe()
+    for (const dispose of active.values()) dispose()
+  }
+}
+
 export const autoActionStore = createStore<AutoActionState>((set, get) => ({
   workflows: [],
   enabledTriggerTypes: Object.fromEntries(Object.values(TriggerType).map((t) => [t, true])),
@@ -396,14 +504,14 @@ export const autoActionStore = createStore<AutoActionState>((set, get) => ({
     }))
 
     let lastDisconnectAt = -Infinity
-    const runEvent = (trigger: TriggerType, event: Record<string, unknown>) => {
-      void get()
-        .runTrigger(trigger, event)
-        .catch((error: unknown) => {
-          toast.error('自动操作执行失败', { description: String(error) })
-        })
+    const reportError = (error: unknown) => {
+      toast.error('自动操作执行失败', { description: String(error) })
+    }
+    const runEvent: EmitAutoActionEvent = (trigger, event) => {
+      void get().runTrigger(trigger, event).catch(reportError)
     }
     unsubEvents = [
+      bindWebsiteEvents(runEvent, reportError),
       danmakuClientStore.getState().onEvent((ev: DanmakuEventModel) => {
         const triggerMap: Partial<Record<DanmakuEventModel['kind'], TriggerType>> = {
           danmaku: TriggerType.DANMAKU,
@@ -549,11 +657,7 @@ export const autoActionStore = createStore<AutoActionState>((set, get) => ({
       return w.primaryTrigger === trigger
     })
 
-    const ctx = buildExecutionContext(
-      event,
-      { room: { title: infoStore.getState().roomInfo?.title || '直播间' } },
-      dryRun,
-    )
+    const ctx = createActionContext(event, dryRun)
     const results: Array<{
       workflowId: string
       nodeId: string
@@ -571,7 +675,7 @@ export const autoActionStore = createStore<AutoActionState>((set, get) => ({
         if (trigCfg.onlyDuringLive && !isLive) continue
         if (!matchTriggerConfig(trigger, trigCfg, event)) continue
         if (trigCfg.preventRepeat && event) {
-          const userKey = String(event.uid || event.uname || '')
+          const userKey = String(event.uid || event.openId || event.uname || '')
           if (userKey) {
             const seen = sentUsersMap.get(wf.id) ?? new Set()
             if (seen.has(userKey)) continue

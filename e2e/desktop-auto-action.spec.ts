@@ -1,8 +1,36 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
-import { serveBuiltHosts } from './fixtures/hosts'
+import { createDefaultAutoActionItem, ruleToFlow } from '../apps/desktop/src/auto-action/flowMapper'
+import {
+  ActionType,
+  TriggerType,
+  type AutoActionWorkflow,
+} from '../apps/desktop/src/auto-action/types'
+import { mockRealtimeGateway, serveBuiltHosts } from './fixtures/hosts'
 
 const baseUrl = serveBuiltHosts(test)
+
+function savedWorkflows(page: Page): Promise<AutoActionWorkflow[]> {
+  return page.evaluate(
+    () =>
+      new Promise<AutoActionWorkflow[]>((resolve, reject) => {
+        const open = indexedDB.open('vtsuru.desktop')
+        open.onerror = () => reject(open.error)
+        open.onsuccess = () => {
+          const db = open.result
+          const request = db.transaction('kv').objectStore('kv').get('autoAction.workflows.v2')
+          request.onsuccess = () => {
+            db.close()
+            resolve(request.result?.value ?? [])
+          }
+          request.onerror = () => {
+            db.close()
+            reject(request.error)
+          }
+        }
+      }),
+  )
+}
 
 test('desktop keeps OBS filter settings and reports a disconnected device when executing a rule', async ({
   page,
@@ -21,6 +49,14 @@ test('desktop keeps OBS filter settings and reports a disconnected device when e
   await page.getByLabel('OBS 源名称').fill('摄像机')
   await page.getByLabel('OBS 滤镜名称').fill('色键')
   await page.getByRole('switch', { name: '启用滤镜' }).click()
+  await expect
+    .poll(
+      async () =>
+        (await savedWorkflows(page))
+          .flatMap(({ nodes }) => nodes)
+          .find(({ data }) => data.actionType === ActionType.OBS_FILTER_ENABLED)?.data.actionConfig,
+    )
+    .toMatchObject({ obsSourceName: '摄像机', obsFilterName: '色键', obsFilterEnabled: false })
 
   await page.reload()
   const rule = page.locator('div').filter({ has: page.getByRole('button', { name: '画布编辑' }) })
@@ -60,8 +96,80 @@ test('following rules run on the fetcher page after restarting the desktop works
   await page.getByRole('combobox').last().click()
   await page.getByRole('option', { name: /桌面通知\/提示音/ }).click()
   await page.getByPlaceholder('感谢 {{user.name}} !').fill('已收到关注事件')
+  await expect
+    .poll(async () =>
+      (await savedWorkflows(page))
+        .flatMap(({ nodes }) => nodes)
+        .some(({ data }) => data.template === '已收到关注事件'),
+    )
+    .toBe(true)
 
   await page.goto(`${baseUrl()}/client/fetcher`)
   await page.getByRole('button', { name: '注入模拟关注' }).click()
   await expect(page.getByText('已收到关注事件', { exact: true })).toBeVisible()
+})
+
+test('desktop receives owner point orders while the automation page is closed', async ({
+  page,
+}) => {
+  const setupUrl = `${baseUrl()}/automation-test-setup`
+  await page.route(setupUrl, (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }),
+  )
+  await page.route('**/api/account/self', (route) =>
+    route.fulfill({
+      json: { code: 200, data: { id: 42, name: '自动化测试主播', biliRoomId: 123 } },
+    }),
+  )
+  const topics: unknown[] = []
+  await mockRealtimeGateway(page, (target, args) => {
+    if (target !== 'Subscribe' || args[0] !== 'user:events:42') return undefined
+    topics.push(args[0])
+    return [
+      'user:events:42',
+      'PointOrderRedeemed',
+      {
+        orderId: 7,
+        goodsId: 10,
+        goodsName: '纸飞机',
+        buyerName: '小满',
+        point: 5,
+      },
+    ]
+  })
+  const rule = createDefaultAutoActionItem(TriggerType.POINT_REDEEM, ActionType.SEND_NOTIFICATION)
+  rule.template = '{{user.name}}兑换了{{pointOrder.goodsName}}'
+  rule.triggerConfig = { pointGoodsIds: [10] }
+  await page.goto(setupUrl)
+  await page.evaluate(
+    (workflow) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('vtsuru.desktop', 10)
+        open.onupgradeneeded = () =>
+          open.result
+            .createObjectStore('kv', { keyPath: 'key' })
+            .createIndex('updatedAt', 'updatedAt')
+        open.onerror = () => reject(open.error)
+        open.onsuccess = () => {
+          const db = open.result
+          const transaction = db.transaction('kv', 'readwrite')
+          transaction
+            .objectStore('kv')
+            .put({ key: 'autoAction.workflows.v2', value: [workflow], updatedAt: Date.now() })
+          transaction.oncomplete = () => {
+            db.close()
+            resolve()
+          }
+          transaction.onerror = () => {
+            db.close()
+            reject(transaction.error)
+          }
+        }
+      }),
+    ruleToFlow(rule),
+  )
+
+  await page.goto(`${baseUrl()}/client?token=fixture-token`)
+  await expect(page.getByText('小满兑换了纸飞机', { exact: true })).toBeVisible()
+  expect(topics).toEqual(['user:events:42'])
 })

@@ -1,3 +1,4 @@
+import { QueueStatus, SongRequestStatus } from '@vtsuru/api/generated'
 import type { DanmakuEventModel } from '@vtsuru/danmaku'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
@@ -17,6 +18,11 @@ const fixture = vi.hoisted(() => ({
     phase: undefined as ((current: PhaseSnapshot, previous: PhaseSnapshot) => void) | undefined,
   },
   notify: vi.fn(),
+  sendDanmaku: vi.fn(),
+  songSnapshot: vi.fn(),
+  queueSnapshot: vi.fn(),
+  handlers: new Map<string, (data?: unknown) => void>(),
+  auth: { isDemoMode: true, account: { id: 12, biliRoomId: 34 } },
   storage: new Map<string, unknown>(),
   account: { isValid: true, mid: 100, cookie: 'fixture' },
   publish: vi.fn(),
@@ -29,7 +35,30 @@ const fixture = vi.hoisted(() => ({
   deleteDynamic: vi.fn(),
 }))
 
-vi.mock('@vtsuru/api', () => ({ getDefaultRealtimeBus: () => ({ publish: fixture.publish }) }))
+vi.mock('@vtsuru/api', () => ({
+  unwrapOk: (response: { data: unknown }) => response.data,
+  getDefaultRealtimeBus: () => ({
+    publish: fixture.publish,
+    subscribe(
+      topic: string,
+      event: string,
+      handler: (data?: unknown) => void,
+      _key: string,
+      status?: (connected: boolean) => void,
+    ) {
+      const key = `${topic}/${event}`
+      fixture.handlers.set(key, handler)
+      status?.(true)
+      return () => fixture.handlers.delete(key)
+    },
+  }),
+}))
+vi.mock('@vtsuru/api/generated/live-request', () => ({
+  getApiLiveRequestGetActive: fixture.songSnapshot,
+}))
+vi.mock('@vtsuru/api/generated/queue', () => ({
+  getApiQueueGetActiveAndSettings: fixture.queueSnapshot,
+}))
 vi.mock('@vtsuru/ui', () => ({ toast: { success: vi.fn() } }))
 vi.mock('../api/biliLiveApi', () => ({
   publishBiliTextDynamic: fixture.publishDynamic,
@@ -37,7 +66,12 @@ vi.mock('../api/biliLiveApi', () => ({
   deleteBiliDynamic: fixture.deleteDynamic,
 }))
 vi.mock('../stores/biliAccountStore', () => ({
-  biliAccountStore: { getState: () => ({ getMainAccount: () => fixture.account }) },
+  biliAccountStore: {
+    getState: () => ({
+      getMainAccount: () => fixture.account,
+      sendLiveDanmaku: fixture.sendDanmaku,
+    }),
+  },
   subscribeCookieInvalid: () => () => {},
 }))
 vi.mock('../stores/danmakuClientStore', () => ({
@@ -59,10 +93,12 @@ vi.mock('../stores/danmakuClientStore', () => ({
   },
 }))
 vi.mock('../stores/desktopAuthStore', () => ({
-  desktopAuthStore: { getState: () => ({ account: { id: 12, biliRoomId: 34 } }) },
+  desktopAuthStore: { getState: () => fixture.auth },
 }))
 vi.mock('../stores/infoStore', () => ({
-  infoStore: { getState: () => ({ isLiveStreaming: true }) },
+  infoStore: {
+    getState: () => ({ isLiveStreaming: true, streamingInfo: { liveStartTimeMs: 1000 } }),
+  },
   subscribeLiveEdgeChange: () => () => {},
 }))
 vi.mock('../stores/obsStore', () => ({
@@ -92,6 +128,7 @@ beforeEach(() => {
   vi.resetAllMocks()
   fixture.storage.clear()
   fixture.account.mid = 100
+  fixture.auth.isDemoMode = true
   autoActionStore.setState({ workflows: [], history: { danmaku: [], privateMsg: [], command: [] } })
 })
 
@@ -218,4 +255,84 @@ it('subscribes to follow and unexpected disconnect events for the desktop sessio
   autoActionStore.getState().dispose()
   expect(fixture.listeners.event).toBeUndefined()
   expect(fixture.listeners.phase).toBeUndefined()
+})
+
+it('hydrates the website snapshot without replaying old requests, then emits queue and song transitions', async () => {
+  fixture.auth.isDemoMode = false
+  const user = { name: '小满', uid: 1 }
+  const old = { id: 1, status: SongRequestStatus.Waiting, songName: '旧歌', user }
+  const next = { id: 2, status: SongRequestStatus.Waiting, songName: '新歌', user }
+  fixture.songSnapshot
+    .mockResolvedValueOnce({ data: [old] })
+    .mockResolvedValue({ data: [old, { ...next, status: SongRequestStatus.Singing }] })
+  const entries = [
+    { id: 1, status: QueueStatus.Waiting, user },
+    { id: 2, status: QueueStatus.Waiting, user: { name: '小鹿', uid: 2 } },
+  ]
+  fixture.queueSnapshot
+    .mockResolvedValueOnce({ data: { queue: [entries[0]], setting: { teamSize: 2 } } })
+    .mockResolvedValue({
+      data: {
+        queue: entries.map((item) => ({ ...item, status: QueueStatus.Progressing })),
+        setting: { teamSize: 2 },
+      },
+    })
+  await autoActionStore.getState().init()
+  const templates = {
+    [TriggerType.SONG_REQUEST]: '收到 {{song.name}}',
+    [TriggerType.SONG_START]: '开唱 {{song.name}}',
+    [TriggerType.QUEUE_JOIN]: '加入 {{user.name}}',
+    [TriggerType.QUEUE_NEXT_BATCH]: '请上场 {{queue.users}}',
+  } as const
+  for (const [trigger, template] of Object.entries(templates)) {
+    const rule = createDefaultAutoActionItem(trigger as TriggerType, ActionType.SEND_NOTIFICATION)
+    rule.template = template
+    await autoActionStore.getState().createFromRule(rule)
+  }
+  expect(fixture.notify).not.toHaveBeenCalled()
+  const songChanged = fixture.handlers.get('obs:display:live-request:12/Changed')!
+  const queueChanged = fixture.handlers.get('obs:display:queue:12/Changed')!
+  songChanged()
+  songChanged()
+  queueChanged()
+  queueChanged()
+  await vi.waitFor(() => expect(autoActionStore.getState().history.command).toHaveLength(4))
+  expect(fixture.notify.mock.calls.map(([options]) => options.body)).toEqual(
+    expect.arrayContaining(['收到 新歌', '开唱 新歌', '加入 小鹿', '请上场 小满、小鹿']),
+  )
+})
+
+it('filters and deduplicates point orders and uses signed-in check-in responses', async () => {
+  fixture.auth.isDemoMode = false
+  const state = autoActionStore.getState()
+  await state.init()
+  const rule = createDefaultAutoActionItem(TriggerType.POINT_REDEEM, ActionType.SEND_NOTIFICATION)
+  rule.template = '{{user.name}}兑换了{{pointOrder.goodsName}}'
+  rule.triggerConfig = { pointGoodsIds: [5], pointIncludeFree: false }
+  await state.createFromRule(rule)
+  const onOrder = fixture.handlers.get('user:events:12/PointOrderRedeemed')!
+  const order = { OrderId: 1, GoodsId: 5, GoodsName: '闪亮徽章', BuyerName: '小满', Point: 15 }
+  onOrder({ ...order, OrderId: 2, IsFree: true })
+  onOrder({ ...order, OrderId: 3, GoodsId: 55 })
+  onOrder(order)
+  onOrder(order)
+  expect(fixture.handlers.has('user:events:12/CheckInResult')).toBe(false)
+  await state.updateCheckInConfig({
+    enabled: true,
+    sendReply: true,
+    successAction: '{{user.name}}签到，{{checkin.points}}分',
+    cooldownAction: '已签到',
+    earlyBird: { enabled: true, successAction: '早鸟第{{checkin.todayRank}}位' },
+  })
+  const onCheckIn = fixture.handlers.get('user:events:12/CheckInResult')!
+  onCheckIn({ Status: 0, TodayRank: 3, Timestamp: 5000, Event: { UName: '小满', UId: 1 } })
+  onCheckIn({ Status: 1, Timestamp: 5100, Event: { UName: '小满', UId: 1 } })
+  onCheckIn({ Status: 0, Points: 5, Timestamp: 3_600_000, Event: { UName: '小满', UId: 1 } })
+  await vi.waitFor(() => expect(autoActionStore.getState().history.danmaku).toHaveLength(3))
+  expect(fixture.notify.mock.calls.map(([options]) => options.body)).toEqual(['小满兑换了闪亮徽章'])
+  expect(fixture.sendDanmaku.mock.calls).toEqual([
+    [34, '早鸟第3位'],
+    [34, '已签到'],
+    [34, '小满签到，5分'],
+  ])
 })
