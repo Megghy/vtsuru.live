@@ -37,7 +37,6 @@ import {
   Bell,
   Cloud,
   Download,
-  FileArchive,
   Play,
   QrCode,
   RefreshCw,
@@ -50,6 +49,7 @@ import {
 import { useEffect, useRef, useState } from 'react'
 
 import { generateBiliQrLogin, pollBiliQrLogin } from '../api/biliAuthApi'
+import { ClientDiagnosticsPanel } from '../components/ClientDiagnosticsPanel'
 import { SectionCard } from '../components/SectionCard'
 import { useBiliAccountStore } from '../stores/biliAccountStore'
 import { useDanmakuClientStore } from '../stores/danmakuClientStore'
@@ -512,7 +512,8 @@ export function ClientSettingsPage() {
         <TabsList>
           <TabsTrigger value="general">常规与采集</TabsTrigger>
           <TabsTrigger value="notify">通知与提示音</TabsTrigger>
-          <TabsTrigger value="backup">备份与诊断导出</TabsTrigger>
+          <TabsTrigger value="backup">备份与恢复</TabsTrigger>
+          <TabsTrigger value="diagnostics">诊断日志</TabsTrigger>
         </TabsList>
 
         <TabsContent
@@ -706,28 +707,15 @@ export function ClientSettingsPage() {
                     e.target.value = ''
                   }}
                 />
-
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() =>
-                    void ops.exportDiagnosticsZip().then((blob) => {
-                      const url = URL.createObjectURL(blob)
-                      const a = document.createElement('a')
-                      a.href = url
-                      a.download = `vtsuru-diagnostics-${Date.now()}.zip`
-                      a.click()
-                      URL.revokeObjectURL(url)
-                      toast.success('已导出排障诊断包 ZIP')
-                    })
-                  }
-                >
-                  <FileArchive className="size-3.5 mr-1.5" />
-                  导出诊断报告 ZIP
-                </Button>
               </div>
             </div>
           </SectionCard>
+        </TabsContent>
+        <TabsContent
+          value="diagnostics"
+          className="mt-4"
+        >
+          <ClientDiagnosticsPanel />
         </TabsContent>
       </Tabs>
     </div>

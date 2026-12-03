@@ -9,7 +9,6 @@ import {
   isTauriRuntime,
   safeInvoke,
   strictInvoke,
-  type ClientDiagnosticsInfo,
   type ManagedToolSnapshot,
 } from '../tauri/runtime'
 import { desktopKvGet, desktopKvSet, exportDesktopKvEntries } from '../tauri/storage'
@@ -168,7 +167,6 @@ interface OpsState {
   routineConfig: LiveRoutineConfig
   routineRunning: boolean
   routineLogs: string[]
-  diagnostics: ClientDiagnosticsInfo | null
   init: () => Promise<void>
   refreshManagedTools: () => Promise<void>
   launchTool: (tool: 'obs' | 'vts') => Promise<void>
@@ -189,10 +187,8 @@ interface OpsState {
   updateRoutineConfig: (patch: Partial<LiveRoutineConfig>) => Promise<void>
   executeStartRoutine: () => Promise<void>
   executeStopRoutine: () => Promise<void>
-  refreshDiagnostics: () => Promise<void>
   exportBackupZip: () => Promise<Blob>
   importBackupZip: (file: File) => Promise<{ importedKeys: number }>
-  exportDiagnosticsZip: () => Promise<Blob>
 }
 
 const opsShortcuts = createOwnedShortcuts()
@@ -205,7 +201,6 @@ export const opsStore = createStore<OpsState>((set, get) => ({
   routineConfig: DEFAULT_ROUTINE,
   routineRunning: false,
   routineLogs: [],
-  diagnostics: null,
 
   async init() {
     const [shortcuts, routine] = await Promise.all([
@@ -496,25 +491,6 @@ export const opsStore = createStore<OpsState>((set, get) => ({
     }
   },
 
-  async refreshDiagnostics() {
-    if (!isTauriRuntime()) {
-      set({
-        diagnostics: {
-          version: '2.0.0-web',
-          os: navigator.platform,
-          arch: 'x86_64',
-          autostartLaunch: false,
-          rpc: { running: false, port: 29304, connections: 0 },
-          ffmpeg: { available: false },
-          logFiles: ['web-preview.log'],
-        },
-      })
-      return
-    }
-    const info = await safeInvoke<ClientDiagnosticsInfo>('get_diagnostics_info')
-    if (info) set({ diagnostics: info })
-  },
-
   async exportBackupZip() {
     const entries = await exportDesktopKvEntries()
     const includeSensitive = settingsStore.getState().settings.backup.includeSensitiveCredentials
@@ -568,35 +544,6 @@ export const opsStore = createStore<OpsState>((set, get) => ({
     await settingsStore.getState().init()
     await get().init()
     return { importedKeys: count }
-  },
-
-  async exportDiagnosticsZip() {
-    await get().refreshDiagnostics()
-    const logs = isTauriRuntime()
-      ? await strictInvoke<Array<{ name: string; content: string }>>('read_diagnostic_logs', {
-          maxBytesPerFile: 1048576,
-        })
-      : [{ name: 'preview.log', content: 'VTsuru Desktop Browser Preview Runtime' }]
-
-    const zip = new JSZip()
-    zip.file(
-      'diagnostics.json',
-      JSON.stringify(
-        {
-          diagnostics: get().diagnostics,
-          obsConnected: obsStore.getState().connected,
-          vtsConnected: vtsStore.getState().connected,
-          exportedAt: new Date().toISOString(),
-        },
-        null,
-        2,
-      ),
-    )
-    const logsDir = zip.folder('logs')
-    for (const { name, content } of logs) {
-      logsDir?.file(name, content)
-    }
-    return zip.generateAsync({ type: 'blob' })
   },
 }))
 

@@ -96,33 +96,6 @@ export interface ClientCapabilitiesSnapshot {
   features: string[]
 }
 
-export interface ClientDiagnosticsInfo {
-  version?: string
-  os?: string
-  arch?: string
-  autostartLaunch?: boolean
-  logDir?: string
-  logFiles?: string[]
-  rpc?: {
-    running?: boolean
-    port?: number
-    connections?: number
-  }
-  heartbeat?: {
-    lastBeatAt?: number
-    autoReload?: boolean
-  }
-  ffmpeg?: {
-    available?: boolean
-    path?: string
-    version?: string
-  }
-  activeFfmpegJobs?: Array<{ jobId: string; status: string }>
-  memoryTotal?: number
-  memoryFree?: number
-  [key: string]: unknown
-}
-
 export interface ManagedToolSnapshot {
   obs?: {
     installed?: boolean
