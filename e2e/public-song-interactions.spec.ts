@@ -97,6 +97,8 @@ test('public song favorites retain the Vue store and random draws respect filter
   await expect(draw).toBeDisabled()
 
   await page.reload()
+  await expect(search).toHaveValue('停唱')
+  await search.clear()
   await expect(button('取消收藏：夜色星空')).toBeVisible()
   await button('取消收藏：夜色月光').click()
   await expect(button('收藏：夜色月光')).toBeVisible()

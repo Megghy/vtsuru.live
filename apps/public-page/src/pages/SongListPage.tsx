@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useLocation } from '@tanstack/react-router'
+import { useLocation, useNavigate } from '@tanstack/react-router'
 import { unwrapOk } from '@vtsuru/api'
 import { SongRequestStatus } from '@vtsuru/api/generated'
 import { getApiUserConfigGetUser } from '@vtsuru/api/generated/config'
@@ -63,9 +63,23 @@ import { CardSongList } from './song-list/CardSongList'
 import { CompactSongList } from './song-list/CompactSongList'
 import { GallerySongList } from './song-list/GallerySongList'
 import { ImmersiveSongList } from './song-list/ImmersiveSongList'
+import {
+  defaultSongFilters,
+  hasSongGuardRequirement,
+  matchesSongFacet,
+  matchesSongOption,
+  readSongFilters,
+  songShareUrl,
+  writeSongFilters,
+  type SongFilters,
+} from './song-list/songFilterState'
 import { SongFloatingPlayer } from './song-list/SongFloatingPlayer'
-import { SongListCard, type SongListActionProps } from './song-list/SongListCard'
-import { SongListFilters, defaultSongFilters, type SongFilters } from './song-list/SongListFilters'
+import {
+  SongListCard,
+  canRequestSongFromWeb,
+  type SongListActionProps,
+} from './song-list/SongListCard'
+import { SongListFilters } from './song-list/SongListFilters'
 import { previewAudioUrl } from './song-list/songPreview'
 import { SongRandomDraw } from './song-list/SongRandomDraw'
 import { chooseSongSort, sortSongs } from './song-list/songSort'
@@ -138,6 +152,7 @@ function writeCooldownMs(ownerId: number, nextMs: number): void {
 
 function SongListPage() {
   const location = useLocation()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { userInfo, isDemoFallback, searchParams } = usePublicPage()
   const { viewer, isAuthed, isSiteLoggedIn, openAuthDialog } = useViewerAuth()
@@ -167,7 +182,7 @@ function SongListPage() {
     enabled: isAuthed && userInfo.id > 0,
   })
 
-  const [filters, setFilters] = useState(defaultSongFilters)
+  const filters = readSongFilters(location.search)
   const {
     keyword,
     selectedLang,
@@ -177,10 +192,20 @@ function SongListPage() {
     selectedInitial,
     onlyFavorites,
     onlyPlayable,
+    hideDisabled,
+    onlyRequestable,
     specialFilter,
   } = filters
+  const setFilters = (next: SongFilters) => {
+    void navigate({
+      search: { ...location.search, ...writeSongFilters(next) },
+      replace: true,
+      resetScroll: false,
+      hash: location.hash,
+    })
+  }
   const changeFilter = <K extends keyof SongFilters>(name: K, value: SongFilters[K]) => {
-    setFilters((current) => ({ ...current, [name]: value }))
+    setFilters({ ...filters, [name]: value })
   }
   const [preview, setPreview] = useState<{ song: PublicSongItem; url: string } | null>(null)
   const [previewMinimized, setPreviewMinimized] = useState(false)
@@ -197,6 +222,9 @@ function SongListPage() {
   const orderPrefix = setting?.orderPrefix || '点歌'
   const queueSongs = reqState?.songs ?? []
   const currentSong = queueSongs[0]
+  const allowWebRequest = Boolean(setting?.allowFromWeb)
+  const canUseWebRequests =
+    allowWebRequest && Boolean(setting?.allowAnonymousFromWeb || isAuthed || isSiteLoggedIn)
 
   const cooldownRemainingSec = Math.max(0, Math.ceil((nextCooldownAt - nowMs) / 1000))
 
@@ -208,8 +236,13 @@ function SongListPage() {
     return () => window.clearInterval(timer)
   }, [cooldownRemainingSec])
 
+  const artists = [...new Set(songs.flatMap((song) => song.author).filter(Boolean))].toSorted(
+    (left, right) => ZH_COLLATOR.compare(left, right),
+  )
   const languages = [...new Set(songs.flatMap((s) => s.language ?? []).filter(Boolean))]
   const tags = [...new Set(songs.flatMap((s) => s.tags ?? []).filter(Boolean))]
+  if (songs.some((song) => !song.language?.length)) languages.push('__unset')
+  if (songs.some((song) => !song.tags.length)) tags.push('__unset')
   const proficiencies = [
     ...new Set(songs.map((s) => s.proficiency?.trim()).filter((p): p is string => Boolean(p))),
   ]
@@ -218,6 +251,16 @@ function SongListPage() {
   const kw = keyword.trim().toLowerCase()
 
   const matchingSongs = songs.filter((song) => {
+    if (hideDisabled && song.isDisabled) return false
+    if (
+      onlyRequestable &&
+      !(
+        canUseWebRequests &&
+        canRequestSongFromWeb(song, allowWebRequest) &&
+        (isAuthed || !hasSongGuardRequirement(song))
+      )
+    )
+      return false
     if (selectedArtist && !song.author.includes(selectedArtist)) return false
     if (onlyFavorites && !favorites.keys.has(song.key)) return false
     if (onlyPlayable && !previewAudioUrl(song)) return false
@@ -234,19 +277,13 @@ function SongListPage() {
         .toLowerCase()
       if (!haystack.includes(kw)) return false
     }
-    if (selectedLang !== 'all' && !(song.language ?? []).includes(selectedLang)) return false
-    if (selectedTag !== 'all' && !song.tags.includes(selectedTag)) return false
+    if (!matchesSongFacet(song.language, selectedLang)) return false
+    if (!matchesSongFacet(song.tags, selectedTag)) return false
     if (selectedProficiency !== 'all' && song.proficiency?.trim() !== selectedProficiency) {
       return false
     }
     if (selectedInitial !== 'all' && getSongInitial(song.name) !== selectedInitial) return false
-    if (specialFilter === 'sc' && !song.options?.scMinPrice) return false
-    if (
-      specialFilter === 'guard' &&
-      !(song.options?.needJianzhang || song.options?.needTidu || song.options?.needZongdu)
-    ) {
-      return false
-    }
+    if (!matchesSongOption(song, specialFilter)) return false
     return true
   })
 
@@ -261,6 +298,8 @@ function SongListPage() {
     selectedInitial !== 'all' ||
     onlyFavorites ||
     onlyPlayable ||
+    hideDisabled ||
+    onlyRequestable ||
     specialFilter !== 'all'
 
   const resetFilters = () => setFilters({ ...defaultSongFilters, sort: filters.sort })
@@ -420,10 +459,7 @@ function SongListPage() {
       void copyCommand(song, '主播未开启网页点歌，请前往直播间发送弹幕')
       return
     }
-    const needGuard = Boolean(
-      song.options?.needJianzhang || song.options?.needTidu || song.options?.needZongdu,
-    )
-    if (needGuard && !isAuthed) {
+    if (hasSongGuardRequirement(song) && !isAuthed) {
       toast.warning('该曲目包含大航海要求，请先完成观众身份认证')
       openAuthDialog()
       return
@@ -480,6 +516,8 @@ function SongListPage() {
     selectedInitial,
     onlyFavorites,
     onlyPlayable,
+    hideDisabled,
+    onlyRequestable,
     specialFilter,
     filters.sort,
   ])
@@ -583,9 +621,11 @@ function SongListPage() {
             <SongListFilters
               value={filters}
               onChange={changeFilter}
-              options={{ languages, proficiencies, tags, initials: availableInitials }}
+              options={{ artists, languages, proficiencies, tags, initials: availableInitials }}
               onReset={resetFilters}
               sidebar={sidebar}
+              canUseWebRequests={canUseWebRequests}
+              shareUrl={songShareUrl(new URL(location.href, window.location.origin).href, filters)}
               hasActiveFilter={hasActiveFilter}
               favoritesDisabled={favorites.loading || favorites.unavailable}
               randomDraw={

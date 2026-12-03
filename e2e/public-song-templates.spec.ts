@@ -167,3 +167,40 @@ test('catalog sorting controls share the same hot-song ranking across templates'
   await page.getByRole('button', { name: '改为升序' }).click()
   await expect(catalog.getByRole('article').first()).toHaveAccessibleName('曲目 01')
 })
+
+test('legacy filter links reopen the same catalog and sharing preserves active filters', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const templateUrl = `${hostUrl()}/@cover-fixture/songs?songTemplate=gallery`
+  await page.goto(`${templateUrl}&req=1&opt=unset&sort=popular&dir=desc&ref=campaign`)
+  const catalog = page.getByRole('region', { name: '封面画廊' })
+  const filters = page.getByRole('region', { name: '歌单筛选' })
+  const requestable = filters.getByRole('button', { name: '我当前可点' })
+  await expect(requestable).toHaveAttribute('aria-pressed', 'true')
+  await expect(catalog.getByRole('article').first()).toHaveAccessibleName('曲目 60')
+  await filters.getByRole('combobox', { name: '点歌条件' }).click()
+  await page.getByRole('option', { name: '全部条件', exact: true }).click()
+  const search = filters.getByRole('textbox', { name: '搜索歌单' })
+  await search.pressSequentially('曲目 01')
+  await expect(search).toHaveValue('曲目 01')
+  await expect(page).toHaveURL(
+    (url) => url.searchParams.get('q') === '曲目 01' && url.searchParams.get('ref') === 'campaign',
+  )
+  await expect(page.getByText('没有匹配的曲目')).toBeVisible()
+  await requestable.click()
+  await expect(catalog.getByRole('article')).toHaveCount(1)
+  await filters.getByRole('button', { name: '分享歌单' }).click()
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toContain('songTemplate=gallery')
+  const shared = new URL(await page.evaluate(() => navigator.clipboard.readText()))
+  expect(shared.searchParams.get('q')).toBe('曲目 01')
+  expect(shared.searchParams.get('songTemplate')).toBe('gallery')
+  expect(shared.searchParams.get('sort')).toBe('popular')
+  await page.goto(shared.href)
+  await expect(search).toHaveValue('曲目 01')
+  await expect(catalog.getByRole('article')).toHaveCount(1)
+  await expect(catalog.getByRole('article').first()).toHaveAccessibleName('曲目 01')
+})

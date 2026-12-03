@@ -1,5 +1,6 @@
 import {
   Button,
+  CopyButton,
   Input,
   Select,
   SelectContent,
@@ -7,14 +8,20 @@ import {
   SelectTrigger,
   SelectValue,
   SurfaceCard,
-  Tabs,
-  TabsList,
-  TabsTrigger,
   cn,
 } from '@vtsuru/ui'
-import { ArrowDown, ArrowUp, Heart, SlidersHorizontal, Volume2, X } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowUp,
+  CheckCircle2,
+  Heart,
+  SlidersHorizontal,
+  Volume2,
+  X,
+} from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
 
+import { songOptionFilters, type SongFilters } from './songFilterState'
 import { chooseSongSort, songSortOptions, type SongSort } from './songSort'
 
 const alphabet = [
@@ -47,26 +54,10 @@ const alphabet = [
   '#',
 ]
 
-type RequestFilter = 'all' | 'sc' | 'guard'
-
-export const defaultSongFilters = {
-  keyword: '',
-  selectedLang: 'all',
-  selectedArtist: null as string | null,
-  selectedTag: 'all',
-  selectedProficiency: 'all',
-  selectedInitial: 'all',
-  onlyFavorites: false,
-  onlyPlayable: false,
-  specialFilter: 'all' as RequestFilter,
-  sort: chooseSongSort('default'),
-}
-
-export type SongFilters = typeof defaultSongFilters
-
 type ChangeFilter = <K extends keyof SongFilters>(name: K, value: SongFilters[K]) => void
 
 interface FilterOptions {
+  artists: string[]
   languages: string[]
   proficiencies: string[]
   tags: string[]
@@ -82,6 +73,8 @@ interface SongListFiltersProps {
   favoritesDisabled: boolean
   sidebar: boolean
   randomDraw: ReactNode
+  shareUrl: string
+  canUseWebRequests: boolean
 }
 
 interface FilterChipsProps {
@@ -119,7 +112,7 @@ function FilterChips({ label, value, choices, onPick, enabled }: FilterChipsProp
           disabled={enabled ? !enabled.has(choice) : false}
           onClick={() => onPick(choice)}
         >
-          <span className="truncate">{choice}</span>
+          <span className="truncate">{choice === '__unset' ? '未设定' : choice}</span>
         </Button>
       ))}
     </div>
@@ -133,19 +126,47 @@ function FilterActions({
   hasActiveFilter,
   favoritesDisabled,
   randomDraw,
+  shareUrl,
+  canUseWebRequests,
 }: Omit<SongListFiltersProps, 'options' | 'sidebar'>) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Tabs
+      <Select
         value={value.specialFilter}
-        onValueChange={(current) => onChange('specialFilter', current as RequestFilter)}
+        onValueChange={(condition) => {
+          if (condition) onChange('specialFilter', condition)
+        }}
       >
-        <TabsList>
-          <TabsTrigger value="all">全部条件</TabsTrigger>
-          <TabsTrigger value="sc">SC 曲目</TabsTrigger>
-          <TabsTrigger value="guard">舰长专属</TabsTrigger>
-        </TabsList>
-      </Tabs>
+        <SelectTrigger aria-label="点歌条件">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {songOptionFilters.map(([key, label]) => (
+            <SelectItem
+              key={key}
+              value={key}
+            >
+              {label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Button
+        variant={value.hideDisabled ? 'secondary' : 'outline'}
+        aria-pressed={value.hideDisabled}
+        onClick={() => onChange('hideDisabled', !value.hideDisabled)}
+      >
+        隐藏停唱
+      </Button>
+      <Button
+        variant={value.onlyRequestable ? 'secondary' : 'outline'}
+        aria-pressed={value.onlyRequestable}
+        disabled={!canUseWebRequests && !value.onlyRequestable}
+        onClick={() => onChange('onlyRequestable', !value.onlyRequestable)}
+      >
+        <CheckCircle2 />
+        我当前可点
+      </Button>
       <Button
         variant={value.onlyFavorites ? 'secondary' : 'outline'}
         aria-pressed={value.onlyFavorites}
@@ -164,6 +185,11 @@ function FilterActions({
         可试听
       </Button>
       {randomDraw}
+      <CopyButton
+        text={shareUrl}
+        label="分享歌单"
+        toastMessage="已复制当前歌单链接"
+      />
       {hasActiveFilter && (
         <Button
           variant="ghost"
@@ -279,6 +305,30 @@ export function SongListFilters({
             onChange={onChange}
             {...actions}
           />
+        )}
+        {options.artists.length > 0 && (
+          <Select
+            value={value.selectedArtist ?? ''}
+            onValueChange={(artist) => onChange('selectedArtist', artist || null)}
+          >
+            <SelectTrigger
+              aria-label="筛选歌手"
+              className="max-w-full"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="">全部歌手</SelectItem>
+              {options.artists.map((artist) => (
+                <SelectItem
+                  key={artist}
+                  value={artist}
+                >
+                  {artist}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         )}
         <FilterChips
           label="语言"
