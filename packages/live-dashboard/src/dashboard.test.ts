@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   collapseRepeatedDanmaku,
@@ -348,20 +348,89 @@ describe('types and exports', () => {
 })
 
 describe('dashboard event stream', () => {
-  it('keeps the most recent 2000 events, deduplicates them and isolates mounted dashboards', () => {
+  const event = SAMPLE_EVENTS[0]!
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('publishes one immutable snapshot per window in arrival order and isolates streams', () => {
     const stream = createDashboardEventStream()
     const other = createDashboardEventStream()
     const { append } = stream.getState()
-    const event = SAMPLE_EVENTS[0]!
+    const notify = vi.fn()
+    stream.subscribe(notify)
 
-    for (let id = 0; id <= 2000; id++) append({ ...event, id: String(id) })
+    const later = { ...event, id: 'later', timestamp: BASE_TIME }
+    append(later)
+    vi.advanceTimersByTime(15)
+    append(event)
+    append({ ...later, message: 'duplicate' })
+    expect(notify).not.toHaveBeenCalled()
+    expect(stream.getState().events).toEqual([])
+
+    vi.advanceTimersByTime(1)
+    const snapshot = stream.getState().events
+    expect(snapshot).toEqual([later, event])
+    expect(notify).toHaveBeenCalledTimes(1)
+    expect(other.getState().events).toEqual([])
+
+    append(later)
+    expect(vi.getTimerCount()).toBe(0)
+    expect(stream.getState().events).toBe(snapshot)
+
+    const next = SAMPLE_EVENTS[1]!
+    append(next)
+    vi.runAllTimers()
+    expect(notify).toHaveBeenCalledTimes(2)
+    expect(stream.getState().events).toEqual([later, event, next])
+    expect(snapshot).toEqual([later, event])
+  })
+
+  it('matches sequential deduplication across eviction and ring wrap within a batch', () => {
+    const stream = createDashboardEventStream()
+    const { append } = stream.getState()
+
+    for (let id = 0; id < 4500; id++) append({ ...event, id: String(id) })
+    append({ ...event, id: '2500', message: 'still retained' })
+    append({ ...event, id: '0', message: 'accepted again' })
+    append({ ...event, id: '2500', message: 'now evicted' })
+    append({ ...event, id: '0', message: 'still a duplicate' })
+    vi.runAllTimers()
 
     const snapshot = stream.getState().events
-    expect(snapshot).toHaveLength(2000)
-    expect(snapshot[0]?.id).toBe('1')
-    expect(snapshot.at(-1)?.id).toBe('2000')
-    append({ ...event, id: '1' })
+    const retained = Array.from({ length: 1998 }, (_, index) => String(index + 2502))
+    expect(snapshot.map(({ id }) => id)).toEqual([...retained, '0', '2500'])
+    expect(snapshot.at(-2)?.message).toBe('accepted again')
+    expect(snapshot.at(-1)?.message).toBe('now evicted')
+  })
+
+  it('cancels pending work and can resume from the last committed snapshot', () => {
+    const stream = createDashboardEventStream()
+    const { append } = stream.getState()
+    const notify = vi.fn()
+    stream.subscribe(notify)
+
+    for (let id = 0; id < 2000; id++) append({ ...event, id: String(id) })
+    vi.runAllTimers()
+    const snapshot = stream.getState().events
+
+    append(event)
+    stream.cancelPending()
+    stream.cancelPending()
+    expect(vi.getTimerCount()).toBe(0)
+    vi.runAllTimers()
+    expect(notify).toHaveBeenCalledTimes(1)
     expect(stream.getState().events).toBe(snapshot)
-    expect(other.getState().events).toEqual([])
+
+    append({ ...event, id: '0' })
+    expect(vi.getTimerCount()).toBe(0)
+    append(event)
+    vi.runAllTimers()
+    expect(notify).toHaveBeenCalledTimes(2)
+    expect(stream.getState().events).toEqual([...snapshot.slice(1), event])
   })
 })

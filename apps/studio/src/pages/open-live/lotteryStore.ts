@@ -6,12 +6,13 @@ import {
   DEFAULT_LIVE_LOTTERY_OPTION,
   getLiveLotteryUserKey,
   isLiveUserValid,
-  readLocalJson,
   STORAGE_KEY_LIVE_HISTORY,
   STORAGE_KEY_LIVE_OPTION,
   type LiveLotteryHistoryItem,
   type LiveLotteryOption,
 } from '../manage/lottery/types'
+import { openLivePersistence } from './openLivePersistence'
+import type { OpenLiveScope } from './openLiveScope'
 
 type LotteryState = {
   option: LiveLotteryOption
@@ -28,13 +29,15 @@ type LotteryState = {
   receiveEvent: (event: DanmakuEventModel) => void
 }
 
-export function createLotteryStore() {
-  return createStore<LotteryState>((set, get) => ({
-    option: {
-      ...DEFAULT_LIVE_LOTTERY_OPTION,
-      ...readLocalJson<Partial<LiveLotteryOption>>(STORAGE_KEY_LIVE_OPTION, {}),
-    },
-    history: readLocalJson<LiveLotteryHistoryItem[]>(STORAGE_KEY_LIVE_HISTORY, []),
+export function createLotteryStore(scope: OpenLiveScope | null) {
+  const persistence = openLivePersistence(
+    scope,
+    'lottery',
+    { option: DEFAULT_LIVE_LOTTERY_OPTION, history: [] as LiveLotteryHistoryItem[] },
+    { option: STORAGE_KEY_LIVE_OPTION, history: STORAGE_KEY_LIVE_HISTORY },
+  )
+  const store = createStore<LotteryState>((set, get) => ({
+    ...persistence.initial,
     users: [],
     winners: [],
     isCapturing: true,
@@ -68,4 +71,5 @@ export function createLotteryStore() {
       set({ users: [...users, candidate] })
     },
   }))
+  return persistence.bind(store)
 }

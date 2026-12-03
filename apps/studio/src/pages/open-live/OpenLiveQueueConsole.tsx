@@ -43,25 +43,20 @@ import {
   Trash2,
   Users,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useLayoutEffect, useMemo, useState } from 'react'
 import { useStore } from 'zustand'
 
 import { buildObsUrl } from '../manage/_helpers'
-import { writeLocalJson } from '../manage/lottery/types'
 import { formatQueueShortTime, getGuardLabel } from '../manage/queue/types'
-import {
-  createQueueStore,
-  STORAGE_KEY_QUEUE,
-  STORAGE_KEY_QUEUE_CFG,
-  type OpenLiveQueueMember,
-} from './queueStore'
-import type { OpenLiveControllerState } from './useOpenLiveController'
+import { OpenLiveLegacyImport } from './OpenLiveLegacyImport'
+import type { OpenLiveControllerState } from './openLiveSession'
+import { createQueueStore, type OpenLiveQueueMember } from './queueStore'
 
 export function OpenLiveQueueConsole({ controller }: { controller: OpenLiveControllerState }) {
-  const { bridge, code, emitSimulatedEvent } = controller
+  const { bridge, code, emitSimulatedEvent, scope } = controller
   const roomId = bridge.roomId
 
-  const [store] = useState(createQueueStore)
+  const [store] = useState(() => createQueueStore(scope))
   const cfg = useStore(store, (state) => state.cfg)
   const items = useStore(store, (state) => state.items)
   const { updateConfig, updateItems, receiveEvent } = store.getState()
@@ -70,10 +65,8 @@ export function OpenLiveQueueConsole({ controller }: { controller: OpenLiveContr
   const [manualName, setManualName] = useState('')
   const [manualNote, setManualNote] = useState('')
 
-  useEffect(() => writeLocalJson(STORAGE_KEY_QUEUE_CFG, cfg), [cfg])
-  useEffect(() => writeLocalJson(STORAGE_KEY_QUEUE, items), [items])
   const { onEvent } = bridge
-  useEffect(() => onEvent(receiveEvent), [onEvent, receiveEvent])
+  useLayoutEffect(() => onEvent(receiveEvent), [onEvent, receiveEvent])
 
   const activeList = useMemo(() => items.filter((m) => m.status === 'active'), [items])
   const waitingList = useMemo(() => {
@@ -149,6 +142,11 @@ export function OpenLiveQueueConsole({ controller }: { controller: OpenLiveContr
 
   return (
     <div className="space-y-4">
+      <OpenLiveLegacyImport
+        legacy={store.legacy}
+        scope={scope}
+        anchorName={bridge.anchorName}
+      />
       <div className="flex-between gap-3 flex-wrap">
         <div className="flex items-center gap-2">
           <ListOrdered className="size-4 text-[var(--brand)]" />

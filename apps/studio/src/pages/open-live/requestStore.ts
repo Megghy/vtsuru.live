@@ -6,10 +6,8 @@ import {
   SONG_REQUEST_STATUS,
   type LiveRequestItem,
 } from '../manage/live-request/types'
-import { readLocalJson } from '../manage/lottery/types'
-
-export const STORAGE_KEY_ITEMS = 'vtsuru:open-live:live-request:items'
-export const STORAGE_KEY_CFG = 'vtsuru:open-live:live-request:config'
+import { openLivePersistence } from './openLivePersistence'
+import type { OpenLiveScope } from './openLiveScope'
 
 interface OpenLiveRequestConfig {
   enabled: boolean
@@ -45,10 +43,15 @@ type RequestState = {
   receiveEvent: (event: DanmakuEventModel) => void
 }
 
-export function createRequestStore() {
-  return createStore<RequestState>((set, get) => ({
-    cfg: { ...DEFAULT_CFG, ...readLocalJson<Partial<OpenLiveRequestConfig>>(STORAGE_KEY_CFG, {}) },
-    items: readLocalJson<LiveRequestItem[]>(STORAGE_KEY_ITEMS, []),
+export function createRequestStore(scope: OpenLiveScope | null) {
+  const persistence = openLivePersistence(
+    scope,
+    'live-request',
+    { cfg: DEFAULT_CFG, items: [] as LiveRequestItem[] },
+    { cfg: 'vtsuru:open-live:live-request:config', items: 'vtsuru:open-live:live-request:items' },
+  )
+  const store = createStore<RequestState>((set, get) => ({
+    ...persistence.initial,
     updateConfig: (update) => set(({ cfg }) => ({ cfg: update(cfg) })),
     updateItems: (update) => set(({ items }) => ({ items: update(items) })),
     receiveEvent: (event) => {
@@ -107,4 +110,5 @@ export function createRequestStore() {
       updateItems((prev) => [...prev, newItem])
     },
   }))
+  return persistence.bind(store)
 }

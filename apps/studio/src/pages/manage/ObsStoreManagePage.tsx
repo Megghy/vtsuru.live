@@ -184,6 +184,8 @@ export default function ObsStoreManagePage() {
 
   const {
     state: widgetState,
+    loading,
+    loadFailed,
     syncing,
     realtimeConnected,
     lastSyncedAt,
@@ -363,6 +365,15 @@ export default function ObsStoreManagePage() {
     sendAction,
   }
 
+  const realtimeReady = realtimeConnected && !loading && !loadFailed
+  const syncStatus = (() => {
+    if (isDemoMode) return '演示模式（本地缓存）'
+    if (loadFailed) return '云端配置加载失败，推送时重试'
+    if (loading) return '正在读取云端配置'
+    if (realtimeConnected) return 'SignalR 实时连通'
+    return 'HTTP 同步'
+  })()
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -370,12 +381,8 @@ export default function ObsStoreManagePage() {
         description="共 21 款独立 OBS 浏览器源挂件，支持多通道隔离配置、实时画布预览与状态云端同步"
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge tone={isDemoMode ? 'neutral' : realtimeConnected ? 'success' : 'warning'}>
-              {isDemoMode
-                ? '演示模式 (本地缓存)'
-                : realtimeConnected
-                  ? 'SignalR 实时连通'
-                  : 'HTTP 同步就绪'}
+            <StatusBadge tone={isDemoMode ? 'neutral' : realtimeReady ? 'success' : 'warning'}>
+              {syncStatus}
             </StatusBadge>
             {lastSyncedAt ? (
               <Badge variant="outline">
@@ -477,7 +484,10 @@ export default function ObsStoreManagePage() {
                   destructive
                   onConfirm={resetDefault}
                 >
-                  <Button variant="outline">
+                  <Button
+                    variant="outline"
+                    disabled={syncing || !channelValid}
+                  >
                     <RotateCcw className="w-4 h-4 mr-1" />
                     恢复默认
                   </Button>

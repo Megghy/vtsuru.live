@@ -4,6 +4,7 @@ import { useEffect, useMemo } from 'react'
 import { useStore } from 'zustand'
 
 import { useAccount } from '../../auth/useAccount'
+import { useEditorHistoryShortcuts } from '../useEditorHistoryShortcuts'
 import { createBuilderDocumentActions } from './builderDocumentActions'
 import { createBuilderDraftActions } from './builderDraftActions'
 import { HOME_PAGE_KEY } from './builderPageModel'
@@ -93,6 +94,7 @@ export function useUserPageBuilder() {
     [store, accountId, name],
   )
   useBuilderPersistence(store, draft)
+  useEditorHistoryShortcuts(store)
 
   const state = useStore(store)
   const configBytes = useMemo(

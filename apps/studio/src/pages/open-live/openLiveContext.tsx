@@ -1,4 +1,4 @@
-import { useNavigate } from '@tanstack/react-router'
+import { useNavigate, useRouter } from '@tanstack/react-router'
 import {
   Alert,
   AlertDescription,
@@ -48,7 +48,7 @@ import type { LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 
 import { useStudioTheme } from '../../auth/theme'
-import type { OpenLiveControllerState } from './useOpenLiveController'
+import type { OpenLiveControllerState } from './openLiveSession'
 
 interface OpenLiveModuleMeta {
   id: 'lottery' | 'live-request' | 'queue' | 'danmuji' | 'speech' | 'tools'
@@ -121,6 +121,7 @@ export function OpenLiveShell({
   children,
 }: OpenLiveShellProps) {
   const navigate = useNavigate()
+  const { history } = useRouter()
   const mode = useStudioTheme((state) => state.mode)
   const cycleTheme = useStudioTheme((state) => state.cycleTheme)
   const [siderCollapsed, setSiderCollapsed] = useState(false)
@@ -160,7 +161,7 @@ export function OpenLiveShell({
   const ThemeIcon = mode === 'dark' ? Moon : mode === 'light' ? Sun : SunMoon
 
   const navigateWithQuery = (to: string) => {
-    void navigate({ to: `${to}${searchSuffix}` as never })
+    history.push(`${to}${searchSuffix}`)
   }
 
   return (
@@ -210,6 +211,7 @@ export function OpenLiveShell({
           <SimpleTooltip content="配置 / 调试身份码 (Code)">
             <Button
               variant="outline"
+              aria-label={hasCode ? '切换 Code' : '输入 Code'}
               onClick={() => {
                 setCodeInput(code)
                 setCodeDialogOpen(true)

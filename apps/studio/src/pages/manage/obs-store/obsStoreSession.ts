@@ -2,6 +2,7 @@ import {
   ApiBusinessError,
   ApiHttpError,
   getDefaultApiClient,
+  getDefaultAuthSession,
   getDefaultRealtimeBus,
   unwrapOk,
 } from '@vtsuru/api'
@@ -19,13 +20,21 @@ import {
 import { toast } from '@vtsuru/ui'
 import { createStore } from 'zustand/vanilla'
 
+import {
+  applyObsStoreEdits,
+  ObsStoreDraft,
+  type ObsStoreEdit,
+  type StateData,
+} from './obsStoreDraft'
 import { DEFAULT_WIDGET_STATES } from './types'
 
-function defaultObsWidgetState(widgetId: string) {
-  return structuredClone(DEFAULT_WIDGET_STATES[widgetId] ?? {})
+interface Snapshot {
+  hash: string
+  data: StateData
+  updatedAt: number
 }
 
-type StateData = Record<string, unknown>
+type VideoPatch = { values: StateData; edit: ObsStoreEdit }
 
 type Scope = ReturnType<typeof createObsStoreScope>
 
@@ -34,6 +43,7 @@ export interface ObsStoreSyncController {
   hash: string
   syncing: boolean
   loading: boolean
+  loadFailed: boolean
   realtimeConnected: boolean
   lastSyncedAt: number | null
   updateLocal: (updater: (previous: StateData) => StateData) => void
@@ -57,158 +67,213 @@ export function createObsStoreScope(
   }
 }
 
+function readDraft(scope: Scope): ObsStoreDraft {
+  return new ObsStoreDraft(scope.remote ? `${scope.transport.storageKey}:draft` : undefined)
+}
+
+function defaults(scope: Scope): StateData {
+  return structuredClone(DEFAULT_WIDGET_STATES[scope.widgetId] ?? {})
+}
+
 export function initialObsStoreState(
   scope: Scope,
+  draft = readDraft(scope),
 ): Omit<ObsStoreSyncController, 'updateLocal' | 'pushState' | 'resetDefault' | 'sendAction'> {
+  const cached = { ...defaults(scope), ...readObsStoreCache(scope.transport.storageKeys) }
   return {
-    state: {
-      ...defaultObsWidgetState(scope.widgetId),
-      ...readObsStoreCache(scope.transport.storageKeys),
-    },
+    state: applyObsStoreEdits(cached, draft.through()),
     hash: '',
     syncing: false,
     loading: scope.remote,
+    loadFailed: false,
     realtimeConnected: false,
     lastSyncedAt: null,
   }
 }
 
+function parseSnapshot(payload: unknown): Snapshot | null {
+  const result = parseObsStoreData(payload)
+  if (!result || typeof result.hash !== 'string') return null
+  const data = result.hash === '' && result.changed === false ? {} : parseObsStoreData(result.data)
+  if (!data) return null
+  return { hash: result.hash, data, updatedAt: Number(result.updatedAt ?? 0) }
+}
+
+async function readRemote(scope: Scope, signal: AbortSignal): Promise<Snapshot> {
+  const { widgetId: component, channel, userId: id } = scope
+  const response = await getDefaultApiClient().request<ResponseResultOfResponseObsSyncState>(
+    '/api/obs-store/sync/get-state',
+    { params: { component, channel, id }, signal },
+  )
+  const snapshot = parseSnapshot(unwrapOk(response))
+  if (!snapshot) throw new Error('服务端未返回完整配置')
+  return snapshot
+}
+
+async function writeRemote(
+  scope: Scope,
+  state: StateData,
+  expectedHash: string,
+  signal: AbortSignal,
+  token: string | null,
+): Promise<Snapshot> {
+  const body: RequestObsSyncUpdate = {
+    component: scope.widgetId,
+    channel: scope.channel,
+    data: JSON.stringify(state),
+    expectedHash,
+  }
+  const response = await getDefaultApiClient().request<ResponseResultOfResponseObsSyncState>(
+    '/api/obs-store/sync/update-state',
+    {
+      method: 'POST',
+      body,
+      signal,
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    },
+  )
+  const result = unwrapOk(response)
+  if (!result || typeof result.hash !== 'string') throw new Error('服务端未确认推送')
+  // An update acknowledgement omits data and identifies the exact JSON just submitted.
+  return { hash: result.hash, data: JSON.parse(body.data), updatedAt: result.updatedAt }
+}
+
+function isConflict(error: unknown): boolean {
+  return (
+    (error instanceof ApiHttpError && error.status === 409) ||
+    (error instanceof ApiBusinessError && error.code === 409)
+  )
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
 function createSession(scope: Scope) {
-  const { transport, channel, widgetId, userId, remote } = scope
+  const { transport, channel, remote } = scope
   const controller = new AbortController()
   const { signal } = controller
-  const store = createStore<ReturnType<typeof initialObsStoreState>>()(() =>
-    initialObsStoreState(scope),
-  )
-  const defaults = () => defaultObsWidgetState(widgetId)
-  let revision = 0
+  const auth = getDefaultAuthSession()
+  const credentialRevision = auth.credentialRevision
+  const draft = readDraft(scope)
+  const store = createStore(() => initialObsStoreState(scope, draft))
+  let baseline: Snapshot | undefined
+  let previousPush = Promise.resolve()
   let pushes = 0
-  let receivedRealtimeState = false
-  let previousPush: Promise<void> = Promise.resolve()
 
-  function publishLocal(state: StateData) {
+  function renderDraft(broadcast = false): void {
+    const state = applyObsStoreEdits(
+      baseline ? { ...defaults(scope), ...baseline.data } : store.getState().state,
+      draft.through(),
+    )
+    store.setState({ state, hash: baseline?.hash ?? '' })
     writeObsStoreCache(transport.storageKey, state)
-    broadcastObsStore(transport.broadcast, { type: 'state', state })
+    if (!remote) draft.acknowledge(draft.checkpoint())
+    if (broadcast) broadcastObsStore(transport.broadcast, { type: 'state', state })
   }
 
-  function setLocal(state: StateData) {
-    revision++
-    store.setState({ state })
-    publishLocal(state)
-  }
-
-  function applyServer(payload: unknown, allowState: boolean, realtime = false) {
-    const envelope = parseObsStoreData(payload)
-    if (!envelope || typeof envelope.hash !== 'string') return
-    const current = store.getState()
-    const data = allowState && envelope.changed !== false ? parseObsStoreData(envelope.data) : null
-    const state = data ? { ...defaults(), ...data } : current.state
-    if (realtime) {
-      revision++
-      receivedRealtimeState = true
+  function accept(snapshot: Snapshot, startedFrom: Snapshot | undefined): boolean {
+    if (signal.aborted) return false
+    if (baseline) {
+      if (snapshot.updatedAt < baseline.updatedAt) return false
+      if (
+        baseline !== startedFrom &&
+        snapshot.hash !== baseline.hash &&
+        snapshot.updatedAt === baseline.updatedAt
+      )
+        return false
     }
-    store.setState({
-      state,
-      hash: envelope.hash,
-      lastSyncedAt: Date.now(),
-    })
-    if (data) writeObsStoreCache(transport.storageKey, state)
+    baseline = snapshot
+    renderDraft()
+    store.setState({ loadFailed: false, lastSyncedAt: Date.now() })
+    return true
   }
 
-  async function readRemote() {
-    return unwrapOk(
-      await getDefaultApiClient().request<ResponseResultOfResponseObsSyncState>(
-        '/api/obs-store/sync/get-state',
-        { params: { component: widgetId, channel, id: userId }, signal },
-      ),
-    )
-  }
-
-  async function writeRemote(state: StateData, expectedHash: string) {
-    const body: RequestObsSyncUpdate = {
-      component: widgetId,
-      channel,
-      data: JSON.stringify(state),
-      expectedHash,
-    }
-    const response = await getDefaultApiClient().request<ResponseResultOfResponseObsSyncState>(
-      '/api/obs-store/sync/update-state',
-      { method: 'POST', body, signal },
-    )
-    return unwrapOk(response)
-  }
-
-  async function pushRemote(
-    payload: StateData,
-    silent: boolean,
-    editedAt: number,
-    patch: StateData,
-  ) {
-    if (signal.aborted) return
-    try {
-      let sent = payload
-      let result
-      try {
-        result = await writeRemote(sent, store.getState().hash)
-      } catch (error) {
-        const conflict =
-          (error instanceof ApiHttpError && error.status === 409) ||
-          (error instanceof ApiBusinessError && error.code === 409)
-        if (!conflict || signal.aborted) throw error
-        const latest = await readRemote()
-        sent = { ...defaults(), ...parseObsStoreData(latest?.data), ...patch }
-        result = await writeRemote(sent, latest?.hash ?? '')
-      }
-      if (signal.aborted || !result) return
-      if (revision === editedAt && sent !== payload) setLocal(sent)
-      store.setState({ hash: result.hash, lastSyncedAt: Date.now() })
-      broadcastObsStore(transport.broadcast, { type: 'refresh' })
-      if (!silent) toast.success(`已推送至 OBS（通道 ${channel}）`)
-    } catch (error) {
-      if (!signal.aborted)
-        toast.error(`推送失败：${error instanceof Error ? error.message : String(error)}`)
-    }
+  async function reload(): Promise<Snapshot> {
+    const startedFrom = baseline
+    const snapshot = await readRemote(scope, signal)
+    signal.throwIfAborted()
+    accept(snapshot, startedFrom)
+    return baseline!
   }
 
   const unsubscribe = remote
     ? getDefaultRealtimeBus().subscribe(
         transport.topic,
         'StateChanged',
-        (payload) => applyServer(payload, pushes === 0, true),
+        (payload) => {
+          const snapshot = parseSnapshot(payload)
+          if (snapshot) accept(snapshot, baseline)
+        },
         null,
         (realtimeConnected) => store.setState({ realtimeConnected }),
       )
     : undefined
-  const initialRevision = revision
-  const ready = remote
-    ? readRemote()
-        .then((payload) => {
-          if (!signal.aborted && !receivedRealtimeState)
-            applyServer(payload, revision === initialRevision)
-          return undefined
-        })
-        .catch(() => {
-          // A local preview is still available when the remote snapshot cannot be read.
-        })
-        .finally(() => {
-          if (!signal.aborted) store.setState({ loading: false })
-        })
-    : Promise.resolve()
+  const ready = remote ? loadInitial() : Promise.resolve()
 
-  async function pushState(overrideState?: StateData, silent = false, patch?: StateData) {
-    const current = store.getState().state
-    const state = overrideState ?? current
-    if (state !== current) setLocal(state)
-    else publishLocal(state)
+  async function loadInitial(): Promise<void> {
+    try {
+      await reload()
+    } catch {
+      if (!signal.aborted && !baseline) store.setState({ loadFailed: true })
+    } finally {
+      if (!signal.aborted) store.setState({ loading: false })
+    }
+  }
+
+  async function pushRemote(version: number, silent: boolean, patch?: VideoPatch): Promise<void> {
+    try {
+      await ready
+      signal.throwIfAborted()
+      let current = baseline ?? (await reload())
+      // Video playback updates must not publish an editor's unrelated draft.
+      const edits = patch ? [patch.edit] : draft.through(version)
+      const write = () => {
+        if (auth.credentialRevision !== credentialRevision) throw new Error('登录状态已变更')
+        return writeRemote(
+          scope,
+          applyObsStoreEdits(current.hash ? current.data : defaults(scope), edits),
+          current.hash,
+          signal,
+          auth.token,
+        )
+      }
+      let saved: Snapshot
+      try {
+        saved = await write()
+      } catch (error) {
+        if (!isConflict(error)) throw error
+        current = await reload()
+        saved = await write()
+      }
+      signal.throwIfAborted()
+      draft.acknowledge(version, patch?.values)
+      if (!accept(saved, current)) {
+        renderDraft()
+        store.setState({ lastSyncedAt: Date.now() })
+      }
+      broadcastObsStore(transport.broadcast, { type: 'refresh' })
+      if (!silent) toast.success(`已推送至 OBS（通道 ${channel}）`)
+    } catch (error) {
+      if (signal.aborted) return
+      if (!baseline) store.setState({ loadFailed: true })
+      const message = isConflict(error) ? '云端配置再次更新，请重新推送' : errorMessage(error)
+      toast.error(`推送失败：${message}。本地草稿已保留`)
+    }
+  }
+
+  async function enqueuePush(silent: boolean, patch?: VideoPatch): Promise<void> {
+    const version = draft.checkpoint()
+    renderDraft(true)
     if (!remote) {
       store.setState({ lastSyncedAt: Date.now() })
       if (!silent) toast.success(`已同步本地预览（通道 ${channel}）`)
       return
     }
-    const editedAt = revision
+
     pushes++
     store.setState({ syncing: true })
-    previousPush = previousPush.then(() => pushRemote(state, silent, editedAt, patch ?? state))
+    previousPush = previousPush.then(() => pushRemote(version, silent, patch))
     try {
       await previousPush
     } finally {
@@ -224,23 +289,28 @@ function createSession(scope: Scope) {
       unsubscribe?.()
     },
     updateLocal(updater: (state: StateData) => StateData) {
-      setLocal(updater(store.getState().state))
+      const previous = store.getState().state
+      if (draft.update(previous, updater(previous))) renderDraft(true)
     },
     async pushPatch(patch: StateData, silent: boolean) {
-      await ready
-      if (signal.aborted) return
-      await pushState({ ...store.getState().state, ...patch }, silent, patch)
+      const edit = draft.patch(patch)
+      await enqueuePush(silent, { values: patch, edit })
     },
-    pushState,
-    resetDefault: () => pushState(defaults()),
+    async pushState(overrideState?: StateData, silent = false) {
+      if (overrideState) draft.update(store.getState().state, overrideState)
+      await enqueuePush(silent)
+    },
+    async resetDefault() {
+      draft.replace(defaults(scope))
+      await enqueuePush(false)
+    },
     sendAction(action: StateData) {
       broadcastObsStore(transport.broadcast, { type: 'action', action })
       if (remote) {
         void getDefaultRealtimeBus()
           .publish(transport.topic, 'Action', action)
           .catch((error: unknown) => {
-            if (!signal.aborted)
-              toast.error(`发送动作失败：${error instanceof Error ? error.message : String(error)}`)
+            if (!signal.aborted) toast.error(`发送动作失败：${errorMessage(error)}`)
           })
       }
     },

@@ -2,9 +2,8 @@ import type { DanmakuEventModel } from '@vtsuru/danmaku'
 import { createStore } from 'zustand/vanilla'
 
 import type { DanmujiPreset } from '../manage/danmuji/types'
-import { readLocalJson } from '../manage/lottery/types'
-
-export const STORAGE_KEY_DANMUJI = 'vtsuru:open-live:danmuji:config'
+import { openLivePersistence } from './openLivePersistence'
+import type { OpenLiveScope } from './openLiveScope'
 
 export interface OpenLiveDanmujiConfig {
   preset: DanmujiPreset
@@ -55,12 +54,15 @@ type DanmujiState = {
   receiveEvent: (event: DanmakuEventModel) => void
 }
 
-export function createDanmujiStore() {
-  return createStore<DanmujiState>((set, get) => ({
-    cfg: {
-      ...DEFAULT_DANMUJI,
-      ...readLocalJson<Partial<OpenLiveDanmujiConfig>>(STORAGE_KEY_DANMUJI, {}),
-    },
+export function createDanmujiStore(scope: OpenLiveScope | null) {
+  const persistence = openLivePersistence(
+    scope,
+    'danmuji',
+    { cfg: DEFAULT_DANMUJI },
+    { cfg: 'vtsuru:open-live:danmuji:config' },
+  )
+  const store = createStore<DanmujiState>((set, get) => ({
+    ...persistence.initial,
     feed: [],
     updateConfig: (update) => set(({ cfg }) => ({ cfg: update(cfg) })),
     clear: () => set({ feed: [] }),
@@ -92,4 +94,5 @@ export function createDanmujiStore() {
       set({ feed: [...feed, message].slice(-Math.max(10, c.maxMessages)) })
     },
   }))
+  return persistence.bind(store)
 }

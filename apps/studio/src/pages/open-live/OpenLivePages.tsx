@@ -1,7 +1,17 @@
-import { useNavigate, useParams } from '@tanstack/react-router'
-import { Badge, Button, FormField, Input, StatusBadge, SurfaceCard, toast } from '@vtsuru/ui'
+import { useParams, useRouter } from '@tanstack/react-router'
+import {
+  Alert,
+  AlertDescription,
+  Badge,
+  Button,
+  FormField,
+  Input,
+  StatusBadge,
+  SurfaceCard,
+  toast,
+} from '@vtsuru/ui'
 import { ArrowRight, KeyRound, Sparkles, Wrench } from 'lucide-react'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 
 import { SpeechConsole } from '../manage/community/speech/SpeechConsole'
 import { ToolDetailView, ToolsCatalogView } from '../manage/tools/ToolsHub'
@@ -10,10 +20,18 @@ import { OpenLiveDanmujiConsole } from './OpenLiveDanmujiConsole'
 import { OpenLiveLotteryConsole } from './OpenLiveLotteryConsole'
 import { OpenLiveQueueConsole } from './OpenLiveQueueConsole'
 import { OpenLiveRequestConsole } from './OpenLiveRequestConsole'
-import { useOpenLiveController } from './useOpenLiveController'
+import { OpenLiveSession, useOpenLiveController } from './openLiveSession'
 
 export function OpenLiveIndexPage() {
-  const navigate = useNavigate()
+  return (
+    <OpenLiveSession>
+      <OpenLiveIndexContent />
+    </OpenLiveSession>
+  )
+}
+
+function OpenLiveIndexContent() {
+  const { history } = useRouter()
   const controller = useOpenLiveController()
   const [codeInput, setCodeInput] = useState(controller.code)
 
@@ -69,10 +87,7 @@ export function OpenLiveIndexPage() {
               />
               <Button
                 variant="brand"
-                onClick={() => {
-                  controller.applyManualAuth(codeInput)
-                  if (codeInput.trim()) toast.success('已应用身份码并连接服务')
-                }}
+                onClick={() => controller.applyManualAuth(codeInput)}
               >
                 <KeyRound className="size-3.5" />
                 应用并连接
@@ -81,7 +96,6 @@ export function OpenLiveIndexPage() {
                 variant="secondary"
                 onClick={() => {
                   controller.enterDemoPreview()
-                  setCodeInput('DEMO-OPEN-LIVE-CODE')
                   toast.success('已开启本地演示模式')
                 }}
               >
@@ -127,7 +141,7 @@ export function OpenLiveIndexPage() {
                 <div className="flex justify-end">
                   <Button
                     variant={unlocked ? 'brand' : 'outline'}
-                    onClick={() => void navigate({ to: targetPath as never })}
+                    onClick={() => history.push(targetPath)}
                   >
                     打开模块
                     <ArrowRight className="size-3.5" />
@@ -143,7 +157,15 @@ export function OpenLiveIndexPage() {
 }
 
 export function OpenLiveModulePage() {
-  const navigate = useNavigate()
+  return (
+    <OpenLiveSession>
+      <OpenLiveModuleContent />
+    </OpenLiveSession>
+  )
+}
+
+function OpenLiveModuleContent() {
+  const { history } = useRouter()
   const params = useParams({ strict: false }) as { module?: string }
   const rawModule = (params.module ?? '').trim().toLowerCase()
   const normalizedModule = rawModule === 'live-lottery' ? 'lottery' : rawModule
@@ -190,7 +212,7 @@ export function OpenLiveModulePage() {
                   </div>
                   <Button
                     variant="outline"
-                    onClick={() => void navigate({ to: targetPath as never })}
+                    onClick={() => history.push(targetPath)}
                   >
                     打开
                     <ArrowRight className="size-3.5" />
@@ -211,16 +233,25 @@ export function OpenLiveModulePage() {
       pageTitle={matched.title}
       requireCode={!matched.exemptCode}
     >
-      {matched.id === 'lottery' ? <OpenLiveLotteryConsole controller={controller} /> : null}
-      {matched.id === 'live-request' ? <OpenLiveRequestConsole controller={controller} /> : null}
-      {matched.id === 'queue' ? <OpenLiveQueueConsole controller={controller} /> : null}
-      {matched.id === 'danmuji' ? <OpenLiveDanmujiConsole controller={controller} /> : null}
-      {matched.id === 'speech' ? (
-        <SpeechConsole
-          embeddedOpenLive
-          externalBridge={controller.bridge}
-        />
-      ) : null}
+      <Fragment key={controller.scope ?? 'unverified'}>
+        {controller.hasCode &&
+        !controller.scope &&
+        ['queue', 'live-request', 'lottery', 'danmuji'].includes(matched.id) ? (
+          <Alert>
+            <AlertDescription>主播身份尚未验证，当前操作只保留在本次会话中。</AlertDescription>
+          </Alert>
+        ) : null}
+        {matched.id === 'lottery' ? <OpenLiveLotteryConsole controller={controller} /> : null}
+        {matched.id === 'live-request' ? <OpenLiveRequestConsole controller={controller} /> : null}
+        {matched.id === 'queue' ? <OpenLiveQueueConsole controller={controller} /> : null}
+        {matched.id === 'danmuji' ? <OpenLiveDanmujiConsole controller={controller} /> : null}
+        {matched.id === 'speech' ? (
+          <SpeechConsole
+            embeddedOpenLive
+            externalBridge={controller.bridge}
+          />
+        ) : null}
+      </Fragment>
       {matched.id === 'tools' ? (
         <ToolsCatalogView
           basePath="/open-live/tools"
@@ -232,6 +263,14 @@ export function OpenLiveModulePage() {
 }
 
 export function OpenLiveToolsPage() {
+  return (
+    <OpenLiveSession>
+      <OpenLiveToolsContent />
+    </OpenLiveSession>
+  )
+}
+
+function OpenLiveToolsContent() {
   const controller = useOpenLiveController()
   return (
     <OpenLiveShell
@@ -254,6 +293,14 @@ export function OpenLiveToolsPage() {
 }
 
 export function OpenLiveToolDetailPage() {
+  return (
+    <OpenLiveSession>
+      <OpenLiveToolDetailContent />
+    </OpenLiveSession>
+  )
+}
+
+function OpenLiveToolDetailContent() {
   const params = useParams({ strict: false }) as { tool?: string }
   const toolId = (params.tool ?? '').trim()
   const controller = useOpenLiveController()

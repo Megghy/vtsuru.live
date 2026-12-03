@@ -1,102 +1,13 @@
-import { createReadStream, existsSync, statSync } from 'node:fs'
-import http from 'node:http'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 
 import { EventDataTypes } from '../packages/api/src/generated/model/eventDataTypes'
 import type { RequestObsSyncUpdate } from '../packages/api/src/generated/model/requestObsSyncUpdate'
 import type { ResponseVideoCollectDetail } from '../packages/api/src/generated/model/responseVideoCollectDetail'
 import { VideoFrom } from '../packages/api/src/generated/model/videoFrom'
 import { VideoStatus } from '../packages/api/src/generated/model/videoStatus'
+import { mockRealtimeGateway, registerHostServer } from './host-fixture'
 
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const distRoot = path.join(repoRoot, 'dist')
-
-const mimeTypes: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'application/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.ico': 'image/x-icon',
-  '.json': 'application/json; charset=utf-8',
-  '.txt': 'text/plain; charset=utf-8',
-}
-
-function resolveDistFile(pathname: string): { filePath: string; status: number } {
-  const isAssetPath =
-    pathname.startsWith('/assets/') ||
-    pathname.startsWith('/obs/assets/') ||
-    pathname.startsWith('/_public/assets/') ||
-    pathname.startsWith('/client/assets/')
-
-  const directPath = path.join(distRoot, pathname.replace(/^\/+/, ''))
-  if (existsSync(directPath) && statSync(directPath).isFile()) {
-    return { filePath: directPath, status: 200 }
-  }
-
-  if (isAssetPath) {
-    return { filePath: '', status: 404 }
-  }
-
-  if (
-    pathname === '/obs' ||
-    pathname.startsWith('/obs/') ||
-    /^\/obs-store\/(?!.*-manage\/?$)[^/]+\/?$/.test(pathname)
-  ) {
-    return { filePath: path.join(distRoot, 'obs', 'index.html'), status: 200 }
-  }
-  if (pathname === '/client' || pathname.startsWith('/client/')) {
-    return { filePath: path.join(distRoot, 'client', 'index.html'), status: 200 }
-  }
-  if (
-    pathname.startsWith('/@') ||
-    pathname.startsWith('/%40') ||
-    pathname.startsWith('/user/') ||
-    pathname === '/_public' ||
-    pathname.startsWith('/_public/')
-  ) {
-    return { filePath: path.join(distRoot, '_public', 'index.html'), status: 200 }
-  }
-
-  return { filePath: path.join(distRoot, 'index.html'), status: 200 }
-}
-
-let server: http.Server | null = null
-let baseUrl = process.env.E2E_BASE_URL ?? ''
-
-test.beforeAll(async () => {
-  if (baseUrl) return
-  server = http.createServer((req, res) => {
-    const reqUrl = new URL(req.url ?? '/', 'http://127.0.0.1')
-    const resolved = resolveDistFile(reqUrl.pathname)
-    if (resolved.status === 404 || !resolved.filePath || !existsSync(resolved.filePath)) {
-      res.writeHead(404)
-      res.end('Not Found')
-      return
-    }
-    const ext = path.extname(resolved.filePath)
-    res.writeHead(200, { 'content-type': mimeTypes[ext] ?? 'application/octet-stream' })
-    createReadStream(resolved.filePath).pipe(res)
-  })
-
-  await new Promise<void>((resolve) => {
-    server?.listen(0, '127.0.0.1', () => {
-      const addr = server?.address()
-      if (addr && typeof addr === 'object') {
-        baseUrl = `http://127.0.0.1:${addr.port}`
-      }
-      resolve()
-    })
-  })
-})
-
-test.afterAll(async () => {
-  if (!server) return
-  await new Promise<void>((resolve) => server?.close(() => resolve()))
-})
+const hostUrl = registerHostServer()
 
 function trackRuntimeErrors(page: import('@playwright/test').Page): string[] {
   const errors: string[] = []
@@ -130,11 +41,11 @@ test('studio & desktop route boundaries stay intact', async ({ page }) => {
     '/obs-store',
     '/obs-store/clock-manage',
   ]) {
-    await page.goto(`${baseUrl}${route}`, { waitUntil: 'domcontentloaded' })
+    await page.goto(`${hostUrl()}${route}`, { waitUntil: 'domcontentloaded' })
     await expect(page.locator('main[data-host="studio"]')).toBeVisible()
   }
 
-  await page.goto(`${baseUrl}/client`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${hostUrl()}/client`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="desktop"]')).toBeVisible()
 
   expect(errors).toEqual([])
@@ -146,7 +57,7 @@ test('apps/studio auth gate, manage pages, live-dashboard, obs-scene editor and 
   const errors = trackRuntimeErrors(page)
 
   // 1. 未登录访问 /manage 时显示鉴权门禁，点击演示模式进入工作台
-  await page.goto(`${baseUrl}/manage`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${hostUrl()}/manage`, { waitUntil: 'domcontentloaded' })
   await expect(page.getByRole('button', { name: '使用演示账号体验工作台' })).toBeVisible()
   await page.getByRole('button', { name: '使用演示账号体验工作台' }).click()
   await expect(page.getByText('VTSURU CENTER')).toBeVisible()
@@ -191,33 +102,35 @@ test('apps/studio auth gate, manage pages, live-dashboard, obs-scene editor and 
     '/org',
     '/org/1',
   ]) {
-    await page.goto(`${baseUrl}${route}`, { waitUntil: 'domcontentloaded' })
+    await page.goto(`${hostUrl()}${route}`, { waitUntil: 'domcontentloaded' })
     await expect(page.locator('main[data-host="studio"]')).toBeVisible()
     await expect(page.locator('header h1').first()).toBeVisible()
   }
 
   // 邀请加入页 & 开放直播免登录控制台与工具箱
-  await page.goto(`${baseUrl}/join?type=member&token=demo-token`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${hostUrl()}/join?type=member&token=demo-token`, {
+    waitUntil: 'domcontentloaded',
+  })
   await expect(page.locator('main[data-host="studio"]')).toBeVisible()
 
-  await page.goto(`${baseUrl}/open-live`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${hostUrl()}/open-live`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="studio"]')).toBeVisible()
   await expect(page.getByText('幻星').or(page.getByText('开放直播')).first()).toBeVisible()
 
-  await page.goto(`${baseUrl}/open-live/lottery`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${hostUrl()}/open-live/lottery`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="studio"]')).toBeVisible()
 
-  await page.goto(`${baseUrl}/open-live/tools`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${hostUrl()}/open-live/tools`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="studio"]')).toBeVisible()
 
   // 独立提问箱投屏控制台 + 视频征集公开投稿/鉴赏舞台
-  await page.goto(`${baseUrl}/question-display`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${hostUrl()}/question-display`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="studio"]')).toBeVisible()
 
-  await page.goto(`${baseUrl}/video-collect/demo-vc-1`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${hostUrl()}/video-collect/demo-vc-1`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="studio"]')).toBeVisible()
 
-  await page.goto(`${baseUrl}/video-collect/list/demo-vc-1`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${hostUrl()}/video-collect/list/demo-vc-1`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="studio"]')).toBeVisible()
 
   expect(errors).toEqual([])
@@ -228,12 +141,12 @@ test('Batch 5 workbenches: live-dashboard, obs-scene-editor and user-page-builde
 }) => {
   const errors = trackRuntimeErrors(page)
 
-  await page.goto(`${baseUrl}/manage`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${hostUrl()}/manage`, { waitUntil: 'domcontentloaded' })
   await page.getByRole('button', { name: '使用演示账号体验工作台' }).click()
   await expect(page.getByText('VTSURU CENTER')).toBeVisible()
 
   // 1. 实时播控台（跨宿主包 @vtsuru/live-dashboard：ResizableSplitpanes + 13 工具面板）
-  await page.goto(`${baseUrl}/live-dashboard`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${hostUrl()}/live-dashboard`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="studio"]')).toBeVisible()
   await expect(page.locator('[data-slot="resizable-panel-group"]').first()).toBeVisible()
   await expect(page.getByText('Web 只读监控模式')).toBeVisible()
@@ -247,7 +160,7 @@ test('Batch 5 workbenches: live-dashboard, obs-scene-editor and user-page-builde
   await markDialog.getByRole('button', { name: '保存打点' }).click()
 
   // 2. OBS 场景编辑器（分组钻入 + 15 种遮罩 + OBS 槽位输出弹窗）
-  await page.goto(`${baseUrl}/manage/obs-scene-editor`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${hostUrl()}/manage/obs-scene-editor`, { waitUntil: 'domcontentloaded' })
   const slotBtn = page.getByRole('button', { name: /OBS 槽位输出/ })
   await expect(slotBtn).toBeVisible()
   await slotBtn.click()
@@ -280,7 +193,7 @@ test('Batch 5 workbenches: live-dashboard, obs-scene-editor and user-page-builde
   await expect(page.getByRole('button', { name: '撤销', exact: true })).toBeDisabled()
 
   // 3. 个人主页可视化构建器（7 套模板 + 智能取色 + 全量 46 类 Block）
-  await page.goto(`${baseUrl}/manage/user-page-builder`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${hostUrl()}/manage/user-page-builder`, { waitUntil: 'domcontentloaded' })
   await expect(page.getByText('区块编排')).toBeVisible()
 
   const headings = page
@@ -315,40 +228,6 @@ test('Batch 5 workbenches: live-dashboard, obs-scene-editor and user-page-builde
   expect(errors).toEqual([])
 })
 
-function mockRealtimeGateway(
-  page: Page,
-  onInvocation: (target: string, args: unknown[]) => unknown[] | undefined,
-  handshake = Promise.resolve(),
-) {
-  const delimiter = '\x1e'
-  return page.routeWebSocket(/\/hub\/realtime(?:\?|$)/, (socket) => {
-    socket.onMessage((message) => {
-      for (const text of message.toString().split(delimiter).filter(Boolean)) {
-        const frame: {
-          protocol?: string
-          invocationId?: string
-          target?: string
-          arguments?: unknown[]
-        } = JSON.parse(text)
-        if (frame.protocol) {
-          void (async () => {
-            await handshake
-            socket.send(`{}${delimiter}`)
-          })()
-        }
-        if (frame.invocationId === undefined || !frame.target) continue
-        socket.send(`${JSON.stringify({ type: 3, invocationId: frame.invocationId })}${delimiter}`)
-        const event = onInvocation(frame.target, frame.arguments ?? [])
-        if (event) {
-          socket.send(
-            `${JSON.stringify({ type: 1, target: 'Event', arguments: event })}${delimiter}`,
-          )
-        }
-      }
-    })
-  })
-}
-
 test('dashboard renders realtime gateway events for the signed-in Studio account', async ({
   page,
 }) => {
@@ -375,10 +254,10 @@ test('dashboard renders realtime gateway events for the signed-in Studio account
     ]
   })
 
-  await page.goto(`${baseUrl}/live-dashboard?token=local-e2e-fixture`)
+  await page.goto(`${hostUrl()}/live-dashboard?token=local-e2e-fixture`)
   await expect(page.getByText('网关测试弹幕 562', { exact: true })).toBeVisible()
 
-  await page.goto(`${baseUrl}/manage`)
+  await page.goto(`${hostUrl()}/manage`)
   await page.getByRole('button', { name: /本地验收主播/ }).click()
   await page.getByRole('menuitem', { name: '退出登录' }).click()
   await expect(page.getByRole('button', { name: '使用演示账号体验工作台' })).toBeVisible()
@@ -386,7 +265,7 @@ test('dashboard renders realtime gateway events for the signed-in Studio account
 
 test('open-live consoles apply simulated events and restore persisted queues', async ({ page }) => {
   const errors = trackRuntimeErrors(page)
-  const openLive = `${baseUrl}/open-live`
+  const openLive = `${hostUrl()}/open-live`
   const demoCode = 'Code=DEMO-OPEN-LIVE-CODE'
 
   await page.goto(`${openLive}/danmuji?${demoCode}`)
@@ -426,29 +305,29 @@ test('apps/obs mounts transparent scene player, danmuji demo and legacy /obs-sto
 }) => {
   const errors = trackRuntimeErrors(page)
 
-  await page.goto(`${baseUrl}/obs/scene?demo=1`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${hostUrl()}/obs/scene?demo=1`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="obs"]')).toBeVisible()
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
   expect(bg).toBe('rgba(0, 0, 0, 0)')
 
   // 验证槽位过滤参数不报错
-  await page.goto(`${baseUrl}/obs/scene?demo=1&slot=global`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${hostUrl()}/obs/scene?demo=1&slot=global`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="obs"]')).toBeVisible()
 
   // 弹幕机演示流
-  await page.goto(`${baseUrl}/obs/danmuji?demo=1`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${hostUrl()}/obs/danmuji?demo=1`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="obs"]')).toBeVisible()
 
   // 线上旧链接 /obs-store/clock 与新增高阶挂件路由到 apps/obs
-  await page.goto(`${baseUrl}/obs-store/clock?demo=1`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${hostUrl()}/obs-store/clock?demo=1`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="obs"]')).toBeVisible()
 
-  await page.goto(`${baseUrl}/obs-store/gamepad?type=xbox&demo=1`, {
+  await page.goto(`${hostUrl()}/obs-store/gamepad?type=xbox&demo=1`, {
     waitUntil: 'domcontentloaded',
   })
   await expect(page.locator('main[data-host="obs"]')).toBeVisible()
 
-  await page.goto(`${baseUrl}/obs-store/wheel?demo=1`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${hostUrl()}/obs-store/wheel?demo=1`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="obs"]')).toBeVisible()
 
   expect(errors).toEqual([])
@@ -482,9 +361,9 @@ test('empty OBS channels show confirmed subscriptions and release replaced chann
     handshake.promise,
   )
 
-  await page.goto(`${baseUrl}/manage/obs-store?token=local-e2e-fixture`)
+  await page.goto(`${hostUrl()}/manage/obs-store?token=local-e2e-fixture`)
   const channel = page.getByPlaceholder('default', { exact: true })
-  await expect(page.getByText('HTTP 同步就绪', { exact: true })).toBeVisible()
+  await expect(page.getByText('HTTP 同步', { exact: true })).toBeVisible()
   await channel.fill('discarded')
   await channel.fill('live')
   handshake.resolve()
@@ -506,8 +385,8 @@ test('empty OBS channels show confirmed subscriptions and release replaced chann
 test('OBS widgets receive updates only for their preview channel', async ({ page, context }) => {
   const other = await context.newPage()
   await Promise.all([
-    page.goto(`${baseUrl}/obs-store/counter?id=7301&channel=first&mock=1`),
-    other.goto(`${baseUrl}/obs-store/counter?id=7301&channel=other&mock=1`),
+    page.goto(`${hostUrl()}/obs-store/counter?id=7301&channel=first&mock=1`),
+    other.goto(`${hostUrl()}/obs-store/counter?id=7301&channel=other&mock=1`),
   ])
   await expect(page.getByText('计数器', { exact: true })).toBeVisible()
   await expect(other.getByText('计数器', { exact: true })).toBeVisible()
@@ -626,9 +505,9 @@ test('video collection pushes the selected video only to its owner’s OBS sourc
   const other = await context.newPage()
   await Promise.all([page, target, other].map((tab) => mockRealtimeGateway(tab, () => undefined)))
   await Promise.all([
-    page.goto(`${baseUrl}/video-collect/list/${tableId}?token=local-e2e-fixture`),
-    target.goto(`${baseUrl}/obs-store/video-collect?id=${userId}`),
-    other.goto(`${baseUrl}/obs-store/video-collect?id=${userId + 1}`),
+    page.goto(`${hostUrl()}/video-collect/list/${tableId}?token=local-e2e-fixture`),
+    target.goto(`${hostUrl()}/obs-store/video-collect?id=${userId}`),
+    other.goto(`${hostUrl()}/obs-store/video-collect?id=${userId + 1}`),
   ])
   await expect(target.getByText('直播鉴赏', { exact: true })).toBeVisible()
   await expect(other.getByText('正在鉴赏', { exact: true })).toBeVisible()
@@ -651,26 +530,26 @@ test('apps/public-page mounts /@demo, /%40demo, /user/demo and 4 site shell temp
 }) => {
   const errors = trackRuntimeErrors(page)
 
-  await page.goto(`${baseUrl}/%40demo`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${hostUrl()}/%40demo`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="public-page"]')).toBeVisible()
   await expect(page).toHaveURL(/\/@demo/)
 
-  await page.goto(`${baseUrl}/user/demo`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${hostUrl()}/user/demo`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="public-page"]')).toBeVisible()
 
   for (const tpl of ['broadcast-hud', 'liquid-prism', 'acid-desktop', 'raw-brutalist']) {
-    await page.goto(`${baseUrl}/@demo?template=${tpl}`, { waitUntil: 'domcontentloaded' })
+    await page.goto(`${hostUrl()}/@demo?template=${tpl}`, { waitUntil: 'domcontentloaded' })
     await expect(page.locator(`[data-site-template="${tpl}"]`)).toBeVisible()
   }
 
   // 验证内置子页路由
-  await page.goto(`${baseUrl}/@demo/song-list`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${hostUrl()}/@demo/song-list`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="public-page"]')).toBeVisible()
 
-  await page.goto(`${baseUrl}/@demo/schedule`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${hostUrl()}/@demo/schedule`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="public-page"]')).toBeVisible()
 
-  await page.goto(`${baseUrl}/@demo/qa`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${hostUrl()}/@demo/qa`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="public-page"]')).toBeVisible({ timeout: 15_000 })
   await expect(page.getByRole('heading', { name: /提问箱/ })).toBeVisible({ timeout: 15_000 })
   await expect(page.getByText('未找到页面')).toHaveCount(0)
@@ -679,7 +558,7 @@ test('apps/public-page mounts /@demo, /%40demo, /user/demo and 4 site shell temp
 })
 
 test('public-page theme and viewer authentication controls stay in sync', async ({ page }) => {
-  await page.goto(`${baseUrl}/@demo?template=default`)
+  await page.goto(`${hostUrl()}/@demo?template=default`)
   const themeToggle = page.getByRole('button', { name: '切换深色模式' }).first()
   await themeToggle.click()
   const lightToggle = page.getByRole('button', { name: '切换浅色模式' }).first()
@@ -711,7 +590,7 @@ test('apps/public-page has zero horizontal overflow at 360px mobile viewport', a
     '/@demo/qa',
     '/@demo/goods',
   ]) {
-    await page.goto(`${baseUrl}${route}`, { waitUntil: 'domcontentloaded' })
+    await page.goto(`${hostUrl()}${route}`, { waitUntil: 'domcontentloaded' })
     await expect(page.locator('main[data-host="public-page"]')).toBeVisible()
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -722,7 +601,7 @@ test('apps/public-page has zero horizontal overflow at 360px mobile viewport', a
 
 test('apps/public-page renders isolated .tsx sandbox iframe in custom mode', async ({ page }) => {
   const errors = trackRuntimeErrors(page)
-  await page.goto(`${baseUrl}/@demo?mode=custom`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${hostUrl()}/@demo?mode=custom`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main[data-host="public-page"]')).toBeVisible()
   const iframe = page.locator('iframe[sandbox*="allow-scripts"]').first()
   await expect(iframe).toBeVisible({ timeout: 10_000 })
@@ -733,7 +612,7 @@ test('apps/public-page renders isolated .tsx sandbox iframe in custom mode', asy
 
 test('studio theme stays synchronized across command palette and header', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' })
-  await page.goto(`${baseUrl}/manage`)
+  await page.goto(`${hostUrl()}/manage`)
   await page.getByRole('button', { name: '使用演示账号体验工作台' }).click()
 
   const root = page.locator('html')
@@ -759,7 +638,7 @@ test('OBS host handles visibility and activity callbacks independently', async (
         document.documentElement.setAttribute('data-host-callback', String(active)),
     }
   })
-  await page.goto(`${baseUrl}/obs`)
+  await page.goto(`${hostUrl()}/obs`)
   const main = page.locator('main[data-host="obs"]')
   await expect(page.getByText('OBS 环境')).toBeVisible()
 
@@ -780,6 +659,6 @@ test('missing hashed asset returns 404 instead of HTML fallback', async ({ reque
     Boolean(process.env.E2E_BASE_URL),
     'Static asset 404 check runs against built dist server',
   )
-  const res = await request.get(`${baseUrl}/assets/does-not-exist.js`)
+  const res = await request.get(`${hostUrl()}/assets/does-not-exist.js`)
   expect(res.status()).toBe(404)
 })

@@ -44,7 +44,7 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 
 import { buildObsUrl } from '../manage/_helpers'
@@ -52,18 +52,16 @@ import {
   formatLotteryAvatar,
   getLiveLotteryUserKey,
   getSecureRandomInt,
-  STORAGE_KEY_LIVE_HISTORY,
-  STORAGE_KEY_LIVE_OPTION,
-  writeLocalJson,
 } from '../manage/lottery/types'
 import { createLotteryStore } from './lotteryStore'
-import type { OpenLiveControllerState } from './useOpenLiveController'
+import { OpenLiveLegacyImport } from './OpenLiveLegacyImport'
+import type { OpenLiveControllerState } from './openLiveSession'
 
 export function OpenLiveLotteryConsole({ controller }: { controller: OpenLiveControllerState }) {
-  const { bridge, code, emitSimulatedEvent } = controller
+  const { bridge, code, emitSimulatedEvent, scope } = controller
   const roomId = bridge.roomId
 
-  const [store] = useState(createLotteryStore)
+  const [store] = useState(() => createLotteryStore(scope))
   const option = useStore(store, (state) => state.option)
   const history = useStore(store, (state) => state.history)
   const users = useStore(store, (state) => state.users)
@@ -79,6 +77,8 @@ export function OpenLiveLotteryConsole({ controller }: { controller: OpenLiveCon
     receiveEvent,
   } = store.getState()
   const [isDrawing, setIsDrawing] = useState(false)
+  const drawTimer = useRef<number | undefined>(undefined)
+  useLayoutEffect(() => () => window.clearTimeout(drawTimer.current), [])
 
   const [addModalOpen, setAddModalOpen] = useState(false)
   const [manualName, setManualName] = useState('')
@@ -90,10 +90,8 @@ export function OpenLiveLotteryConsole({ controller }: { controller: OpenLiveCon
   )
   const [obsMode, setObsMode] = useState<'card' | 'banner' | 'compact' | 'grid'>('card')
 
-  useEffect(() => writeLocalJson(STORAGE_KEY_LIVE_OPTION, option), [option])
-  useEffect(() => writeLocalJson(STORAGE_KEY_LIVE_HISTORY, history), [history])
   const { onEvent } = bridge
-  useEffect(() => onEvent(receiveEvent), [onEvent, receiveEvent])
+  useLayoutEffect(() => onEvent(receiveEvent), [onEvent, receiveEvent])
 
   const obsUrl = buildObsUrl('/obs/live-lottery', {
     code: code || undefined,
@@ -103,7 +101,7 @@ export function OpenLiveLotteryConsole({ controller }: { controller: OpenLiveCon
     mode: obsMode !== 'card' ? obsMode : undefined,
   })
 
-  const handleDraw = async () => {
+  const handleDraw = () => {
     if (isDrawing) return
     if (users.length === 0) {
       toast.warning('当前抽奖池为空，请先收集弹幕或模拟添加观众')
@@ -111,24 +109,23 @@ export function OpenLiveLotteryConsole({ controller }: { controller: OpenLiveCon
     }
     setIsDrawing(true)
     setWinners([])
-    try {
-      await new Promise<void>((resolve) => {
-        window.setTimeout(resolve, Math.min(1200, Math.max(250, option.animationSpeed)))
-      })
-      const pool = [...users]
-      const count = Math.min(pool.length, Math.max(1, option.resultCount))
-      const picked: LiveLotteryUserInfo[] = []
-      for (let i = 0; i < count; i += 1) {
-        const idx = getSecureRandomInt(pool.length)
-        const chosen = pool.splice(idx, 1)[0]
-        if (chosen) picked.push(chosen)
-      }
-      setWinners(picked)
-      updateHistory((prev) => [{ users: picked, time: Date.now() }, ...prev].slice(0, 50))
-      toast.success(`已抽出 ${picked.length} 位中奖观众`)
-    } finally {
-      setIsDrawing(false)
-    }
+    drawTimer.current = window.setTimeout(
+      () => {
+        const pool = [...users]
+        const count = Math.min(pool.length, Math.max(1, option.resultCount))
+        const picked: LiveLotteryUserInfo[] = []
+        for (let i = 0; i < count; i += 1) {
+          const idx = getSecureRandomInt(pool.length)
+          const chosen = pool.splice(idx, 1)[0]
+          if (chosen) picked.push(chosen)
+        }
+        setWinners(picked)
+        updateHistory((prev) => [{ users: picked, time: Date.now() }, ...prev].slice(0, 50))
+        toast.success(`已抽出 ${picked.length} 位中奖观众`)
+        setIsDrawing(false)
+      },
+      Math.min(1200, Math.max(250, option.animationSpeed)),
+    )
   }
 
   const handleSimulateEntry = () => {
@@ -171,6 +168,11 @@ export function OpenLiveLotteryConsole({ controller }: { controller: OpenLiveCon
 
   return (
     <div className="space-y-4">
+      <OpenLiveLegacyImport
+        legacy={store.legacy}
+        scope={scope}
+        anchorName={bridge.anchorName}
+      />
       <div className="flex-between gap-3 flex-wrap">
         <div className="flex items-center gap-2">
           <Gift className="size-4 text-[var(--brand)]" />
@@ -347,7 +349,7 @@ export function OpenLiveLotteryConsole({ controller }: { controller: OpenLiveCon
                 variant="brand"
                 className="flex-1"
                 disabled={isDrawing || users.length === 0}
-                onClick={() => void handleDraw()}
+                onClick={handleDraw}
               >
                 <Trophy className="size-3.5" />
                 {isDrawing ? '抽取中...' : `开始抽奖 (${users.length} 人)`}

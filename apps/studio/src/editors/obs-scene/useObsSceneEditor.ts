@@ -2,6 +2,7 @@ import { useEffect, useMemo, type SetStateAction } from 'react'
 import { useStore } from 'zustand'
 
 import { useAccount } from '../../auth/useAccount'
+import { useEditorHistoryShortcuts } from '../useEditorHistoryShortcuts'
 import { createSceneDocumentActions } from './obsSceneDocumentActions'
 import { createSceneLayerActions } from './obsSceneLayerActions'
 import { createSceneProjectActions } from './obsSceneProjectActions'
@@ -24,36 +25,50 @@ function sceneStateSetter<K extends keyof ObsSceneState>(store: ObsSceneStore, k
   }
 }
 
+function scheduleSceneWrite(delay: number, write: (signal: AbortSignal) => Promise<void>) {
+  const controller = new AbortController()
+  const timer = window.setTimeout(() => void write(controller.signal), delay)
+  return () => {
+    window.clearTimeout(timer)
+    controller.abort()
+  }
+}
+
 function useScenePersistence(
   store: ObsSceneStore,
   project: ReturnType<typeof createSceneProjectActions>,
 ) {
   useEffect(() => {
     const controller = new AbortController()
-    let draftTimer: number | undefined
-    let publishTimer: number | undefined
+    let cancelDraft: (() => void) | undefined
+    let cancelPublish: (() => void) | undefined
     const unsubscribe = store.subscribe((state, previous) => {
+      const documentChanged =
+        state.projectRevision !== previous.projectRevision || state.doc !== previous.doc
       const draftChanged =
-        state.doc !== previous.doc ||
+        documentChanged ||
         state.isDirty !== previous.isDirty ||
         state.isLoading !== previous.isLoading
       const canWrite = state.isDirty && !state.isLoading
       if (draftChanged) {
-        window.clearTimeout(draftTimer)
-        if (canWrite) draftTimer = window.setTimeout(() => void project.saveDraft(true), 3000)
+        cancelDraft?.()
+        cancelDraft = canWrite
+          ? scheduleSceneWrite(3000, (signal) => project.saveDraft(true, signal))
+          : undefined
       }
-      if (draftChanged || state.autoLivePublish !== previous.autoLivePublish) {
-        window.clearTimeout(publishTimer)
-        if (canWrite && state.autoLivePublish) {
-          publishTimer = window.setTimeout(() => void project.publishProject(true), 1500)
-        }
+      if (documentChanged || state.autoLivePublish !== previous.autoLivePublish) {
+        cancelPublish?.()
+        cancelPublish =
+          canWrite && state.autoLivePublish
+            ? scheduleSceneWrite(1500, (signal) => project.publishProject(true, signal))
+            : undefined
       }
     })
     void project.loadProjects(controller.signal)
     return () => {
       controller.abort()
-      window.clearTimeout(draftTimer)
-      window.clearTimeout(publishTimer)
+      cancelDraft?.()
+      cancelPublish?.()
       unsubscribe()
     }
   }, [store, project])
@@ -87,6 +102,7 @@ export function useObsSceneEditor() {
   )
 
   useScenePersistence(store, project)
+  useEditorHistoryShortcuts(store)
   const state = useStore(store)
   const currentProject = selectCurrentProject(state) ?? null
   const hasUnpublishedChanges = useMemo(

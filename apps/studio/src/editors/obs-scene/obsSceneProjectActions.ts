@@ -25,7 +25,17 @@ export function createSceneProjectActions(
   accountId?: number,
 ) {
   let selectionRequest = 0
-  let projectWrites = Promise.resolve()
+  const projectWrites = new Map<string, Promise<void>>()
+
+  function queueProjectWrite(projectId: string, operation: () => Promise<void>) {
+    const write = (projectWrites.get(projectId) ?? Promise.resolve()).then(operation)
+    const finish = () => {
+      if (projectWrites.get(projectId) === tail) projectWrites.delete(projectId)
+    }
+    const tail = write.then(finish, finish)
+    projectWrites.set(projectId, tail)
+    return write
+  }
 
   function updateProject(record: ObsSceneProjectRecord) {
     set((state) => ({ projects: state.projects.map((p) => (p.id === record.id ? record : p)) }))
@@ -60,9 +70,12 @@ export function createSceneProjectActions(
   }
 
   async function selectProject(projectId: string) {
-    const target = get().projects.find((p) => p.id === projectId)
-    if (!target) return
+    if (!get().projects.some((p) => p.id === projectId)) return
     const request = ++selectionRequest
+    // Reload a project's draft after its submitted writes have settled.
+    await projectWrites.get(projectId)
+    const target = get().projects.find((p) => p.id === projectId)
+    if (request !== selectionRequest || !target) return
     let record = target
     if (!isDemoMode && target.numericId) {
       try {
@@ -109,27 +122,31 @@ export function createSceneProjectActions(
   async function renameProject(projectId: string, nextName: string) {
     const trimmed = nextName.trim()
     const state = get()
-    const target = state.projects.find((p) => p.id === projectId)
-    if (!trimmed || !target) return
-    updateProject({ ...target, name: trimmed })
-    if (!isDemoMode && target.numericId) {
+    if (!trimmed || !state.projects.some((p) => p.id === projectId)) return
+    const submittedDoc = state.currentProjectId === projectId ? state.doc : undefined
+    return queueProjectWrite(projectId, async () => {
+      const target = get().projects.find((p) => p.id === projectId)
+      if (!target) return
       try {
-        const record =
-          projectId === state.currentProjectId || target.draftDocument
-            ? target
-            : detailToRecord(await getObsSceneProject(target.numericId))
-        const doc = projectId === state.currentProjectId ? state.doc : record.draftDocument
-        const updated = await saveObsSceneDraft(target.numericId, {
-          name: trimmed,
-          draftJson: JSON.stringify(doc),
-        })
-        updateProject(detailToRecord(updated))
+        let record = { ...target, name: trimmed }
+        if (!isDemoMode && target.numericId) {
+          const doc =
+            submittedDoc ??
+            target.draftDocument ??
+            detailToRecord(await getObsSceneProject(target.numericId)).draftDocument
+          record = detailToRecord(
+            await saveObsSceneDraft(target.numericId, {
+              name: trimmed,
+              draftJson: JSON.stringify(doc),
+            }),
+          )
+        }
+        updateProject(record)
+        toast.success(`已重命名为「${trimmed}」`)
       } catch (error) {
         toast.error(error instanceof Error ? error.message : '重命名项目失败')
-        return
       }
-    }
-    toast.success(`已重命名为「${trimmed}」`)
+    })
   }
 
   async function deleteProject(projectId: string) {
@@ -172,17 +189,23 @@ export function createSceneProjectActions(
     }
   }
 
-  function persistProject(publish: boolean, silent = false) {
-    const { projectRevision } = get()
-    const write = projectWrites.then(() => {
-      const state = get()
-      const project = selectCurrentProject(state)
-      if (!project || state.projectRevision !== projectRevision || (silent && !state.isDirty))
-        return
-      return runWrite(state, project, publish, silent)
+  async function persistProject(publish: boolean, silent = false, signal?: AbortSignal) {
+    const submitted = get()
+    const project = selectCurrentProject(submitted)
+    if (!project) return
+    return queueProjectWrite(project.id, async () => {
+      const current = get()
+      const target = current.projects.find((p) => p.id === project.id)
+      if (!target) return
+      if (silent) {
+        if (signal?.aborted || current.projectRevision !== submitted.projectRevision) return
+        if (publish) {
+          if (!current.autoLivePublish || target.publishedJson === JSON.stringify(submitted.doc))
+            return
+        } else if (!current.isDirty) return
+      }
+      await runWrite(submitted, target, publish, silent)
     })
-    projectWrites = write
-    return write
   }
 
   async function runWrite(
@@ -192,7 +215,7 @@ export function createSceneProjectActions(
     silent: boolean,
   ) {
     const busy = publish ? 'isPublishing' : 'isSaving'
-    set({ [busy]: true })
+    if (get().projectRevision === state.projectRevision) set({ [busy]: true })
     try {
       const record = await writeProject(project, state.doc, publish)
       set((current) => ({
@@ -209,7 +232,7 @@ export function createSceneProjectActions(
       if (!silent)
         toast.error(error instanceof Error ? error.message : publish ? '发布失败' : '保存草稿失败')
     } finally {
-      set({ [busy]: false })
+      if (get().projectRevision === state.projectRevision) set({ [busy]: false })
     }
   }
 
@@ -273,8 +296,9 @@ export function createSceneProjectActions(
     createProject,
     renameProject,
     deleteProject,
-    saveDraft: (silent?: boolean) => persistProject(false, silent),
-    publishProject: (silent?: boolean) => persistProject(true, silent),
+    saveDraft: (silent?: boolean, signal?: AbortSignal) => persistProject(false, silent, signal),
+    publishProject: (silent?: boolean, signal?: AbortSignal) =>
+      persistProject(true, silent, signal),
     revertDraft,
     rotateShareKey,
   }

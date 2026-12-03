@@ -138,6 +138,8 @@ export function createObsSceneStore(isDemoMode: boolean, accountId?: number) {
           doc: nextDoc,
           ...initialSelection(nextDoc),
           isDirty: false,
+          isSaving: false,
+          isPublishing: false,
           ...historyFlags(),
         }))
       },

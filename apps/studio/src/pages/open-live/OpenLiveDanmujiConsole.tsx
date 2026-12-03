@@ -22,25 +22,24 @@ import {
   toast,
 } from '@vtsuru/ui'
 import { ExternalLink, MessageSquareMore, Sparkles, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { useStore } from 'zustand'
 
 import { buildObsUrl } from '../manage/_helpers'
 import type { DanmujiPreset } from '../manage/danmuji/types'
-import { writeLocalJson } from '../manage/lottery/types'
-import { createDanmujiStore, STORAGE_KEY_DANMUJI, type OpenLiveDanmujiConfig } from './danmujiStore'
-import type { OpenLiveControllerState } from './useOpenLiveController'
+import { createDanmujiStore, type OpenLiveDanmujiConfig } from './danmujiStore'
+import { OpenLiveLegacyImport } from './OpenLiveLegacyImport'
+import type { OpenLiveControllerState } from './openLiveSession'
 
 export function OpenLiveDanmujiConsole({ controller }: { controller: OpenLiveControllerState }) {
-  const { bridge, code, emitSimulatedEvent } = controller
+  const { bridge, code, emitSimulatedEvent, scope } = controller
   const roomId = bridge.roomId
 
-  const [store] = useState(createDanmujiStore)
+  const [store] = useState(() => createDanmujiStore(scope))
   const cfg = useStore(store, (state) => state.cfg)
   const { receiveEvent, updateConfig } = store.getState()
   const { onEvent } = bridge
-  useEffect(() => writeLocalJson(STORAGE_KEY_DANMUJI, cfg), [cfg])
-  useEffect(() => onEvent(receiveEvent), [onEvent, receiveEvent])
+  useLayoutEffect(() => onEvent(receiveEvent), [onEvent, receiveEvent])
 
   const obsUrl = buildObsUrl('/obs/danmuji', {
     code: code || undefined,
@@ -57,6 +56,11 @@ export function OpenLiveDanmujiConsole({ controller }: { controller: OpenLiveCon
 
   return (
     <div className="space-y-4">
+      <OpenLiveLegacyImport
+        legacy={store.legacy}
+        scope={scope}
+        anchorName={bridge.anchorName}
+      />
       <div className="flex-between gap-3 flex-wrap">
         <div className="flex items-center gap-2">
           <MessageSquareMore className="size-4 text-[var(--brand)]" />

@@ -1,10 +1,8 @@
 import type { DanmakuEventModel } from '@vtsuru/danmaku'
 import { createStore } from 'zustand/vanilla'
 
-import { readLocalJson } from '../manage/lottery/types'
-
-export const STORAGE_KEY_QUEUE = 'vtsuru:open-live:queue:items'
-export const STORAGE_KEY_QUEUE_CFG = 'vtsuru:open-live:queue:config'
+import { openLivePersistence } from './openLivePersistence'
+import type { OpenLiveScope } from './openLiveScope'
 
 type LocalQueueStatus = 'waiting' | 'active' | 'completed' | 'cancelled'
 
@@ -73,13 +71,15 @@ function queueNote(
   return msg.slice(keyword.length).trim()
 }
 
-export function createQueueStore() {
-  return createStore<QueueState>((set, get) => ({
-    cfg: {
-      ...DEFAULT_QUEUE_CFG,
-      ...readLocalJson<Partial<OpenLiveQueueConfig>>(STORAGE_KEY_QUEUE_CFG, {}),
-    },
-    items: readLocalJson<OpenLiveQueueMember[]>(STORAGE_KEY_QUEUE, []),
+export function createQueueStore(scope: OpenLiveScope | null) {
+  const persistence = openLivePersistence(
+    scope,
+    'queue',
+    { cfg: DEFAULT_QUEUE_CFG, items: [] as OpenLiveQueueMember[] },
+    { cfg: 'vtsuru:open-live:queue:config', items: 'vtsuru:open-live:queue:items' },
+  )
+  const store = createStore<QueueState>((set, get) => ({
+    ...persistence.initial,
     updateConfig: (update) => set(({ cfg }) => ({ cfg: update(cfg) })),
     updateItems: (update) => set(({ items }) => ({ items: update(items) })),
     receiveEvent: (event) => {
@@ -118,4 +118,5 @@ export function createQueueStore() {
       ])
     },
   }))
+  return persistence.bind(store)
 }

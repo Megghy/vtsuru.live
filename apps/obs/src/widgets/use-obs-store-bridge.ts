@@ -76,65 +76,83 @@ function setWidget(key: string, widget: WidgetState | null) {
   }, true)
 }
 
-function connectWidget(scope: WidgetScope, listeners: Set<WidgetListener>): Unsubscribe {
-  const { transport, component, channel, userId, demo } = scope
-  const controller = new AbortController()
-  const unsubs: Unsubscribe[] = []
-  const canFetch = Boolean(userId) && !demo
-  let dataRevision = 0
-  let pending = false
+function createWidgetReceiver(transport: WidgetScope['transport'], listeners: Set<WidgetListener>) {
+  let revision = 0
+  let serverUpdatedAt = 0
 
   function emit(kind: keyof WidgetListener, payload: Payload) {
     for (const listener of listeners) listener[kind](payload)
   }
 
-  function apply(incoming: unknown, source: 'local' | 'server' | 'realtime') {
+  function apply(incoming: unknown, source: 'patch' | 'local' | 'server') {
     const record = asRecord(incoming)
     const current = useWidgetStates.getState().get(transport.key)
     if (!record || !current) return
-    const connected = source === 'realtime' || current.connected
     if (record.highFreq === true || record.kind === 'frame' || record.kind === 'input') {
-      if (connected !== current.connected) setWidget(transport.key, { ...current, connected })
       emit('frame', record)
       return
     }
-    const hash = typeof record.hash === 'string' ? record.hash : current.hash
-    const isEnvelope = typeof record.hash === 'string' || typeof record.changed === 'boolean'
-    const data =
-      record.changed === false ? null : isEnvelope ? parseObsStoreData(record.data) : record
-    const state = data ? mergeSnapshot(current.state, data) : current.state
-    if (data || hash !== current.hash) dataRevision++
-    if (state !== current.state || hash !== current.hash || connected !== current.connected) {
-      setWidget(transport.key, {
-        state,
-        hash,
-        connected,
-        lastUpdated: data ? Date.now() : current.lastUpdated,
-      })
+    const isServer = source === 'server'
+    let hash = current.hash
+    let data: Payload | null = record
+    if (isServer) {
+      const updatedAt = typeof record.updatedAt === 'number' ? record.updatedAt : 0
+      if (typeof record.hash !== 'string' || updatedAt < serverUpdatedAt) return
+      data = record.changed === false ? null : parseObsStoreData(record.data)
+      if (!data) return
+      hash = record.hash
+      serverUpdatedAt = updatedAt
     }
-    if (data && source !== 'local') writeObsStoreCache(transport.storageKey, state.raw)
+
+    revision++
+    const state = mergeSnapshot(source === 'patch' ? current.state : EMPTY_SNAPSHOT, data)
+    setWidget(transport.key, { ...current, state, hash, lastUpdated: Date.now() })
+    if (isServer) writeObsStoreCache(transport.storageKey, state.raw)
   }
 
-  async function fetchState() {
-    if (!canFetch || pending) return
-    pending = true
-    const requestedRevision = dataRevision
+  function setConnected(connected: boolean) {
+    const current = useWidgetStates.getState().get(transport.key)
+    if (current && current.connected !== connected) {
+      setWidget(transport.key, { ...current, connected })
+    }
+  }
+
+  return { apply, emit, setConnected, getRevision: () => revision }
+}
+
+function connectWidget(scope: WidgetScope, listeners: Set<WidgetListener>): Unsubscribe {
+  const { transport, component, channel, userId, demo } = scope
+  const { apply, emit, setConnected, getRevision } = createWidgetReceiver(transport, listeners)
+  const controller = new AbortController()
+  const unsubs: Unsubscribe[] = []
+  const canFetch = Boolean(userId) && !demo
+  let fetching = false
+  let refreshRequested = false
+
+  async function fetchState(): Promise<void> {
+    if (!canFetch || controller.signal.aborted) return
+    if (fetching) {
+      refreshRequested = true
+      return
+    }
+    fetching = true
+    const requestedRevision = getRevision()
     try {
-      const hash = useWidgetStates.getState().get(transport.key)?.hash
       const response = await getDefaultApiClient().request<unknown>(
         '/api/obs-store/sync/get-state',
-        {
-          params: { component, channel, id: userId, ...(hash ? { hash } : {}) },
-          signal: controller.signal,
-        },
+        { params: { component, channel, id: userId }, signal: controller.signal },
       )
-      if (!controller.signal.aborted && requestedRevision === dataRevision) {
+      if (!controller.signal.aborted && !refreshRequested && requestedRevision === getRevision()) {
         apply(unwrapApiPayload(response), 'server')
       }
     } catch {
       // Realtime and local preview can still supply the current state.
     } finally {
-      pending = false
+      fetching = false
+      if (refreshRequested) {
+        refreshRequested = false
+        void fetchState()
+      }
     }
   }
 
@@ -145,7 +163,8 @@ function connectWidget(scope: WidgetScope, listeners: Set<WidgetListener>): Unsu
     else if (data.type === 'action') {
       const action = asRecord(data.action)
       if (action) emit('action', action)
-    } else apply(data.type === 'state' && 'state' in data ? data.state : data, 'local')
+    } else if (data.type === 'state' && 'state' in data) apply(data.state, 'local')
+    else apply(data, 'patch')
   }
 
   function onStorage(event: StorageEvent) {
@@ -163,12 +182,14 @@ function connectWidget(scope: WidgetScope, listeners: Set<WidgetListener>): Unsu
   if (canFetch) {
     const bus = getDefaultRealtimeBus()
     unsubs.push(
-      bus.subscribe(transport.topic, 'StateChanged', (payload) => apply(payload, 'realtime')),
-    )
-    unsubs.push(
+      bus.subscribe(
+        transport.topic,
+        'StateChanged',
+        (payload) => apply(payload, 'server'),
+        null,
+        setConnected,
+      ),
       bus.subscribe(transport.topic, 'Action', (payload) => {
-        const current = useWidgetStates.getState().get(transport.key)
-        if (current && !current.connected) setWidget(transport.key, { ...current, connected: true })
         const action = asRecord(payload)
         if (action) emit('action', action)
       }),

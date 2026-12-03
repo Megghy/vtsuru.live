@@ -41,7 +41,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useLayoutEffect, useMemo, useState } from 'react'
 import { useStore } from 'zustand'
 
 import { buildObsUrl } from '../manage/_helpers'
@@ -53,15 +53,15 @@ import {
   SONG_REQUEST_STATUS,
   type LiveRequestItem,
 } from '../manage/live-request/types'
-import { writeLocalJson } from '../manage/lottery/types'
-import { createRequestStore, STORAGE_KEY_CFG, STORAGE_KEY_ITEMS } from './requestStore'
-import type { OpenLiveControllerState } from './useOpenLiveController'
+import { OpenLiveLegacyImport } from './OpenLiveLegacyImport'
+import type { OpenLiveControllerState } from './openLiveSession'
+import { createRequestStore } from './requestStore'
 
 export function OpenLiveRequestConsole({ controller }: { controller: OpenLiveControllerState }) {
-  const { bridge, code, emitSimulatedEvent } = controller
+  const { bridge, code, emitSimulatedEvent, scope } = controller
   const roomId = bridge.roomId
 
-  const [store] = useState(createRequestStore)
+  const [store] = useState(() => createRequestStore(scope))
   const cfg = useStore(store, (state) => state.cfg)
   const items = useStore(store, (state) => state.items)
   const { updateConfig, updateItems, receiveEvent } = store.getState()
@@ -70,10 +70,8 @@ export function OpenLiveRequestConsole({ controller }: { controller: OpenLiveCon
   const [manualSong, setManualSong] = useState('')
   const [manualRequester, setManualRequester] = useState('')
 
-  useEffect(() => writeLocalJson(STORAGE_KEY_CFG, cfg), [cfg])
-  useEffect(() => writeLocalJson(STORAGE_KEY_ITEMS, items), [items])
   const { onEvent } = bridge
-  useEffect(() => onEvent(receiveEvent), [onEvent, receiveEvent])
+  useLayoutEffect(() => onEvent(receiveEvent), [onEvent, receiveEvent])
 
   const singingItem = useMemo(
     () => items.find((i) => i.status === SONG_REQUEST_STATUS.Singing) ?? null,
@@ -167,6 +165,11 @@ export function OpenLiveRequestConsole({ controller }: { controller: OpenLiveCon
 
   return (
     <div className="space-y-4">
+      <OpenLiveLegacyImport
+        legacy={store.legacy}
+        scope={scope}
+        anchorName={bridge.anchorName}
+      />
       <div className="flex-between gap-3 flex-wrap">
         <div className="flex items-center gap-2">
           <ListMusic className="size-4 text-[var(--brand)]" />

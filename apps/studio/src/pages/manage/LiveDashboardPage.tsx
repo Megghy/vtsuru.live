@@ -116,6 +116,8 @@ function LiveDashboardRoom({
   const bridge = useStudioDanmakuBridge({ autoConnect: true })
 
   const [stream] = useState(createDashboardEventStream)
+  const { append } = stream.getState()
+  const { cancelPending } = stream
   const seqRef = useRef(0)
   const { onEvent } = bridge
 
@@ -124,7 +126,7 @@ function LiveDashboardRoom({
   const [isPaused, setIsPaused] = useState(false)
   const [isSpeaking, setIsSpeaking] = useState(false)
   const [speakingText, setSpeakingText] = useState('')
-  const [speechQueue, setSpeechQueue] = useState<string[]>([])
+  const [queueCount, setQueueCount] = useState(0)
   const speechQueueRef = useRef<string[]>([])
   const isSpeakingRef = useRef(false)
   const isPausedRef = useRef(false)
@@ -151,7 +153,7 @@ function LiveDashboardRoom({
       return
     }
     const nextText = speechQueueRef.current.shift()
-    setSpeechQueue([...speechQueueRef.current])
+    setQueueCount(speechQueueRef.current.length)
     if (!nextText) return
 
     isSpeakingRef.current = true
@@ -197,7 +199,7 @@ function LiveDashboardRoom({
       }
       if (!canSpeechRef.current) return
       speechQueueRef.current.push(trimmed)
-      setSpeechQueue([...speechQueueRef.current])
+      setQueueCount(speechQueueRef.current.length)
       pumpSpeechQueue()
     },
     [pumpSpeechQueue],
@@ -206,11 +208,10 @@ function LiveDashboardRoom({
   const receiveEvent = useCallback(
     (event: DashboardEvent | null) => {
       if (!event) return
-      stream.getState().append(event)
-      const text = formatSpeechText(event)
-      if (text) enqueueSpeechText(text)
+      append(event)
+      if (canSpeechRef.current) enqueueSpeechText(formatSpeechText(event))
     },
-    [stream, enqueueSpeechText],
+    [append, enqueueSpeechText],
   )
 
   useEffect(
@@ -235,11 +236,12 @@ function LiveDashboardRoom({
 
   useEffect(() => {
     return () => {
+      cancelPending()
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel()
       }
     }
-  }, [])
+  }, [cancelPending])
 
   const speechState: SpeechControlState = useMemo(
     () => ({
@@ -247,9 +249,9 @@ function LiveDashboardRoom({
       isSpeaking,
       isPaused,
       speakingText,
-      queueCount: speechQueue.length,
+      queueCount,
     }),
-    [canSpeech, isPaused, isSpeaking, speakingText, speechQueue.length],
+    [canSpeech, isPaused, isSpeaking, queueCount, speakingText],
   )
 
   const speechActions: SpeechControlActions = useMemo(
@@ -293,7 +295,7 @@ function LiveDashboardRoom({
           window.speechSynthesis.cancel()
         }
         speechQueueRef.current = []
-        setSpeechQueue([])
+        setQueueCount(0)
         isSpeakingRef.current = false
         setIsSpeaking(false)
         setSpeakingText('')

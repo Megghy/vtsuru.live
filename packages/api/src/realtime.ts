@@ -13,6 +13,7 @@ import { getDefaultAuthSession } from './auth'
 import { ApiEndpointManager, getDefaultApiEndpoints } from './endpoints'
 
 const log = createLogger('realtime')
+const START_RETRY_DELAYS = [1_000, 2_000, 5_000, 10_000, 30_000] as const
 
 export type RealtimeEventHandler<TPayload = unknown> = (
   payload: TPayload,
@@ -30,6 +31,7 @@ interface TopicSubscription {
   listeners: Map<string, Set<RealtimeEventHandler>>
   statusListeners: Set<(connected: boolean) => void>
   subscribed: boolean
+  joining: Promise<void> | null
 }
 
 function setTopicSubscribed(subscription: TopicSubscription, subscribed: boolean) {
@@ -45,6 +47,8 @@ export class RealtimeBus {
 
   private connection: HubConnection | null = null
   private startPromise: Promise<void> | null = null
+  private retryTimer: ReturnType<typeof setTimeout> | undefined
+  private retryAttempt = 0
   private readonly topics = new Map<string, TopicSubscription>()
 
   constructor(options: RealtimeBusOptions = {}) {
@@ -74,63 +78,113 @@ export class RealtimeBus {
       .build()
 
     conn.on('Event', (topic: string, eventName: string, payload: unknown) => {
-      this.dispatch(topic, eventName, payload)
+      if (this.connection === conn) this.dispatch(topic, eventName, payload)
     })
 
-    const clearSubscriptionStatus = () => {
+    conn.onreconnecting(() => this.clearSubscriptionStatus(conn))
+    conn.onclose(() => {
       if (this.connection !== conn) return
-      for (const subscription of this.topics.values()) setTopicSubscribed(subscription, false)
-    }
-    conn.onreconnecting(clearSubscriptionStatus)
-    conn.onclose(clearSubscriptionStatus)
-    conn.onreconnected(async () => {
-      log.info('reconnected, restoring subscriptions', { count: this.topics.size })
-      await Promise.allSettled(
-        Array.from(this.topics, ([topic, subscription]) => this.join(conn, topic, subscription)),
-      )
+      this.clearSubscriptionStatus(conn)
+      this.scheduleStart()
     })
+    conn.onreconnected(() => this.restoreSubscriptions(conn))
 
     return conn
   }
 
-  private async join(conn: HubConnection, topic: string, subscription: TopicSubscription) {
-    const isCurrent = () => this.connection === conn && this.topics.get(topic) === subscription
-    if (!isCurrent()) return
-    try {
-      await conn.invoke('Subscribe', topic, subscription.key)
-      if (isCurrent() && conn.state === HubConnectionState.Connected) {
-        setTopicSubscribed(subscription, true)
-      }
-    } catch (error) {
-      if (isCurrent()) log.warn(`subscribe failed for ${topic}`, error)
+  private clearSubscriptionStatus(conn: HubConnection) {
+    if (this.connection !== conn) return
+    for (const subscription of this.topics.values()) {
+      subscription.joining = null
+      setTopicSubscribed(subscription, false)
     }
   }
 
-  async ensureConnected(): Promise<void> {
-    if (this.connection?.state === HubConnectionState.Connected) return
-    if (this.startPromise) return this.startPromise
+  private restoreSubscriptions(conn: HubConnection) {
+    if (this.connection !== conn) return
+    for (const [topic, subscription] of this.topics) this.join(conn, topic, subscription)
+  }
 
-    this.startPromise = (async () => {
-      const startOnce = async () => {
-        const conn = this.buildConnection()
-        this.connection = conn
-        await conn.start()
-      }
-      try {
-        await startOnce()
-      } catch (err) {
-        if (this.endpoints.markFailover()) {
-          log.warn('primary hub connection failed, retrying on failover endpoint', err)
-          await startOnce()
-        } else {
-          throw err
+  private join(conn: HubConnection, topic: string, subscription: TopicSubscription) {
+    if (subscription.joining || subscription.subscribed) return
+    const isCurrent = () =>
+      this.connection === conn &&
+      this.topics.get(topic) === subscription &&
+      subscription.joining === joining
+    const joining = conn
+      .invoke('Subscribe', topic, subscription.key)
+      .then(() => {
+        if (isCurrent() && conn.state === HubConnectionState.Connected) {
+          return setTopicSubscribed(subscription, true)
         }
-      }
-    })().finally(() => {
-      this.startPromise = null
-    })
+        return undefined
+      })
+      .catch((error) => {
+        if (isCurrent()) log.warn(`subscribe failed for ${topic}`, error)
+      })
+      .finally(() => {
+        if (isCurrent()) subscription.joining = null
+      })
+    subscription.joining = joining
+  }
 
-    return this.startPromise
+  private clearRetry() {
+    clearTimeout(this.retryTimer)
+    this.retryTimer = undefined
+    this.retryAttempt = 0
+  }
+
+  private scheduleStart() {
+    if (this.topics.size === 0 || this.retryTimer !== undefined) return
+    const index = Math.min(this.retryAttempt++, START_RETRY_DELAYS.length - 1)
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = undefined
+      if (this.topics.size > 0) this.connectTopics()
+    }, START_RETRY_DELAYS[index])
+  }
+
+  private connectTopics() {
+    if (this.startPromise || this.retryTimer !== undefined) return
+    void this.ensureConnected().catch(() => {})
+  }
+
+  private async startConnection() {
+    let conn = this.buildConnection()
+    this.connection = conn
+    try {
+      await conn.start()
+    } catch (error) {
+      if (this.connection !== conn || !this.endpoints.markFailover()) throw error
+      log.warn('primary hub connection failed, retrying on failover endpoint', error)
+      conn = this.buildConnection()
+      this.connection = conn
+      await conn.start()
+    }
+    if (this.connection !== conn) return
+    this.clearRetry()
+    this.restoreSubscriptions(conn)
+  }
+
+  ensureConnected(): Promise<void> {
+    if (this.connection?.state === HubConnectionState.Connected) return Promise.resolve()
+    if (this.startPromise) return this.startPromise
+    if (this.connection?.state === HubConnectionState.Reconnecting) {
+      return Promise.reject(new Error('实时连接正在重连'))
+    }
+
+    const pending = this.startConnection()
+      .catch((error) => {
+        if (this.startPromise === pending && this.topics.size > 0) {
+          log.warn('realtime connection failed', error)
+          this.scheduleStart()
+        }
+        throw error
+      })
+      .finally(() => {
+        if (this.startPromise === pending) this.startPromise = null
+      })
+    this.startPromise = pending
+    return pending
   }
 
   subscribe(
@@ -145,7 +199,13 @@ export class RealtimeBus {
     const isNewTopic = !sub
 
     if (!sub) {
-      sub = { key, listeners: new Map(), statusListeners: new Set(), subscribed: false }
+      sub = {
+        key,
+        listeners: new Map(),
+        statusListeners: new Set(),
+        subscribed: false,
+        joining: null,
+      }
       this.topics.set(topic, sub)
     }
 
@@ -161,14 +221,10 @@ export class RealtimeBus {
       subscription.statusListeners.add(onSubscriptionChange)
       onSubscriptionChange(subscription.subscribed)
     }
-    if (isNewTopic && this.connection?.state !== HubConnectionState.Reconnecting) {
-      void this.ensureConnected()
-        .then(() => {
-          const conn = this.connection
-          if (conn) return this.join(conn, topic, subscription)
-          return undefined
-        })
-        .catch((err) => log.warn(`connect failed for ${topic}`, err))
+    if (isNewTopic) {
+      const conn = this.connection
+      if (conn?.state === HubConnectionState.Connected) this.join(conn, topic, subscription)
+      else if (conn?.state !== HubConnectionState.Reconnecting) this.connectTopics()
     }
 
     return () => {
@@ -182,6 +238,7 @@ export class RealtimeBus {
       }
       if (current.listeners.size === 0) {
         this.topics.delete(topic)
+        if (this.topics.size === 0) this.clearRetry()
         if (this.connection?.state === HubConnectionState.Connected) {
           void this.connection.invoke('Unsubscribe', topic).catch(() => {})
         }
@@ -191,12 +248,16 @@ export class RealtimeBus {
 
   async publish(topic: string, eventName: string, payload: unknown): Promise<void> {
     await this.ensureConnected()
-    await this.connection?.invoke('Publish', topic, eventName, payload)
+    const conn = this.connection
+    if (conn?.state !== HubConnectionState.Connected) throw new Error('实时连接已断开')
+    await conn.invoke('Publish', topic, eventName, payload)
   }
 
   async stop(): Promise<void> {
     for (const subscription of this.topics.values()) setTopicSubscribed(subscription, false)
     this.topics.clear()
+    this.clearRetry()
+    this.startPromise = null
     const conn = this.connection
     this.connection = null
     if (conn) {
