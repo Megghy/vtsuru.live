@@ -1,3 +1,4 @@
+import { SongPlatform } from '@vtsuru/api/generated'
 import type { RpcLocalFileEntry } from '@vtsuru/platform/rpc'
 import {
   Badge,
@@ -13,10 +14,11 @@ import {
   Textarea,
   toast,
 } from '@vtsuru/ui'
-import { FolderPlus, QrCode, Search, Trash2 } from 'lucide-react'
+import { FolderPlus, LibraryBig, QrCode, Search, Trash2 } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 
 import { SectionCard } from '../components/SectionCard'
+import { useDesktopMusicLibraryMutation } from '../components/useDesktopMusicLibraryMutation'
 import {
   getAuthorizedDirsForScope,
   pickAndAuthorizeDirForScope,
@@ -29,6 +31,7 @@ import { MusicPlayerSection, MusicTrackRow } from './MusicPlayerSection'
 import { SiteMusicLibrarySection } from './SiteMusicLibrarySection'
 
 export function ClientMusicRequestPage() {
+  const library = useDesktopMusicLibraryMutation()
   const netease = useMusicBridgeStore((s) => s.netease)
   const checkingNetease = useMusicBridgeStore((s) => s.checkingNetease)
   const nowPlayingEnabled = useMusicBridgeStore((s) => s.nowPlayingEnabled)
@@ -218,6 +221,30 @@ export function ClientMusicRequestPage() {
                       title: song.name,
                       artist: song.artist,
                     }}
+                    action={
+                      library.enabled && (
+                        <Button
+                          variant="ghost"
+                          aria-label={`收录 ${song.name}`}
+                          disabled={library.isPending}
+                          onClick={() =>
+                            library.mutate({
+                              action: 'add',
+                              songs: [
+                                {
+                                  id: song.id,
+                                  name: song.name,
+                                  author: song.artist ? song.artist.split(' / ') : [],
+                                  from: SongPlatform.Netease,
+                                },
+                              ],
+                            })
+                          }
+                        >
+                          <LibraryBig /> 收录
+                        </Button>
+                      )
+                    }
                   />
                 ))}
               </ul>

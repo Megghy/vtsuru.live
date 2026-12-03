@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Badge, Button, confirm, Empty, Slider } from '@vtsuru/ui'
 import { History, Pause, Play, Plus, RotateCcw, SkipForward, Trash2 } from 'lucide-react'
+import type { ReactNode } from 'react'
 
 import { SectionCard } from '../components/SectionCard'
 import { useDesktopAuth } from '../stores/desktopAuthStore'
@@ -31,11 +32,13 @@ export function MusicTrackRow({
   queueId,
   requester,
   pinned,
+  action,
 }: {
   track: DesktopMusicTrack
   queueId?: string
   requester?: string
   pinned?: boolean
+  action?: ReactNode
 }) {
   const player = desktopMusicPlayer.getState()
   const play = () => {
@@ -73,6 +76,7 @@ export function MusicTrackRow({
           {queueId ? <Trash2 /> : <Plus />}
           {queueId ? '移除' : '加入队列'}
         </Button>
+        {action}
       </div>
     </li>
   )

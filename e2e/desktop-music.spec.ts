@@ -1,5 +1,6 @@
 import { expect, test, type Page, type WebSocketRoute } from '@playwright/test'
 
+import type { AddSongModel } from '../packages/api/src/generated/model/addSongModel'
 import type { PlaybackSyncState } from '../packages/api/src/generated/model/playbackSyncState'
 import type { WitingListModel } from '../packages/api/src/generated/model/witingListModel'
 import { serveBuiltHosts } from './fixtures/hosts'
@@ -289,7 +290,7 @@ test('desktop music records, restores, requeues, and clears playback history', a
   await expect(queue.getByRole('listitem')).toHaveCount(1)
   await expect(queue).toContainText('本地伴奏.wav')
 
-  await page.getByRole('button', { name: '清空' }).click()
+  await page.getByRole('button', { name: '清空', exact: true }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: '清空' }).click()
   await expect(page.getByText('播放历史 (0)')).toBeVisible()
   await page.reload()
@@ -853,4 +854,77 @@ test('OBS now-playing follows desktop playback, pause and seek', async ({ contex
   await obs.reload()
   await expect(obs.getByText('暂无播放', { exact: true })).toBeVisible()
   await obs.close()
+})
+
+test('desktop updates the shared account library from search results and the song list', async ({
+  page,
+}) => {
+  let songs: Array<AddSongModel & { key: string }> = []
+  const insertions: AddSongModel[][] = []
+  let deleteAttempts = 0
+  let clearCount = 0
+  await page.route('**/api/music-request/get', (route) =>
+    route.fulfill({ json: { code: 200, data: songs } }),
+  )
+  await page.route('**/api/song-list/get', (route) =>
+    route.fulfill({
+      json: {
+        code: 200,
+        data: [
+          { id: 61, from: 1, name: '我的歌单曲目', author: [] },
+          { id: 62, from: 1, name: '歌单停用曲目', author: [], isDisabled: true },
+        ],
+      },
+    }),
+  )
+  await page.route('**/api/music-request/add', (route) => {
+    const input = route.request().postDataJSON() as AddSongModel[]
+    insertions.push(input)
+    const added = input.map((song) => ({ ...song, key: String(song.id) }))
+    songs.push(...added)
+    return route.fulfill({ json: { code: 200, data: added } })
+  })
+  await page.route('**/api/music-request/delete', (route) => {
+    deleteAttempts++
+    if (deleteAttempts === 1) return route.fulfill({ json: { code: 400, message: '曲库暂不可写' } })
+    const keys = route.request().postDataJSON() as string[]
+    songs = songs.filter((song) => !keys.includes(song.key))
+    return route.fulfill({ json: { code: 200, data: keys.length } })
+  })
+  await page.route('**/api/music-request/clear', (route) => {
+    clearCount++
+    songs = []
+    return route.fulfill({ json: { code: 200 } })
+  })
+
+  await page.reload()
+  await page.getByPlaceholder('输入歌名或歌手试搜').fill('测试伴奏')
+  await page.getByRole('button', { name: '搜索', exact: true }).click()
+  await page.getByRole('button', { name: '收录 测试伴奏' }).click()
+  const library = page.getByRole('list', { name: '站内闲置曲库' })
+  await expect(library).toContainText('测试伴奏')
+  expect(insertions[0]).toEqual([
+    { id: 42, from: 1, name: '测试伴奏', author: ['测试歌手', '合唱歌手'] },
+  ])
+  await page.getByRole('button', { name: '从我的歌单同步' }).click()
+  await expect(library.getByRole('listitem')).toHaveCount(2)
+  await expect(library).toContainText('我的歌单曲目')
+  expect(insertions.map((batch) => batch.map((song) => song.id))).toEqual([[42], [61]])
+
+  const remove = library.getByRole('button', { name: '从曲库移除 测试伴奏' })
+  await remove.click()
+  await expect(page.getByText('曲库暂不可写')).toBeVisible()
+  await expect(library).toContainText('测试伴奏')
+  await remove.click()
+  await expect(library.getByRole('listitem')).toHaveCount(1)
+  const clear = page.getByRole('button', { name: '清空曲库', exact: true })
+  await clear.click()
+  let dialog = page.getByRole('alertdialog')
+  await dialog.getByRole('button', { name: '取消' }).click()
+  expect(clearCount).toBe(0)
+  await clear.click()
+  dialog = page.getByRole('alertdialog')
+  await dialog.getByRole('button', { name: '清空曲库' }).click()
+  await expect(page.getByText('站内闲置曲库暂无可播放曲目')).toBeVisible()
+  expect(clearCount).toBe(1)
 })
