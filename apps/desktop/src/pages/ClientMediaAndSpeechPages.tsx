@@ -5,7 +5,6 @@ import {
   Input,
   NumberField,
   PageHeader,
-  Progress,
   Select,
   SelectContent,
   SelectItem,
@@ -29,17 +28,17 @@ import {
   RefreshCw,
   Sparkles,
   Square,
-  Trash2,
   Zap,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { SectionCard } from '../components/SectionCard'
 import { TranscriptionProfileFields } from '../components/TranscriptionProfileFields'
+import { VtsMacroLibrary } from '../components/VtsMacroLibrary'
 import { VtsPresetLibrary } from '../components/VtsPresetLibrary'
 import { useObsStore } from '../stores/obsStore'
 import { useTranscriptionStore } from '../stores/transcriptionStore'
-import { useVtsStore, type VtsMacro } from '../stores/vtsStore'
+import { useVtsStore } from '../stores/vtsStore'
 import { createProfile } from '../transcription/settings'
 
 export function ClientVtsPage() {
@@ -55,10 +54,7 @@ export function ClientVtsPage() {
   const items = useVtsStore((s) => s.items)
   const inputParameters = useVtsStore((s) => s.inputParameters)
   const presets = useVtsStore((s) => s.presets)
-  const macros = useVtsStore((s) => s.macros)
   const deckTiles = useVtsStore((s) => s.deckTiles)
-  const runningMacroId = useVtsStore((s) => s.runningMacroId)
-  const macroProgress = useVtsStore((s) => s.macroProgress)
   const history = useVtsStore((s) => s.history)
   const instances = useVtsStore((s) => s.instances)
   const activeInstanceId = useVtsStore((s) => s.activeInstanceId)
@@ -73,10 +69,6 @@ export function ClientVtsPage() {
   const setExpression = useVtsStore((s) => s.setExpression)
   const clearExpressions = useVtsStore((s) => s.clearExpressions)
   const moveModel = useVtsStore((s) => s.moveModel)
-  const saveMacro = useVtsStore((s) => s.saveMacro)
-  const runMacro = useVtsStore((s) => s.runMacro)
-  const stopMacro = useVtsStore((s) => s.stopMacro)
-  const deleteMacro = useVtsStore((s) => s.deleteMacro)
   const saveDeckTiles = useVtsStore((s) => s.saveDeckTiles)
   const runDeckTile = useVtsStore((s) => s.runDeckTile)
   const tintModel = useVtsStore((s) => s.tintModel)
@@ -90,7 +82,6 @@ export function ClientVtsPage() {
   const updateObsLink = useVtsStore((s) => s.updateObsLink)
   const saveInstances = useVtsStore((s) => s.saveInstances)
 
-  const [macroName, setMacroName] = useState('')
   const [dropFile, setDropFile] = useState('')
   const [tintHex, setTintHex] = useState('#ff88cc')
   const [injectParamId, setInjectParamId] = useState('')
@@ -98,22 +89,6 @@ export function ClientVtsPage() {
   const [tileTitle, setTileTitle] = useState('')
   const [tileHotkey, setTileHotkey] = useState('')
   const obsScenes = useObsStore((s) => s.scenes)
-
-  const handleCreateQuickMacro = async () => {
-    const hotkeyId = hotkeys[0]?.hotkeyID
-    const m: VtsMacro = {
-      id: `vtm-${Date.now().toString(36)}`,
-      name: macroName.trim() || `动作宏 ${macros.length + 1}`,
-      steps: [
-        ...(hotkeyId ? [{ id: 's1', type: 'hotkey' as const, hotkeyId }] : []),
-        { id: 's2', type: 'wait' as const, waitMs: 800 },
-        { id: 's3', type: 'colorTint' as const, colorHex: '#ffffff' },
-      ],
-    }
-    await saveMacro(m)
-    setMacroName('')
-    toast.success(`已创建宏「${m.name}」`)
-  }
 
   return (
     <div className="flex flex-col gap-4 p-4">
@@ -395,68 +370,7 @@ export function ClientVtsPage() {
                 </div>
               </SectionCard>
 
-              <SectionCard title="多步骤动作宏 (Macro)">
-                <div className="flex gap-2 mb-3">
-                  <Input
-                    value={macroName}
-                    placeholder="新宏名称"
-                    onChange={(e) => setMacroName(e.target.value)}
-                  />
-                  <Button
-                    size="sm"
-                    onClick={() => void handleCreateQuickMacro()}
-                  >
-                    <Plus className="size-3.5 mr-1" />
-                    新建宏
-                  </Button>
-                </div>
-
-                {runningMacroId && (
-                  <div className="mb-3 flex items-center gap-2">
-                    <Progress
-                      value={macroProgress}
-                      className="flex-1"
-                    />
-                    <Button
-                      size="xs"
-                      variant="destructive"
-                      onClick={stopMacro}
-                    >
-                      中断
-                    </Button>
-                  </div>
-                )}
-
-                <div className="flex flex-col gap-1.5">
-                  {macros.map((m) => (
-                    <div
-                      key={m.id}
-                      className="flex items-center justify-between rounded border border-border px-2.5 py-1.5 text-xs"
-                    >
-                      <span>
-                        {m.name} ({m.steps.length} 步)
-                      </span>
-                      <div className="flex items-center gap-1">
-                        <Button
-                          size="xs"
-                          variant="secondary"
-                          onClick={() => void runMacro(m.id)}
-                        >
-                          <Play className="size-3 mr-1" />
-                          执行
-                        </Button>
-                        <Button
-                          size="icon-xs"
-                          variant="ghost"
-                          onClick={() => void deleteMacro(m.id)}
-                        >
-                          <Trash2 className="size-3 text-destructive" />
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </SectionCard>
+              <VtsMacroLibrary />
             </div>
           </div>
         </TabsContent>

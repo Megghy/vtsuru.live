@@ -3,9 +3,11 @@ import type { ApiClient as VtsApiClient } from 'vtubestudio'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 
-import { desktopKvGet, desktopKvSet } from '../tauri/storage'
+import { desktopKvGet, desktopKvSet, readPreviousDesktopKv } from '../tauri/storage'
 import { desktopAuthStore } from './desktopAuthStore'
 import { subscribeObsSceneChanged } from './obsStore'
+import { runVtsMacroStep } from './vtsMacroRuntime'
+import { migrateVtsMacros, type VtsMacro } from './vtsMacros'
 
 export interface VtsInstanceConfig {
   id: string
@@ -24,33 +26,21 @@ export interface VtsPreset {
   timeInSeconds: number
 }
 
-interface VtsMacroStep {
-  id: string
-  type:
-    | 'hotkey'
-    | 'expression'
-    | 'clearExpressions'
-    | 'preset'
-    | 'wait'
-    | 'injectParam'
-    | 'colorTint'
-    | 'postProcessing'
-  label?: string
-  hotkeyId?: string
-  expressionFile?: string
-  expressionActive?: boolean
-  presetId?: string
-  waitMs?: number
-  paramId?: string
-  paramValue?: number
-  colorHex?: string
-  postPreset?: string
-}
-
-export interface VtsMacro {
+type VtsAccessory = {
   id: string
   name: string
-  steps: VtsMacroStep[]
+  itemInstanceID: string
+  visible: boolean
+  fileName?: string
+}
+type VtsPrank = {
+  id: string
+  name: string
+  fileName: string
+  hotkeyID?: string
+  dropX?: number
+  dropSize?: number
+  randomX?: boolean
 }
 
 export interface VtsDeckTile {
@@ -108,12 +98,14 @@ interface VtsParamItem {
 const INSTANCES_KEY = 'vts.instances'
 const PRESETS_KEY = 'vts.presets'
 const MACROS_KEY = 'vts.macros'
+const ACCESSORIES_KEY = 'vts.accessories'
+const PRANKS_KEY = 'vts.pranks'
 const DECK_KEY = 'vts.deck'
 const OBS_LINK_KEY = 'vts.obsLink'
 const PANIC_KEY = 'vts.panic'
 const HISTORY_KEY = 'vts.history'
 
-interface VtsStoreState {
+export interface VtsStoreState {
   instances: VtsInstanceConfig[]
   activeInstanceId: string
   connecting: boolean
@@ -132,6 +124,8 @@ interface VtsStoreState {
   items: Array<{ fileName: string; loadedCount: number; instanceID?: string }>
   presets: VtsPreset[]
   macros: VtsMacro[]
+  accessories: VtsAccessory[]
+  pranks: VtsPrank[]
   deckTiles: VtsDeckTile[]
   obsLink: VtsObsLinkConfig
   panic: { calibrateHotkeyId: string; resetPhysicsHotkeyId: string }
@@ -167,6 +161,9 @@ interface VtsStoreState {
   deleteMacro: (id: string) => Promise<void>
   runMacro: (macroId: string) => Promise<{ ok: boolean; message?: string }>
   stopMacro: () => void
+  setAccessoryVisible: (id: string, visible: boolean) => Promise<void>
+  runPrank: (id: string) => Promise<{ ok: boolean; message?: string }>
+  setPostProcessing: (enabled: boolean, preset?: string, fadeTime?: number) => Promise<void>
   saveDeckTiles: (tiles: VtsDeckTile[]) => Promise<void>
   runDeckTile: (tileId: string) => Promise<void>
   updateObsLink: (patch: Partial<VtsObsLinkConfig>) => Promise<void>
@@ -283,6 +280,8 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
       ],
     },
   ],
+  accessories: [],
+  pranks: [],
   deckTiles: [
     { id: 'tile-1', group: '常用', title: '挥手致意', action: { hotkeyId: 'wave_greeting' } },
     { id: 'tile-2', group: '机位', title: '标准居中', action: { presetId: 'preset-center' } },
@@ -296,19 +295,24 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
   history: [],
 
   async init() {
-    const [instances, presets, macros, deckTiles, obsLink, panic, history] = await Promise.all([
-      desktopKvGet<VtsInstanceConfig[]>(INSTANCES_KEY),
-      desktopKvGet<VtsPreset[]>(PRESETS_KEY),
-      desktopKvGet<VtsMacro[]>(MACROS_KEY),
-      desktopKvGet<VtsDeckTile[]>(DECK_KEY),
-      desktopKvGet<VtsObsLinkConfig>(OBS_LINK_KEY),
-      desktopKvGet<{ calibrateHotkeyId: string; resetPhysicsHotkeyId: string }>(PANIC_KEY),
-      desktopKvGet<VtsOpRecord[]>(HISTORY_KEY),
-    ])
+    const [instances, presets, macros, accessories, pranks, deckTiles, obsLink, panic, history] =
+      await Promise.all([
+        desktopKvGet<VtsInstanceConfig[]>(INSTANCES_KEY),
+        readPreviousDesktopKv<VtsPreset[]>(PRESETS_KEY),
+        readPreviousDesktopKv<Parameters<typeof migrateVtsMacros>[0]>(MACROS_KEY),
+        readPreviousDesktopKv<VtsAccessory[]>(ACCESSORIES_KEY),
+        readPreviousDesktopKv<VtsPrank[]>(PRANKS_KEY),
+        desktopKvGet<VtsDeckTile[]>(DECK_KEY),
+        desktopKvGet<VtsObsLinkConfig>(OBS_LINK_KEY),
+        desktopKvGet<{ calibrateHotkeyId: string; resetPhysicsHotkeyId: string }>(PANIC_KEY),
+        desktopKvGet<VtsOpRecord[]>(HISTORY_KEY),
+      ])
     set((s) => ({
       instances: instances && instances.length > 0 ? instances : s.instances,
       presets: presets ?? s.presets,
-      macros: macros ?? s.macros,
+      macros: macros ? migrateVtsMacros(macros) : s.macros,
+      accessories: accessories ?? [],
+      pranks: pranks ?? [],
       deckTiles: deckTiles ?? s.deckTiles,
       obsLink: obsLink ?? s.obsLink,
       panic: panic ?? s.panic,
@@ -421,6 +425,7 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
   },
 
   disconnect() {
+    get().stopMacro()
     if (holdTimer) {
       clearInterval(holdTimer)
       holdTimer = null
@@ -547,7 +552,8 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
   async clearExpressions() {
     const actives = get().expressions.filter((e) => e.active)
     for (const expr of actives) {
-      await get().setExpression(expr.file, false)
+      const result = await get().setExpression(expr.file, false)
+      if (!result.ok) throw new Error(result.message)
     }
   },
 
@@ -585,6 +591,8 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
   async applyPreset(presetId) {
     const preset = get().presets.find((p) => p.id === presetId)
     if (!preset) return { ok: false, message: '预设不存在' }
+    if (!vtsClient && !desktopAuthStore.getState().isDemoMode)
+      return { ok: false, message: 'VTS 未连接' }
     await get().moveModel(preset)
     await appendHistory('applyPreset', preset.name, true, 12, { presetId })
     return { ok: true }
@@ -595,52 +603,59 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
     const next = exists
       ? get().macros.map((m) => (m.id === macro.id ? macro : m))
       : [...get().macros, macro]
-    set({ macros: next })
     await desktopKvSet(MACROS_KEY, next)
+    set({ macros: next })
     notifyVtsStatus()
   },
 
   async deleteMacro(id) {
     const next = get().macros.filter((m) => m.id !== id)
-    set({ macros: next })
     await desktopKvSet(MACROS_KEY, next)
+    set({ macros: next })
     notifyVtsStatus()
   },
 
   async runMacro(macroId) {
     const macro = get().macros.find((m) => m.id === macroId)
     if (!macro) return { ok: false, message: '宏不存在' }
-    get().stopMacro()
-    macroAbort = new AbortController()
-    const signal = macroAbort.signal
+    if (!macro.steps.length) return { ok: false, message: '宏没有步骤' }
+    if (!get().connected) return { ok: false, message: 'VTS 未连接' }
+    if (macroAbort) return { ok: false, message: '已有宏正在执行' }
+    const controller = new AbortController()
+    macroAbort = controller
+    const { signal } = controller
+    const start = performance.now()
+    let stepIndex = 0
     set({ runningMacroId: macroId, macroProgress: 0 })
     try {
-      for (let i = 0; i < macro.steps.length; i += 1) {
-        if (signal.aborted) break
-        const step = macro.steps[i]
-        if (!step) continue
-        set({ macroProgress: Math.round(((i + 1) / Math.max(1, macro.steps.length)) * 100) })
-        if (step.type === 'hotkey' && step.hotkeyId) {
-          await get().triggerHotkey(step.hotkeyId)
-        } else if (step.type === 'expression' && step.expressionFile) {
-          await get().setExpression(step.expressionFile, step.expressionActive !== false)
-        } else if (step.type === 'clearExpressions') {
-          await get().clearExpressions()
-        } else if (step.type === 'preset' && step.presetId) {
-          await get().applyPreset(step.presetId)
-        } else if (step.type === 'wait') {
-          await new Promise((r) => setTimeout(r, step.waitMs ?? 500))
-        } else if (step.type === 'injectParam' && step.paramId) {
-          await get().injectParameters([{ id: step.paramId, value: step.paramValue ?? 0 }])
-        } else if (step.type === 'colorTint') {
-          await get().tintModel({ colorHex: step.colorHex })
-        }
+      for (const step of macro.steps) {
+        stepIndex++
+        await runVtsMacroStep(step, get(), signal)
+        signal.throwIfAborted()
+        set({ macroProgress: Math.round((stepIndex / macro.steps.length) * 100) })
       }
-      await appendHistory('runMacro', macro.name, true, 20, { macroId })
+      await appendHistory('runMacro', macro.name, true, Math.round(performance.now() - start), {
+        macroId,
+      })
       return { ok: true }
+    } catch (error) {
+      const message = signal.aborted
+        ? '宏已中止'
+        : `第 ${stepIndex} 步：${error instanceof Error ? error.message : String(error)}`
+      controller.abort()
+      await appendHistory(
+        'runMacro',
+        `${macro.name}：${message}`,
+        false,
+        Math.round(performance.now() - start),
+        { macroId, stepIndex },
+      )
+      return { ok: false, message }
     } finally {
-      macroAbort = null
-      set({ runningMacroId: null, macroProgress: 0 })
+      if (macroAbort === controller) {
+        macroAbort = null
+        set({ runningMacroId: null, macroProgress: 0 })
+      }
     }
   },
 
@@ -648,6 +663,47 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
     macroAbort?.abort()
     macroAbort = null
     set({ runningMacroId: null, macroProgress: 0 })
+  },
+
+  async setPostProcessing(enabled, preset, fadeTime = 0.3) {
+    if (!desktopAuthStore.getState().isDemoMode) {
+      if (!vtsClient) throw new Error('VTS 未连接')
+      await vtsClient.postProcessingUpdate({
+        postProcessingOn: enabled,
+        setPostProcessingPreset: Boolean(enabled && preset),
+        presetToSet: preset,
+        postProcessingFadeTime: fadeTime,
+      })
+    }
+    await appendHistory('postProcessing', enabled ? preset || '开启滤镜' : '关闭滤镜', true, 0)
+  },
+
+  async setAccessoryVisible(id, visible) {
+    const binding = get().accessories.find((item) => item.id === id)
+    if (!binding?.itemInstanceID) throw new Error('找不到配饰绑定')
+    if (!desktopAuthStore.getState().isDemoMode) {
+      if (!vtsClient) throw new Error('VTS 未连接')
+      const request = { itemInstanceID: binding.itemInstanceID, opacity: visible ? 1 : 0 }
+      await vtsClient.itemAnimationControl(
+        request as Parameters<VtsApiClient['itemAnimationControl']>[0],
+      )
+    }
+    const next = get().accessories.map((item) => (item.id === id ? { ...item, visible } : item))
+    await desktopKvSet(ACCESSORIES_KEY, next)
+    set({ accessories: next })
+  },
+
+  async runPrank(id) {
+    const prank = get().pranks.find((item) => item.id === id)
+    if (!prank) return { ok: false, message: '找不到整活绑定' }
+    if (prank.hotkeyID) return get().triggerHotkey(prank.hotkeyID)
+    if (!prank.fileName) return { ok: false, message: '整活未绑定道具文件或热键' }
+    return get().dropItem({
+      fileName: prank.fileName,
+      x: prank.dropX,
+      size: prank.dropSize,
+      randomX: prank.randomX,
+    })
   },
 
   async saveDeckTiles(tiles) {
@@ -705,15 +761,20 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
     }
     if (!vtsClient) return { ok: false, message: 'VTS 未连接' }
     const clean = (params.colorHex || '#FFFFFF').replace('#', '')
-    const r = params.reset ? 255 : Number.parseInt(clean.slice(0, 2), 16) || 255
-    const g = params.reset ? 255 : Number.parseInt(clean.slice(2, 4), 16) || 255
-    const b = params.reset ? 255 : Number.parseInt(clean.slice(4, 6), 16) || 255
+    if (!params.reset && !params.rainbow && !/^[0-9a-f]{6}$/i.test(clean))
+      return { ok: false, message: '颜色须为六位十六进制值' }
+    const rgb = params.reset || params.rainbow ? 0xffffff : Number.parseInt(clean, 16)
     await vtsClient.colorTint({
-      colorTint: { colorR: r, colorG: g, colorB: b, colorA: 255, mixWithSceneLightingColor: 1 },
+      colorTint: {
+        colorR: (rgb >> 16) & 255,
+        colorG: (rgb >> 8) & 255,
+        colorB: rgb & 255,
+        colorA: 255,
+        ...(params.rainbow ? { jeb_: true as const } : {}),
+      },
       artMeshMatcher: {
         tintAll: !params.nameContains?.length,
         nameContains: params.nameContains,
-        tagExact: params.rainbow ? ['jeb_'] : undefined,
       },
     })
     return { ok: true }
