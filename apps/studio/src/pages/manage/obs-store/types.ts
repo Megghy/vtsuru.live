@@ -1,3 +1,4 @@
+import { DEFAULT_WHEEL_SEGMENTS, type WheelSegment } from '@vtsuru/shared'
 import type { LucideIcon } from 'lucide-react'
 import {
   Bell,
@@ -348,20 +349,13 @@ export const WHEEL_PRESETS: Record<
   {
     name: string
     title: string
-    segments: Array<{ id: string; label: string; color: string; weight: number }>
+    segments: readonly WheelSegment[]
   }
 > = {
   punish: {
     name: '整活惩罚转盘',
     title: '惩罚大转盘',
-    segments: [
-      { id: '1', label: '再来一次', color: '#f43f5e', weight: 2 },
-      { id: '2', label: '唱一首歌', color: '#3b82f6', weight: 3 },
-      { id: '3', label: '猫耳佩戴 5 分钟', color: '#8b5cf6', weight: 2 },
-      { id: '4', label: '表情包三连拍', color: '#10b981', weight: 2 },
-      { id: '5', label: '真心话一题', color: '#f59e0b', weight: 2 },
-      { id: '6', label: '水杯干杯', color: '#06b6d4', weight: 3 },
-    ],
+    segments: DEFAULT_WHEEL_SEGMENTS,
   },
   song: {
     name: '歌回随机盲抽',
@@ -815,7 +809,8 @@ export const DEFAULT_WIDGET_STATES: Record<string, Record<string, unknown>> = {
   },
   wheel: {
     title: '整活大转盘',
-    segments: WHEEL_PRESETS.punish!.segments,
+    segments: DEFAULT_WHEEL_SEGMENTS,
+    lastSpin: null,
     durationMs: 4500,
     soundEnabled: true,
     proportionalAngles: true,

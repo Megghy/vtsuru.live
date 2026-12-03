@@ -72,6 +72,9 @@ export function useObsStoreSync({
         async pushState(state, silent) {
           await getObsStoreSession(scope)?.pushState(state, silent)
         },
+        async pushPatch(patch, silent) {
+          await getObsStoreSession(scope)?.pushPatch(patch, silent)
+        },
         async refreshState() {
           await getObsStoreSession(scope)?.refreshState()
         },
@@ -81,7 +84,7 @@ export function useObsStoreSync({
         sendAction: (action) => getObsStoreSession(scope)?.sendAction(action),
       } satisfies Pick<
         ObsStoreSyncController,
-        'updateLocal' | 'pushState' | 'resetDefault' | 'refreshState' | 'sendAction'
+        'updateLocal' | 'pushState' | 'pushPatch' | 'resetDefault' | 'refreshState' | 'sendAction'
       >,
     }
   }, [scope])

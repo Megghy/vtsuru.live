@@ -20,12 +20,12 @@ import {
   MysteryBoxWidget,
   SongPickerWidget,
   VoiceAvatarsWidget,
-  WheelWidget,
 } from './interactive-widgets'
 import { KeycastWidget } from './keycast-widget'
 import { PngTuberCollabWidget } from './pngtuber-collab-widget'
 import { PngTuberWidget } from './pngtuber-widget'
 import { TypingCatWidget } from './typing-cat-widget'
+import { WheelWidget } from './wheel-widget'
 import type { ObsWidgetRenderProps } from './widget-types'
 
 export function ObsWidgetRenderer({ widgetId, ...props }: ObsWidgetRenderProps) {

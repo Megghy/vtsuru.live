@@ -5,6 +5,7 @@ export interface WidgetPanelProps {
   isDemoMode: boolean
   patchState: (patch: Record<string, unknown>) => void
   pushState: (overrideState?: Record<string, unknown>, silent?: boolean) => Promise<void>
+  pushPatch: (patch: Record<string, unknown>, silent: boolean) => Promise<void>
   sendAction: (action: Record<string, unknown>) => void
 }
 

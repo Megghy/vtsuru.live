@@ -49,6 +49,7 @@ export interface ObsStoreSyncController {
   lastSyncedAt: number | null
   updateLocal: (updater: (previous: StateData) => StateData) => void
   pushState: (overrideState?: StateData, silent?: boolean) => Promise<void>
+  pushPatch: (patch: StateData, silent: boolean) => Promise<void>
   resetDefault: () => Promise<void>
   refreshState: () => Promise<void>
   sendAction: (action: StateData) => void
@@ -82,7 +83,7 @@ export function initialObsStoreState(
   draft = readDraft(scope),
 ): Omit<
   ObsStoreSyncController,
-  'updateLocal' | 'pushState' | 'resetDefault' | 'refreshState' | 'sendAction'
+  'updateLocal' | 'pushState' | 'pushPatch' | 'resetDefault' | 'refreshState' | 'sendAction'
 > {
   const cached = { ...defaults(scope), ...readObsStoreCache(scope.transport.storageKeys) }
   return {

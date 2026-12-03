@@ -10,6 +10,14 @@ export {
   type GoogleFontCatalogItem,
 } from './google-fonts'
 export { hexToRgba, isSafeHttpUrl, transformImageUrl } from './image'
+export {
+  DEFAULT_WHEEL_SEGMENTS,
+  drawWheel,
+  readWheelSpin,
+  wheelArcs,
+  type WheelSegment,
+  type WheelSpin,
+} from './wheel'
 export { createLogger, setLogSink, type Logger, type LogLevel } from './logger'
 export {
   broadcastObsStore,

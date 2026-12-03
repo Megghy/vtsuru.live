@@ -54,10 +54,10 @@ import {
   MysteryBoxPanel,
   SongPickerPanel,
   VoiceAvatarsPanel,
-  WheelPanel,
 } from './obs-store/panels/InteractivePanels'
 import type { WidgetPanelProps } from './obs-store/panels/panel-utils'
 import { PngtuberPanel } from './obs-store/panels/PngtuberPanel'
+import { WheelPanel } from './obs-store/panels/WheelPanel'
 import { OBS_CATEGORIES, OBS_WIDGET_CATALOG, type ObsWidgetCategory } from './obs-store/types'
 import {
   buildObsSourceUrl,
@@ -207,6 +207,7 @@ export default function ObsStoreManagePage() {
     lastSyncedAt,
     updateLocal,
     pushState,
+    pushPatch,
     resetDefault,
     sendAction,
   } = sync
@@ -390,6 +391,7 @@ export default function ObsStoreManagePage() {
     isDemoMode,
     patchState,
     pushState,
+    pushPatch,
     sendAction,
   }
 

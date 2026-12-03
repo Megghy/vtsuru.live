@@ -40,10 +40,10 @@ import {
   MysteryBoxPanel,
   SongPickerPanel,
   VoiceAvatarsPanel,
-  WheelPanel,
 } from '../../pages/manage/obs-store/panels/InteractivePanels'
 import type { WidgetPanelProps } from '../../pages/manage/obs-store/panels/panel-utils'
 import { PngtuberPanel } from '../../pages/manage/obs-store/panels/PngtuberPanel'
+import { WheelPanel } from '../../pages/manage/obs-store/panels/WheelPanel'
 import { OBS_WIDGET_CATALOG } from '../../pages/manage/obs-store/types'
 import { useObsStoreSync } from '../../pages/manage/obs-store/useObsStoreSync'
 
@@ -125,7 +125,7 @@ export function WidgetConfigDrawer({
     isDemoMode,
   })
 
-  const { updateLocal, state, syncing, pushState, resetDefault, sendAction } = sync
+  const { updateLocal, state, syncing, pushState, pushPatch, resetDefault, sendAction } = sync
 
   const patchState = useCallback(
     (patch: Record<string, unknown>) => {
@@ -143,6 +143,7 @@ export function WidgetConfigDrawer({
     isDemoMode,
     patchState,
     pushState,
+    pushPatch,
     sendAction,
   }
 

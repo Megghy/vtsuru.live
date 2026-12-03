@@ -86,3 +86,41 @@ test.describe('3D typing cat', () => {
     await page.screenshot({ path: test.info().outputPath('typing-cat.png') })
   })
 })
+
+test('the wheel shows the selected sector, restores the result on reload, and resets', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: /直播大转盘/ }).click()
+  const iframe = page.locator('iframe[aria-label="直播大转盘 preview"]')
+  const frame = iframe.contentFrame()
+  const face = frame.locator('svg[aria-label="转盘盘面"]')
+  await expect(face.locator('g')).toHaveCount(6)
+  for (const label of ['再来一次', '唱一首歌', '猫耳佩戴 5 分钟', '表情包三连拍', '真心话一题']) {
+    await page.getByRole('button', { name: `删除扇区 ${label}` }).click()
+  }
+  await expect(face.locator('g circle')).toHaveCount(1)
+  await page.getByRole('button', { name: '开始抽奖' }).click()
+  await expect
+    .poll(() => face.evaluate((node) => (node as SVGSVGElement).style.transform))
+    .toMatch(/rotate\([1-9]/)
+  const result = frame.getByText('结果：水杯干杯', { exact: true })
+  await expect(result).toBeVisible({ timeout: 8000 })
+  const angle = await face.evaluate((node) => (node as SVGSVGElement).style.transform)
+  expect(Number(angle.match(/rotate\((.+)deg\)/)?.[1])).toBeGreaterThan(2160)
+
+  await iframe.evaluate((element) => {
+    const preview = element as HTMLIFrameElement
+    preview.contentWindow?.location.reload()
+  })
+  await expect(result).toBeVisible()
+  await expect(face).toHaveCSS(
+    'transform',
+    await face.evaluate((node) => getComputedStyle(node).transform),
+  )
+  expect(await face.evaluate((node) => (node as SVGSVGElement).style.transform)).toBe(angle)
+  await page.screenshot({ path: test.info().outputPath('wheel.png') })
+
+  await page.getByRole('button', { name: '重置角度' }).click()
+  await expect(result).toHaveCount(0)
+  await expect(face).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)')
+})
