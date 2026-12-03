@@ -15,7 +15,7 @@ import { Pencil, Play, Plus, Trash2 } from 'lucide-react'
 import { useId, useState } from 'react'
 
 import { useVtsStore, type VtsPreset } from '../stores/vtsStore'
-import { VtsPresetStage, type VtsTransform } from './VtsPresetStage'
+import { VtsLiveStage } from './VtsLiveStage'
 
 const fields = [
   ['positionX', '水平 X', -1.2, 1.2, 0.05],
@@ -50,9 +50,9 @@ function PresetEditor({
           <DialogTitle>编辑机位预设</DialogTitle>
         </DialogHeader>
         <div className="grid min-w-0 items-start gap-4 sm:grid-cols-[minmax(0,1fr)_10rem]">
-          <VtsPresetStage
+          <VtsLiveStage
             value={value}
-            onChange={(patch: Partial<VtsTransform>) => onChange(patch)}
+            onChange={onChange}
           />
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-1">
             <FormField

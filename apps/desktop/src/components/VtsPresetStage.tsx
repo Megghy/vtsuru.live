@@ -1,19 +1,22 @@
 import { Button, SimpleTooltip } from '@vtsuru/ui'
 import { Crosshair, RotateCw, UserRound } from 'lucide-react'
-import { useEffect, useEffectEvent, useRef, type PointerEvent } from 'react'
+import { useEffect, useEffectEvent, useRef, type PointerEvent, type ReactNode } from 'react'
 
-import type { VtsPreset } from '../stores/vtsStore'
+import type { VtsTransform } from '../stores/vtsStagePreview'
 
-export type VtsTransform = Pick<VtsPreset, 'positionX' | 'positionY' | 'rotation' | 'size'>
-
-type StageProps = { value: VtsTransform; onChange: (patch: Partial<VtsTransform>) => void }
+type StageProps = {
+  value: VtsTransform
+  onChange: (patch: Partial<VtsTransform>) => void
+  backdrop: string | null
+  children: ReactNode
+}
 type Drag = { pointerId: number; mode: 'move' | 'rotate' }
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
 }
 
-export function VtsPresetStage({ value, onChange }: StageProps) {
+export function VtsPresetStage({ value, onChange, backdrop, children }: StageProps) {
   const stage = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag | null>(null)
   const left = clamp((value.positionX + 1) * 50, -10, 110)
@@ -72,6 +75,14 @@ export function VtsPresetStage({ value, onChange }: StageProps) {
         if (drag.current?.pointerId === event.pointerId) drag.current = null
       }}
     >
+      {backdrop && (
+        <img
+          src={backdrop}
+          alt="OBS 场景底图"
+          draggable={false}
+          className="pointer-events-none absolute inset-0 size-full object-cover opacity-70"
+        />
+      )}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-[8%] rounded-sm border border-dashed border-muted-foreground/40"
@@ -94,6 +105,7 @@ export function VtsPresetStage({ value, onChange }: StageProps) {
       >
         16:9
       </div>
+      {children}
       <div
         className="absolute"
         style={{ left: `${left}%`, top: `${top}%`, transform: `rotate(${-value.rotation}deg)` }}

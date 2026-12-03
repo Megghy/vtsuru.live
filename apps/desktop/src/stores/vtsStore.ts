@@ -17,6 +17,7 @@ import {
   snapshotVtsProfile,
   type VtsProfile,
 } from './vtsProfiles'
+import { moveVtsModel, runVtsStagePreview, type VtsTransform } from './vtsStagePreview'
 
 export interface VtsInstanceConfig {
   id: string
@@ -270,6 +271,57 @@ export interface VtsStoreState {
 }
 
 let vtsClient: VtsApiClient | null = null
+let modelPreview: { abort: () => void; done: Promise<void> } | undefined
+let outlineCleanup = Promise.resolve()
+
+type VtsModelOutline = Parameters<
+  Parameters<VtsApiClient['events']['modelOutline']['subscribe']>[0]
+>[0]
+
+export function observeVtsOutline(
+  onOutline: (outline: VtsModelOutline) => void,
+  signal: AbortSignal,
+) {
+  const client = vtsClient
+  if (!client) return Promise.resolve()
+  const subscription = outlineCleanup.then(async () => {
+    if (signal.aborted || client !== vtsClient) return
+    const events = client.events.modelOutline
+    await events.subscribe(
+      (outline) => {
+        if (!signal.aborted && client === vtsClient) onOutline(outline)
+      },
+      { draw: false },
+    )
+    if (!signal.aborted) {
+      await new Promise<void>((resolve) =>
+        signal.addEventListener('abort', () => resolve(), { once: true }),
+      )
+    }
+    if (client === vtsClient) await events.unsubscribe()
+  })
+  outlineCleanup = subscription.catch(() => {})
+  return subscription
+}
+
+export function previewVtsStage(readDraft: () => VtsTransform, signal: AbortSignal) {
+  const client = vtsClient
+  const modelId = vtsStore.getState().currentModelId
+  if (!client || !modelId) return Promise.resolve()
+  const controller = new AbortController()
+  const stopped = AbortSignal.any([signal, controller.signal])
+  const isCurrent = () => client === vtsClient && modelId === vtsStore.getState().currentModelId
+  const previous = modelPreview
+  previous?.abort()
+  const done = (previous?.done.catch(() => {}) ?? Promise.resolve()).then(() =>
+    runVtsStagePreview(client, modelId, readDraft, isCurrent, stopped),
+  )
+  const session = { abort: () => controller.abort(), done }
+  modelPreview = session
+  return done.finally(() => {
+    if (modelPreview === session) modelPreview = undefined
+  })
+}
 let applyingProfile: Promise<void> = Promise.resolve()
 let macroAbort: AbortController | null = null
 let holdTimer: ReturnType<typeof setInterval> | null = null
@@ -593,6 +645,7 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
   },
 
   disconnect() {
+    modelPreview?.abort()
     get().stopMacro()
     if (holdTimer) {
       clearInterval(holdTimer)
@@ -752,17 +805,14 @@ export const vtsStore = createStore<VtsStoreState>((set, get) => ({
   },
 
   async moveModel(transform) {
+    const preview = modelPreview
+    if (preview) {
+      preview.abort()
+      await preview.done.catch(() => {})
+    }
     const merged = { ...get().currentModelTransform, ...transform }
     set({ currentModelTransform: merged })
-    if (!vtsClient) return
-    await vtsClient.moveModel({
-      timeInSeconds: transform.timeInSeconds ?? 0.3,
-      valuesAreRelativeToModel: false,
-      positionX: merged.positionX,
-      positionY: merged.positionY,
-      size: merged.size,
-      rotation: merged.rotation,
-    })
+    if (vtsClient) await moveVtsModel(vtsClient, merged, transform.timeInSeconds ?? 0.3)
   },
 
   async savePreset(preset) {
