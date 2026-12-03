@@ -260,7 +260,7 @@ function SongTemplatePreview({
   return (
     <section
       aria-label="歌单预览"
-      className="@container/gallery min-w-0 self-start space-y-3 rounded-lg border border-border bg-muted/20 p-3"
+      className="[container-name:gallery_song-results] @container min-w-0 self-start space-y-3 rounded-lg border border-border bg-muted/20 p-3"
     >
       <SongListAppearanceHeader
         heading="h2"

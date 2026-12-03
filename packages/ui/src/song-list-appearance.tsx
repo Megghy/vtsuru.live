@@ -23,7 +23,7 @@ export const songListTemplates = {
   },
   simple: {
     name: '侧栏卡片',
-    grid: 'grid grid-cols-1 gap-3 xl:grid-cols-2',
+    grid: 'grid grid-cols-1 gap-3 @min-[420px]/song-results:grid-cols-2 @min-[690px]/song-results:grid-cols-3',
     item: 'border-l-2 border-l-primary/50',
     cover: '',
   },

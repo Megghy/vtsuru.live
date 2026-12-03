@@ -7,7 +7,7 @@ const songs = Array.from({ length: 60 }, (_, id) => ({
   key: `gallery-${id}`,
   id,
   name: `曲目 ${String(id + 1).padStart(2, '0')}`,
-  author: ['画廊歌手'],
+  author: [id === 1 ? '另一歌手' : '画廊歌手'],
   externalUrl: id === 0 ? 'https://example.org/track' : undefined,
   language: id === 0 ? ['中文'] : [],
   tags: id === 0 ? ['推荐'] : [],
@@ -120,5 +120,36 @@ test('compact list virtualizes numbered rows and keeps point requests within a p
   await last.getByRole('button', { name: '在线点歌：曲目 60' }).click()
   await expect(page.getByRole('dialog', { name: '确认在线点歌' })).toContainText('曲目 60')
   await page.keyboard.press('Escape')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+})
+
+test('sidebar cards keep desktop filters beside the catalog and collapse them on phones', async ({
+  page,
+}) => {
+  await page.goto(`${hostUrl()}/@cover-fixture/songs?songTemplate=simple`)
+  const filters = page.getByRole('region', { name: '歌单筛选' })
+  const list = page.getByRole('region', { name: '侧栏卡片' })
+  await expect(filters.getByRole('group', { name: '风格' })).toBeVisible()
+  const filterBox = await filters.boundingBox()
+  const catalogBox = await list.boundingBox()
+  expect(filterBox && catalogBox && filterBox.x + filterBox.width < catalogBox.x).toBe(true)
+  await expect(page.getByRole('region', { name: '当前点歌队列' })).toContainText('曲目 01')
+  const second = list.getByRole('article', { name: '曲目 02' })
+  await second.getByRole('button', { name: '另一歌手' }).click()
+  await expect(list.getByRole('article')).toHaveCount(1)
+  await expect(second.getByRole('button', { name: '另一歌手' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await page.getByRole('button', { name: '清除歌手筛选：另一歌手' }).click()
+  await expect(list.getByRole('article', { name: '曲目 01' })).toBeVisible()
+  await page.setViewportSize({ width: 360, height: 760 })
+  await expect(filters.getByRole('group', { name: '风格' })).toBeHidden()
+  await expect(filters.getByRole('textbox', { name: '搜索歌单' })).toBeVisible()
+  await filters.getByRole('button', { name: '展开筛选' }).click()
+  await filters.getByRole('group', { name: '风格' }).getByRole('button', { name: '推荐' }).click()
+  await expect(list.getByRole('article')).toHaveCount(1)
+  await filters.getByRole('button', { name: '收起筛选' }).click()
+  await expect(filters.getByRole('group', { name: '风格' })).toBeHidden()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
 })

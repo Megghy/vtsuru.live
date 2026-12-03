@@ -14,16 +14,59 @@ import {
   type SongStatus,
 } from './SongTemplateDetails'
 
-interface CatalogCardProps extends SongFacetProps {
+interface ArtistFilterProps {
+  selectedArtist: string | null
+  onArtist?: (artist: string) => void
+}
+
+type CardTemplate = 'card' | 'simple'
+
+interface CatalogCardProps extends SongFacetProps, ArtistFilterProps {
   song: PublicSongItem
   status?: SongStatus
   actions: SongListActionProps
   nowMs: number
+  templateId: CardTemplate
 }
 
 const recentSongWindowMs = 14 * 24 * 60 * 60 * 1000
 
-function CatalogCard({ song, status, actions, nowMs, facets, onFacet }: CatalogCardProps) {
+function CardArtists({
+  artists,
+  selectedArtist,
+  onArtist,
+}: ArtistFilterProps & { artists: string[] }) {
+  if (!onArtist)
+    return <p className="text-muted-foreground [overflow-wrap:anywhere]">{artists.join(' / ')}</p>
+  return (
+    <div className="flex min-w-0 flex-wrap gap-x-2">
+      {artists.map((artist) => (
+        <Button
+          key={artist}
+          variant="link"
+          aria-pressed={selectedArtist === artist}
+          className="h-auto min-w-0 max-w-full whitespace-normal p-0 text-start [overflow-wrap:anywhere]"
+          onClick={() => onArtist(artist)}
+        >
+          {artist}
+        </Button>
+      ))}
+    </div>
+  )
+}
+
+function CatalogCard({
+  song,
+  status,
+  actions,
+  nowMs,
+  templateId,
+  facets,
+  onFacet,
+  selectedArtist,
+  onArtist,
+}: CatalogCardProps) {
+  const { cover, item } = songListTemplates[templateId]
   const timestamp = song.createTime ?? 0
   const addedMs = timestamp < 1e12 ? timestamp * 1000 : timestamp
   const isRecent = addedMs > 0 && nowMs - addedMs <= recentSongWindowMs && addedMs <= nowMs + 60_000
@@ -35,14 +78,20 @@ function CatalogCard({ song, status, actions, nowMs, facets, onFacet }: CatalogC
       <SurfaceCard
         padding="sm"
         interactive
-        className={cn('flex h-full flex-col gap-2', status === '演唱中' && 'border-primary/60')}
+        className={cn(
+          'flex h-full flex-col gap-2',
+          item,
+          status === '演唱中' && 'border-primary/60',
+        )}
       >
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex min-w-0 flex-[1_1_12rem] items-start gap-2">
-            <SongArt
-              song={song}
-              className={songListTemplates.card.cover}
-            />
+            {cover && (
+              <SongArt
+                song={song}
+                className={cover}
+              />
+            )}
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 {song.isPinned && <SongPin />}
@@ -67,9 +116,11 @@ function CatalogCard({ song, status, actions, nowMs, facets, onFacet }: CatalogC
                   {song.translateName}
                 </p>
               )}
-              <p className="text-muted-foreground [overflow-wrap:anywhere]">
-                {song.author.join(' / ')}
-              </p>
+              <CardArtists
+                artists={song.author}
+                selectedArtist={selectedArtist}
+                onArtist={onArtist}
+              />
             </div>
           </div>
           <div className="flex max-w-full flex-wrap items-center gap-1">
@@ -109,15 +160,19 @@ export function CardSongList({
   facets,
   onFacet,
   nowMs,
-}: SongCatalogListProps & { nowMs: number }) {
+  templateId,
+  selectedArtist,
+  onArtist,
+}: SongCatalogListProps & ArtistFilterProps & { nowMs: number; templateId: CardTemplate }) {
+  const template = songListTemplates[templateId]
   return (
     <section
-      aria-label="卡片列表"
-      className="min-w-0"
+      aria-label={template.name}
+      className="@container/song-results min-w-0"
     >
       <ProgressiveSongs
         songs={songs}
-        className={songListTemplates.card.grid}
+        className={template.grid}
         fixedHeight={fixedHeight}
         renderSong={(song) => (
           <CatalogCard
@@ -125,6 +180,9 @@ export function CardSongList({
             status={getStatus(song)}
             actions={getActions(song)}
             nowMs={nowMs}
+            templateId={templateId}
+            selectedArtist={selectedArtist}
+            onArtist={onArtist}
             facets={facets}
             onFacet={onFacet}
           />

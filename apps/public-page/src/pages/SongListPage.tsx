@@ -15,7 +15,6 @@ import {
   DialogHeader,
   DialogTitle,
   Empty,
-  Input,
   Label,
   parseSongListAppearance,
   resolveSongListTemplate,
@@ -30,23 +29,18 @@ import {
   Spin,
   StatMetric,
   SurfaceCard,
-  Tabs,
-  TabsList,
-  TabsTrigger,
   toast,
 } from '@vtsuru/ui'
 import {
   ArrowUp,
   Copy,
   Disc3,
-  Heart,
   ListMusic,
   Music,
   Radio,
   Search,
   Sparkles,
   Undo2,
-  Volume2,
   X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -71,6 +65,7 @@ import { GallerySongList } from './song-list/GallerySongList'
 import { ImmersiveSongList } from './song-list/ImmersiveSongList'
 import { SongFloatingPlayer } from './song-list/SongFloatingPlayer'
 import { SongListCard, type SongListActionProps } from './song-list/SongListCard'
+import { SongListFilters, defaultSongFilters, type SongFilters } from './song-list/SongListFilters'
 import { previewAudioUrl } from './song-list/songPreview'
 import { SongRandomDraw } from './song-list/SongRandomDraw'
 import type { SongFacetProps, SongStatus } from './song-list/SongTemplateDetails'
@@ -104,35 +99,6 @@ const PINYIN_BOUNDARIES: ReadonlyArray<readonly [string, string]> = [
 ]
 
 const ZH_COLLATOR = new Intl.Collator('zh-CN')
-const ALPHABET_LETTERS = [
-  'A',
-  'B',
-  'C',
-  'D',
-  'E',
-  'F',
-  'G',
-  'H',
-  'I',
-  'J',
-  'K',
-  'L',
-  'M',
-  'N',
-  'O',
-  'P',
-  'Q',
-  'R',
-  'S',
-  'T',
-  'U',
-  'V',
-  'W',
-  'X',
-  'Y',
-  'Z',
-  '#',
-] as const
 
 function getSongInitial(name: string): string {
   const first = name.trim().charAt(0)
@@ -200,18 +166,24 @@ function SongListPage() {
     enabled: isAuthed && userInfo.id > 0,
   })
 
-  const [keyword, setKeyword] = useState('')
-  const [selectedLang, setSelectedLang] = useState('all')
-  const [selectedArtist, setSelectedArtist] = useState<string | null>(null)
-  const [selectedTag, setSelectedTag] = useState('all')
-  const [selectedProficiency, setSelectedProficiency] = useState('all')
-  const [selectedInitial, setSelectedInitial] = useState('all')
-  const [onlyFavorites, setOnlyFavorites] = useState(false)
-  const [onlyPlayable, setOnlyPlayable] = useState(false)
+  const [filters, setFilters] = useState(defaultSongFilters)
+  const {
+    keyword,
+    selectedLang,
+    selectedArtist,
+    selectedTag,
+    selectedProficiency,
+    selectedInitial,
+    onlyFavorites,
+    onlyPlayable,
+    specialFilter,
+  } = filters
+  const changeFilter = <K extends keyof SongFilters>(name: K, value: SongFilters[K]) => {
+    setFilters((current) => ({ ...current, [name]: value }))
+  }
   const [preview, setPreview] = useState<{ song: PublicSongItem; url: string } | null>(null)
   const [previewMinimized, setPreviewMinimized] = useState(false)
   const favorites = useSongFavorites(userInfo.id)
-  const [specialFilter, setSpecialFilter] = useState<'all' | 'sc' | 'guard'>('all')
   const [queueOpen, setQueueOpen] = useState(() => location.pathname.endsWith('/live-request'))
   const [pendingSong, setPendingSong] = useState<PublicSongItem | null>(null)
   const [usePriority, setUsePriority] = useState(false)
@@ -289,17 +261,7 @@ function SongListPage() {
     onlyPlayable ||
     specialFilter !== 'all'
 
-  const resetFilters = () => {
-    setKeyword('')
-    setSelectedLang('all')
-    setSelectedArtist(null)
-    setSelectedTag('all')
-    setSelectedProficiency('all')
-    setSelectedInitial('all')
-    setOnlyFavorites(false)
-    setOnlyPlayable(false)
-    setSpecialFilter('all')
-  }
+  const resetFilters = () => setFilters(defaultSongFilters)
 
   const basePointCost = setting?.enablePointRequest ? Math.max(0, setting.pointRequestCost ?? 0) : 0
   const priorityPointCost = setting?.allowPointPriority
@@ -502,8 +464,8 @@ function SongListPage() {
   const facetProps: SongFacetProps = {
     facets: { language: selectedLang, tag: selectedTag },
     onFacet: (facet, value) => {
-      if (facet === 'language') setSelectedLang(value === selectedLang ? 'all' : value)
-      else setSelectedTag(value === selectedTag ? 'all' : value)
+      if (facet === 'language') changeFilter('selectedLang', value === selectedLang ? 'all' : value)
+      else changeFilter('selectedTag', value === selectedTag ? 'all' : value)
     },
   }
   const songFilterKey = JSON.stringify([
@@ -518,6 +480,10 @@ function SongListPage() {
     onlyPlayable,
     specialFilter,
   ])
+
+  const sidebar = templateId === 'simple'
+  const toggleArtist = (artist: string) =>
+    changeFilter('selectedArtist', artist === selectedArtist ? null : artist)
 
   return (
     <div
@@ -597,251 +563,168 @@ function SongListPage() {
         </SurfaceCard>
       )}
 
-      <SurfaceCard className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-0 flex-1 basis-52">
-            <Input
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-              placeholder="搜索歌名、译名、别名、歌手或标签..."
-              aria-label="搜索歌单"
-            />
-          </div>
-          <Tabs
-            value={specialFilter}
-            onValueChange={(v) => setSpecialFilter(v as 'all' | 'sc' | 'guard')}
-          >
-            <TabsList>
-              <TabsTrigger value="all">全部条件</TabsTrigger>
-              <TabsTrigger value="sc">SC 曲目</TabsTrigger>
-              <TabsTrigger value="guard">舰长专属</TabsTrigger>
-            </TabsList>
-          </Tabs>
-          <Button
-            variant={onlyFavorites ? 'secondary' : 'outline'}
-            aria-pressed={onlyFavorites}
-            disabled={favorites.loading || favorites.unavailable}
-            onClick={() => setOnlyFavorites(!onlyFavorites)}
-          >
-            <Heart className={cn(onlyFavorites && 'fill-current')} />
-            我的收藏
-          </Button>
-          <Button
-            variant={onlyPlayable ? 'secondary' : 'outline'}
-            aria-pressed={onlyPlayable}
-            onClick={() => setOnlyPlayable(!onlyPlayable)}
-          >
-            <Volume2 />
-            可试听
-          </Button>
-          <SongRandomDraw
-            songs={filteredSongs}
-            orderPrefix={orderPrefix}
-            allowWebRequest={Boolean(setting?.allowFromWeb)}
-            onRequest={handleRequestSong}
-          />
-          {hasActiveFilter && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={resetFilters}
-            >
-              <X className="size-3.5" />
-              <span>重置</span>
-            </Button>
-          )}
-        </div>
-
-        {languages.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] text-muted-foreground">语言：</span>
-            <Button
-              variant={selectedLang === 'all' ? 'default' : 'outline'}
-              size="xs"
-              onClick={() => setSelectedLang('all')}
-            >
-              全部
-            </Button>
-            {languages.map((lang) => (
-              <Button
-                key={lang}
-                variant={selectedLang === lang ? 'default' : 'outline'}
-                size="xs"
-                onClick={() => setSelectedLang(lang)}
-              >
-                {lang}
-              </Button>
-            ))}
-          </div>
-        )}
-
-        {proficiencies.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] text-muted-foreground">熟练度：</span>
-            <Button
-              variant={selectedProficiency === 'all' ? 'default' : 'outline'}
-              size="xs"
-              onClick={() => setSelectedProficiency('all')}
-            >
-              全部
-            </Button>
-            {proficiencies.map((prof) => (
-              <Button
-                key={prof}
-                variant={selectedProficiency === prof ? 'default' : 'outline'}
-                size="xs"
-                onClick={() => setSelectedProficiency(prof)}
-              >
-                {prof}
-              </Button>
-            ))}
-          </div>
-        )}
-
-        {tags.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] text-muted-foreground">风格：</span>
-            <Button
-              variant={selectedTag === 'all' ? 'default' : 'outline'}
-              size="xs"
-              onClick={() => setSelectedTag('all')}
-            >
-              全部
-            </Button>
-            {tags.map((tag) => (
-              <Button
-                key={tag}
-                variant={selectedTag === tag ? 'default' : 'outline'}
-                size="xs"
-                onClick={() => setSelectedTag(tag)}
-              >
-                {tag}
-              </Button>
-            ))}
-          </div>
-        )}
-
-        <div className="flex flex-wrap items-center gap-1 pt-1">
-          <Button
-            variant={selectedInitial === 'all' ? 'default' : 'ghost'}
-            size="xs"
-            onClick={() => setSelectedInitial('all')}
-          >
-            全部
-          </Button>
-          {ALPHABET_LETTERS.map((letter) => {
-            const hasSongs = availableInitials.has(letter)
-            return (
-              <Button
-                key={letter}
-                variant={selectedInitial === letter ? 'default' : 'ghost'}
-                size="xs"
-                disabled={!hasSongs}
-                onClick={() => setSelectedInitial(letter)}
-                className="min-w-6 px-1.5 tabular-nums"
-              >
-                {letter}
-              </Button>
-            )
-          })}
-        </div>
-      </SurfaceCard>
-
-      {selectedArtist && (
-        <Button
-          variant="outline"
-          aria-label={`清除歌手筛选：${selectedArtist}`}
-          onClick={() => setSelectedArtist(null)}
-        >
-          {selectedArtist}
-          <X />
-        </Button>
-      )}
-
-      {songsQuery.isLoading ? (
-        <div className="flex-center py-12">
-          <Spin label="加载歌单..." />
-        </div>
-      ) : !firstFilteredSong ? (
-        <Empty
-          icon={<Music className="size-5" />}
-          title="没有匹配的曲目"
-          description={
-            hasActiveFilter ? '尝试调整搜索关键词或清空筛选条件。' : '主播尚未添加公开歌单曲目。'
-          }
-          action={
-            hasActiveFilter ? (
-              <Button
-                variant="outline"
-                onClick={resetFilters}
-              >
-                清空筛选
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : templateId === 'traditional' ? (
-        <TraditionalSongList
-          songs={filteredSongs}
-          fixedHeight={appearance.fixedHeight}
-          getActions={getActions}
-          getStatus={(song) => songStatuses.get(song.key)}
-          selectedArtist={selectedArtist}
-          onArtist={(artist) => setSelectedArtist(artist === selectedArtist ? null : artist)}
-        />
-      ) : templateId === 'immersive' ? (
-        <ImmersiveSongList
-          songs={filteredSongs}
-          firstSong={firstFilteredSong}
-          getActions={getActions}
-          getStatus={(song) => songStatuses.get(song.key)}
-          {...facetProps}
-        />
-      ) : templateId === 'card' ? (
-        <CardSongList
-          key={songFilterKey}
-          songs={filteredSongs}
-          fixedHeight={appearance.fixedHeight}
-          getActions={getActions}
-          getStatus={(song) => songStatuses.get(song.key)}
-          nowMs={nowMs}
-          {...facetProps}
-        />
-      ) : templateId === 'compact' ? (
-        <CompactSongList
-          key={songFilterKey}
-          songs={filteredSongs}
-          fixedHeight={appearance.fixedHeight}
-          getActions={getActions}
-          getStatus={(song) => songStatuses.get(song.key)}
-          {...facetProps}
-        />
-      ) : templateId === 'gallery' ? (
-        <GallerySongList
-          key={songFilterKey}
-          songs={filteredSongs}
-          fixedHeight={appearance.fixedHeight}
-          getActions={getActions}
-          getStatus={(song) => songStatuses.get(song.key)}
-          {...facetProps}
-        />
-      ) : (
+      <div className="@container/song-layout min-w-0">
         <div
           className={cn(
-            template.grid,
-            appearance.fixedHeight && 'max-h-[min(68dvh,44rem)] overflow-y-auto scrollbar-thin',
+            'grid min-w-0 gap-4',
+            sidebar && '@min-[800px]/song-layout:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]',
           )}
         >
-          {filteredSongs.map((song) => (
-            <SongListCard
-              key={song.key}
-              song={song}
-              template={template}
-              {...getActions(song)}
+          <div
+            className={cn(
+              'min-w-0 space-y-2',
+              sidebar &&
+                '@min-[800px]/song-layout:sticky @min-[800px]/song-layout:top-4 @min-[800px]/song-layout:self-start',
+            )}
+          >
+            <SongListFilters
+              value={filters}
+              onChange={changeFilter}
+              options={{ languages, proficiencies, tags, initials: availableInitials }}
+              onReset={resetFilters}
+              sidebar={sidebar}
+              hasActiveFilter={hasActiveFilter}
+              favoritesDisabled={favorites.loading || favorites.unavailable}
+              randomDraw={
+                <SongRandomDraw
+                  songs={filteredSongs}
+                  orderPrefix={orderPrefix}
+                  allowWebRequest={Boolean(setting?.allowFromWeb)}
+                  onRequest={handleRequestSong}
+                />
+              }
             />
-          ))}
+            {sidebar && currentSong && (
+              <SurfaceCard
+                padding="sm"
+                className="hidden space-y-2 @min-[800px]/song-layout:block"
+                role="region"
+                aria-label="当前点歌队列"
+              >
+                <ul className="space-y-1">
+                  {queueSongs.slice(0, 4).map((entry) => (
+                    <li
+                      key={entry.id}
+                      className="truncate"
+                    >
+                      {entry.songName}
+                    </li>
+                  ))}
+                </ul>
+                <Button
+                  variant="outline"
+                  onClick={() => setQueueOpen(true)}
+                >
+                  查看待唱队列 ({queueSongs.length})
+                </Button>
+              </SurfaceCard>
+            )}
+          </div>
+          <div className="min-w-0 space-y-3">
+            {selectedArtist && (
+              <Button
+                variant="outline"
+                aria-label={`清除歌手筛选：${selectedArtist}`}
+                onClick={() => changeFilter('selectedArtist', null)}
+              >
+                {selectedArtist}
+                <X />
+              </Button>
+            )}
+
+            {songsQuery.isLoading ? (
+              <div className="flex-center py-12">
+                <Spin label="加载歌单..." />
+              </div>
+            ) : !firstFilteredSong ? (
+              <Empty
+                icon={<Music className="size-5" />}
+                title="没有匹配的曲目"
+                description={
+                  hasActiveFilter
+                    ? '尝试调整搜索关键词或清空筛选条件。'
+                    : '主播尚未添加公开歌单曲目。'
+                }
+                action={
+                  hasActiveFilter ? (
+                    <Button
+                      variant="outline"
+                      onClick={resetFilters}
+                    >
+                      清空筛选
+                    </Button>
+                  ) : undefined
+                }
+              />
+            ) : templateId === 'traditional' ? (
+              <TraditionalSongList
+                songs={filteredSongs}
+                fixedHeight={appearance.fixedHeight}
+                getActions={getActions}
+                getStatus={(song) => songStatuses.get(song.key)}
+                selectedArtist={selectedArtist}
+                onArtist={toggleArtist}
+              />
+            ) : templateId === 'immersive' ? (
+              <ImmersiveSongList
+                songs={filteredSongs}
+                firstSong={firstFilteredSong}
+                getActions={getActions}
+                getStatus={(song) => songStatuses.get(song.key)}
+                {...facetProps}
+              />
+            ) : templateId === 'card' || templateId === 'simple' ? (
+              <CardSongList
+                key={songFilterKey}
+                songs={filteredSongs}
+                fixedHeight={appearance.fixedHeight}
+                getActions={getActions}
+                getStatus={(song) => songStatuses.get(song.key)}
+                nowMs={nowMs}
+                templateId={templateId}
+                selectedArtist={selectedArtist}
+                onArtist={sidebar ? toggleArtist : undefined}
+                {...facetProps}
+              />
+            ) : templateId === 'compact' ? (
+              <CompactSongList
+                key={songFilterKey}
+                songs={filteredSongs}
+                fixedHeight={appearance.fixedHeight}
+                getActions={getActions}
+                getStatus={(song) => songStatuses.get(song.key)}
+                {...facetProps}
+              />
+            ) : templateId === 'gallery' ? (
+              <GallerySongList
+                key={songFilterKey}
+                songs={filteredSongs}
+                fixedHeight={appearance.fixedHeight}
+                getActions={getActions}
+                getStatus={(song) => songStatuses.get(song.key)}
+                {...facetProps}
+              />
+            ) : (
+              <div
+                className={cn(
+                  template.grid,
+                  appearance.fixedHeight &&
+                    'max-h-[min(68dvh,44rem)] overflow-y-auto scrollbar-thin',
+                )}
+              >
+                {filteredSongs.map((song) => (
+                  <SongListCard
+                    key={song.key}
+                    song={song}
+                    template={template}
+                    {...getActions(song)}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
         </div>
-      )}
+      </div>
 
       {/* 网页点歌确认弹窗 */}
       <Dialog
