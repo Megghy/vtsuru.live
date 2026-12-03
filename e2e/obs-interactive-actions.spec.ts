@@ -215,3 +215,52 @@ test('blind box records cost and gift value, flashes the pull, and clears the ov
   await expect(frame.getByText('0 盒 · ¥0')).toBeVisible()
   await expect(frame.getByText(/演示欧皇/)).toHaveCount(0)
 })
+
+test('voice avatars reflect bound microphone input and independent simulated speakers', async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+      value: async () => {
+        const context = new AudioContext()
+        const output = context.createMediaStreamDestination()
+        const source = context.createOscillator()
+        source.connect(output)
+        source.start()
+        const track = output.stream.getAudioTracks()[0]!
+        const stop = track.stop.bind(track)
+        track.stop = () => {
+          source.stop()
+          void context.close()
+          stop()
+          document.documentElement.dataset.voiceMicStopped = 'true'
+        }
+        return output.stream
+      },
+    })
+  })
+  await page.getByRole('button', { name: /连麦语音头像灯/ }).click()
+  const preview = page.frameLocator('iframe[aria-label="连麦语音头像灯 preview"]')
+  const host = preview.locator('[aria-label="主播"][data-speaking]')
+  const guest = preview.locator('[aria-label="嘉宾 A"][data-speaking]')
+  await expect(host).toHaveAttribute('data-speaking', 'false')
+  await expect(guest).toHaveAttribute('data-speaking', 'false')
+
+  await page.getByRole('button', { name: '启用本机麦克风' }).click()
+  await expect(host).toHaveAttribute('data-speaking', 'true')
+  await expect(host).not.toHaveCSS('transform', 'none')
+  await expect(guest).toHaveAttribute('data-speaking', 'false')
+
+  await page.getByRole('button', { name: '模拟发言 嘉宾 A' }).click()
+  await expect(guest).toHaveAttribute('data-speaking', 'true')
+  await page.getByRole('button', { name: '停止麦克风' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-voice-mic-stopped', 'true')
+  await expect(host).toHaveAttribute('data-speaking', 'false')
+  await expect(guest).toHaveAttribute('data-speaking', 'true')
+
+  await page.getByRole('switch', { name: '隐藏未发言成员' }).click()
+  await expect(host).toHaveCount(0)
+  await expect(guest).toBeVisible()
+  await page.getByRole('button', { name: '清除发言状态' }).click()
+  await expect(guest).toHaveCount(0)
+})

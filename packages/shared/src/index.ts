@@ -53,3 +53,5 @@ export {
   formatYuan,
   readMysteryBoxStats,
 } from './mystery-box'
+
+export { DEFAULT_VOICE_AVATARS_STATE, type VoiceAvatarMember } from './voice-avatars'

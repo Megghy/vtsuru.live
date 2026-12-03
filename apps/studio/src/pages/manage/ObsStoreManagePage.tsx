@@ -48,15 +48,12 @@ import {
   VideoCollectPanel,
 } from './obs-store/panels/BroadcastDisplayPanels'
 import { GamepadPanel, KeycastPanel, TypingCatPanel } from './obs-store/panels/InputDevicePanels'
-import {
-  AlertBoxPanel,
-  EmoteHypePanel,
-  VoiceAvatarsPanel,
-} from './obs-store/panels/InteractivePanels'
+import { AlertBoxPanel, EmoteHypePanel } from './obs-store/panels/InteractivePanels'
 import { MysteryBoxPanel } from './obs-store/panels/MysteryBoxPanel'
 import type { WidgetPanelProps } from './obs-store/panels/panel-utils'
 import { PngtuberPanel } from './obs-store/panels/PngtuberPanel'
 import { SongPickerPanel } from './obs-store/panels/SongPickerPanel'
+import { VoiceAvatarsPanel } from './obs-store/panels/VoiceAvatarsPanel'
 import { WheelPanel } from './obs-store/panels/WheelPanel'
 import { OBS_CATEGORIES, OBS_WIDGET_CATALOG, type ObsWidgetCategory } from './obs-store/types'
 import { useMysteryBoxTracking } from './obs-store/useMysteryBoxTracking'
@@ -102,7 +99,12 @@ function renderWidgetConfigPanel(widgetId: string, props: WidgetPanelProps) {
     case 'song-picker':
       return <SongPickerPanel {...props} />
     case 'voice-avatars':
-      return <VoiceAvatarsPanel {...props} />
+      return (
+        <VoiceAvatarsPanel
+          key={`${props.userId}:${props.channel}`}
+          {...props}
+        />
+      )
     case 'gamepad':
       return <GamepadPanel {...props} />
     case 'keycast':

@@ -13,18 +13,14 @@ import {
   VideoCollectWidget,
 } from './display-widgets'
 import { GamepadWidget } from './gamepad-widget'
-import {
-  AlertBoxWidget,
-  EmoteHypeWidget,
-  GoalWidget,
-  VoiceAvatarsWidget,
-} from './interactive-widgets'
+import { AlertBoxWidget, EmoteHypeWidget, GoalWidget } from './interactive-widgets'
 import { KeycastWidget } from './keycast-widget'
 import { MysteryBoxWidget } from './mystery-box-widget'
 import { PngTuberCollabWidget } from './pngtuber-collab-widget'
 import { PngTuberWidget } from './pngtuber-widget'
 import { SongPickerWidget } from './song-picker-widget'
 import { TypingCatWidget } from './typing-cat-widget'
+import { VoiceAvatarsWidget } from './voice-avatars-widget'
 import { WheelWidget } from './wheel-widget'
 import type { ObsWidgetRenderProps } from './widget-types'
 
@@ -74,7 +70,12 @@ export function ObsWidgetRenderer({ widgetId, ...props }: ObsWidgetRenderProps) 
     case 'emote-hype':
       return <EmoteHypeWidget {...fullProps} />
     case 'voice-avatars':
-      return <VoiceAvatarsWidget {...fullProps} />
+      return (
+        <VoiceAvatarsWidget
+          key={`${props.userId}:${props.channel}`}
+          {...fullProps}
+        />
+      )
     default:
       return (
         <OverlaySurface

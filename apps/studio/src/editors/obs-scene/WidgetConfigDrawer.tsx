@@ -37,12 +37,12 @@ import {
 import {
   AlertBoxPanel,
   EmoteHypePanel,
-  VoiceAvatarsPanel,
 } from '../../pages/manage/obs-store/panels/InteractivePanels'
 import { MysteryBoxPanel } from '../../pages/manage/obs-store/panels/MysteryBoxPanel'
 import type { WidgetPanelProps } from '../../pages/manage/obs-store/panels/panel-utils'
 import { PngtuberPanel } from '../../pages/manage/obs-store/panels/PngtuberPanel'
 import { SongPickerPanel } from '../../pages/manage/obs-store/panels/SongPickerPanel'
+import { VoiceAvatarsPanel } from '../../pages/manage/obs-store/panels/VoiceAvatarsPanel'
 import { WheelPanel } from '../../pages/manage/obs-store/panels/WheelPanel'
 import { OBS_WIDGET_CATALOG } from '../../pages/manage/obs-store/types'
 import { useObsStoreSync } from '../../pages/manage/obs-store/useObsStoreSync'
@@ -81,7 +81,12 @@ function renderPanel(widgetId: string, props: WidgetPanelProps) {
     case 'song-picker':
       return <SongPickerPanel {...props} />
     case 'voice-avatars':
-      return <VoiceAvatarsPanel {...props} />
+      return (
+        <VoiceAvatarsPanel
+          key={`${props.userId}:${props.channel}`}
+          {...props}
+        />
+      )
     case 'gamepad':
       return <GamepadPanel {...props} />
     case 'keycast':

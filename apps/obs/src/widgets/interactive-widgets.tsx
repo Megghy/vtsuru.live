@@ -1,7 +1,7 @@
 import { isSafeHttpUrl } from '@vtsuru/shared'
-import { Badge, cn, OverlaySurface } from '@vtsuru/ui/lite'
-import { Bell, Mic, Sparkles, Target, Timer } from 'lucide-react'
-import { useEffect, useState, type CSSProperties } from 'react'
+import { Badge, cn } from '@vtsuru/ui/lite'
+import { Bell, Sparkles, Target, Timer } from 'lucide-react'
+import { useEffect, useState } from 'react'
 
 import { asRecord, readArray, readBool, readNum, readStr } from '../lib/obs-params'
 import { playWebAudioChime } from './web-audio-chime'
@@ -472,122 +472,6 @@ export function EmoteHypeWidget({ config, runtime, subscribeAction }: ObsWidgetR
           )}
         </div>
       )}
-    </div>
-  )
-}
-
-export function VoiceAvatarsWidget({ config, runtime, subscribeAction }: ObsWidgetRenderProps) {
-  const layout = readStr(config, ['layout'], 'row')
-  const shape = readStr(config, ['shape'], 'circle')
-  const avatarSize = Math.max(40, Math.min(160, readNum(config, ['avatarSize'], 78)))
-  const gap = Math.max(4, Math.min(64, readNum(config, ['gap'], 20)))
-  const hideMuted = readBool(config, ['hideMuted'], false)
-  const showName = readBool(config, ['showName'], true)
-  const fontCss = useWidgetGoogleFont(readStr(config, ['fontFamily'], ''))
-
-  const raw =
-    readArray(config, ['members', 'users']).length > 0
-      ? readArray(config, ['members', 'users'])
-      : readArray(runtime, ['members', 'users'])
-
-  const [speakingMap, setSpeakingMap] = useState<Record<string, boolean>>({})
-
-  useEffect(() => {
-    return subscribeAction?.((action) => {
-      const t = readStr(action, ['type'])
-      if (t === 'RESET_ALL_SPEAKING') {
-        setSpeakingMap({})
-      } else if (t === 'SPEAKING_STATE') {
-        const id = readStr(action, ['memberId'])
-        if (id) {
-          setSpeakingMap((prev) => ({ ...prev, [id]: readBool(action, ['speaking'], false) }))
-        }
-      }
-    })
-  }, [subscribeAction])
-
-  const users = raw.map((u, i) => {
-    const rec = asRecord(u)
-    const id = readStr(rec, ['id'], String(i))
-    return {
-      id,
-      name: readStr(rec, ['name', 'uname'], `语音成员 ${i + 1}`),
-      avatar: readStr(rec, ['avatarUrl', 'avatar', 'uface']),
-      accentColor: readStr(rec, ['accentColor'], '#34d399'),
-      speaking: speakingMap[id] ?? readBool(rec, ['speaking', 'active'], false),
-    }
-  })
-
-  const displayed = hideMuted ? users.filter((u) => u.speaking) : users
-
-  if (displayed.length === 0) {
-    return (
-      <OverlaySurface
-        overlayStyle="classic"
-        padding="none"
-        className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs text-slate-300"
-      >
-        <Mic className="size-3.5 text-emerald-400" />
-        <span>语音频道等待发言</span>
-      </OverlaySurface>
-    )
-  }
-
-  const containerClass =
-    layout === 'column'
-      ? 'flex flex-col items-center'
-      : layout === 'grid'
-        ? 'grid grid-cols-2 place-items-center'
-        : 'flex flex-wrap items-center'
-
-  return (
-    <div
-      className={containerClass}
-      style={{ gap, ...(fontCss ? { fontFamily: fontCss } : {}) }}
-    >
-      {displayed.map((u) => {
-        const boxStyle: CSSProperties = {
-          width: avatarSize,
-          height: avatarSize,
-          borderColor: u.speaking ? u.accentColor : 'rgba(148, 163, 184, 0.3)',
-          boxShadow: u.speaking ? `0 0 0 3px ${u.accentColor}44` : undefined,
-        }
-        return (
-          <div
-            key={u.id}
-            className={cn(
-              'flex flex-col items-center gap-1.5 transition-transform duration-150 ease-out',
-              u.speaking ? '-translate-y-1.5' : 'translate-y-0',
-            )}
-          >
-            <div
-              className={cn(
-                'flex items-center justify-center overflow-hidden border-2 bg-slate-900/90 font-bold text-slate-50',
-                shape === 'rounded' ? 'rounded-2xl' : 'rounded-full',
-              )}
-              style={boxStyle}
-            >
-              {u.avatar ? (
-                <img
-                  src={u.avatar}
-                  alt={u.name}
-                  className="size-full object-cover"
-                />
-              ) : (
-                u.name.slice(0, 1).toUpperCase()
-              )}
-            </div>
-            {showName && (
-              <Badge
-                variant="secondary"
-                className="border-white/10 bg-slate-900/80 text-slate-50"
-              >
-                {u.name}
-              </Badge>
-            )}
-          </div>
-        )
-      })}
     </div>
   )
 }

@@ -3,6 +3,7 @@ export { GAMEPAD_BODY_OPTIONS } from '@vtsuru/scene-core/obs-scene'
 
 import {
   DEFAULT_SONG_PICKER_STATE,
+  DEFAULT_VOICE_AVATARS_STATE,
   DEFAULT_WHEEL_SEGMENTS,
   type WheelSegment,
 } from '@vtsuru/shared'
@@ -607,22 +608,7 @@ export const DEFAULT_WIDGET_STATES: Record<string, Record<string, unknown>> = {
     manualIndexLabel: '1 / 12',
   },
   'song-picker': { ...DEFAULT_SONG_PICKER_STATE },
-  'voice-avatars': {
-    theme: 'minimal',
-    fontFamily: '',
-    layout: 'row',
-    shape: 'circle',
-    avatarSize: 78,
-    gap: 20,
-    hideMuted: false,
-    showName: true,
-    vadThreshold: 12,
-    members: [
-      { id: 'member-1', name: '主播', avatarUrl: '', accentColor: '#38bdf8', bindMic: true },
-      { id: 'member-2', name: '嘉宾 A', avatarUrl: '', accentColor: '#f43f5e', bindMic: false },
-      { id: 'member-3', name: '嘉宾 B', avatarUrl: '', accentColor: '#10b981', bindMic: false },
-    ],
-  },
+  'voice-avatars': DEFAULT_VOICE_AVATARS_STATE,
   gamepad: {
     type: 'xbox',
     bodyId: 'xsx-black',
