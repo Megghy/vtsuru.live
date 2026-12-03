@@ -186,3 +186,32 @@ test('song picker reads the site song list in a standalone OBS source', async ({
   await expect(page.getByText('开放曲目', { exact: true })).toBeVisible()
   await expect(page.getByText('停唱曲目', { exact: true })).toHaveCount(0)
 })
+
+test('blind box records cost and gift value, flashes the pull, and clears the overlay', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: /盲盒拆盒与盈亏统计/ }).click()
+  const frame = page.frameLocator('iframe[aria-label="盲盒拆盒与盈亏统计 preview"]')
+  await expect(frame.getByText('0 盒 · ¥0')).toBeVisible()
+  await page.getByRole('textbox', { name: '观众', exact: true }).fill('本地记账观众')
+  await page.getByRole('textbox', { name: '数量', exact: true }).fill('2')
+  await page.getByRole('button', { name: '记录开盒' }).click()
+  await expect(frame.getByText('本地记账观众 开出 告白气球')).toBeVisible()
+  await expect(frame.getByText('2 盒 · +¥22')).toBeVisible()
+  await expect(frame.getByText('¥30', { exact: true })).toBeVisible()
+  await expect(frame.getByText('告白气球 ×2 · ¥52')).toBeVisible()
+  await expect(frame.getByText('本地记账观众', { exact: true })).toBeVisible()
+
+  await page.getByRole('button', { name: /模拟开出保底/ }).click()
+  await expect(frame.getByText('3 盒 · +¥12')).toBeVisible()
+  await expect(frame.getByText('非酋榜')).toBeVisible()
+  await expect(frame.getByText('演示欧皇', { exact: true })).toBeVisible()
+
+  await page.getByRole('combobox').filter({ hasText: '完整榜单与掉落统计' }).click()
+  await page.getByRole('option', { name: /精简盈亏角标/ }).click()
+  await expect(frame.getByText('欧皇榜')).toHaveCount(0)
+  await expect(frame.getByText(/演示欧皇 开出 心动盲盒 · 保底道具 · -¥10/)).toBeVisible()
+  await page.getByRole('button', { name: '清零统计' }).click()
+  await expect(frame.getByText('0 盒 · ¥0')).toBeVisible()
+  await expect(frame.getByText(/演示欧皇/)).toHaveCount(0)
+})

@@ -17,10 +17,10 @@ import {
   AlertBoxWidget,
   EmoteHypeWidget,
   GoalWidget,
-  MysteryBoxWidget,
   VoiceAvatarsWidget,
 } from './interactive-widgets'
 import { KeycastWidget } from './keycast-widget'
+import { MysteryBoxWidget } from './mystery-box-widget'
 import { PngTuberCollabWidget } from './pngtuber-collab-widget'
 import { PngTuberWidget } from './pngtuber-widget'
 import { SongPickerWidget } from './song-picker-widget'

@@ -37,9 +37,9 @@ import {
 import {
   AlertBoxPanel,
   EmoteHypePanel,
-  MysteryBoxPanel,
   VoiceAvatarsPanel,
 } from '../../pages/manage/obs-store/panels/InteractivePanels'
+import { MysteryBoxPanel } from '../../pages/manage/obs-store/panels/MysteryBoxPanel'
 import type { WidgetPanelProps } from '../../pages/manage/obs-store/panels/panel-utils'
 import { PngtuberPanel } from '../../pages/manage/obs-store/panels/PngtuberPanel'
 import { SongPickerPanel } from '../../pages/manage/obs-store/panels/SongPickerPanel'

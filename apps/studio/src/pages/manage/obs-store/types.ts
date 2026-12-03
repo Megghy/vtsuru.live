@@ -1,3 +1,4 @@
+import { DEFAULT_MYSTERY_BOX_STATE } from '@vtsuru/shared'
 export { GAMEPAD_BODY_OPTIONS } from '@vtsuru/scene-core/obs-scene'
 
 import {
@@ -560,22 +561,7 @@ export const DEFAULT_WIDGET_STATES: Record<string, Record<string, unknown>> = {
     singleActive: true,
     showProgress: true,
   },
-  'mystery-box': {
-    title: '盲盒盈亏统计',
-    theme: 'card',
-    accentColor: '#f59e0b',
-    fontFamily: '',
-    viewMode: 'full',
-    boxKeywords: '',
-    fallbackBoxPrice: 15,
-    showRankings: true,
-    showGiftStats: true,
-    totalOpens: 0,
-    totalCost: 0,
-    totalValue: 0,
-    giftStats: [],
-    userStats: [],
-  },
+  'mystery-box': { ...DEFAULT_MYSTERY_BOX_STATE },
   'emote-hype': {
     title: '直播间氛围热度',
     mode: 'combo',

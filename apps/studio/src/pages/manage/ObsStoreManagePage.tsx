@@ -51,9 +51,9 @@ import { GamepadPanel, KeycastPanel, TypingCatPanel } from './obs-store/panels/I
 import {
   AlertBoxPanel,
   EmoteHypePanel,
-  MysteryBoxPanel,
   VoiceAvatarsPanel,
 } from './obs-store/panels/InteractivePanels'
+import { MysteryBoxPanel } from './obs-store/panels/MysteryBoxPanel'
 import type { WidgetPanelProps } from './obs-store/panels/panel-utils'
 import { PngtuberPanel } from './obs-store/panels/PngtuberPanel'
 import { SongPickerPanel } from './obs-store/panels/SongPickerPanel'
