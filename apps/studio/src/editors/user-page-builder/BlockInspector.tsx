@@ -36,7 +36,7 @@ import {
   Textarea,
 } from '@vtsuru/ui'
 import { Code2, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 
 import { renderBasicBlockInspector } from './block-inspectors/BasicBlockInspectors'
 import { DataBlockInspectorRouter } from './block-inspectors/DataBlockInspectors'
@@ -53,6 +53,7 @@ interface BlockInspectorProps {
   activePage: UserPageConfig
   blocks: BlockNode[]
   selectedBlock: BlockNode | null
+  legacyIndexSettings?: ReactNode
   configBytes: number
   maxConfigBytes: number
   onUpdateActivePage: (updater: (page: UserPageConfig) => void, label?: string) => void
@@ -144,6 +145,7 @@ export function BlockInspector({
   activePage,
   blocks,
   selectedBlock,
+  legacyIndexSettings,
   configBytes,
   maxConfigBytes,
   onUpdateActivePage,
@@ -215,7 +217,7 @@ export function BlockInspector({
       >
         <div className="p-2.5 border-b border-border space-y-2">
           <TabsList className="w-full">
-            <TabsTrigger value="block">区块属性</TabsTrigger>
+            <TabsTrigger value="block">{legacyIndexSettings ? '经典主页' : '区块属性'}</TabsTrigger>
             <TabsTrigger value="page">页面与 SEO</TabsTrigger>
           </TabsList>
           <div className="space-y-1">
@@ -236,7 +238,9 @@ export function BlockInspector({
             value="block"
             className="m-0 p-3 space-y-4"
           >
-            {!selectedBlock ? (
+            {legacyIndexSettings ? (
+              legacyIndexSettings
+            ) : !selectedBlock ? (
               <div className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
                 在左侧树或画布中点击任意区块，即可在此编辑其属性、外观与显示条件。
               </div>

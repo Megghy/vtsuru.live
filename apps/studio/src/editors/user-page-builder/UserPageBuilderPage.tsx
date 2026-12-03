@@ -38,14 +38,21 @@ import { useRef, useState } from 'react'
 
 import { BlockInspector } from './BlockInspector'
 import { BlockSidebar } from './BlockSidebar'
+import { HOME_PAGE_KEY } from './builderPageModel'
 import { BuilderPreviewCanvas } from './BuilderPreviewCanvas'
+import { LegacyIndexSettings } from './LegacyIndexSettings'
 import { MonacoCodeModal, type MonacoModalConfig } from './MonacoCodeModal'
 import { ResourcePickerDialog } from './ResourcePickerDialog'
 import { ThemeDrawer } from './ThemeDrawer'
+import { useLegacyIndexSettings } from './use-legacy-index-settings'
 import { useUserPageBuilder } from './useUserPageBuilder'
 
 export default function UserPageBuilderPage() {
   const builder = useUserPageBuilder()
+  const isLegacyHome =
+    builder.activePageKey === HOME_PAGE_KEY && builder.activePage.mode === 'legacy'
+  const legacyIndex = useLegacyIndexSettings(isLegacyHome)
+  const [indexNotificationDraft, setIndexNotificationDraft] = useState<string | null>(null)
   const [themeDrawerOpen, setThemeDrawerOpen] = useState(false)
   const [resourceDialogOpen, setResourceDialogOpen] = useState(false)
   const [codeModal, setCodeModal] = useState<MonacoModalConfig | null>(null)
@@ -308,6 +315,15 @@ export default function UserPageBuilderPage() {
           activePage={builder.activePage}
           blocks={builder.blocks}
           selectedBlock={builder.selectedBlock}
+          legacyIndexSettings={
+            isLegacyHome ? (
+              <LegacyIndexSettings
+                controls={legacyIndex}
+                notificationDraft={indexNotificationDraft}
+                setNotificationDraft={setIndexNotificationDraft}
+              />
+            ) : undefined
+          }
           configBytes={builder.configBytes}
           maxConfigBytes={builder.maxConfigBytes}
           onUpdateActivePage={builder.updateActivePage}
