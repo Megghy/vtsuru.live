@@ -62,3 +62,4 @@ export {
   OPENAI_TTS_VOICES,
   type OpenAiTtsSettings,
 } from './openai-tts'
+export { DEFAULT_MIMO_TTS, normalizeMimoVoice, type MimoTtsSettings } from './mimo-tts'

@@ -135,3 +135,39 @@ test('desktop plays PCM from a compatible endpoint and restores its custom voice
   await expect(format).toContainText('PCM')
   await page.screenshot({ path: info.outputPath('desktop-openai-speech.png') })
 })
+
+test('desktop previews a hosted MiMo voice and retains its style tag', async ({ page }, info) => {
+  await page.route(/\/api\//, (route) => {
+    const { pathname } = new URL(route.request().url())
+    if (pathname === '/api/tts/voices')
+      return route.fulfill({ json: [{ id: 'mimo-demo', name: '测试音色' }] })
+    if (pathname === '/api/tts/mimo')
+      return route.fulfill({ contentType: 'audio/wav', body: silentWave(0.2) })
+    return route.fulfill({ json: { code: 200, data: {} } })
+  })
+  await page.goto(`${baseUrl()}/client/read-danmaku?demo=1`)
+  const engine = page.getByRole('combobox', { name: '朗读引擎' })
+  const voice = page.getByRole('combobox', { name: '音色', exact: true })
+  const style = page.getByRole('textbox', { name: '风格标签' })
+  await engine.click()
+  await page.getByRole('option', { name: '小米 MiMo TTS' }).click()
+  await voice.click()
+  await page.getByRole('option', { name: '测试音色' }).click()
+  await style.fill('<开心>')
+  await page.getByRole('textbox', { name: '试听文本' }).fill('MiMo 试听')
+
+  const request = page.waitForRequest((item) => new URL(item.url()).pathname === '/api/tts/mimo')
+  await page.getByRole('button', { name: '试听朗读' }).click()
+  expect(Object.fromEntries(new URL((await request).url()).searchParams)).toMatchObject({
+    text: 'MiMo 试听',
+    voice: 'mimo-demo',
+    styleTag: '<开心>',
+  })
+  await expect(page.getByRole('list', { name: '处理记录' })).toContainText('已播报')
+
+  await page.reload()
+  await expect(engine).toContainText('小米 MiMo TTS')
+  await expect(voice).toContainText('测试音色')
+  await expect(style).toHaveValue('<开心>')
+  await page.screenshot({ path: info.outputPath('desktop-mimo-speech.png') })
+})

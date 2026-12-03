@@ -1,5 +1,11 @@
 import type { EventModel } from '@vtsuru/api/generated'
-import { DEFAULT_OPENAI_TTS, type OpenAiTtsSettings } from '@vtsuru/shared'
+import {
+  DEFAULT_MIMO_TTS,
+  DEFAULT_OPENAI_TTS,
+  normalizeMimoVoice,
+  type MimoTtsSettings,
+  type OpenAiTtsSettings,
+} from '@vtsuru/shared'
 
 export interface VoiceOption {
   label: string
@@ -85,12 +91,6 @@ interface CustomApiProviderSettings {
   splitText: boolean
 }
 
-interface MimoProviderSettings {
-  mimoVoice: string
-  mimoStyleTag: string
-  mimoApiKey: string
-}
-
 interface ServerVoiceProviderSettings {
   voice: string
   language?: string
@@ -107,7 +107,7 @@ interface CosyVoiceProviderSettings {
 interface SpeechProvidersMap {
   azure: AzureProviderSettings
   api: CustomApiProviderSettings
-  mimo: MimoProviderSettings
+  mimo: MimoTtsSettings
   'grok-tts': ServerVoiceProviderSettings
   'qwen-tts': ServerVoiceProviderSettings
   openai: OpenAiTtsSettings
@@ -149,25 +149,10 @@ export interface SpeechSettings {
   maxQueueSize: number
 }
 
-export const DEFAULT_MIMO_VOICE = '冰糖'
 export const DEFAULT_COSYVOICE_MODEL = 'cosyvoice-v3-flash'
 export const DEFAULT_COSYVOICE_VOICE = 'longanyang'
 const DEFAULT_GROK_VOICE = 'eve'
 const DEFAULT_QWEN_VOICE = 'longanlingxin'
-
-const INVALID_MIMO_VOICES = new Set([
-  '',
-  'undefined',
-  'null',
-  'mimo_default',
-  'default_zh',
-  'default_en',
-])
-
-export function normalizeMimoVoice(voice?: string): string {
-  const trimmed = voice?.trim() ?? ''
-  return INVALID_MIMO_VOICES.has(trimmed) ? DEFAULT_MIMO_VOICE : trimmed
-}
 
 function makeDefaultTemplate(template: string): EventTemplateConfig {
   return { rules: [{ template, conditions: [] }] }
@@ -218,7 +203,7 @@ export function createDefaultSpeechSettings(): SpeechSettings {
         useAPIDirectly: false,
         splitText: false,
       },
-      mimo: { mimoVoice: DEFAULT_MIMO_VOICE, mimoStyleTag: '', mimoApiKey: '' },
+      mimo: { ...DEFAULT_MIMO_TTS },
       'grok-tts': { voice: DEFAULT_GROK_VOICE, language: 'zh' },
       'qwen-tts': { voice: DEFAULT_QWEN_VOICE },
       openai: { ...DEFAULT_OPENAI_TTS },

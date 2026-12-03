@@ -2,9 +2,9 @@ import {
   fetchTtsVoiceCatalog,
   isHostedSpeechProvider,
   synthesizeHostedSpeech,
+  synthesizeMimoTts,
   synthesizeOpenAiTts,
   synthesizeTtsAudio,
-  ttsAudioUrl,
   unwrapOk,
 } from '@vtsuru/api'
 import type {
@@ -15,9 +15,6 @@ import type {
 import {
   deleteApiTtsMimoVoicesCustomId,
   getApiTtsHealth,
-  getApiTtsMimoVoicesCustom,
-  getGetApiTtsMimoCustomUrl,
-  getGetApiTtsMimoUrl,
   postApiTtsMimoVoicesCustom,
   putApiTtsMimoVoicesCustomId,
 } from '@vtsuru/api/generated/tts'
@@ -31,7 +28,6 @@ import {
 import {
   DEFAULT_COSYVOICE_MODEL,
   DEFAULT_COSYVOICE_VOICE,
-  normalizeMimoVoice,
   type SpeechSettings,
   type VoiceOption,
 } from './types'
@@ -41,7 +37,6 @@ const DASH_SCOPE_TTS_ENDPOINT =
   'https://dashscope.aliyuncs.com/api/v1/services/audio/tts/SpeechSynthesizer'
 const DASH_SCOPE_CUSTOMIZATION_ENDPOINT =
   'https://dashscope.aliyuncs.com/api/v1/services/audio/tts/customization'
-const MIMO_CHAT_COMPLETIONS_URL = 'https://api.xiaomimimo.com/v1/chat/completions'
 
 export const AZURE_LANGUAGES: ReadonlyArray<VoiceOption> = [
   { label: '中文 (普通话)', value: 'zh-CN' },
@@ -118,7 +113,6 @@ export const COSYVOICE_SYSTEM_VOICES: ReadonlyArray<VoiceOption> = [
 ]
 
 const providerVoiceCache = new Map<string, VoiceOption[]>()
-const mimoAudioBlobCache = new Map<string, { blob: Blob; mimeType: string }>()
 
 let localSpeechInitialized = false
 let currentUtterance: SpeechSynthesisUtterance | null = null
@@ -318,10 +312,6 @@ export async function checkTtsHealth(): Promise<{ ok: boolean; statusText: strin
   }
 }
 
-export async function fetchMimoCustomVoices(): Promise<ResponseMimoCustomVoice[]> {
-  return unwrapOk(await getApiTtsMimoVoicesCustom(), '加载 MiMo 自定义音色失败') ?? []
-}
-
 export async function createMimoCustomVoice(
   payload: PostApiTtsMimoVoicesCustomBody,
 ): Promise<void> {
@@ -337,7 +327,6 @@ export async function updateMimoCustomVoice(
 
 export async function removeMimoCustomVoice(id: number): Promise<void> {
   unwrapOk(await deleteApiTtsMimoVoicesCustomId(id), '删除 MiMo 自定义音色失败')
-  mimoAudioBlobCache.delete(String(id))
 }
 
 export async function listCosyVoiceCustomVoices(apiKey: string): Promise<VoiceOption[]> {
@@ -435,85 +424,6 @@ async function synthesizeCosyVoiceDirect(
   return new Blob(chunks, { type: 'audio/mpeg' })
 }
 
-async function synthesizeMimoDirect(
-  text: string,
-  settings: SpeechSettings,
-  customVoicesMap: Map<string, ResponseMimoCustomVoice>,
-): Promise<Blob> {
-  const cfg = settings.providers.mimo
-  const voice = normalizeMimoVoice(cfg.mimoVoice)
-  let body: Record<string, unknown>
-
-  if (voice.startsWith('custom:')) {
-    const voiceId = voice.replace('custom:', '')
-    const info = customVoicesMap.get(voiceId)
-    if (!info) throw new Error(`未找到 MiMo 自定义音色 (id=${voiceId})`)
-
-    if (info.type === 'design') {
-      if (!info.description) throw new Error('自定义音色描述为空')
-      const userContent = info.directorNote
-        ? `${info.description}\n${info.directorNote}`
-        : info.description
-      body = {
-        model: 'mimo-v2.5-tts-voicedesign',
-        messages: [
-          { role: 'user', content: userContent },
-          { role: 'assistant', content: text },
-        ],
-        audio: { format: 'wav' },
-      }
-    } else {
-      if (!info.audioUrl) throw new Error('自定义复刻音色缺少音频 URL')
-      let cached = mimoAudioBlobCache.get(voiceId)
-      if (!cached) {
-        const audioResp = await fetch(info.audioUrl)
-        if (!audioResp.ok) throw new Error('拉取参考音频失败')
-        const blob = await audioResp.blob()
-        const mimeType = blob.type || (info.audioUrl.endsWith('.mp3') ? 'audio/mpeg' : 'audio/wav')
-        cached = { blob, mimeType }
-        mimoAudioBlobCache.set(voiceId, cached)
-      }
-      const buf = await cached.blob.arrayBuffer()
-      const bytes = new Uint8Array(buf)
-      let binary = ''
-      for (let i = 0; i < bytes.length; i += 8192) {
-        binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
-      }
-      const dataUrl = `data:${cached.mimeType};base64,${btoa(binary)}`
-      const messages: Array<{ role: string; content: string }> = []
-      if (info.directorNote) messages.push({ role: 'user', content: info.directorNote })
-      messages.push({ role: 'assistant', content: text })
-      body = {
-        model: 'mimo-v2.5-tts-voiceclone',
-        messages,
-        audio: { format: 'wav', voice: dataUrl },
-      }
-    }
-  } else {
-    body = {
-      model: 'mimo-v2.5-tts',
-      messages: [{ role: 'assistant', content: `${cfg.mimoStyleTag ?? ''}${text}` }],
-      audio: { format: 'wav', voice },
-    }
-  }
-
-  const resp = await fetch(MIMO_CHAT_COMPLETIONS_URL, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${cfg.mimoApiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(body),
-  })
-  const json = await resp.json().catch(() => null)
-  if (!resp.ok) {
-    throw new Error(json?.error?.message || json?.message || `MiMo 请求失败: ${resp.status}`)
-  }
-  const audioData = json?.choices?.[0]?.message?.audio?.data
-  if (!audioData) throw new Error('MiMo 响应中无音频数据')
-  return new Blob([base64ToArrayBuffer(audioData)], { type: 'audio/wav' })
-}
-
 export async function synthesizeSpeechByProvider(params: {
   text: string
   settings: SpeechSettings
@@ -561,17 +471,10 @@ export async function synthesizeSpeechByProvider(params: {
   }
 
   if (provider === 'mimo') {
-    const cfg = settings.providers.mimo
-    if (cfg.mimoApiKey) {
-      const customMap = new Map(mimoCustomVoices.map((v) => [String(v.id), v]))
-      const blob = await synthesizeMimoDirect(text, settings, customMap)
-      return { kind: 'blob', blob }
-    }
-    const voice = normalizeMimoVoice(cfg.mimoVoice)
-    const url = voice.startsWith('custom:')
-      ? getGetApiTtsMimoCustomUrl({ text, voiceId: Number(voice.slice('custom:'.length)) })
-      : getGetApiTtsMimoUrl({ text, voice, styleTag: cfg.mimoStyleTag || undefined })
-    return { kind: 'url', url: ttsAudioUrl(url, accountToken) }
+    return synthesizeMimoTts(text, settings.providers.mimo, {
+      accountToken,
+      customVoices: mimoCustomVoices,
+    })
   }
 
   if (provider === 'cosyvoice') {

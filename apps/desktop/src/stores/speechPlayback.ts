@@ -1,11 +1,22 @@
 import { fetch as tauriFetch } from '@tauri-apps/plugin-http'
-import { isHostedSpeechProvider, synthesizeHostedSpeech, synthesizeOpenAiTts } from '@vtsuru/api'
+import {
+  isHostedSpeechProvider,
+  synthesizeHostedSpeech,
+  synthesizeMimoTts,
+  synthesizeOpenAiTts,
+} from '@vtsuru/api'
 import EasySpeech from 'easy-speech'
 
 import { isTauriRuntime } from '../tauri/runtime'
 import type { SpeechSettings } from './speechSettings'
 
 let localVoices: Promise<Array<{ name: string; lang: string }>> | undefined
+
+function fetchSpeech(url: string | URL, init?: RequestInit): Promise<Response> {
+  return isTauriRuntime() && new URL(url).protocol === 'https:'
+    ? tauriFetch(url, init)
+    : fetch(url, init)
+}
 
 export function loadLocalVoices() {
   return (localVoices ??= EasySpeech.init({ maxTimeout: 3000, interval: 150 })
@@ -91,11 +102,15 @@ export async function playSpeech(
     if (output.kind === 'url') return playAudio(output.url, settings, signal)
     return playBlob(output.blob, settings, signal)
   }
+  if (provider === 'mimo') {
+    const output = await synthesizeMimoTts(text, settings.mimo, { signal, fetcher: fetchSpeech })
+    if (output.kind === 'url') return playAudio(output.url, settings, signal)
+    return playBlob(output.blob, settings, signal)
+  }
   if (provider === 'openai') {
     const blob = await synthesizeOpenAiTts(text, settings.openai, rate, {
       signal,
-      fetcher: (url, init) =>
-        isTauriRuntime() && url.protocol === 'https:' ? tauriFetch(url, init) : fetch(url, init),
+      fetcher: fetchSpeech,
     })
     return playBlob(blob, settings, signal)
   }

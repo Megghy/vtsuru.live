@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import type { ResponseMimoCustomVoice } from '@vtsuru/api/generated'
+import { DEFAULT_MIMO_TTS } from '@vtsuru/shared'
 import {
   Alert,
   AlertDescription,
@@ -56,7 +57,7 @@ import {
   removeMimoCustomVoice,
   updateMimoCustomVoice,
 } from './providers'
-import { DEFAULT_MIMO_VOICE, PROVIDER_CARDS, type SpeechSettings, type VoiceOption } from './types'
+import { PROVIDER_CARDS, type SpeechSettings, type VoiceOption } from './types'
 
 interface VoiceSettingsPanelProps {
   settings: SpeechSettings
@@ -349,7 +350,7 @@ export function VoiceSettingsPanel({
           ...prev,
           providers: {
             ...prev.providers,
-            mimo: { ...prev.providers.mimo, mimoVoice: DEFAULT_MIMO_VOICE },
+            mimo: { ...prev.providers.mimo, mimoVoice: DEFAULT_MIMO_TTS.mimoVoice },
           },
         }))
       }
@@ -692,7 +693,7 @@ export function VoiceSettingsPanel({
                           ...prev.providers,
                           mimo: {
                             ...prev.providers.mimo,
-                            mimoVoice: v ?? DEFAULT_MIMO_VOICE,
+                            mimoVoice: v ?? DEFAULT_MIMO_TTS.mimoVoice,
                           },
                         },
                       }))

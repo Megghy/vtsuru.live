@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { fetchMimoCustomVoices } from '@vtsuru/api'
 import type { ResponseMimoCustomVoice } from '@vtsuru/api/generated'
 import { EventDataTypes, type EventModel } from '@vtsuru/api/generated'
 import { toast } from '@vtsuru/ui'
@@ -16,12 +17,7 @@ import {
   toBackendEventModel,
   type StudioDanmakuBridgeState,
 } from '../../../../realtime/useStudioDanmakuBridge'
-import {
-  fetchMimoCustomVoices,
-  initLocalSpeech,
-  stopLocalSpeech,
-  synthesizeSpeechByProvider,
-} from './providers'
+import { initLocalSpeech, stopLocalSpeech, synthesizeSpeechByProvider } from './providers'
 import {
   getEventKey,
   insertSpaces,

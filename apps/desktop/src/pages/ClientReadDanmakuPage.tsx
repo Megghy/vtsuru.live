@@ -26,6 +26,7 @@ import type { SpeechSettings } from '../stores/speechSettings'
 import { useSpeechStore } from '../stores/speechStore'
 import { SpeechBroadcastPanel } from './SpeechBroadcastPanel'
 import { SpeechHostedVoiceFields } from './SpeechHostedVoiceFields'
+import { SpeechMimoFields } from './SpeechMimoFields'
 import { SpeechRulesPanel, SpeechFilterPanel, SpeechQueuePanel } from './speechPanels'
 
 function SpeechEnginePanel({
@@ -50,6 +51,7 @@ function SpeechEnginePanel({
               v !== null &&
               (v === 'browser' ||
                 v === 'custom-api' ||
+                v === 'mimo' ||
                 v === 'openai' ||
                 isHostedSpeechProvider(v)) &&
               updateSettings({ provider: v })
@@ -66,6 +68,7 @@ function SpeechEnginePanel({
               <SelectItem value="azure">Azure Speech</SelectItem>
               <SelectItem value="grok-tts">Grok TTS</SelectItem>
               <SelectItem value="qwen-tts">通义千问 TTS</SelectItem>
+              <SelectItem value="mimo">小米 MiMo TTS</SelectItem>
               <SelectItem value="openai">OpenAI 兼容</SelectItem>
             </SelectContent>
           </Select>
@@ -111,6 +114,12 @@ function SpeechEnginePanel({
             updateSettings={updateSettings}
           />
         )}
+        {provider === 'mimo' && (
+          <SpeechMimoFields
+            settings={settings.mimo}
+            onChange={(patch) => updateSettings({ mimo: { ...settings.mimo, ...patch } })}
+          />
+        )}
         {provider === 'openai' && (
           <OpenAiTtsFields
             settings={settings.openai}
@@ -119,15 +128,17 @@ function SpeechEnginePanel({
         )}
 
         <div className="grid grid-cols-3 gap-3">
-          <FormField label="语速">
-            <NumberField
-              min={0.5}
-              max={2}
-              step={0.1}
-              value={settings.rate}
-              onValueChange={(v) => void updateSettings({ rate: v ?? 1 })}
-            />
-          </FormField>
+          {provider !== 'mimo' && (
+            <FormField label="语速">
+              <NumberField
+                min={0.5}
+                max={2}
+                step={0.1}
+                value={settings.rate}
+                onValueChange={(v) => void updateSettings({ rate: v ?? 1 })}
+              />
+            </FormField>
+          )}
           {(provider === 'browser' || provider === 'custom-api' || provider === 'azure') && (
             <FormField label="音调">
               <NumberField

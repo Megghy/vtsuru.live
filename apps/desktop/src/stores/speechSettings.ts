@@ -3,18 +3,25 @@ import {
   isHostedSpeechProvider,
   type HostedSpeechProvider,
 } from '@vtsuru/api'
-import { DEFAULT_OPENAI_TTS, type OpenAiTtsSettings } from '@vtsuru/shared'
+import {
+  DEFAULT_MIMO_TTS,
+  DEFAULT_OPENAI_TTS,
+  normalizeMimoVoice,
+  type MimoTtsSettings,
+  type OpenAiTtsSettings,
+} from '@vtsuru/shared'
 
 import { desktopKvGet, readPreviousDesktopKv } from '../tauri/storage'
 import { singleRule, SPEECH_EVENTS, type SpeechEvent, type SpeechPolicy } from './speechRules'
 
-type DesktopSpeechProvider = 'browser' | 'custom-api' | 'openai' | HostedSpeechProvider
+type DesktopSpeechProvider = 'browser' | 'custom-api' | 'mimo' | 'openai' | HostedSpeechProvider
 type HostedVoiceSettings = Record<HostedSpeechProvider, { voice: string; language: string }>
 
 export interface SpeechSettings extends SpeechPolicy {
   enabled: boolean
   provider: DesktopSpeechProvider
   hostedVoices: HostedVoiceSettings
+  mimo: MimoTtsSettings
   openai: OpenAiTtsSettings
   voiceName: string
   rate: number
@@ -35,6 +42,7 @@ export const DEFAULT_SPEECH_SETTINGS: SpeechSettings = {
   enabled: false,
   provider: 'browser',
   hostedVoices: HOSTED_SPEECH_DEFAULTS,
+  mimo: DEFAULT_MIMO_TTS,
   openai: DEFAULT_OPENAI_TTS,
   voiceName: '',
   rate: 1.05,
@@ -96,6 +104,7 @@ type LegacyFlatSettings = {
     azure?: { azureVoice?: string; azureLanguage?: string }
     'grok-tts'?: Partial<HostedVoiceSettings['grok-tts']>
     'qwen-tts'?: Partial<HostedVoiceSettings['qwen-tts']>
+    mimo?: Partial<MimoTtsSettings>
     openai?: Partial<OpenAiTtsSettings>
     api?: { voiceAPI?: string; voiceAPISchemeType?: 'http' | 'https'; useAPIDirectly?: boolean }
   }
@@ -108,6 +117,7 @@ type StoredSpeechSettings = Partial<
     SpeechSettings,
     | 'provider'
     | 'hostedVoices'
+    | 'mimo'
     | 'openai'
     | 'templates'
     | 'enabledEvents'
@@ -118,6 +128,7 @@ type StoredSpeechSettings = Partial<
   LegacyFlatSettings & {
     provider?: string
     hostedVoices?: Partial<HostedVoiceSettings>
+    mimo?: Partial<MimoTtsSettings>
     openai?: Partial<OpenAiTtsSettings>
     templates?: Partial<SpeechSettings['templates']>
     enabledEvents?: Partial<SpeechSettings['enabledEvents']>
@@ -142,7 +153,7 @@ const legacyFields = [
 function migrateProvider(saved: StoredSpeechSettings, fromVue: boolean): DesktopSpeechProvider {
   const provider = (fromVue ? (saved.voiceType ?? saved.provider) : saved.provider) ?? ''
   if (provider === 'api' || provider === 'custom-api') return 'custom-api'
-  if (provider === 'openai') return provider
+  if (provider === 'mimo' || provider === 'openai') return provider
   return isHostedSpeechProvider(provider) ? provider : 'browser'
 }
 
@@ -182,6 +193,7 @@ export function migrateSpeechSettings(
   fromVue = false,
 ): SpeechSettings {
   const defaults = DEFAULT_SPEECH_SETTINGS
+  const mimo = { ...DEFAULT_MIMO_TTS, ...saved.providers?.mimo, ...saved.mimo }
   const templates = { ...defaults.templates, ...saved.templates }
   const enabledEvents = { ...defaults.enabledEvents, ...saved.enabledEvents }
   for (const [event, enabledKey, templateKey] of legacyFields) {
@@ -192,6 +204,7 @@ export function migrateSpeechSettings(
     enabled: saved.enabled ?? defaults.enabled,
     provider: migrateProvider(saved, fromVue),
     hostedVoices: migrateHostedVoices(saved),
+    mimo: { ...mimo, mimoVoice: normalizeMimoVoice(mimo.mimoVoice) },
     openai: { ...DEFAULT_OPENAI_TTS, ...saved.providers?.openai, ...saved.openai },
     customApiUrl: migrateCustomUrl(saved),
     outputDeviceId: saved.outputDeviceId ?? defaults.outputDeviceId,
