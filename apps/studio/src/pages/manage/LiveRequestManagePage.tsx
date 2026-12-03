@@ -55,6 +55,7 @@ import {
   History,
   ListMusic,
   Mic,
+  MonitorPlay,
   Music,
   Pin,
   Play,
@@ -72,8 +73,11 @@ import { useCallback, useMemo, useState } from 'react'
 
 import { studioGet, studioPost, updateEnableFunctions } from '../../auth/account'
 import { useAccount } from '../../auth/useAccount'
-import { buildObsUrl } from './_helpers'
 import { LiveRequestHistoryTab } from './live-request/LiveRequestHistoryTab'
+import {
+  LiveRequestObsPreview,
+  useLiveRequestObsPreview,
+} from './live-request/LiveRequestObsPreview'
 import { LiveRequestSettingsTab } from './live-request/LiveRequestSettingsTab'
 import {
   normalizeFullSongRequest,
@@ -179,29 +183,7 @@ export default function LiveRequestManagePage() {
     { enabled: !isDemoMode && Boolean(accountId) },
   )
 
-  const obsSources = useMemo(() => {
-    const commonParams = {
-      id: account?.id ?? 10001,
-      style: 'glass',
-    }
-    return [
-      {
-        key: 'queue',
-        label: '标准点播源',
-        url: buildObsUrl('/obs/live-request', commonParams),
-      },
-      {
-        key: 'today',
-        label: '今日已唱源',
-        url: buildObsUrl('/obs/live-request-today', commonParams),
-      },
-      {
-        key: 'lyric',
-        label: '同步歌词源',
-        url: buildObsUrl('/obs/live-request-lyric', commonParams),
-      },
-    ]
-  }, [account?.id])
+  const obsPreview = useLiveRequestObsPreview(accountId ?? 10001)
 
   const sortedActive = useMemo(() => {
     return items
@@ -740,7 +722,7 @@ export default function LiveRequestManagePage() {
 
       {/* 3 类 OBS 源一键复制与新窗预览栏 */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-        {obsSources.map((src) => (
+        {obsPreview.links.map((src) => (
           <div
             key={src.key}
             className="flex-between gap-2 rounded-lg border border-border bg-card px-3 py-2"
@@ -775,7 +757,7 @@ export default function LiveRequestManagePage() {
         value={activeTab}
         onValueChange={(v) => setActiveTab(String(v))}
       >
-        <TabsList>
+        <TabsList className="grid h-auto w-full grid-cols-2 sm:inline-flex sm:w-fit">
           <TabsTrigger value="queue">
             <ListMusic />
             实时队列
@@ -789,6 +771,10 @@ export default function LiveRequestManagePage() {
           <TabsTrigger value="history">
             <History />
             历史记录与统计
+          </TabsTrigger>
+          <TabsTrigger value="preview">
+            <MonitorPlay />
+            OBS 舞台预览
           </TabsTrigger>
           <TabsTrigger value="settings">
             <Settings />
@@ -1258,6 +1244,13 @@ export default function LiveRequestManagePage() {
             onDeleteIds={handleDeleteHistoryIds}
             onRestoreToWaiting={handleResetToWaiting}
           />
+        </TabsContent>
+
+        <TabsContent
+          value="preview"
+          className="pt-1"
+        >
+          <LiveRequestObsPreview preview={obsPreview} />
         </TabsContent>
 
         <TabsContent
