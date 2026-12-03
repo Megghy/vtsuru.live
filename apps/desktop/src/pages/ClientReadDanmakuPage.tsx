@@ -4,6 +4,7 @@ import {
   FormField,
   Input,
   NumberField,
+  OpenAiTtsFields,
   PageHeader,
   Select,
   SelectContent,
@@ -47,7 +48,10 @@ function SpeechEnginePanel({
             value={settings.provider}
             onValueChange={(v) =>
               v !== null &&
-              (v === 'browser' || v === 'custom-api' || isHostedSpeechProvider(v)) &&
+              (v === 'browser' ||
+                v === 'custom-api' ||
+                v === 'openai' ||
+                isHostedSpeechProvider(v)) &&
               updateSettings({ provider: v })
             }
           >
@@ -62,6 +66,7 @@ function SpeechEnginePanel({
               <SelectItem value="azure">Azure Speech</SelectItem>
               <SelectItem value="grok-tts">Grok TTS</SelectItem>
               <SelectItem value="qwen-tts">通义千问 TTS</SelectItem>
+              <SelectItem value="openai">OpenAI 兼容</SelectItem>
             </SelectContent>
           </Select>
         </FormField>
@@ -104,6 +109,12 @@ function SpeechEnginePanel({
             provider={provider}
             settings={settings}
             updateSettings={updateSettings}
+          />
+        )}
+        {provider === 'openai' && (
+          <OpenAiTtsFields
+            settings={settings.openai}
+            onChange={(patch) => updateSettings({ openai: { ...settings.openai, ...patch } })}
           />
         )}
 

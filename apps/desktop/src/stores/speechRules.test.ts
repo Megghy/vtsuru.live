@@ -50,6 +50,19 @@ describe('speech rules', () => {
     ).toMatchObject({ provider: 'custom-api', customApiUrl: 'http://127.0.0.1/speak?t={{text}}' })
   })
 
+  it('restores Vue OpenAI settings and preserves them when reloading', () => {
+    const openai = {
+      baseUrl: 'https://speech.example/v1',
+      apiKey: 'fixture-key',
+      model: 'fixture-model',
+      voice: 'custom-voice',
+      format: 'pcm' as const,
+    }
+    const saved = migrateSpeechSettings({ voiceType: 'openai', providers: { openai } }, true)
+    expect(saved).toMatchObject({ provider: 'openai', openai })
+    expect(migrateSpeechSettings(saved)).toMatchObject({ provider: 'openai', openai })
+  })
+
   it('migrates follow templates and treats follow and room entry independently', () => {
     const filter = createSpeechFilter()
     const policy = migrateSpeechSettings(

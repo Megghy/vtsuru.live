@@ -47,6 +47,7 @@ export {
 } from './use-setting-draft'
 
 export { fetchObsSongList } from './obs-song-list'
+export { synthesizeOpenAiTts } from './openai-tts'
 export {
   fetchTtsVoiceCatalog,
   HOSTED_SPEECH_DEFAULTS,

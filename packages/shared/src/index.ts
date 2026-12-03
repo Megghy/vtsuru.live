@@ -56,3 +56,9 @@ export {
 
 export { DEFAULT_VOICE_AVATARS_STATE, type VoiceAvatarMember } from './voice-avatars'
 export { createAudioGate, type AudioGateOptions } from './pngtuber-audio-gate'
+export {
+  DEFAULT_OPENAI_TTS,
+  OPENAI_TTS_FORMATS,
+  OPENAI_TTS_VOICES,
+  type OpenAiTtsSettings,
+} from './openai-tts'

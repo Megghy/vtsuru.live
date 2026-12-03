@@ -1,6 +1,8 @@
-import { isHostedSpeechProvider, synthesizeHostedSpeech } from '@vtsuru/api'
+import { fetch as tauriFetch } from '@tauri-apps/plugin-http'
+import { isHostedSpeechProvider, synthesizeHostedSpeech, synthesizeOpenAiTts } from '@vtsuru/api'
 import EasySpeech from 'easy-speech'
 
+import { isTauriRuntime } from '../tauri/runtime'
 import type { SpeechSettings } from './speechSettings'
 
 let localVoices: Promise<Array<{ name: string; lang: string }>> | undefined
@@ -54,6 +56,15 @@ function playAudio(url: string, settings: SpeechSettings, signal: AbortSignal) {
   })
 }
 
+async function playBlob(blob: Blob, settings: SpeechSettings, signal: AbortSignal) {
+  const url = URL.createObjectURL(blob)
+  try {
+    await playAudio(url, settings, signal)
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
 export async function playSpeech(
   text: string,
   settings: SpeechSettings,
@@ -78,12 +89,15 @@ export async function playSpeech(
       signal,
     )
     if (output.kind === 'url') return playAudio(output.url, settings, signal)
-    const url = URL.createObjectURL(output.blob)
-    try {
-      return await playAudio(url, settings, signal)
-    } finally {
-      URL.revokeObjectURL(url)
-    }
+    return playBlob(output.blob, settings, signal)
+  }
+  if (provider === 'openai') {
+    const blob = await synthesizeOpenAiTts(text, settings.openai, rate, {
+      signal,
+      fetcher: (url, init) =>
+        isTauriRuntime() && url.protocol === 'https:' ? tauriFetch(url, init) : fetch(url, init),
+    })
+    return playBlob(blob, settings, signal)
   }
   if (!available) throw new Error('系统语音库不可用')
   const { voiceName, volume } = settings

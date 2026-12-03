@@ -91,3 +91,47 @@ test('desktop previews Azure, Grok and Qwen with their saved voice settings', as
   await expect(language).toHaveValue('ja-JP')
   await page.screenshot({ path: info.outputPath('desktop-azure-speech.png') })
 })
+
+test('desktop plays PCM from a compatible endpoint and restores its custom voice', async ({
+  page,
+}, info) => {
+  await page.route(/\/api\//, (route) => route.fulfill({ json: { code: 200, data: {} } }))
+  const endpoint = `${baseUrl()}/speech/v1/audio/speech`
+  await page.route(endpoint, (route) =>
+    route.fulfill({ contentType: 'application/octet-stream', body: Buffer.alloc(9_600) }),
+  )
+
+  await page.goto(`${baseUrl()}/client/read-danmaku?demo=1`)
+  const engine = page.getByRole('combobox', { name: '朗读引擎' })
+  const voice = page.getByRole('textbox', { name: '音色', exact: true })
+  const format = page.getByRole('combobox', { name: '音频格式' })
+  await engine.click()
+  await page.getByRole('option', { name: 'OpenAI 兼容', exact: true }).click()
+  await page.getByRole('textbox', { name: '服务地址' }).fill(`${baseUrl()}/speech/v1/`)
+  await page.getByRole('textbox', { name: 'API Key' }).fill('fixture-key')
+  await page.getByRole('textbox', { name: '模型' }).fill('fixture-model')
+  await page.getByRole('button', { name: '预设音色' }).click()
+  await page.getByRole('menuitem', { name: 'nova' }).click()
+  await expect(voice).toHaveValue('nova')
+  await voice.fill('custom-voice')
+  await format.click()
+  await page.getByRole('option', { name: 'PCM', exact: true }).click()
+  await page.getByRole('textbox', { name: '试听文本' }).fill('PCM 试听')
+
+  const request = page.waitForRequest(endpoint)
+  await page.getByRole('button', { name: '试听朗读' }).click()
+  expect((await request).postDataJSON()).toEqual({
+    model: 'fixture-model',
+    input: 'PCM 试听',
+    voice: 'custom-voice',
+    response_format: 'pcm',
+    speed: 1.05,
+  })
+  await expect(page.getByRole('list', { name: '处理记录' })).toContainText('已播报')
+
+  await page.reload()
+  await expect(engine).toContainText('OpenAI 兼容')
+  await expect(voice).toHaveValue('custom-voice')
+  await expect(format).toContainText('PCM')
+  await page.screenshot({ path: info.outputPath('desktop-openai-speech.png') })
+})

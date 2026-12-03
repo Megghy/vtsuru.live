@@ -60,6 +60,7 @@ export const speechStore = createStore<SpeechState>((set, get) => {
       let hasVoice = true
       if (settings.provider === 'browser') hasVoice = canSpeech
       if (settings.provider === 'custom-api') hasVoice = settings.customApiUrl.trim() !== ''
+      if (settings.provider === 'openai') hasVoice = settings.openai.apiKey.trim() !== ''
       return hasVoice && !isPaused && !active && !queue.length
     },
     (text) => get().speakText(text),

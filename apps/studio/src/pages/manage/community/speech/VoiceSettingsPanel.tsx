@@ -14,6 +14,7 @@ import {
   Empty,
   FormField,
   Input,
+  OpenAiTtsFields,
   Popconfirm,
   Select,
   SelectContent,
@@ -52,7 +53,6 @@ import {
   createMimoCustomVoice,
   fetchProviderVoices,
   listCosyVoiceCustomVoices,
-  OPENAI_PRESET_VOICES,
   removeMimoCustomVoice,
   updateMimoCustomVoice,
 } from './providers'
@@ -925,85 +925,15 @@ export function VoiceSettingsPanel({
           )}
 
           {settings.provider === 'openai' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <FormField label="Base URL">
-                <Input
-                  value={settings.providers.openai.baseUrl}
-                  onChange={(e) =>
-                    onUpdateSettings((prev) => ({
-                      ...prev,
-                      providers: {
-                        ...prev.providers,
-                        openai: { ...prev.providers.openai, baseUrl: e.target.value },
-                      },
-                    }))
-                  }
-                  placeholder="https://api.openai.com"
-                />
-              </FormField>
-              <FormField
-                label="API Key"
-                required
-              >
-                <Input
-                  type="password"
-                  value={settings.providers.openai.apiKey}
-                  onChange={(e) =>
-                    onUpdateSettings((prev) => ({
-                      ...prev,
-                      providers: {
-                        ...prev.providers,
-                        openai: { ...prev.providers.openai, apiKey: e.target.value },
-                      },
-                    }))
-                  }
-                  placeholder="sk-..."
-                />
-              </FormField>
-              <FormField label="模型">
-                <Input
-                  value={settings.providers.openai.model}
-                  onChange={(e) =>
-                    onUpdateSettings((prev) => ({
-                      ...prev,
-                      providers: {
-                        ...prev.providers,
-                        openai: { ...prev.providers.openai, model: e.target.value },
-                      },
-                    }))
-                  }
-                  placeholder="tts-1 / tts-1-hd / gpt-4o-mini-tts"
-                />
-              </FormField>
-              <FormField label="音色">
-                <Select
-                  value={settings.providers.openai.voice}
-                  onValueChange={(v) =>
-                    onUpdateSettings((prev) => ({
-                      ...prev,
-                      providers: {
-                        ...prev.providers,
-                        openai: { ...prev.providers.openai, voice: v ?? 'alloy' },
-                      },
-                    }))
-                  }
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {OPENAI_PRESET_VOICES.map((v) => (
-                      <SelectItem
-                        key={v.value}
-                        value={v.value}
-                      >
-                        {v.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </FormField>
-            </div>
+            <OpenAiTtsFields
+              settings={settings.providers.openai}
+              onChange={(patch) =>
+                onUpdateSettings((prev) => ({
+                  ...prev,
+                  providers: { ...prev.providers, openai: { ...prev.providers.openai, ...patch } },
+                }))
+              }
+            />
           )}
 
           {settings.provider === 'api' && (

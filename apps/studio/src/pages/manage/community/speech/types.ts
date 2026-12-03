@@ -1,4 +1,5 @@
 import type { EventModel } from '@vtsuru/api/generated'
+import { DEFAULT_OPENAI_TTS, type OpenAiTtsSettings } from '@vtsuru/shared'
 
 export interface VoiceOption {
   label: string
@@ -95,14 +96,6 @@ interface ServerVoiceProviderSettings {
   language?: string
 }
 
-interface OpenAIProviderSettings {
-  baseUrl: string
-  apiKey: string
-  model: string
-  voice: string
-  format: 'mp3' | 'opus' | 'aac' | 'flac' | 'wav' | 'pcm'
-}
-
 interface CosyVoiceProviderSettings {
   apiKey: string
   model: string
@@ -117,7 +110,7 @@ interface SpeechProvidersMap {
   mimo: MimoProviderSettings
   'grok-tts': ServerVoiceProviderSettings
   'qwen-tts': ServerVoiceProviderSettings
-  openai: OpenAIProviderSettings
+  openai: OpenAiTtsSettings
   cosyvoice: CosyVoiceProviderSettings
 }
 
@@ -228,13 +221,7 @@ export function createDefaultSpeechSettings(): SpeechSettings {
       mimo: { mimoVoice: DEFAULT_MIMO_VOICE, mimoStyleTag: '', mimoApiKey: '' },
       'grok-tts': { voice: DEFAULT_GROK_VOICE, language: 'zh' },
       'qwen-tts': { voice: DEFAULT_QWEN_VOICE },
-      openai: {
-        baseUrl: 'https://api.openai.com',
-        apiKey: '',
-        model: 'tts-1',
-        voice: 'alloy',
-        format: 'mp3',
-      },
+      openai: { ...DEFAULT_OPENAI_TTS },
       cosyvoice: {
         apiKey: '',
         model: DEFAULT_COSYVOICE_MODEL,

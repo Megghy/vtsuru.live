@@ -2,6 +2,7 @@ import {
   fetchTtsVoiceCatalog,
   isHostedSpeechProvider,
   synthesizeHostedSpeech,
+  synthesizeOpenAiTts,
   synthesizeTtsAudio,
   ttsAudioUrl,
   unwrapOk,
@@ -20,6 +21,7 @@ import {
   postApiTtsMimoVoicesCustom,
   putApiTtsMimoVoicesCustomId,
 } from '@vtsuru/api/generated/tts'
+import { OPENAI_TTS_VOICES } from '@vtsuru/shared'
 import EasySpeech from 'easy-speech'
 import {
   clearInterval as clearWorkerInterval,
@@ -48,15 +50,6 @@ export const AZURE_LANGUAGES: ReadonlyArray<VoiceOption> = [
   { label: '日语', value: 'ja-JP' },
   { label: '英语 (美式)', value: 'en-US' },
   { label: '英语 (英式)', value: 'en-GB' },
-]
-
-export const OPENAI_PRESET_VOICES: ReadonlyArray<VoiceOption> = [
-  { label: 'alloy', value: 'alloy' },
-  { label: 'echo', value: 'echo' },
-  { label: 'fable', value: 'fable' },
-  { label: 'onyx', value: 'onyx' },
-  { label: 'nova', value: 'nova' },
-  { label: 'shimmer', value: 'shimmer' },
 ]
 
 export const COSYVOICE_MODELS: ReadonlyArray<{
@@ -254,7 +247,7 @@ export async function fetchProviderVoices(
     return getLocalVoices()
   }
   if (providerId === 'openai') {
-    return [...OPENAI_PRESET_VOICES]
+    return OPENAI_TTS_VOICES.map((voice) => ({ label: voice, value: voice }))
   }
   if (providerId === 'api') {
     return []
@@ -604,29 +597,10 @@ export async function synthesizeSpeechByProvider(params: {
   }
 
   if (provider === 'openai') {
-    const cfg = settings.providers.openai
-    if (!cfg.apiKey) throw new Error('请填写 OpenAI API Key')
-    const baseUrl = (cfg.baseUrl || 'https://api.openai.com').replace(/\/+$/, '')
-    const speed = Math.min(4, Math.max(0.25, settings.speechInfo.rate ?? 1))
-    const resp = await fetch(`${baseUrl}/v1/audio/speech`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${cfg.apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: cfg.model || 'tts-1',
-        input: text,
-        voice: cfg.voice || 'alloy',
-        response_format: cfg.format || 'mp3',
-        speed,
-      }),
-    })
-    if (!resp.ok) {
-      const err = await resp.json().catch(() => null)
-      throw new Error(err?.error?.message || `OpenAI TTS 请求失败: ${resp.status}`)
+    return {
+      kind: 'blob',
+      blob: await synthesizeOpenAiTts(text, settings.providers.openai, settings.speechInfo.rate),
     }
-    return { kind: 'blob', blob: await resp.blob() }
   }
 
   throw new Error('不支持的语音引擎')

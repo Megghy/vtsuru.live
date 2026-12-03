@@ -3,17 +3,19 @@ import {
   isHostedSpeechProvider,
   type HostedSpeechProvider,
 } from '@vtsuru/api'
+import { DEFAULT_OPENAI_TTS, type OpenAiTtsSettings } from '@vtsuru/shared'
 
 import { desktopKvGet, readPreviousDesktopKv } from '../tauri/storage'
 import { singleRule, SPEECH_EVENTS, type SpeechEvent, type SpeechPolicy } from './speechRules'
 
-type DesktopSpeechProvider = 'browser' | 'custom-api' | HostedSpeechProvider
+type DesktopSpeechProvider = 'browser' | 'custom-api' | 'openai' | HostedSpeechProvider
 type HostedVoiceSettings = Record<HostedSpeechProvider, { voice: string; language: string }>
 
 export interface SpeechSettings extends SpeechPolicy {
   enabled: boolean
   provider: DesktopSpeechProvider
   hostedVoices: HostedVoiceSettings
+  openai: OpenAiTtsSettings
   voiceName: string
   rate: number
   pitch: number
@@ -33,6 +35,7 @@ export const DEFAULT_SPEECH_SETTINGS: SpeechSettings = {
   enabled: false,
   provider: 'browser',
   hostedVoices: HOSTED_SPEECH_DEFAULTS,
+  openai: DEFAULT_OPENAI_TTS,
   voiceName: '',
   rate: 1.05,
   pitch: 1,
@@ -93,6 +96,7 @@ type LegacyFlatSettings = {
     azure?: { azureVoice?: string; azureLanguage?: string }
     'grok-tts'?: Partial<HostedVoiceSettings['grok-tts']>
     'qwen-tts'?: Partial<HostedVoiceSettings['qwen-tts']>
+    openai?: Partial<OpenAiTtsSettings>
     api?: { voiceAPI?: string; voiceAPISchemeType?: 'http' | 'https'; useAPIDirectly?: boolean }
   }
   voiceAPI?: string
@@ -104,6 +108,7 @@ type StoredSpeechSettings = Partial<
     SpeechSettings,
     | 'provider'
     | 'hostedVoices'
+    | 'openai'
     | 'templates'
     | 'enabledEvents'
     | 'timedBroadcast'
@@ -113,6 +118,7 @@ type StoredSpeechSettings = Partial<
   LegacyFlatSettings & {
     provider?: string
     hostedVoices?: Partial<HostedVoiceSettings>
+    openai?: Partial<OpenAiTtsSettings>
     templates?: Partial<SpeechSettings['templates']>
     enabledEvents?: Partial<SpeechSettings['enabledEvents']>
     timedBroadcast?: Partial<SpeechSettings['timedBroadcast']>
@@ -136,6 +142,7 @@ const legacyFields = [
 function migrateProvider(saved: StoredSpeechSettings, fromVue: boolean): DesktopSpeechProvider {
   const provider = (fromVue ? (saved.voiceType ?? saved.provider) : saved.provider) ?? ''
   if (provider === 'api' || provider === 'custom-api') return 'custom-api'
+  if (provider === 'openai') return provider
   return isHostedSpeechProvider(provider) ? provider : 'browser'
 }
 
@@ -185,6 +192,7 @@ export function migrateSpeechSettings(
     enabled: saved.enabled ?? defaults.enabled,
     provider: migrateProvider(saved, fromVue),
     hostedVoices: migrateHostedVoices(saved),
+    openai: { ...DEFAULT_OPENAI_TTS, ...saved.providers?.openai, ...saved.openai },
     customApiUrl: migrateCustomUrl(saved),
     outputDeviceId: saved.outputDeviceId ?? defaults.outputDeviceId,
     combineGiftDelay: Math.min(
