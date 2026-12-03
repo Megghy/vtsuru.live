@@ -1,4 +1,4 @@
-import { Button, confirm, Empty, Slider } from '@vtsuru/ui'
+import { Badge, Button, confirm, Empty, Slider } from '@vtsuru/ui'
 import { History, Pause, Play, Plus, RotateCcw, SkipForward, Trash2 } from 'lucide-react'
 
 import { SectionCard } from '../components/SectionCard'
@@ -23,7 +23,17 @@ function formatHistoryTime(time: number): string {
   }).format(time)
 }
 
-export function MusicTrackRow({ track, queueId }: { track: DesktopMusicTrack; queueId?: string }) {
+export function MusicTrackRow({
+  track,
+  queueId,
+  requester,
+  pinned,
+}: {
+  track: DesktopMusicTrack
+  queueId?: string
+  requester?: string
+  pinned?: boolean
+}) {
   const player = desktopMusicPlayer.getState()
   const play = () => {
     const result = queueId ? player.playFromQueue(queueId) : player.playNow(track)
@@ -32,8 +42,15 @@ export function MusicTrackRow({ track, queueId }: { track: DesktopMusicTrack; qu
   return (
     <li className="flex items-center justify-between gap-2 rounded border border-border px-3 py-1.5">
       <div className="min-w-0">
-        <div className="truncate font-medium">{track.title}</div>
-        {track.artist && <div className="truncate text-muted-foreground">{track.artist}</div>}
+        <div className="flex items-center gap-1.5 font-medium">
+          <span className="truncate">{track.title}</span>
+          {pinned && <Badge variant="secondary">置顶</Badge>}
+        </div>
+        {(track.artist || requester) && (
+          <div className="truncate text-muted-foreground">
+            {[track.artist, requester].filter(Boolean).join(' · ')}
+          </div>
+        )}
       </div>
       <div className="flex shrink-0 items-center gap-1">
         <Button
@@ -124,6 +141,8 @@ export function MusicPlayerSection() {
                 key={entry.id}
                 track={entry.track}
                 queueId={entry.id}
+                requester={entry.requester}
+                pinned={entry.pinned}
               />
             ))}
           </ol>

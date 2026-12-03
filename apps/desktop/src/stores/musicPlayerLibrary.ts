@@ -5,6 +5,7 @@ import { desktopKvGet, desktopKvSet, readPreviousDesktopKv } from '../tauri/stor
 
 const libraryKey = 'client.musicPlayer.library'
 const legacyHistoryKey = 'vtsuru:setting:music-request:history'
+const legacyQueueKey = 'vtsuru:setting:music-request:waiting'
 const historyLimit = 200
 
 interface TrackInfo {
@@ -22,6 +23,8 @@ export type DesktopMusicTrack = TrackInfo &
 export interface QueueEntry {
   id: string
   track: DesktopMusicTrack
+  requester?: string
+  pinned?: boolean
 }
 
 export interface MusicHistoryEntry extends TrackInfo {
@@ -40,7 +43,48 @@ interface VueHistoryEntry {
 }
 
 type PreviousHistoryEntry = DesktopMusicTrack & Pick<MusicHistoryEntry, 'status' | 'time'>
+interface VueQueueEntry {
+  requestId?: string
+  from?: { name?: string }
+  music: ResponseSongModel
+  isPinned?: boolean
+}
+
 type Library = { queue: QueueEntry[]; history: MusicHistoryEntry[] }
+type SavedLibrary = Library & { importedVueQueue?: true }
+
+function libraryTrack(song: ResponseSongModel): DesktopMusicTrack {
+  return { source: 'library', song, title: song.name, artist: song.author?.join(' / ') }
+}
+
+async function importVueQueue(library: Library): Promise<Library> {
+  const oldQueue = await readPreviousDesktopKv<VueQueueEntry[]>(legacyQueueKey)
+  if (!Array.isArray(oldQueue)) return library
+  const ids = new Set(library.queue.map((entry) => entry.id))
+  const imported: QueueEntry[] = []
+  for (const entry of oldQueue) {
+    if (!entry.music?.name) continue
+    const id = entry.requestId || crypto.randomUUID()
+    if (ids.has(id)) continue
+    ids.add(id)
+    imported.push({
+      id,
+      track: libraryTrack(entry.music),
+      requester: entry.from?.name,
+      pinned: entry.isPinned,
+    })
+  }
+  const queue = [...library.queue, ...imported].toSorted(
+    (a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)),
+  )
+  const merged = { ...library, queue }
+  await saveLibrary(merged)
+  return merged
+}
+
+function saveLibrary(library: Library): Promise<void> {
+  return desktopKvSet<SavedLibrary>(libraryKey, { ...library, importedVueQueue: true })
+}
 
 function migrateHistory(entry: VueHistoryEntry | PreviousHistoryEntry): MusicHistoryEntry | null {
   if (!Number.isFinite(entry.time) || (entry.status !== 'played' && entry.status !== 'cancelled'))
@@ -62,20 +106,20 @@ function migrateHistory(entry: VueHistoryEntry | PreviousHistoryEntry): MusicHis
 }
 
 async function loadLibrary(): Promise<Library> {
-  const saved = await desktopKvGet<Library>(libraryKey)
-  if (saved) return saved
+  const saved = await desktopKvGet<SavedLibrary>(libraryKey)
+  if (saved) return saved.importedVueQueue ? saved : importVueQueue(saved)
   const [queue, previousHistory] = await Promise.all([
     desktopKvGet<QueueEntry[]>('client.musicPlayer.queue'),
     desktopKvGet<PreviousHistoryEntry[]>('client.musicPlayer.history'),
   ])
   const oldHistory =
     previousHistory ?? (await readPreviousDesktopKv<VueHistoryEntry[]>(legacyHistoryKey))
-  return {
+  return importVueQueue({
     queue: queue ?? [],
     history: Array.isArray(oldHistory)
       ? oldHistory.flatMap((entry) => migrateHistory(entry) ?? []).slice(0, historyLimit)
       : [],
-  }
+  })
 }
 
 export function createMusicLibrary(set: (library: Library) => void, get: () => Library) {
@@ -97,7 +141,7 @@ export function createMusicLibrary(set: (library: Library) => void, get: () => L
       await init()
       const library = change(get())
       if (!library) return
-      await desktopKvSet(libraryKey, library)
+      await saveLibrary(library)
       set(library)
     })
     writes = operation.catch(() => {})
@@ -128,6 +172,7 @@ export function createMusicLibrary(set: (library: Library) => void, get: () => L
           track,
           title: track.title,
           artist: track.artist,
+          requester: entry.requester,
           status,
           time: Date.now(),
         }

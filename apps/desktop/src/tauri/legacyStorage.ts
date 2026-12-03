@@ -5,6 +5,7 @@ const LEGACY_LOCAL_KEYS: Record<string, string> = {
   'vtsuru:setting:gift-window': 'Setting.GiftWindow',
   'vtsuru:setting:speech': 'Setting.Speech',
   'vtsuru:setting:music-request:history': 'Setting.MusicRequest.History',
+  'vtsuru:setting:music-request:waiting': 'Setting.MusicRequest.Waiting',
   'vtsuru:user:bilibili:cookie': 'user.bilibili.cookie',
 }
 

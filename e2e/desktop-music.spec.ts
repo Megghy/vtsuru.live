@@ -22,6 +22,7 @@ test.beforeEach(async ({ page }) => {
     const resolvedSongs: number[] = []
     const qrKeys: string[] = []
     const libraryKey = 'client.musicPlayer.library'
+    const vueQueueKey = 'vtsuru:setting:music-request:waiting'
     const entries = new Map<string, unknown>([
       ['settings', { enableEventFetcher: false, dev_disableDanmakuClient: true }],
       [
@@ -51,7 +52,7 @@ test.beforeEach(async ({ page }) => {
             case 'plugin:store|load':
               return 1
             case 'plugin:store|get':
-              if (args.key === libraryKey) {
+              if (args.key === libraryKey || args.key === vueQueueKey) {
                 const value = localStorage.getItem(String(args.key))
                 return value ? [JSON.parse(value), true] : [null, false]
               }
@@ -391,4 +392,56 @@ test('desktop plays and queues songs from the account library', async ({ page })
   await library.getByRole('button', { name: '播放 曲库本地曲目' }).click()
   await expect(page.getByText(/请授权此曲目所在的本地目录/)).toBeVisible()
   expect(calls).toHaveLength(1)
+})
+
+test('desktop imports the Vue waiting queue once while keeping the existing queue', async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    localStorage.setItem(
+      'client.musicPlayer.library',
+      JSON.stringify({
+        queue: [{ id: 'existing', track: { title: '已有待播', source: 'netease', songId: 42 } }],
+        history: [],
+      }),
+    )
+    localStorage.setItem(
+      'vtsuru:setting:music-request:waiting',
+      JSON.stringify([
+        {
+          requestId: 'pinned',
+          isPinned: true,
+          from: { name: '观众甲' },
+          music: { name: '置顶旧曲目', author: [], from: 4, sourceId: 'BVFixture' },
+        },
+        {
+          requestId: 'one',
+          from: { name: '观众乙' },
+          music: { name: '第一首旧曲目', author: [], from: 2, sourceId: 'one' },
+        },
+        {
+          requestId: 'two',
+          from: { name: '观众乙' },
+          music: { name: '第二首旧曲目', author: [], from: 0 },
+        },
+      ]),
+    )
+  })
+  await page.reload()
+  const queue = page.getByRole('list', { name: '待播队列' })
+  const rows = queue.getByRole('listitem')
+  await expect(rows).toHaveCount(4)
+  await expect(rows.nth(0)).toContainText('置顶旧曲目')
+  await expect(rows.nth(0)).toContainText('观众甲')
+  await expect(rows.nth(0).getByText('置顶', { exact: true })).toBeVisible()
+  await expect(rows.nth(1)).toContainText('已有待播')
+  await expect(rows.nth(2)).toContainText('第一首旧曲目')
+  await expect(rows.nth(3)).toContainText('第二首旧曲目')
+  await queue.getByRole('button', { name: '移出队列 置顶旧曲目' }).click()
+  const history = page.getByRole('list', { name: '播放历史' })
+  await expect(history).toContainText('观众甲')
+  await page.reload()
+  await expect(rows).toHaveCount(3)
+  await expect(history).toContainText('置顶旧曲目')
+  await expect(queue).not.toContainText('置顶旧曲目')
 })
