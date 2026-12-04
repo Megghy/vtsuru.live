@@ -71,6 +71,26 @@ export function completeSong(
     : null
 }
 
+function musicMatchKey(value: string) {
+  return value
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, '')
+}
+
+function findMusicMatch(song: SongModel, candidates: MusicMatch[]) {
+  const name = musicMatchKey(song.name)
+  if (!name) return null
+  const artists = new Set(song.author.map(musicMatchKey).filter((key) => key && key !== '未知'))
+  return (
+    candidates.find(
+      (candidate) =>
+        musicMatchKey(candidate.name) === name &&
+        (!artists.size || candidate.author.some((author) => artists.has(musicMatchKey(author)))),
+    ) ?? null
+  )
+}
+
 export async function createMusicLookup(signal: AbortSignal, isDemoMode: boolean) {
   if (isDemoMode) {
     return (song: SongModel): MusicMatch => ({
@@ -85,20 +105,23 @@ export async function createMusicLookup(signal: AbortSignal, isDemoMode: boolean
   const status = await connection?.rpc
     .invokeInternal<{ loggedIn: boolean; isValid: boolean }>('music.netease.status')
     .catch(() => null)
+  const limit = 10
   return async (song: SongModel) => {
     signal.throwIfAborted()
     const firstKnownArtist = song.author.find((author) => author.trim() && author !== '未知')
     const keyword = [song.name, firstKnownArtist].filter(Boolean).join(' ')
     if (connection && status?.loggedIn && status.isValid) {
       const matches = await connection.rpc
-        .invokeInternal<MusicMatch[]>('music.netease.search', { keyword, limit: 1 })
+        .invokeInternal<MusicMatch[]>('music.netease.search', { keyword, limit })
         .catch(() => [])
       signal.throwIfAborted()
-      if (matches[0]) return matches[0]
+      const match = findMusicMatch(song, matches)
+      if (match) return match
     }
-    return studioGet<MusicMatch | null>('/api/song-list/search-netease', {
-      params: { keyword },
+    const candidates = await studioGet<MusicMatch[]>('/api/song-list/search-netease-list', {
+      params: { keyword, limit },
       signal,
     })
+    return findMusicMatch(song, candidates)
   }
 }
