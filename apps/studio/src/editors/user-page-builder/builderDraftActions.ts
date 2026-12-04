@@ -135,9 +135,13 @@ export function createBuilderDraftActions(
     )
   }
 
+  async function readRemoteState(signal: AbortSignal) {
+    return unwrapOk(await getApiUserPagesGetMy(withAsParam({ signal })))
+  }
+
   async function fetchAndSyncRemote(signal: AbortSignal, skipConflictCheck = false) {
     const [rawState, localDraft] = await Promise.all([
-      getApiUserPagesGetMy(withAsParam({ signal })).then((response) => unwrapOk(response)),
+      readRemoteState(signal),
       skipConflictCheck ? null : readLocalUserPagesDraft(accountId),
     ])
     if (signal.aborted) return
@@ -256,8 +260,8 @@ export function createBuilderDraftActions(
           ? {}
           : {
               baseSnapshot: JSON.stringify(persisted),
-              rollbackAvailable: true,
-              hasServerDraft: false,
+              rollbackAvailable: false,
+              hasServerDraft: true,
             },
       )
       await persistLocal()
@@ -265,6 +269,18 @@ export function createBuilderDraftActions(
         toast.success(
           pruned ? `个人主页已发布上线（已清理 ${pruned} 个隐藏空区块）` : '个人主页已发布上线',
         )
+      }
+      if (isDemoMode || signal.aborted) return
+      try {
+        const state = await readRemoteState(signal)
+        if (!signal.aborted) {
+          set({
+            rollbackAvailable: Boolean(state?.rollbackJson?.trim()),
+            hasServerDraft: Boolean(state?.draftJson?.trim()),
+          })
+        }
+      } catch {
+        if (!signal.aborted) toast.warning('发布成功，但未能读取可回滚版本。请刷新后重试。')
       }
     })
   }
