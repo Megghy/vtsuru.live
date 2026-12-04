@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 
+import { readDesktopSetting } from './fixtures/desktop-storage'
 import { serveBuiltHosts } from './fixtures/hosts'
 import { silentWave } from './fixtures/media'
 
@@ -205,6 +206,10 @@ test('desktop routes audio speech to a saved output and lets users recover when 
   await output.click()
   await expect(page.getByRole('option', { name: 'Fixture microphone' })).toHaveCount(0)
   await page.getByRole('option', { name: 'Fixture speakers' }).click()
+  await expect(output).toContainText('Fixture speakers')
+  await expect
+    .poll(() => readDesktopSetting(page, 'Setting.Speech'))
+    .toMatchObject({ outputDeviceId: 'fixture-output' })
   await page.reload()
   await expect(output).toContainText('Fixture speakers')
   await page.getByRole('button', { name: '试听朗读' }).click()
@@ -218,8 +223,15 @@ test('desktop routes audio speech to a saved output and lets users recover when 
   await expect(output).toContainText('已选设备不可用')
   await output.click()
   await page.getByRole('option', { name: '跟随系统默认输出' }).click()
+  await expect(output).toContainText('跟随系统默认输出')
+  await expect
+    .poll(() => readDesktopSetting(page, 'Setting.Speech'))
+    .toMatchObject({ outputDeviceId: 'default' })
   await page.reload()
   await expect(output).toContainText('跟随系统默认输出')
+  await page.getByRole('button', { name: '试听朗读' }).click()
+  await expect(page.getByRole('list', { name: '处理记录' })).toContainText('已播报')
+  await expect(page.locator('html')).not.toHaveAttribute('data-fixture-sink')
 })
 
 test('desktop plays hosted CosyVoice synthesis and retains model, voice and language', async ({

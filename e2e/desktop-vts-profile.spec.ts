@@ -1,5 +1,6 @@
 import { expect, test, type WebSocketRoute } from '@playwright/test'
 
+import { readDesktopSetting } from './fixtures/desktop-storage'
 import { serveBuiltHosts } from './fixtures/hosts'
 import { mockVts } from './fixtures/vts'
 
@@ -51,6 +52,9 @@ test('VTS snapshots desktop configuration and applies a profile when its model l
   await settingsTab.click()
   await expect(resetHotkey).toHaveValue('stage-reset')
   await resetHotkey.fill('other-model-reset')
+  await expect
+    .poll(() => readDesktopSetting(page, 'vts.panic'))
+    .toMatchObject({ resetPhysicsHotkeyId: 'other-model-reset' })
   await page.reload()
   model = modelB
   await connect()
