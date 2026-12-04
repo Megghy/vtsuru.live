@@ -370,8 +370,9 @@ export function HomeVoiceBoardCard({ voices }: { voices: PublicVoiceSample[] }) 
             <Button
               key={sample.id}
               variant={active ? 'default' : 'outline'}
+              size="auto"
               onClick={() => togglePlay(sample, idx)}
-              className="h-auto w-full min-w-0 justify-between gap-2 px-3 py-2 text-left"
+              className="w-full min-w-0 justify-between gap-2 py-2 text-left"
             >
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-xs font-medium">{sample.label}</span>
@@ -418,8 +419,9 @@ export function HomeFeatureNavCard({
             <Button
               key={item.key}
               variant="outline"
+              size="auto"
               onClick={() => onNavigate(item)}
-              className="h-auto w-full min-w-0 items-start justify-between gap-2 px-3 py-2.5 text-left whitespace-normal"
+              className="w-full min-w-0 items-start justify-between gap-2 py-2.5 text-left whitespace-normal"
             >
               <span className="flex min-w-0 items-start gap-2.5">
                 <span className="mt-0.5 shrink-0">{renderFeatureIcon(item.iconName)}</span>

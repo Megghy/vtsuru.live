@@ -20,6 +20,7 @@ const buttonVariants = cva(
         link: 'text-primary underline-offset-4 hover:underline shadow-none',
       },
       size: {
+        auto: 'min-h-control-sm gap-1.5 px-3',
         xs: "h-control-xs gap-1 px-2 text-[11px] [&_svg:not([class*='size-'])]:size-3",
         sm: "h-control-sm gap-1.5 px-3 text-xs [&_svg:not([class*='size-'])]:size-3.5",
         default: "h-control-sm gap-1.5 px-3 text-xs [&_svg:not([class*='size-'])]:size-3.5",
