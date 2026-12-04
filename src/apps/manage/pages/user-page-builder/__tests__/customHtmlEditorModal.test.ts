@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 
@@ -48,10 +49,12 @@ describe('CustomHtmlEditorModal setup and initial mount', () => {
           },
         },
         global: {
+          plugins: [createPinia()],
           provide: {
             [UserPageEditorKey as symbol]: mockEditor,
           },
           stubs: {
+            AssistantTriggerButton: true,
             CustomHtmlBlock: true,
             Dialog: { template: '<div><slot /></div>' },
             DialogContent: { template: '<div><slot /></div>' },
@@ -113,10 +116,12 @@ describe('CustomHtmlEditorModal setup and initial mount', () => {
         page: true,
       },
       global: {
+        plugins: [createPinia()],
         provide: {
           [UserPageEditorKey as symbol]: mockEditor,
         },
         stubs: {
+          AssistantTriggerButton: true,
           CustomHtmlBlock: true,
           Dialog: { template: '<div><slot /></div>' },
           DialogContent: { template: '<div><slot /></div>' },
