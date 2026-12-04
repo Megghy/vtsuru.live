@@ -18,8 +18,9 @@ import type {
   ResponseResultOfAvatarCleanupResult,
   ResponseResultOfBoolean,
   ResponseResultOfListOfAvatarAssetItem,
-  ResponseResultOfObject,
   ResponseResultOfResponseObsSyncState,
+  ResponseResultOfResponsePngtuberCollabCreateRoom,
+  ResponseResultOfResponsePngtuberCollabRoomInfo,
 } from '../model'
 
 export const getGetApiObsStorePngtuberAssetsUrl = () => {
@@ -151,11 +152,14 @@ export const getPostApiObsStorePngtuberCollabCreateRoomUrl = (
 export const postApiObsStorePngtuberCollabCreateRoom = async (
   params?: PostApiObsStorePngtuberCollabCreateRoomParams,
   options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<ResponseResultOfObject> => {
-  return vtsuruMutator<ResponseResultOfObject>(getPostApiObsStorePngtuberCollabCreateRoomUrl(params), {
-    ...options,
-    method: 'POST',
-  })
+): Promise<ResponseResultOfResponsePngtuberCollabCreateRoom> => {
+  return vtsuruMutator<ResponseResultOfResponsePngtuberCollabCreateRoom>(
+    getPostApiObsStorePngtuberCollabCreateRoomUrl(params),
+    {
+      ...options,
+      method: 'POST',
+    },
+  )
 }
 
 export const getGetApiObsStorePngtuberCollabRoomInfoUrl = (params?: GetApiObsStorePngtuberCollabRoomInfoParams) => {
@@ -177,11 +181,14 @@ export const getGetApiObsStorePngtuberCollabRoomInfoUrl = (params?: GetApiObsSto
 export const getApiObsStorePngtuberCollabRoomInfo = async (
   params?: GetApiObsStorePngtuberCollabRoomInfoParams,
   options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<ResponseResultOfObject> => {
-  return vtsuruMutator<ResponseResultOfObject>(getGetApiObsStorePngtuberCollabRoomInfoUrl(params), {
-    ...options,
-    method: 'GET',
-  })
+): Promise<ResponseResultOfResponsePngtuberCollabRoomInfo> => {
+  return vtsuruMutator<ResponseResultOfResponsePngtuberCollabRoomInfo>(
+    getGetApiObsStorePngtuberCollabRoomInfoUrl(params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  )
 }
 
 export const getGetApiObsStoreSyncGetStateUrl = (params?: GetApiObsStoreSyncGetStateParams) => {

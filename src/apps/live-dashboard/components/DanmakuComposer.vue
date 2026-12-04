@@ -67,9 +67,15 @@ async function send(text?: string) {
   }
   sending.value = true
   try {
-    const ok = await biliFunc.sendLiveDanmaku(targetRoomId.value, msg)
-    if (ok && text === undefined) {
-      ui.replyDraft = ''
+    const res = await biliFunc.sendLiveDanmakuWithResult(targetRoomId.value, msg)
+    if (res.ok) {
+      if (text === undefined) {
+        ui.replyDraft = ''
+      }
+    } else {
+      toast.error('发送弹幕失败', {
+        description: res.error || '发送失败',
+      })
     }
   } finally {
     sending.value = false

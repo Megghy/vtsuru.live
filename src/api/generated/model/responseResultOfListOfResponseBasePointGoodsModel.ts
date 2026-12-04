@@ -6,6 +6,7 @@
  * OpenAPI spec version: v1
  */
 import type { ResponseBasePointGoodsModel } from './responseBasePointGoodsModel'
+import type { ResponsePointGoodsModel } from './responsePointGoodsModel'
 
 /**
  * 统一响应信封：code / message / data
@@ -14,5 +15,5 @@ export interface ResponseResultOfListOfResponseBasePointGoodsModel {
   message: string
   code: number
   /** @nullable */
-  data: ResponseBasePointGoodsModel[] | null
+  data: (ResponseBasePointGoodsModel | ResponsePointGoodsModel)[] | null
 }

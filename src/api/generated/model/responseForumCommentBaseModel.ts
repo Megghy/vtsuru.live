@@ -16,4 +16,5 @@ export interface ResponseForumCommentBaseModel {
   likeCount: number
   sendAt: number
   isLiked: boolean
+  isDeleted: boolean
 }

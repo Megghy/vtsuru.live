@@ -25,4 +25,11 @@ export interface AssistantProposalDto {
    * @nullable
    */
   scheduledTime?: number | null
+  /**
+   * 关联的管理后台路由路径 (如 /manage/song-list), 供前端卡片提供"前往查看"跳转。
+   * @nullable
+   */
+  targetRoute?: string | null
+  /** 执行完成后是否支持一键回滚到执行前状态。 */
+  canRollback: boolean
 }

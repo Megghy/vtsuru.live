@@ -3,6 +3,7 @@ import type { Ref } from 'vue'
 import type { EventModel } from '@/api/client-types'
 import { EventDataTypes } from '@/api/generated/model'
 
+import type { SendActionResult } from '../actionUtils'
 import { executeActions, filterValidActions } from '../actionUtils'
 import type { AutoActionItem, RuntimeState } from '../types'
 import { TriggerType } from '../types'
@@ -102,8 +103,8 @@ export function usePointRedeem(
   isLive: Ref<boolean>,
   roomId: Ref<number | undefined>,
   isTianXuanActive: Ref<boolean>,
-  sendDanmaku: (roomId: number, message: string) => Promise<boolean>,
-  sendPrivateMessage: (userId: number, message: string) => Promise<boolean>,
+  sendDanmaku: (roomId: number, message: string) => Promise<SendActionResult>,
+  sendPrivateMessage: (userId: number, message: string) => Promise<SendActionResult>,
 ) {
   function processPointRedeem(
     payload: PointOrderRedeemedHubEvent,

@@ -6,14 +6,23 @@ import { vtsuruMutator } from '../../orval-mutator'
  * 本站 API
  * OpenAPI spec version: v1
  */
-import type { GetApiTtsVoicesParams, PostApiTtsMimoVoicesCustomBody, PutApiTtsMimoVoicesCustomIdBody } from '../model'
+import type {
+  GetApiTtsVoicesParams,
+  PostApiTtsMimoVoicesCustomBody,
+  PutApiTtsMimoVoicesCustomIdBody,
+  ResponseResult,
+  ResponseResultOfListOfResponseMimoCustomVoice,
+  ResponseResultOfResponseCreatedMimoCustomVoice,
+  ResponseTtsHealth,
+  TtsVoiceInfo,
+} from '../model'
 
 export const getGetApiTtsHealthUrl = () => {
   return `/api/tts/health`
 }
 
-export const getApiTtsHealth = async (options?: Parameters<typeof vtsuruMutator>[1]): Promise<void> => {
-  return vtsuruMutator<void>(getGetApiTtsHealthUrl(), {
+export const getApiTtsHealth = async (options?: Parameters<typeof vtsuruMutator>[1]): Promise<ResponseTtsHealth> => {
+  return vtsuruMutator<ResponseTtsHealth>(getGetApiTtsHealthUrl(), {
     ...options,
     method: 'GET',
   })
@@ -23,8 +32,10 @@ export const getGetApiTtsMimoVoicesCustomUrl = () => {
   return `/api/tts/mimo/voices/custom`
 }
 
-export const getApiTtsMimoVoicesCustom = async (options?: Parameters<typeof vtsuruMutator>[1]): Promise<void> => {
-  return vtsuruMutator<void>(getGetApiTtsMimoVoicesCustomUrl(), {
+export const getApiTtsMimoVoicesCustom = async (
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfListOfResponseMimoCustomVoice> => {
+  return vtsuruMutator<ResponseResultOfListOfResponseMimoCustomVoice>(getGetApiTtsMimoVoicesCustomUrl(), {
     ...options,
     method: 'GET',
   })
@@ -37,7 +48,7 @@ export const getPostApiTtsMimoVoicesCustomUrl = () => {
 export const postApiTtsMimoVoicesCustom = async (
   postApiTtsMimoVoicesCustomBody?: PostApiTtsMimoVoicesCustomBody,
   options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<void> => {
+): Promise<ResponseResultOfResponseCreatedMimoCustomVoice> => {
   const formData = new FormData()
   if (postApiTtsMimoVoicesCustomBody?.name !== undefined) {
     formData.append(`name`, postApiTtsMimoVoicesCustomBody.name)
@@ -55,7 +66,7 @@ export const postApiTtsMimoVoicesCustom = async (
     formData.append(`audioFile`, postApiTtsMimoVoicesCustomBody.audioFile)
   }
 
-  return vtsuruMutator<void>(getPostApiTtsMimoVoicesCustomUrl(), {
+  return vtsuruMutator<ResponseResultOfResponseCreatedMimoCustomVoice>(getPostApiTtsMimoVoicesCustomUrl(), {
     ...options,
     method: 'POST',
     body: formData,
@@ -69,8 +80,8 @@ export const getDeleteApiTtsMimoVoicesCustomIdUrl = (id: number) => {
 export const deleteApiTtsMimoVoicesCustomId = async (
   id: number,
   options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<void> => {
-  return vtsuruMutator<void>(getDeleteApiTtsMimoVoicesCustomIdUrl(id), {
+): Promise<ResponseResult> => {
+  return vtsuruMutator<ResponseResult>(getDeleteApiTtsMimoVoicesCustomIdUrl(id), {
     ...options,
     method: 'DELETE',
   })
@@ -84,7 +95,7 @@ export const putApiTtsMimoVoicesCustomId = async (
   id: number,
   putApiTtsMimoVoicesCustomIdBody?: PutApiTtsMimoVoicesCustomIdBody,
   options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<void> => {
+): Promise<ResponseResult> => {
   const formData = new FormData()
   if (putApiTtsMimoVoicesCustomIdBody?.description !== undefined) {
     formData.append(`description`, putApiTtsMimoVoicesCustomIdBody.description)
@@ -96,7 +107,7 @@ export const putApiTtsMimoVoicesCustomId = async (
     formData.append(`audioFile`, putApiTtsMimoVoicesCustomIdBody.audioFile)
   }
 
-  return vtsuruMutator<void>(getPutApiTtsMimoVoicesCustomIdUrl(id), {
+  return vtsuruMutator<ResponseResult>(getPutApiTtsMimoVoicesCustomIdUrl(id), {
     ...options,
     method: 'PUT',
     body: formData,
@@ -120,8 +131,8 @@ export const getGetApiTtsVoicesUrl = (params?: GetApiTtsVoicesParams) => {
 export const getApiTtsVoices = async (
   params?: GetApiTtsVoicesParams,
   options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<void> => {
-  return vtsuruMutator<void>(getGetApiTtsVoicesUrl(params), {
+): Promise<TtsVoiceInfo[]> => {
+  return vtsuruMutator<TtsVoiceInfo[]>(getGetApiTtsVoicesUrl(params), {
     ...options,
     method: 'GET',
   })

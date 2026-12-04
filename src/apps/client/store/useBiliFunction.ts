@@ -1,4 +1,5 @@
 import { fetch as tauriFetch } from '@tauri-apps/plugin-http'
+import { error as logError } from '@tauri-apps/plugin-log'
 import md5 from 'md5'
 import { acceptHMRUpdate, defineStore } from 'pinia'
 import { computed, onScopeDispose, ref } from 'vue'
@@ -10,9 +11,63 @@ import { isDev } from '@/shared/config'
 import { banLiveRoomUser } from '../api/room-control'
 import { onSendLiveDanmakuFailed, onSendPrivateMessageFailed } from '../data/notification'
 import { QueryBiliAPI } from '../data/utils'
-import { useBiliAccountManager } from './useBiliAccountManager'
+import { normalizeBiliCookie } from '../utils/cookieCloud'
+import { extractBiliCsrf, resolveDanmakuCredentialIssue, useBiliAccountManager } from './useBiliAccountManager'
 import { useBiliCookie } from './useBiliCookie'
 import { useSettings } from './useSettings'
+
+const BILI_CHROME_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+
+const DANMAKU_SOFT_REJECT_MESSAGES: Record<string, string> = {
+  f: '触发 B 站系统屏蔽词 (f)',
+  k: '触发直播间屏蔽词 (k)',
+  fire: '触发直播间防刷屏限制 (fire)',
+  'msg in 1s': '发言频率过快 (msg in 1s)',
+  'msg repeat': '重复弹幕被拦截 (msg repeat)',
+  'max limit': '超出弹幕字数限制 (max limit)',
+}
+
+export interface BiliSendResult {
+  ok: boolean
+  error?: string
+}
+
+function reportBiliFunctionError(message: string) {
+  console.error(message)
+  try {
+    void Promise.resolve(logError(message)).catch(() => {})
+  } catch {
+    // 非 Tauri 环境忽略原生日志异常
+  }
+}
+
+async function formatHttpFailureReason(response: Response): Promise<string> {
+  const errText = (await response.text().catch(() => '')).trim()
+  if (errText) {
+    try {
+      const parsed = JSON.parse(errText) as { code?: number; message?: string; msg?: string }
+      const detail = parsed.message || parsed.msg
+      if (parsed.code !== undefined || detail) {
+        const suffix =
+          parsed.code !== undefined && detail ? `${parsed.code} - ${detail}` : String(parsed.code ?? detail)
+        return `HTTP ${response.status} (${suffix})`
+      }
+    } catch {
+      // 非 JSON 响应，截取纯文本摘要
+    }
+    return `HTTP ${response.status} (${errText.replace(/\s+/g, ' ').slice(0, 120)})`
+  }
+  return `HTTP ${response.status}`
+}
+
+export function formatDanmakuSoftReject(msg?: string | null): string | null {
+  const trimmed = msg?.trim()
+  if (!trimmed) return null
+  const normalized = trimmed.toLowerCase()
+  if (normalized === '0' || normalized === 'ok' || normalized === 'success') return null
+  return DANMAKU_SOFT_REJECT_MESSAGES[normalized] ?? `B 站拦截弹幕 (${trimmed})`
+}
 
 // WBI 混合密钥编码表
 const mixinKeyEncTab = [
@@ -27,14 +82,14 @@ interface DanmakuQueueItem {
   color?: string
   fontsize?: number
   mode?: number
-  resolve: (success: boolean) => void
+  resolve: (result: BiliSendResult) => void
   reject: (error: unknown) => void
 }
 
 interface PrivateMessageQueueItem {
   receiverId: number
   message: string
-  resolve: (success: boolean) => void
+  resolve: (result: BiliSendResult) => void
   reject: (error: unknown) => void
 }
 
@@ -69,23 +124,21 @@ export const useBiliFunction = defineStore('biliFunction', () => {
   })
 
   // 自动化发送专用 Cookie
-  const activeDanmakuCookie = computed(() => danmakuAccount.value?.cookie || biliCookieStore.cookie || '')
+  const activeDanmakuCookie = computed(() => normalizeBiliCookie(danmakuAccount.value?.cookie || biliCookieStore.cookie))
   const activeDanmakuUid = computed(() => danmakuAccount.value?.mid || account.value.biliId || 0)
-  const activeDanmakuCsrf = computed(() => {
-    const c = activeDanmakuCookie.value
-    if (!c) return null
-    const match = c.match(/bili_jct=([^;]+)/)
-    return match ? match[1] : null
-  })
+  const activeDanmakuCsrf = computed(() => extractBiliCsrf(activeDanmakuCookie.value))
+  const danmakuCredentialIssue = computed(() =>
+    resolveDanmakuCredentialIssue({
+      danmakuAccount: danmakuAccount.value,
+      routing: accountManager.routing,
+      fallbackCookie: biliCookieStore.cookie,
+      fallbackCookieValid: biliCookieStore.isCookieValid,
+    }),
+  )
 
   // 主播号专属凭证（直播管理与房管封禁等操作专用）
-  const mainCookie = computed(() => mainAccount.value?.cookie || biliCookieStore.cookie || '')
-  const mainCsrf = computed(() => {
-    const c = mainCookie.value
-    if (!c) return null
-    const match = c.match(/bili_jct=([^;]+)/)
-    return match ? match[1] : null
-  })
+  const mainCookie = computed(() => normalizeBiliCookie(mainAccount.value?.cookie || biliCookieStore.cookie))
+  const mainCsrf = computed(() => extractBiliCsrf(mainCookie.value))
 
   // 主播号 UID 与 CSRF（保持向后兼容）
   const uid = computed(() => mainAccount.value?.mid || account.value.biliId)
@@ -125,8 +178,8 @@ export const useBiliFunction = defineStore('biliFunction', () => {
     console.log('[BiliFunction] 处理弹幕队列', danmakuQueue.value)
     try {
       const item = danmakuQueue.value[0]
-      const success = await _sendLiveDanmaku(item.roomId, item.message, item.color, item.fontsize, item.mode)
-      item.resolve(success)
+      const result = await _sendLiveDanmaku(item.roomId, item.message, item.color, item.fontsize, item.mode)
+      item.resolve(result)
       danmakuQueue.value.shift()
     } catch (error) {
       danmakuQueue.value[0]?.reject(error)
@@ -146,8 +199,8 @@ export const useBiliFunction = defineStore('biliFunction', () => {
 
     try {
       const item = pmQueue.value[0]
-      const success = await _sendPrivateMessage(item.receiverId, item.message)
-      item.resolve(success)
+      const result = await _sendPrivateMessage(item.receiverId, item.message)
+      item.resolve(result)
       pmQueue.value.shift()
     } catch (error) {
       pmQueue.value[0]?.reject(error)
@@ -187,7 +240,7 @@ export const useBiliFunction = defineStore('biliFunction', () => {
     const startIdx = isDanmakuProcessing.value ? 1 : 0
     const dropped = danmakuQueue.value.splice(startIdx)
     for (const item of dropped) {
-      item.resolve(false)
+      item.resolve({ ok: false, error: '弹幕发送队列已清空' })
     }
     return dropped.length
   }
@@ -200,7 +253,7 @@ export const useBiliFunction = defineStore('biliFunction', () => {
     const startIdx = isPmProcessing.value ? 1 : 0
     const dropped = pmQueue.value.splice(startIdx)
     for (const item of dropped) {
-      item.resolve(false)
+      item.resolve({ ok: false, error: '私信发送队列已清空' })
     }
     return dropped.length
   }
@@ -241,21 +294,17 @@ export const useBiliFunction = defineStore('biliFunction', () => {
     color: string = 'ffffff',
     fontsize: number = 25,
     mode: number = 1,
-  ): Promise<boolean> {
-    if (!activeDanmakuCsrf.value || !activeDanmakuCookie.value) {
-      if (accountManager.routing.danmakuAccountId !== 'main' && !accountManager.routing.fallbackToMain) {
-        console.error('发送弹幕失败：指定发弹幕账号 Cookie 无效且已关闭回退主账号')
-        toast.error('发弹幕账号异常', {
-          description: '指定发弹幕账号 Cookie 已失效，已暂停自动操作发送。请重新登录或在账号池开启回退主账号。',
-        })
-      } else {
-        console.error('发送弹幕失败：缺少 cookie 或 csrf token')
-      }
-      return false
+  ): Promise<BiliSendResult> {
+    const credentialIssue = danmakuCredentialIssue.value
+    if (credentialIssue || !activeDanmakuCsrf.value || !activeDanmakuCookie.value) {
+      const reason = credentialIssue || '缺少 cookie 或 csrf token'
+      reportBiliFunctionError(`[BiliFunction] 发送弹幕失败 to: ${roomId} [${message}] - ${reason}`)
+      onSendLiveDanmakuFailed(roomId, message, reason)
+      return { ok: false, error: reason }
     }
     if (!message || message.trim().length === 0) {
       console.warn('尝试发送空弹幕，已阻止。')
-      return false
+      return { ok: false, error: '弹幕内容为空' }
     }
 
     // 开发环境下只显示通知，不实际发送
@@ -265,7 +314,7 @@ export const useBiliFunction = defineStore('biliFunction', () => {
       toast.info(`开发环境 - 弹幕未实际发送 (${accountLabel})`, {
         description: `房间: ${roomId}, 内容: ${message}`,
       })
-      return true
+      return { ok: true }
     }
 
     const url = 'https://api.live.bilibili.com/msg/send'
@@ -288,36 +337,40 @@ export const useBiliFunction = defineStore('biliFunction', () => {
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
           Cookie: activeDanmakuCookie.value,
-          'User-Agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/100.0.0.0 Safari/537.36',
+          'User-Agent': BILI_CHROME_UA,
+          Origin: 'https://live.bilibili.com',
           Referer: `https://live.bilibili.com/${roomId}`,
         },
-        body: params,
+        body: params.toString(),
       })
 
       if (!response.ok) {
-        const errText = await response.text()
-        console.error('发送弹幕网络失败:', response.status, errText)
-        onSendLiveDanmakuFailed(roomId, message, `HTTP ${response.status}`)
-        return false
-      }
-      const json = await response.json()
-      if (json.code !== 0) {
-        const reason = `${json.code} - ${json.message || json.msg}`
-        toast.error('发送弹幕失败', {
-          description: `内容: ${message} (${reason})`,
-        })
-        console.error(`发送弹幕API失败 to: ${roomId} [${message}] - ${reason}`)
+        const reason = await formatHttpFailureReason(response)
+        reportBiliFunctionError(`[BiliFunction] 发送弹幕网络失败 to: ${roomId} [${message}] - ${reason}`)
         onSendLiveDanmakuFailed(roomId, message, reason)
-        return false
+        return { ok: false, error: reason }
+      }
+      const json = (await response.json()) as { code: number; message?: string; msg?: string }
+      if (json.code !== 0) {
+        const reason = `${json.code} - ${json.message || json.msg || 'B 站接口返回错误'}`
+        reportBiliFunctionError(`[BiliFunction] 发送弹幕API失败 to: ${roomId} [${message}] - ${reason}`)
+        onSendLiveDanmakuFailed(roomId, message, reason)
+        return { ok: false, error: reason }
+      }
+      const softReject = formatDanmakuSoftReject(json.msg)
+      if (softReject) {
+        reportBiliFunctionError(`[BiliFunction] 发送弹幕被B站拦截 to: ${roomId} [${message}] - ${softReject}`)
+        onSendLiveDanmakuFailed(roomId, message, softReject)
+        return { ok: false, error: softReject }
       }
 
       console.log('发送弹幕成功:', message)
-      return true
+      return { ok: true }
     } catch (error) {
-      console.error('发送弹幕时发生错误:', error)
-      onSendLiveDanmakuFailed(roomId, message, error)
-      return false
+      const reason = error instanceof Error ? error.message : String(error)
+      reportBiliFunctionError(`[BiliFunction] 发送弹幕异常 to: ${roomId} [${message}] - ${reason}`)
+      onSendLiveDanmakuFailed(roomId, message, reason)
+      return { ok: false, error: reason }
     }
   }
 
@@ -385,20 +438,18 @@ export const useBiliFunction = defineStore('biliFunction', () => {
   }
 
   // 原始发送私信方法（重命名为_sendPrivateMessage）
-  async function _sendPrivateMessage(receiverId: number, message: string): Promise<boolean> {
-    if (!activeDanmakuCsrf.value || !activeDanmakuCookie.value || !activeDanmakuUid.value) {
-      const error = '发送私信失败：缺少 cookie, csrf token 或 uid'
-      console.error(error)
-      onSendPrivateMessageFailed(receiverId, message, error)
-      return false
+  async function _sendPrivateMessage(receiverId: number, message: string): Promise<BiliSendResult> {
+    const credentialIssue = danmakuCredentialIssue.value
+    if (credentialIssue || !activeDanmakuCsrf.value || !activeDanmakuCookie.value || !activeDanmakuUid.value) {
+      const reason = credentialIssue || '缺少 cookie、csrf token 或 uid'
+      reportBiliFunctionError(`[BiliFunction] 发送私信失败 to: ${receiverId} - ${reason}`)
+      onSendPrivateMessageFailed(receiverId, message, reason)
+      return { ok: false, error: reason }
     }
     if (!message || message.trim().length === 0) {
-      const error = '尝试发送空私信，已阻止。'
-      console.warn(error)
-      toast.error('发送私信失败', {
-        description: `尝试发送空私信给 ${receiverId}, 已阻止`,
-      })
-      return false
+      const reason = '尝试发送空私信，已阻止'
+      console.warn(reason)
+      return { ok: false, error: reason }
     }
 
     // 开发环境下只显示通知，不实际发送
@@ -408,7 +459,7 @@ export const useBiliFunction = defineStore('biliFunction', () => {
       toast.info(`开发环境 - 私信未实际发送 (${accountLabel})`, {
         description: `接收者: ${receiverId}, 内容: ${message}`,
       })
-      return true
+      return { ok: true }
     }
 
     try {
@@ -457,42 +508,63 @@ export const useBiliFunction = defineStore('biliFunction', () => {
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
           Cookie: activeDanmakuCookie.value,
-          'User-Agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/100.0.0.0 Safari/537.36',
-          Origin: '',
+          'User-Agent': BILI_CHROME_UA,
+          Origin: 'https://message.bilibili.com',
+          Referer: 'https://message.bilibili.com/',
         },
-        body: params,
+        body: params.toString(),
       })
 
       if (!response.ok) {
-        const error = `发送私信网络失败: ${response.status}`
-        console.error(error, await response.text())
-        onSendPrivateMessageFailed(receiverId, message, error)
-        return false
+        const reason = await formatHttpFailureReason(response)
+        reportBiliFunctionError(`[BiliFunction] 发送私信网络失败 to: ${receiverId} - ${reason}`)
+        onSendPrivateMessageFailed(receiverId, message, reason)
+        return { ok: false, error: reason }
       }
 
-      const json = await response.json()
+      const json = (await response.json()) as { code: number; message?: string; msg?: string }
       if (json.code !== 0) {
-        const error = `发送私信API失败: ${json.code} - ${json.message}`
-        console.error(error)
-        onSendPrivateMessageFailed(receiverId, message, error)
-        return false
+        const reason = `${json.code} - ${json.message || json.msg || 'B 站接口返回错误'}`
+        reportBiliFunctionError(`[BiliFunction] 发送私信API失败 to: ${receiverId} - ${reason}`)
+        onSendPrivateMessageFailed(receiverId, message, reason)
+        return { ok: false, error: reason }
       }
 
       console.log(`发送私信给 ${receiverId} 成功`)
-      return true
+      return { ok: true }
     } catch (error) {
-      console.error('发送私信时发生错误:', error)
+      const reason = error instanceof Error ? error.message : String(error)
+      reportBiliFunctionError(`[BiliFunction] 发送私信异常 to: ${receiverId} - ${reason}`)
       // 如果是WBI密钥问题，清空密钥以便下次重新获取
       if (String(error).includes('WBI')) {
         wbiKeys.value = null
       }
-      onSendPrivateMessageFailed(receiverId, message, error)
-      return false
+      onSendPrivateMessageFailed(receiverId, message, reason)
+      return { ok: false, error: reason }
     }
   }
 
-  // 新的队列发送方法
+  // 新的队列发送方法（返回完整发送结果与失败原因）
+  async function sendLiveDanmakuWithResult(
+    roomId: number,
+    message: string,
+    color: string = 'ffffff',
+    fontsize: number = 25,
+    mode: number = 1,
+  ): Promise<BiliSendResult> {
+    return new Promise((resolve, reject) => {
+      danmakuQueue.value.push({ roomId, message, color, fontsize, mode, resolve, reject })
+      processDanmakuQueue()
+    })
+  }
+
+  async function sendPrivateMessageWithResult(receiverId: number, message: string): Promise<BiliSendResult> {
+    return new Promise((resolve, reject) => {
+      pmQueue.value.push({ receiverId, message, resolve, reject })
+      processPmQueue()
+    })
+  }
+
   async function sendLiveDanmaku(
     roomId: number,
     message: string,
@@ -500,17 +572,13 @@ export const useBiliFunction = defineStore('biliFunction', () => {
     fontsize: number = 25,
     mode: number = 1,
   ): Promise<boolean> {
-    return new Promise((resolve, reject) => {
-      danmakuQueue.value.push({ roomId, message, color, fontsize, mode, resolve, reject })
-      processDanmakuQueue()
-    })
+    const res = await sendLiveDanmakuWithResult(roomId, message, color, fontsize, mode)
+    return res.ok
   }
 
   async function sendPrivateMessage(receiverId: number, message: string): Promise<boolean> {
-    return new Promise((resolve, reject) => {
-      pmQueue.value.push({ receiverId, message, resolve, reject })
-      processPmQueue()
-    })
+    const res = await sendPrivateMessageWithResult(receiverId, message)
+    return res.ok
   }
 
   /**
@@ -535,12 +603,15 @@ export const useBiliFunction = defineStore('biliFunction', () => {
   return {
     init,
     sendLiveDanmaku,
+    sendLiveDanmakuWithResult,
     banLiveUser,
     sendPrivateMessage,
+    sendPrivateMessageWithResult,
     csrf,
     uid,
     activeDanmakuAccountType,
     activeDanmakuUid,
+    danmakuCredentialIssue,
     danmakuInterval,
     pmInterval,
     setDanmakuInterval,

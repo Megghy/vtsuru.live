@@ -151,8 +151,8 @@ export const getGetApiBiliAuthStatusUrl = (params?: GetApiBiliAuthStatusParams) 
 export const getApiBiliAuthStatus = async (
   params?: GetApiBiliAuthStatusParams,
   options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<ResponseResult> => {
-  return vtsuruMutator<ResponseResult>(getGetApiBiliAuthStatusUrl(params), {
+): Promise<ResponseResultOfResponseBiliAuthStatusV2> => {
+  return vtsuruMutator<ResponseResultOfResponseBiliAuthStatusV2>(getGetApiBiliAuthStatusUrl(params), {
     ...options,
     method: 'GET',
   })

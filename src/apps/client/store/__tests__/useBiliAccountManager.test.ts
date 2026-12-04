@@ -185,5 +185,6 @@ describe('useBiliAccountManager 多账号管理池', () => {
     expect(refreshed).toBe(true)
     expect(acc.refreshToken).toBe('new_refresh_token_2')
     expect(acc.cookie).toContain('SESSDATA=new_sess')
+    expect(acc.cookie.endsWith(';')).toBe(false)
   })
 })

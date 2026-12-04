@@ -2,6 +2,7 @@ import type { Ref } from 'vue'
 
 import type { EventModel } from '@/api/client-types'
 
+import type { SendActionResult } from '../actionUtils'
 import { executeActions, filterValidActions } from '../actionUtils'
 import type { AutoActionItem, RuntimeState } from '../types'
 import { KeywordMatchType, TriggerType } from '../types'
@@ -48,7 +49,7 @@ export function matchesDanmakuTrigger(action: AutoActionItem, message: string): 
 export function useAutoReply(
   isLive: Ref<boolean>,
   roomId: Ref<number | undefined>,
-  sendLiveDanmaku: (roomId: number, message: string) => Promise<boolean>,
+  sendLiveDanmaku: (roomId: number, message: string) => Promise<SendActionResult>,
 ) {
   /**
    * 处理弹幕事件

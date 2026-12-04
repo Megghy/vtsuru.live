@@ -5,9 +5,10 @@
  * 本站 API
  * OpenAPI spec version: v1
  */
+import type { AssistantContextDtoExtra } from './assistantContextDtoExtra'
 
 /**
- * 当前页面上下文
+ * 当前页面上下文 (含可选聚焦实体, 供页面内情境引导按钮透传)
  */
 export interface AssistantContextDto {
   /** @nullable */
@@ -16,4 +17,24 @@ export interface AssistantContextDto {
   title?: string | null
   /** @nullable */
   path?: string | null
+  /**
+   * 聚焦实体类型, 如 live / fan / qa / goods / video_collect / user_page / obs_store / auto_action
+   * @nullable
+   */
+  entityType?: string | null
+  /**
+   * 聚焦实体标识 (如 liveId / ouid / questionId / goodsId / componentId)
+   * @nullable
+   */
+  entityId?: string | null
+  /**
+   * 聚焦实体人类可读标签 (如场次标题 / 粉丝称呼 / 商品名)
+   * @nullable
+   */
+  entityLabel?: string | null
+  /**
+   * 附加键值对上下文 (如日期、筛选范围、当前标签页等)
+   * @nullable
+   */
+  extra?: AssistantContextDtoExtra
 }

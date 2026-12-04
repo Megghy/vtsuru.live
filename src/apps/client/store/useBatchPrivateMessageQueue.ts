@@ -104,14 +104,14 @@ export const useBatchPrivateMessageQueue = defineStore('batchPrivateMessageQueue
 
         item.status = 'sending'
         try {
-          const ok = await biliFunc.sendPrivateMessage(item.uid, msg)
-          if (ok) {
+          const res = await biliFunc.sendPrivateMessageWithResult(item.uid, msg)
+          if (res.ok) {
             item.status = 'sent'
             item.sentAt = Date.now()
             item.error = undefined
           } else {
             item.status = 'failed'
-            item.error = '接口返回失败（可能被风控或对方关闭陌生人私信）'
+            item.error = res.error || '发送失败'
           }
         } catch (err) {
           item.status = 'failed'

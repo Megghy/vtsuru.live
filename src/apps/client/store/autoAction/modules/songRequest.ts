@@ -3,6 +3,7 @@ import type { Ref } from 'vue'
 import type { EventModel, SongRequestInfo } from '@/api/client-types'
 import { EventDataTypes, SongRequestFrom } from '@/api/generated/model'
 
+import type { SendActionResult } from '../actionUtils'
 import { executeActions, filterValidActions } from '../actionUtils'
 import type { AutoActionItem, RuntimeState } from '../types'
 import { TriggerType } from '../types'
@@ -80,8 +81,8 @@ export function useSongRequestAutoAction(
   isLive: Ref<boolean>,
   roomId: Ref<number | undefined>,
   isTianXuanActive: Ref<boolean>,
-  sendDanmaku: (roomId: number, message: string) => Promise<boolean>,
-  sendPrivateMessage: (userId: number, message: string) => Promise<boolean>,
+  sendDanmaku: (roomId: number, message: string) => Promise<SendActionResult>,
+  sendPrivateMessage: (userId: number, message: string) => Promise<SendActionResult>,
 ) {
   function processSongRequestTrigger(
     triggerType: TriggerType.SONG_REQUEST | TriggerType.SONG_START,

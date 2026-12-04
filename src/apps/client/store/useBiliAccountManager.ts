@@ -37,6 +37,38 @@ export const BILI_ACCOUNTS_POOL_KEY = 'user.bilibili.accounts_pool'
 export const BILI_ACCOUNT_ROUTING_KEY = 'user.bilibili.account_routing'
 export const BILI_MULTI_COOKIE_CLOUD_KEY = 'user.bilibili.multi_cookie_cloud'
 
+export function extractBiliCsrf(rawCookie?: string | null): string | null {
+  const cookie = normalizeBiliCookie(rawCookie)
+  if (!cookie) return null
+  const match = cookie.match(/(?:^|;\s*)bili_jct=([^;]+)/)
+  return match ? match[1] : null
+}
+
+export function resolveDanmakuCredentialIssue(params: {
+  danmakuAccount?: Pick<BiliAccountItem, 'cookie' | 'isValid'>
+  routing: Pick<AccountRoutingConfig, 'danmakuAccountId' | 'fallbackToMain'>
+  fallbackCookie?: string | null
+  fallbackCookieValid?: boolean
+}): string | null {
+  const { danmakuAccount, routing, fallbackCookie, fallbackCookieValid } = params
+  if (danmakuAccount) {
+    if (!danmakuAccount.isValid) {
+      if (routing.danmakuAccountId !== 'main' && !routing.fallbackToMain) {
+        return '指定发弹幕账号 Cookie 已失效，请重新登录或在账号池开启回退主账号'
+      }
+      return 'Cookie 未就绪或无效'
+    }
+    const cookie = normalizeBiliCookie(danmakuAccount.cookie)
+    if (!cookie) return 'Cookie 未就绪或无效'
+    if (!extractBiliCsrf(cookie)) return 'B 站 Cookie 缺少 bili_jct (CSRF)，请重新扫码登录'
+    return null
+  }
+  const cookie = normalizeBiliCookie(fallbackCookie)
+  if (!cookie || !fallbackCookieValid) return 'Cookie 未就绪或无效'
+  if (!extractBiliCsrf(cookie)) return 'B 站 Cookie 缺少 bili_jct (CSRF)，请重新扫码登录'
+  return null
+}
+
 const REGULAR_CHECK_INTERVAL = 60 * 1000 // 每分钟轮询一次各账号有效性
 
 export const useBiliAccountManager = defineStore('biliAccountManager', () => {
@@ -93,12 +125,7 @@ export const useBiliAccountManager = defineStore('biliAccountManager', () => {
   // 当前实际用于发弹幕的有效凭证
   const activeDanmakuCookie = computed(() => normalizeBiliCookie(danmakuAccount.value?.cookie))
   const activeDanmakuUid = computed(() => danmakuAccount.value?.mid || 0)
-  const activeDanmakuCsrf = computed(() => {
-    const c = activeDanmakuCookie.value
-    if (!c) return null
-    const match = c.match(/bili_jct=([^;]+)/)
-    return match ? match[1] : null
-  })
+  const activeDanmakuCsrf = computed(() => extractBiliCsrf(activeDanmakuCookie.value))
 
   // 4. 工具方法与 API 校验
 
@@ -260,7 +287,7 @@ export const useBiliAccountManager = defineStore('biliAccountManager', () => {
     try {
       const res = await refreshBiliCookieAsync(acc.cookie, acc.refreshToken, force)
       if (res.success && res.refreshed && res.newCookie && res.newRefreshToken) {
-        acc.cookie = res.newCookie
+        acc.cookie = normalizeBiliCookie(res.newCookie)
         acc.refreshToken = res.newRefreshToken
         acc.isValid = true
         acc.lastCheckedAt = Date.now()

@@ -222,7 +222,10 @@ async function runSlot(slot: StreamDeckSlot) {
         if (!roomId.value) return toast.warning('未获取到当前直播间房间号')
         const msg = (slot.target || '').trim().slice(0, 40)
         if (!msg) return toast.warning('未配置弹幕内容')
-        await biliFunc.sendLiveDanmaku(roomId.value, msg)
+        const res = await biliFunc.sendLiveDanmakuWithResult(roomId.value, msg)
+        if (!res.ok) {
+          toast.error('发送弹幕失败', { description: res.error || '发送失败' })
+        }
         return
       }
       case 'sound_tone': {

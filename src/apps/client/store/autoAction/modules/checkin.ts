@@ -5,6 +5,7 @@ import type { DanmakuModel, EventModel } from '@/api/client-types'
 import { EventDataTypes } from '@/api/generated/model'
 import { persistLoaded, usePersistedStorage } from '@/shared/storage/persist'
 
+import type { SendActionResult } from '../actionUtils'
 import { executeActions } from '../actionUtils'
 import type { AutoActionItem, RuntimeState } from '../types'
 import { ActionType, KeywordMatchType, Priority, TriggerType } from '../types'
@@ -119,8 +120,8 @@ export function useCheckIn(
   roomId: Ref<number | undefined>,
   liveStartTime: Ref<number | null>,
   _isTianXuanActive: Ref<boolean>,
-  sendDanmaku: (roomId: number, message: string) => Promise<boolean>,
-  sendPrivateMessage?: (userId: number, message: string) => Promise<boolean>,
+  sendDanmaku: (roomId: number, message: string) => Promise<SendActionResult>,
+  sendPrivateMessage?: (userId: number, message: string) => Promise<SendActionResult>,
 ) {
   const checkInConfig = usePersistedStorage<CheckInConfig>('autoAction.checkin.config', createDefaultCheckInConfig())
   const isConfigLoaded = persistLoaded(checkInConfig)

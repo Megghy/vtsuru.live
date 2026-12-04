@@ -250,13 +250,13 @@ export const useFetcherRpcServer = defineStore('FetcherRpcServer', () => {
 
       danmakuSend: async (roomId, message) => {
         requireWrite()
-        const ok = await biliFunc.sendLiveDanmaku(roomId, message)
-        return { code: ok ? 0 : -1, message: ok ? undefined : '发送失败' }
+        const res = await biliFunc.sendLiveDanmakuWithResult(roomId, message)
+        return { code: res.ok ? 0 : -1, message: res.ok ? undefined : res.error || '发送失败' }
       },
       messageSend: async (userId, message) => {
         requireWrite()
-        const ok = await biliFunc.sendPrivateMessage(userId, message)
-        return { code: ok ? 0 : -1, message: ok ? undefined : '发送失败' }
+        const res = await biliFunc.sendPrivateMessageWithResult(userId, message)
+        return { code: res.ok ? 0 : -1, message: res.ok ? undefined : res.error || '发送失败' }
       },
 
       obsGetStatus: async () => buildObsStatus(),

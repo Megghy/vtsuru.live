@@ -7,6 +7,7 @@ import { vtsuruMutator } from '../../orval-mutator'
  * OpenAPI spec version: v1
  */
 import type {
+  BiliUserApiResponse,
   GetApiVtsuruUserFaceIdParams,
   ResponseResult,
   ResponseResultOfIEnumerableOfTempResponseEmoiconModel,
@@ -24,8 +25,8 @@ export const getGetApiVtsuruBiliUserInfoUIdUrl = (uId: number) => {
 export const getApiVtsuruBiliUserInfoUId = async (
   uId: number,
   options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<void> => {
-  return vtsuruMutator<void>(getGetApiVtsuruBiliUserInfoUIdUrl(uId), {
+): Promise<BiliUserApiResponse> => {
+  return vtsuruMutator<BiliUserApiResponse>(getGetApiVtsuruBiliUserInfoUIdUrl(uId), {
     ...options,
     method: 'GET',
   })

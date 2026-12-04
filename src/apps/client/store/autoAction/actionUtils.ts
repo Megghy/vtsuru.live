@@ -12,9 +12,18 @@ import { ActionType, Priority } from './types'
 import { buildExecutionContext, evaluateExpression, getRandomTemplate, getSequentialTemplate } from './utils'
 import { logCommandHistory, logDanmakuHistory, logPrivateMsgHistory } from './utils/historyLogger'
 
+export type SendActionResult = boolean | { ok: boolean; error?: string }
+
 export interface ExecuteActionHandlers {
-  sendLiveDanmaku?: (roomId: number, message: string) => Promise<boolean>
-  sendPrivateMessage?: (userId: number, message: string) => Promise<boolean>
+  sendLiveDanmaku?: (roomId: number, message: string) => Promise<SendActionResult>
+  sendPrivateMessage?: (userId: number, message: string) => Promise<SendActionResult>
+}
+
+function normalizeSendResult(result: SendActionResult): { ok: boolean; error?: string } {
+  if (typeof result === 'boolean') {
+    return { ok: result }
+  }
+  return result
 }
 
 export interface ExecuteActionOptions {
@@ -157,7 +166,7 @@ function scheduleWithDelay(delaySeconds: number | undefined, fn: () => void) {
 }
 
 async function sendAndLogDanmaku(
-  sendHandler: (roomId: number, message: string) => Promise<boolean>,
+  sendHandler: (roomId: number, message: string) => Promise<SendActionResult>,
   action: AutoActionItem,
   roomId: number,
   message: string,
@@ -169,20 +178,25 @@ async function sendAndLogDanmaku(
   }
   try {
     sendTimestamps.push(Date.now())
-    const success = await sendHandler(roomId, message)
+    const { ok, error: failureReason } = normalizeSendResult(await sendHandler(roomId, message))
+    const errorMessage = ok ? undefined : failureReason || '发送失败'
     void logDanmakuHistory(
       action.id,
       action.name || '未命名操作',
       message,
       roomId,
-      success,
-      success ? undefined : '发送失败',
+      ok,
+      errorMessage,
     )
-    if (!success) {
-      toast.error('自动回复发送失败', { description: message, duration: 5000 })
+    if (!ok) {
+      toast.error('自动回复发送失败', {
+        description: failureReason ? `${failureReason}｜${message}` : message,
+        duration: 5000,
+      })
     }
-    return success
+    return ok
   } catch (err) {
+    const errorMessage = err instanceof Error ? err.message : String(err)
     console.error(`[AutoAction] 发送弹幕失败 (${action.name || action.id}):`, err)
     void logDanmakuHistory(
       action.id,
@@ -190,8 +204,12 @@ async function sendAndLogDanmaku(
       message,
       roomId,
       false,
-      err instanceof Error ? err.message : String(err),
+      errorMessage,
     )
+    toast.error('自动回复发送失败', {
+      description: `${errorMessage}｜${message}`,
+      duration: 5000,
+    })
     return false
   }
 }
@@ -203,7 +221,7 @@ function runDanmakuAction(
   runtimeState: RuntimeState,
   handlers: ExecuteActionHandlers,
   options: ExecuteActionOptions | undefined,
-  isCookieValid: boolean,
+  credentialIssue: string | null,
 ) {
   const message = processTemplate(action, context, {
     useSequentialTemplate: options?.useSequentialTemplate,
@@ -211,9 +229,9 @@ function runDanmakuAction(
   })
   if (!message) return
 
-  if (!isCookieValid) {
-    void logDanmakuHistory(action.id, action.name || '未命名操作', message, roomId, false, 'Cookie 未就绪或无效')
-    toast.error('自动回复发送失败', { description: 'Cookie 未就绪或无效', duration: 5000 })
+  if (credentialIssue) {
+    void logDanmakuHistory(action.id, action.name || '未命名操作', message, roomId, false, credentialIssue)
+    toast.error('自动回复发送失败', { description: credentialIssue, duration: 5000 })
     return
   }
 
@@ -239,7 +257,7 @@ function runPrivateMsgAction(
   runtimeState: RuntimeState,
   handlers: ExecuteActionHandlers,
   options: ExecuteActionOptions | undefined,
-  isCookieValid: boolean,
+  credentialIssue: string | null,
 ) {
   const message = processTemplate(action, context, {
     useSequentialTemplate: options?.useSequentialTemplate,
@@ -247,16 +265,16 @@ function runPrivateMsgAction(
   })
   if (!message) return
 
-  if (!isCookieValid) {
+  if (credentialIssue) {
     void logPrivateMsgHistory(
       action.id,
       action.name || '未命名操作',
       message,
       event?.uid ?? 0,
       false,
-      'Cookie 未就绪或无效',
+      credentialIssue,
     )
-    toast.error('私信发送失败', { description: 'Cookie 未就绪或无效', duration: 5000 })
+    toast.error('私信发送失败', { description: credentialIssue, duration: 5000 })
     return
   }
   if (!handlers.sendPrivateMessage || !event?.uid) {
@@ -278,18 +296,28 @@ function runPrivateMsgAction(
 
   scheduleWithDelay(action.actionConfig.delaySeconds, () => {
     void sendPm(targetUid, message)
-      .then((success) => {
+      .then((rawResult) => {
+        const { ok, error: failureReason } = normalizeSendResult(rawResult)
+        const errorMessage = ok ? undefined : failureReason || '发送失败'
         void logPrivateMsgHistory(
           action.id,
           action.name || '未命名操作',
           message,
           targetUid,
-          success,
-          success ? undefined : '发送失败',
+          ok,
+          errorMessage,
         )
-        if (success) options?.onSuccess?.(action, context)
+        if (!ok) {
+          toast.error('私信发送失败', {
+            description: failureReason ? `${failureReason}｜${message}` : message,
+            duration: 5000,
+          })
+        } else {
+          options?.onSuccess?.(action, context)
+        }
       })
       .catch((err) => {
+        const errorMessage = err instanceof Error ? err.message : String(err)
         console.error(`[AutoAction] 发送私信失败 (${action.name || action.id}):`, err)
         void logPrivateMsgHistory(
           action.id,
@@ -297,8 +325,12 @@ function runPrivateMsgAction(
           message,
           targetUid,
           false,
-          err instanceof Error ? err.message : String(err),
+          errorMessage,
         )
+        toast.error('私信发送失败', {
+          description: `${errorMessage}｜${message}`,
+          duration: 5000,
+        })
       })
   })
 }
@@ -482,6 +514,12 @@ export function executeActions(
 ) {
   if (!roomId || actions.length === 0) return
   const biliCookie = useBiliCookie()
+  const credentialIssue =
+    biliCookie.danmakuCredentialIssue !== undefined
+      ? biliCookie.danmakuCredentialIssue
+      : biliCookie.isCookieValid
+        ? null
+        : 'Cookie 未就绪或无效'
 
   // 按优先级升序排序（数值越小优先级越高：0=最高 .. 4=最低）
   const sortedActions = [...actions].sort(
@@ -514,11 +552,11 @@ export function executeActions(
 
     switch (action.actionType) {
       case ActionType.SEND_DANMAKU:
-        runDanmakuAction(action, context, roomId, runtimeState, handlers, options, biliCookie.isCookieValid)
+        runDanmakuAction(action, context, roomId, runtimeState, handlers, options, credentialIssue)
         break
 
       case ActionType.SEND_PRIVATE_MSG:
-        runPrivateMsgAction(action, event, context, runtimeState, handlers, options, biliCookie.isCookieValid)
+        runPrivateMsgAction(action, event, context, runtimeState, handlers, options, credentialIssue)
         break
 
       case ActionType.EXECUTE_COMMAND: {

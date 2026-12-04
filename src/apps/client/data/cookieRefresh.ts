@@ -240,9 +240,17 @@ export async function refreshBiliCookieAsync(
         const val = match[2].trim()
         if (
           key &&
-          !['expires', 'max-age', 'domain', 'path', 'secure', 'httponly', 'samesite'].includes(
-            key.toLowerCase(),
-          )
+          ![
+            'expires',
+            'max-age',
+            'domain',
+            'path',
+            'secure',
+            'httponly',
+            'samesite',
+            'priority',
+            'partitioned',
+          ].includes(key.toLowerCase())
         ) {
           updatedCookieMap.set(key, val)
         }

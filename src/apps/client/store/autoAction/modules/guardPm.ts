@@ -1,6 +1,7 @@
 import type { Ref } from 'vue'
 import { computed } from 'vue'
 
+import type { SendActionResult } from '../actionUtils'
 import { executeActions, filterValidActions } from '../actionUtils'
 import type { AutoActionItem, ExecutionContext, RuntimeState } from '../types'
 import { ActionType, TriggerType } from '../types'
@@ -35,8 +36,8 @@ export function pickGuardGiftCode(
  */
 export function useGuardPm(
   roomId: Ref<number | undefined>,
-  sendPrivateMessage: (uid: number, message: string) => Promise<boolean>,
-  sendLiveDanmaku: (roomId: number, message: string) => Promise<boolean>,
+  sendPrivateMessage: (uid: number, message: string) => Promise<SendActionResult>,
+  sendLiveDanmaku: (roomId: number, message: string) => Promise<SendActionResult>,
 ) {
   /**
    * 处理舰长购买事件

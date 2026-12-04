@@ -2,6 +2,7 @@ import type { Ref } from 'vue'
 
 import type { EventModel } from '@/api/client-types'
 
+import type { SendActionResult } from '../actionUtils'
 import { executeActions, filterValidActions } from '../actionUtils'
 import type { AutoActionItem, RuntimeState } from '../types'
 import { TriggerType } from '../types'
@@ -26,7 +27,7 @@ export function useEntryWelcome(
   isLive: Ref<boolean>,
   roomId: Ref<number | undefined>,
   isTianXuanActive: Ref<boolean>,
-  sendLiveDanmaku: (roomId: number, message: string) => Promise<boolean>,
+  sendLiveDanmaku: (roomId: number, message: string) => Promise<SendActionResult>,
 ) {
   function processEnter(event: EventModel, actions: AutoActionItem[], runtimeState: RuntimeState, isTest = false) {
     if (!roomId.value) return

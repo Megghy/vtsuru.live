@@ -9,7 +9,7 @@ import { refreshBiliCookieAsync } from '../data/cookieRefresh'
 import { QueryBiliAPI } from '../data/utils'
 import type { CookieCloudConfig, CookieCloudCookie, CookieCloudExportData } from '../utils/cookieCloud'
 import { fetchBiliCookieFromCloud, normalizeBiliCookie } from '../utils/cookieCloud'
-import { useBiliAccountManager } from './useBiliAccountManager'
+import { resolveDanmakuCredentialIssue, useBiliAccountManager } from './useBiliAccountManager'
 import { useTauriStore } from './useTauriStore'
 
 export type { CookieCloudConfig, CookieCloudCookie, CookieCloudExportData }
@@ -70,6 +70,14 @@ export const useBiliCookie = defineStore('biliCookie', () => {
     }
     return _fallbackValid.value
   })
+  const danmakuCredentialIssue = computed(() =>
+    resolveDanmakuCredentialIssue({
+      danmakuAccount: accountManager.danmakuAccount,
+      routing: accountManager.routing,
+      fallbackCookie: biliCookieStore.value?.cookie,
+      fallbackCookieValid: _fallbackValid.value,
+    }),
+  )
   const uId = computed(() => activeMainAccount.value?.mid ?? _cachedUserInfo.value?.userInfo.mid)
   const userInfo = computed<BiliUserProfile | undefined>(() => {
     if (_cachedUserInfo.value?.userInfo) {
@@ -320,6 +328,7 @@ export const useBiliCookie = defineStore('biliCookie', () => {
   return {
     hasBiliCookie,
     isCookieValid,
+    danmakuCredentialIssue,
     cookieCloudState: computed(() => cookieCloudState.value),
     uId,
     userInfo,

@@ -93,8 +93,8 @@ export const useAutoAction = defineStore('autoAction', () => {
   })
 
   const scheduledHandlers = {
-    sendLiveDanmaku: biliFunc.sendLiveDanmaku,
-    sendPrivateMessage: biliFunc.sendPrivateMessage,
+    sendLiveDanmaku: biliFunc.sendLiveDanmakuWithResult,
+    sendPrivateMessage: biliFunc.sendPrivateMessageWithResult,
   }
 
   const autoActions = usePersistedStorage<AutoActionItem[]>('autoAction.items', [])
@@ -634,44 +634,44 @@ export const useAutoAction = defineStore('autoAction', () => {
   }
 
   // 初始化模块
-  const giftThankModule = useGiftThank(isLive, roomId, isTianXuanActive, biliFunc.sendLiveDanmaku)
+  const giftThankModule = useGiftThank(isLive, roomId, isTianXuanActive, biliFunc.sendLiveDanmakuWithResult)
   const guardPmModule = useGuardPm(
     roomId,
-    async (userId: number, message: string) => biliFunc.sendPrivateMessage(userId, message),
-    biliFunc.sendLiveDanmaku,
+    async (userId: number, message: string) => biliFunc.sendPrivateMessageWithResult(userId, message),
+    biliFunc.sendLiveDanmakuWithResult,
   )
-  const followThankModule = useFollowThank(isLive, roomId, isTianXuanActive, biliFunc.sendLiveDanmaku)
-  const entryWelcomeModule = useEntryWelcome(isLive, roomId, isTianXuanActive, biliFunc.sendLiveDanmaku)
-  const autoReplyModule = useAutoReply(isLive, roomId, biliFunc.sendLiveDanmaku)
-  const superChatThankModule = useSuperChatThank(isLive, roomId, isTianXuanActive, biliFunc.sendLiveDanmaku)
+  const followThankModule = useFollowThank(isLive, roomId, isTianXuanActive, biliFunc.sendLiveDanmakuWithResult)
+  const entryWelcomeModule = useEntryWelcome(isLive, roomId, isTianXuanActive, biliFunc.sendLiveDanmakuWithResult)
+  const autoReplyModule = useAutoReply(isLive, roomId, biliFunc.sendLiveDanmakuWithResult)
+  const superChatThankModule = useSuperChatThank(isLive, roomId, isTianXuanActive, biliFunc.sendLiveDanmakuWithResult)
   const checkInModule = useCheckIn(
     isLive,
     roomId,
     liveStartTime,
     isTianXuanActive,
-    biliFunc.sendLiveDanmaku,
-    async (userId: number, message: string) => biliFunc.sendPrivateMessage(userId, message),
+    biliFunc.sendLiveDanmakuWithResult,
+    async (userId: number, message: string) => biliFunc.sendPrivateMessageWithResult(userId, message),
   )
   const pointRedeemModule = usePointRedeem(
     isLive,
     roomId,
     isTianXuanActive,
-    biliFunc.sendLiveDanmaku,
-    async (userId: number, message: string) => biliFunc.sendPrivateMessage(userId, message),
+    biliFunc.sendLiveDanmakuWithResult,
+    async (userId: number, message: string) => biliFunc.sendPrivateMessageWithResult(userId, message),
   )
   const songRequestModule = useSongRequestAutoAction(
     isLive,
     roomId,
     isTianXuanActive,
-    biliFunc.sendLiveDanmaku,
-    async (userId: number, message: string) => biliFunc.sendPrivateMessage(userId, message),
+    biliFunc.sendLiveDanmakuWithResult,
+    async (userId: number, message: string) => biliFunc.sendPrivateMessageWithResult(userId, message),
   )
   const queueAutoActionModule = useQueueAutoAction(
     isLive,
     roomId,
     isTianXuanActive,
-    biliFunc.sendLiveDanmaku,
-    async (userId: number, message: string) => biliFunc.sendPrivateMessage(userId, message),
+    biliFunc.sendLiveDanmakuWithResult,
+    async (userId: number, message: string) => biliFunc.sendPrivateMessageWithResult(userId, message),
   )
 
   /**
@@ -1334,8 +1334,8 @@ export const useAutoAction = defineStore('autoAction', () => {
     // 5. 真实触发前置检查
     if (needsTemplate) {
       const biliCookie = useBiliCookie()
-      if (!biliCookie.isCookieValid) {
-        return { matched: true, renderedText, executed: false, error: 'B 站 Cookie 未就绪或无效，无法真实发送' }
+      if (biliCookie.danmakuCredentialIssue) {
+        return { matched: true, renderedText, executed: false, error: biliCookie.danmakuCredentialIssue }
       }
       if (!roomId.value && action.actionType === ActionType.SEND_DANMAKU) {
         return { matched: true, renderedText, executed: false, error: '尚未绑定直播间 ID，无法发送弹幕' }
@@ -1388,8 +1388,9 @@ export const useAutoAction = defineStore('autoAction', () => {
     const needsCookie = actionsToTest.some(
       (a) => a.actionType === ActionType.SEND_DANMAKU || a.actionType === ActionType.SEND_PRIVATE_MSG,
     )
-    if (needsCookie && !useBiliCookie().isCookieValid) {
-      toast.error('当前分类包含发弹幕/私信规则，请先在账号设置中配置有效 Cookie')
+    const credentialIssue = useBiliCookie().danmakuCredentialIssue
+    if (needsCookie && credentialIssue) {
+      toast.error(`当前分类包含发弹幕/私信规则：${credentialIssue}`)
       return
     }
 
