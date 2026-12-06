@@ -22,7 +22,7 @@ vi.mock('@/shared/utils/imageWatermark', () => ({
   addVtsuruLiveWatermark: vi.fn(async (file: File) => file),
 }))
 
-import { buildGoodsSubmitPayload, initGoodsDraft, validateGoodsDraft } from '../goodsFormHelpers'
+import { buildGoodsSubmitPayload, buildPreviewGoods, initGoodsDraft, validateGoodsDraft } from '../goodsFormHelpers'
 
 function makeResponseGoods(overrides?: Partial<ResponsePointGoodModel>): ResponsePointGoodModel {
   return {
@@ -48,9 +48,11 @@ function makeResponseGoods(overrides?: Partial<ResponsePointGoodModel>): Respons
     canFreeBuy: true,
     hasGuardFreePrivilege: false,
     allowGuardLevel: GuardLevel.Jianzhang,
+    grantOnly: false,
     setting: {
       allowGuardLevel: GuardLevel.Jianzhang,
       allowGuardFreeMinLevel: GuardLevel.None,
+      grantOnly: false,
     },
     virtualKeys: [],
     keySelectionMode: VirtualKeySelectionMode.None,
@@ -194,5 +196,36 @@ describe('goodsFormHelpers', () => {
     // 原草稿对象不应被序列化逻辑污染
     expect(base.model.goods.content).toBe('虚拟激活码 {key}')
     expect(base.privateAttachments).toHaveLength(1)
+  })
+
+  it('仅限定向发放模式下跳过商城自助兑换校验，且预览卡片不展示舰长免费与折扣状态', () => {
+    const draft = initGoodsDraft(
+      makeResponseGoods({
+        price: 520902,
+        discountPrice: 100,
+        isAllowRebuy: true,
+        maxBuyCount: 0,
+        setting: {
+          grantOnly: true,
+          guardFreeMonths: [
+            { year: 2026, month: 12 },
+            { year: 2026, month: 12 },
+          ],
+          allowGuardLevel: GuardLevel.Jianzhang,
+          allowGuardFreeMinLevel: GuardLevel.None,
+        },
+      }),
+      false,
+    )
+    draft.model.goods.subItems = []
+
+    expect(validateGoodsDraft(draft.model, false)).toBeNull()
+
+    const preview = buildPreviewGoods(draft.model)
+    expect(preview.grantOnly).toBe(true)
+    expect(preview.canFreeBuy).toBe(false)
+    expect(preview.hasGuardFreePrivilege).toBe(false)
+    expect(preview.allowGuardLevel).toBe(GuardLevel.None)
+    expect(preview.isOnDiscount).toBe(false)
   })
 })

@@ -122,6 +122,7 @@ export function initGoodsDraft(item?: ResponsePointGoodModel, duplicateMode = fa
     copied.setting = {
       allowGuardLevel: GuardLevel.None,
       allowGuardFreeMinLevel: GuardLevel.None,
+      grantOnly: false,
     }
   }
   copied.tags ??= []
@@ -270,17 +271,19 @@ export function validateGoodsDraft(model: GoodsModel, isAllowedPrivacyPolicy: bo
     }
   }
 
-  if (g.isAllowRebuy && g.maxBuyCount !== undefined && g.maxBuyCount !== null && g.maxBuyCount <= 0) {
-    return { message: '单人最大兑换数量必须大于 0', accordion: 'rules', fieldId: 'goods-max-buy-count' }
-  }
-  if (hasDuplicateMonths(g.setting?.guardFreeMonths)) {
-    return { message: '免费兑换月份不能存在重复月份', accordion: 'rules', fieldId: 'goods-guard-free' }
-  }
-  if (hasDuplicateMonths(g.setting?.guardLevelMonths)) {
-    return {
-      message: '限定上舰月份不能存在重复月份',
-      accordion: 'rules',
-      fieldId: 'goods-guard-level-limit',
+  if (!g.setting?.grantOnly) {
+    if (g.isAllowRebuy && g.maxBuyCount !== undefined && g.maxBuyCount !== null && g.maxBuyCount <= 0) {
+      return { message: '单人最大兑换数量必须大于 0', accordion: 'rules', fieldId: 'goods-max-buy-count' }
+    }
+    if (hasDuplicateMonths(g.setting?.guardFreeMonths)) {
+      return { message: '免费兑换月份不能存在重复月份', accordion: 'rules', fieldId: 'goods-guard-free' }
+    }
+    if (hasDuplicateMonths(g.setting?.guardLevelMonths)) {
+      return {
+        message: '限定上舰月份不能存在重复月份',
+        accordion: 'rules',
+        fieldId: 'goods-guard-level-limit',
+      }
     }
   }
   return null
@@ -409,10 +412,14 @@ export function buildPreviewGoods(model: GoodsModel): ResponsePointGoodModel {
         : GoodsSalePhase.Active
 
   const coverUrl = model.cover[0]?.url || g.cover?.path
-  const hasGuardFree = g.setting?.guardFreeMonths != null
+  const isGrantOnly = Boolean(g.setting?.grantOnly)
+  const hasGuardFree = !isGrantOnly && g.setting?.guardFreeMonths != null
+  const previewGuardLevel = isGrantOnly ? GuardLevel.None : (g.setting?.allowGuardLevel ?? GuardLevel.None)
+  const previewDiscountActive = !isGrantOnly && isDiscountActive
   const baseSetting = g.setting ?? {
     allowGuardLevel: GuardLevel.None,
     allowGuardFreeMinLevel: GuardLevel.None,
+    grantOnly: false,
   }
   const previewSubItems: ResponseSubPointGoodsModel[] = (g.subItems ?? []).map((sub, idx) => {
     const subOriginal = sub.price ?? 0
@@ -420,7 +427,7 @@ export function buildPreviewGoods(model: GoodsModel): ResponsePointGoodModel {
       id: sub.id ?? -(idx + 1),
       name: sub.name?.trim() || `款式 #${idx + 1}`,
       originalPrice: subOriginal,
-      price: isDiscountActive ? Number((subOriginal * ratio).toFixed(2)) : subOriginal,
+      price: previewDiscountActive ? Number((subOriginal * ratio).toFixed(2)) : subOriginal,
       count: sub.stock ?? null,
       description: sub.description ?? undefined,
       tags: g.tags ?? [],
@@ -429,7 +436,7 @@ export function buildPreviewGoods(model: GoodsModel): ResponsePointGoodModel {
       isAllowRebuy: sub.isAllowRebuy ?? g.isAllowRebuy,
       maxBuyCount: sub.maxBuyCount ?? g.maxBuyCount,
       canFreeBuy: hasGuardFree,
-      allowGuardLevel: baseSetting.allowGuardLevel ?? GuardLevel.None,
+      allowGuardLevel: previewGuardLevel,
       setting: baseSetting,
     }
   })
@@ -440,8 +447,8 @@ export function buildPreviewGoods(model: GoodsModel): ResponsePointGoodModel {
     description: g.description?.trim() || '暂无描述',
     count: g.count ?? null,
     originalPrice: basePrice,
-    price: effectivePrice,
-    isOnDiscount: isDiscountActive,
+    price: previewDiscountActive ? effectivePrice : basePrice,
+    isOnDiscount: previewDiscountActive,
     discountPrice: g.discountPrice ?? null,
     discountStartTime: g.discountStartTime ?? null,
     discountEndTime: g.discountEndTime ?? null,
@@ -460,8 +467,8 @@ export function buildPreviewGoods(model: GoodsModel): ResponsePointGoodModel {
     createAt: now,
     canFreeBuy: hasGuardFree,
     hasGuardFreePrivilege: hasGuardFree,
-    allowGuardLevel: g.setting?.allowGuardLevel ?? GuardLevel.None,
-    grantOnly: Boolean(g.setting?.grantOnly),
+    allowGuardLevel: previewGuardLevel,
+    grantOnly: isGrantOnly,
     cover: coverUrl
       ? { id: g.cover?.id ?? 0, name: g.name || 'cover', path: coverUrl, size: 0, store: 'preview' }
       : undefined,

@@ -57,11 +57,13 @@ import PointManualGrantDialog from './PointManualGrantDialog.vue'
 
 const props = defineProps<{
   goodsList: ResponsePointGoodModel[]
+  pendingRuleGoodsId?: number | null
 }>()
 
 const emit = defineEmits<{
   statsChange: [stats: { unclaimed: number; failed: number }]
   goodsStockChanged: []
+  consumedPendingRuleGoods: []
 }>()
 
 const rules = ref<GrantRuleModel[]>([])
@@ -124,16 +126,17 @@ watch(
   },
 )
 
-function createEmptyRuleForm(): RuleFormState {
-  const firstGoods = selectableGoods.value[0]
-  const firstSub = firstGoods?.subItems?.[0]
+function createEmptyRuleForm(presetGoodsId?: number): RuleFormState {
+  const targetGoods =
+    (presetGoodsId ? selectableGoods.value.find((g) => g.id === presetGoodsId) : undefined) ?? selectableGoods.value[0]
+  const firstSub = targetGoods?.subItems?.[0]
   return {
     id: undefined,
     name: '',
     enabled: true,
     guardLevel: GuardLevel.Jianzhang,
     guardMatchMode: GuardLevelMatchMode.Exact,
-    goodsId: firstGoods ? String(firstGoods.id) : '',
+    goodsId: targetGoods ? String(targetGoods.id) : '',
     subItemId: firstSub ? String(firstSub.id) : '',
     quantityMode: GuardQuantityMode.Fixed,
     quantity: 1,
@@ -143,10 +146,21 @@ function createEmptyRuleForm(): RuleFormState {
   }
 }
 
-function openCreateRule() {
-  ruleForm.value = createEmptyRuleForm()
+function openCreateRule(presetGoodsId?: number) {
+  ruleForm.value = createEmptyRuleForm(presetGoodsId)
   showRuleDialog.value = true
 }
+
+watch(
+  () => [props.pendingRuleGoodsId, selectableGoods.value.length] as const,
+  ([goodsId]) => {
+    if (!goodsId) return
+    if (!selectableGoods.value.some((g) => g.id === goodsId)) return
+    openCreateRule(goodsId)
+    emit('consumedPendingRuleGoods')
+  },
+  { immediate: true },
+)
 
 function openEditRule(rule: GrantRuleModel) {
   ruleForm.value = {
@@ -401,7 +415,7 @@ onMounted(() => {
             <Send class="size-3.5 mr-1" />
             手动定向发放
           </Button>
-          <Button @click="openCreateRule">
+          <Button @click="openCreateRule()">
             <Plus class="size-3.5 mr-1" />
             新建规则
           </Button>

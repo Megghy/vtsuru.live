@@ -49,9 +49,11 @@ const isSoldOut = computed(() => {
 
 const salePhase = computed(() => props.goods?.salePhase ?? GoodsSalePhase.Active)
 
+const isGrantOnly = computed(() => Boolean(props.goods?.grantOnly || props.goods?.setting?.grantOnly))
+
 const isOnDiscount = computed(() => {
   const g = props.goods
-  if (!g?.isOnDiscount) return false
+  if (!g?.isOnDiscount || isGrantOnly.value) return false
   return (g.originalPrice ?? g.price) > g.price
 })
 
@@ -257,7 +259,7 @@ const scheduleBadgeText = computed(() => {
         </span>
 
         <span
-          v-if="isManage && (goods.grantOnly || goods.setting?.grantOnly)"
+          v-if="isManage && isGrantOnly"
           class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-brand text-primary-foreground text-[10px] font-medium shadow-2xs"
         >
           仅限发放
@@ -322,9 +324,18 @@ const scheduleBadgeText = computed(() => {
         </span>
       </div>
 
-      <!-- 价格区（高对比排版，支持舰长免兑/限时折扣原价对比） -->
+      <!-- 价格区（高对比排版，支持舰长免兑/限时折扣原价对比；仅定向发放时隐藏积分价格） -->
       <div class="flex items-baseline justify-between gap-2">
-        <div class="price-pill flex items-baseline gap-1.5 min-w-0">
+        <div
+          v-if="isGrantOnly"
+          class="text-xs font-medium text-brand"
+        >
+          仅定向发放 · 不在公开商城展示
+        </div>
+        <div
+          v-else
+          class="price-pill flex items-baseline gap-1.5 min-w-0"
+        >
           <template v-if="goods.canFreeBuy && priceMax > 0">
             <span
               class="price-highlight text-base font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400"
@@ -363,7 +374,7 @@ const scheduleBadgeText = computed(() => {
         </div>
 
         <span
-          v-if="scheduleBadgeText"
+          v-if="!isGrantOnly && scheduleBadgeText"
           class="inline-flex items-center gap-1 text-[10px] font-mono text-amber-600 dark:text-amber-400 shrink-0"
         >
           <Clock class="size-2.5" />
@@ -392,7 +403,7 @@ const scheduleBadgeText = computed(() => {
         </Badge>
 
         <Badge
-          v-if="goods.hasGuardFreePrivilege || goods.canFreeBuy"
+          v-if="!isGrantOnly && (goods.hasGuardFreePrivilege || goods.canFreeBuy)"
           variant="secondary"
           size="xs"
           class="gap-1 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-0"
@@ -402,7 +413,7 @@ const scheduleBadgeText = computed(() => {
         </Badge>
 
         <Badge
-          v-if="guardLevelLabel"
+          v-if="!isGrantOnly && guardLevelLabel"
           variant="secondary"
           size="xs"
           class="gap-1 bg-amber-500/10 text-amber-600 dark:text-amber-400 border-0"
@@ -412,7 +423,7 @@ const scheduleBadgeText = computed(() => {
         </Badge>
 
         <Badge
-          v-if="!goods.isAllowRebuy"
+          v-if="!isGrantOnly && !goods.isAllowRebuy"
           variant="secondary"
           size="xs"
           class="gap-1 bg-muted text-muted-foreground border-0"
@@ -421,7 +432,7 @@ const scheduleBadgeText = computed(() => {
           限换1次
         </Badge>
         <Badge
-          v-else-if="isManage && goods.maxBuyCount > 1"
+          v-else-if="!isGrantOnly && isManage && goods.maxBuyCount > 1"
           variant="secondary"
           size="xs"
           class="gap-1 bg-muted text-muted-foreground border-0"

@@ -130,8 +130,14 @@ function openPointSourceSettings() {
 const orderStatsBadge = ref({ total: 0, pending: 0, inProgress: 0, needTracking: 0 })
 const pendingOrderBadgeCount = computed(() => orderStatsBadge.value.pending + orderStatsBadge.value.inProgress)
 
-// 定向发放角标
+// 定向发放角标与快捷跳转预选商品
 const grantStatsBadge = ref({ unclaimed: 0, failed: 0 })
+const pendingGrantRuleGoodsId = ref<number | null>(null)
+
+function handleOpenGrants(payload: { goodsId?: number; action: 'create-rule' | 'manage' }) {
+  pendingGrantRuleGoodsId.value = payload.action === 'create-rule' && payload.goodsId ? payload.goodsId : null
+  activeTab.value = 'grants'
+}
 
 // 商品数据与筛选
 const goods = ref<ResponsePointGoodModel[]>([])
@@ -1197,8 +1203,10 @@ async function batchDeleteGoods() {
         <PointGrantManage
           v-if="activeTab === 'grants'"
           :goods-list="goods"
+          :pending-rule-goods-id="pendingGrantRuleGoodsId"
           @stats-change="grantStatsBadge = $event"
           @goods-stock-changed="refreshGoods"
+          @consumed-pending-rule-goods="pendingGrantRuleGoodsId = null"
         />
       </TabsContent>
 
@@ -1271,6 +1279,7 @@ async function batchDeleteGoods() {
       :categories="categories"
       @saved="handleGoodsSaved"
       @open-category-manager="showCategoryManageSheet = true"
+      @open-grants="handleOpenGrants"
     />
 
     <!-- 礼物两级分类管理抽屉 -->

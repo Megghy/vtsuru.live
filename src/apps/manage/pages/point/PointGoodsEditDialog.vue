@@ -12,6 +12,7 @@ import {
   getCategoryPathLabel,
   type GoodsCategoryModel,
 } from '@/api/point-categories'
+import { fetchGrantRules, type GrantRuleModel } from '@/api/point-grants'
 import PointGoodsItem from '@/shared/components/points/PointGoodsItem.vue'
 import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/shared/ui/accordion'
@@ -50,6 +51,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   saved: [goods: ResponsePointGoodModel]
   'open-category-manager': []
+  'open-grants': [payload: { goodsId?: number; action: 'create-rule' | 'manage' }]
 }>()
 
 const open = defineModel<boolean>('open', { required: true })
@@ -69,8 +71,19 @@ const isLoading = ref(false)
 const tagInput = ref('')
 const openAccordions = ref<string[]>([])
 const highlightedFieldId = ref<string | null>(null)
+const allGrantRules = ref<GrantRuleModel[]>([])
+const loadingGrantRules = ref(false)
+const loadedGrantRules = ref(false)
+const initialGrantOnly = ref(false)
 
 const isEditMode = computed(() => Boolean(currentGoodsModel.value.goods.id))
+const isGrantOnly = computed(() => Boolean(currentGoodsModel.value.goods.setting?.grantOnly))
+const isGrantOnlyDirty = computed(() => isEditMode.value && isGrantOnly.value !== initialGrantOnly.value)
+const relatedGrantRules = computed(() => {
+  const goodsId = currentGoodsModel.value.goods.id
+  if (!goodsId) return []
+  return allGrantRules.value.filter((rule) => rule.goodsId === goodsId)
+})
 const previewGoods = computed(() => buildPreviewGoods(currentGoodsModel.value))
 
 const categoryTree = computed(() => buildGoodsCategoryTree(props.categories))
@@ -109,6 +122,32 @@ watch(
     shouldWatermarkCover.value = true
     tagInput.value = ''
     highlightedFieldId.value = null
+    initialGrantOnly.value = Boolean(initialized.model.goods.setting?.grantOnly)
+    allGrantRules.value = []
+    loadedGrantRules.value = false
+  },
+  { immediate: true },
+)
+
+async function ensureGrantRulesLoaded() {
+  if (loadedGrantRules.value || loadingGrantRules.value) return
+  loadingGrantRules.value = true
+  try {
+    allGrantRules.value = await fetchGrantRules()
+    loadedGrantRules.value = true
+  } catch (err) {
+    console.warn('[PointGoodsEditDialog] 获取自动发放规则失败', err)
+  } finally {
+    loadingGrantRules.value = false
+  }
+}
+
+watch(
+  () => open.value && isEditMode.value && isGrantOnly.value,
+  (shouldLoad) => {
+    if (shouldLoad) {
+      void ensureGrantRulesLoaded()
+    }
   },
   { immediate: true },
 )
@@ -156,12 +195,12 @@ async function revealValidationError(accordion?: 'subItems' | 'rules' | 'schedul
   }, 2400)
 }
 
-async function updateGoods() {
+async function updateGoods(): Promise<ResponsePointGoodModel | null> {
   const validationError = validateGoodsDraft(currentGoodsModel.value, isAllowedPrivacyPolicy.value)
   if (validationError) {
     toast.error(validationError.message)
     await revealValidationError(validationError.accordion, validationError.fieldId)
-    return
+    return null
   }
 
   isLoading.value = true
@@ -174,18 +213,33 @@ async function updateGoods() {
     })
     const res = await postApiPointUpdateGoods(payload)
     if (res.code === 200 && res.data) {
+      const saved = res.data as ResponsePointGoodModel
       toast.success(isEditMode.value ? '修改礼物成功' : '添加礼物成功')
-      emit('saved', res.data as ResponsePointGoodModel)
+      emit('saved', saved)
       open.value = false
+      return saved
     } else {
       toast.error(res.message || '保存失败')
+      return null
     }
   } catch (err) {
     console.error(err)
     toast.error('保存失败')
+    return null
   } finally {
     isLoading.value = false
   }
+}
+
+async function handleGoToGrants(action: 'create-rule' | 'manage') {
+  if (!isEditMode.value || isGrantOnlyDirty.value) {
+    const saved = await updateGoods()
+    if (!saved) return
+    emit('open-grants', { goodsId: saved.id, action })
+    return
+  }
+  open.value = false
+  emit('open-grants', { goodsId: currentGoodsModel.value.goods.id, action })
 }
 </script>
 
@@ -239,6 +293,7 @@ async function updateGoods() {
                   <FormField
                     label="所需积分"
                     required
+                    :description="isGrantOnly ? '仅定向发放模式下不消耗积分，此处仅作内部记录' : undefined"
                   >
                     <NumberField
                       :model-value="currentGoodsModel.goods.price ?? 0"
@@ -511,7 +566,14 @@ async function updateGoods() {
                   <div class="flex items-center gap-2">
                     <span>限购规则与舰长特权</span>
                     <Badge
-                      v-if="currentGoodsModel.goods.setting?.guardFreeMonths != null"
+                      v-if="isGrantOnly"
+                      variant="secondary"
+                      size="xs"
+                    >
+                      仅限发放
+                    </Badge>
+                    <Badge
+                      v-else-if="currentGoodsModel.goods.setting?.guardFreeMonths != null"
                       variant="success"
                       size="xs"
                     >
@@ -520,7 +582,14 @@ async function updateGoods() {
                   </div>
                 </AccordionTrigger>
                 <AccordionContent class="pt-1 pb-3">
-                  <GoodsPrivilegeSection v-model:goods="currentGoodsModel.goods" />
+                  <GoodsPrivilegeSection
+                    v-model:goods="currentGoodsModel.goods"
+                    :related-rules="relatedGrantRules"
+                    :loading-rules="loadingGrantRules"
+                    :is-grant-only-dirty="isGrantOnlyDirty"
+                    :saving-for-jump="isLoading"
+                    @go-to-grants="handleGoToGrants"
+                  />
                 </AccordionContent>
               </AccordionItem>
             </Accordion>
@@ -543,7 +612,11 @@ async function updateGoods() {
               :category-label="previewCategoryLabel"
             />
             <p class="text-[11px] text-muted-foreground leading-relaxed m-0">
-              实际展示将根据观众认证状态、在舰等级与已兑换次数动态计算是否免费或限购。
+              {{
+                isGrantOnly
+                  ? '已开启「仅限定向发放」，此礼物不会出现在公开积分商城，仅对主播后台可见；请前往顶部「定向发放」标签页配置自动或手动发放。'
+                  : '实际展示将根据观众认证状态、在舰等级与已兑换次数动态计算是否免费或限购。'
+              }}
             </p>
           </aside>
         </div>
