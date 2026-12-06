@@ -372,6 +372,23 @@ export interface ExtractLiveFactsResponse {
   }[]
 }
 
+export interface FanProfileAiJobStatus {
+  jobId: string
+  kind: 'extract-live' | 'summarize'
+  targetKey: string
+  targetLabel: string
+  status: 'running' | 'succeeded' | 'failed'
+  phaseMessage: string
+  attempt: number
+  totalAttempts: number
+  startedAt: string
+  finishedAt?: string | null
+  elapsedMs: number
+  extractResult?: ExtractLiveFactsResponse | null
+  summarizeResult?: FanDetailResponse | null
+  error?: string | null
+}
+
 export interface FanCalendarEventItem {
   profileId: number
   canonicalOUId: string
@@ -743,12 +760,55 @@ export function updateFanCardSettings(body: { enableSelfCard: boolean; selfCardP
   return QueryPostAPI<boolean>(fanApi('card-settings'), body)
 }
 
+export function normalizeFanAiJobStatus(job: FanProfileAiJobStatus): FanProfileAiJobStatus {
+  return {
+    ...job,
+    summarizeResult: job.summarizeResult ? normalizeFanDetail(job.summarizeResult) : job.summarizeResult,
+  }
+}
+
 export function summarizeFanAi(body: { oUId?: string; uId?: number; latestKnownName?: string }) {
   return wrapDetailResp(QueryPostAPI<FanDetailResponse>(fanApi('ai/summarize'), body))
 }
 
 export function extractLiveFanFacts(liveId: string) {
   return QueryPostAPI<ExtractLiveFactsResponse>(fanApi('ai/extract-live'), { liveId })
+}
+
+export async function startFanAiSummarizeJob(body: { oUId?: string; uId?: number; latestKnownName?: string }) {
+  const res = await QueryPostAPI<FanProfileAiJobStatus>(fanApi('ai/summarize/start'), body)
+  if (res.code === 200 && res.data) {
+    res.data = normalizeFanAiJobStatus(res.data)
+  }
+  return res
+}
+
+export async function startExtractLiveFactsJob(liveId: string) {
+  const res = await QueryPostAPI<FanProfileAiJobStatus>(fanApi('ai/extract-live/start'), { liveId })
+  if (res.code === 200 && res.data) {
+    res.data = normalizeFanAiJobStatus(res.data)
+  }
+  return res
+}
+
+export async function getFanAiJob(jobId: string) {
+  const res = await QueryGetAPI<FanProfileAiJobStatus>(fanApi(`ai/jobs/${encodeURIComponent(jobId)}`))
+  if (res.code === 200 && res.data) {
+    res.data = normalizeFanAiJobStatus(res.data)
+  }
+  return res
+}
+
+export async function listFanAiJobs(params?: {
+  kind?: 'extract-live' | 'summarize'
+  targetKey?: string
+  includeFinished?: boolean
+}) {
+  const res = await QueryGetAPI<FanProfileAiJobStatus[]>(fanApi('ai/jobs'), params)
+  if (res.code === 200 && Array.isArray(res.data)) {
+    res.data = res.data.map(normalizeFanAiJobStatus)
+  }
+  return res
 }
 
 export function mergeFanProfiles(body: {

@@ -44,6 +44,7 @@ import AssistantTriggerButton from '@/apps/assistant/components/AssistantTrigger
 import { onAssistantProposalExecuted } from '@/apps/assistant/events/assistantEvents'
 import ManagePageHeader from '@/apps/manage/components/ManagePageHeader.vue'
 import { useFanPrivacy } from '@/shared/composables/useFanPrivacy'
+import { useFanProfileAiJobs } from '@/shared/composables/useFanProfileAiJobs'
 import { broadcastFanProfileSync, useFanProfileSyncListener } from '@/shared/composables/useFanProfileSync'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -77,6 +78,16 @@ type FilterType =
 const route = useRoute()
 const router = useRouter()
 const { privacyMode, togglePrivacyMode } = useFanPrivacy()
+const aiJobs = useFanProfileAiJobs()
+const runningExtractCount = computed(
+  () => aiJobs.runningJobs.value.filter((job) => job.kind === 'extract-live').length,
+)
+
+aiJobs.onJobFinished((job) => {
+  if (job.status === 'succeeded') {
+    void fetchList()
+  }
+})
 
 const loading = ref(false)
 const exporting = ref(false)
@@ -336,7 +347,7 @@ watch(keyword, () => {
 
 let offAssistantProposal: (() => void) | null = null
 onMounted(async () => {
-  await fetchList()
+  await Promise.all([fetchList(), aiJobs.syncJobs()])
   offAssistantProposal = onAssistantProposalExecuted('fan', () => {
     void fetchList()
   })
@@ -422,8 +433,22 @@ onUnmounted(() => {
             variant="secondary"
             @click="extractDialogOpen = true"
           >
-            <Sparkles class="size-3.5 mr-1.5 text-brand" />
+            <Loader2
+              v-if="runningExtractCount > 0"
+              class="size-3.5 mr-1.5 animate-spin text-brand"
+            />
+            <Sparkles
+              v-else
+              class="size-3.5 mr-1.5 text-brand"
+            />
             直播挖掘
+            <Badge
+              v-if="runningExtractCount > 0"
+              variant="outline"
+              class="ml-1 text-[10px] px-1.5 py-0 tabular-nums"
+            >
+              {{ runningExtractCount }}
+            </Badge>
           </Button>
 
           <Button

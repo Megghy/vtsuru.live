@@ -4,15 +4,16 @@ import { toast } from 'vue-sonner'
 import {
   addFanMemory,
   type FanDashboardActivityItem,
+  type FanDetailResponse,
   type FanProfileDashboardItem,
   type FanReminderItem,
   getFanDashboardIndex,
   importLocalFanNotes,
   saveQuickFanNote,
-  summarizeFanAi,
   toggleFanStar,
 } from '@/api/fanProfile'
 import { EventDataTypes } from '@/api/generated/model'
+import { useFanProfileAiJobs } from '@/shared/composables/useFanProfileAiJobs'
 import { broadcastFanProfileSync, useFanProfileSyncListener } from '@/shared/composables/useFanProfileSync'
 
 import { dashboardDB } from '../core/db'
@@ -394,53 +395,77 @@ export function useFanProfiles() {
     return false
   }
 
+  const aiJobs = useFanProfileAiJobs()
+
+  function applyDetailToIndex(d: FanDetailResponse) {
+    if (d.profileId) {
+      indexProfile({
+        profileId: d.profileId,
+        canonicalOUId: d.canonicalOUId,
+        uId: d.uId,
+        aliasOUIds: d.aliasOUIds,
+        isStarred: d.isStarred,
+        relationStage: d.relationStage || '',
+        nickname: d.nickname,
+        pronunciation: d.pronunciation,
+        birthdayMonth: d.birthdayMonth,
+        birthdayDay: d.birthdayDay,
+        birthdaySource: d.birthdaySource,
+        anniversaryDate: d.anniversaryDate,
+        anniversaries: d.anniversaries ?? [],
+        tags: d.tags,
+        likes: d.likes || '',
+        taboos: d.taboos,
+        note: d.note,
+        latestKnownName: d.latestKnownName,
+        aiSummary: d.aiSummary,
+        aiStyle: d.aiStyle,
+        memoryCount: d.memories.length,
+        openTodoCount: (d.todos ?? []).filter((t) => !t.done).length,
+        exclusiveSongsCount: (d.exclusiveSongs ?? []).length,
+        pendingFactCount: d.pendingFacts.length,
+        hasSelfProfile: Boolean(d.selfProfile),
+        liveCount: d.liveCount,
+        totalPrice: d.totalPrice,
+        lastActiveAt: d.lastActiveAt,
+        guardLevel: d.guard?.guardLevel ?? 0,
+        isActiveGuard: d.guard?.isActive ?? false,
+      })
+    }
+    return d
+  }
+
+  aiJobs.onJobFinished((job) => {
+    if (job.kind === 'summarize' && job.status === 'succeeded' && job.summarizeResult) {
+      applyDetailToIndex(job.summarizeResult)
+    }
+  })
+
   async function summarize(event: Pick<DashboardEvent, 'uid' | 'ouid' | 'uname'>) {
-    const res = await summarizeFanAi({
+    const targetName = event.uname || (event.uid > 0 ? `UID ${event.uid}` : '该粉丝')
+    const res = await aiJobs.startSummarize({
       oUId: event.ouid || undefined,
       uId: event.uid > 0 ? event.uid : undefined,
       latestKnownName: event.uname || undefined,
     })
-    if (res.code === 200 && res.data) {
-      const d = res.data
-      if (d.profileId) {
-        indexProfile({
-          profileId: d.profileId,
-          canonicalOUId: d.canonicalOUId,
-          uId: d.uId,
-          aliasOUIds: d.aliasOUIds,
-          isStarred: d.isStarred,
-          relationStage: d.relationStage || '',
-          nickname: d.nickname,
-          pronunciation: d.pronunciation,
-          birthdayMonth: d.birthdayMonth,
-          birthdayDay: d.birthdayDay,
-          birthdaySource: d.birthdaySource,
-          anniversaryDate: d.anniversaryDate,
-          anniversaries: d.anniversaries ?? [],
-          tags: d.tags,
-          likes: d.likes || '',
-          taboos: d.taboos,
-          note: d.note,
-          latestKnownName: d.latestKnownName,
-          aiSummary: d.aiSummary,
-          aiStyle: d.aiStyle,
-          memoryCount: d.memories.length,
-          openTodoCount: (d.todos ?? []).filter((t) => !t.done).length,
-          exclusiveSongsCount: (d.exclusiveSongs ?? []).length,
-          pendingFactCount: d.pendingFacts.length,
-          hasSelfProfile: Boolean(d.selfProfile),
-          liveCount: d.liveCount,
-          totalPrice: d.totalPrice,
-          lastActiveAt: d.lastActiveAt,
-          guardLevel: d.guard?.guardLevel ?? 0,
-          isActiveGuard: d.guard?.isActive ?? false,
-        })
-      }
-      broadcastFanProfileSync('updated', d.canonicalOUId)
-      toast.success('AI 粉丝画像已更新')
-      return res.data
+    if (res.error) {
+      toast.error(res.error)
+      return null
     }
-    toast.error(res.message || 'AI 画像生成失败')
+    if (!res.job) return null
+
+    if (res.job.status === 'succeeded' && res.job.summarizeResult) {
+      const detail = applyDetailToIndex(res.job.summarizeResult)
+      broadcastFanProfileSync('updated', detail.canonicalOUId)
+      toast.success('AI 粉丝画像已更新')
+      return detail
+    }
+
+    if (res.deduplicated) {
+      toast.info(`「${targetName}」AI 画像已在后台生成中（已用时 ${aiJobs.formatElapsed(res.job)}）`)
+    } else {
+      toast.info(`已开始在后台生成「${targetName}」的 AI 画像，通常需 20s–2min，完成后自动更新`)
+    }
     return null
   }
 

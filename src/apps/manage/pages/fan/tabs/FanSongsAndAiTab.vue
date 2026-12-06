@@ -8,16 +8,16 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-vue-next'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
 import {
   deleteFanExclusiveSong,
   type FanDetailResponse,
   resolveFanCandidateFact,
-  summarizeFanAi,
   upsertFanExclusiveSong,
 } from '@/api/fanProfile'
+import { useFanProfileAiJobs } from '@/shared/composables/useFanProfileAiJobs'
 import { broadcastFanProfileSync } from '@/shared/composables/useFanProfileSync'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -37,11 +37,38 @@ const emit = defineEmits<{
 
 const SCENE_TAGS = ['常点', '代表曲', '学唱中', '进场']
 
+const aiJobs = useFanProfileAiJobs()
 const newSongName = ref('')
 const newSongArtist = ref('')
 const newSongScene = ref('常点')
 const addingSong = ref(false)
-const summarizing = ref(false)
+const startingSummarize = ref(false)
+
+const summarizeJob = computed(() => aiJobs.getJobByTarget('summarize', props.detail.canonicalOUId))
+const summarizing = computed(
+  () => startingSummarize.value || summarizeJob.value?.status === 'running',
+)
+
+watch(
+  () => props.detail.canonicalOUId,
+  (ouid) => {
+    if (ouid) {
+      void aiJobs.syncJobs('summarize', ouid)
+    }
+  },
+  { immediate: true },
+)
+
+aiJobs.onJobFinished((job) => {
+  if (
+    job.kind === 'summarize' &&
+    job.status === 'succeeded' &&
+    job.summarizeResult &&
+    job.targetKey.toLowerCase() === props.detail.canonicalOUId.toLowerCase()
+  ) {
+    emit('refreshed', job.summarizeResult)
+  }
+})
 
 const frequentRequestedSongs = computed(() => {
   const counts = new Map<string, number>()
@@ -102,22 +129,24 @@ async function handleDeleteSong(songId: string) {
 
 async function handleSummarize() {
   if (summarizing.value) return
-  summarizing.value = true
+  startingSummarize.value = true
   try {
-    const res = await summarizeFanAi({
+    const res = await aiJobs.startSummarize({
       oUId: props.detail.canonicalOUId,
       uId: props.detail.uId ?? undefined,
       latestKnownName: props.detail.latestKnownName || undefined,
     })
-    if (res.code === 200 && res.data) {
-      emit('refreshed', res.data)
-      broadcastFanProfileSync('updated', res.data.canonicalOUId)
+    if (res.error) {
+      toast.error(res.error)
+      return
+    }
+    if (res.job?.status === 'succeeded' && res.job.summarizeResult) {
+      emit('refreshed', res.job.summarizeResult)
+      broadcastFanProfileSync('updated', res.job.summarizeResult.canonicalOUId)
       toast.success('AI 粉丝画像已刷新')
-    } else {
-      toast.error(res.message || 'AI 画像生成失败')
     }
   } finally {
-    summarizing.value = false
+    startingSummarize.value = false
   }
 }
 
@@ -278,9 +307,36 @@ function formatDate(iso?: string | null) {
               v-else
               class="size-3 mr-1 text-brand"
             />
-            {{ detail.aiSummary ? '刷新画像' : '生成画像' }}
+            <span class="tabular-nums">
+              {{ summarizing ? `生成中 ${aiJobs.formatElapsed(summarizeJob)}` : detail.aiSummary ? '刷新画像' : '生成画像' }}
+            </span>
           </Button>
         </div>
+      </div>
+
+      <div
+        v-if="summarizing"
+        class="rounded-md border border-border bg-muted/40 p-2.5 space-y-1"
+      >
+        <div class="flex-between gap-2 text-xs">
+          <div class="flex items-center gap-1.5 font-medium text-foreground min-w-0">
+            <Loader2 class="size-3.5 animate-spin text-brand shrink-0" />
+            <span class="truncate">{{ summarizeJob?.phaseMessage || '正在整理互动记录…' }}</span>
+          </div>
+          <span class="text-[11px] text-muted-foreground tabular-nums shrink-0">
+            已用时 {{ aiJobs.formatElapsed(summarizeJob) }}
+          </span>
+        </div>
+        <p class="text-[11px] text-muted-foreground leading-relaxed">
+          AI 画像归纳通常需要 20 秒 – 2 分钟，切换粉丝或关闭抽屉后仍会在后台继续完成并自动保存。
+        </p>
+      </div>
+
+      <div
+        v-else-if="summarizeJob?.status === 'failed'"
+        class="rounded-md border border-destructive/30 bg-destructive/5 px-2.5 py-2 text-xs text-destructive"
+      >
+        {{ summarizeJob.error || 'AI 画像生成失败，请稍后重试' }}
       </div>
 
       <template v-if="detail.aiSummary">

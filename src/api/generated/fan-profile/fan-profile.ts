@@ -17,6 +17,7 @@ import type {
   DeleteFanTodoRequest,
   ExtractLiveFactsRequest,
   FanAiSummarizeRequest,
+  GetApiFanProfileAiJobsParams,
   GetApiFanProfileCalendarEventsParams,
   GetApiFanProfileDanmakusParams,
   GetApiFanProfileDetailParams,
@@ -34,12 +35,14 @@ import type {
   ResponseResultOfFanExportResponse,
   ResponseResultOfFanListResponse,
   ResponseResultOfFanMemoryItem,
+  ResponseResultOfFanProfileAiJobStatus,
   ResponseResultOfFanProfileDashboardItem,
   ResponseResultOfFanTodoItem,
   ResponseResultOfImportLocalNotesResponse,
   ResponseResultOfInt32,
   ResponseResultOfListOfFanCalendarEventItem,
   ResponseResultOfListOfFanDanmakuItem,
+  ResponseResultOfListOfFanProfileAiJobStatus,
   ResponseResultOfListOfFanReminderItem,
   ResponseResultOfListOfPendingFactInboxItem,
   ResponseResultOfObject,
@@ -83,6 +86,74 @@ export const postApiFanProfileAiExtractLive = async (
   })
 }
 
+export const getPostApiFanProfileAiExtractLiveStartUrl = () => {
+  return `/api/fan-profile/ai/extract-live/start`
+}
+
+export const postApiFanProfileAiExtractLiveStart = async (
+  extractLiveFactsRequest?: ExtractLiveFactsRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfFanProfileAiJobStatus> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfFanProfileAiJobStatus>(getPostApiFanProfileAiExtractLiveStartUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(extractLiveFactsRequest),
+  })
+}
+
+export const getGetApiFanProfileAiJobsUrl = (params?: GetApiFanProfileAiJobsParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0 ? `/api/fan-profile/ai/jobs?${stringifiedParams}` : `/api/fan-profile/ai/jobs`
+}
+
+export const getApiFanProfileAiJobs = async (
+  params?: GetApiFanProfileAiJobsParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfListOfFanProfileAiJobStatus> => {
+  return vtsuruMutator<ResponseResultOfListOfFanProfileAiJobStatus>(getGetApiFanProfileAiJobsUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getGetApiFanProfileAiJobsJobIdUrl = (jobId: string) => {
+  return `/api/fan-profile/ai/jobs/${jobId}`
+}
+
+export const getApiFanProfileAiJobsJobId = async (
+  jobId: string,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfFanProfileAiJobStatus> => {
+  return vtsuruMutator<ResponseResultOfFanProfileAiJobStatus>(getGetApiFanProfileAiJobsJobIdUrl(jobId), {
+    ...options,
+    method: 'GET',
+  })
+}
+
 export const getPostApiFanProfileAiSummarizeUrl = () => {
   return `/api/fan-profile/ai/summarize`
 }
@@ -106,6 +177,36 @@ export const postApiFanProfileAiSummarize = async (
     return headers
   }
   return vtsuruMutator<ResponseResultOfFanDetailResponse>(getPostApiFanProfileAiSummarizeUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(fanAiSummarizeRequest),
+  })
+}
+
+export const getPostApiFanProfileAiSummarizeStartUrl = () => {
+  return `/api/fan-profile/ai/summarize/start`
+}
+
+export const postApiFanProfileAiSummarizeStart = async (
+  fanAiSummarizeRequest?: FanAiSummarizeRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfFanProfileAiJobStatus> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfFanProfileAiJobStatus>(getPostApiFanProfileAiSummarizeStartUrl(), {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },

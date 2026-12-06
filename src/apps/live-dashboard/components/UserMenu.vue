@@ -29,6 +29,7 @@ import { useAccount } from '@/api/account'
 import { getRelationStageLabel } from '@/api/fanProfile'
 import { FunctionTypes } from '@/api/generated/model'
 import { useFanPrivacy } from '@/shared/composables/useFanPrivacy'
+import { useFanProfileAiJobs } from '@/shared/composables/useFanProfileAiJobs'
 import { isTauri } from '@/shared/config'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -53,6 +54,7 @@ const ui = useDashboardUi()
 const actions = useEventActions()
 const account = useAccount()
 const { privacyMode, togglePrivacyMode, formatBirthday, maskSensitiveText } = useFanPrivacy()
+const aiJobs = useFanProfileAiJobs()
 const pointEnabled = computed(() => account.value.settings.enableFunctions.includes(FunctionTypes.Point))
 
 const menu = computed(() => ui.userMenu)
@@ -69,7 +71,11 @@ const noteDraft = ref('')
 const quickEntryInput = ref('')
 const quickAsTodo = ref(false)
 const submittingQuickEntry = ref(false)
-const summarizing = ref(false)
+const startingSummarize = ref(false)
+const summarizeJob = computed(() =>
+  aiJobs.getRunningJobByTarget('summarize', cloudProfile.value?.canonicalOUId || event.value?.ouid),
+)
+const summarizing = computed(() => startingSummarize.value || summarizeJob.value?.status === 'running')
 const savingMemory = ref(false)
 const togglingStar = ref(false)
 const birthdayRevealed = ref(false)
@@ -169,11 +175,11 @@ async function handleToggleStar() {
 async function handleSummarize() {
   const e = event.value
   if (!e || summarizing.value) return
-  summarizing.value = true
+  startingSummarize.value = true
   try {
     await dashboard.fans.summarize(e)
   } finally {
-    summarizing.value = false
+    startingSummarize.value = false
   }
 }
 
@@ -412,8 +418,17 @@ onUnmounted(() => {
               v-else
               class="size-3 mr-1"
             />
-            {{ cloudProfile?.aiSummary ? '刷新' : '生成画像' }}
+            <span class="tabular-nums">
+              {{ summarizing ? `生成中 ${aiJobs.formatElapsed(summarizeJob)}` : cloudProfile?.aiSummary ? '刷新' : '生成画像' }}
+            </span>
           </Button>
+        </div>
+        <div
+          v-if="summarizing"
+          class="text-[11px] text-muted-foreground flex-between gap-2"
+        >
+          <span class="truncate">{{ summarizeJob?.phaseMessage || '后台生成中，可先关闭菜单继续操作' }}</span>
+          <span class="tabular-nums shrink-0">{{ aiJobs.formatElapsed(summarizeJob) }}</span>
         </div>
         <p
           v-if="cloudProfile?.aiSummary"

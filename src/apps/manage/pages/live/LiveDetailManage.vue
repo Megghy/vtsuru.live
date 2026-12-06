@@ -11,7 +11,6 @@ import { useAccount } from '@/api/account'
 import { useLiveEmoji } from '@/store/useLiveEmoji'
 import type { DanmakuModel } from '@/api/client-types'
 import {
-  extractLiveFanFacts,
   type ExtractLiveFactsResponse,
   resolveFanCandidateFact,
 } from '@/api/fanProfile'
@@ -25,6 +24,7 @@ import LiveReplayPanel from '@/apps/manage/components/live/LiveReplayPanel.vue'
 import LiveTranscriptPanel from '@/apps/manage/components/live/LiveTranscriptPanel.vue'
 import ManagePageHeader from '@/apps/manage/components/ManagePageHeader.vue'
 import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
+import { useFanProfileAiJobs } from '@/shared/composables/useFanProfileAiJobs'
 import { useRealtimeTopic } from '@/shared/realtime'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -63,28 +63,47 @@ const activeTab = ref<'overview' | 'danmaku' | 'transcript' | 'replay'>('overvie
 const isLiveFinished = computed(() => liveInfo.value?.live?.isFinish === true)
 
 // 本场 AI 粉丝情报挖掘
-const extractingFacts = ref(false)
+const aiJobs = useFanProfileAiJobs()
+const startingExtract = ref(false)
 const extractDialogOpen = ref(false)
 const extractResult = ref<ExtractLiveFactsResponse | null>(null)
 
+const currentLiveId = computed(() => liveInfo.value?.live?.liveId || String(route.params.id ?? ''))
+const extractJob = computed(() => aiJobs.getJobByTarget('extract-live', currentLiveId.value))
+const extractingFacts = computed(() => startingExtract.value || extractJob.value?.status === 'running')
+
+aiJobs.onJobFinished((job) => {
+  if (job.kind === 'extract-live' && job.targetKey.toLowerCase() === currentLiveId.value.toLowerCase()) {
+    if (job.status === 'succeeded' && job.extractResult) {
+      extractResult.value = job.extractResult
+    }
+  }
+})
+
 async function handleExtractFanFacts() {
-  if (!liveInfo.value || extractingFacts.value) return
-  extractingFacts.value = true
+  if (!liveInfo.value) return
   extractDialogOpen.value = true
+  if (extractJob.value?.status === 'running' || startingExtract.value) {
+    return
+  }
+
+  startingExtract.value = true
   try {
-    const res = await extractLiveFanFacts(liveInfo.value.live.liveId)
-    if (res.code === 200 && res.data) {
-      extractResult.value = res.data
-      if (res.data.newFactsCount > 0) {
-        message.success(`从本场 ${res.data.scannedMessages} 条样本中挖掘出 ${res.data.newFactsCount} 条新线索`)
+    const res = await aiJobs.startExtractLive(liveInfo.value.live.liveId)
+    if (res.error) {
+      message.error(res.error)
+      return
+    }
+    if (res.job?.status === 'succeeded' && res.job.extractResult) {
+      extractResult.value = res.job.extractResult
+      if (res.job.extractResult.newFactsCount > 0) {
+        message.success(`从本场 ${res.job.extractResult.scannedMessages} 条样本中挖掘出 ${res.job.extractResult.newFactsCount} 条新线索`)
       } else {
-        message.info(`已扫描 ${res.data.scannedMessages} 条互动，本场暂无新的个人情报`)
+        message.info(`已扫描 ${res.job.extractResult.scannedMessages} 条互动，本场暂无新的个人情报`)
       }
-    } else {
-      message.error(res.message || '情报挖掘失败')
     }
   } finally {
-    extractingFacts.value = false
+    startingExtract.value = false
   }
 }
 
@@ -176,6 +195,13 @@ onMounted(async () => {
     void useLiveEmoji().ensureRoomEmojis(account.value.biliRoomId)
   }
   await loadInitialData()
+  if (liveInfo.value?.live?.liveId) {
+    const synced = await aiJobs.syncJobs('extract-live', liveInfo.value.live.liveId)
+    const latest = synced.find((j) => j.status === 'succeeded' && j.extractResult)
+    if (latest?.extractResult && !extractResult.value) {
+      extractResult.value = latest.extractResult
+    }
+  }
 })
 </script>
 
@@ -204,18 +230,19 @@ onMounted(async () => {
             v-if="liveInfo && isLiveFinished && liveInfo.live.danmakusCount > 0"
             size="xs"
             variant="outline"
-            :disabled="extractingFacts"
             @click="handleExtractFanFacts"
           >
             <Loader2
               v-if="extractingFacts"
-              class="h-3.5 w-3.5 mr-1 animate-spin"
+              class="size-3.5 mr-1 animate-spin text-brand"
             />
             <Sparkles
               v-else
-              class="h-3.5 w-3.5 mr-1"
+              class="size-3.5 mr-1"
             />
-            AI 挖掘粉丝情报
+            <span class="tabular-nums">
+              {{ extractingFacts ? `AI 挖掘中 ${aiJobs.formatElapsed(extractJob)}` : 'AI 挖掘粉丝情报' }}
+            </span>
           </Button>
 
           <Button
@@ -367,10 +394,47 @@ onMounted(async () => {
 
         <div
           v-if="extractingFacts"
-          class="py-8 flex-center gap-2 text-xs text-muted-foreground"
+          class="py-6 space-y-3"
         >
-          <Loader2 class="size-4 animate-spin" />
-          正在分析本场互动记录…
+          <div class="rounded-md border border-border bg-muted/40 p-3.5 space-y-2">
+            <div class="flex-between gap-2 text-xs">
+              <div class="flex items-center gap-2 font-medium text-foreground min-w-0">
+                <Loader2 class="size-3.5 animate-spin text-brand shrink-0" />
+                <span class="truncate">{{ extractJob?.phaseMessage || '正在准备分析样本…' }}</span>
+              </div>
+              <span class="text-[11px] text-muted-foreground tabular-nums shrink-0">
+                已用时 {{ aiJobs.formatElapsed(extractJob) }}
+              </span>
+            </div>
+            <p class="text-[11px] text-muted-foreground leading-relaxed">
+              通常需要 20 秒 – 2 分钟（遇到模型节点切换时会略久）。可点击下方「后台运行」先处理其他事项，完成后会自动保存并提醒。
+            </p>
+          </div>
+          <div class="flex justify-end">
+            <Button
+              variant="outline"
+              @click="extractDialogOpen = false"
+            >
+              后台运行
+            </Button>
+          </div>
+        </div>
+
+        <div
+          v-else-if="extractJob?.status === 'failed' && !extractResult"
+          class="py-4 space-y-3"
+        >
+          <div class="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive">
+            {{ extractJob.error || '情报挖掘失败，请稍后重试' }}
+          </div>
+          <div class="flex justify-end">
+            <Button
+              variant="secondary"
+              @click="handleExtractFanFacts"
+            >
+              重新分析
+            </Button>
+          </div>
         </div>
 
         <div
