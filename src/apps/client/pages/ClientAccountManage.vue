@@ -10,6 +10,8 @@ import NeteaseAccountCard from '@/apps/client/components/settings/NeteaseAccount
 import { useBiliAccountManager } from '@/apps/client/store/useBiliAccountManager'
 import { useBiliCookie } from '@/apps/client/store/useBiliCookie'
 import { useNeteaseAccount } from '@/apps/client/store/useNeteaseAccount'
+import { isTauri } from '@/shared/config'
+import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
@@ -20,6 +22,7 @@ const router = useRouter()
 const biliCookie = useBiliCookie()
 const accountManager = useBiliAccountManager()
 const neteaseAccount = useNeteaseAccount()
+const inTauri = isTauri()
 
 type TabKey = 'main' | 'pool' | 'music'
 
@@ -63,11 +66,11 @@ async function handleCheckAll() {
   if (isCheckingAll.value) return
   isCheckingAll.value = true
   try {
-    await Promise.allSettled([
-      biliCookie.check(),
-      accountManager.checkAllAccounts(),
-      neteaseAccount.refreshStatus(true),
-    ])
+    const tasks: Array<Promise<unknown>> = [neteaseAccount.refreshStatus(true)]
+    if (inTauri) {
+      tasks.push(biliCookie.check(), accountManager.checkAllAccounts())
+    }
+    await Promise.allSettled(tasks)
   } finally {
     isCheckingAll.value = false
   }
@@ -158,6 +161,16 @@ const poolCountBadge = computed(() => {
         </template>
       </ClientPageHeader>
     </Card>
+
+    <Alert
+      v-if="!inTauri"
+      variant="warning"
+      size="sm"
+    >
+      <AlertDescription>
+        当前处于网页模式，B 站账号扫码登录与本地直连巡检仅支持在桌面客户端中进行。
+      </AlertDescription>
+    </Alert>
 
     <!-- Tab 分页导航 -->
     <Tabs

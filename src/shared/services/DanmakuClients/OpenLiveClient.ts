@@ -13,6 +13,7 @@ import { GuidUtils } from '@/shared/utils'
 import BaseDanmakuClient from './BaseDanmakuClient'
 
 const OPEN_LIVE_HEARTBEAT_INTERVAL_MS = 15_000
+const OPEN_LIVE_HEARTBEAT_RETRY_MS = 3_000
 
 export default class OpenLiveClient extends BaseDanmakuClient {
   public serverUrl: string = ''
@@ -26,7 +27,7 @@ export default class OpenLiveClient extends BaseDanmakuClient {
   private heartbeatTimer: ReturnType<typeof setTimeout> | undefined
   private heartbeatController: AbortController | undefined
   private heartbeatGeneration = 0
-  private connectionLossReported = false
+  private consecutiveHeartbeatFailures = 0
 
   public authInfo: AuthInfo | undefined
   public roomAuthInfo: AppStartData | undefined
@@ -35,7 +36,6 @@ export default class OpenLiveClient extends BaseDanmakuClient {
     const wasConnected = this.state === 'connected'
     const result = await super.Start()
     if (result.success && !wasConnected && this.state === 'connected') {
-      this.connectionLossReported = false
       this.startHeartbeat()
     } else if (!result.success && this.state === 'disconnected') {
       this.roomAuthInfo = undefined
@@ -53,12 +53,33 @@ export default class OpenLiveClient extends BaseDanmakuClient {
     const auth = await this.getAuthInfo(signal)
     if (signal.aborted) return { success: false, message: '弹幕客户端启动已取消' }
 
-    if (auth.data) {
+    if (!auth.data) return { success: false, message: auth.message }
+    const { anchor_info, websocket_info } = auth.data
+    const authBody = JSON.parse(websocket_info.auth_body) as Record<string, unknown>
+    let result = { success: false, message: '没有可用的 WebSocket 节点' }
+    for (const address of new Set(websocket_info.wss_link)) {
+      if (signal.aborted) break
+      if (!/^wss:\/\/[^/\s]+/i.test(address)) continue
+      this.serverUrl = address
+      try {
+        result = await this.connectNode(address, anchor_info.room_id, authBody, signal)
+      } catch (error) {
+        result = { success: false, message: error instanceof Error ? error.message : String(error) }
+      }
+      if (result.success) {
+        this.roomAuthInfo = auth.data
+        return result
+      }
+    }
+    return result
+  }
+
+  private connectNode(address: string, roomId: number, authBody: Record<string, unknown>, signal: AbortSignal) {
       const chatClient = createDanmakuSocket({
         type: 'openlive',
-        roomId: auth.data.anchor_info.room_id,
-        authBody: JSON.parse(auth.data.websocket_info.auth_body) as Record<string, unknown>,
-        address: auth.data.websocket_info.wss_link[0],
+        roomId,
+        authBody,
+        address,
       })
       chatClient.addEventListener('msg', ({ data }) => {
         switch ((data as any)?.cmd) {
@@ -86,19 +107,10 @@ export default class OpenLiveClient extends BaseDanmakuClient {
         }
       })
       chatClient.addEventListener('live', () => {
-        console.log(`[${this.type}] 已连接房间: ${auth.data?.anchor_info.room_id}`)
+        console.log(`[${this.type}] 已连接房间: ${roomId}`)
       })
 
-      this.roomAuthInfo = auth.data
-
       return super.initClientInner(chatClient, signal)
-    } else {
-      console.log(`[${this.type}] 无法开启场次: ${auth.message}`)
-      return {
-        success: false,
-        message: auth.message,
-      }
-    }
   }
 
   private async getAuthInfo(signal: AbortSignal): Promise<{
@@ -108,6 +120,7 @@ export default class OpenLiveClient extends BaseDanmakuClient {
     try {
       const data = await postApiOpenLiveStart(this.authInfo?.Code ? (this.authInfo as any) : undefined, {
         signal,
+        timeoutMs: 15_000,
       })
       if (data.code == 200) {
         console.log(`[${this.type}] 已获取场次信息`)
@@ -129,12 +142,9 @@ export default class OpenLiveClient extends BaseDanmakuClient {
     }
   }
 
-  private reportConnectionLoss(reason: string) {
-    if (this.connectionLossReported || this.state !== 'connected') return
-    this.connectionLossReported = true
+  protected override reportConnectionLoss(reason: string) {
     this.stopHeartbeat()
-    console.error(`[${this.type}] ${reason}, 将重新选择弹幕源`)
-    this.onConnectionLost?.()
+    super.reportConnectionLoss(reason)
   }
 
   private startHeartbeat() {
@@ -144,6 +154,7 @@ export default class OpenLiveClient extends BaseDanmakuClient {
   }
 
   private stopHeartbeat() {
+    this.consecutiveHeartbeatFailures = 0
     ++this.heartbeatGeneration
     if (this.heartbeatTimer !== undefined) clearTimeout(this.heartbeatTimer)
     this.heartbeatTimer = undefined
@@ -151,12 +162,12 @@ export default class OpenLiveClient extends BaseDanmakuClient {
     this.heartbeatController = undefined
   }
 
-  private scheduleHeartbeat(generation: number) {
+  private scheduleHeartbeat(generation: number, delay = OPEN_LIVE_HEARTBEAT_INTERVAL_MS) {
     if (!this.isHeartbeatActive(generation) || this.heartbeatTimer !== undefined || this.heartbeatController) return
     this.heartbeatTimer = setTimeout(() => {
       this.heartbeatTimer = undefined
       void this.sendHeartbeat(generation)
-    }, OPEN_LIVE_HEARTBEAT_INTERVAL_MS)
+    }, delay)
   }
 
   private async sendHeartbeat(generation: number) {
@@ -164,26 +175,30 @@ export default class OpenLiveClient extends BaseDanmakuClient {
 
     const controller = new AbortController()
     this.heartbeatController = controller
+    let delay = OPEN_LIVE_HEARTBEAT_INTERVAL_MS
 
     try {
+      const options = { signal: controller.signal, timeoutMs: 10_000 }
       const data = await (this.authInfo?.Code
-        ? postApiOpenLiveHeartbeat(this.authInfo as any, {
-            signal: controller.signal,
-          })
-        : getApiOpenLiveHeartbeatInternal({
-            signal: controller.signal,
-          }))
+        ? postApiOpenLiveHeartbeat(this.authInfo as any, options)
+        : getApiOpenLiveHeartbeatInternal(options))
 
-      if (this.isHeartbeatActive(generation) && data.code !== 200) {
-        this.reportConnectionLoss(`心跳失败: ${data.message}`)
-      }
+      if (!this.isHeartbeatActive(generation)) return
+      if (data.code !== 200) this.reportConnectionLoss(`心跳失败: ${data.message}`)
+      else this.consecutiveHeartbeatFailures = 0
     } catch (error) {
       if (this.isHeartbeatActive(generation) && !controller.signal.aborted) {
-        this.reportConnectionLoss(`心跳请求异常: ${error instanceof Error ? error.message : String(error)}`)
+        const reason = `心跳请求异常: ${error instanceof Error ? error.message : String(error)}`
+        if (++this.consecutiveHeartbeatFailures === 1) {
+          console.warn(`[${this.type}] ${reason}，3 秒后重试`)
+          delay = OPEN_LIVE_HEARTBEAT_RETRY_MS
+        } else {
+          this.reportConnectionLoss(reason)
+        }
       }
     } finally {
       if (this.heartbeatController === controller) this.heartbeatController = undefined
-      if (!this.connectionLossReported) this.scheduleHeartbeat(generation)
+      this.scheduleHeartbeat(generation, delay)
     }
   }
 

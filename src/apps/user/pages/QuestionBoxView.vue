@@ -54,7 +54,7 @@ async function loadPublicQuestions() {
       id: String(target.value.id),
     })
     if (response.code !== 200) throw new Error(response.message)
-    publicQuestions.value = response.data
+    publicQuestions.value = Array.isArray(response.data) ? response.data : []
   } catch (error) {
     console.error('加载公开回复失败', error)
     message.error(error instanceof Error ? error.message : '加载公开回复失败')
@@ -70,7 +70,7 @@ async function loadTags() {
       id: String(target.value.id),
     })
     if (response.code !== 200) throw new Error(response.message)
-    tags.value = response.data.map(normalizeTag)
+    tags.value = (Array.isArray(response.data) ? response.data : []).map(normalizeTag)
   } catch (error) {
     console.error('加载提问话题失败', error)
     message.error(error instanceof Error ? error.message : '加载提问话题失败')

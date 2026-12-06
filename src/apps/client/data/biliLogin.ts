@@ -1,11 +1,10 @@
-import { fetch } from '@tauri-apps/plugin-http'
-import { error } from '@tauri-apps/plugin-log'
+import { safeTauriLog, tauriHttpFetch } from '../utils/tauriRuntime'
 
 import { QueryBiliAPI } from './utils'
 
 export async function checkLoginStatusAsync(): Promise<boolean> {
   const url = 'https://api.bilibili.com/x/web-interface/nav/stat'
-  const response = await fetch(url)
+  const response = await tauriHttpFetch(url)
   const json = await response.json()
 
   return json.code === 0
@@ -13,7 +12,7 @@ export async function checkLoginStatusAsync(): Promise<boolean> {
 
 export async function getUidAsync(): Promise<number> {
   const url = 'https://api.live.bilibili.com/xlive/web-ucenter/user/get_user_info'
-  const response = await fetch(url)
+  const response = await tauriHttpFetch(url)
   const json = (await response.json()) as { data?: { uid?: number } }
 
   if (json.data && typeof json.data.uid === 'number') {
@@ -37,7 +36,7 @@ export async function getLoginUrlAsync(): Promise<LoginUrlMessage> {
   const response = await QueryBiliAPI(url, 'GET')
   if (!response.ok) {
     const result = await response.text()
-    error(`无法获取B站登陆二维码: ${result}`)
+    safeTauriLog.error(`无法获取B站登陆二维码: ${result}`)
     throw new Error('获取二维码地址失败')
   }
   return (await response.json()) as LoginUrlMessage

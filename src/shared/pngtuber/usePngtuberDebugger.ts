@@ -1,5 +1,7 @@
 import { onScopeDispose, ref, shallowRef } from 'vue'
 
+import { toCloneable } from '@/shared/utils/broadcastChannel'
+
 import { createExpression, DEFAULT_PNGTUBER_STATE, type PngtuberState } from './types'
 import type { CollabMemberItem } from './usePngtuberCollab'
 
@@ -151,7 +153,7 @@ export function usePngtuberDebugger() {
 
   function initMockCollabMembers(selfConfig?: PngtuberState): CollabMemberItem[] {
     const hostState = selfConfig
-      ? structuredClone(selfConfig)
+      ? toCloneable(selfConfig)
       : createMockPngtuberConfig('我 (当前立绘)', '#a855f7', '#9333ea')
 
     return [

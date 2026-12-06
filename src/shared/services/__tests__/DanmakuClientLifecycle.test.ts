@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import BaseDanmakuClient from '../DanmakuClients/BaseDanmakuClient'
+import DirectClient from '../DanmakuClients/DirectClient'
 import type { AuthInfo } from '../DanmakuClients/OpenLiveClient'
 import OpenLiveClient from '../DanmakuClients/OpenLiveClient'
 
@@ -9,6 +10,7 @@ const mocks = vi.hoisted(() => {
     public static instances: KeepLiveWSMock[] = []
     public closeCalls = 0
     public closed = false
+    public heartbeat = vi.fn()
 
     public constructor(
       public roomId: number,
@@ -41,11 +43,6 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('@laplace.live/ws/client', () => ({
   KeepLiveWS: mocks.KeepLiveWSMock,
-}))
-
-vi.mock('worker-timers', () => ({
-  clearTimeout: (timer: ReturnType<typeof globalThis.setTimeout>) => globalThis.clearTimeout(timer),
-  setTimeout: (callback: () => void, delay: number) => globalThis.setTimeout(callback, delay),
 }))
 
 vi.mock('@/api/query', () => ({
@@ -96,7 +93,76 @@ async function startOpenLive(client: OpenLiveClient) {
 
 describe('base danmaku client lifecycle', () => {
   beforeEach(() => {
+    vi.useFakeTimers()
     mocks.KeepLiveWSMock.instances.length = 0
+  })
+  afterEach(() => vi.useRealTimers())
+
+  async function startClient() {
+    const client = new TestDanmakuClient()
+    const lost = vi.fn()
+    client.onConnectionLost = lost
+    const starting = client.Start()
+    await Promise.resolve()
+    const socket = client.socket!
+    socket.emit('live')
+    await starting
+    return { client, socket, lost }
+  }
+
+  it('recovers when live arrives within disconnect grace', async () => {
+    const { client, socket, lost } = await startClient()
+    socket.emit('close')
+    await vi.advanceTimersByTimeAsync(14_999)
+    socket.emit('live')
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(lost).not.toHaveBeenCalled()
+    expect(client.client).toBe(socket)
+    client.Stop()
+  })
+
+  it('reports loss once after the original 15 second grace', async () => {
+    const { client, socket, lost } = await startClient()
+    socket.emit('close')
+    await vi.advanceTimersByTimeAsync(14_999)
+    socket.emit('close')
+    expect(lost).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(lost).toHaveBeenCalledOnce()
+    socket.emit('live')
+    await vi.advanceTimersByTimeAsync(75_000)
+    expect(lost).toHaveBeenCalledOnce()
+    client.Stop()
+  })
+
+  it('sends fallback heartbeats and reports a silent socket after 75 seconds', async () => {
+    const { client, socket, lost } = await startClient()
+    await vi.advanceTimersByTimeAsync(34_999)
+    expect(socket.heartbeat).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(socket.heartbeat).toHaveBeenCalledOnce()
+    await vi.advanceTimersByTimeAsync(39_999)
+    expect(socket.heartbeat).toHaveBeenCalledTimes(2)
+    expect(lost).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(lost).toHaveBeenCalledOnce()
+    client.Stop()
+  })
+
+  it('refreshes liveness on heartbeat and message and clears all timers on Stop', async () => {
+    const { client, socket, lost } = await startClient()
+    await vi.advanceTimersByTimeAsync(30_000)
+    socket.emit('heartbeat')
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(socket.heartbeat).not.toHaveBeenCalled()
+    socket.emit('msg', { cmd: 'TEST' })
+    await vi.advanceTimersByTimeAsync(50_000)
+    expect(lost).not.toHaveBeenCalled()
+    socket.emit('close')
+    client.Stop()
+    expect(vi.getTimerCount()).toBe(0)
+    await vi.advanceTimersByTimeAsync(75_000)
+    expect(lost).not.toHaveBeenCalled()
   })
 
   it('does not revive a start that was stopped while initialization was pending', async () => {
@@ -136,6 +202,7 @@ describe('base danmaku client lifecycle', () => {
 
     expect(client.state).toBe('connected')
     expect(client.client).toBe(client.socket)
+    client.Stop()
   })
 
   it('ignores lifecycle events from a stopped connection after restarting', async () => {
@@ -157,6 +224,23 @@ describe('base danmaku client lifecycle', () => {
 
     expect(client.state).toBe('connected')
     expect(client.client).toBe(secondSocket)
+    client.Stop()
+  })
+
+  it('tries the next Direct node with the supplied credentials', async () => {
+    const client = new DirectClient({
+      roomId: 1, tokenUserId: 2, token: 'fresh', buvid: 'buvid',
+      addresses: ['wss://first/sub', 'wss://second/sub'],
+    })
+    const starting = client.Start()
+    mocks.KeepLiveWSMock.instances[0].emit('error')
+    await vi.advanceTimersByTimeAsync(0)
+    const second = mocks.KeepLiveWSMock.instances[1]
+    expect(second.options).toMatchObject({ address: 'wss://second/sub', key: 'fresh' })
+    second.emit('live')
+    expect((await starting).success).toBe(true)
+    expect(client.serverUrl).toBe('wss://second/sub')
+    client.Stop()
   })
 })
 
@@ -229,8 +313,62 @@ describe('open live client heartbeat lifecycle', () => {
 
     await vi.advanceTimersByTimeAsync(15_000)
     expect(mocks.queryGet).toHaveBeenCalledTimes(1)
+    expect(mocks.queryGet.mock.calls[0][3]).toMatchObject({ timeoutMs: 10_000 })
     expect(mocks.queryPost).toHaveBeenCalledTimes(1) // 仅 /start，未误调 /heartbeat
 
+    client.Stop()
+  })
+
+  it('passes HTTP timeouts and reports an explicit heartbeat refusal immediately', async () => {
+    mocks.queryPost.mockResolvedValueOnce(startResponse).mockResolvedValue({ code: 403, message: 'expired' })
+    const client = new OpenLiveClient(authInfo)
+    const lost = vi.fn()
+    client.onConnectionLost = lost
+    await startOpenLive(client)
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(mocks.queryPost.mock.calls.map((call) => call[4].timeoutMs)).toEqual([15_000, 10_000])
+    expect(lost).toHaveBeenCalledOnce()
+    expect(vi.getTimerCount()).toBe(0)
+    client.Stop()
+  })
+
+  it('retries network errors in 3 seconds and resets the failure count on success', async () => {
+    mocks.queryGet.mockRejectedValueOnce(new Error('timeout')).mockResolvedValueOnce({ code: 200 })
+      .mockRejectedValue(new Error('network'))
+    const client = new OpenLiveClient()
+    const lost = vi.fn()
+    client.onConnectionLost = lost
+    await startOpenLive(client)
+    await vi.advanceTimersByTimeAsync(17_999)
+    expect(mocks.queryGet).toHaveBeenCalledOnce()
+    expect(lost).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(15_001)
+    expect(mocks.queryGet).toHaveBeenCalledTimes(3)
+    expect(lost).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(3_000)
+    expect(mocks.queryGet).toHaveBeenCalledTimes(4)
+    expect(lost).toHaveBeenCalledOnce()
+    client.Stop()
+  })
+
+  it('skips invalid nodes and falls back after a failed handshake', async () => {
+    mocks.queryPost.mockResolvedValueOnce({
+      ...startResponse,
+      data: {
+        ...startResponse.data,
+        websocket_info: { auth_body: '{}', wss_link: ['', 'wss://first/sub', 'wss://second/sub'] },
+      },
+    })
+    const client = new OpenLiveClient()
+    const starting = client.Start()
+    await vi.advanceTimersByTimeAsync(0)
+    mocks.KeepLiveWSMock.instances[0].emit('close')
+    await vi.advanceTimersByTimeAsync(0)
+    const second = mocks.KeepLiveWSMock.instances[1]
+    expect(second.options).toMatchObject({ address: 'wss://second/sub' })
+    second.emit('live')
+    expect((await starting).success).toBe(true)
+    expect(client.serverUrl).toBe('wss://second/sub')
     client.Stop()
   })
 })

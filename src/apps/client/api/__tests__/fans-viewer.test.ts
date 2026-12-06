@@ -9,7 +9,12 @@ import {
   type BiliFollowerItem,
 } from '../fans-viewer'
 
-// Mock tauri-apps http 插件
+// Mock tauri-apps http 插件与客户端环境
+vi.mock('@/shared/config', () => ({
+  isDev: false,
+  isTauri: () => true,
+}))
+
 vi.mock('@tauri-apps/plugin-http', () => ({
   fetch: vi.fn(async (url: string, init?: any) => {
     const urlStr = String(url)

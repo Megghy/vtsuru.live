@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { reactive } from 'vue'
 
+import { DEFAULT_PNGTUBER_STATE } from '../types'
 import { usePngtuberDebugger } from '../usePngtuberDebugger'
 
 describe('usePngtuberDebugger', () => {
@@ -82,5 +84,15 @@ describe('usePngtuberDebugger', () => {
     dbg.stopMockCollab()
     expect(dbg.isMockCollab.value).toBe(false)
     expect(dbg.mockMembers.value.length).toBe(0)
+  })
+
+  it('accepts reactive proxy selfConfig without DataCloneError', () => {
+    const dbg = usePngtuberDebugger()
+    const reactiveState = reactive(structuredClone(DEFAULT_PNGTUBER_STATE))
+
+    expect(() => dbg.startMockCollab(reactiveState)).not.toThrow()
+    expect(dbg.mockMembers.value[0].config).toEqual(DEFAULT_PNGTUBER_STATE)
+    expect(dbg.mockMembers.value[0].config).not.toBe(reactiveState)
+    dbg.stopMockCollab()
   })
 })

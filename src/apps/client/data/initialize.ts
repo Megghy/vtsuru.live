@@ -45,7 +45,7 @@ import { useTranscription } from '../store/useTranscription'
 import { useVtsStore } from '../store/useVtsStore'
 import { initInfo, isLiveStreaming, roomInfo } from './info'
 import { notifyBootMinimized, notifyClientUpdate, onBiliCookieInvalid, onLiveStatusChanged } from './notification'
-import { getBuvid, getRoomKey } from './utils'
+import { getBuvid, getDirectDanmakuInfo } from './utils'
 
 const accountInfo = useAccount()
 
@@ -704,8 +704,10 @@ export async function callStartDanmakuClient() {
   const webFetcher = useWebFetcher()
   if (settings.settings.useDanmakuClientType === 'direct') {
     info('开始初始化弹幕客户端 [direct]')
-    const key = await getRoomKey(accountInfo.value.biliRoomId, (await biliCookie.getBiliCookie()) || '')
-    if (!key) {
+    const roomId = accountInfo.value.biliRoomId
+    const getInfo = async () => getDirectDanmakuInfo(roomId, (await biliCookie.getBiliCookie()) || undefined)
+    const danmakuInfo = await getInfo()
+    if (!danmakuInfo) {
       warn('获取房间密钥失败, 无法连接弹幕客户端')
       return { success: false, message: '无法获取房间密钥' }
     }
@@ -717,10 +719,15 @@ export async function callStartDanmakuClient() {
     return webFetcher.Start(
       'direct',
       {
-        roomId: accountInfo.value.biliRoomId,
+        roomId,
         buvid,
-        token: key,
+        ...danmakuInfo,
         tokenUserId: biliCookie.uId,
+        refreshAuth: async () => {
+          const fresh = await getInfo()
+          if (!fresh) return null
+          return { ...fresh, roomId, buvid: (await getBuvid()) ?? buvid, tokenUserId: biliCookie.uId }
+        },
       },
       true,
     )

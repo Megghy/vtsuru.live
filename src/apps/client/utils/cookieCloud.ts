@@ -1,6 +1,6 @@
-import { fetch as tauriFetch } from '@tauri-apps/plugin-http'
-import { error, info, warn } from '@tauri-apps/plugin-log'
 import { AES, enc, MD5 } from 'crypto-js'
+
+import { safeTauriLog, tauriHttpFetch as tauriFetch } from './tauriRuntime'
 
 export interface CookieCloudConfig {
   key: string
@@ -92,7 +92,7 @@ async function fetchCookieCloudExportData(config: CookieCloudConfig): Promise<Co
   const url = new URL(host)
   url.pathname = `/get/${config.key}`
 
-  info(`[CookieCloud] 正在从 ${url.hostname} 获取 Cookie...`)
+  safeTauriLog.info(`[CookieCloud] 正在从 ${url.hostname} 获取 Cookie...`)
 
   const response = await tauriFetch(url.toString(), {
     method: 'POST',
@@ -114,14 +114,14 @@ async function fetchCookieCloudExportData(config: CookieCloudConfig): Promise<Co
     const decryptionKey = MD5(`${config.key}-${config.password}`).toString().substring(0, 16)
     const decrypted = AES.decrypt(json.encrypted, decryptionKey).toString(enc.Utf8)
     if (!decrypted) {
-      error('[CookieCloud] AES 解密结果为空，可能是密码不匹配')
+      safeTauriLog.error('[CookieCloud] AES 解密结果为空，可能是密码不匹配')
       throw new Error('CookieCloud 解密失败，请检查 Key 与 Password 是否匹配')
     }
     return JSON.parse(decrypted) as CookieCloudExportData
   }
 
   if (json.cookie_data) {
-    warn('[CookieCloud] 收到未加密的 Cookie 数据')
+    safeTauriLog.warn('[CookieCloud] 收到未加密的 Cookie 数据')
     return json as CookieCloudExportData
   }
 

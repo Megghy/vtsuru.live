@@ -40,6 +40,10 @@ export const SENTRY_IGNORE_ERRORS: Array<string | RegExp> = [
   /The operation is insecure/,
   /Couldn't resolve component "default"/,
   /Server timeout elapsed without receiving a message from the server/,
+  /WebSocket failed to connect/i,
+  /Handshake was canceled/i,
+  /OperationCanceledException.*ClientTimeoutInterval/i,
+  /Failed to complete negotiation with the server/i,
 ]
 
 export function shouldIgnoreSentryMessage(message: string) {

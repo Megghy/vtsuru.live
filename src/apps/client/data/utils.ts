@@ -1,6 +1,4 @@
-import { fetch } from '@tauri-apps/plugin-http'
-import { error } from '@tauri-apps/plugin-log'
-
+import { safeTauriLog, tauriHttpFetch } from '../utils/tauriRuntime'
 import { postApiOpenLiveStart } from '@/api/generated/open-live/open-live'
 
 import { useBiliCookie } from '../store/useBiliCookie'
@@ -40,7 +38,7 @@ export async function QueryBiliAPI(
     headers['Content-Type'] = 'application/x-www-form-urlencoded'
   }
 
-  return fetch(url, {
+  return tauriHttpFetch(url, {
     method,
     headers,
     body: body instanceof URLSearchParams ? body.toString() : body,
@@ -48,20 +46,40 @@ export async function QueryBiliAPI(
 }
 
 export async function getRoomKey(roomId: number, _cookie: string) {
+  return (await getDirectDanmakuInfo(roomId))?.token
+}
+
+export async function getDirectDanmakuInfo(
+  roomId: number,
+  cookie?: string,
+): Promise<{ token: string; addresses: string[] } | undefined> {
   try {
     const wbiKeys = await useBiliFunction().encWbi({
       id: roomId,
       type: 0,
     })
-    const result = await QueryBiliAPI(`https://api.live.bilibili.com/xlive/web-room/v1/index/getDanmuInfo?${wbiKeys}`)
-    const json = (await result.json()) as { code: number; data?: { token?: string }; message?: string }
-    if (json.code === 0) {
-      return json.data?.token
-    } else {
-      error(`无法获取直播间key: ${json.message}`)
+    const result = await QueryBiliAPI(
+      `https://api.live.bilibili.com/xlive/web-room/v1/index/getDanmuInfo?${wbiKeys}`,
+      'GET',
+      cookie,
+    )
+    const json = (await result.json()) as {
+      code: number
+      data?: { token?: string; host_list?: { host: string; wss_port: number }[] }
+      message?: string
     }
+    if (json.code !== 0) {
+      safeTauriLog.error(`无法获取直播间key: ${json.message}`)
+      return
+    }
+    const { token, host_list = [] } = json.data ?? {}
+    if (!token) return
+    const addresses = [...new Set(host_list
+      .filter(({ host, wss_port }) => host && Number.isInteger(wss_port) && wss_port > 0 && wss_port <= 65535)
+      .map(({ host, wss_port }) => `wss://${host}:${wss_port}/sub`))]
+    return { token, addresses: addresses.length ? addresses : ['wss://broadcastlv.chat.bilibili.com/sub'] }
   } catch (err) {
-    error(`无法获取直播间key: ${err}`)
+    safeTauriLog.error(`无法获取直播间key: ${err}`)
   }
 }
 export async function getBuvid() {
@@ -72,13 +90,13 @@ export async function getBuvid() {
       if (json.code === 0) {
         return json.data?.buvid
       } else {
-        error(`无法获取buvid: ${json.message}`)
+        safeTauriLog.error(`无法获取buvid: ${json.message}`)
       }
     } else {
-      error(`无法获取buvid: ${result.statusText}`)
+      safeTauriLog.error(`无法获取buvid: ${result.statusText}`)
     }
   } catch (err) {
-    error(`无法获取buvid: ${err}`)
+    safeTauriLog.error(`无法获取buvid: ${err}`)
   }
 }
 

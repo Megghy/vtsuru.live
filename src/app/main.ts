@@ -1,3 +1,4 @@
+import '@/shared/polyfills'
 import '@unocss/reset/tailwind.css'
 import 'virtual:uno.css'
 import 'vue-sonner/style.css'

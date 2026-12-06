@@ -2,7 +2,7 @@ import { getVersion } from '@tauri-apps/api/app'
 import { invoke } from '@tauri-apps/api/core'
 import { info, warn } from '@tauri-apps/plugin-log'
 import { defineStore } from 'pinia'
-import { computed, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 
 import { useAccount } from '@/api/account'
 // 开放 RPC 服务 (Tauri 客户端侧)
@@ -469,6 +469,8 @@ export const useFetcherRpcServer = defineStore('FetcherRpcServer', () => {
     lastError.value = null
     warn('[RPC] 开放接口服务已停止')
   }
+
+  onScopeDispose(dispose)
 
   return { running, lastError, connections, connectionCount, start, dispose, refreshNativeStatus }
 })

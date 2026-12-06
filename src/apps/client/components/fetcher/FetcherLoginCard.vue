@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { error as logError, info as logInfo } from '@tauri-apps/plugin-log'
-import { openUrl } from '@tauri-apps/plugin-opener'
 import { CheckCircle2, Eye, EyeOff, HelpCircle, LogIn, LogOut, XCircle } from 'lucide-vue-next'
 import { intervalToDuration } from 'date-fns'
 import QrcodeVue from 'qrcode.vue'
@@ -10,6 +8,8 @@ import { toast } from 'vue-sonner'
 import { getLoginInfoAsync, getLoginUrlDataAsync } from '@/apps/client/data/biliLogin'
 import { useBiliCookie } from '@/apps/client/store/useBiliCookie'
 import { useSettings } from '@/apps/client/store/useSettings'
+import { safeOpenExternalUrl, safeTauriLog } from '@/apps/client/utils/tauriRuntime'
+import { isTauri } from '@/shared/config'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
@@ -22,6 +22,7 @@ import FetcherCookieCloudCard from './FetcherCookieCloudCard.vue'
 
 const biliCookie = useBiliCookie()
 const settings = useSettings()
+const inTauri = isTauri()
 
 // 登录状态
 const isQRCodeLogining = ref(false)
@@ -64,6 +65,10 @@ const maskedCookie = computed(() => {
 })
 
 async function startLogin() {
+  if (!inTauri) {
+    toast.warning('扫码登录仅支持在桌面客户端中进行')
+    return
+  }
   if (isQRCodeLogining.value) return
   isQRCodeLogining.value = true
   try {
@@ -85,10 +90,10 @@ async function startLogin() {
       if (login.status === 'confirmed') {
         try {
           await biliCookie.setBiliCookie(login.cookie, login.refresh_token)
-          logInfo(`扫码登录成功`)
+          safeTauriLog.info(`扫码登录成功`)
           toast.success('登录成功')
         } catch (setErr) {
-          logError(`保存 Cookie 失败: ${String(setErr)}`)
+          safeTauriLog.error(`保存 Cookie 失败: ${String(setErr)}`)
           toast.error(`登录验证失败: ${String(setErr)}`)
         } finally {
           finishLogin()
@@ -100,7 +105,7 @@ async function startLogin() {
       }
     }, 2000)
   } catch (err: any) {
-    logError(err.toString())
+    safeTauriLog.error(err.toString())
     toast.error('获取登录二维码失败')
     isQRCodeLogining.value = false
     loginStatus.value = undefined
@@ -269,10 +274,11 @@ onUnmounted(() => {
             <Button
               id="bilibili-login"
               class="gap-1.5"
+              :disabled="!inTauri"
               @click="startLogin"
             >
               <LogIn class="size-3.5" />
-              {{ loginStatus === 'expired' ? '重新获取二维码' : '获取二维码' }}
+              {{ !inTauri ? '仅支持桌面客户端扫码' : loginStatus === 'expired' ? '重新获取二维码' : '获取二维码' }}
             </Button>
             <TooltipProvider>
               <Tooltip>
@@ -286,7 +292,7 @@ onUnmounted(() => {
                     <a
                       href="javascript:;"
                       class="text-sky-500 hover:underline"
-                      @click="openUrl('https://github.com/Megghy/vtsuru.live/tree/master/src/client')"
+                      @click="safeOpenExternalUrl('https://github.com/Megghy/vtsuru.live/tree/master/src/client')"
                     >
                       GitHub
                     </a>

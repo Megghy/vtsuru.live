@@ -1,5 +1,4 @@
-import { fetch as tauriFetch } from '@tauri-apps/plugin-http'
-import { error as logError } from '@tauri-apps/plugin-log'
+import { safeTauriLog, tauriHttpFetch as tauriFetch } from '../utils/tauriRuntime'
 import md5 from 'md5'
 import { acceptHMRUpdate, defineStore } from 'pinia'
 import { computed, onScopeDispose, ref } from 'vue'
@@ -35,11 +34,7 @@ export interface BiliSendResult {
 
 function reportBiliFunctionError(message: string) {
   console.error(message)
-  try {
-    void Promise.resolve(logError(message)).catch(() => {})
-  } catch {
-    // 非 Tauri 环境忽略原生日志异常
-  }
+  safeTauriLog.error(message)
 }
 
 async function formatHttpFailureReason(response: Response): Promise<string> {

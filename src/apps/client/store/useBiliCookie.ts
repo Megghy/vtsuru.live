@@ -1,7 +1,7 @@
-import { debug, error, info, warn } from '@tauri-apps/plugin-log'
 import { acceptHMRUpdate, defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 
+import { isTauri } from '@/shared/config'
 import { usePersistedStorage, whenPersistedReady } from '@/shared/storage/persist'
 
 import type { BiliUserProfile } from '../data/models'
@@ -9,8 +9,11 @@ import { refreshBiliCookieAsync } from '../data/cookieRefresh'
 import { QueryBiliAPI } from '../data/utils'
 import type { CookieCloudConfig, CookieCloudCookie, CookieCloudExportData } from '../utils/cookieCloud'
 import { fetchBiliCookieFromCloud, normalizeBiliCookie } from '../utils/cookieCloud'
+import { safeTauriLog } from '../utils/tauriRuntime'
 import { resolveDanmakuCredentialIssue, useBiliAccountManager } from './useBiliAccountManager'
 import { useTauriStore } from './useTauriStore'
+
+const { debug, error, info, warn } = safeTauriLog
 
 export type { CookieCloudConfig, CookieCloudCookie, CookieCloudExportData }
 
@@ -210,16 +213,18 @@ export const useBiliCookie = defineStore('biliCookie', () => {
       _fallbackValid.value = activeMainAccount.value.isValid
     }
 
-    if (_cloudSyncIntervalId) clearInterval(_cloudSyncIntervalId)
-    _cloudSyncIntervalId = setInterval(() => {
-      if (cookieCloudState.value !== 'unset' && cookieCloudState.value !== 'syncing') {
-        void _syncFromCookieCloud()
-      }
-    }, CLOUD_SYNC_INTERVAL)
+    if (isTauri()) {
+      if (_cloudSyncIntervalId) clearInterval(_cloudSyncIntervalId)
+      _cloudSyncIntervalId = setInterval(() => {
+        if (cookieCloudState.value !== 'unset' && cookieCloudState.value !== 'syncing') {
+          void _syncFromCookieCloud()
+        }
+      }, CLOUD_SYNC_INTERVAL)
 
-    // 首次初始化时若配置了 CookieCloud 则同步一次
-    if (cookieCloudState.value === 'valid') {
-      await _syncFromCookieCloud()
+      // 首次初始化时若配置了 CookieCloud 则同步一次
+      if (cookieCloudState.value === 'valid') {
+        await _syncFromCookieCloud()
+      }
     }
 
     info('[BiliCookie] Store 初始化完成')

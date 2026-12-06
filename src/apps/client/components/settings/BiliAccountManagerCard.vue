@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { CheckCircle2, MessageSquareMore, Pencil, Plus, QrCode, RefreshCw, Star, Trash2, User, XCircle } from 'lucide-vue-next'
-import { error as logError, info as logInfo } from '@tauri-apps/plugin-log'
 import QrcodeVue from 'qrcode.vue'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
@@ -11,6 +10,8 @@ import type { BiliAccountItem } from '@/apps/client/store/useBiliAccountManager'
 import { useBiliAccountManager } from '@/apps/client/store/useBiliAccountManager'
 import type { CookieCloudConfig } from '@/apps/client/store/useBiliCookie'
 import { useTauriStore } from '@/apps/client/store/useTauriStore'
+import { safeTauriLog } from '@/apps/client/utils/tauriRuntime'
+import { isTauri } from '@/shared/config'
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -127,6 +128,10 @@ function finishQRCodeLogin() {
 }
 
 async function startQRCodeLogin() {
+  if (!isTauri()) {
+    toast.warning('扫码登录仅支持在桌面客户端中进行')
+    return
+  }
   if (isQRCodeLogining.value) return
   isQRCodeLogining.value = true
   try {
@@ -150,7 +155,7 @@ async function startQRCodeLogin() {
         loginStatus.value = login.status
         if (login.status === 'confirmed') {
           await accountManager.addOrUpdateAccount(login.cookie, login.refresh_token, newAccountAlias.value || undefined)
-          logInfo('多账号池扫码登录成功')
+          safeTauriLog.info('多账号池扫码登录成功')
           toast.success('新账号已成功添加至账号池！')
           finishQRCodeLogin()
           showAddModal.value = false
@@ -160,17 +165,21 @@ async function startQRCodeLogin() {
           toast.error('登录二维码已过期')
         }
       } catch (err) {
-        logError(`轮询登录状态异常: ${String(err)}`)
+        safeTauriLog.error(`轮询登录状态异常: ${String(err)}`)
       }
     }, 2000)
   } catch (err: any) {
-    logError(`获取二维码失败: ${String(err)}`)
+    safeTauriLog.error(`获取二维码失败: ${String(err)}`)
     toast.error('获取登录二维码失败，请重试')
     finishQRCodeLogin()
   }
 }
 
 async function handleManualAdd() {
+  if (!isTauri()) {
+    toast.warning('B 站账号管理仅支持在桌面客户端中进行')
+    return
+  }
   if (!manualCookieInput.value.trim()) {
     toast.warning('请输入 Cookie 字符串')
     return
@@ -191,6 +200,10 @@ async function handleManualAdd() {
 }
 
 async function handleCloudImport() {
+  if (!isTauri()) {
+    toast.warning('CookieCloud 导入仅支持在桌面客户端中进行')
+    return
+  }
   try {
     isSyncingCloud.value = true
     await accountManager.importFromCookieCloud(cloudConfig.value)
@@ -204,6 +217,10 @@ async function handleCloudImport() {
 }
 
 async function handleCheckSingle(acc: BiliAccountItem) {
+  if (!isTauri()) {
+    toast.warning('账号状态检查仅支持在桌面客户端中进行')
+    return
+  }
   const valid = await accountManager.checkAccount(acc.id)
   if (valid) {
     toast.success(`账号 [${acc.name}] 状态正常`)
@@ -213,6 +230,10 @@ async function handleCheckSingle(acc: BiliAccountItem) {
 }
 
 async function handleRefreshSingle(acc: BiliAccountItem) {
+  if (!isTauri()) {
+    toast.warning('账号换票续期仅支持在桌面客户端中进行')
+    return
+  }
   try {
     toast.info(`正在尝试为 [${acc.name}] 换票续期...`)
     const success = await accountManager.refreshAccountIfNeeded(acc.id, true)
@@ -227,6 +248,10 @@ async function handleRefreshSingle(acc: BiliAccountItem) {
 }
 
 async function handleBatchCheck() {
+  if (!isTauri()) {
+    toast.warning('批量检查仅支持在桌面客户端中进行')
+    return
+  }
   if (batchCheckCooldown.isCoolingDown()) {
     toast.warning(`请等待 ${batchCheckCooldown.remaining.value} 秒后再试`)
     return

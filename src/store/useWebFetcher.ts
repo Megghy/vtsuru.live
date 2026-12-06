@@ -3,8 +3,9 @@ import * as msgpack from '@microsoft/signalr-protocol-msgpack'
 import { encode } from '@msgpack/msgpack'
 import type { ZstdCodec } from '@oneidentity/zstd-js/wasm'
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef } from 'vue' // shallowRef 用于非深度响应对象
+import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { clearInterval, clearTimeout, setInterval, setTimeout } from 'worker-timers'
 
 import { useAccount } from '@/api/account'
 import { cookie } from '@/api/auth'
@@ -26,7 +27,9 @@ export const useWebFetcher = defineStore('WebFetcher', () => {
   const signalRClient = shallowRef<signalR.HubConnection>() // SignalR 客户端实例 (浅响应)
   const signalRId = ref<string>() // SignalR 连接 ID
   const client = useDanmakuClient()
-  let timer: any // 事件发送定时器
+  let timer: ReturnType<typeof setInterval> | undefined
+  let reconnectTimer: ReturnType<typeof setTimeout> | undefined
+  let pendingConnection: signalR.HubConnection | undefined
   let disconnectedByServer = false
   let isFromClient = false // 是否由Tauri客户端启动
 
@@ -63,6 +66,10 @@ export const useWebFetcher = defineStore('WebFetcher', () => {
 
   const prefix = computed(() => (isFromClient ? '[web-fetcher-iframe] ' : '[web-fetcher] '))
 
+  function isStopped() {
+    return state.value === 'disconnected'
+  }
+
   /**
    * 启动 WebFetcher 服务
    */
@@ -98,10 +105,11 @@ export const useWebFetcher = defineStore('WebFetcher', () => {
         if (serverDisconnectReason.value) {
           return { success: false, message: serverDisconnectReason.value }
         }
+        if (isStopped()) return { success: false, message: '用户手动停止' }
         console.log(`${prefix.value}连接 SignalR 失败, 5秒后重试`)
         await new Promise((resolve) => setTimeout(resolve, 5000))
         // 如果用户手动停止，则退出重试循环
-        if (state.value === 'disconnected') return { success: false, message: '用户手动停止' }
+        if (isStopped()) return { success: false, message: '用户手动停止' }
       }
 
       let danmakuResult = await connectDanmakuClient(type, directAuthInfo)
@@ -118,6 +126,7 @@ export const useWebFetcher = defineStore('WebFetcher', () => {
         }
       }
       while (!danmakuResult?.success) {
+        if (isStopped()) return { success: false, message: serverDisconnectReason.value || '用户手动停止' }
         console.log(`${prefix.value}弹幕客户端启动失败, 5秒后重试`)
         await new Promise((resolve) => setTimeout(resolve, 5000))
         // 如果用户手动停止，则退出重试循环
@@ -125,9 +134,8 @@ export const useWebFetcher = defineStore('WebFetcher', () => {
         danmakuResult = await connectDanmakuClient(type, directAuthInfo)
       }
 
-      // 只有在两个连接都成功后才设置为 connected
-      state.value = 'connected'
-      disconnectedByServer = false
+      if (isStopped()) return { success: false, message: serverDisconnectReason.value || '用户手动停止' }
+      if (signalRClient.value?.state === signalR.HubConnectionState.Connected) state.value = 'connected'
       console.log(`${prefix.value}启动成功`)
       return { success: true, message: '启动成功' }
     }
@@ -148,30 +156,30 @@ export const useWebFetcher = defineStore('WebFetcher', () => {
    * 停止 WebFetcher 服务
    */
   async function Stop() {
-    disconnectedByServer = false
-    serverDisconnectReason.value = undefined
+    clearSignalRReconnect()
     if (state.value === 'disconnected') return
 
     console.log(`${prefix.value}正在停止...`)
     state.value = 'disconnected' // 立即设置状态，防止重连逻辑触发
 
     // 清理定时器
-    if (drainTimer) {
+    if (drainTimer !== undefined) {
       clearTimeout(drainTimer)
       drainTimer = undefined
     }
-    if (timer) {
+    if (timer !== undefined) {
       clearInterval(timer)
       timer = undefined
     }
 
     // 停止弹幕客户端
-    client.dispose()
+    client.off('all', onGetDanmakus)
+    void client.dispose()
     danmakuClientState.value = 'stopped'
     danmakuServerUrl.value = undefined
 
     // 停止 SignalR 连接
-    const connection = signalRClient.value
+    const connection = signalRClient.value ?? pendingConnection
     signalRClient.value = undefined
     signalRConnectionId.value = undefined
     await connection?.stop()
@@ -200,42 +208,44 @@ export const useWebFetcher = defineStore('WebFetcher', () => {
    * 连接弹幕客户端
    */
   async function connectDanmakuClient(type: 'openlive' | 'direct', directConnectInfo?: DirectClientAuthInfo) {
-    if (client.state !== 'waiting') {
-      console.log(`${prefix.value}弹幕客户端已连接或正在连接`)
-      return { success: true, message: '弹幕客户端已启动' }
-    }
-
-    console.log(`${prefix.value}正在连接弹幕客户端...`)
-    danmakuClientState.value = 'connecting'
-
-    if (type === 'openlive') {
-      await client.initOpenlive()
-    } else {
-      if (!directConnectInfo) {
-        danmakuClientState.value = 'stopped'
-        console.error(`${prefix.value}未提供直连弹幕客户端认证信息`)
-        return { success: false, message: '未提供弹幕客户端认证信息' }
+    client.on('all', onGetDanmakus)
+    if (client.state === 'waiting') {
+      if (type === 'openlive') {
+        await client.initOpenlive()
+      } else {
+        if (!directConnectInfo) return { success: false, message: '未提供弹幕客户端认证信息' }
+        await client.initDirect(directConnectInfo)
       }
-      await client.initDirect(directConnectInfo)
     }
+    if (!client.connected) return { success: false, message: client.lastError || '弹幕客户端启动失败' }
+    if (state.value !== 'disconnected') timer ??= setInterval(sendEvents, 1000)
+    return { success: true, message: '弹幕客户端已启动' }
+  }
 
-    // 监听所有事件，用于处理和转发
-    client?.on('all', onGetDanmakus)
+  watch(
+    [state, () => client.state, () => client.phase, () => client.danmakuClient],
+    () => {
+      if (state.value === 'disconnected') return
+      danmakuClientState.value = client.connected ? 'connected' : client.state === 'connecting' ? 'connecting' : 'stopped'
+      danmakuServerUrl.value = (client.danmakuClient as { serverUrl?: string } | undefined)?.serverUrl
+      if (client.connected) timer ??= setInterval(sendEvents, 1000)
+    },
+  )
 
-    if (client.connected) {
-      console.log(`${prefix.value}弹幕客户端连接成功, 开始监听弹幕`)
-      danmakuClientState.value = 'connected' // 明确设置状态
-      danmakuServerUrl.value = (client.danmakuClient as { serverUrl?: string }).serverUrl // 获取服务器地址 (仅 B站 client 有)
-      // 启动事件发送定时器 (如果之前没有启动)
-      timer ??= setInterval(sendEvents, 1000) // 每 1 秒尝试发送一次事件
-      return { success: true, message: '弹幕客户端已启动' }
-    } else {
-      console.error(`${prefix.value}弹幕客户端启动失败`)
-      danmakuClientState.value = 'stopped'
-      danmakuServerUrl.value = undefined
-      client.dispose() // 启动失败，清理实例，下次会重建
-      return { success: false, message: '弹幕客户端启动失败' }
-    }
+  function clearSignalRReconnect() {
+    if (reconnectTimer === undefined) return
+    clearTimeout(reconnectTimer)
+    reconnectTimer = undefined
+  }
+
+  function scheduleSignalRReconnect(delay = 10_000) {
+    if (reconnectTimer !== undefined || state.value === 'disconnected' || disconnectedByServer) return
+    reconnectTimer = setTimeout(async () => {
+      reconnectTimer = undefined
+      const connected = await connectSignalR()
+      if (!connected) scheduleSignalRReconnect(30_000)
+      else if (signalRClient.value?.state === signalR.HubConnectionState.Connected) state.value = 'connected'
+    }, delay)
   }
 
   let isConnectingSignalR = false
@@ -248,26 +258,31 @@ export const useWebFetcher = defineStore('WebFetcher', () => {
     if (isFromClient) {
       onDanmakuConnectionAlert('弹幕连接被服务器断开', message)
     }
-    state.value = 'disconnected'
-    signalRClient.value = undefined
-    signalRConnectionId.value = undefined
-    await connection.stop()
+    if (signalRClient.value === connection || pendingConnection === connection) await Stop()
   }
 
   async function waitServerAcceptance(connection: signalR.HubConnection): Promise<void> {
-    return new Promise((resolve, reject) => {
-      connection.on('Finished', () => resolve())
-      connection.on('Disconnect', (reason: unknown) => {
-        void disconnectByServer(reason, connection).then(() => reject(new Error(String(reason))), reject)
-      })
+    let finished!: () => void
+    let timeout!: ReturnType<typeof setTimeout>
+    const accepted = new Promise<void>((resolve, reject) => {
+      finished = resolve
+      connection.on('Finished', finished)
+      connection.onclose((error) => reject(error ?? new Error('SignalR 在服务端确认前关闭')))
+      timeout = setTimeout(() => reject(new Error('等待 SignalR 服务端确认超时')), 30_000)
     })
+    try {
+      await Promise.all([accepted, connection.start()])
+    } finally {
+      connection.off('Finished', finished)
+      clearTimeout(timeout)
+    }
   }
 
   /**
    * 连接 SignalR 服务器
    */
   async function connectSignalR(): Promise<boolean> {
-    if (isConnectingSignalR) {
+    if (isConnectingSignalR || state.value === 'disconnected' || disconnectedByServer) {
       return false
     }
     isConnectingSignalR = true
@@ -297,24 +312,29 @@ export const useWebFetcher = defineStore('WebFetcher', () => {
         .withHubProtocol(new msgpack.MessagePackHubProtocol()) // 使用 MessagePack 协议
         .build()
 
-      const accepted = waitServerAcceptance(connection)
-      // --- 尝试启动连接 ---
-      await connection.start()
-      await accepted
+      pendingConnection = connection
+      connection.on('Disconnect', (reason: unknown) => {
+        if (pendingConnection === connection || signalRClient.value === connection)
+          void disconnectByServer(reason, connection).catch(console.error)
+      })
+      await waitServerAcceptance(connection)
       signalRConnectionId.value = connection.connectionId ?? undefined // 保存连接ID
       await sendSelfInfo(connection) // 发送客户端信息
       signalRId.value = signalRConnectionId.value
       await connection.send('Finished') // 通知服务器已准备好
+      if (connection.state !== signalR.HubConnectionState.Connected) throw new Error('SignalR 尚未完成连接')
       signalRClient.value = connection // 保存实例
 
       // --- SignalR 事件监听 ---
       connection.onreconnecting((error) => {
+        if (signalRClient.value !== connection) return
         console.log(`${prefix.value}与服务器断开，正在尝试重连... ${error?.message || ''}`)
         state.value = 'connecting' // 更新状态为连接中
         signalRConnectionId.value = undefined // 连接断开，ID失效
       })
 
       connection.onreconnected(async (connectionId) => {
+        if (signalRClient.value !== connection) return
         console.log(`${prefix.value}与服务器重新连接成功! ConnectionId: ${connectionId}`)
         signalRConnectionId.value = connectionId ?? undefined
         state.value = 'connected' // 更新状态为已连接
@@ -323,22 +343,18 @@ export const useWebFetcher = defineStore('WebFetcher', () => {
         connection.send('Reconnected').catch((err) => console.error(`${prefix.value}Send Reconnected failed: ${err}`))
       })
 
-      connection.onclose(async (error) => {
+      connection.onclose((error) => {
+        if (signalRClient.value !== connection) return
         if (state.value !== 'disconnected' && !disconnectedByServer) {
           const reason = error?.message || '未知原因'
-          console.error(`${prefix.value}与服务器连接关闭: ${reason}. 30秒后将自动重启`)
+          console.error(`${prefix.value}与服务器连接关闭: ${reason}. 10秒后将自动重启`)
           if (isFromClient) {
-            onDanmakuConnectionAlert('与服务端弹幕枢纽断开连接', `${reason}，将在 30 秒后自动重连`)
+            onDanmakuConnectionAlert('与服务端弹幕枢纽断开连接', `${reason}，将在 10 秒后自动重连`)
           }
           state.value = 'connecting'
-          signalRClient.value?.stop()
           signalRClient.value = undefined
           signalRConnectionId.value = undefined
-          setTimeout(() => {
-            if (state.value === 'disconnected') return
-            console.log(`${prefix.value}尝试重启...`)
-            connectSignalR()
-          }, 30 * 1000)
+          scheduleSignalRReconnect()
         } else if (disconnectedByServer) {
           console.log(`${prefix.value}连接已被服务器关闭.`)
         } else {
@@ -359,9 +375,10 @@ export const useWebFetcher = defineStore('WebFetcher', () => {
       console.error(`${prefix.value}无法连接到 vtsuru 服务器: ${e}`)
       signalRConnectionId.value = undefined
       signalRClient.value = undefined
-      // state.value = 'disconnected'; // 保持 connecting 或由 Start 控制
+      await pendingConnection?.stop().catch(console.error)
       return false
     } finally {
+      pendingConnection = undefined
       isConnectingSignalR = false
     }
   }

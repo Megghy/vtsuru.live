@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { error as logError } from '@tauri-apps/plugin-log'
 import { CloudDownload, RefreshCw } from 'lucide-vue-next'
 import { onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
+
+import { safeTauriLog } from '@/apps/client/utils/tauriRuntime'
+import { isTauri } from '@/shared/config'
 
 // Fix vue-tsc type inference issue in template inline functions
 const showToast = toast
@@ -54,6 +56,10 @@ async function setCookieCloud() {
 }
 
 async function manualSyncFromCloud() {
+  if (!isTauri()) {
+    showToast.warning('Cookie Cloud 同步仅支持在桌面客户端中进行')
+    return
+  }
   if (syncCooldown.isCoolingDown()) {
     showToast.warning(`请等待 ${syncCooldown.remaining.value} 秒后再试`)
     return
@@ -68,7 +74,7 @@ async function manualSyncFromCloud() {
       showToast.error('Cookie 同步失败或无效')
     }
   } catch (err: any) {
-    logError(`手动同步 Cookie 失败: ${err}`)
+    safeTauriLog.error(`手动同步 Cookie 失败: ${err}`)
     showToast.error(`同步失败: ${err?.message || String(err) || '未知错误'}`)
   } finally {
     isSyncingFromCloud.value = false
@@ -76,6 +82,10 @@ async function manualSyncFromCloud() {
 }
 
 async function manualCheckCookie() {
+  if (!isTauri()) {
+    showToast.warning('Cookie 检查仅支持在桌面客户端中进行')
+    return
+  }
   if (checkCooldown.isCoolingDown()) {
     showToast.warning(`请等待 ${checkCooldown.remaining.value} 秒后再试`)
     return
@@ -90,7 +100,7 @@ async function manualCheckCookie() {
       showToast.error('Cookie 已失效')
     }
   } catch (err: any) {
-    logError(`手动检查 Cookie 失败: ${err}`)
+    safeTauriLog.error(`手动检查 Cookie 失败: ${err}`)
     showToast.error(`检查失败: ${err?.message || String(err) || '未知错误'}`)
   } finally {
     isCheckingCookie.value = false

@@ -1,4 +1,5 @@
 import type { DanmakuSocket } from '@vtsuru/danmaku'
+import { clearTimeout, setTimeout } from 'worker-timers'
 
 import DanmakuEventEmitter from './DanmakuEventEmitter'
 
@@ -6,6 +7,10 @@ type StartResult = { success: boolean; message: string }
 type ConnectOutcome = 'connected' | 'error' | 'timeout' | 'cancelled'
 
 const CONNECT_TIMEOUT_MS = 30_000
+const WS_HEARTBEAT_FALLBACK_MS = 35_000
+const WS_LIVENESS_TIMEOUT_MS = 75_000
+const WS_DISCONNECT_GRACE_MS = 15_000
+type Timer = ReturnType<typeof setTimeout>
 
 export default abstract class BaseDanmakuClient extends DanmakuEventEmitter {
   public client: DanmakuSocket | null = null
@@ -14,6 +19,10 @@ export default abstract class BaseDanmakuClient extends DanmakuEventEmitter {
 
   private lifecycle = 0
   private lifecycleController: AbortController | undefined
+  protected connectionLossReported = false
+  private livenessTimer: Timer | undefined
+  private fallbackTimer: Timer | undefined
+  private disconnectTimer: Timer | undefined
 
   public async Start(): Promise<StartResult> {
     if (this.state === 'connected') {
@@ -24,6 +33,7 @@ export default abstract class BaseDanmakuClient extends DanmakuEventEmitter {
     }
 
     const generation = ++this.lifecycle
+    this.connectionLossReported = false
     const controller = new AbortController()
     this.lifecycleController = controller
     this.state = 'connecting'
@@ -37,6 +47,8 @@ export default abstract class BaseDanmakuClient extends DanmakuEventEmitter {
 
       this.state = result.success ? 'connected' : 'disconnected'
       if (result.success) {
+        this.refreshLiveness()
+        this.scheduleFallbackHeartbeat()
         console.log(`[${this.type}] 弹幕客户端已完成启动`)
       } else {
         this.closeCurrentClient()
@@ -66,12 +78,50 @@ export default abstract class BaseDanmakuClient extends DanmakuEventEmitter {
     this.lifecycleController = undefined
     controller?.abort()
 
-    if (!this.client) return
-    console.log(`[${this.type}] 正在停止弹幕客户端`)
+    if (this.client) console.log(`[${this.type}] 正在停止弹幕客户端`)
     this.closeCurrentClient()
   }
 
   protected abstract initClient(signal: AbortSignal): Promise<StartResult>
+
+  protected reportConnectionLoss(reason: string) {
+    if (this.connectionLossReported || this.state !== 'connected') return
+    this.connectionLossReported = true
+    this.clearConnectionTimers()
+    console.error(`[${this.type}] ${reason}, 将重新连接`)
+    this.onConnectionLost?.()
+  }
+
+  private refreshLiveness() {
+    if (this.livenessTimer !== undefined) clearTimeout(this.livenessTimer)
+    this.livenessTimer = setTimeout(
+      () => this.reportConnectionLoss('WebSocket 长时间未收到心跳或消息'),
+      WS_LIVENESS_TIMEOUT_MS,
+    )
+  }
+
+  private scheduleFallbackHeartbeat() {
+    if (this.fallbackTimer !== undefined) clearTimeout(this.fallbackTimer)
+    this.fallbackTimer = setTimeout(() => {
+      this.fallbackTimer = undefined
+      if (this.state !== 'connected' || this.connectionLossReported || this.disconnectTimer !== undefined) return
+      const client = this.client as (DanmakuSocket & { heartbeat?: () => void }) | null
+      try {
+        client?.heartbeat?.()
+      } catch (error) {
+        console.warn(`[${this.type}] WebSocket 补发心跳失败:`, error)
+      }
+      if (this.client === client && !this.connectionLossReported && this.disconnectTimer === undefined)
+        this.scheduleFallbackHeartbeat()
+    }, WS_HEARTBEAT_FALLBACK_MS)
+  }
+
+  private clearConnectionTimers() {
+    for (const timer of [this.livenessTimer, this.fallbackTimer, this.disconnectTimer]) {
+      if (timer !== undefined) clearTimeout(timer)
+    }
+    this.livenessTimer = this.fallbackTimer = this.disconnectTimer = undefined
+  }
 
   protected async initClientInner(chatClient: DanmakuSocket, signal: AbortSignal): Promise<StartResult> {
     if (signal.aborted) {
@@ -95,15 +145,30 @@ export default abstract class BaseDanmakuClient extends DanmakuEventEmitter {
       message = reason
       finish('error')
     }
+    const isActive = () => this.client === chatClient && !signal.aborted && !this.connectionLossReported
     const onLive = () => {
-      if (this.client !== chatClient || signal.aborted) return
+      if (!isActive()) return
       if (this.state === 'connecting') finish('connected')
-      else if (this.state === 'connected') console.log(`[${this.type}] 弹幕客户端已自动重连`)
+      else if (this.state === 'connected') {
+        if (this.disconnectTimer !== undefined) {
+          clearTimeout(this.disconnectTimer)
+          this.disconnectTimer = undefined
+          console.log(`[${this.type}] 弹幕客户端已自动重连`)
+        }
+        this.refreshLiveness()
+        this.scheduleFallbackHeartbeat()
+      }
     }
     const onClose = () => {
-      if (this.client !== chatClient) return
+      if (!isActive()) return
       if (this.state === 'connecting') failHandshake('连接在握手完成前关闭')
-      else if (this.state === 'connected') console.warn(`[${this.type}] WebSocket 已断开，等待自动重连`)
+      else if (this.state === 'connected' && this.disconnectTimer === undefined) {
+        console.warn(`[${this.type}] WebSocket 已断开，等待自动重连`)
+        this.disconnectTimer = setTimeout(
+          () => this.reportConnectionLoss('WebSocket 断开后未能自动恢复'),
+          WS_DISCONNECT_GRACE_MS,
+        )
+      }
     }
     const onError = (error: Event) => {
       console.error(`[${this.type}] WebSocket 发生错误:`, error)
@@ -114,8 +179,15 @@ export default abstract class BaseDanmakuClient extends DanmakuEventEmitter {
     chatClient.addEventListener('live', onLive)
     chatClient.addEventListener('close', onClose)
     chatClient.addEventListener('error', onError)
+    chatClient.addEventListener('heartbeat', () => {
+      if (!isActive() || this.state !== 'connected') return
+      this.refreshLiveness()
+      this.scheduleFallbackHeartbeat()
+    })
     chatClient.addEventListener('msg', (event) => {
-      if (this.client === chatClient && !signal.aborted) this.onRawMessage(event.data)
+      if (!isActive()) return
+      if (this.state === 'connected') this.refreshLiveness()
+      this.onRawMessage(event.data)
     })
     signal.addEventListener('abort', onAbort, { once: true })
     this.client = chatClient
@@ -139,6 +211,7 @@ export default abstract class BaseDanmakuClient extends DanmakuEventEmitter {
   }
 
   private closeCurrentClient() {
+    this.clearConnectionTimers()
     const client = this.client
     this.client = null
     if (!client) return

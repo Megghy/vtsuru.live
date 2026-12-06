@@ -1,7 +1,7 @@
-import { debug, error, info } from '@tauri-apps/plugin-log'
 import { acceptHMRUpdate, defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
+import { isTauri } from '@/shared/config'
 import { usePersistedStorage, whenPersistedReady } from '@/shared/storage/persist'
 
 import type { BiliUserProfile } from '../data/models'
@@ -9,7 +9,10 @@ import { QueryBiliAPI } from '../data/utils'
 import { refreshBiliCookieAsync } from '../data/cookieRefresh'
 import type { CookieCloudConfig } from '../utils/cookieCloud'
 import { DEFAULT_COOKIE_CLOUD_HOST, fetchBiliCookieFromCloud, normalizeBiliCookie } from '../utils/cookieCloud'
+import { safeTauriLog } from '../utils/tauriRuntime'
 import { useTauriStore } from './useTauriStore'
+
+const { debug, error, info } = safeTauriLog
 
 // --- 类型定义 ---
 
@@ -375,11 +378,13 @@ export const useBiliAccountManager = defineStore('biliAccountManager', () => {
       routing.value.mainAccountId = accounts.value[0].id
     }
 
-    // 首次启动时异步检查所有账号
-    void checkAllAccounts()
+    // 首次启动及定时轮询仅在 Tauri 桌面环境中自动触发 B 站接口检查
+    if (isTauri()) {
+      void checkAllAccounts()
 
-    if (_checkIntervalId) clearInterval(_checkIntervalId)
-    _checkIntervalId = setInterval(checkAllAccounts, REGULAR_CHECK_INTERVAL)
+      if (_checkIntervalId) clearInterval(_checkIntervalId)
+      _checkIntervalId = setInterval(checkAllAccounts, REGULAR_CHECK_INTERVAL)
+    }
 
     info(`[AccountManager] 初始化完成，已加载 ${accounts.value.length} 个账号`)
   }

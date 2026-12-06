@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, vi } from 'vitest'
 
+vi.mock('worker-timers', () => ({
+  setTimeout: (...args: Parameters<typeof setTimeout>) => globalThis.setTimeout(...args),
+  clearTimeout: (...args: Parameters<typeof clearTimeout>) => globalThis.clearTimeout(...args),
+  setInterval: (...args: Parameters<typeof setInterval>) => globalThis.setInterval(...args),
+  clearInterval: (...args: Parameters<typeof clearInterval>) => globalThis.clearInterval(...args),
+}))
+
 // 模拟 localStorage（修复 Node 22+ 实验性 localStorage 导致的属性未初始化问题）
 function createStorageMock(): Storage {
   let store: Record<string, string> = {}

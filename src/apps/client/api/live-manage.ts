@@ -1,4 +1,4 @@
-import { fetch as tauriFetch } from '@tauri-apps/plugin-http'
+import { tauriHttpFetch as tauriFetch } from '../utils/tauriRuntime'
 import CryptoJS from 'crypto-js'
 
 import { QueryBiliAPI } from '../data/utils'

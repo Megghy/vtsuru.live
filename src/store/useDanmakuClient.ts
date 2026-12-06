@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { clearInterval, clearTimeout, setInterval, setTimeout } from 'worker-timers'
 import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 
 import { useAccount } from '@/api/account'
@@ -23,6 +24,7 @@ const SOURCE_HEARTBEAT_MS = 3_000
 const FALLBACK_ELECTION_MS = 600
 const CONNECT_RETRY_MS = 5_000
 const CONNECT_ATTEMPTS = 5
+const BACKGROUND_RETRY_MS = 30_000
 
 type EventName = (typeof MODEL_EVENT_NAMES)[number]
 type EventNameWithAll = EventName | 'all'
@@ -35,7 +37,7 @@ interface SourceIntent {
   scope: string
   type: Exclude<ClientType, 'broadcast'>
   allowLocal: boolean
-  build: () => DanmakuEventEmitter
+  build: (refresh: boolean) => DanmakuEventEmitter | Promise<DanmakuEventEmitter>
   meta?: DanmakuSourceMeta
 }
 
@@ -94,6 +96,7 @@ export const useDanmakuClient = defineStore('DanmakuClient', () => {
   let restartTask: Promise<void> | undefined
   let sourceHeartbeatTimer: ReturnType<typeof setInterval> | undefined
   let readerWatchdogTimer: ReturnType<typeof setInterval> | undefined
+  let backgroundRetryTimer: ReturnType<typeof setTimeout> | undefined
   let releaseLeaderLock: (() => void) | undefined
   let leaderLockTask: Promise<void> | undefined
 
@@ -196,7 +199,12 @@ export const useDanmakuClient = defineStore('DanmakuClient', () => {
       scope: `direct:${auth.roomId}:${auth.tokenUserId}`,
       type: 'direct',
       allowLocal: true,
-      build: () => new DirectClient(auth),
+      build: async (refresh) => {
+        if (!refresh || !auth.refreshAuth) return new DirectClient(auth)
+        const fresh = await auth.refreshAuth()
+        if (!fresh) throw new Error('无法刷新直连弹幕认证信息')
+        return new DirectClient({ ...fresh, refreshAuth: auth.refreshAuth })
+      },
       meta: { roomId: auth.roomId },
     })
   }
@@ -217,6 +225,7 @@ export const useDanmakuClient = defineStore('DanmakuClient', () => {
       return useDanmakuClient()
     }
 
+    stopBackgroundRetry()
     currentIntent = intent
     const taskGeneration = ++generation
     await stopActiveConnection(true)
@@ -265,28 +274,41 @@ export const useDanmakuClient = defineStore('DanmakuClient', () => {
     phase.value = reconnecting ? 'reconnecting' : 'connecting'
     let allowLocal = intent.allowLocal
     for (let attempt = 1; attempt <= CONNECT_ATTEMPTS && isCurrent(taskGeneration, intent); attempt++) {
-      const client = await buildLeaderClient(intent, allowLocal)
+      const client = await buildLeaderClient(intent, allowLocal, reconnecting || attempt > 1).catch((error) => {
+        if (isCurrent(taskGeneration, intent)) lastError.value = error instanceof Error ? error.message : String(error)
+        return undefined
+      })
       if (!isCurrent(taskGeneration, intent)) {
-        client.Stop()
+        client?.Stop()
         return
       }
 
-      const result = await startClient(client, intent, taskGeneration)
-      if (result) return
-      if (client.type === 'local') allowLocal = false
+      if (client && await startClient(client, intent, taskGeneration)) return
+      if (client?.type === 'local') allowLocal = false
       if (attempt < CONNECT_ATTEMPTS) await wait(CONNECT_RETRY_MS)
     }
 
     if (!isCurrent(taskGeneration, intent)) return
     await stopActiveConnection(false)
+    if (!isCurrent(taskGeneration, intent)) return
     state.value = 'waiting'
     phase.value = 'error'
     lastError.value ||= '无法连接弹幕源'
+    backgroundRetryTimer = setTimeout(() => {
+      backgroundRetryTimer = undefined
+      if (isCurrent(taskGeneration, intent)) void restartConnection('后台定时重连弹幕源')
+    }, BACKGROUND_RETRY_MS)
   }
 
-  async function buildLeaderClient(intent: SourceIntent, allowLocal: boolean) {
+  async function buildLeaderClient(intent: SourceIntent, allowLocal: boolean, refresh: boolean) {
     if (allowLocal && !isTauri() && (await probeLocalFetcher())) return new LocalRpcClient()
-    return intent.build()
+    return intent.build(refresh)
+  }
+
+  function stopBackgroundRetry() {
+    if (backgroundRetryTimer === undefined) return
+    clearTimeout(backgroundRetryTimer)
+    backgroundRetryTimer = undefined
   }
 
   async function startClient(client: DanmakuEventEmitter, intent: SourceIntent, taskGeneration: number) {
@@ -398,6 +420,7 @@ export const useDanmakuClient = defineStore('DanmakuClient', () => {
   }
 
   async function stopActiveConnection(announce: boolean) {
+    stopBackgroundRetry()
     stopSourceHeartbeat()
     stopReaderWatchdog()
     const client = danmakuClient.value
@@ -419,6 +442,7 @@ export const useDanmakuClient = defineStore('DanmakuClient', () => {
   }
 
   async function dispose() {
+    stopBackgroundRetry()
     currentIntent = undefined
     activeScope = ''
     ++generation
@@ -558,12 +582,7 @@ export const useDanmakuClient = defineStore('DanmakuClient', () => {
   }
 
   async function wait(duration: number) {
-    return new Promise<void>((resolve) => {
-      const timer = setTimeout(() => {
-        clearTimeout(timer)
-        resolve()
-      }, duration)
-    })
+    return new Promise<void>((resolve) => setTimeout(resolve, duration))
   }
 
   const pruneTimer = setInterval(pruneRemoteSources, SOURCE_HEARTBEAT_MS)

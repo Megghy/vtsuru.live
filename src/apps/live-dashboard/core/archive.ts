@@ -46,7 +46,13 @@ export async function exportArchive(format: ExportFormat, range?: [number, numbe
     saveAs(new Blob([`﻿${csv}`], { type: 'text/csv;charset=utf-8' }), `${name}.csv`)
   } else {
     const book = utils.book_new()
-    const groups = Map.groupBy(events, (e) => EVENT_TYPE_LABELS[e.type] ?? '其他')
+    const groups = new Map<string, DashboardEvent[]>()
+    for (const event of events) {
+      const label = EVENT_TYPE_LABELS[event.type] ?? '其他'
+      const bucket = groups.get(label)
+      if (bucket) bucket.push(event)
+      else groups.set(label, [event])
+    }
     for (const [label, list] of groups) utils.book_append_sheet(book, utils.json_to_sheet(list.map(toRow)), label)
     writeFile(book, `${name}.xlsx`)
   }

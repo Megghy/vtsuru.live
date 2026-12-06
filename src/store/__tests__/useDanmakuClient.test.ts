@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive, ref } from 'vue'
 
 import type { EventModel } from '@/api/client-types'
+import type { DirectClientAuthInfo } from '@/shared/services/DanmakuClients/DirectClient'
 
 const account = ref({ id: 1001 })
 const startMock = vi.fn(async () => ({ success: true, message: '' }))
@@ -51,7 +52,11 @@ vi.mock('@/shared/services/DanmakuClients/OpenLiveClient', () => ({
 }))
 
 vi.mock('@/shared/services/DanmakuClients/DirectClient', () => ({
-  default: MockDanmakuClient,
+  default: class extends MockDanmakuClient {
+    constructor(public authInfo: DirectClientAuthInfo) {
+      super()
+    }
+  },
 }))
 
 // 测试环境无本地 eventfetcher: 探测直接返回 null, 走上游回退, 避免真实网络请求
@@ -126,7 +131,7 @@ describe('useDanmakuClient event sharing', () => {
     vi.stubGlobal('BroadcastChannel', BroadcastChannelMock)
     BroadcastChannelMock.reset()
     account.value = { id: 1001 }
-    startMock.mockClear()
+    startMock.mockReset().mockResolvedValue({ success: true, message: '' })
     stopMock.mockClear()
   })
 
@@ -143,6 +148,47 @@ describe('useDanmakuClient event sharing', () => {
     await vi.advanceTimersByTimeAsync(600)
     await p
   }
+
+  it('uses initial Direct credentials once and refreshes on reconnect and retry', async () => {
+    const store = await createStore()
+    const auth = { roomId: 1, tokenUserId: 2, token: 'initial', buvid: 'buvid' }
+    const addresses = ['wss://fresh/sub']
+    const refreshAuth = vi.fn()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ ...auth, token: 'fresh', addresses })
+    const starting = store.initDirect({ ...auth, refreshAuth })
+    await vi.advanceTimersByTimeAsync(600)
+    await starting
+    expect(refreshAuth).not.toHaveBeenCalled()
+    expect(store.danmakuClient).toMatchObject({ authInfo: { token: 'initial' } })
+
+    store.danmakuClient?.onConnectionLost?.()
+    await vi.advanceTimersByTimeAsync(600)
+    expect(refreshAuth).toHaveBeenCalledOnce()
+    expect(startMock).toHaveBeenCalledOnce()
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(refreshAuth).toHaveBeenCalledTimes(2)
+    expect(store.danmakuClient).toMatchObject({ authInfo: { token: 'fresh', addresses } })
+    expect(store.state).toBe('connected')
+  })
+
+  it.each([false, true])('retries after five failures unless disposed (%s)', async (dispose) => {
+    const store = await createStore()
+    startMock.mockResolvedValue({ success: false, message: 'upstream offline' })
+    const starting = store.initOpenlive()
+    await vi.advanceTimersByTimeAsync(20_600)
+    await starting
+    expect(startMock).toHaveBeenCalledTimes(5)
+    expect(store).toMatchObject({ state: 'waiting', phase: 'error', lastError: 'upstream offline' })
+
+    if (dispose) await store.dispose()
+    startMock.mockResolvedValue({ success: true, message: '' })
+    await vi.advanceTimersByTimeAsync(29_999)
+    expect(startMock).toHaveBeenCalledTimes(5)
+    await vi.advanceTimersByTimeAsync(601)
+    expect(startMock).toHaveBeenCalledTimes(dispose ? 5 : 6)
+    expect(store.state).toBe(dispose ? 'waiting' : 'connected')
+  })
 
   it('emits model gift events from the active client to store listeners', async () => {
     const store = await createStore()

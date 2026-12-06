@@ -177,9 +177,14 @@ const groupModeOptions = [
 
 const groups = computed<[string, VtsHotkeyInfo[]][]>(() => {
   if (groupMode.value === 'flat') return [['', filtered.value]]
-  const keyOf = (hk: VtsHotkeyInfo) =>
-    groupMode.value === 'type' ? hk.type || '未知' : getCustom(hk.hotkeyID)?.group?.trim() || '未分组'
-  return [...Map.groupBy(filtered.value, keyOf)].toSorted((a, b) => a[0].localeCompare(b[0]))
+  const grouped = new Map<string, VtsHotkeyInfo[]>()
+  for (const hk of filtered.value) {
+    const key = groupMode.value === 'type' ? hk.type || '未知' : getCustom(hk.hotkeyID)?.group?.trim() || '未分组'
+    const bucket = grouped.get(key)
+    if (bucket) bucket.push(hk)
+    else grouped.set(key, [hk])
+  }
+  return [...grouped].toSorted((a, b) => a[0].localeCompare(b[0]))
 })
 </script>
 

@@ -85,6 +85,10 @@ export async function startRpcServer(options: {
     unlistenOpen()
     unlistenMessage()
     unlistenClose()
+    for (const [connId, conn] of connections) {
+      void invoke('rpc_close', { connId }).catch(() => {})
+      conn.rpc.$close?.()
+    }
     connections.clear()
   }
 }

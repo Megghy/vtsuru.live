@@ -16,6 +16,8 @@ export interface DirectClientAuthInfo {
   roomId: number
   tokenUserId: number
   buvid: string
+  addresses?: string[]
+  refreshAuth?: () => Promise<Omit<DirectClientAuthInfo, 'refreshAuth'> | null>
 }
 
 function httpsAvatar(face: string | null | undefined, uid: number): string {
@@ -40,13 +42,29 @@ export default class DirectClient extends BaseDanmakuClient {
   public readonly authInfo: DirectClientAuthInfo
 
   protected async initClient(signal: AbortSignal): Promise<{ success: boolean; message: string }> {
-    if (this.authInfo) {
+    const addresses = this.authInfo.addresses?.length ? this.authInfo.addresses : [this.serverUrl]
+    let result = { success: false, message: '弹幕客户端启动已取消' }
+    for (const address of addresses) {
+      if (signal.aborted) break
+      this.serverUrl = address
+      try {
+        result = await this.connectNode(address, signal)
+      } catch (error) {
+        result = { success: false, message: error instanceof Error ? error.message : String(error) }
+      }
+      if (result.success) break
+    }
+    return result
+  }
+
+  private connectNode(address: string, signal: AbortSignal) {
       const chatClient = createDanmakuSocket({
         type: 'direct',
         roomId: this.authInfo.roomId,
         token: this.authInfo.token,
         buvid: this.authInfo.buvid,
         uid: this.authInfo.tokenUserId,
+        address,
       })
 
       chatClient.addEventListener('live', () => {
@@ -69,13 +87,6 @@ export default class DirectClient extends BaseDanmakuClient {
       chatClient.addEventListener('heartbeat', ({ data }) => this.onHeartbeat(data))
 
       return super.initClientInner(chatClient, signal)
-    } else {
-      console.log('[direct] 无法开启场次, 未提供弹幕客户端认证信息')
-      return {
-        success: false,
-        message: '未提供弹幕客户端认证信息',
-      }
-    }
   }
 
   public onDanmaku(command: DirectCommand<'DANMU_MSG'>): void {
