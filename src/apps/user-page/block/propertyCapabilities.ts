@@ -11,7 +11,8 @@ function hasText(value: unknown) {
 export const BLOCK_PROPERTY_CAPABILITY_RULES: Partial<Record<BlockType, BlockCapabilityRules>> = {
   layout: {
     wrap: (props) => (props.layout ?? 'row') === 'row',
-    columns: (props) => props.layout === 'grid',
+    columns: (props) => props.layout === 'grid' && (!props.columnTemplate || props.columnTemplate === 'equal'),
+    columnTemplate: (props) => props.layout === 'grid',
   },
   imageGallery: {
     columns: (props) => (props.layout ?? 'grid') !== 'carousel',

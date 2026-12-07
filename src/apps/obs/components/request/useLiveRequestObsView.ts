@@ -2,13 +2,17 @@ import { computed, type MaybeRefOrGetter } from 'vue'
 
 import { SongRequestFrom } from '@/api/generated/model'
 import type { ObsDisplayCurrent, ObsDisplayFooterTag, ObsDisplayItem } from '@/apps/obs/components/shared/obsDisplay'
+import type { ObsPlaybackProgressResult } from '@/apps/obs/core/useObsPlaybackProgress'
 
 import { useLiveRequestData } from './useLiveRequestData'
 
-export function useLiveRequestObsView(currentId: MaybeRefOrGetter<string | number | null | undefined>) {
+export function useLiveRequestObsView(
+  currentId: MaybeRefOrGetter<string | number | null | undefined>,
+  playback?: ObsPlaybackProgressResult,
+) {
   const data = useLiveRequestData(currentId)
 
-  const title = computed(() => data.settings.value.obsTitle ?? '点播')
+  const title = computed(() => data.settings.value.obsTitle?.trim() || '点播')
   const countText = computed(() => `已有 ${data.activeSongs.value.length ?? 0} 条`)
 
   const current = computed<ObsDisplayCurrent>(() => {
@@ -19,14 +23,26 @@ export function useLiveRequestObsView(currentId: MaybeRefOrGetter<string | numbe
       }
     }
 
+    const s = data.singing.value
+    const badges = [
+      data.settings.value.showPrice && s.price && s.price > 0
+        ? {
+            text: `${s.from === SongRequestFrom.Gift ? '礼物' : 'SC'} ¥${s.price}`,
+            tone: 'accent' as const,
+          }
+        : null,
+      s.song?.author?.length ? { text: s.song.author.join('/'), tone: 'muted' as const } : null,
+    ].filter(Boolean) as NonNullable<ObsDisplayCurrent['badges']>
+
     return {
       active: true,
-      title: data.singing.value.songName || '未知歌曲',
-      subtitle:
-        data.singing.value.from === SongRequestFrom.Manual ? '主播添加' : data.singing.value.user?.name || '未知用户',
-      avatarUrl: data.singing.value.user?.face,
-      hideAvatar: data.singing.value.from === SongRequestFrom.Manual,
+      title: s.songName || '未知歌曲',
+      subtitle: s.from === SongRequestFrom.Manual ? '主播添加' : s.user?.name || '未知用户',
+      avatarUrl: s.user?.face,
+      hideAvatar: s.from === SongRequestFrom.Manual,
       emptyText: '暂无处理中项目',
+      badges,
+      progress: playback?.progress.value,
     }
   })
 

@@ -168,6 +168,7 @@ describe('user page structured validation', () => {
       'settings: background 颜色不合法',
       'pages: 页面数量超限',
       'home: block.blocks[0]: props 不合法',
+      'home: block.layout.sidebarWidth: sidebarWidth 必须在 220 到 480 之间',
       'pages.works: block.blocks[0]: layout.children[1]: items[0].url 必须使用 HTTPS',
       'pages.works: theme borderStrength 无效',
     ].join('\n')
@@ -198,6 +199,12 @@ describe('user page structured validation', () => {
         pageKey: 'home',
         blockId: 'hero-1',
         fieldPath: 'props',
+      }),
+      expect.objectContaining({
+        scope: 'page',
+        pageKey: 'home',
+        blockId: null,
+        fieldPath: 'layout',
       }),
       expect.objectContaining({
         scope: 'block',

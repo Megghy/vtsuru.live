@@ -192,7 +192,7 @@ async function cleanupUnused() {
 
       <Spin
         :show="loading"
-        class="flex-1 min-h-0 overflow-y-auto scrollbar-thin pr-1"
+        class="flex-1 min-h-0 overflow-y-auto scrollbar-thin -mx-1 pl-1 pr-2 py-1 -my-1"
       >
         <div
           v-if="!loading && filteredAssets.length === 0"

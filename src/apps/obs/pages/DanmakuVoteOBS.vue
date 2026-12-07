@@ -46,7 +46,21 @@ const voteTopic = computed(() => {
   const uid = targetUserId.value || (account.value.id > 0 ? String(account.value.id) : '')
   return uid ? `obs:display:vote:${uid}` : ''
 })
-const currentTheme = computed(() => props.theme || firstQueryValue(route.query.theme) || undefined)
+const VOTE_STYLE_ALIAS: Record<string, string> = {
+  bare: 'bare-stroke',
+  'bare-stroke': 'bare-stroke',
+  'bare-soft': 'bare-stroke',
+  'glass-dark': 'glass',
+  'glass-light': 'light',
+  'minimal-line': 'minimal',
+  'classic-card': 'glass',
+}
+
+const currentTheme = computed(() => {
+  const raw = (props.theme || firstQueryValue(route.query.theme || route.query.style) || '').trim().toLowerCase()
+  if (!raw) return undefined
+  return VOTE_STYLE_ALIAS[raw] ?? raw
+})
 // 未显式指定位置时铺满视口：OBS 里一般把本页作为单组件源嵌入，尺寸由源决定
 const currentPosition = computed(() => props.position || firstQueryValue(route.query.position) || 'fill')
 const currentLayout = computed<'auto' | 'card' | 'banner'>(() => {

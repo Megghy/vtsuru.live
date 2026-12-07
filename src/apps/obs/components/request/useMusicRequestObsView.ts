@@ -5,6 +5,7 @@ import { useAccount } from '@/api/account'
 import type { DanmakuUserInfo, ResponseSongModel } from '@/api/generated/model'
 import { getApiMusicRequestGetWaiting } from '@/api/generated/music-request/music-request'
 import type { ObsDisplayCurrent, ObsDisplayFooterTag, ObsDisplayItem } from '@/apps/obs/components/shared/obsDisplay'
+import type { ObsPlaybackProgressResult } from '@/apps/obs/core/useObsPlaybackProgress'
 import { AVATAR_URL } from '@/shared/config'
 import { parsePositiveId } from '@/shared/obs/obsUrl'
 
@@ -23,10 +24,10 @@ interface MusicRequestSnapshotPayload {
   maxDisplayCount?: number
 }
 
-/**
- * 点歌机 OBS 展示数据，复用统一展示面板契约 (current / items / footerTags)
- */
-export function useMusicRequestObsView(currentId: MaybeRefOrGetter<string | number | null | undefined>) {
+export function useMusicRequestObsView(
+  currentId: MaybeRefOrGetter<string | number | null | undefined>,
+  playback?: ObsPlaybackProgressResult,
+) {
   const account = useAccount()
   const playing = ref<WaitMusicInfo>()
   const waiting = ref<WaitMusicInfo[]>([])
@@ -74,6 +75,7 @@ export function useMusicRequestObsView(currentId: MaybeRefOrGetter<string | numb
         playing.value.music.cover ?? (playing.value.from?.uid ? AVATAR_URL + playing.value.from.uid : undefined),
       emptyText: '暂无点歌',
       badges: playing.value.music.author?.length ? [{ text: playing.value.music.author.join('/'), tone: 'muted' }] : [],
+      progress: playback?.progress.value,
     }
   })
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { ArrowLeftRight } from 'lucide-vue-next'
+import { computed, onActivated, onMounted, ref } from 'vue'
 
 import { LANG_OPTIONS, useTranslate } from '@/composables/useTranslate'
 import { trackManageToolSuccess } from '@/shared/services/analytics'
@@ -7,7 +8,7 @@ import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Textarea } from '@/shared/ui/textarea'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { useMessage } from '@/shared/utils'
 
 const message = useMessage()
@@ -17,6 +18,17 @@ const { mode, modeOptions, sourceLang, sourceLangOptions, targetLang, translatin
 
 const sourceText = ref('')
 const resultText = ref('')
+
+function consumeOcrText() {
+  const { ocrText, ...state } = window.history.state ?? {}
+  if (typeof ocrText !== 'string') return
+  sourceText.value = ocrText
+  resultText.value = ''
+  window.history.replaceState(state, '')
+}
+
+onMounted(consumeOcrText)
+onActivated(consumeOcrText)
 
 const charCount = computed(() => sourceText.value.length)
 const charLimitExceeded = computed(() => mode.value === 'cloud' && charCount.value > 5000)
@@ -109,22 +121,11 @@ async function copyResult() {
             </SelectContent>
           </Select>
 
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  class="rounded-full"
-                  aria-label="交换原文和译文"
-                  @click="swapTexts"
-                >
-                  ⇄
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>交换原文和译文</TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          <SimpleTooltip content="交换原文和译文">
+            <Button variant="ghost" size="icon-sm" aria-label="交换原文和译文" @click="swapTexts">
+              <ArrowLeftRight class="size-3.5" />
+            </Button>
+          </SimpleTooltip>
 
           <span class="text-xs text-muted-foreground"> 目标语言 </span>
           <Select v-model="targetLang">

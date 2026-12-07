@@ -1,86 +1,147 @@
 <script setup lang="ts">
-import ArrowClockwise24Regular from '@vicons/fluent/es/ArrowClockwise24Regular'
-import Info24Filled from '@vicons/fluent/es/Info24Filled'
-import Search24Regular from '@vicons/fluent/es/Search24Regular'
-import Trophy24Filled from '@vicons/fluent/es/Trophy24Filled'
-import { format, formatDistanceToNow } from 'date-fns'
-import { zhCN } from 'date-fns/locale'
-import { IdCard } from 'lucide-vue-next'
-import { computed, onMounted, ref, watch } from 'vue'
+import { useClipboard } from '@vueuse/core'
+import {
+  CalendarCheck,
+  Check,
+  CheckCircle2,
+  Copy,
+  Flame,
+  IdCard,
+  RefreshCw,
+  Search,
+  Trophy,
+} from 'lucide-vue-next'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
-import { getApiCheckinKeyword, getApiCheckinRanking } from '@/api/generated/check-in/check-in'
+import {
+  getApiCheckinKeyword,
+  getApiCheckinRanking,
+  postApiCheckinCheckIn,
+} from '@/api/generated/check-in/check-in'
 import type { ResponseUserCheckInModel, ResponseUserInfo } from '@/api/generated/model'
+import { getApiPointUserGetAllPoint } from '@/api/generated/point/point'
 import PublicFanCardDialog from '@/apps/user/components/PublicFanCardDialog.vue'
-import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
+import { Card, CardContent } from '@/shared/ui/card'
 import { Empty } from '@/shared/ui/empty'
 import { Input } from '@/shared/ui/input'
 import { Pagination } from '@/shared/ui/pagination'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Spin } from '@/shared/ui/spin'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/shared/ui/table'
+import { Tabs, TabsList, TabsTrigger } from '@/shared/ui/tabs'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { toast } from '@/shared/utils'
+import { buildBiliAuthRoute } from '@/shared/utils/authRedirect'
+import { useBiliAuth } from '@/store/useBiliAuth'
+
+type CheckInPeriod = 'all' | 'today' | 'week' | 'month'
+
+interface ViewerCheckInStatus {
+  hasCheckedInToday: boolean
+  consecutiveDays: number
+  totalDays: number
+  points: number
+  todayRank?: number
+}
+
+const CHINA_OFFSET_MS = 8 * 60 * 60 * 1000
+const chinaDayFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Shanghai',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+const exactTimeFormatter = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai',
+  dateStyle: 'short',
+  timeStyle: 'medium',
+  hourCycle: 'h23',
+})
+const relativeTimeFormatter = new Intl.RelativeTimeFormat('zh-CN', { numeric: 'auto' })
 
 const props = defineProps<{
   userInfo: ResponseUserInfo | undefined
 }>()
 
+const route = useRoute()
+const router = useRouter()
+const biliAuth = useBiliAuth()
+const { copy, copied: copiedKeyword } = useClipboard({ copiedDuring: 1800 })
+
 const isLoading = ref(false)
+const loadError = ref<string | null>(null)
 const rankingData = ref<ResponseUserCheckInModel[]>([])
-const timeRange = ref('all')
+const timeRange = ref<CheckInPeriod>('all')
 const userFilter = ref('')
 const checkInKeyword = ref('签到')
 const pagination = ref({ page: 1, pageSize: 10 })
 
-// 公开粉丝名片查看弹窗
+const isStatusLoading = ref(false)
+const isCheckingIn = ref(false)
+const myStatus = ref<ViewerCheckInStatus | null>(null)
+
 const publicCardOpen = ref(false)
 const selectedCardOuid = ref<string | undefined>()
 const selectedCardName = ref('')
 
-function openPublicCard(item: ResponseUserCheckInModel) {
-  selectedCardOuid.value = item.ouId
-  selectedCardName.value = item.name
-  publicCardOpen.value = true
+const isBiliAuthed = computed(() => biliAuth.isAuthed && Boolean(biliAuth.biliAuth?.userId || biliAuth.biliAuth?.id))
+
+function normalizeTs(ts: number) {
+  return ts < 1e12 ? ts * 1000 : ts
 }
 
-const timeRangeOptions = [
-  { label: '全部时间', value: 'all' },
-  { label: '今日', value: 'today' },
-  { label: '本周', value: 'week' },
-  { label: '本月', value: 'month' },
-]
-const pageSizeOptions = [10, 20, 50].map((value) => ({ label: `${value} 条/页`, value: String(value) }))
+function getRangeStart(period: CheckInPeriod, now = Date.now()): number {
+  if (period === 'all') return 0
+  const local = new Date(now + CHINA_OFFSET_MS)
+  local.setUTCHours(0, 0, 0, 0)
+  if (period === 'week') local.setUTCDate(local.getUTCDate() - ((local.getUTCDay() + 6) % 7))
+  if (period === 'month') local.setUTCDate(1)
+  return local.getTime() - CHINA_OFFSET_MS
+}
 
-function getRangeStart(range: string) {
-  const now = new Date()
-  if (range === 'today') {
-    now.setHours(0, 0, 0, 0)
-    return now
-  }
-  if (range === 'week') {
-    now.setDate(now.getDate() - ((now.getDay() || 7) - 1))
-    now.setHours(0, 0, 0, 0)
-    return now
-  }
-  return new Date(now.getFullYear(), now.getMonth(), 1)
+function formatCheckInTime(timestamp: number) {
+  const ms = normalizeTs(timestamp)
+  const minutes = Math.round((ms - Date.now()) / 60_000)
+  const hours = Math.round(minutes / 60)
+  const days = Math.round(hours / 24)
+  const label =
+    Math.abs(minutes) < 60
+      ? relativeTimeFormatter.format(minutes, 'minute')
+      : Math.abs(hours) < 24
+        ? relativeTimeFormatter.format(hours, 'hour')
+        : relativeTimeFormatter.format(days, 'day')
+  return { label, exact: `${exactTimeFormatter.format(ms)}（北京时间）` }
 }
 
 const filteredRankingData = computed(() => {
   const keyword = userFilter.value.trim().toLocaleLowerCase()
-  const rangeStart = timeRange.value === 'all' ? undefined : getRangeStart(timeRange.value)
+  const rangeStart = getRangeStart(timeRange.value)
 
   return rankingData.value.filter((item) => {
-    const matchesRange = !rangeStart || new Date(item.lastCheckInTime) >= rangeStart
+    const matchesRange = rangeStart === 0 || normalizeTs(item.lastCheckInTime) >= rangeStart
     const matchesUser = !keyword || item.name.toLocaleLowerCase().includes(keyword)
     return matchesRange && matchesUser
   })
 })
 
+const topStreak = computed(() =>
+  rankingData.value.reduce((max, item) => Math.max(max, item.consecutiveDays), 0),
+)
+
 const pagedData = computed(() => {
   const { page, pageSize } = pagination.value
-  const startIndex = (page - 1) * pageSize
+  const totalPages = Math.max(1, Math.ceil(filteredRankingData.value.length / pageSize))
+  const currentPage = Math.min(page, totalPages)
+  const startIndex = (currentPage - 1) * pageSize
   return filteredRankingData.value.slice(startIndex, startIndex + pageSize).map((item, index) => ({
     ...item,
     rank: startIndex + index + 1,
@@ -91,275 +152,454 @@ watch([timeRange, userFilter, () => pagination.value.pageSize], () => {
   pagination.value.page = 1
 })
 
-async function loadCheckInRanking() {
-  isLoading.value = true
+function openPublicCard(item: ResponseUserCheckInModel) {
+  if (!item.ouId) return
+  selectedCardOuid.value = item.ouId
+  selectedCardName.value = item.name
+  publicCardOpen.value = true
+}
+
+function goBiliAuth() {
+  void router.push(buildBiliAuthRoute(route.fullPath))
+}
+
+async function copyKeyword() {
   try {
-    const response = await getApiCheckinRanking({
-      vId: props.userInfo?.id,
-      count: 100,
-    })
+    await copy(checkInKeyword.value)
+    toast.success(`已复制签到口令：${checkInKeyword.value}`)
+  } catch {
+    toast.error('复制口令失败，请手动复制')
+  }
+}
 
+async function loadCheckInRanking() {
+  const vId = props.userInfo?.id
+  if (!vId) return
+  isLoading.value = true
+  loadError.value = null
+  try {
+    const response = await getApiCheckinRanking({ vId, count: 100 })
     if (response.code !== 200) {
-      rankingData.value = []
-      toast.error(`获取签到排行榜失败: ${response.message}`)
-      return
+      throw new Error(response.message || '获取签到排行榜失败')
     }
-
-    rankingData.value = response.data
-    pagination.value.page = 1
+    rankingData.value = response.data ?? []
   } catch (error) {
-    console.error('加载签到排行榜失败:', error)
     rankingData.value = []
+    loadError.value = error instanceof Error ? error.message : '获取签到排行榜失败'
   } finally {
     isLoading.value = false
   }
 }
 
 async function fetchCheckInKeyword() {
-  if (!props.userInfo?.id) return
-
+  const vId = props.userInfo?.id
+  if (!vId) return
   try {
-    const response = await getApiCheckinKeyword({
-      vId: props.userInfo.id,
-    })
-    if (response.code === 200) checkInKeyword.value = response.data.keyword
+    const response = await getApiCheckinKeyword({ vId })
+    if (response.code === 200 && response.data?.keyword) {
+      checkInKeyword.value = response.data.keyword
+    }
   } catch (error) {
     console.error('获取签到关键词失败:', error)
   }
 }
 
-function formatRelativeTime(dateStr: string | number) {
+async function loadViewerStatus() {
+  const vId = props.userInfo?.id
+  if (!vId) {
+    myStatus.value = null
+    return
+  }
+  await biliAuth.sessionReady
+  if (biliAuth.currentToken && !biliAuth.usesAccountIdentity && !biliAuth.biliAuth?.id && !biliAuth.isInvalid) {
+    await biliAuth.getAuthInfo()
+  }
+  if (!isBiliAuthed.value) {
+    myStatus.value = null
+    return
+  }
+
+  isStatusLoading.value = true
   try {
-    return formatDistanceToNow(new Date(dateStr), { addSuffix: true, locale: zhCN })
-  } catch {
-    return String(dateStr)
+    const headers = Object.fromEntries(await biliAuth.getBiliAuthHeaders())
+    const response = await getApiPointUserGetAllPoint({ headers })
+    if (response.code !== 200) {
+      myStatus.value = null
+      return
+    }
+    const summary = response.data?.find((entry) => entry.owner.id === vId)
+    if (!summary) {
+      myStatus.value = {
+        hasCheckedInToday: false,
+        consecutiveDays: 0,
+        totalDays: 0,
+        points: 0,
+      }
+      return
+    }
+    const lastTs = summary.lastCheckInAt ? normalizeTs(summary.lastCheckInAt) : null
+    const today = chinaDayFormatter.format(Date.now())
+    myStatus.value = {
+      hasCheckedInToday: lastTs !== null && chinaDayFormatter.format(lastTs) === today,
+      consecutiveDays: summary.consecutiveCheckInDays ?? 0,
+      totalDays: summary.totalCheckInDays ?? 0,
+      points: summary.points ?? 0,
+    }
+  } catch (error) {
+    console.error('获取观众签到状态失败:', error)
+    myStatus.value = null
+  } finally {
+    isStatusLoading.value = false
   }
 }
 
-function formatDateTime(dateStr: string | number) {
+async function handleCheckIn() {
+  const vId = props.userInfo?.id
+  if (!vId || isCheckingIn.value || myStatus.value?.hasCheckedInToday) return
+  isCheckingIn.value = true
   try {
-    return format(new Date(dateStr), 'yyyy-MM-dd HH:mm:ss')
-  } catch {
-    return String(dateStr)
+    const headers = Object.fromEntries(await biliAuth.getBiliAuthHeaders())
+    const response = await postApiCheckinCheckIn({ vId }, { headers })
+    if (response.code !== 200) {
+      throw new Error(response.message || '签到失败')
+    }
+    const res = response.data
+    if (!res.success) {
+      toast.warning(res.message || '今日已完成签到')
+      void loadViewerStatus()
+      return
+    }
+    myStatus.value = {
+      hasCheckedInToday: true,
+      consecutiveDays: res.consecutiveDays,
+      totalDays: (myStatus.value?.totalDays ?? 0) + 1,
+      points: res.points,
+      todayRank: res.todayRank,
+    }
+    toast.success(res.message || '今日签到成功')
+    await Promise.all([loadCheckInRanking(), loadViewerStatus()])
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : '签到失败')
+  } finally {
+    isCheckingIn.value = false
   }
 }
 
-onMounted(() => {
-  void fetchCheckInKeyword()
-  void loadCheckInRanking()
+watch(
+  () => props.userInfo?.id,
+  (vId) => {
+    pagination.value.page = 1
+    if (!vId) return
+    void Promise.all([fetchCheckInKeyword(), loadCheckInRanking(), loadViewerStatus()])
+  },
+  { immediate: true },
+)
+
+watch(isBiliAuthed, () => {
+  void loadViewerStatus()
 })
 </script>
 
 <template>
-  <TooltipProvider>
-    <Card class="ranking-card shadow-xs space-y-4">
-      <CardHeader class="pb-3 border-b border-border/60">
-        <div class="ranking-title flex-between">
-          <div class="flex items-center gap-2">
-            <component
-              :is="Trophy24Filled"
-              class="size-5 text-amber-500"
-            />
-            <CardTitle class="text-base">签到排行榜</CardTitle>
+  <div class="flex min-w-0 flex-col gap-4">
+    <!-- 顶部标题与周期切换 -->
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="min-w-0">
+        <h1 class="m-0 flex items-center gap-2 text-lg font-bold text-foreground">
+          <Trophy class="size-5 shrink-0 text-primary" />
+          <span class="truncate">每日打卡与签到排行</span>
+        </h1>
+        <p class="m-0 mt-0.5 text-xs text-muted-foreground">
+          支持网页直接打卡或在直播间发送签到口令，累计连续签到天数与积分；点击观众名可查看粉丝名片。
+        </p>
+      </div>
+
+      <Tabs v-model="timeRange">
+        <TabsList>
+          <TabsTrigger value="all">全部</TabsTrigger>
+          <TabsTrigger value="today">今日</TabsTrigger>
+          <TabsTrigger value="week">本周</TabsTrigger>
+          <TabsTrigger value="month">本月</TabsTrigger>
+        </TabsList>
+      </Tabs>
+    </div>
+
+    <!-- 今日网页签到打卡卡片 -->
+    <Card class="border-primary/35 bg-primary/5">
+      <CardContent class="flex flex-wrap items-center justify-between gap-3 p-3.5">
+        <div class="min-w-0 space-y-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-sm font-semibold text-foreground">今日签到打卡</span>
+            <Badge
+              v-if="myStatus?.hasCheckedInToday"
+              variant="default"
+              size="sm"
+              class="gap-1"
+            >
+              <CheckCircle2 class="size-3" />
+              <span>今日已打卡</span>
+            </Badge>
+            <Badge
+              v-if="myStatus?.todayRank"
+              variant="secondary"
+              size="sm"
+              class="tabular-nums"
+            >
+              今日第 {{ myStatus.todayRank }} 位
+            </Badge>
           </div>
-          <span
-            v-if="rankingData.length"
-            class="ranking-count text-xs text-muted-foreground font-mono"
-          >
-            {{ filteredRankingData.length }} 人
-          </span>
+          <div class="text-xs text-muted-foreground">
+            <template v-if="isBiliAuthed">
+              <span v-if="isStatusLoading && !myStatus">正在同步当前频道签到状态…</span>
+              <span v-else-if="myStatus">
+                连续签到 {{ myStatus.consecutiveDays }} 天 · 累计 {{ myStatus.totalDays }} 天 · 当前积分
+                {{ myStatus.points.toLocaleString() }}
+              </span>
+              <span v-else>已完成 B 站观众认证，可点击右侧按钮在本频道打卡。</span>
+            </template>
+            <span v-else>完成观众 B 站身份认证后即可一键网页签到并累计连签积分。</span>
+          </div>
         </div>
-      </CardHeader>
 
-      <CardContent class="space-y-4 text-xs">
-        <div class="filter-bar flex flex-wrap items-center gap-2">
-          <Select v-model="timeRange">
-            <SelectTrigger class="w-28">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem
-                v-for="opt in timeRangeOptions"
-                :key="opt.value"
-                :value="opt.value"
-              >
-                {{ opt.label }}
-              </SelectItem>
-            </SelectContent>
-          </Select>
-
-          <div class="relative flex-1 min-w-36">
-            <component
-              :is="Search24Regular"
-              class="size-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
-            />
-            <Input
-              v-model="userFilter"
-              placeholder="搜索用户"
-              class="pl-8 w-full"
-            />
-          </div>
-
+        <div class="flex flex-wrap items-center gap-2">
           <Button
-            class="flex items-center gap-1"
+            v-if="isBiliAuthed"
+            :disabled="isCheckingIn || Boolean(myStatus?.hasCheckedInToday) || !props.userInfo?.id"
+            @click="handleCheckIn"
+          >
+            <CalendarCheck class="size-3.5" />
+            <span>
+              {{
+                isCheckingIn
+                  ? '打卡中...'
+                  : myStatus?.hasCheckedInToday
+                    ? '今日已签到'
+                    : '立即每日签到'
+              }}
+            </span>
+          </Button>
+          <Button
+            v-else
+            @click="goBiliAuth"
+          >
+            认证 B 站账号并签到
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+
+    <!-- 核心指标概览 -->
+    <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+      <Card class="min-w-0">
+        <CardContent class="flex flex-col gap-1 p-2.5">
+          <div class="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+            <span class="truncate">上榜人数</span>
+            <Trophy class="size-3.5 shrink-0 opacity-75" />
+          </div>
+          <div class="truncate text-base font-semibold tabular-nums leading-tight text-foreground">
+            {{ filteredRankingData.length }}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card class="min-w-0">
+        <CardContent class="flex flex-col gap-1 p-2.5">
+          <div class="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+            <span class="truncate">最高连签</span>
+            <Flame class="size-3.5 shrink-0 opacity-75" />
+          </div>
+          <div class="truncate text-base font-semibold tabular-nums leading-tight text-foreground">
+            {{ topStreak }} 天
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card class="col-span-2 min-w-0 sm:col-span-1">
+        <CardContent class="flex flex-col gap-1 p-2.5">
+          <div class="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+            <span class="truncate">弹幕口令</span>
+            <CalendarCheck class="size-3.5 shrink-0 opacity-75" />
+          </div>
+          <div class="truncate text-base font-semibold tabular-nums leading-tight text-foreground">
+            {{ checkInKeyword }}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+
+    <!-- 搜索与口令工具栏 -->
+    <Card>
+      <CardContent class="flex flex-wrap items-center justify-between gap-2 p-3">
+        <div class="relative min-w-44 flex-1">
+          <Search class="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            v-model="userFilter"
+            placeholder="搜索榜单用户名..."
+            aria-label="搜索签到用户"
+            class="w-full pl-8"
+          />
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="xs"
+            @click="copyKeyword"
+          >
+            <Check
+              v-if="copiedKeyword"
+              class="size-3.5 text-emerald-500"
+            />
+            <Copy
+              v-else
+              class="size-3.5"
+            />
+            <span>{{ copiedKeyword ? '已复制口令' : `复制口令「${checkInKeyword}」` }}</span>
+          </Button>
+          <Button
+            variant="outline"
+            size="xs"
             :disabled="isLoading"
             @click="loadCheckInRanking"
           >
-            <component
-              :is="ArrowClockwise24Regular"
+            <RefreshCw
               class="size-3.5"
               :class="{ 'animate-spin': isLoading }"
             />
-            刷新
+            <span>刷新</span>
           </Button>
         </div>
+      </CardContent>
+    </Card>
 
-        <div
-          v-if="isLoading"
-          class="py-16 flex justify-center"
-        >
-          <Spin />
-        </div>
+    <!-- 排行榜主体 -->
+    <Card v-if="isLoading">
+      <CardContent class="flex-center py-12">
+        <Spin />
+      </CardContent>
+    </Card>
 
-        <Empty
-          v-else-if="rankingData.length === 0"
-          class="empty-data py-10"
-          description="暂无签到数据"
-        />
-        <Empty
-          v-else-if="filteredRankingData.length === 0"
-          class="empty-data py-10"
-          description="没有符合条件的用户"
-        />
-
-        <div
-          v-else
-          class="ranking-table space-y-2"
-          role="table"
-          aria-label="签到排行榜"
-        >
-          <div
-            class="grid grid-cols-[48px_1.5fr_1fr_1fr_1fr_1.2fr] gap-2 items-center max-[640px]:grid-cols-[36px_1.5fr_1fr_1fr] py-2 px-3 text-muted-foreground font-medium text-[11px] border-b border-border/60"
-            role="row"
-          >
-            <span>排名</span>
-            <span>用户</span>
-            <span>连续签到</span>
-            <span>本月签到</span>
-            <span>总签到</span>
-            <span>最近签到</span>
-          </div>
-
-          <TransitionGroup
-            name="ranking-row"
-            tag="div"
-            class="ranking-body space-y-1"
-          >
-            <div
-              v-for="(item, index) in pagedData"
-              :key="item.ouId"
-              class="grid grid-cols-[48px_1.5fr_1fr_1fr_1fr_1.2fr] gap-2 items-center max-[640px]:grid-cols-[36px_1.5fr_1fr_1fr] py-2 px-3 rounded-lg hover:bg-muted/40 transition"
-              :class="{ 'bg-amber-500/5 font-medium': item.rank <= 3 }"
-              :style="{ '--row-index': index }"
-              role="row"
+    <Card v-else-if="loadError">
+      <CardContent class="p-4">
+        <Empty :description="loadError">
+          <template #extra>
+            <Button
+              variant="outline"
+              @click="loadCheckInRanking"
             >
-              <div class="rank-cell">
-                <span
-                  class="rank-number inline-flex-center size-5 rounded-full text-xs font-mono font-bold"
-                  :class="{
-                    'bg-amber-500 text-white': item.rank === 1,
-                    'bg-slate-400 text-white': item.rank === 2,
-                    'bg-amber-700 text-white': item.rank === 3,
-                    'text-muted-foreground': item.rank > 3,
-                  }"
-                >
-                  {{ item.rank }}
-                </span>
-              </div>
+              重试
+            </Button>
+          </template>
+        </Empty>
+      </CardContent>
+    </Card>
 
-              <div class="user-cell flex items-center gap-1.5 truncate">
-                <button
-                  type="button"
-                  class="inline-flex items-center gap-1 min-w-0 text-left hover:text-primary transition-colors group"
+    <Card v-else-if="filteredRankingData.length === 0">
+      <CardContent class="p-4">
+        <Empty :description="rankingData.length === 0 ? '暂无签到数据' : '当前筛选条件下没有签到记录'" />
+      </CardContent>
+    </Card>
+
+    <Card
+      v-else
+      class="overflow-hidden"
+    >
+      <Table
+        aria-label="签到排行榜"
+        class="table-fixed"
+      >
+        <TableHeader>
+          <TableRow>
+            <TableHead class="w-11 px-2 whitespace-nowrap sm:w-14 sm:px-3">排名</TableHead>
+            <TableHead class="px-1.5 whitespace-nowrap sm:px-3">观众</TableHead>
+            <TableHead class="w-[62px] px-1.5 text-right whitespace-nowrap sm:w-24 sm:px-3">连续签到</TableHead>
+            <TableHead class="hidden w-24 text-right whitespace-nowrap sm:table-cell">本月签到</TableHead>
+            <TableHead class="w-[66px] pl-1.5 pr-2.5 text-right whitespace-nowrap sm:w-24 sm:px-3">累计签到</TableHead>
+            <TableHead class="hidden w-28 text-right whitespace-nowrap sm:table-cell">最近签到</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow
+            v-for="item in pagedData"
+            :key="item.ouId ?? `${item.name}-${item.rank}`"
+          >
+            <TableCell class="px-2 sm:px-3">
+              <Badge
+                :variant="item.rank <= 3 ? 'default' : 'secondary'"
+                size="sm"
+                class="tabular-nums"
+              >
+                #{{ item.rank }}
+              </Badge>
+            </TableCell>
+            <TableCell class="px-1.5 sm:px-3">
+              <div class="flex min-w-0 items-center gap-1.5">
+                <Button
+                  v-if="item.ouId"
+                  variant="ghost"
+                  size="xs"
+                  class="h-auto max-w-full min-w-0 justify-start gap-1 px-0 py-0.5 font-medium"
+                  :aria-label="`查看${item.name}的公开粉丝名片`"
                   @click="openPublicCard(item)"
                 >
-                  <strong class="user-name text-foreground group-hover:text-primary truncate">{{ item.name }}</strong>
-                  <IdCard class="size-3.5 text-muted-foreground/60 group-hover:text-primary shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
-                </button>
+                  <span class="truncate">{{ item.name }}</span>
+                  <IdCard class="size-3.5 shrink-0 text-muted-foreground" />
+                </Button>
+                <span
+                  v-else
+                  class="truncate font-medium"
+                >
+                  {{ item.name }}
+                </span>
                 <Badge
                   v-if="item.isAuthed"
-                  variant="secondary"
+                  variant="outline"
                   size="xs"
-                  class="bg-emerald-500/10 text-emerald-600"
+                  class="hidden shrink-0 sm:inline-flex"
                 >
                   已认证
                 </Badge>
               </div>
+            </TableCell>
+            <TableCell class="px-1.5 text-right tabular-nums sm:px-3">
+              {{ item.consecutiveDays }} 天
+            </TableCell>
+            <TableCell class="hidden text-right tabular-nums sm:table-cell">
+              {{ item.monthlyCheckInCount ?? 0 }} 次
+            </TableCell>
+            <TableCell class="pl-1.5 pr-2.5 text-right tabular-nums sm:px-3">
+              {{ item.totalCheckInCount ?? 0 }} 次
+            </TableCell>
+            <TableCell class="hidden text-right tabular-nums sm:table-cell">
+              <SimpleTooltip
+                v-if="item.lastCheckInTime > 0"
+                :content="formatCheckInTime(item.lastCheckInTime).exact"
+              >
+                <span class="cursor-help text-muted-foreground hover:text-foreground">
+                  {{ formatCheckInTime(item.lastCheckInTime).label }}
+                </span>
+              </SimpleTooltip>
+              <span
+                v-else
+                class="text-muted-foreground"
+              >
+                —
+              </span>
+            </TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
 
-              <div class="metric-cell streak-cell flex items-baseline gap-0.5">
-                <strong class="text-primary font-mono">{{ item.consecutiveDays }}</strong>
-                <span class="metric-unit text-[10px] text-muted-foreground">天</span>
-              </div>
-              <div class="flex items-baseline gap-0.5 max-[640px]:hidden">
-                <strong class="font-mono text-foreground">{{ item.monthlyCheckInCount ?? 0 }}</strong>
-                <span class="metric-unit text-[10px] text-muted-foreground">次</span>
-              </div>
-              <div class="metric-cell total-cell flex items-baseline gap-0.5">
-                <strong class="font-mono text-foreground">{{ item.totalCheckInCount ?? 0 }}</strong>
-                <span class="metric-unit text-[10px] text-muted-foreground">次</span>
-              </div>
-              <div class="text-muted-foreground max-[640px]:hidden">
-                <Tooltip>
-                  <TooltipTrigger as-child>
-                    <span class="cursor-help hover:text-foreground">
-                      {{ formatRelativeTime(item.lastCheckInTime) }}
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    {{ formatDateTime(item.lastCheckInTime) }}
-                  </TooltipContent>
-                </Tooltip>
-              </div>
-            </div>
-          </TransitionGroup>
-
-          <div class="ranking-footer flex-between pt-3 border-t border-border/50">
-            <Pagination
-              :total="filteredRankingData.length"
-              :items-per-page="pagination.pageSize"
-              :page="pagination.page"
-              @update:page="pagination.page = $event"
-            />
-            <Select
-              :model-value="String(pagination.pageSize)"
-              @update:model-value="pagination.pageSize = Number($event)"
-            >
-              <SelectTrigger class="w-24">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem
-                  v-for="opt in pageSizeOptions"
-                  :key="opt.value"
-                  :value="opt.value"
-                >
-                  {{ opt.label }}
-                </SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        <Alert class="ranking-info bg-muted/40 border-border/80">
-          <component
-            :is="Info24Filled"
-            class="size-4 text-primary"
-          />
-          <AlertDescription class="text-muted-foreground ml-2">
-            签到可获得积分，连续签到有额外奖励。发送“{{ checkInKeyword }}”即可参与签到；点击用户名可查看其公开粉丝名片。
-          </AlertDescription>
-        </Alert>
-      </CardContent>
+      <div class="border-t border-border p-3">
+        <Pagination
+          :total="filteredRankingData.length"
+          :page="pagination.page"
+          :page-size="pagination.pageSize"
+          :page-sizes="[10, 20, 50]"
+          show-size-picker
+          @update:page="pagination.page = $event"
+          @update:page-size="pagination.pageSize = $event"
+        />
+      </div>
     </Card>
 
     <PublicFanCardDialog
@@ -368,5 +608,5 @@ onMounted(() => {
       :ouid="selectedCardOuid"
       :fallback-name="selectedCardName"
     />
-  </TooltipProvider>
+  </div>
 </template>

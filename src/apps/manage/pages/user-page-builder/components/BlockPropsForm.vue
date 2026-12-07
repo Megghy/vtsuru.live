@@ -2,8 +2,9 @@
 import type { Component } from 'vue'
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 
+import { resolveBlockSlot, resolvePageLayout } from '@/apps/user-page/block/pageLayout'
 import { isBlockPropertyAvailable } from '@/apps/user-page/block/propertyCapabilities'
-import type { BlockNode, BlockType, BlockVisibility } from '@/apps/user-page/block/schema'
+import type { BlockLayoutSlot, BlockNode, BlockType, BlockVisibility } from '@/apps/user-page/block/schema'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/shared/ui/accordion'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
@@ -14,6 +15,7 @@ import { NumberField } from '@/shared/ui/number-field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { Switch } from '@/shared/ui/switch'
+import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 
 import { useBlockPropsEditor } from './block-props-editors/useBlockPropsEditor'
 import PropsGrid from './PropsGrid.vue'
@@ -146,9 +148,29 @@ function findParentGridColumns(blocks: BlockNode[], targetId: string): number | 
   return null
 }
 
+const pageLayoutMeta = computed(() => resolvePageLayout(editor.currentProject.value?.layout))
+
+const isTopLevelBlock = computed(() => {
+  const blocks = editor.currentProject.value?.blocks
+  if (!blocks) return false
+  return blocks.some((item) => item.id === props.block.id)
+})
+
+const currentBlockSlot = computed<BlockLayoutSlot>(() =>
+  resolveBlockSlot(props.block, pageLayoutMeta.value.mode),
+)
+
+function handleSlotChange(value: unknown) {
+  if (value !== 'main' && value !== 'aside' && value !== 'banner') return
+  editor.setBlockSlot(props.block.id, value)
+}
+
+const isTopLevelBento = computed(() => isTopLevelBlock.value && pageLayoutMeta.value.isBento)
+
 const parentGridColumns = computed(() => {
   const blocks = editor.currentProject.value?.blocks
   if (!blocks) return null
+  if (isTopLevelBento.value) return pageLayoutMeta.value.columns
   return findParentGridColumns(blocks, props.block.id)
 })
 
@@ -266,14 +288,51 @@ function visibilityModel<Key extends 'liveState' | 'device'>(key: Key) {
 
 <template>
   <div class="flex flex-col gap-3">
-    <!-- Bento 网格跨度（仅当位于 grid 布局容器内时自动显示） -->
+    <!-- 页面双栏区域归属（仅顶层区块在侧栏/通栏+侧栏版式下显示） -->
+    <div
+      v-if="isTopLevelBlock && pageLayoutMeta.hasSidebar"
+      class="rounded-lg border border-border bg-muted/30 p-3 space-y-2"
+    >
+      <FormField label="所在版式区域">
+        <ToggleGroup
+          type="single"
+          :model-value="currentBlockSlot"
+          class="w-full"
+          @update:model-value="handleSlotChange"
+        >
+          <ToggleGroupItem
+            v-if="pageLayoutMeta.hasBanner"
+            value="banner"
+            class="flex-1"
+          >
+            顶部通栏
+          </ToggleGroupItem>
+          <ToggleGroupItem
+            value="aside"
+            class="flex-1"
+          >
+            侧边栏
+          </ToggleGroupItem>
+          <ToggleGroupItem
+            value="main"
+            class="flex-1"
+          >
+            主内容区
+          </ToggleGroupItem>
+        </ToggleGroup>
+      </FormField>
+    </div>
+
+    <!-- Bento 网格跨度（位于 grid 布局容器内或整页 Bento 顶层时显示） -->
     <div
       v-if="parentGridColumns !== null"
       class="rounded-lg border border-border bg-muted/30 p-3 space-y-2"
     >
       <div class="flex-between">
         <span class="text-xs font-semibold text-foreground">Bento 网格占位</span>
-        <span class="text-[11px] text-muted-foreground tabular-nums">父网格共 {{ parentGridColumns }} 列</span>
+        <span class="text-[11px] text-muted-foreground tabular-nums">
+          {{ isTopLevelBento ? '页面 Bento' : '父网格' }}共 {{ parentGridColumns }} 列
+        </span>
       </div>
       <div class="grid grid-cols-2 gap-2">
         <FormField

@@ -1,3 +1,4 @@
+import type { DanmujiPreset, DanmujiRenderMode } from '@/shared/danmujiStyle'
 import { getObsComponentById } from '@/apps/obs-store/registry'
 import type { ObsComponentResolution } from '@/apps/obs-store/registry/types'
 import type { GamepadType } from '@/types/gamepad'
@@ -223,7 +224,8 @@ export interface ObsModuleLayer extends ObsSceneLayerBase {
     /** 弹幕投票最大条数 */
     maxDisplay?: number
     /** 弹幕机快捷参数 */
-    danmujiPreset?: 'classic' | 'bubble' | 'minimal'
+    danmujiRenderMode?: DanmujiRenderMode
+    danmujiPreset?: DanmujiPreset
     danmujiFontSize?: number
     danmujiFontFamily?: string
     danmujiOpacity?: number
@@ -922,6 +924,7 @@ export function createObsModuleLayer(
       speedMultiplier: 1,
       maxDisplay: 6,
       voteLayout: 'auto',
+      danmujiRenderMode: 'youtube',
       danmujiPreset: 'classic',
       danmujiFontSize: 18,
       danmujiOpacity: 1,

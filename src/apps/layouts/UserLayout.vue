@@ -26,6 +26,7 @@ import {
 } from '@/apps/user-page/api'
 import { getPageBackgroundCssVars, getUserPageThemeCssVars, resolvePageBackground } from '@/apps/user-page/background'
 import { inspectCustomCss } from '@/apps/user-page/block/customHtmlRuntime'
+import { isWidePageLayout } from '@/apps/user-page/block/pageLayout'
 import { validateRenderableBlockPageProject } from '@/apps/user-page/block/schema'
 import { usePageCanvasColor } from '@/apps/user-page/canvasColor'
 import ImmersivePageDock from '@/apps/user-page/components/ImmersivePageDock.vue'
@@ -234,6 +235,13 @@ const currentBlockValidation = computed(() => {
   if (currentUserPageMode.value !== 'block') return null
   return validateRenderableBlockPageProject((currentUserPageConfig.value as any)?.block)
 })
+
+const isWideBlockPage = computed(
+  () =>
+    currentUserPageMode.value === 'block' &&
+    currentBlockValidation.value?.ok === true &&
+    isWidePageLayout(currentBlockValidation.value.project),
+)
 
 const seoTitle = computed(() => {
   if (loadStatus.value === 'not-found') return '用户页面不存在 · VTSURU'
@@ -1039,7 +1047,8 @@ function scrollToTop() {
                 v-if="viewRoute.meta.pageContainer !== 'none'"
                 class="w-full mx-auto flex flex-col gap-[var(--vtsuru-page-spacing,16px)]"
                 :class="{
-                  'max-w-[var(--vtsuru-page-max-width,820px)]': !isImmersiveCustomPage,
+                  'max-w-[var(--vtsuru-page-max-width,820px)]': !isImmersiveCustomPage && !isWideBlockPage,
+                  'max-w-[var(--vtsuru-page-max-width,1140px)]': !isImmersiveCustomPage && isWideBlockPage,
                   '[--vtsuru-page-max-width:880px]': viewRoute.meta.pageWidth === 'md',
                   '[--vtsuru-page-max-width:1080px]': viewRoute.meta.pageWidth === 'lg',
                   '[--vtsuru-page-max-width:1440px]': viewRoute.meta.pageWidth === 'xl',

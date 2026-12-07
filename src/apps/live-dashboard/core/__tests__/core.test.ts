@@ -4,7 +4,7 @@ import { EventDataTypes } from '@/api/generated/model'
 
 import { CardGrid } from '../cardGrid'
 import { parseMessage } from '../message'
-import { createSearchPredicate, parseSearch } from '../search'
+import { collapseRepeatedDanmaku, createSearchPredicate, parseSearch } from '../search'
 import type { DashboardEvent } from '../types'
 
 let seq = 0
@@ -64,6 +64,33 @@ describe('search', () => {
   it('searches notes', () => {
     expect(match('note:字幕组', ev({}), '字幕组组长')).toBe(true)
     expect(match('组长', ev({}), '字幕组组长')).toBe(true)
+  })
+
+  it('supports ouid and time DSL', () => {
+    const base = new Date(2026, 11, 6, 20, 30, 0).getTime()
+    const recent = ev({ ouid: 'open-42', time: base - 5 * 60_000 })
+    const old = ev({ ouid: 'open-99', time: base - 2 * 3_600_000 })
+    expect(match('ouid:open-42', recent)).toBe(true)
+    expect(match('ouid:open-42', old)).toBe(false)
+    expect(createSearchPredicate('time:10m', () => undefined, base)?.(recent)).toBe(true)
+    expect(createSearchPredicate('time:10m', () => undefined, base)?.(old)).toBe(false)
+    expect(createSearchPredicate('time:20:00..21:00', () => undefined, base)?.(recent)).toBe(true)
+    expect(createSearchPredicate('time:20:00..21:00', () => undefined, base)?.(old)).toBe(false)
+  })
+})
+
+describe('collapseRepeatedDanmaku', () => {
+  it('在 15 秒滑窗内折叠非连续相同弹幕并保留原始条目', () => {
+    const a1 = ev({ msg: '草', time: 1000 })
+    const b1 = ev({ msg: '哈哈哈', time: 2000 })
+    const a2 = ev({ msg: ' 草 ', time: 6000 })
+    const a3 = ev({ msg: '草', time: 30_000 })
+    const collapsed = collapseRepeatedDanmaku([a1, b1, a2, a3], 15_000)
+    expect(collapsed.length).toBe(3)
+    expect(collapsed[0].repeatCount).toBe(2)
+    expect(collapsed[0].collapsedEvents?.map((e) => e.key)).toEqual([a1.key, a2.key])
+    expect(collapsed[1].repeatCount).toBe(1)
+    expect(collapsed[2].repeatCount).toBe(1)
   })
 })
 

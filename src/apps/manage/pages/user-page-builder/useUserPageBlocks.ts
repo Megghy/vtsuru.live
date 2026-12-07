@@ -2,8 +2,22 @@ import { useStorage } from '@vueuse/core'
 import type { ComputedRef, Ref } from 'vue'
 import { computed } from 'vue'
 
+import type {
+  CanvasDropPayload,
+  CanvasDropSlotPayload,
+  QuickLayoutActionPayload,
+} from '@/apps/user-page/block/canvasInteraction'
+import { getLayoutColumnTemplateMeta, resolvePageLayout } from '@/apps/user-page/block/pageLayout'
 import { createBlockNode } from '@/apps/user-page/block/registry'
-import type { BlockNode, BlockPageProject, BlockType } from '@/apps/user-page/block/schema'
+import type {
+  BlockLayoutSlot,
+  BlockNode,
+  BlockPageProject,
+  BlockType,
+  LayoutColumnTemplate,
+  PageLayoutConfig,
+  PageLayoutMode,
+} from '@/apps/user-page/block/schema'
 import { usePersistedStorage } from '@/shared/storage/persist'
 
 import { cloneBlockNode, createId, deepCloneJson } from './editorHelpers'
@@ -107,6 +121,11 @@ export function useUserPageBlocks(opts: UseUserPageBlocksOptions) {
     if (propsObj.layout !== 'row' && propsObj.layout !== 'column' && propsObj.layout !== 'grid') propsObj.layout = 'row'
     if (typeof propsObj.wrap !== 'boolean') propsObj.wrap = true
     if (typeof propsObj.gap !== 'number' || !Number.isFinite(propsObj.gap) || propsObj.gap < 0) propsObj.gap = 12
+    const templateMeta = getLayoutColumnTemplateMeta(propsObj.columnTemplate)
+    if (!templateMeta) propsObj.columnTemplate = 'equal'
+    else if (propsObj.layout === 'grid' && templateMeta.columns) {
+      propsObj.columns = templateMeta.columns
+    }
     if (
       typeof propsObj.columns !== 'number' ||
       !Number.isFinite(propsObj.columns) ||
@@ -124,6 +143,7 @@ export function useUserPageBlocks(opts: UseUserPageBlocksOptions) {
       wrap: boolean
       gap: number
       columns: number
+      columnTemplate: LayoutColumnTemplate
       maxWidth: string
       justify: 'start' | 'center' | 'end' | 'between' | 'around' | 'evenly'
       align: 'start' | 'center' | 'end' | 'stretch'
@@ -180,6 +200,7 @@ export function useUserPageBlocks(opts: UseUserPageBlocksOptions) {
     }
     opts.history.batch(() => {
       source.list.splice(source.index, 1)
+      delete block.slot
       if (target === 'top') project.blocks.unshift(block)
       else if (target === 'bottom') project.blocks.push(block)
       else if (targetLayout) ensureLayoutProps(targetLayout).children.push(block)
@@ -464,9 +485,220 @@ export function useUserPageBlocks(opts: UseUserPageBlocksOptions) {
 
     const children = getLayoutChildrenReadonly(layout) ?? []
     opts.history.batch(() => {
+      if (layout.slot) {
+        children.forEach((child) => {
+          if (!child.slot) child.slot = layout.slot
+        })
+      }
       // 移除 layout 本身，并在其位置插入所有子元素
       loc.list.splice(loc.index, 1, ...children)
       opts.selectedBlockIds.value = children.map((c) => c.id)
+    })
+  }
+
+  function ensureProjectLayout(project: BlockPageProject): PageLayoutConfig {
+    if (!project.layout || typeof project.layout !== 'object' || Array.isArray(project.layout)) {
+      project.layout = {}
+    }
+    return project.layout
+  }
+
+  function setPageLayoutMode(mode: PageLayoutMode) {
+    const p = opts.currentProject.value
+    if (!p) return
+    opts.history.batch(() => {
+      if (mode === 'stack') {
+        if (p.layout) {
+          p.layout.mode = 'stack'
+        }
+        return
+      }
+      const layoutCfg = ensureProjectLayout(p)
+      layoutCfg.mode = mode
+      const meta = resolvePageLayout(layoutCfg)
+      if (meta.hasBanner && !p.blocks.some((b) => b.slot === 'banner')) {
+        const bannerCandidate = p.blocks.find((b) => b.type === 'profile' || b.type === 'biliInfo' || b.type === 'heading')
+        if (bannerCandidate) bannerCandidate.slot = 'banner'
+      }
+      if (meta.hasSidebar && !p.blocks.some((b) => b.slot === 'aside')) {
+        const asideCandidate =
+          p.blocks.find((b) => b.slot !== 'banner' && (b.type === 'profile' || b.type === 'biliInfo')) ??
+          p.blocks.find((b) => b.slot !== 'banner' && (b.type === 'liveStatus' || b.type === 'socialLinks'))
+        if (asideCandidate) asideCandidate.slot = 'aside'
+      }
+    })
+  }
+
+  function updatePageLayout(patch: Partial<PageLayoutConfig>) {
+    const p = opts.currentProject.value
+    if (!p) return
+    opts.history.batch(() => {
+      const layoutCfg = ensureProjectLayout(p)
+      Object.assign(layoutCfg, patch)
+    })
+  }
+
+  function setBlockSlot(blockId: string, slot: BlockLayoutSlot) {
+    const p = opts.currentProject.value
+    if (!p) return
+    const loc = findBlockLocation(p, blockId)
+    if (!loc) return
+    opts.history.batch(() => {
+      const node = loc.list[loc.index]
+      if (loc.parentLayout) {
+        loc.list.splice(loc.index, 1)
+        p.blocks.push(node)
+        pruneEmptyLayouts(p)
+      }
+      if (slot === 'main') delete node.slot
+      else node.slot = slot
+    })
+  }
+
+  function getDepthById(p: BlockPageProject, id: string): number {
+    const loc = findBlockLocation(p, id)
+    if (!loc || !loc.parentLayout) return 0
+    return 1 + getDepthById(p, loc.parentLayout.id)
+  }
+
+  function applyCanvasDrop(payload: CanvasDropPayload) {
+    const p = opts.currentProject.value
+    if (!p) return
+    const { draggedId, targetId, intent } = payload
+    if (draggedId === targetId) return
+    const dragged = findBlockById(p, draggedId)
+    const target = findBlockById(p, targetId)
+    if (!dragged || !target || blockContainsId(dragged, targetId)) return
+
+    if (intent === 'inside') {
+      if (target.type === 'layout') moveBlockIntoLayout(targetId, draggedId)
+      return
+    }
+
+    const sourceLoc = findBlockLocation(p, draggedId)
+    const targetLoc = findBlockLocation(p, targetId)
+    if (!sourceLoc || !targetLoc) return
+
+    if (intent === 'place-left' || intent === 'place-right') {
+      if (getDepthById(p, targetId) >= 7) {
+        opts.notify.warning('布局嵌套层数已达上限（最多 8 层）')
+        return
+      }
+      opts.history.batch(() => {
+        const [removed] = sourceLoc.list.splice(sourceLoc.index, 1)
+        const nextTargetLoc = findBlockLocation(p, targetId)
+        if (!nextTargetLoc) return
+        const targetNode = nextTargetLoc.list[nextTargetLoc.index]
+        const group = createBlockNode('layout', createId())
+        const groupProps = ensureLayoutProps(group)
+        groupProps.layout = 'grid'
+        groupProps.columnTemplate = 'equal'
+        groupProps.columns = 2
+        groupProps.gap = 12
+        groupProps.align = 'stretch'
+        if (nextTargetLoc.parentLayout === null && targetNode.slot) {
+          group.slot = targetNode.slot
+        }
+        delete removed.slot
+        delete targetNode.slot
+        groupProps.children = intent === 'place-left' ? [removed, targetNode] : [targetNode, removed]
+        nextTargetLoc.list.splice(nextTargetLoc.index, 1, group)
+        pruneEmptyLayouts(p)
+        opts.selectedBlockIds.value = [group.id]
+      })
+      return
+    }
+
+    opts.history.batch(() => {
+      const [removed] = sourceLoc.list.splice(sourceLoc.index, 1)
+      const nextTargetLoc = findBlockLocation(p, targetId)
+      if (!nextTargetLoc) return
+      const targetNode = nextTargetLoc.list[nextTargetLoc.index]
+      if (nextTargetLoc.parentLayout === null) {
+        if (targetNode.slot) removed.slot = targetNode.slot
+        else delete removed.slot
+      } else {
+        delete removed.slot
+      }
+      const insertIndex = intent === 'before' ? nextTargetLoc.index : nextTargetLoc.index + 1
+      nextTargetLoc.list.splice(insertIndex, 0, removed)
+      pruneEmptyLayouts(p)
+      opts.selectedBlockIds.value = [removed.id]
+    })
+  }
+
+  function applyCanvasSlotDrop(payload: CanvasDropSlotPayload) {
+    const p = opts.currentProject.value
+    if (!p) return
+    const loc = findBlockLocation(p, payload.draggedId)
+    if (!loc) return
+    opts.history.batch(() => {
+      const [node] = loc.list.splice(loc.index, 1)
+      if (payload.slot === 'main') delete node.slot
+      else node.slot = payload.slot
+      p.blocks.push(node)
+      pruneEmptyLayouts(p)
+      opts.selectedBlockIds.value = [node.id]
+    })
+  }
+
+  function applyQuickLayoutAction(payload: QuickLayoutActionPayload) {
+    const p = opts.currentProject.value
+    if (!p) return
+    const { blockId, action } = payload
+    if (action === 'ungroup') {
+      ungroupLayout(blockId)
+      return
+    }
+    if (action === 'slot-main') {
+      setBlockSlot(blockId, 'main')
+      return
+    }
+    if (action === 'slot-aside') {
+      setBlockSlot(blockId, 'aside')
+      return
+    }
+    if (action === 'slot-banner') {
+      setBlockSlot(blockId, 'banner')
+      return
+    }
+
+    const block = findBlockById(p, blockId)
+    if (!block) return
+
+    opts.history.batch(() => {
+      if (action === 'ratio-1:1' || action === 'ratio-1:2' || action === 'ratio-2:1' || action === 'cols-3') {
+        const lp = ensureLayoutProps(block)
+        lp.layout = 'grid'
+        if (action === 'ratio-1:1') {
+          lp.columnTemplate = 'equal'
+          lp.columns = 2
+        } else if (action === 'ratio-1:2') {
+          lp.columnTemplate = '1:2'
+          lp.columns = 2
+        } else if (action === 'ratio-2:1') {
+          lp.columnTemplate = '2:1'
+          lp.columns = 2
+        } else {
+          lp.columnTemplate = 'equal'
+          lp.columns = 3
+        }
+        return
+      }
+
+      const loc = findBlockLocation(p, blockId)
+      if (!loc) return
+      const maxCols = loc.parentLayout
+        ? Math.max(1, Number((loc.parentLayout.props as Record<string, unknown> | undefined)?.columns) || 2)
+        : resolvePageLayout(p.layout).columns
+      const current = typeof block.colSpan === 'number' && Number.isInteger(block.colSpan) ? block.colSpan : 1
+      let next = current
+      if (action === 'col-inc') next = Math.min(maxCols, current + 1)
+      else if (action === 'col-dec') next = Math.max(1, current - 1)
+      else if (action === 'col-full') next = maxCols
+
+      if (next <= 1) delete block.colSpan
+      else block.colSpan = next
     })
   }
 
@@ -495,6 +727,12 @@ export function useUserPageBlocks(opts: UseUserPageBlocksOptions) {
     moveBlockIntoLayout,
     groupBlocksIntoLayout,
     ungroupLayout,
+    setPageLayoutMode,
+    updatePageLayout,
+    setBlockSlot,
+    applyCanvasDrop,
+    applyCanvasSlotDrop,
+    applyQuickLayoutAction,
 
     getBlockById,
     setBlockName,

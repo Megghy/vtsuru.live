@@ -56,14 +56,24 @@ const directComponentProps = computed(() => {
     case 'queue':
       return {
         ...base,
-        themeStyle: mod.style || 'classic',
+        themeStyle: mod.style || undefined,
         speedMultiplier: mod.speedMultiplier ?? 1,
+        borderRadiusOverride:
+          props.layer.maskShape && props.layer.maskShape !== 'none'
+            ? 0
+            : props.layer.borderRadius,
+        disableShadow: !!props.layer.disableShadow,
       }
     case 'live-lottery':
       return {
         ...base,
-        themeStyle: mod.style || 'slate',
+        themeStyle: mod.style || undefined,
         mode: mod.lotteryMode || 'card',
+        borderRadiusOverride:
+          props.layer.maskShape && props.layer.maskShape !== 'none'
+            ? 0
+            : props.layer.borderRadius,
+        disableShadow: !!props.layer.disableShadow,
       }
     case 'danmaku-vote':
       return {
@@ -104,6 +114,7 @@ const danmujiLiveUrl = computed(() => {
   const url = new URL('/obs/danmuji', origin || 'http://localhost')
   const mod = props.layer.module
   if (effectiveToken.value) url.searchParams.set('token', effectiveToken.value)
+  if (mod.danmujiRenderMode) url.searchParams.set('renderMode', mod.danmujiRenderMode)
   if (mod.danmujiPreset) url.searchParams.set('preset', mod.danmujiPreset)
   if (mod.danmujiFontSize) url.searchParams.set('fontSize', String(mod.danmujiFontSize))
   if (mod.danmujiFontFamily) url.searchParams.set('fontFamily', mod.danmujiFontFamily)
@@ -171,14 +182,26 @@ const danmujiPreviewMessages = computed(() => {
           :class="[
             layer.module.danmujiPreset === 'bubble'
               ? 'rounded-xl bg-slate-900/85 border border-white/15 px-3 py-2'
-              : layer.module.danmujiPreset === 'minimal'
-                ? 'px-1 py-0.5'
-                : 'px-2 py-1 rounded-md bg-black/35',
-            !layer.disableShadow && layer.module.danmujiPreset === 'bubble' ? 'shadow-md' : '',
+              : layer.module.danmujiPreset === 'glass-dark'
+                ? 'rounded-xl bg-slate-900/72 backdrop-blur-md border border-white/12 px-3 py-2'
+                : layer.module.danmujiPreset === 'glass-light'
+                  ? 'rounded-xl bg-white/86 backdrop-blur-md border border-slate-900/10 px-3 py-2'
+                  : layer.module.danmujiPreset === 'bare-stroke' ||
+                      layer.module.danmujiPreset === 'bare-soft' ||
+                      layer.module.danmujiPreset === 'minimal'
+                    ? 'px-1 py-0.5'
+                    : 'px-2 py-1 rounded-md bg-black/35',
+            !layer.disableShadow && (layer.module.danmujiPreset === 'bubble' || layer.module.danmujiPreset === 'glass-dark')
+              ? 'shadow-md'
+              : '',
           ]"
         >
           <div
-            v-if="layer.module.danmujiPreset !== 'minimal'"
+            v-if="
+              layer.module.danmujiPreset !== 'minimal' &&
+              layer.module.danmujiPreset !== 'bare-stroke' &&
+              layer.module.danmujiPreset !== 'bare-soft'
+            "
             class="w-7 h-7 rounded-full shrink-0 flex-center text-xs font-bold text-white"
             :style="{ backgroundColor: msg.role === 'sc' ? '#d97706' : msg.role === 'guard' ? '#0284c7' : '#475569' }"
           >
@@ -188,16 +211,41 @@ const danmujiPreviewMessages = computed(() => {
             <div class="flex items-center gap-1.5 flex-wrap">
               <span
                 v-if="msg.badge"
-                class="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-200 leading-none"
-                :class="msg.role === 'sc' ? '!bg-amber-500/30 !text-amber-200' : ''"
+                class="text-[11px] font-semibold leading-none"
+                :class="
+                  layer.module.danmujiPreset === 'bare-stroke' || layer.module.danmujiPreset === 'bare-soft'
+                    ? 'text-sky-300'
+                    : msg.role === 'sc'
+                      ? 'px-1.5 py-0.5 rounded bg-amber-500/30 text-amber-200'
+                      : 'px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-200'
+                "
               >
-                {{ msg.badge }}
+                {{
+                  layer.module.danmujiPreset === 'bare-stroke' || layer.module.danmujiPreset === 'bare-soft'
+                    ? `[${msg.badge}]`
+                    : msg.badge
+                }}
               </span>
-              <span class="font-semibold text-[0.88em]" :style="{ color: msg.color }">{{ msg.name }}</span>
+              <span
+                class="font-semibold text-[0.88em]"
+                :style="{
+                  color: layer.module.danmujiPreset === 'glass-light' && msg.role === 'normal' ? '#334155' : msg.color,
+                }"
+              >{{ msg.name }}</span>
             </div>
             <div
-              class="text-white break-words"
-              :style="layer.disableShadow ? undefined : { textShadow: '0 1px 4px rgba(0,0,0,0.85)' }"
+              class="break-words"
+              :class="layer.module.danmujiPreset === 'glass-light' ? 'text-slate-900' : 'text-white'"
+              :style="
+                layer.disableShadow || layer.module.danmujiPreset === 'glass-light'
+                  ? undefined
+                  : layer.module.danmujiPreset === 'bare-stroke'
+                    ? {
+                        textShadow:
+                          '1px 0 0 #000, -1px 0 0 #000, 0 1px 0 #000, 0 -1px 0 #000, 0 2px 6px rgba(0,0,0,0.8)',
+                      }
+                    : { textShadow: '0 1px 4px rgba(0,0,0,0.85)' }
+              "
             >
               {{ msg.text }}
             </div>

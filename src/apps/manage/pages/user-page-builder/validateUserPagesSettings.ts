@@ -371,7 +371,11 @@ export function parseServerValidationIssues(errorText: string, settings: UserPag
       scope: 'page',
       pageKey,
       blockId: null,
-      fieldPath: detail.startsWith('block.theme') ? 'theme' : inferPageFieldPath(detail),
+      fieldPath: detail.startsWith('block.theme')
+        ? 'theme'
+        : detail.startsWith('block.layout')
+          ? 'layout'
+          : inferPageFieldPath(detail),
     })
   }
 

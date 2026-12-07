@@ -777,7 +777,7 @@ onMounted(() => {
           </DialogDescription>
         </DialogHeader>
 
-        <div class="flex-1 min-h-0 overflow-y-auto scrollbar-thin pr-1 space-y-3.5">
+        <div class="flex-1 min-h-0 overflow-y-auto scrollbar-thin -mx-1 pl-1 pr-2 py-1 -my-1 space-y-3.5">
           <FormField
             label="规则名称"
             description="留空将根据舰长等级和礼物名称自动生成"

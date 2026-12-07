@@ -18,6 +18,7 @@ import Trophy24Filled from '@vicons/fluent/es/Trophy24Filled'
 import { saveAs } from 'file-saver'
 import { List } from 'linqts'
 import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import { useAccount } from '@/api/account'
 import {
@@ -73,12 +74,19 @@ import { Input } from '@/shared/ui/input'
 import { NumberField } from '@/shared/ui/number-field'
 import { Separator } from '@/shared/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { useMessage } from '@/shared/utils'
 import { objectsToCSV } from '@/shared/utils'
 import { useDanmakuClient } from '@/store/useDanmakuClient'
 
-// 主导航 Tab
-const activeMainTab = ref<'live' | 'dynamic'>('live')
+const route = useRoute()
+const router = useRouter()
+const activeMainTab = computed<'live' | 'dynamic'>({
+  get: () => route.name === 'manage-lottery' ? 'dynamic' : 'live',
+  set(tab) {
+    void router.push({ name: tab === 'dynamic' ? 'manage-lottery' : 'manage-liveLottery' })
+  },
+})
 
 const message = useMessage()
 const accountInfo = useAccount()
@@ -448,7 +456,7 @@ async function fetchDynamicUsers() {
       getToken: () => turnstileToken.value,
       refresh: () => refreshCaptcha(turnstile.value),
       request: (captchaToken) => {
-        const params = { id: dynamicId as unknown as number }
+        const params = { id: dynamicId.toString() }
         const options = { headers: { Turnstile: captchaToken } }
         return dynamicType.value === 'comment'
           ? getApiLotteryComments(params, options)
@@ -762,12 +770,11 @@ onUnmounted(() => {
                     <AvatarImage :src="getAvatarUrl(user.avatar)" />
                     <AvatarFallback>{{ user.name.slice(0, 1) }}</AvatarFallback>
                   </Avatar>
-                  <span
-                    class="text-xs font-medium text-foreground truncate w-full"
-                    :title="user.name"
-                  >
-                    {{ user.name }}
-                  </span>
+                  <SimpleTooltip :content="user.name">
+                    <span class="text-xs font-medium text-foreground truncate w-full">
+                      {{ user.name }}
+                    </span>
+                  </SimpleTooltip>
                   <Badge
                     v-if="cardStates[getLiveLotteryUserKey(user)]?.isWinner"
                     variant="warning"

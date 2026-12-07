@@ -505,6 +505,9 @@ watch(
                       :visibility-context="previewVisibilityContext"
                       @select-block="selectPreviewBlock"
                       @hover-block="editor.hoveredBlockId.value = $event"
+                      @canvas-drop="editor.applyCanvasDrop"
+                      @canvas-drop-slot="editor.applyCanvasSlotDrop"
+                      @quick-layout-action="editor.applyQuickLayoutAction"
                     />
                   </div>
                 </template>

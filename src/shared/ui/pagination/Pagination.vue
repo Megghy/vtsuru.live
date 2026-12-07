@@ -58,13 +58,13 @@ function onSizeChange(val: string | number) {
 </script>
 
 <template>
-  <div class="flex-between gap-3 text-xs flex-wrap select-none">
+  <div class="flex-between gap-2.5 text-xs flex-wrap select-none">
     <div class="text-muted-foreground text-[11px]">共 {{ actualTotal }} 项</div>
 
-    <div class="flex items-center gap-2">
+    <div class="flex flex-wrap items-center justify-end gap-2 max-w-full min-w-0">
       <div
         v-if="showSizePicker"
-        class="flex items-center gap-1 w-28"
+        class="flex items-center gap-1 w-24 shrink-0"
       >
         <Select
           :model-value="String(pageSize)"
@@ -96,7 +96,7 @@ function onSizeChange(val: string | number) {
       >
         <PaginationList
           v-slot="{ items }"
-          class="flex items-center gap-1"
+          class="flex flex-wrap items-center gap-1"
         >
           <PaginationFirst as-child>
             <Button

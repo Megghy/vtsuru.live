@@ -1,13 +1,5 @@
 <script setup lang="ts">
-import Info24Filled from '@vicons/fluent/es/Info24Filled'
-import Mic24Filled from '@vicons/fluent/es/Mic24Filled'
-import Question24Regular from '@vicons/fluent/es/Question24Regular'
-import ColorPaletteOutline from '@vicons/ionicons5/es/ColorPaletteOutline'
-import CopyOutline from '@vicons/ionicons5/es/CopyOutline'
-import EyeOffOutline from '@vicons/ionicons5/es/EyeOffOutline'
-import EyeOutline from '@vicons/ionicons5/es/EyeOutline'
-import ImageOutline from '@vicons/ionicons5/es/ImageOutline'
-import OpenOutline from '@vicons/ionicons5/es/OpenOutline'
+import { CircleHelp, Copy, ExternalLink, Eye, EyeOff, Image, Info, Mic, Palette } from 'lucide-vue-next'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -23,10 +15,11 @@ import { BiliAuthCodeStatusType } from '@/api/generated/model'
 import AccountSecurityPanel from '@/apps/account/components/AccountSecurityPanel.vue'
 import DashboardQuickAccess from '@/apps/manage/components/dashboard/DashboardQuickAccess.vue'
 import EventFetcherStatusCard from '@/apps/manage/components/event-fetcher/EventFetcherStatusCard.vue'
-import WorkspaceSwitch from '@/apps/manage/components/layout/WorkspaceSwitch.vue'
+import BlackListPane from '@/apps/manage/pages/settings/BlackListPane.vue'
 import SettingPaymentView from '@/apps/manage/pages/settings/SettingPaymentView.vue'
 import SettingsManageView from '@/apps/manage/pages/settings/SettingsManageView.vue'
 import CaptchaWidget from '@/apps/user/components/CaptchaWidget.vue'
+import UpdateNoteContainer from '@/apps/web/components/UpdateNoteContainer.vue'
 import { useRouteQueryParam } from '@/composables/useRouteQueryParam'
 import { refreshCaptcha, requestWithCaptchaRetry } from '@/shared/captcha'
 import { availableAPIs, currentAPIKey, isDev, setSelectedAPIKey } from '@/shared/config'
@@ -46,12 +39,21 @@ import {
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/shared/ui/dialog'
+import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Separator } from '@/shared/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { useMessage } from '@/shared/utils'
 import { copyToClipboard } from '@/shared/utils'
 
@@ -66,10 +68,14 @@ const router = useRouter()
 const selectedTab = useRouteQueryParam('tab', 'info', { transform: String })
 
 watch(
-  () => [selectedTab.value, route.query.setting, route.query.template] as const,
-  ([tab, setting, tpl]) => {
+  () => [selectedTab.value, route.query.setting, route.query.template, route.query.sub] as const,
+  ([tab, setting, tpl, sub]) => {
     if (tab === 'setting' && setting === 'index') {
       void router.replace({ name: 'manage-userPageBuilder', query: { mode: 'legacy' } })
+      return
+    }
+    if (tab === 'setting' && sub === 'blacklist') {
+      void router.replace({ query: { ...route.query, tab: 'blacklist', sub: undefined }, hash: route.hash })
       return
     }
     if (tab === 'template') {
@@ -78,6 +84,10 @@ watch(
     }
   },
   { immediate: true },
+)
+
+const blacklistCount = computed(
+  () => Object.keys(accountInfo.value?.biliBlackList ?? {}).length + (accountInfo.value?.blackList?.length ?? 0),
 )
 
 const bindBiliCodeModalVisible = ref(false)
@@ -103,9 +113,15 @@ function goToDecorate(action?: 'theme') {
   }
 }
 
+const publicPage = computed(() => ({ name: 'user-index', params: { id: accountInfo.value.name } }))
+
+function copyPublicPage() {
+  return copyToClipboard(new URL(router.resolve(publicPage.value).href, window.location.href).href, '已复制主页链接')
+}
+
 function goToUserPublicPage() {
   if (!accountInfo.value?.name) return
-  void router.push({ name: 'user-index', params: { id: accountInfo.value.name } })
+  void router.push(publicPage.value)
 }
 
 const apiOptions = availableAPIs.map((api) => ({
@@ -268,19 +284,29 @@ onUnmounted(() => {
       v-model="selectedTab"
       class="w-full"
     >
-      <TabsList
-        size="xs"
-        class="inline-flex p-1 bg-muted rounded-lg"
-      >
-        <TabsTrigger value="info"> 个人信息 </TabsTrigger>
-        <TabsTrigger value="setting"> 设置 </TabsTrigger>
-        <TabsTrigger
-          v-if="isDev"
-          value="billing"
-        >
-          增值 (dev)
-        </TabsTrigger>
-      </TabsList>
+      <div class="flex items-center justify-between flex-wrap gap-2">
+        <TabsList class="max-w-full flex-wrap justify-start">
+          <TabsTrigger value="info">总览与账号</TabsTrigger>
+          <TabsTrigger value="setting">功能与通知</TabsTrigger>
+          <TabsTrigger value="blacklist">
+            互动黑名单
+            <Badge
+              variant="secondary"
+              size="sm"
+              >{{ blacklistCount }}</Badge
+            >
+          </TabsTrigger>
+          <TabsTrigger value="security">账号安全</TabsTrigger>
+          <TabsTrigger
+            v-if="isDev"
+            value="billing"
+            >增值 (dev)</TabsTrigger
+          >
+        </TabsList>
+        <Badge :variant="accountInfo.isBiliVerified ? 'success' : 'secondary'">
+          {{ accountInfo.isBiliVerified ? `B 站已绑定 · 房间 ${accountInfo.biliRoomId || '—'}` : '未绑定 B 站身份码' }}
+        </Badge>
+      </div>
 
       <!-- 个人信息 Tab -->
       <TabsContent
@@ -312,10 +338,7 @@ onUnmounted(() => {
                   variant="outline"
                   @click="goToDecorate('theme')"
                 >
-                  <component
-                    :is="ImageOutline"
-                    class="h-3.5 w-3.5 mr-1"
-                  />
+                  <Image class="h-3.5 w-3.5 mr-1" />
                   更换背景
                 </Button>
                 <Button
@@ -323,24 +346,27 @@ onUnmounted(() => {
                   variant="outline"
                   @click="goToDecorate()"
                 >
-                  <component
-                    :is="ColorPaletteOutline"
-                    class="h-3.5 w-3.5 mr-1"
-                  />
+                  <Palette class="h-3.5 w-3.5 mr-1" />
                   主页装修
                 </Button>
                 <Button
                   v-if="accountInfo?.name"
                   size="xs"
                   variant="ghost"
-                  aria-label="在新标签页查看公开主页"
+                  aria-label="查看公开主页"
                   @click="goToUserPublicPage"
                 >
-                  <component
-                    :is="OpenOutline"
-                    class="h-3.5 w-3.5 mr-1"
-                  />
+                  <ExternalLink class="h-3.5 w-3.5 mr-1" />
                   查看主页
+                </Button>
+                <Button
+                  v-if="accountInfo.name"
+                  size="xs"
+                  variant="ghost"
+                  @click="copyPublicPage"
+                >
+                  <Copy class="size-3.5" />
+                  复制主页
                 </Button>
                 <code class="px-1.5 py-0.5 rounded bg-muted text-xs text-muted-foreground font-mono">
                   #{{ accountInfo?.id }}
@@ -386,9 +412,6 @@ onUnmounted(() => {
 
             <Separator />
 
-            <!-- 账号安全面板 -->
-            <AccountSecurityPanel />
-
             <!-- 连接状态区域 -->
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
               <!-- 主播 Bilibili 账户卡片 -->
@@ -423,17 +446,9 @@ onUnmounted(() => {
                       class="gap-1"
                     >
                       身份码: 需绑定
-                      <TooltipProvider>
-                        <Tooltip>
-                          <TooltipTrigger as-child>
-                            <component
-                              :is="Mic24Filled"
-                              class="h-3 w-3 inline cursor-help"
-                            />
-                          </TooltipTrigger>
-                          <TooltipContent> 如果你不是主播的话则不需要在意这个提示 </TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
+                      <SimpleTooltip content="如果你不是主播的话则不需要在意这个提示">
+                        <Mic class="h-3 w-3 inline cursor-help" />
+                      </SimpleTooltip>
                     </Badge>
                   </div>
 
@@ -488,17 +503,9 @@ onUnmounted(() => {
                       class="gap-1"
                     >
                       未绑定
-                      <TooltipProvider>
-                        <Tooltip>
-                          <TooltipTrigger as-child>
-                            <component
-                              :is="Info24Filled"
-                              class="h-3 w-3 inline cursor-help"
-                            />
-                          </TooltipTrigger>
-                          <TooltipContent> 如果你不是主播的话则不需要在意这个 </TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
+                      <SimpleTooltip content="如果你不是主播的话则不需要在意这个">
+                        <Info class="h-3 w-3 inline cursor-help" />
+                      </SimpleTooltip>
                     </Badge>
                   </div>
 
@@ -539,7 +546,7 @@ onUnmounted(() => {
                     @click="showToken = !showToken"
                   >
                     <component
-                      :is="showToken ? EyeOffOutline : EyeOutline"
+                      :is="showToken ? EyeOff : Eye"
                       class="size-3.5"
                     />
                   </Button>
@@ -551,10 +558,7 @@ onUnmounted(() => {
                   :disabled="!accountInfo?.token"
                   @click="copyToClipboard(accountInfo?.token ?? '')"
                 >
-                  <component
-                    :is="CopyOutline"
-                    class="h-3.5 w-3.5 mr-1"
-                  />
+                  <Copy class="h-3.5 w-3.5 mr-1" />
                   复制
                 </Button>
 
@@ -614,6 +618,38 @@ onUnmounted(() => {
                 <span class="text-xs text-muted-foreground">如果访问速度较慢可以尝试切换 API</span>
               </div>
             </div>
+            <div class="flex flex-wrap gap-2">
+              <Dialog>
+                <DialogTrigger as-child>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    >更新日志</Button
+                  >
+                </DialogTrigger>
+                <DialogContent class="sm:max-w-2xl">
+                  <DialogHeader><DialogTitle>更新日志</DialogTitle></DialogHeader>
+                  <UpdateNoteContainer />
+                </DialogContent>
+              </Dialog>
+              <Button
+                as-child
+                size="xs"
+                variant="ghost"
+              >
+                <RouterLink :to="{ name: 'manage-feedback' }">问题反馈</RouterLink>
+              </Button>
+              <Button
+                as="a"
+                size="xs"
+                variant="ghost"
+                href="https://afdian.com/leaflet?slug=vtsuru"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                赞助
+              </Button>
+            </div>
           </CardContent>
         </Card>
       </TabsContent>
@@ -624,6 +660,20 @@ onUnmounted(() => {
         class="mt-3"
       >
         <SettingsManageView />
+      </TabsContent>
+
+      <TabsContent
+        value="blacklist"
+        class="mt-3"
+      >
+        <BlackListPane />
+      </TabsContent>
+
+      <TabsContent
+        value="security"
+        class="mt-3"
+      >
+        <AccountSecurityPanel />
       </TabsContent>
 
       <!-- 增值 Tab (仅 dev) -->
@@ -646,13 +696,17 @@ onUnmounted(() => {
           </DialogDescription>
         </DialogHeader>
 
-        <div class="py-2">
+        <FormField
+          label="新用户名"
+          required
+          class="py-2"
+        >
           <Input
             v-model="newName"
             placeholder="新用户名"
             @keyup.enter="resetName"
           />
-        </div>
+        </FormField>
 
         <DialogFooter>
           <Button
@@ -683,25 +737,27 @@ onUnmounted(() => {
         </DialogHeader>
 
         <div class="space-y-3 py-2">
-          <div class="flex gap-2">
-            <Input
-              v-model="biliCode"
-              placeholder="请输入身份码"
-              class="flex-1 font-mono"
-            />
-            <Button
-              as="a"
-              href="https://play-live.bilibili.com/"
-              target="_blank"
-              variant="outline"
-            >
-              <component
-                :is="Question24Regular"
-                class="h-3.5 w-3.5 mr-1"
+          <FormField
+            label="主播身份码"
+            required
+          >
+            <div class="flex gap-2">
+              <Input
+                v-model="biliCode"
+                placeholder="请输入身份码"
+                class="flex-1 font-mono"
               />
-              幻星页面
-            </Button>
-          </div>
+              <Button
+                as="a"
+                href="https://play-live.bilibili.com/"
+                target="_blank"
+                variant="outline"
+              >
+                <CircleHelp class="h-3.5 w-3.5 mr-1" />
+                幻星页面
+              </Button>
+            </div>
+          </FormField>
 
           <div
             class="text-[11px] text-muted-foreground leading-relaxed p-2.5 rounded bg-muted/40 border border-border/50"

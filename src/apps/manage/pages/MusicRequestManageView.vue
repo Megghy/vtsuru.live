@@ -13,7 +13,7 @@ import LiveConsolePageShell, {
   type LiveConsoleHeaderLink,
   type LiveConsoleTabItem,
 } from '@/apps/open-live/components/shared/LiveConsolePageShell.vue'
-import ObsStagePreview, { type ObsStageStyleType } from '@/apps/open-live/components/shared/ObsStagePreview.vue'
+import ObsWidgetStudio from '@/apps/obs/components/studio/ObsWidgetStudio.vue'
 import { CURRENT_HOST } from '@/shared/config'
 import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
 import { Button } from '@/shared/ui/button'
@@ -34,7 +34,6 @@ const danmakuClient = useDanmakuClient()
 const musicRequestStore = useMusicRequestProvider()
 
 const activeMainTab = ref<'queue' | 'songlist' | 'history' | 'preview' | 'settings'>('queue')
-const selectedObsStyle = ref<ObsStageStyleType>('glass')
 const isTogglingEnabled = ref(false)
 
 const obsUrl = computed(() =>
@@ -43,7 +42,6 @@ const obsUrl = computed(() =>
     host: CURRENT_HOST,
     credential: 'public-id',
     userId: accountInfo.value?.id,
-    params: { style: selectedObsStyle.value },
   }),
 )
 
@@ -51,7 +49,7 @@ const headerLinks = computed<LiveConsoleHeaderLink[]>(() => [
   {
     label: 'OBS 浏览器源地址',
     value: obsUrl.value,
-    description: '将此链接作为 OBS 浏览器源添加，建议分辨率 400x600；切换下方预览样式会自动更新此链接',
+    description: '将此链接作为 OBS 浏览器源添加，建议分辨率 400x600；外观配置修改后会自动热推送更新',
   },
 ])
 
@@ -167,22 +165,21 @@ onActivated(() => {
     </template>
 
     <template #preview>
-      <ObsStagePreview
-        v-model:style-type="selectedObsStyle"
+      <ObsWidgetStudio
+        module-id="music-request"
         obs-path="obs/music-request"
         :user-id="accountInfo?.id"
-        copy-success-message="点歌机 OBS 源链接已复制 (已携带当前样式参数)"
-        recommended-size="推荐 OBS 来源尺寸：宽 380px ~ 420px，高 520px ~ 640px。"
+        title="点歌机 OBS 外观配置"
+        recommended-size="推荐 OBS 来源尺寸：宽 380px ~ 420px，高 520px ~ 640px"
       >
-        <template #default="{ styleType, speedMultiplier }">
+        <template #default="{ config, demoMode }">
           <MusicRequestOBS
             :id="accountInfo?.id"
-            :key="`${accountInfo?.id}-${styleType}`"
-            :theme-style="styleType"
-            :speed-multiplier="speedMultiplier"
+            :preview-config="config"
+            :demo-mode="demoMode"
           />
         </template>
-      </ObsStagePreview>
+      </ObsWidgetStudio>
     </template>
 
     <template #settings>

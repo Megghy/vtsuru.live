@@ -25,7 +25,7 @@ import LiveConsolePageShell, {
 } from '@/apps/open-live/components/shared/LiveConsolePageShell.vue'
 import LiveDashboardEntryCard from '@/apps/open-live/components/shared/LiveDashboardEntryCard.vue'
 import LiveSideCard from '@/apps/open-live/components/shared/LiveSideCard.vue'
-import ObsStagePreview from '@/apps/open-live/components/shared/ObsStagePreview.vue'
+import ObsWidgetStudio from '@/apps/obs/components/studio/ObsWidgetStudio.vue'
 import { useQueue } from '@/composables/useQueue'
 import { CURRENT_HOST } from '@/shared/config'
 import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
@@ -77,7 +77,6 @@ const obsUrl = computed(() =>
     host: CURRENT_HOST,
     credential: 'public-id',
     userId: accountInfo.value?.id,
-    params: { style: 'glass' },
   }),
 )
 
@@ -320,17 +319,18 @@ onUnmounted(() => {
     </template>
 
     <template #preview>
-      <ObsStagePreview
+      <ObsWidgetStudio
+        module-id="queue"
         obs-path="obs/queue"
         :user-id="accountInfo?.id"
-        recommended-size="推荐 OBS 来源尺寸：宽 360px ~ 420px，高 540px ~ 680px。"
+        title="弹幕排队 OBS 外观配置"
+        recommended-size="推荐 OBS 来源尺寸：宽 360px ~ 420px，高 540px ~ 680px"
       >
-        <template #default="{ styleType, speedMultiplier }">
+        <template #default="{ config, demoMode }">
           <QueueOBS
             :id="accountInfo?.id"
-            :key="`${accountInfo?.id}-${styleType}-${speedMultiplier}`"
-            :theme-style="styleType"
-            :speed-multiplier="speedMultiplier"
+            :preview-config="config"
+            :demo-mode="demoMode"
           />
         </template>
 
@@ -339,7 +339,7 @@ onUnmounted(() => {
             <CardHeader class="p-3.5">
               <div class="flex items-center gap-2">
                 <Flash24Regular class="size-4 text-muted-foreground" />
-                <CardTitle class="text-sm">舞台仿真调试</CardTitle>
+                <CardTitle class="text-xs font-semibold">舞台仿真调试</CardTitle>
               </div>
             </CardHeader>
             <CardContent class="space-y-2">
@@ -365,7 +365,7 @@ onUnmounted(() => {
             </CardContent>
           </Card>
         </template>
-      </ObsStagePreview>
+      </ObsWidgetStudio>
     </template>
 
     <template #settings>

@@ -98,11 +98,7 @@ describe('OBS 组件内嵌默认激活状态', () => {
     const wrapper = mount(component, {
       global: {
         stubs: {
-          ObsClassicPanel: true,
-          ObsFreshPanel: true,
-          ObsGlassPanel: true,
-          ObsMinimalPanel: true,
-          ObsTransparentPanel: true,
+          ObsListRenderer: true,
           DanmakuVoteCard: true,
           Vue3Marquee: true,
           Empty: true,

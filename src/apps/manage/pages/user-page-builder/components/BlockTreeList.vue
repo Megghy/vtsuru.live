@@ -11,6 +11,7 @@ import {
 import { computed, inject } from 'vue'
 import { VueDraggable } from 'vue-draggable-plus'
 
+import { resolvePageLayout } from '@/apps/user-page/block/pageLayout'
 import { BLOCK_LIBRARY, getBlockLabel } from '@/apps/user-page/block/registry'
 import type { BlockNode } from '@/apps/user-page/block/schema'
 import { Button } from '@/shared/ui/button'
@@ -68,6 +69,15 @@ function getIcon(type: BlockNode['type']) {
 function getLayoutChildrenModel(layout: BlockNode): BlockNode[] {
   if (layout.type !== 'layout') return []
   return editor.ensureLayoutProps(layout).children
+}
+
+const pageLayoutMeta = computed(() => resolvePageLayout(editor.currentProject.value?.layout))
+
+function getSlotBadgeText(block: BlockNode): string | null {
+  if (props.depth > 0 || !pageLayoutMeta.value.hasSidebar) return null
+  if (block.slot === 'aside') return '侧栏'
+  if (block.slot === 'banner' && pageLayoutMeta.value.hasBanner) return '通栏'
+  return null
 }
 
 function getDisplayTitle(b: BlockNode) {
@@ -214,9 +224,14 @@ function handleTreeKeydown(event: KeyboardEvent, block: BlockNode) {
           <span
             v-else-if="b.colSpan && b.colSpan > 1"
             class="text-[10px] text-muted-foreground bg-background/80 border border-border rounded px-1 tabular-nums shrink-0"
-            :title="`占 ${b.colSpan} 列`"
           >
             {{ b.colSpan }}列
+          </span>
+          <span
+            v-if="getSlotBadgeText(b)"
+            class="text-[10px] text-primary bg-primary/10 border border-primary/25 rounded px-1 shrink-0"
+          >
+            {{ getSlotBadgeText(b) }}
           </span>
         </div>
 

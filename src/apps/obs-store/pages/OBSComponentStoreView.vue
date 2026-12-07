@@ -6,11 +6,14 @@ import AssistantTriggerButton from '@/apps/assistant/components/AssistantTrigger
 import ObsComponentCard from '@/apps/obs-store/components/store/ObsComponentCard.vue'
 import ObsComponentWorkbench from '@/apps/obs-store/components/store/ObsComponentWorkbench.vue'
 import ObsStoreHeader from '@/apps/obs-store/components/store/ObsStoreHeader.vue'
-import { filterObsComponents, getObsComponentById } from '@/apps/obs-store/registry'
+import { OBS_CATEGORIES, filterObsComponents, getObsComponentById } from '@/apps/obs-store/registry'
 import type { ObsCategory, ObsComponentStatus, ObsComponentDefinition } from '@/apps/obs-store/registry'
+import { resolveObsSyncChannel } from '@/apps/obs-store/sync/channel'
 import { firstQueryValue } from '@/shared/obs/obsUrl'
 import { Button } from '@/shared/ui/button'
 import { Empty } from '@/shared/ui/empty'
+import { Input } from '@/shared/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 
 const route = useRoute()
 const router = useRouter()
@@ -18,7 +21,6 @@ const router = useRouter()
 const category = ref<ObsCategory>('all')
 const search = ref('')
 const statusFilter = ref<ObsComponentStatus | 'all'>('all')
-const selectedComponent = ref<ObsComponentDefinition | null>(null)
 
 const components = computed(() =>
   filterObsComponents({
@@ -30,22 +32,24 @@ const components = computed(() =>
 
 const queryComponentId = computed(() => firstQueryValue(route.query.component || route.query.active).trim())
 
+const selectedComponent = computed(() => {
+  const item = getObsComponentById(queryComponentId.value)
+  return item?.manageComponent && item.status !== 'planned' ? item : null
+})
 function replaceQuery(component?: string) {
   const query = { ...route.query }
   delete query.active
   if (component) query.component = component
   else delete query.component
-  return router.replace({ query }).catch(() => undefined)
+  return router.replace({ query })
 }
 
 function openConfig(item: ObsComponentDefinition) {
   if (!item.manageComponent || item.status === 'planned') return
-  selectedComponent.value = item
   void replaceQuery(item.id)
 }
 
 function closeConfig() {
-  selectedComponent.value = null
   void replaceQuery()
 }
 
@@ -58,17 +62,7 @@ function resetFilters() {
 watch(
   queryComponentId,
   (id) => {
-    if (!id) {
-      selectedComponent.value = null
-      return
-    }
-    const item = getObsComponentById(id)
-    if (!item || !item.manageComponent || item.status === 'planned') {
-      selectedComponent.value = null
-      void replaceQuery()
-      return
-    }
-    selectedComponent.value = item
+    if (id && !selectedComponent.value) void replaceQuery()
   },
   { immediate: true },
 )
@@ -78,14 +72,106 @@ watch(
   <div
     class="min-h-[calc(100dvh-var(--vtsuru-header-height))] py-5 px-6 pb-7 box-border max-w-[1480px] mx-auto max-sm:py-3.5 max-sm:px-3 max-sm:pb-5.5"
   >
-    <!-- 全宽独立工作台视图模式 -->
-    <ObsComponentWorkbench
+    <div class="mb-3 flex justify-end">
+      <AssistantTriggerButton
+        label="AI 配转盘/盲盒/目标"
+        tooltip="让 AI 直接设计大转盘奖池、盲盒价格表或目标进度并写入云端配置"
+        prompt="请帮我设计并配置一个 OBS 互动组件（大转盘 wheel / 盲盒 mystery-box / 目标进度 goal），我的直播主题是："
+        entity-type="obs_store"
+        entity-label="OBS 组件商店"
+        display-mode="dock"
+      />
+    </div>
+    <div
       v-if="selectedComponent"
-      :component="selectedComponent"
-      @back="closeConfig"
-    />
+      class="grid grid-cols-1 lg:grid-cols-[280px_1fr] items-start gap-4"
+    >
+      <aside
+        class="hidden lg:block panel-surface rounded-lg p-3 space-y-3"
+        aria-label="组件目录"
+      >
+        <h2 class="m-0 text-sm font-semibold">组件目录</h2>
+        <Input
+          v-model="search"
+          aria-label="搜索组件"
+          placeholder="搜索组件或标签"
+        />
+        <Select v-model="category">
+          <SelectTrigger
+            class="w-full"
+            aria-label="组件分类"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem
+              v-for="group in OBS_CATEGORIES"
+              :key="group.id"
+              :value="group.id"
+            >
+              {{ group.name }}
+            </SelectItem>
+          </SelectContent>
+        </Select>
+        <Select v-model="statusFilter">
+          <SelectTrigger
+            class="w-full"
+            aria-label="组件状态"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">全部状态</SelectItem>
+            <SelectItem value="ready">已就绪</SelectItem>
+            <SelectItem value="beta">内测</SelectItem>
+            <SelectItem value="planned">规划中</SelectItem>
+          </SelectContent>
+        </Select>
+        <nav
+          class="max-h-[64dvh] overflow-y-auto scrollbar-thin space-y-1"
+          aria-label="选择组件"
+        >
+          <Button
+            v-for="item in components"
+            :key="item.id"
+            :variant="selectedComponent.id === item.id ? 'secondary' : 'ghost'"
+            :aria-current="selectedComponent.id === item.id ? 'true' : undefined"
+            :disabled="!item.manageComponent || item.status === 'planned'"
+            class="w-full justify-start"
+            @click="openConfig(item)"
+          >
+            <component
+              :is="item.icon"
+              class="size-4 shrink-0"
+            />
+            <span class="truncate">{{ item.name }}</span>
+          </Button>
+          <Empty
+            v-if="!components.length"
+            description="没有匹配的组件"
+          >
+            <template #extra>
+              <Button
+                variant="secondary"
+                @click="resetFilters"
+              >
+                清除筛选
+              </Button>
+            </template>
+          </Empty>
+        </nav>
+      </aside>
+      <div class="min-w-0">
+        <ObsComponentWorkbench
+          :key="selectedComponent.id"
+          :component="selectedComponent"
+          :channel-id="resolveObsSyncChannel(route.query.channel)"
+          @change-channel="(channel) => router.replace({ query: { ...route.query, channel } })"
+          @back="closeConfig"
+        />
+      </div>
+    </div>
 
-    <!-- 组件商店画廊索引模式 -->
     <template v-else>
       <ObsStoreHeader
         :category="category"
@@ -100,17 +186,7 @@ watch(
         class="flex-between gap-3 -mt-1 mb-3.5 text-xs text-muted-foreground max-sm:flex-col max-sm:items-start max-sm:gap-1"
       >
         <span class="text-foreground font-semibold">{{ components.length }} 个组件</span>
-        <div class="flex items-center gap-2 flex-wrap">
-          <span class="text-right max-sm:text-left">点击“配置与调试”进入控制台，OBS 源链接可直接复制</span>
-          <AssistantTriggerButton
-            label="AI 配转盘/盲盒/目标"
-            tooltip="让 AI 直接设计大转盘奖池、盲盒价格表或目标进度并写入云端配置"
-            prompt="请帮我设计并配置一个 OBS 互动组件（大转盘 wheel / 盲盒 mystery-box / 目标进度 goal），我的直播主题是："
-            entity-type="obs_store"
-            entity-label="OBS 组件商店"
-            display-mode="dock"
-          />
-        </div>
+        <span class="text-right max-sm:text-left">点击“配置与调试”进入控制台，OBS 源链接可直接复制</span>
       </div>
 
       <div

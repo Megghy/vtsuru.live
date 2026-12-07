@@ -34,7 +34,7 @@ const sizeClasses: Record<string, string> = {
     data-slot="select-trigger"
     :class="
       cn(
-        'flex w-full items-center justify-between rounded-md border border-input bg-control ring-offset-background data-[placeholder]:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:truncate text-start',
+        'flex w-full items-center justify-between rounded-md border border-input bg-control transition-colors data-[placeholder]:text-muted-foreground focus:outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring data-[state=open]:border-ring data-[state=open]:ring-1 data-[state=open]:ring-inset data-[state=open]:ring-ring disabled:cursor-not-allowed disabled:opacity-50 [&>span]:truncate text-start',
         sizeClasses[props.size] || sizeClasses.default,
         props.class,
       )

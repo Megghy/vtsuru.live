@@ -3,7 +3,7 @@ import { useVirtualList } from '@vueuse/core'
 import { Check, ChevronsUpDown, ExternalLink, Search, Type, X } from 'lucide-vue-next'
 import { computed, nextTick, ref, watch } from 'vue'
 
-import type { FontBrowserEntry, FontPickerOption, FontScriptFilter } from '@/apps/user-page/googleFonts'
+import type { FontBrowserEntry, FontPickerOption, FontScriptFilter } from '@/shared/fonts/googleFonts'
 import {
   buildFontBrowserEntries,
   filterFontBrowserEntries,
@@ -16,7 +16,7 @@ import {
   recordRecentFont,
   resolveFontFamilyCss,
   useGoogleFont,
-} from '@/apps/user-page/googleFonts'
+} from '@/shared/fonts/googleFonts'
 import { Button } from '@/shared/ui/button'
 import { Empty } from '@/shared/ui/empty'
 import { Input } from '@/shared/ui/input'

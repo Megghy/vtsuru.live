@@ -3,14 +3,14 @@ import { Award, Clock, Dices, Infinity as InfinityIcon, Pause, Sparkles, Trophy 
 import { computed } from 'vue'
 
 import { type VoteOBSDataModel, type VoteOptionDtoModel, VoteResultMode } from '@/api/vote'
-import { resolveFontFamilyCss, useGoogleFont } from '@/apps/user-page/googleFonts'
+import { resolveFontFamilyCss, useGoogleFont } from '@/shared/fonts/googleFonts'
 import { formatCountdown, remainingMs } from '@/shared/utils/countdown'
 import { useVoteCardMotion } from '@/shared/utils/voteCardMotion'
 import { formatContribution, getVoteStandings, voteOutcomeLabel } from '@/shared/utils/voteStandings'
 
 import VoteDuelComparison from './VoteDuelComparison.vue'
 
-const SUPPORTED_THEMES = ['glass', 'duel', 'minimal', 'transparent', 'light'] as const
+const SUPPORTED_THEMES = ['glass', 'duel', 'minimal', 'transparent', 'light', 'bare-stroke'] as const
 
 const props = withDefaults(
   defineProps<{

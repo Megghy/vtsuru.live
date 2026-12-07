@@ -35,15 +35,19 @@ export async function exportArchive(format: ExportFormat, range?: [number, numbe
     ? dashboardDB.events.where('time').between(range[0], range[1], true, true)
     : dashboardDB.events.orderBy('time')
   const events = await query.toArray()
+  return exportEventList(format, events)
+}
+
+export async function exportEventList(format: ExportFormat, events: readonly DashboardEvent[]) {
   const stamp = new Date().toISOString().slice(0, 19).replaceAll(':', '-')
   const name = `vtsuru-dashboard-${stamp}`
 
   if (format === 'json') {
-    const file: ArchiveFile = { format: 'vtsuru-live-dashboard', version: 1, exportedAt: Date.now(), events }
+    const file: ArchiveFile = { format: 'vtsuru-live-dashboard', version: 1, exportedAt: Date.now(), events: [...events] }
     saveAs(new Blob([JSON.stringify(file)], { type: 'application/json' }), `${name}.json`)
   } else if (format === 'csv') {
     const csv = utils.sheet_to_csv(utils.json_to_sheet(events.map(toRow)))
-    saveAs(new Blob([`﻿${csv}`], { type: 'text/csv;charset=utf-8' }), `${name}.csv`)
+    saveAs(new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }), `${name}.csv`)
   } else {
     const book = utils.book_new()
     const groups = new Map<string, DashboardEvent[]>()
@@ -57,6 +61,11 @@ export async function exportArchive(format: ExportFormat, range?: [number, numbe
     writeFile(book, `${name}.xlsx`)
   }
   return events.length
+}
+
+export async function countArchiveInRange(range?: [number, number]) {
+  if (!range) return dashboardDB.events.count()
+  return dashboardDB.events.where('time').between(range[0], range[1], true, true).count()
 }
 
 export async function importArchive(file: File) {

@@ -9,6 +9,14 @@ export interface ObsDisplayMember {
   id: number | string
   name: string
   subtitle?: string
+  badges?: ObsDisplayBadge[]
+}
+
+export interface ObsDisplayProgress {
+  currentMs: number
+  durationMs: number
+  isPlaying: boolean
+  receivedAtMs?: number
 }
 
 export interface ObsDisplayCurrent {
@@ -20,12 +28,14 @@ export interface ObsDisplayCurrent {
   emptyText: string
   badges?: ObsDisplayBadge[]
   members?: ObsDisplayMember[]
+  progress?: ObsDisplayProgress
 }
 
 export interface ObsDisplayItem {
   id: number | string
   primary: string
   secondary?: string
+  timestampText?: string
   badges?: ObsDisplayBadge[]
 }
 

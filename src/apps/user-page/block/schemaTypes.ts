@@ -59,6 +59,35 @@ export type PageBackgroundBlurMode = 'none' | 'background' | 'glass'
 export type PageBackgroundImageFit = 'cover' | 'contain' | 'fill' | 'none'
 export type PageBackgroundScrimMode = 'auto' | 'black' | 'white'
 export type PageThemeMode = 'auto' | 'light' | 'dark'
+export type PageLayoutMode =
+  | 'stack'
+  | 'sidebar-left'
+  | 'sidebar-right'
+  | 'banner-sidebar-left'
+  | 'banner-sidebar-right'
+  | 'bento'
+export type PageLayoutMobileOrder = 'default' | 'main-first' | 'aside-first'
+export type BlockLayoutSlot = 'main' | 'aside' | 'banner'
+export type LayoutColumnTemplate =
+  | 'equal'
+  | '1:2'
+  | '2:1'
+  | '1:3'
+  | '3:1'
+  | '1:2:1'
+  | '2:1:1'
+  | '1:1:2'
+  | 'sidebar-left'
+  | 'sidebar-right'
+
+export interface PageLayoutConfig {
+  mode?: PageLayoutMode
+  sidebarWidth?: number
+  sidebarSticky?: boolean
+  columns?: number
+  gap?: number
+  mobileOrder?: PageLayoutMobileOrder
+}
 
 export interface BlockPageTheme extends UserPageThemeConfig {
   pageBackgroundType?: PageBackgroundType
@@ -78,6 +107,7 @@ export interface BlockNode {
   name?: string
   hidden?: boolean
   visibility?: BlockVisibility
+  slot?: BlockLayoutSlot
   colSpan?: number
   rowSpan?: number
   props?: unknown
@@ -99,5 +129,6 @@ export interface BlockVisibilityContext {
 export interface BlockPageProject {
   version: typeof BLOCK_PAGE_VERSION
   theme?: BlockPageTheme
+  layout?: PageLayoutConfig
   blocks: BlockNode[]
 }

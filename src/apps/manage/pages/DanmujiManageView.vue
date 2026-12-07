@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import ArrowReset24Regular from '@vicons/fluent/es/ArrowReset24Regular'
-import Copy24Regular from '@vicons/fluent/es/Copy24Regular'
 import { useElementSize, useIntervalFn } from '@vueuse/core'
+import { Copy, RotateCcw } from 'lucide-vue-next'
 import { computed, defineAsyncComponent, onActivated, onDeactivated, ref, shallowRef } from 'vue'
 
 import { DownloadConfig, UploadConfig, useAccount } from '@/api/account'
@@ -37,7 +36,6 @@ import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { NumberField } from '@/shared/ui/number-field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { Separator } from '@/shared/ui/separator'
 import { Switch } from '@/shared/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { Textarea } from '@/shared/ui/textarea'
@@ -167,6 +165,32 @@ function resetCss() {
   config.value.style.customCss = ''
 }
 
+function insertModeTemplate() {
+  const mode = config.value.style.renderMode
+  if (mode === 'laplace') {
+    config.value.style.customCss = `@layer custom-css {
+  .event {
+    border-radius: 10px;
+    padding: 6px 10px;
+  }
+  .event[data-type="chat"] .event-username {
+    font-weight: 700;
+  }
+}`
+  } else if (mode === 'semantic') {
+    config.value.style.customCss = `.vtsuru-danmuji-root .vd-item {
+  border-radius: 10px;
+}
+.vtsuru-danmuji-root .vd-author {
+  letter-spacing: 0.02em;
+}`
+  } else {
+    config.value.style.customCss = `yt-live-chat-text-message-renderer #author-name {
+  font-weight: 700;
+}`
+  }
+}
+
 async function copy(value: string, label: string) {
   await copyToClipboard(value, `${label}已复制`)
 }
@@ -196,7 +220,7 @@ async function saveConfig() {
   try {
     if (await UploadConfig('danmuji-config', JSON.parse(snapshot))) {
       serverSnapshot.value = snapshot
-      message.success('样式与规则已保存，OBS 将在五秒内同步')
+      message.success('样式与规则已保存，OBS 将即时热更新')
     } else {
       message.error('保存失败')
     }
@@ -230,10 +254,7 @@ onActivated(() => {
             :disabled="!obsUrl"
             @click="copy(obsUrl, 'OBS 链接')"
           >
-            <component
-              :is="Copy24Regular"
-              class="h-3.5 w-3.5 mr-1"
-            />
+            <Copy class="size-3.5" />
             复制 OBS 链接
           </Button>
 
@@ -252,7 +273,7 @@ onActivated(() => {
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       <!-- 左侧：设置面板 (7 列) -->
-      <Card class="lg:col-span-7">
+      <Card class="lg:col-span-7 min-w-0">
         <CardContent class="p-4 space-y-4">
           <Alert
             size="sm"
@@ -268,19 +289,28 @@ onActivated(() => {
           >
             <TabsList
               size="xs"
-              class="grid w-full grid-cols-2 max-w-xs p-0.5 bg-muted mb-3"
+              class="grid w-full grid-cols-3 p-0.5 bg-muted mb-3"
             >
-              <TabsTrigger value="style"> 样式定制 </TabsTrigger>
-              <TabsTrigger value="rules"> 功能规则 </TabsTrigger>
+              <TabsTrigger value="style"> 外观与排版 </TabsTrigger>
+              <TabsTrigger value="rules"> 消息与过滤 </TabsTrigger>
+              <TabsTrigger value="advanced"> 自定义 CSS </TabsTrigger>
             </TabsList>
 
-            <!-- 样式定制 Tab -->
             <TabsContent
               value="style"
               class="space-y-4"
             >
               <DanmujiStyleEditor v-model="config.style" />
+            </TabsContent>
 
+            <TabsContent value="rules">
+              <DanmujiRulesEditor
+                v-model="config"
+                @reset="config = { ...normalizeDanmujiConfig(), style: config.style }"
+              />
+            </TabsContent>
+
+            <TabsContent value="advanced" class="space-y-4">
               <Alert
                 v-if="legacyCss"
                 class="border-border bg-muted/40"
@@ -319,6 +349,13 @@ onActivated(() => {
                     >自定义覆盖 CSS</span
                   >
                   <div class="flex items-center gap-1.5">
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      @click="insertModeTemplate"
+                    >
+                      插入当前引擎示例
+                    </Button>
                     <AlertDialog>
                       <AlertDialogTrigger as-child>
                         <Button
@@ -326,10 +363,7 @@ onActivated(() => {
                           variant="ghost"
                           class="text-muted-foreground hover:text-destructive"
                         >
-                          <component
-                            :is="ArrowReset24Regular"
-                            class="h-3.5 w-3.5 mr-1"
-                          />
+                          <RotateCcw class="size-3.5" />
                           重置
                         </Button>
                       </AlertDialogTrigger>
@@ -357,10 +391,7 @@ onActivated(() => {
                       variant="outline"
                       @click="copy(config.style.customCss, 'CSS')"
                     >
-                      <component
-                        :is="Copy24Regular"
-                        class="h-3.5 w-3.5 mr-1"
-                      />
+                      <Copy class="size-3.5" />
                       复制 CSS
                     </Button>
                   </div>
@@ -381,18 +412,15 @@ onActivated(() => {
                   />
                 </div>
                 <p class="text-[11px] text-muted-foreground leading-relaxed">
-                  修改实时应用到预览，点击「保存配置」后同步至 OBS。预设和参数不会改写自定义 CSS；自定义覆盖优先。
+                  修改实时应用到预览，点击「保存配置」后热更新至 OBS。当前为
+                  <code class="px-1 py-0.5 rounded bg-muted">{{ config.style.renderMode }}</code>
+                  模式（YouTube 支持 <code class="px-1 py-0.5 rounded bg-muted">yt-live-chat-*</code>；LAPLACE 支持
+                  <code class="px-1 py-0.5 rounded bg-muted">.event</code> 与
+                  <code class="px-1 py-0.5 rounded bg-muted">@layer custom-css</code>）。
                 </p>
               </div>
             </TabsContent>
 
-            <!-- 功能规则 Tab -->
-            <TabsContent value="rules">
-              <DanmujiRulesEditor
-                v-model="config"
-                @reset="config = { ...normalizeDanmujiConfig(), style: config.style }"
-              />
-            </TabsContent>
           </Tabs>
 
           <!-- OBS 添加说明折叠提示 -->
@@ -408,7 +436,7 @@ onActivated(() => {
       </Card>
 
       <!-- 右侧：实时预览面板 (5 列) -->
-      <Card class="lg:col-span-5 lg:sticky lg:top-4">
+      <Card class="lg:col-span-5 min-w-0 lg:sticky lg:top-4">
         <CardContent class="p-4 space-y-3.5">
           <div class="flex-between gap-2">
             <span class="text-xs font-semibold text-foreground"

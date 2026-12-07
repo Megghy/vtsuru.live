@@ -462,7 +462,7 @@ onBeforeUnmount(() => {
     <!-- 表单字段内容区 -->
     <div
       class="flex-1 overflow-y-auto overflow-x-hidden min-h-0 scrollbar-thin"
-      :class="fillHeight ? 'p-4' : 'pr-1'"
+      :class="fillHeight ? 'p-4' : '-mx-1 pl-1 pr-2 py-1 -my-1'"
     >
       <div
         class="grid gap-4"

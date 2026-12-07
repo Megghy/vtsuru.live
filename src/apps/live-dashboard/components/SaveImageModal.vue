@@ -13,16 +13,16 @@ import { Slider } from '@/shared/ui/slider'
 import { Switch } from '@/shared/ui/switch'
 import { useMessage } from '@/shared/utils'
 
-const message = useMessage()
-
 import { PAID_TYPES } from '../core/types'
 import { useDashboardUi } from '../store/ui'
 import DanmakuRow from './DanmakuRow.vue'
 import PaidCard from './PaidCard.vue'
 
+const message = useMessage()
+
 const ui = useDashboardUi()
 const account = useAccount()
-const target = ref<HTMLElement>()
+const targetRef = ref<HTMLElement>()
 const busy = ref(false)
 
 const options = usePersistedStorage('vtsuru:settings:live-dashboard:image', {
@@ -36,25 +36,31 @@ const options = usePersistedStorage('vtsuru:settings:live-dashboard:image', {
   background: 'transparent' as 'transparent' | 'white' | 'black',
 })
 
-const event = computed(() => ui.imageTarget)
-const BACKGROUND = { transparent: null, white: '#ffffff', black: '#000000' } as const
-const canCopy = typeof ClipboardItem !== 'undefined' && !!navigator.clipboard?.write
-const watermarkTime = computed(() =>
-  event.value
-    ? new Date(event.value.time).toLocaleString('zh-CN', {
-        timeZone: 'Asia/Shanghai',
-        hour12: false,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-      })
-    : '',
+const target = computed(() => ui.imageTarget)
+const singleEvent = computed(() => (target.value?.kind === 'single' ? target.value.event : null))
+const longEvents = computed(() => (target.value?.kind === 'long' ? target.value.events : []))
+const longTotalPrice = computed(() =>
+  Math.round(longEvents.value.reduce((sum, ev) => sum + (PAID_TYPES.has(ev.type) ? ev.price : 0), 0) * 100) / 100,
 )
 
+const BACKGROUND = { transparent: null, white: '#ffffff', black: '#000000' } as const
+const canCopy = typeof ClipboardItem !== 'undefined' && !!navigator.clipboard?.write
+
+const watermarkTime = computed(() => {
+  const ts = singleEvent.value?.time ?? longEvents.value[0]?.time ?? Date.now()
+  return new Date(ts).toLocaleString('zh-CN', {
+    timeZone: 'Asia/Shanghai',
+    hour12: false,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+})
+
 async function render() {
-  return snapdom.toBlob(target.value!, {
+  return snapdom.toBlob(targetRef.value!, {
     type: 'png',
     backgroundColor: BACKGROUND[options.value.background],
     dpr: 2,
@@ -67,19 +73,21 @@ async function exec(action: (blob: Blob) => Promise<void> | void) {
     await action(await render())
   } catch (error) {
     console.error(error)
-    window.$message.error('生成图片失败')
+    message.error('生成图片失败')
   } finally {
     busy.value = false
   }
 }
 
 const save = () =>
-  exec((blob) =>
-    saveAs(
-      blob,
-      `vtsuru-dashboard-${event.value!.type}-${event.value!.uid || event.value!.ouid}-${event.value!.time}.png`,
-    ),
-  )
+  exec((blob) => {
+    if (target.value?.kind === 'single') {
+      const ev = target.value.event
+      saveAs(blob, `vtsuru-dashboard-${ev.type}-${ev.uid || ev.ouid}-${ev.time}.png`)
+      return
+    }
+    saveAs(blob, `vtsuru-dashboard-long-${Date.now()}.png`)
+  })
 
 const copy = () =>
   exec(async (blob) => {
@@ -90,20 +98,20 @@ const copy = () =>
 
 <template>
   <Dialog
-    :open="!!event"
+    :open="!!target"
     @update:open="(v: boolean) => !v && (ui.imageTarget = null)"
   >
-    <DialogContent class="max-w-[min(720px,96vw)]">
+    <DialogContent class="max-w-[min(760px,96vw)]">
       <DialogHeader>
-        <DialogTitle>保存为图片</DialogTitle>
+        <DialogTitle>{{ target?.kind === 'long' ? '保存列表长图' : '保存为图片' }}</DialogTitle>
       </DialogHeader>
       <div
-        v-if="event"
+        v-if="target"
         class="grid grid-cols-1 sm:grid-cols-[1fr_180px] gap-4"
       >
-        <div class="image-dialog__stage overflow-auto p-3 rounded-md">
+        <div class="image-dialog__stage max-h-[65vh] overflow-auto p-3 rounded-md scrollbar-thin">
           <div
-            ref="target"
+            ref="targetRef"
             class="image-target box-border mx-auto"
             :class="{
               'image-target--pad': options.padding,
@@ -113,16 +121,49 @@ const copy = () =>
             }"
             :style="{ width: `${options.width}px` }"
           >
-            <PaidCard
-              v-if="PAID_TYPES.has(event.type)"
-              :event="event"
-              :ignore-read="options.ignoreRead"
-            />
-            <DanmakuRow
+            <template v-if="target.kind === 'single'">
+              <PaidCard
+                v-if="PAID_TYPES.has(target.event.type)"
+                :event="target.event"
+                :ignore-read="options.ignoreRead"
+              />
+              <DanmakuRow
+                v-else
+                :event="target.event"
+                :ignore-read="options.ignoreRead"
+              />
+            </template>
+
+            <div
               v-else
-              :event="event"
-              :ignore-read="options.ignoreRead"
-            />
+              class="rounded-md border border-border bg-card overflow-hidden"
+            >
+              <div class="flex-between gap-2 border-b border-border bg-muted/40 px-3 py-2 text-xs">
+                <span class="font-semibold text-foreground">{{ target.title }}</span>
+                <span class="text-[11px] text-muted-foreground tabular-nums">
+                  共 {{ target.events.length }} 条
+                  <template v-if="longTotalPrice > 0"> · 合计 ¥{{ longTotalPrice.toFixed(1) }}</template>
+                </span>
+              </div>
+              <div class="py-1">
+                <template
+                  v-for="ev in target.events"
+                  :key="ev.key"
+                >
+                  <PaidCard
+                    v-if="PAID_TYPES.has(ev.type)"
+                    :event="ev"
+                    :ignore-read="options.ignoreRead"
+                  />
+                  <DanmakuRow
+                    v-else
+                    :event="ev"
+                    :ignore-read="options.ignoreRead"
+                  />
+                </template>
+              </div>
+            </div>
+
             <div
               v-if="options.watermark"
               class="flex gap-2 justify-end mt-1.5 px-1.5 text-[11px] text-muted-foreground"
@@ -141,7 +182,7 @@ const copy = () =>
             <Slider
               :model-value="[options.width]"
               :min="300"
-              :max="600"
+              :max="640"
               :step="10"
               @update:model-value="(val) => val && (options.width = val[0])"
             />

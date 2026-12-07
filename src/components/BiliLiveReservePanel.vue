@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import CalendarLtr20Regular from '@vicons/fluent/es/CalendarLtr20Regular'
 import Clock20Regular from '@vicons/fluent/es/Clock20Regular'
-import { Plus, Trash2 } from 'lucide-vue-next'
+import { ChevronDown, ChevronUp, Plus, RefreshCw, Trash2 } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
 
@@ -9,11 +9,11 @@ import type { ResponseBiliLiveReserveItem } from '@/api/generated/model'
 import { isTauri } from '@/shared/config'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
-import { Empty } from '@/shared/ui/empty'
 import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { Switch } from '@/shared/ui/switch'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { formatBiliLiveReserveInterval, formatBiliLiveReserveTime } from '@/shared/utils/formatBiliLiveReserve'
 
 const props = defineProps<{
@@ -33,6 +33,7 @@ const emit = defineEmits<{
 }>()
 
 const inTauri = isTauri()
+const expanded = ref(false)
 const createDialogOpen = ref(false)
 const reserveTitle = ref('')
 const reserveDateTime = ref('')
@@ -103,10 +104,76 @@ async function handleCancelReserve(item: ResponseBiliLiveReserveItem) {
 
 <template>
   <section
+    v-if="manage || upcoming.length"
     data-site-surface="card"
-    class="grid gap-2.5 min-w-0 py-3.5 px-4 border border-border rounded-[var(--radius,10px)] bg-popover"
+    class="grid min-w-0 border border-border rounded-[var(--radius,10px)] bg-popover"
+    :class="manage && (!expanded || !upcoming.length) ? 'py-2 px-3' : 'gap-2.5 py-3.5 px-4'"
   >
-    <header class="flex items-start justify-between gap-3 flex-wrap">
+    <header
+      v-if="manage"
+      class="flex-between gap-2 flex-wrap"
+    >
+      <div class="flex items-center gap-2 min-w-0 flex-wrap">
+        <component
+          :is="CalendarLtr20Regular"
+          class="size-4 shrink-0 text-[#fb7299]"
+        />
+        <strong class="text-xs font-semibold text-foreground">B 站直播预约</strong>
+        <span class="text-xs text-muted-foreground">
+          {{ upcoming.length ? `${upcoming.length} 条即将开始` : '暂无即将开始预约' }} · {{ fetchedLabel }}
+        </span>
+      </div>
+
+      <div class="bili-reserve__actions flex items-center gap-2 flex-wrap">
+        <SimpleTooltip :content="`开启后将预约合并进周历展示与订阅，手填日程不会被覆盖（${formatBiliLiveReserveInterval(intervalMinutes)}）`">
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs text-muted-foreground">写入日程表</span>
+            <Switch
+              :checked="autoSync"
+              :disabled="syncing"
+              @update:checked="emit('update:autoSync', $event)"
+            />
+          </div>
+        </SimpleTooltip>
+        <Button
+          v-if="inTauri"
+          size="xs"
+          @click="openCreateDialog"
+        >
+          <Plus class="size-3.5" />
+          新建预约
+        </Button>
+        <Button
+          variant="outline"
+          size="xs"
+          :disabled="refreshing"
+          @click="emit('refresh')"
+        >
+          <RefreshCw
+            class="size-3.5"
+            :class="{ 'animate-spin': refreshing }"
+          />
+          刷新
+        </Button>
+        <Button
+          v-if="upcoming.length"
+          variant="ghost"
+          size="xs"
+          @click="expanded = !expanded"
+        >
+          <component
+            :is="expanded ? ChevronUp : ChevronDown"
+            class="size-3.5"
+          />
+          {{ expanded ? '收起' : '展开' }}
+        </Button>
+      </div>
+    </header>
+
+    <header
+      v-else
+      class="flex items-start justify-between gap-3 flex-wrap"
+    >
       <div class="flex min-w-0 gap-2.5">
         <component
           :is="CalendarLtr20Regular"
@@ -119,53 +186,10 @@ async function handleCancelReserve(item: ResponseBiliLiveReserveItem) {
           </p>
         </div>
       </div>
-
-      <div
-        v-if="manage"
-        class="bili-reserve__actions flex items-center gap-2 flex-wrap"
-      >
-        <div class="flex items-center gap-1.5">
-          <span class="text-xs text-muted-foreground">写入日程表</span>
-          <Switch
-            :checked="autoSync"
-            :disabled="syncing"
-            @update:checked="emit('update:autoSync', $event)"
-          />
-        </div>
-        <Button
-          v-if="inTauri"
-          size="xs"
-          @click="openCreateDialog"
-        >
-          <Plus class="size-3.5 mr-1" />
-          新建预约
-        </Button>
-        <Button
-          variant="outline"
-          size="xs"
-          :disabled="refreshing"
-          @click="emit('refresh')"
-        >
-          立即刷新
-        </Button>
-      </div>
     </header>
 
-    <p
-      v-if="manage"
-      class="text-xs text-muted-foreground m-0 leading-[1.45]"
-    >
-      开启后会把预约合并进周历展示和日历订阅，手填日程不会被覆盖。
-      <span v-if="inTauri">当前处于桌面客户端，可直接新建或撤销 B 站直播预约，也可在日程条目上点击一键推送。</span>
-    </p>
-
-    <Empty
-      v-if="!upcoming.length"
-      description="暂无即将开始的 B 站预约"
-      class="py-4"
-    />
     <ul
-      v-else
+      v-if="upcoming.length && (!manage || expanded)"
       class="grid gap-2 m-0 p-0 list-none"
     >
       <li
@@ -213,17 +237,21 @@ async function handleCancelReserve(item: ResponseBiliLiveReserveItem) {
           >
         </div>
 
-        <Button
+        <SimpleTooltip
           v-if="manage && inTauri && item.sid > 0"
-          variant="ghost"
-          size="icon-xs"
-          class="text-muted-foreground hover:text-destructive shrink-0"
-          :disabled="cancellingSid === item.sid"
-          title="撤销此 B 站直播预约"
-          @click="handleCancelReserve(item)"
+          content="撤销此 B 站直播预约"
         >
-          <Trash2 class="size-3.5" />
-        </Button>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            class="text-muted-foreground hover:text-destructive shrink-0"
+            :disabled="cancellingSid === item.sid"
+            aria-label="撤销此 B 站直播预约"
+            @click="handleCancelReserve(item)"
+          >
+            <Trash2 class="size-3.5" />
+          </Button>
+        </SimpleTooltip>
       </li>
     </ul>
 

@@ -486,7 +486,7 @@ onMounted(() => {
 
         <div
           v-if="claimTarget"
-          class="flex-1 min-h-0 overflow-y-auto scrollbar-thin pr-1 space-y-4"
+          class="flex-1 min-h-0 overflow-y-auto scrollbar-thin -mx-1 pl-1 pr-2 py-1 -my-1 space-y-4"
         >
           <div class="p-3 rounded-lg border border-border/70 bg-muted/20 flex items-center gap-3">
             <img

@@ -1,43 +1,38 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 
 import { PatchSetting, SetFunctionEnabled, useAccount } from '@/api/account'
 import { FunctionTypes, type SettingSendEmail } from '@/api/generated/model'
 import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
-import { useRouteQueryParam } from '@/composables/useRouteQueryParam'
+import { Badge } from '@/shared/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
-import { Checkbox } from '@/shared/ui/checkbox'
-import { Separator } from '@/shared/ui/separator'
 import { SettingRow } from '@/shared/ui/setting-row'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
+import { Switch } from '@/shared/ui/switch'
 import { useMessage } from '@/shared/utils'
-
-import BlackListPane from './BlackListPane.vue'
 
 const accountInfo = useAccount()
 const message = useMessage()
 
 const isSaving = ref(false)
 
-const selectedTab = useRouteQueryParam('setting', 'general', { transform: String })
-watch(
-  selectedTab,
-  (v) => {
-    if (v === 'index') selectedTab.value = 'general'
-  },
-  { immediate: true },
-)
-
-const functionList: { type: FunctionTypes; label: string }[] = [
-  { type: FunctionTypes.SongList, label: '歌单' },
-  { type: FunctionTypes.QuestionBox, label: '提问箱（棉花糖）' },
-  { type: FunctionTypes.Schedule, label: '日程' },
-  { type: FunctionTypes.SongRequest, label: '点播' },
-  { type: FunctionTypes.Queue, label: '排队' },
-  { type: FunctionTypes.Point, label: '积分和礼物' },
-  { type: FunctionTypes.VideoCollect, label: '视频征集' },
-  { type: FunctionTypes.CheckInRanking, label: '签到排行' },
+const functionList = [
+  { type: FunctionTypes.SongList, label: '公开歌单', description: '在主页展示可搜索的歌单' },
+  { type: FunctionTypes.QuestionBox, label: '提问箱（棉花糖）', description: '接收观众的匿名或实名提问' },
+  { type: FunctionTypes.Schedule, label: '直播日程', description: '公开每周排班与开播预告' },
+  { type: FunctionTypes.SongRequest, label: '弹幕点播', description: '接收弹幕点歌并管理点播队列' },
+  { type: FunctionTypes.Queue, label: '弹幕排队', description: '管理水友赛与连麦的排队顺序' },
+  { type: FunctionTypes.Point, label: '积分和礼物', description: '让观众积累积分并兑换礼物' },
+  { type: FunctionTypes.VideoCollect, label: '视频征集', description: '征集并审核观众的视频投稿' },
+  { type: FunctionTypes.CheckInRanking, label: '签到排行', description: '展示直播间观众的签到排名' },
 ]
+
+const emailOptions = [
+  { key: 'recieveQA', label: '提问箱收到新提问' },
+  { key: 'recieveQAReply', label: '我的提问收到回复' },
+  { key: 'receiveOrder', label: '观众兑换积分礼物' },
+] as const satisfies ReadonlyArray<{ key: keyof SettingSendEmail; label: string }>
+
+const enabledCount = computed(() => functionList.filter((item) => isFunctionEnabled(item.type)).length)
 
 function isFunctionEnabled(fn: FunctionTypes): boolean {
   return accountInfo.value?.settings?.enableFunctions?.includes(fn) ?? false
@@ -73,95 +68,62 @@ async function updateEmailFlag(key: keyof SettingSendEmail, checked: boolean) {
 </script>
 
 <template>
-  <Card>
-    <CardHeader class="p-3.5 flex-row items-center justify-between gap-2 space-y-0">
-      <CardTitle> 系统设置 </CardTitle>
-      <AssistantTriggerButton
-        label="AI 改设置"
-        tooltip="用自然语言一次批量调整功能开关、邮件通知、点播或积分规则"
-        prompt="请帮我查看当前系统与功能设置，我想用自然语言批量调整以下配置："
-        entity-type="setting"
-        entity-id="system"
-        entity-label="系统设置"
-        display-mode="dock"
-      />
-    </CardHeader>
+  <div class="space-y-4">
+    <Card>
+      <CardHeader class="flex-row items-center justify-between gap-2 space-y-0">
+        <div class="flex items-center gap-2">
+          <CardTitle>启用功能</CardTitle>
+          <Badge variant="secondary">已启用 {{ enabledCount }} / {{ functionList.length }}</Badge>
+        </div>
+        <AssistantTriggerButton
+          label="AI 改设置"
+          tooltip="用自然语言一次批量调整功能开关、邮件通知、点播或积分规则"
+          prompt="请帮我查看当前系统与功能设置，我想用自然语言批量调整以下配置："
+          entity-type="setting"
+          entity-id="system"
+          entity-label="系统设置"
+          display-mode="dock"
+        />
+      </CardHeader>
+      <CardContent class="grid gap-2 sm:grid-cols-2">
+        <SettingRow
+          v-for="item in functionList"
+          :key="item.type"
+          :title="item.label"
+          :description="item.description"
+          class="min-w-0"
+          variant="card"
+        >
+          <Switch
+            :aria-label="item.label"
+            :model-value="isFunctionEnabled(item.type)"
+            :disabled="isSaving || !accountInfo?.settings?.enableFunctions"
+            @update:model-value="toggleFunction(item.type, $event)"
+          />
+        </SettingRow>
+      </CardContent>
+    </Card>
 
-    <CardContent>
-      <Tabs
-        v-model="selectedTab"
-        class="w-full"
-      >
-        <TabsList class="grid w-full grid-cols-2 max-w-xs mb-3">
-          <TabsTrigger value="general"> 常规 </TabsTrigger>
-          <TabsTrigger value="blacklist"> 黑名单 </TabsTrigger>
-        </TabsList>
-
-        <!-- 常规设置 -->
-        <TabsContent value="general" class="space-y-4">
-          <!-- 启用功能 -->
-          <div class="space-y-2">
-            <span class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">启用功能</span>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 rounded-md border border-border/60 bg-muted/20">
-              <label
-                v-for="item in functionList"
-                :key="item.type"
-                class="flex items-center gap-2 cursor-pointer text-xs font-medium select-none text-foreground hover:text-primary transition-colors"
-              >
-                <Checkbox
-                  :model-value="isFunctionEnabled(item.type)"
-                  :disabled="isSaving"
-                  @update:model-value="(val) => toggleFunction(item.type, Boolean(val))"
-                />
-                <span>{{ item.label }}</span>
-              </label>
-            </div>
-          </div>
-
-          <Separator />
-
-          <!-- 通知设置 -->
-          <div class="space-y-2">
-            <span class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">邮件通知</span>
-            <div
-              v-if="accountInfo?.settings?.sendEmail"
-              class="flex flex-col gap-2"
-            >
-              <SettingRow
-                type="switch"
-                title="收到新提问时发送邮件"
-                variant="compact"
-                :disabled="isSaving"
-                :model-value="accountInfo.settings.sendEmail.recieveQA"
-                @change="(val) => updateEmailFlag('recieveQA', Boolean(val))"
-              />
-
-              <SettingRow
-                type="switch"
-                title="提问收到回复时发送邮件"
-                variant="compact"
-                :disabled="isSaving"
-                :model-value="accountInfo.settings.sendEmail.recieveQAReply"
-                @change="(val) => updateEmailFlag('recieveQAReply', Boolean(val))"
-              />
-
-              <SettingRow
-                type="switch"
-                title="积分礼物有新用户兑换时发送邮件"
-                variant="compact"
-                :disabled="isSaving"
-                :model-value="accountInfo.settings.sendEmail.receiveOrder"
-                @change="(val) => updateEmailFlag('receiveOrder', Boolean(val))"
-              />
-            </div>
-          </div>
-        </TabsContent>
-
-        <!-- 黑名单设置 -->
-        <TabsContent value="blacklist">
-          <BlackListPane />
-        </TabsContent>
-      </Tabs>
-    </CardContent>
-  </Card>
+    <Card>
+      <CardHeader>
+        <CardTitle>邮件通知</CardTitle>
+        <p class="text-[11px] text-muted-foreground">接收邮件提醒前，请先在「账号安全」验证邮箱。</p>
+      </CardHeader>
+      <CardContent v-if="accountInfo?.settings?.sendEmail">
+        <SettingRow
+          v-for="option in emailOptions"
+          :key="option.key"
+          :title="option.label"
+          variant="line"
+        >
+          <Switch
+            :aria-label="option.label"
+            :disabled="isSaving"
+            :model-value="accountInfo.settings.sendEmail[option.key]"
+            @update:model-value="updateEmailFlag(option.key, $event)"
+          />
+        </SettingRow>
+      </CardContent>
+    </Card>
+  </div>
 </template>

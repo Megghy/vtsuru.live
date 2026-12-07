@@ -63,6 +63,10 @@ const pagedQuestions = computed(() =>
   useQB.recieveQuestionsFiltered.slice((pn.value - 1) * ps.value, pn.value * ps.value),
 )
 
+const exportableCount = computed(() =>
+  useQB.selectedIds.length || useQB.recieveQuestionsFiltered.length,
+)
+
 const hasActiveFilters = computed(
   () =>
     Boolean(useQB.searchKeyword) ||
@@ -251,7 +255,7 @@ const sortOptions = [
             <Button
               variant="outline"
               class="gap-1.5"
-              :disabled="useQB.recieveQuestionsFiltered.length === 0"
+              :disabled="exportableCount === 0"
             >
               <Download class="size-3.5" />
               导出{{ useQB.selectedIds.length ? ` (${useQB.selectedIds.length})` : '' }}
@@ -263,8 +267,8 @@ const sortOptions = [
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem @click="useQB.exportQuestions('markdown')">Markdown (.md)</DropdownMenuItem>
-            <DropdownMenuItem @click="useQB.exportQuestions('csv')">表格文件 (.csv)</DropdownMenuItem>
-            <DropdownMenuItem @click="useQB.exportQuestions('json')">原始数据 (.json)</DropdownMenuItem>
+            <DropdownMenuItem @click="useQB.exportQuestions('csv')">CSV (.csv)</DropdownMenuItem>
+            <DropdownMenuItem @click="useQB.exportQuestions('json')">JSON (.json)</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
 

@@ -2,7 +2,7 @@ import { ArrowDown, ArrowUp, Copy, Layers, Pencil, PlusCircle, Trash2 } from 'lu
 import { computed, h, inject, ref } from 'vue'
 
 import { BLOCK_LIBRARY, createBlockNode } from '@/apps/user-page/block/registry'
-import type { BlockNode, BlockType } from '@/apps/user-page/block/schema'
+import type { BlockLayoutSlot, BlockNode, BlockType, PageLayoutConfig } from '@/apps/user-page/block/schema'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { useDialog } from '@/shared/utils'
 
@@ -23,6 +23,7 @@ export interface MenuOption {
 
 interface BlockTemplateNodeSpec {
   type: BlockType
+  slot?: BlockLayoutSlot
   colSpan?: number
   rowSpan?: number
   props?: Record<string, unknown>
@@ -33,6 +34,7 @@ interface BlockTemplate {
   key: string
   label: string
   description: string
+  layout?: PageLayoutConfig
   blocks: BlockTemplateNodeSpec[]
 }
 
@@ -74,6 +76,58 @@ const blockTemplates: BlockTemplate[] = [
       },
       { type: 'featureNav' },
       { type: 'footer' },
+    ],
+  },
+  {
+    key: 'sidebar-profile',
+    label: '双栏主播名片',
+    description: '左侧固定信息名片，右侧独立排布日程、投票与导航',
+    layout: { mode: 'sidebar-left', sidebarWidth: 320, sidebarSticky: true, mobileOrder: 'default' },
+    blocks: [
+      { type: 'profile', slot: 'aside' },
+      { type: 'liveStatus', slot: 'aside', props: { variant: 'compact' } },
+      { type: 'socialLinks', slot: 'aside' },
+      { type: 'featureNav', slot: 'main' },
+      { type: 'streamSchedule', slot: 'main' },
+      { type: 'danmakuVote', slot: 'main', props: { showWhenIdle: true } },
+      { type: 'footer', slot: 'main' },
+    ],
+  },
+  {
+    key: 'banner-bento',
+    label: '通栏头部 + 双栏混排',
+    description: '顶部通栏展示名片，下方侧栏与非等分网格双栏呼应',
+    layout: { mode: 'banner-sidebar-left', sidebarWidth: 300, sidebarSticky: true, mobileOrder: 'main-first' },
+    blocks: [
+      { type: 'profile', slot: 'banner' },
+      { type: 'liveStatus', slot: 'aside', props: { variant: 'compact' } },
+      { type: 'queueStatus', slot: 'aside', props: { compact: true } },
+      { type: 'socialLinks', slot: 'aside' },
+      {
+        type: 'layout',
+        slot: 'main',
+        props: { layout: 'grid', columnTemplate: '2:1', columns: 2, gap: 12, align: 'stretch' },
+        children: [
+          { type: 'danmakuVote', props: { showWhenIdle: true } },
+          { type: 'countdown' },
+        ],
+      },
+      { type: 'videoList', slot: 'main' },
+      { type: 'footer', slot: 'main' },
+    ],
+  },
+  {
+    key: 'page-bento',
+    label: '整页 Bento 网格',
+    description: '全页自由跨列网格，可直接调节各卡片跨度',
+    layout: { mode: 'bento', columns: 4, gap: 16 },
+    blocks: [
+      { type: 'profile', colSpan: 3 },
+      { type: 'liveStatus', colSpan: 1, props: { variant: 'compact' } },
+      { type: 'danmakuVote', colSpan: 2, props: { showWhenIdle: true } },
+      { type: 'streamSchedule', colSpan: 2 },
+      { type: 'socialLinks', colSpan: 4 },
+      { type: 'footer', colSpan: 4 },
     ],
   },
   {
@@ -203,6 +257,7 @@ function createGroupLabel(label: string, key: string): MenuOption {
 
 function materializeTemplateSpec(spec: BlockTemplateNodeSpec): BlockNode {
   const node = createBlockNode(spec.type, createId())
+  if (spec.slot) node.slot = spec.slot
   if (spec.colSpan && spec.colSpan > 1) node.colSpan = spec.colSpan
   if (spec.rowSpan && spec.rowSpan > 1) node.rowSpan = spec.rowSpan
   const baseProps = (node.props as Record<string, unknown>) ?? {}
@@ -313,21 +368,28 @@ export function useBlockManagerLibrary() {
   function createTemplateNodes(key: string) {
     if (key.startsWith('personal:')) {
       const template = personalTemplates.value.find((item) => item.id === key.slice(9))
-      return template ? { label: template.label, nodes: template.blocks.map(cloneBlockNode) } : null
+      return template ? { label: template.label, layout: undefined, nodes: template.blocks.map(cloneBlockNode) } : null
     }
     const template = blockTemplates.find((item) => item.key === key)
     if (!template) return null
     const nodes = template.blocks.map(materializeTemplateSpec)
-    return { label: template.label, nodes }
+    return { label: template.label, layout: template.layout ? deepCloneJson(template.layout) : undefined, nodes }
   }
 
   function applyTemplate(key: string, replace: boolean) {
     const template = createTemplateNodes(key)
     const project = editor.currentProject.value
     if (!template || !project) return
+    const wasEmpty = project.blocks.length === 0
     editor.batchHistory(() => {
-      if (replace) project.blocks = template.nodes
-      else project.blocks.push(...template.nodes)
+      if (replace) {
+        project.blocks = template.nodes
+        if (template.layout) project.layout = template.layout
+        else delete project.layout
+      } else {
+        project.blocks.push(...template.nodes)
+        if (wasEmpty && template.layout) project.layout = template.layout
+      }
       editor.selectedBlockIds.value = template.nodes.map((node) => node.id)
     })
     editor.message.success(`${replace ? '已替换为' : '已追加'}“${template.label}”模板`)

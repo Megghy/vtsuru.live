@@ -4,7 +4,8 @@ import { computed, ref, toRaw, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
 import { PatchSetting, useAccount } from '@/api/account'
-import { SYSTEM_CHINESE_FONT_OPTIONS } from '@/shared/questionDisplayPresets'
+import type { DanmujiPreset, DanmujiRenderMode } from '@/shared/danmujiStyle'
+import { SYSTEM_CHINESE_FONT_OPTIONS } from '@/shared/fonts/googleFonts'
 import GoogleFontPicker from '@/shared/components/GoogleFontPicker.vue'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -210,20 +211,43 @@ function openManagePage() {
         <span>打开弹幕机详细设置</span>
       </Button>
 
-      <FormField label="快捷预设样式">
+      <FormField label="渲染引擎">
         <Select
-          :model-value="layer.module.danmujiPreset || 'classic'"
+          :model-value="layer.module.danmujiRenderMode || 'youtube'"
           @update:model-value="
             (v) => {
-              layer.module.danmujiPreset = String(v) as 'classic' | 'bubble' | 'minimal'
+              layer.module.danmujiRenderMode = String(v) as DanmujiRenderMode
               store.pushHistory()
             }
           "
         >
           <SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
           <SelectContent>
+            <SelectItem value="youtube">YouTube 兼容</SelectItem>
+            <SelectItem value="semantic">现代语义化</SelectItem>
+            <SelectItem value="laplace">LAPLACE 兼容</SelectItem>
+          </SelectContent>
+        </Select>
+      </FormField>
+
+      <FormField label="快捷预设样式">
+        <Select
+          :model-value="layer.module.danmujiPreset || 'classic'"
+          @update:model-value="
+            (v) => {
+              layer.module.danmujiPreset = String(v) as DanmujiPreset
+              store.pushHistory()
+            }
+          "
+        >
+          <SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="bare-stroke">纯文字描边 (无框)</SelectItem>
+            <SelectItem value="bare-soft">纯文字柔影 (无框)</SelectItem>
             <SelectItem value="classic">经典样式 (Classic)</SelectItem>
             <SelectItem value="bubble">气泡卡片 (Bubble)</SelectItem>
+            <SelectItem value="glass-dark">深色毛玻璃 (Glass)</SelectItem>
+            <SelectItem value="glass-light">浅色冰透 (Light)</SelectItem>
             <SelectItem value="minimal">极简无头像 (Minimal)</SelectItem>
           </SelectContent>
         </Select>
@@ -299,21 +323,23 @@ function openManagePage() {
     <template v-else-if="isScrollListModule">
       <FormField label="界面主题风格">
         <Select
-          :model-value="layer.module.style || 'classic'"
+          :model-value="layer.module.style || 'auto'"
           @update:model-value="
             (v) => {
-              layer.module.style = String(v)
+              layer.module.style = v === 'auto' ? '' : String(v)
               store.pushHistory()
             }
           "
         >
           <SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="classic">经典 (Classic)</SelectItem>
-            <SelectItem value="glass">毛玻璃 (Glass)</SelectItem>
-            <SelectItem value="fresh">清新 (Fresh)</SelectItem>
-            <SelectItem value="minimal">极简 (Minimal)</SelectItem>
-            <SelectItem value="transparent">全透明 (Transparent)</SelectItem>
+            <SelectItem value="auto">跟随云端方案 (默认)</SelectItem>
+            <SelectItem value="bare-stroke">纯文字描边 (无框)</SelectItem>
+            <SelectItem value="bare-soft">纯文字柔影 (无框)</SelectItem>
+            <SelectItem value="glass-dark">深色毛玻璃 (Glass)</SelectItem>
+            <SelectItem value="glass-light">浅色冰透 (Fresh)</SelectItem>
+            <SelectItem value="classic-card">经典高对比卡片 (Classic)</SelectItem>
+            <SelectItem value="minimal-line">极简分割线 (Minimal)</SelectItem>
           </SelectContent>
         </Select>
       </FormField>
@@ -466,20 +492,23 @@ function openManagePage() {
 
       <FormField label="配色风格">
         <Select
-          :model-value="layer.module.style || 'slate'"
+          :model-value="layer.module.style || 'auto'"
           @update:model-value="
             (v) => {
-              layer.module.style = String(v)
+              layer.module.style = v === 'auto' ? '' : String(v)
               store.pushHistory()
             }
           "
         >
           <SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="slate">现代深邃 (Slate)</SelectItem>
-            <SelectItem value="transparent">纯粹悬浮 (透明底)</SelectItem>
-            <SelectItem value="champagne">温润香槟 (Champagne)</SelectItem>
-            <SelectItem value="classic">经典暗色 (Classic)</SelectItem>
+            <SelectItem value="auto">跟随云端方案 (默认)</SelectItem>
+            <SelectItem value="bare-stroke">纯文字描边 (无框)</SelectItem>
+            <SelectItem value="bare-soft">纯文字柔影 (无框)</SelectItem>
+            <SelectItem value="glass-dark">深色毛玻璃 (Glass)</SelectItem>
+            <SelectItem value="glass-light">浅色冰透 (Light)</SelectItem>
+            <SelectItem value="classic-card">经典高对比卡片 (Classic)</SelectItem>
+            <SelectItem value="minimal-line">极简分割线 (Minimal)</SelectItem>
           </SelectContent>
         </Select>
       </FormField>
@@ -514,6 +543,7 @@ function openManagePage() {
             <SelectItem value="minimal">极简深色 (Minimal)</SelectItem>
             <SelectItem value="light">浅色通透 (Light)</SelectItem>
             <SelectItem value="transparent">透明无底 (Transparent)</SelectItem>
+            <SelectItem value="bare-stroke">纯文字描边 (无框)</SelectItem>
           </SelectContent>
         </Select>
       </FormField>

@@ -204,6 +204,76 @@
   );
 }
 
+/* ================= 主题预设 6: Bare Stroke (纯文字无框高对比描边) ================= */
+.theme-bare-stroke {
+  --vote-badge-bg: transparent;
+  --vote-leader-badge-bg: transparent;
+  --vote-leader-badge-border: transparent;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 6px 8px;
+}
+
+.theme-bare-stroke .vote-title,
+.theme-bare-stroke .vote-sub-stats,
+.theme-bare-stroke .vote-outcome,
+.theme-bare-stroke .option-text,
+.theme-bare-stroke .option-count,
+.theme-bare-stroke .option-percentage,
+.theme-bare-stroke .option-sub-metric,
+.theme-bare-stroke .option-num,
+.theme-bare-stroke .leading-badge,
+.theme-bare-stroke .recent-voter-bar,
+.theme-bare-stroke .remaining-hint {
+  text-shadow:
+    1.5px 0 0 rgba(15, 23, 42, 0.92),
+    -1.5px 0 0 rgba(15, 23, 42, 0.92),
+    0 1.5px 0 rgba(15, 23, 42, 0.92),
+    0 -1.5px 0 rgba(15, 23, 42, 0.92),
+    1px 1px 0 rgba(15, 23, 42, 0.85),
+    -1px 1px 0 rgba(15, 23, 42, 0.85),
+    1px -1px 0 rgba(15, 23, 42, 0.85),
+    -1px -1px 0 rgba(15, 23, 42, 0.85),
+    0 2px 6px rgba(0, 0, 0, 0.85);
+}
+
+.theme-bare-stroke .option-row {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0;
+  padding-inline: 2px;
+}
+
+.theme-bare-stroke .option-progress-bg {
+  top: auto;
+  bottom: 0;
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--vote-accent, #38bdf8) 92%, transparent) 0%,
+    color-mix(in srgb, var(--vote-accent, #818cf8) 98%, transparent) 100%
+  );
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
+}
+
+.theme-bare-stroke .option-row.is-leading .option-progress-bg,
+.theme-bare-stroke .option-row.is-winner .option-progress-bg {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--vote-leading, #f59e0b) 95%, transparent) 0%,
+    color-mix(in srgb, var(--vote-leading, #ef4444) 100%, transparent) 100%
+  );
+}
+
+.theme-bare-stroke .recent-voter-bar {
+  border-top-color: transparent;
+}
+
 .theme-light .recent-voter-bar {
   border-top-color: rgb(15 23 42 / 8%);
 }

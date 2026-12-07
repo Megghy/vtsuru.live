@@ -1,16 +1,19 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
 
 import type { ResponseUserInfo } from '@/api/generated/model'
 
 import type { BiliProfileStatus } from '../../types'
 import BlockCard from '../BlockCard.vue'
-import { BLOCK_COMPONENTS } from '../blockComponents'
+import BlockNodeShell from '../BlockNodeShell.vue'
+import { BlockCanvasInteractionKey } from '../canvasInteraction'
 import { isBlockEmptyInPublicView } from '../emptyBlock'
+import { getLayoutColumnTemplateMeta, resolveLayoutGridColumnsCss } from '../pageLayout'
 import type { BlockNode, BlockVisibilityContext } from '../schema'
 import { isBlockVisible } from '../visibility'
 
 const props = defineProps<{
+  blockId?: string
   blockProps: unknown
   userInfo: ResponseUserInfo | undefined
   biliInfo: any | undefined
@@ -26,10 +29,11 @@ const emit = defineEmits<{
   (event: 'hover-block', blockId: string | null): void
 }>()
 
+const canvasCtx = inject(BlockCanvasInteractionKey, null)
+
 function asObject(v: unknown): Record<string, any> | null {
-  if (!v || typeof v !== 'object') return null
-  if (Array.isArray(v)) return null
-  return v as any
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null
+  return v as Record<string, any>
 }
 
 function asBlocks(v: unknown): BlockNode[] {
@@ -37,7 +41,7 @@ function asBlocks(v: unknown): BlockNode[] {
   return v.filter((it): it is BlockNode => {
     const o = asObject(it)
     return !!o && typeof o.id === 'string' && typeof o.type === 'string'
-  }) as any
+  }) as BlockNode[]
 }
 
 const propsObj = computed(() => asObject(props.blockProps) ?? {})
@@ -46,12 +50,18 @@ const layout = computed<'row' | 'column' | 'grid'>(() => {
   if (v === 'grid' || v === 'column' || v === 'row') return v
   return 'row'
 })
+const columnTemplateMeta = computed(() => getLayoutColumnTemplateMeta(propsObj.value.columnTemplate))
 const columns = computed(() => {
+  if (columnTemplateMeta.value?.columns) return columnTemplateMeta.value.columns
   const v = Number(propsObj.value.columns)
   if (!Number.isFinite(v) || !Number.isInteger(v)) return 2
   if (v < 1) return 1
   if (v > 12) return 12
   return v
+})
+const gridTemplateCss = computed(() => {
+  if (layout.value !== 'grid') return undefined
+  return resolveLayoutGridColumnsCss(columns.value, propsObj.value.columnTemplate)
 })
 const gap = computed(() => {
   const v = Number(propsObj.value.gap)
@@ -95,8 +105,6 @@ function mapAlign(v: unknown) {
       return { flex: 'center', grid: 'center' }
     case 'end':
       return { flex: 'flex-end', grid: 'end' }
-    case 'stretch':
-      return { flex: 'stretch', grid: 'stretch' }
     default:
       return { flex: 'stretch', grid: 'stretch' }
   }
@@ -104,20 +112,12 @@ function mapAlign(v: unknown) {
 
 const justify = computed(() => mapJustify(propsObj.value.justify))
 const align = computed(() => mapAlign(propsObj.value.align))
-const alignKey = computed<'start' | 'center' | 'end' | 'stretch'>(() => {
-  const v = String(propsObj.value.align)
-  if (v === 'start' || v === 'center' || v === 'end' || v === 'stretch') return v
-  return 'stretch'
-})
-
-const gridJustifyItems = computed<'start' | 'center' | 'end' | 'stretch'>(() => {
+const gridJustifyItems = computed<'center' | 'end' | 'stretch'>(() => {
   switch (String(propsObj.value.justify)) {
     case 'center':
       return 'center'
     case 'end':
       return 'end'
-    case 'start':
-      return 'start'
     default:
       return 'stretch'
   }
@@ -134,7 +134,6 @@ const renderedChildren = computed(() =>
           !isBlockEmptyInPublicView(child, props.visibilityContext),
       ),
 )
-const selectedBlockIdSet = computed(() => new Set(props.selectedBlockIds ?? []))
 const framed = computed(() => (typeof propsObj.value.framed === 'boolean' ? propsObj.value.framed : false))
 const backgrounded = computed(() =>
   typeof propsObj.value.backgrounded === 'boolean' ? propsObj.value.backgrounded : false,
@@ -145,7 +144,7 @@ const containerStyle = computed(() => ({
 }))
 const layoutStyle = computed(() => ({
   '--vtsuru-layout-gap': gap.value === null ? 'var(--vtsuru-page-spacing)' : `${gap.value}px`,
-  '--vtsuru-layout-columns': String(columns.value),
+  '--vtsuru-layout-grid-template': gridTemplateCss.value,
   justifyContent: layout.value === 'grid' ? justify.value.grid : justify.value.flex,
   alignItems: layout.value === 'grid' ? align.value.grid : align.value.flex,
   alignContent:
@@ -153,30 +152,29 @@ const layoutStyle = computed(() => ({
   justifyItems: layout.value === 'grid' ? gridJustifyItems.value : undefined,
 }))
 
-const blockComponents = BLOCK_COMPONENTS
+const isEmptyDropActive = computed(
+  () =>
+    !!props.blockId &&
+    canvasCtx?.dropTarget.value?.targetId === props.blockId &&
+    canvasCtx?.dropTarget.value?.intent === 'inside',
+)
 
-function getGridChildStyle(child: BlockNode) {
-  if (layout.value !== 'grid') return undefined
-  const colSpan =
-    typeof child.colSpan === 'number' && Number.isInteger(child.colSpan) && child.colSpan > 1
-      ? Math.min(child.colSpan, columns.value)
-      : undefined
-  const rowSpan =
-    typeof child.rowSpan === 'number' && Number.isInteger(child.rowSpan) && child.rowSpan > 1
-      ? Math.min(child.rowSpan, 6)
-      : undefined
-  if (!colSpan && !rowSpan) return undefined
-  return {
-    '--bento-col-span': colSpan ? String(colSpan) : undefined,
-    '--bento-row-span': rowSpan ? String(rowSpan) : undefined,
-  } as Record<string, string | undefined>
-}
-
-function handleBlockClick(event: MouseEvent, blockId: string) {
-  if (props.editorMode !== 'select') return
+function handleEmptyDragOver(event: DragEvent) {
+  if (props.editorMode !== 'select' || !canvasCtx || !props.blockId) return
+  const draggedId = canvasCtx.draggingId.value
+  if (!draggedId || draggedId === props.blockId || canvasCtx.isDescendant(draggedId, props.blockId)) return
   event.preventDefault()
   event.stopPropagation()
-  emit('select-block', blockId)
+  canvasCtx.setDropTarget(props.blockId, 'inside', layout.value !== 'column')
+}
+
+function handleEmptyDrop(event: DragEvent) {
+  if (props.editorMode !== 'select' || !canvasCtx || !props.blockId) return
+  const draggedId = canvasCtx.draggingId.value
+  if (!draggedId || draggedId === props.blockId || canvasCtx.isDescendant(draggedId, props.blockId)) return
+  event.preventDefault()
+  event.stopPropagation()
+  canvasCtx.commitDrop(props.blockId, 'inside')
 }
 </script>
 
@@ -191,120 +189,65 @@ function handleBlockClick(event: MouseEvent, blockId: string) {
       :style="containerStyle"
     >
       <div
+        v-if="renderedChildren.length === 0 && props.editorMode"
+        class="min-h-16 rounded-[var(--radius)] border border-dashed px-3 py-4 flex-center text-xs transition-colors"
+        :class="
+          isEmptyDropActive
+            ? 'border-primary bg-primary/10 text-primary font-medium'
+            : 'border-border/80 bg-muted/30 text-muted-foreground'
+        "
+        @dragover="handleEmptyDragOver"
+        @drop="handleEmptyDrop"
+      >
+        {{ isEmptyDropActive ? '松开加入该布局容器' : '空布局容器（可将区块拖入此处）' }}
+      </div>
+
+      <div
+        v-else
         class="w-full gap-[var(--vtsuru-layout-gap)]"
         :class="{
-          'grid grid-cols-[repeat(var(--vtsuru-layout-columns),minmax(0,1fr))] @max-[520px]:grid-cols-1':
-            layout === 'grid',
+          'layout-grid-container grid grid-cols-[var(--vtsuru-layout-grid-template)]': layout === 'grid',
           flex: layout !== 'grid',
           'flex-wrap': wrap && layout === 'row',
           'flex-col': layout === 'column',
         }"
         :style="layoutStyle"
       >
-        <div
+        <BlockNodeShell
           v-for="child in renderedChildren"
           :key="child.id"
-          class="item relative min-w-0"
+          :block="child"
+          :user-info="userInfo"
+          :bili-info="biliInfo"
+          :bili-status="biliStatus"
+          :highlight-block-id="highlightBlockId"
+          :selected-block-ids="selectedBlockIds"
+          :editor-mode="editorMode"
+          :visibility-context="visibilityContext"
+          :is-grid-item="layout === 'grid'"
+          :grid-columns="columns"
+          :is-horizontal-container="layout !== 'column'"
           :class="{
-            'bento-grid-item': layout === 'grid',
             'flex-[0_1_240px]': layout === 'row',
             'flex-none': layout === 'column',
-            'self-stretch flex [&>*]:flex-1 [&>*]:min-w-0': layout !== 'column' && alignKey === 'stretch',
-            highlight: !!props.highlightBlockId && props.highlightBlockId === child.id,
-            selected: selectedBlockIdSet.has(child.id),
-            hidden: child.hidden,
-            unavailable: props.editorMode && !child.hidden && !isBlockVisible(child, visibilityContext),
-            'cursor-pointer': props.editorMode === 'select',
           }"
-          :data-block-overlay="child.hidden ? '已隐藏' : '当前预览条件下不显示'"
-          :data-block-id="child.id"
-          :data-block-type="child.type"
-          :style="getGridChildStyle(child)"
-          @click="handleBlockClick($event, child.id)"
-          @mouseenter="props.editorMode && emit('hover-block', child.id)"
-          @mouseleave="props.editorMode && emit('hover-block', null)"
-        >
-          <component
-            :is="blockComponents[child.type]"
-            :block-props="child.props"
-            :user-info="userInfo"
-            :bili-info="biliInfo"
-            :bili-status="biliStatus"
-            :block-id="child.type === 'heading' ? child.id : undefined"
-            v-bind="
-              child.type === 'layout'
-                ? {
-                    highlightBlockId: props.highlightBlockId,
-                    selectedBlockIds: props.selectedBlockIds,
-                    editorMode: props.editorMode,
-                    visibilityContext: props.visibilityContext,
-                    onSelectBlock: (id: string) => emit('select-block', id),
-                    onHoverBlock: (id: string | null) => emit('hover-block', id),
-                  }
-                : {}
-            "
-          />
-        </div>
+          @select-block="(id) => emit('select-block', id)"
+          @hover-block="(id) => emit('hover-block', id)"
+        />
       </div>
     </div>
   </BlockCard>
 </template>
 
 <style scoped>
-.bento-grid-item {
-  grid-column: span var(--bento-col-span, 1) / span var(--bento-col-span, 1);
-  grid-row: span var(--bento-row-span, 1) / span var(--bento-row-span, 1);
-}
 @container (max-width: 520px) {
-  .bento-grid-item {
-    grid-column: span 1 / span 1;
-    grid-row: span 1 / span 1;
+  .layout-grid-container {
+    grid-template-columns: minmax(0, 1fr) !important;
+    justify-items: stretch !important;
   }
-}
-.item.selected {
-  outline: 2px solid var(--primary);
-  outline-offset: 3px;
-}
-.item.hidden,
-.item.unavailable {
-  min-height: 44px;
-  opacity: 0.42;
-}
-.item.hidden::before,
-.item.unavailable::before {
-  content: attr(data-block-overlay);
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  display: grid;
-  place-items: center;
-  border: 1px dashed var(--primary);
-  color: var(--foreground);
-  background: color-mix(in srgb, var(--background) 72%, transparent);
-  pointer-events: none;
-}
-.item.highlight::before {
-  content: '';
-  position: absolute;
-  inset: -2px;
-  border-radius: calc(var(--radius) + 2px);
-  border: 1px solid var(--primary);
-  opacity: 0.55;
-  pointer-events: none;
-}
-.item.highlight::after {
-  content: attr(data-block-type);
-  position: absolute;
-  top: -10px;
-  left: 10px;
-  padding: 2px 8px;
-  font-size: 11px;
-  line-height: 16px;
-  border-radius: 999px;
-  background: var(--popover);
-  border: 1px solid var(--primary);
-  color: var(--foreground);
-  pointer-events: none;
-  user-select: none;
+  .layout-grid-container > :deep(.bento-grid-item) {
+    grid-column: span 1 / span 1 !important;
+    grid-row: span 1 / span 1 !important;
+  }
 }
 </style>

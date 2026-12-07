@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref, toRef, watch } from 'vue'
 
+import { QuestionDisplayShadow } from '@/api/generated/model'
 import { useAccount } from '@/api/account'
 import { useQuestionDisplayOBS } from '@/apps/obs/composables/useQuestionDisplayOBS'
 import { useRouteQueryParam } from '@/composables/useRouteQueryParam'
@@ -27,6 +28,7 @@ const props = withDefaults(
 const account = useAccount()
 const idFromQuery = useRouteQueryParam('id')
 const token = useRouteQueryParam('token')
+const styleParam = useRouteQueryParam('style')
 const userId = computed(() => parsePositiveId(props.id ?? idFromQuery.value))
 const tokenStr = computed(() => firstQueryValue(token.value).trim())
 const { question, setting, state, version, refresh } = useQuestionDisplayOBS({
@@ -37,9 +39,22 @@ const { question, setting, state, version, refresh } = useQuestionDisplayOBS({
 })
 const cardState = computed(() => (state.value === 'unauthorized' ? 'error' : state.value))
 const effectiveSetting = computed(() => {
-  if (props.borderRadiusOverride === undefined) return setting.value
+  const styleVal = firstQueryValue(styleParam.value).trim().toLowerCase()
+  let next = setting.value
+  if (styleVal === 'bare-stroke' || styleVal === 'bare' || styleVal === 'bare-soft' || styleVal === 'transparent') {
+    next = {
+      ...next,
+      backgroundOpacity: 0,
+      borderWidth: 0,
+      borderRadius: 0,
+      shadow: QuestionDisplayShadow.None,
+      textShadow: styleVal === 'bare-soft' ? QuestionDisplayShadow.Soft : QuestionDisplayShadow.Strong,
+      fontColor: 'FFFFFF',
+    }
+  }
+  if (props.borderRadiusOverride === undefined) return next
   return {
-    ...setting.value,
+    ...next,
     borderRadius: Math.max(0, props.borderRadiusOverride),
   }
 })

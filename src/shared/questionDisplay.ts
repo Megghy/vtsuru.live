@@ -65,7 +65,9 @@ export function formatShadow(value?: QuestionDisplayShadow): string {
 }
 
 export function formatTextShadow(value?: QuestionDisplayShadow): string {
-  if (value === QuestionDisplayShadow.Strong) return '0 2px 8px rgb(0 0 0 / 55%), 0 0 1px rgb(0 0 0 / 45%)'
+  if (value === QuestionDisplayShadow.Strong) {
+    return '-1px -1px 0 rgb(0 0 0 / 88%), 0 -1px 0 rgb(0 0 0 / 88%), 1px -1px 0 rgb(0 0 0 / 88%), -1px 0 0 rgb(0 0 0 / 88%), 1px 0 0 rgb(0 0 0 / 88%), -1px 1px 0 rgb(0 0 0 / 88%), 0 1px 0 rgb(0 0 0 / 88%), 1px 1px 0 rgb(0 0 0 / 88%), 0 2px 8px rgb(0 0 0 / 65%)'
+  }
   if (value === QuestionDisplayShadow.Soft) return '0 1px 3px rgb(0 0 0 / 40%)'
   return 'none'
 }

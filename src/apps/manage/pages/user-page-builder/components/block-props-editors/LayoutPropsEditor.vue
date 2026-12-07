@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { BlockNode } from '@/apps/user-page/block/schema'
+import type { BlockNode, LayoutColumnTemplate } from '@/apps/user-page/block/schema'
+import { getLayoutColumnTemplateMeta, LAYOUT_COLUMN_TEMPLATE_OPTIONS } from '@/apps/user-page/block/pageLayout'
 import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { NumberField } from '@/shared/ui/number-field'
@@ -13,6 +14,15 @@ import PropsGrid from '../PropsGrid.vue'
 import { useBlockPropsEditor } from './useBlockPropsEditor'
 
 const props = defineProps<{ block: BlockNode }>()
+const columnTemplateModel = computed<LayoutColumnTemplate>({
+  get: () => layout.value.columnTemplate ?? 'equal',
+  set(value: LayoutColumnTemplate) {
+    layout.value.columnTemplate = value
+    const meta = getLayoutColumnTemplateMeta(value)
+    if (meta?.columns) layout.value.columns = meta.columns
+  },
+})
+
 const { editor, propertyValues } = useBlockPropsEditor(() => props.block)
 type LayoutProps = ReturnType<typeof editor.ensureLayoutProps>
 const layout = computed(() => editor.ensureLayoutProps(props.block))
@@ -102,6 +112,26 @@ const verticalOptions = computed(() =>
 
       <FormField
         v-if="layout.layout === 'grid'"
+        label="分栏比例"
+      >
+        <Select v-model="columnTemplateModel">
+          <SelectTrigger class="w-full">
+            <SelectValue placeholder="分栏比例" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem
+              v-for="tpl in LAYOUT_COLUMN_TEMPLATE_OPTIONS"
+              :key="tpl.value"
+              :value="tpl.value"
+            >
+              {{ tpl.label }}
+            </SelectItem>
+          </SelectContent>
+        </Select>
+      </FormField>
+
+      <FormField
+        v-if="layout.layout === 'grid' && columnTemplateModel === 'equal'"
         label="列数"
       >
         <NumberField

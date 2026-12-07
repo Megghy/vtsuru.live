@@ -15,7 +15,7 @@ import { pruneArchive } from '../core/archive'
 import { CardGrid } from '../core/cardGrid'
 import type { LiveHighlightMarker } from '../core/db'
 import { dashboardDB } from '../core/db'
-import { createSearchPredicate } from '../core/search'
+import { createSearchPredicate, collapseRepeatedDanmaku, type CollapsedDanmakuEvent } from '../core/search'
 import type { DashboardEvent } from '../core/types'
 import { normalizeEvent, panelOf, userKeyOf } from '../core/types'
 import { filterByPaidReadMode, useDashboardSettings } from './settings'
@@ -46,9 +46,7 @@ export interface UserFilter {
   contextKey?: string
 }
 
-export interface DanmakuDisplayEvent extends DashboardEvent {
-  repeatCount?: number
-}
+export type DanmakuDisplayEvent = CollapsedDanmakuEvent
 
 const QUESTION_RE = /[?？@＠]|^(?:请问|怎么|为什么|啥|什么|谁|哪里|哪个|多少|几|吗|呢|能不能|可以|是不是)/
 
@@ -333,8 +331,9 @@ export const useLiveDashboard = defineStore('LiveDashboard', () => {
     }
   }
 
-  function toggleRead(event: DashboardEvent) {
-    setRead([event], !isRead(event))
+  function toggleRead(event: DanmakuDisplayEvent) {
+    const targets = event.collapsedEvents?.length ? event.collapsedEvents : [event]
+    setRead(targets, !isRead(event))
   }
 
   async function setHistoryRange(range: [number, number] | null) {
@@ -415,17 +414,7 @@ export const useLiveDashboard = defineStore('LiveDashboard', () => {
       list = list.filter((e) => !e.emoji && QUESTION_RE.test(e.msg.trim()))
     }
     if (!settings.value.collapseRepeated || list.length <= 1) return list
-    const collapsed: DanmakuDisplayEvent[] = []
-    for (const item of list) {
-      const text = item.emoji ? '' : item.msg.trim()
-      const prev = collapsed[collapsed.length - 1]
-      if (text && prev && !prev.emoji && prev.msg.trim() === text) {
-        collapsed[collapsed.length - 1] = { ...item, repeatCount: (prev.repeatCount ?? 1) + 1 }
-      } else {
-        collapsed.push(item)
-      }
-    }
-    return collapsed
+    return collapseRepeatedDanmaku(list, 15_000)
   })
   const interactionList = computed(() => applyFilter(source.value.interactions))
   const scBaseList = computed(() =>

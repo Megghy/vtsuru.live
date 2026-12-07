@@ -1,13 +1,7 @@
 <script setup lang="ts">
 import Info24Filled from '@vicons/fluent/es/Info24Filled'
-import PersonFeedback24Filled from '@vicons/fluent/es/PersonFeedback24Filled'
-import Bookmark from '@vicons/ionicons5/es/Bookmark'
-import BookmarkOutline from '@vicons/ionicons5/es/BookmarkOutline'
-import ColorPaletteOutline from '@vicons/ionicons5/es/ColorPaletteOutline'
-import GridOutline from '@vicons/ionicons5/es/GridOutline'
-import ImageOutline from '@vicons/ionicons5/es/ImageOutline'
 import { createReusableTemplate } from '@vueuse/core'
-import { Download, Monitor } from 'lucide-vue-next'
+import { Bookmark, Clapperboard, Download, LayoutDashboard, Monitor, Palette, SlidersHorizontal } from 'lucide-vue-next'
 import { computed, toRef, watch, watchEffect } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
@@ -31,7 +25,7 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu'
 import { Sheet, SheetContent } from '@/shared/ui/sheet'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip'
+import { SimpleTooltip, Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip'
 import { useMessage } from '@/shared/utils'
 import { useBiliAuth } from '@/store/useBiliAuth'
 
@@ -40,6 +34,7 @@ const props = defineProps<{
 }>()
 
 const [DefineSiderBody, ReuseSiderBody] = createReusableTemplate()
+const [DefineFavoriteButton, ReuseFavoriteButton] = createReusableTemplate<{ itemKey: string }>()
 
 const message = useMessage()
 const route = useRoute()
@@ -59,8 +54,15 @@ const {
 } = useManageNavigation(toRef(props, 'accountInfo'))
 
 const collapsed = computed(() => !isMobileSider.value && siderCollapsed.value)
-const siderWidth = 180
+const siderWidth = 212
 const siderCollapsedWidth = 56
+
+const quickActions = [
+  { name: 'manage-index', label: '面板', icon: LayoutDashboard },
+  { name: 'manage-userPageBuilder', label: '主页装修', icon: Palette },
+  { name: 'manage-obsSceneEditor', label: 'OBS 场景', icon: Clapperboard },
+  { name: 'live-dashboard', label: '中控台', icon: SlidersHorizontal },
+]
 
 const expandedGroups = usePersistedStorage<string[]>('Settings.ManageSiderExpandedGroups', [
   'group-favorites',
@@ -232,11 +234,38 @@ async function go(name: string, query?: Record<string, string>) {
   mobileSiderOpen.value = false
   await router.push({ name, query })
 }
+
+function openLiveDashboard() {
+  if (!isBiliVerified.value) {
+    message.warning('需要完成 Bilibili 认证后才能使用')
+    mobileSiderOpen.value = false
+    void router.push({ name: 'manage-index', query: { tab: 'info' } })
+    return
+  }
+  void go('live-dashboard')
+}
 </script>
 
 <template>
+  <DefineFavoriteButton v-slot="{ itemKey }">
+    <Button
+      v-if="!collapsed"
+      variant="ghost"
+      size="none"
+      class="hidden group-hover/row:inline-flex group-focus-within/row:inline-flex size-5 shrink-0 items-center justify-center rounded transition-colors"
+      :class="isFavorite(itemKey) ? 'text-amber-500 hover:text-amber-600' : 'text-muted-foreground/70 hover:text-foreground'"
+      :aria-label="isFavorite(itemKey) ? '取消收藏' : '收藏'"
+      @click.stop.prevent="toggleFavorite(itemKey)"
+    >
+      <Bookmark
+        class="size-3"
+        :class="isFavorite(itemKey) ? 'fill-current' : ''"
+      />
+    </Button>
+  </DefineFavoriteButton>
+
   <DefineSiderBody>
-    <div class="py-[9px] px-3 pb-1.5 flex flex-col gap-1.5">
+    <div class="py-[9px] px-2.5 pb-1.5 flex flex-col gap-1.5">
       <WorkspaceSwitch
         block
         :collapsed="collapsed"
@@ -297,87 +326,35 @@ async function go(name: string, query?: Record<string, string>) {
         >
       </Button>
 
-      <template v-if="workspace === 'streamer'">
-        <div
-          class="flex items-center gap-1.5"
-          :class="{ 'justify-center': collapsed }"
+      <div
+        v-if="workspace === 'streamer'"
+        class="grid gap-1.5"
+        :class="collapsed ? 'justify-items-center' : 'grid-cols-2'"
+      >
+        <SimpleTooltip
+          v-for="action in quickActions"
+          :key="action.name"
+          :content="action.name === 'live-dashboard' && !isBiliVerified ? '中控台（需要完成 Bilibili 认证）' : action.label"
+          :disabled="!collapsed && (action.name !== 'live-dashboard' || isBiliVerified)"
+          side="right"
         >
           <Button
-            variant="secondary"
-            class="h-[34px]"
-            :class="{
-              'w-8.5 p-0 justify-center flex-none': collapsed,
-              'flex-1 justify-start px-2.5 gap-2.5': !collapsed,
-            }"
-            :aria-label="collapsed ? '面板' : undefined"
-            @click="go('manage-index')"
+            :variant="activeKey === action.name ? 'brand' : 'secondary'"
+            :size="collapsed ? 'icon-sm' : 'xs'"
+            :class="{ 'w-full min-w-0 justify-start gap-1 px-2': !collapsed }"
+            :aria-label="action.label"
+            :aria-current="activeKey === action.name ? 'page' : undefined"
+            @click="action.name === 'live-dashboard' ? openLiveDashboard() : go(action.name)"
           >
-            <component
-              :is="GridOutline"
-              class="size-[18px] shrink-0"
-            />
+            <component :is="action.icon" class="size-3.5 shrink-0" />
             <span
               v-if="!collapsed"
-              class="text-xs font-normal whitespace-nowrap"
-              >面板</span
+              class="truncate"
+              >{{ action.label }}</span
             >
           </Button>
-
-          <Button
-            v-if="!collapsed"
-            size="icon-sm"
-            variant="ghost"
-            class="h-[34px] w-8.5"
-            aria-label="反馈"
-            @click="go('manage-feedback')"
-          >
-            <component
-              :is="PersonFeedback24Filled"
-              class="size-[18px] shrink-0"
-            />
-          </Button>
-        </div>
-
-        <div
-          class="flex items-center gap-1.5"
-          :class="{ 'justify-center': collapsed }"
-        >
-          <Button
-            variant="brand"
-            class="h-[34px]"
-            :class="{
-              'w-8.5 p-0 justify-center flex-none': collapsed,
-              'flex-1 justify-start px-2.5 gap-2.5': !collapsed,
-            }"
-            :aria-label="collapsed ? '主页装修' : undefined"
-            @click="go('manage-userPageBuilder')"
-          >
-            <component
-              :is="ColorPaletteOutline"
-              class="size-[18px] shrink-0"
-            />
-            <span
-              v-if="!collapsed"
-              class="text-xs font-normal whitespace-nowrap"
-              >主页装修</span
-            >
-          </Button>
-
-          <Button
-            v-if="!collapsed"
-            size="icon-sm"
-            variant="ghost"
-            class="h-[34px] w-8.5"
-            aria-label="更换主页背景与主题"
-            @click="go('manage-userPageBuilder', { action: 'theme' })"
-          >
-            <component
-              :is="ImageOutline"
-              class="size-[18px] shrink-0"
-            />
-          </Button>
-        </div>
-      </template>
+        </SimpleTooltip>
+      </div>
     </div>
 
     <div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden scrollbar-thin">
@@ -395,10 +372,12 @@ async function go(name: string, query?: Record<string, string>) {
               class="h-px mx-5 my-1 bg-gradient-to-r from-transparent via-[rgba(127,127,127,0.18)] to-transparent"
             />
             <div
-              v-if="!collapsed"
+              v-if="!collapsed || g.key === 'group-danmaku'"
+              :class="{ 'justify-center': collapsed }"
               class="flex-between gap-1.5 pt-0.5 px-1 pb-1.5"
             >
               <Button
+                v-if="!collapsed"
                 variant="ghost"
                 size="xs"
                 class="h-auto p-0 text-muted-foreground text-[11px] tracking-wider uppercase"
@@ -488,26 +467,7 @@ async function go(name: string, query?: Record<string, string>) {
                         {{ userUnclaimedGrantCount > 99 ? '99+' : userUnclaimedGrantCount }}
                       </span>
 
-                      <Button
-                        v-if="!collapsed"
-                        variant="ghost"
-                        size="icon-xs"
-                        class="opacity-50 group-hover/row:opacity-100"
-                        :class="{
-                          'opacity-100 bg-amber-500/25 border border-amber-500/60 shadow-[0_0_0_1px_rgba(245,158,11,0.26)]':
-                            isFavorite(item.key),
-                        }"
-                        :aria-label="isFavorite(item.key) ? '取消收藏' : '收藏'"
-                        @click.stop.prevent="toggleFavorite(item.key)"
-                      >
-                        <component
-                          :is="Bookmark"
-                          class="nav-item__fav-icon size-3 transition-colors"
-                          :class="
-                            isFavorite(item.key) ? 'text-amber-500' : 'text-muted-foreground/60 hover:text-foreground'
-                          "
-                        />
-                      </Button>
+                      <ReuseFavoriteButton :item-key="item.key" />
                     </RouterLink>
 
                     <div
@@ -538,26 +498,7 @@ async function go(name: string, query?: Record<string, string>) {
                       >
                         {{ userUnclaimedGrantCount > 99 ? '99+' : userUnclaimedGrantCount }}
                       </span>
-                      <Button
-                        v-if="!collapsed"
-                        variant="ghost"
-                        size="icon-xs"
-                        class="opacity-50 group-hover/row:opacity-100"
-                        :class="{
-                          'opacity-100 bg-amber-500/25 border border-amber-500/60 shadow-[0_0_0_1px_rgba(245,158,11,0.26)]':
-                            isFavorite(item.key),
-                        }"
-                        :aria-label="isFavorite(item.key) ? '取消收藏' : '收藏'"
-                        @click.stop.prevent="toggleFavorite(item.key)"
-                      >
-                        <component
-                          :is="isFavorite(item.key) ? Bookmark : BookmarkOutline"
-                          class="nav-item__fav-icon size-3 transition-colors"
-                          :class="
-                            isFavorite(item.key) ? 'text-amber-500' : 'text-muted-foreground/60 hover:text-foreground'
-                          "
-                        />
-                      </Button>
+                      <ReuseFavoriteButton :item-key="item.key" />
                     </div>
                   </TooltipTrigger>
                   <TooltipContent side="right">

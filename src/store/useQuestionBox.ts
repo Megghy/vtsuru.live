@@ -622,8 +622,9 @@ export const useQuestionBox = defineStore('QuestionBox', () => {
   // --- 数据导出 ---
 
   function exportQuestions(format: 'markdown' | 'csv' | 'json') {
-    const source = selectedIds.value.length
-      ? recieveQuestionsFiltered.value.filter((q) => selectedIds.value.includes(q.id))
+    const selected = new Set(selectedIds.value)
+    const source = selected.size
+      ? recieveQuestions.value.filter((q) => selected.has(q.id))
       : recieveQuestionsFiltered.value
 
     if (!source.length) {
@@ -653,7 +654,11 @@ export const useQuestionBox = defineStore('QuestionBox', () => {
     }
 
     if (format === 'csv') {
-      const escapeCell = (val: unknown) => `"${String(val ?? '').replaceAll('"', '""')}"`
+      const escapeCell = (val: unknown) => {
+        const raw = String(val ?? '')
+        const safe = /^[\s]*[=+@-]|^[\t\r\n]/.test(raw) ? `'${raw}` : raw
+        return `"${safe.replaceAll('"', '""')}"`
+      }
       const headers = ['ID', '提问者', '话题', '发送时间', '公开', '收藏', '置顶', '点赞', '提问内容', '回复内容']
       const rows = source.map((q) => [
         q.id,

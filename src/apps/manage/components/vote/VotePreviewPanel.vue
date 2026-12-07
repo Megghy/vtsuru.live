@@ -37,6 +37,7 @@ const THEME_OPTIONS = [
   { value: 'minimal', label: '极简深色 (Minimal)' },
   { value: 'light', label: '浅色通透 (Light)' },
   { value: 'transparent', label: '透明无底 (Transparent)' },
+  { value: 'bare-stroke', label: '纯文字描边 (无框)' },
 ] as const
 
 const POSITION_OPTIONS = [

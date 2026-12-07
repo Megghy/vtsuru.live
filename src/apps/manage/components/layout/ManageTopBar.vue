@@ -1,13 +1,9 @@
 <script setup lang="ts">
-import ArrowLeft24Regular from '@vicons/fluent/es/ArrowLeft24Regular'
-import Bot24Regular from '@vicons/fluent/es/Bot24Regular'
-import ChevronBackOutline from '@vicons/ionicons5/es/ChevronBackOutline'
-import ChevronForwardOutline from '@vicons/ionicons5/es/ChevronForwardOutline'
-import MenuOutline from '@vicons/ionicons5/es/MenuOutline'
-import { BookOpen, Search } from 'lucide-vue-next'
+import { BookOpen, Bot, ChevronLeft, ChevronRight, ExternalLink, House, LogOut, Menu, Radio, Search, UserRound } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import { logoutAccount, useAccount } from '@/api/account'
 import { useAssistantStore } from '@/apps/assistant/store/useAssistantStore'
 import NotificationsPopover from '@/apps/manage/components/NotificationsPopover.vue'
 import { useManageShell } from '@/apps/manage/composables/useManageShell'
@@ -15,13 +11,16 @@ import { WORKSPACE_LABELS, useManageWorkspace } from '@/apps/manage/composables/
 import ThemeToggleButton from '@/shared/components/ThemeToggleButton.vue'
 import { useCommandPalette } from '@/shared/composables/useCommandPalette'
 import { Button } from '@/shared/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/shared/ui/dropdown-menu'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 import logoUrl from '@/svgs/ic_vtuber.svg?url'
 
-defineProps<{
+const props = defineProps<{
   accountName?: string
 }>()
 
+const account = useAccount()
+const displayName = computed(() => props.accountName || account.value.name || '账户')
 const router = useRouter()
 const route = useRoute()
 const assistant = useAssistantStore()
@@ -30,8 +29,8 @@ const { openPalette } = useCommandPalette()
 const { workspace } = useManageWorkspace()
 
 const toggleButtonIcon = computed(() => {
-  if (isMobileSider.value) return MenuOutline
-  return siderCollapsed.value ? ChevronForwardOutline : ChevronBackOutline
+  if (isMobileSider.value) return Menu
+  return siderCollapsed.value ? ChevronRight : ChevronLeft
 })
 
 const toggleButtonLabel = computed(() => {
@@ -52,10 +51,6 @@ function openAssistant() {
   })
 }
 
-async function goToUserPage(accountName?: string) {
-  if (!accountName) return
-  await router.push({ name: 'user-index', params: { id: accountName } })
-}
 </script>
 
 <template>
@@ -63,22 +58,19 @@ async function goToUserPage(accountName?: string) {
     class="h-[var(--vtsuru-header-height)] px-3 max-[600px]:px-2 flex-between gap-3 max-[600px]:gap-2 bg-card border-b border-border box-border"
   >
     <div class="min-w-0 flex items-center gap-2.5 max-[600px]:gap-1.5">
-      <Tooltip>
-        <TooltipTrigger as-child>
-          <Button
-            variant="outline"
-            size="icon-xs"
-            :aria-label="toggleButtonLabel"
-            @click="toggleSider"
-          >
-            <component
-              :is="toggleButtonIcon"
-              class="size-4 block"
-            />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>{{ toggleButtonLabel }}</TooltipContent>
-      </Tooltip>
+      <SimpleTooltip :content="toggleButtonLabel">
+        <Button
+          variant="outline"
+          size="icon-xs"
+          :aria-label="toggleButtonLabel"
+          @click="toggleSider"
+        >
+          <component
+            :is="toggleButtonIcon"
+            class="size-4 block"
+          />
+        </Button>
+      </SimpleTooltip>
       <img
         class="size-[22px] rounded-md shrink-0"
         :src="logoUrl"
@@ -94,12 +86,6 @@ async function goToUserPage(accountName?: string) {
         {{ WORKSPACE_LABELS[workspace] }}
       </div>
       <div
-        v-if="accountName"
-        class="text-xs leading-tight text-muted-foreground whitespace-nowrap truncate max-[600px]:hidden"
-      >
-        / {{ accountName }}
-      </div>
-      <div
         v-if="pageTitle"
         class="min-w-0 text-xs leading-tight font-semibold text-foreground whitespace-nowrap truncate max-[600px]:hidden"
       >
@@ -109,67 +95,73 @@ async function goToUserPage(accountName?: string) {
     </div>
 
     <div class="flex items-center gap-2.5 max-[600px]:gap-1.5 shrink-0">
-      <Tooltip>
-        <TooltipTrigger as-child>
-          <Button
-            variant="outline"
-            size="xs"
-            class="gap-1.5 text-muted-foreground"
-            aria-label="打开命令面板 (Ctrl+K)"
-            @click="openPalette"
+      <SimpleTooltip content="快捷跳转与命令面板 (Ctrl+K)">
+        <Button
+          variant="outline"
+          size="xs"
+          class="gap-1.5 text-muted-foreground"
+          aria-label="打开命令面板 (Ctrl+K)"
+          @click="openPalette"
+        >
+          <Search class="size-3.5" />
+          <span class="max-[750px]:hidden">搜索</span>
+          <kbd
+            class="max-[750px]:hidden pointer-events-none inline-flex h-4 select-none items-center rounded border bg-muted px-1 font-mono text-[10px] font-medium text-muted-foreground"
           >
-            <Search class="size-3.5" />
-            <span class="max-[750px]:hidden">搜索</span>
-            <kbd
-              class="max-[750px]:hidden pointer-events-none inline-flex h-4 select-none items-center rounded border bg-muted px-1 font-mono text-[10px] font-medium text-muted-foreground"
-            >
-              Ctrl+K
-            </kbd>
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>快捷跳转与命令面板 (Ctrl+K)</TooltipContent>
-      </Tooltip>
+            Ctrl+K
+          </kbd>
+        </Button>
+      </SimpleTooltip>
 
       <Button
         variant="brand"
         size="xs"
         class="gap-1.5"
+        aria-label="助手"
         @click="openAssistant"
       >
-        <component
-          :is="Bot24Regular"
-          class="size-3.5"
-        />
+        <Bot class="size-3.5" />
         <span class="max-[600px]:hidden">助手</span>
       </Button>
 
       <NotificationsPopover v-if="workspace === 'streamer'" />
 
-      <Tooltip>
-        <TooltipTrigger as-child>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label="使用文档"
-            @click="router.push({ name: 'docs-index' })"
-          >
-            <BookOpen class="size-4" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>使用文档</TooltipContent>
-      </Tooltip>
+      <SimpleTooltip content="使用文档">
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label="使用文档"
+          @click="router.push({ name: 'docs-index' })"
+        >
+          <BookOpen class="size-4" />
+        </Button>
+      </SimpleTooltip>
 
       <ThemeToggleButton />
 
-      <Button
-        v-if="workspace === 'streamer' && accountName"
-        variant="outline"
-        size="xs"
-        @click="goToUserPage(accountName)"
-      >
-        <ArrowLeft24Regular class="size-3.5 hidden max-[600px]:block" />
-        <span class="max-[600px]:hidden">回到展示页</span>
-      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger as-child>
+          <Button variant="ghost" size="xs" class="gap-1.5" :aria-label="displayName + '的账户菜单'">
+            <span class="size-5 shrink-0 inline-flex-center rounded-full bg-brand-soft text-brand font-semibold">
+              {{ Array.from(displayName)[0] }}
+            </span>
+            <span class="max-w-28 truncate max-[750px]:hidden">{{ displayName }}</span>
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem @select="router.push({ name: 'manage-index' })"><House />控制台首页</DropdownMenuItem>
+          <DropdownMenuItem @select="router.push({ name: 'bili-user-points' })"><UserRound />个人中心 / 积分</DropdownMenuItem>
+          <DropdownMenuItem @select="router.push({ name: 'live-dashboard' })"><Radio />实时中控台</DropdownMenuItem>
+          <DropdownMenuItem
+            :disabled="!account.name"
+            @select="router.push({ name: 'user-index', params: { id: account.name } })"
+          >
+            <ExternalLink />回到展示页
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem class="text-destructive" @select="logoutAccount"><LogOut />退出登录</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   </header>
 </template>

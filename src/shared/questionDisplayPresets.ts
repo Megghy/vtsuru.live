@@ -7,18 +7,9 @@ import {
   QuestionDisplayVerticalAlign,
 } from '@/api/generated/model'
 
-export type QuestionDisplayVisualPreset = Omit<SettingQuestionDisplay, 'syncScroll'>
+export { SYSTEM_CHINESE_FONT_OPTIONS } from '@/shared/fonts/googleFonts'
 
-export const SYSTEM_CHINESE_FONT_OPTIONS = [
-  { label: '系统黑体 (Sans-serif)', value: 'sans-serif' },
-  { label: '微软雅黑 (Microsoft YaHei)', value: 'Microsoft YaHei' },
-  { label: '思源黑体 (Source Han Sans)', value: 'Source Han Sans SC' },
-  { label: '思源宋体 (Source Han Serif)', value: 'Source Han Serif SC' },
-  { label: 'Noto Sans SC', value: 'Noto Sans SC' },
-  { label: 'Noto Serif SC', value: 'Noto Serif SC' },
-  { label: '楷体 / 仿宋 (Kaiti)', value: 'STKaiti, KaiTi, serif' },
-  { label: '苹方 (PingFang SC)', value: 'PingFang SC, sans-serif' },
-]
+export type QuestionDisplayVisualPreset = Omit<SettingQuestionDisplay, 'syncScroll'>
 
 export const MARSHMALLOW_QUESTION_DISPLAY_PRESET: QuestionDisplayVisualPreset = {
   font: 'Microsoft YaHei',

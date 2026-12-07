@@ -1,7 +1,7 @@
 import { usePersistedStorage } from '@/shared/storage/persist'
 
 import type { PanelId } from '../core/types'
-import { PANEL_IDS } from '../core/types'
+import { PANEL_IDS, PANEL_META } from '../core/types'
 
 export type PanelSort = 'time' | 'price'
 export type PaidReadFilter = 'all' | 'unread' | 'read'
@@ -79,16 +79,45 @@ export const DEFAULT_TOOLBAR_ORDER: ToolbarStatKey[] = [
   'mysteryBox',
 ]
 
+export type LayoutColumns = 1 | 2 | 3
+
+export interface FloatingPanelRect {
+  x: number
+  y: number
+  width: number
+  height: number
+  collapsed?: boolean
+}
+
+export interface WorkspaceBounds {
+  width: number
+  height: number
+}
+
+export const FLOATING_MIN_WIDTH = 260
+export const FLOATING_MIN_HEIGHT = 180
+export const FLOATING_COLLAPSED_HEIGHT = 34
+
 export interface DashboardSettings {
   layout: {
     order: PanelId[]
     hidden: PanelId[]
-    /** 与 order 对应的百分比 */
+    /** 与 order 对应的百分比（多面板同列时用于纵向高度权重） */
     sizes: Record<PanelId, number>
-    /** 竖屏显示器：面板上下排列 */
+    /** 工作区列数：1=竖屏单列，2=双栏，3=三栏 */
+    columns: LayoutColumns
+    /** 指定面板所属列索引（0..columns-1），为空时自动分配 */
+    panelColumns: Partial<Record<PanelId, number>>
+    /** 按 `${columns}:${actualColCount}` 记忆每列宽度百分比 */
+    colSizes: Record<string, number[]>
+    /** 竖屏显示器：面板上下排列（向后兼容，等同 columns === 1） */
     vertical: boolean
     /** 专注模式：隐藏的面板原地虚化而不是移除 */
     focusMode: boolean
+    /** 已浮出为页内自由窗口的面板顺序（末尾为最上层） */
+    floatingOrder: PanelId[]
+    /** 各浮出面板的位置、尺寸与折叠态 */
+    floatingRects: Partial<Record<PanelId, FloatingPanelRect>>
     /** 弹幕面板中互动区高度百分比 */
     interactionSize: number
     /** 弹幕与互动区上下互换 */
@@ -212,8 +241,13 @@ export const DEFAULT_LAYOUT: DashboardSettings['layout'] = {
     checklist: 22,
     transcript: 24,
   },
+  columns: 3,
+  panelColumns: {},
+  colSizes: {},
   vertical: false,
   focusMode: false,
+  floatingOrder: [],
+  floatingRects: {},
   interactionSize: 22,
   interactionOnTop: false,
 }
@@ -251,13 +285,325 @@ export function mergeLayout(
   stored: Partial<DashboardSettings['layout']> | undefined,
   defaults: DashboardSettings['layout'],
 ) {
-  const layout = { ...defaults, ...stored, sizes: { ...defaults.sizes, ...stored?.sizes } }
+  const columns: LayoutColumns =
+    stored?.columns === 1 || stored?.columns === 2 || stored?.columns === 3
+      ? stored.columns
+      : stored?.vertical
+        ? 1
+        : defaults.columns
+  const layout: DashboardSettings['layout'] = {
+    ...defaults,
+    ...stored,
+    columns,
+    vertical: columns === 1,
+    sizes: { ...defaults.sizes, ...stored?.sizes },
+    panelColumns: { ...stored?.panelColumns },
+    colSizes: { ...stored?.colSizes },
+    floatingOrder: [],
+    floatingRects: sanitizeFloatingRects(stored?.floatingRects),
+  }
   const validOrder = layout.order.filter((id) => PANEL_IDS.includes(id))
   const validHidden = layout.hidden.filter((id) => PANEL_IDS.includes(id))
   const added = PANEL_IDS.filter((id) => !validOrder.includes(id))
   layout.order = [...validOrder, ...added]
   layout.hidden = [...validHidden, ...added.filter((id) => defaults.hidden.includes(id))]
+  const hiddenSet = new Set(layout.hidden)
+  layout.floatingOrder = dedupePanelIds(stored?.floatingOrder ?? []).filter((id) => !hiddenSet.has(id))
   return layout
+}
+
+function dedupePanelIds(ids: readonly PanelId[]): PanelId[] {
+  const seen = new Set<PanelId>()
+  const result: PanelId[] = []
+  for (const id of ids) {
+    if (PANEL_IDS.includes(id) && !seen.has(id)) {
+      seen.add(id)
+      result.push(id)
+    }
+  }
+  return result
+}
+
+function sanitizeFloatingRects(
+  raw: Partial<Record<PanelId, Partial<FloatingPanelRect>>> | undefined,
+): Partial<Record<PanelId, FloatingPanelRect>> {
+  const result: Partial<Record<PanelId, FloatingPanelRect>> = {}
+  if (!raw) return result
+  for (const id of PANEL_IDS) {
+    const item = raw[id]
+    if (!item) continue
+    if (
+      typeof item.x === 'number' &&
+      Number.isFinite(item.x) &&
+      typeof item.y === 'number' &&
+      Number.isFinite(item.y) &&
+      typeof item.width === 'number' &&
+      Number.isFinite(item.width) &&
+      typeof item.height === 'number' &&
+      Number.isFinite(item.height)
+    ) {
+      result[id] = {
+        x: Math.round(item.x),
+        y: Math.round(item.y),
+        width: Math.max(FLOATING_MIN_WIDTH, Math.round(item.width)),
+        height: Math.max(FLOATING_MIN_HEIGHT, Math.round(item.height)),
+        collapsed: Boolean(item.collapsed),
+      }
+    }
+  }
+  return result
+}
+
+export function getWorkspacePanels(
+  layout: DashboardSettings['layout'],
+  inTauri: boolean,
+): { id: PanelId; blurred: boolean }[] {
+  return layout.order
+    .filter(
+      (id) =>
+        (inTauri || !PANEL_META[id].clientOnly) &&
+        (layout.focusMode || !layout.hidden.includes(id)),
+    )
+    .map((id) => ({ id, blurred: layout.hidden.includes(id) }))
+}
+
+/** 分栏平铺区域内展示的面板（排除已浮出且未隐藏的面板） */
+export function getTiledPanels(
+  layout: DashboardSettings['layout'],
+  inTauri: boolean,
+): { id: PanelId; blurred: boolean }[] {
+  const floatingSet = new Set(getFloatingPanels(layout, inTauri))
+  return getWorkspacePanels(layout, inTauri).filter((item) => !floatingSet.has(item.id))
+}
+
+/** 按叠放顺序返回当前有效的页内浮出面板 */
+export function getFloatingPanels(
+  layout: DashboardSettings['layout'],
+  inTauri: boolean,
+): PanelId[] {
+  const hiddenSet = new Set(layout.hidden)
+  return dedupePanelIds(layout.floatingOrder).filter(
+    (id) => (inTauri || !PANEL_META[id].clientOnly) && !hiddenSet.has(id),
+  )
+}
+
+export function clampFloatingRect(
+  rect: FloatingPanelRect,
+  bounds: WorkspaceBounds,
+): FloatingPanelRect {
+  const safeW = Math.max(FLOATING_MIN_WIDTH, Math.floor(bounds.width))
+  const safeH = Math.max(FLOATING_MIN_HEIGHT, Math.floor(bounds.height))
+  const width = Math.min(safeW, Math.max(FLOATING_MIN_WIDTH, Math.round(rect.width)))
+  const height = Math.min(safeH, Math.max(FLOATING_MIN_HEIGHT, Math.round(rect.height)))
+  const occupiedHeight = rect.collapsed ? FLOATING_COLLAPSED_HEIGHT : height
+  const maxX = Math.max(0, Math.floor(bounds.width) - width)
+  const maxY = Math.max(0, Math.floor(bounds.height) - occupiedHeight)
+  return {
+    x: Math.min(maxX, Math.max(0, Math.round(rect.x))),
+    y: Math.min(maxY, Math.max(0, Math.round(rect.y))),
+    width,
+    height,
+    collapsed: Boolean(rect.collapsed),
+  }
+}
+
+export function createDefaultFloatingRect(
+  bounds: WorkspaceBounds,
+  existingCount: number,
+): FloatingPanelRect {
+  const safeW = Math.max(FLOATING_MIN_WIDTH, Math.floor(bounds.width))
+  const safeH = Math.max(FLOATING_MIN_HEIGHT, Math.floor(bounds.height))
+  const width = Math.min(400, Math.max(FLOATING_MIN_WIDTH, Math.round(safeW * 0.34)))
+  const height = Math.min(440, Math.max(240, Math.round(safeH * 0.56)))
+  const offset = (existingCount % 5) * 28
+  return clampFloatingRect(
+    {
+      x: Math.max(12, safeW - width - 16 - offset),
+      y: 16 + offset,
+      width,
+      height,
+      collapsed: false,
+    },
+    bounds,
+  )
+}
+
+export function floatPanel(
+  layout: DashboardSettings['layout'],
+  id: PanelId,
+  bounds: WorkspaceBounds,
+) {
+  if (layout.hidden.includes(id)) {
+    layout.hidden = layout.hidden.filter((h) => h !== id)
+  }
+  const existing = layout.floatingRects[id]
+  const nextCount = layout.floatingOrder.filter((item) => item !== id).length
+  layout.floatingRects = {
+    ...layout.floatingRects,
+    [id]: existing
+      ? clampFloatingRect({ ...existing, collapsed: false }, bounds)
+      : createDefaultFloatingRect(bounds, nextCount),
+  }
+  layout.floatingOrder = [...layout.floatingOrder.filter((item) => item !== id), id]
+}
+
+export function dockPanel(layout: DashboardSettings['layout'], id: PanelId) {
+  if (!layout.floatingOrder.includes(id)) return
+  layout.floatingOrder = layout.floatingOrder.filter((item) => item !== id)
+}
+
+export function dockAllFloatingPanels(layout: DashboardSettings['layout']) {
+  if (layout.floatingOrder.length === 0) return
+  layout.floatingOrder = []
+}
+
+export function bringFloatingPanelToFront(layout: DashboardSettings['layout'], id: PanelId) {
+  if (!layout.floatingOrder.includes(id) || layout.floatingOrder.at(-1) === id) return
+  layout.floatingOrder = [...layout.floatingOrder.filter((item) => item !== id), id]
+}
+
+export function hideLayoutPanel(layout: DashboardSettings['layout'], id: PanelId) {
+  if (!layout.hidden.includes(id)) {
+    layout.hidden = [...layout.hidden, id]
+  }
+  if (layout.floatingOrder.includes(id)) {
+    layout.floatingOrder = layout.floatingOrder.filter((item) => item !== id)
+  }
+}
+
+export function getDefaultColumnWidths(colCount: number): number[] {
+  if (colCount <= 1) return [100]
+  if (colCount === 2) return [56, 44]
+  return [38, 31, 31]
+}
+
+/** 将可见面板按列数和用户显式列指派分组为二维列矩阵 */
+export function distributePanelsIntoColumns(
+  panels: readonly PanelId[],
+  columns: LayoutColumns,
+  panelColumns?: Partial<Record<PanelId, number>>,
+): PanelId[][] {
+  if (panels.length === 0) return []
+  if (columns === 1) return [[...panels]]
+
+  const cols: PanelId[][] = Array.from({ length: columns }, () => [])
+  const unassigned: PanelId[] = []
+
+  for (const id of panels) {
+    const col = panelColumns?.[id]
+    if (typeof col === 'number' && Number.isInteger(col) && col >= 0 && col < columns) {
+      cols[col].push(id)
+    } else {
+      unassigned.push(id)
+    }
+  }
+
+  for (const id of unassigned) {
+    if (cols[0].length === 0) {
+      cols[0].push(id)
+      continue
+    }
+    const targetCols = cols.slice(1)
+    let bestIdx = 1
+    let bestLen = targetCols[0].length
+    for (let i = 1; i < targetCols.length; i++) {
+      if (targetCols[i].length < bestLen) {
+        bestLen = targetCols[i].length
+        bestIdx = i + 1
+      }
+    }
+    cols[bestIdx].push(id)
+  }
+
+  return cols.filter((group) => group.length > 0)
+}
+
+/** 获取面板当前所属有效列索引（未显式指定时基于当前布局自动计算） */
+export function resolvePanelColumnMap(
+  panels: readonly PanelId[],
+  columns: LayoutColumns,
+  panelColumns?: Partial<Record<PanelId, number>>,
+): Map<PanelId, number> {
+  const groups = distributePanelsIntoColumns(panels, columns, panelColumns)
+  const map = new Map<PanelId, number>()
+  groups.forEach((group, colIdx) => {
+    for (const id of group) {
+      map.set(id, colIdx)
+    }
+  })
+  return map
+}
+
+/** 在画布上直接拖动面板互换位置（同步交换 order 顺序与所属列） */
+export function swapOrMovePanels(
+  layout: DashboardSettings['layout'],
+  sourceId: PanelId,
+  targetId: PanelId,
+  visiblePanels: readonly PanelId[],
+) {
+  if (sourceId === targetId) return
+  const srcIdx = layout.order.indexOf(sourceId)
+  const dstIdx = layout.order.indexOf(targetId)
+  if (srcIdx === -1 || dstIdx === -1) return
+
+  const colMap = resolvePanelColumnMap(visiblePanels, layout.columns, layout.panelColumns)
+  const srcCol = colMap.get(sourceId)
+  const dstCol = colMap.get(targetId)
+
+  const nextOrder = [...layout.order]
+  nextOrder[srcIdx] = targetId
+  nextOrder[dstIdx] = sourceId
+  layout.order = nextOrder
+
+  if (layout.columns > 1 && srcCol !== undefined && dstCol !== undefined && srcCol !== dstCol) {
+    layout.panelColumns = {
+      ...layout.panelColumns,
+      [sourceId]: dstCol,
+      [targetId]: srcCol,
+    }
+  }
+}
+
+/** 将面板移入指定列末尾 */
+export function movePanelToColumn(
+  layout: DashboardSettings['layout'],
+  panelId: PanelId,
+  targetColIdx: number,
+  visiblePanels: readonly PanelId[],
+) {
+  const clampedCol = Math.max(0, Math.min(layout.columns - 1, targetColIdx))
+  const groups = distributePanelsIntoColumns(visiblePanels, layout.columns, layout.panelColumns)
+
+  const nextCols: Partial<Record<PanelId, number>> = {}
+  groups.forEach((group, idx) => {
+    for (const id of group) {
+      if (id !== panelId) nextCols[id] = idx
+    }
+  })
+  nextCols[panelId] = clampedCol
+  layout.panelColumns = nextCols
+
+  const targetGroup = groups[clampedCol] ?? []
+  const anchorId = targetGroup.findLast((id) => id !== panelId)
+  if (anchorId) {
+    const without = layout.order.filter((id) => id !== panelId)
+    const anchorIdx = without.indexOf(anchorId)
+    without.splice(anchorIdx + 1, 0, panelId)
+    layout.order = without
+  }
+}
+
+/** 前移/后移面板（在当前可见序列中与相邻面板交换） */
+export function movePanelStep(
+  layout: DashboardSettings['layout'],
+  panelId: PanelId,
+  delta: -1 | 1,
+  visiblePanels: readonly PanelId[],
+) {
+  const idx = visiblePanels.indexOf(panelId)
+  const targetIdx = idx + delta
+  if (idx === -1 || targetIdx < 0 || targetIdx >= visiblePanels.length) return
+  swapOrMovePanels(layout, panelId, visiblePanels[targetIdx], visiblePanels)
 }
 
 export function applyLayoutPreset(settings: DashboardSettings, presetId: string) {
@@ -267,6 +613,12 @@ export function applyLayoutPreset(settings: DashboardSettings, presetId: string)
   const rest = PANEL_IDS.filter((id) => !activeSet.has(id))
   settings.layout.order = [...preset.panels, ...rest]
   settings.layout.hidden = [...rest]
+  settings.layout.panelColumns = {}
+  settings.layout.floatingOrder = []
+  if (settings.layout.columns === 1) {
+    settings.layout.columns = 3
+    settings.layout.vertical = false
+  }
   if (preset.sizes) {
     settings.layout.sizes = { ...settings.layout.sizes, ...preset.sizes }
   }

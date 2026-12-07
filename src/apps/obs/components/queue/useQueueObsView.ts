@@ -51,10 +51,12 @@ export function useQueueObsView(currentId: MaybeRefOrGetter<string | number | nu
 
     if (list.length > 1) {
       const batchNo = list.reduce((max, item) => Math.max(max, item.batchNo ?? 0), 0)
+      const remain = Math.max(0, size - list.length)
+      const batchLabel = batchNo > 0 ? `第 ${batchNo} 车进行中` : '车队进行中'
       return {
         active: true,
         title: `本局车队（${list.length}/${size}）`,
-        subtitle: batchNo > 0 ? `第 ${batchNo} 车进行中` : '车队进行中',
+        subtitle: remain > 0 ? `${batchLabel} · 缺 ${remain} 人` : batchLabel,
         hideAvatar: true,
         emptyText: '等待发车',
         members: list.map((member) => ({

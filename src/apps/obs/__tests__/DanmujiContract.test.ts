@@ -462,3 +462,63 @@ it('30 元礼物在置顶栏保留，源消息撤回后关闭已展开的详情'
     vi.useRealTimers()
   }
 })
+
+
+describe('多引擎弹幕姬切换契约', () => {
+  it('支持切换 youtube / semantic / laplace 渲染引擎并保留 customCss 末端覆盖优先', async () => {
+    setActivePinia(createPinia())
+    const config = normalizeDanmujiConfig({
+      style: {
+        renderMode: 'laplace',
+        preset: 'bare-stroke',
+        customCss: '@layer custom-css { .event { color: pink; } }',
+      },
+    })
+    const wrapper = mount(DanmujiOBS, { props: { preview: true, config } })
+    const render = wrapper.findComponent(MessageRender)
+    expect(render.props('customCss')).toContain('@layer template, remote-css, custom-css;')
+    expect(render.props('customCss').trim().endsWith(config.style.customCss)).toBe(true)
+    expect(wrapper.find('.laplace-chat').exists()).toBe(true)
+
+    await wrapper.setProps({
+      config: normalizeDanmujiConfig({
+        style: { renderMode: 'semantic', preset: 'bare-stroke' },
+      }),
+    })
+    expect(wrapper.find('.vtsuru-danmuji-root').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('MessageRender 在 semantic 与 laplace 模式下渲染对应 DOM 节点', async () => {
+    const sampleMsg = {
+      id: 'tx-1',
+      type: messageTypes.MESSAGE_TYPE_TEXT,
+      time: new Date(),
+      authorName: '测试观众',
+      authorType: 0,
+      privilegeType: 3,
+      medalName: '小牌子',
+      medalLevel: 21,
+      contentParts: [{ type: messageTypes.CONTENT_TYPE_TEXT, text: '晚上好' }],
+      repeated: 1,
+    }
+    const wrapper = mount(MessageRender, {
+      props: {
+        appearance: normalizeDanmujiConfig({ style: { renderMode: 'laplace' } }).style,
+      },
+    })
+    wrapper.vm.messages = [sampleMsg]
+    await nextTick()
+    const laplaceEl = wrapper.find('.event.event--message[data-type="chat"]')
+    expect(laplaceEl.exists()).toBe(true)
+    expect(laplaceEl.find('.event-username').text()).toBe('测试观众')
+    expect(laplaceEl.find('.fans-medal-name').text()).toBe('小牌子')
+
+    await wrapper.setProps({
+      appearance: normalizeDanmujiConfig({ style: { renderMode: 'semantic', preset: 'bare-stroke' } }).style,
+    })
+    await nextTick()
+    expect(wrapper.find('.vtsuru-danmuji-root[data-preset="bare-stroke"] .vd-item-text').exists()).toBe(true)
+    wrapper.unmount()
+  })
+})

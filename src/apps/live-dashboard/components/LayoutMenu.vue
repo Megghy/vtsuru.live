@@ -9,11 +9,20 @@ import { Button } from '@/shared/ui/button'
 import { Separator } from '@/shared/ui/separator'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { Switch } from '@/shared/ui/switch'
+import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
 
 import type { PanelCategory, PanelId } from '../core/types'
 import { PANEL_CATEGORY_LABELS, PANEL_IDS, PANEL_META, PANEL_TITLES } from '../core/types'
-import { applyLayoutPreset, LAYOUT_PRESETS, resetLayout } from '../store/settings'
+import {
+  applyLayoutPreset,
+  dockPanel,
+  hideLayoutPanel,
+  LAYOUT_PRESETS,
+  type LayoutColumns,
+  resetLayout,
+  resolvePanelColumnMap,
+} from '../store/settings'
 import { useLiveDashboard } from '../store/useLiveDashboard'
 
 const dashboard = useLiveDashboard()
@@ -34,8 +43,27 @@ const visiblePanels = computed<PanelId[]>({
     const visibleSet = new Set(newVisibleOrder)
     const rest = layout.value.order.filter((id) => !visibleSet.has(id))
     layout.value.order = [...newVisibleOrder, ...rest]
+    layout.value.panelColumns = {}
   },
 })
+
+const floatingSet = computed(() => new Set(layout.value.floatingOrder))
+
+const tiledPanelIds = computed(() =>
+  visiblePanels.value.filter((id) => !floatingSet.value.has(id)),
+)
+
+const panelColumnMap = computed(() =>
+  resolvePanelColumnMap(tiledPanelIds.value, layout.value.columns, layout.value.panelColumns),
+)
+
+function setColumns(value: string | string[] | undefined) {
+  const num = Number(Array.isArray(value) ? value[0] : value)
+  if (num !== 1 && num !== 2 && num !== 3) return
+  layout.value.columns = num as LayoutColumns
+  layout.value.vertical = num === 1
+  layout.value.panelColumns = {}
+}
 
 const activePresetId = computed(() => {
   const current = visiblePanels.value
@@ -70,9 +98,7 @@ function showPanel(id: PanelId) {
 
 function hidePanel(id: PanelId) {
   if (visiblePanels.value.length <= 1) return
-  if (!layout.value.hidden.includes(id)) {
-    layout.value.hidden = [...layout.value.hidden, id]
-  }
+  hideLayoutPanel(layout.value, id)
 }
 
 function shortcutLabel(id: PanelId) {
@@ -113,7 +139,7 @@ function shortcutLabel(id: PanelId) {
     <div class="space-y-1.5">
       <div class="flex-between">
         <span class="font-semibold text-foreground">已开启栏位（{{ visiblePanels.length }}）</span>
-        <span class="text-[11px] text-muted-foreground">拖拽调整左右顺序</span>
+        <span class="text-[11px] text-muted-foreground">可直接拖动面板标题栏换位</span>
       </div>
       <VueDraggable
         v-model="visiblePanels"
@@ -128,6 +154,27 @@ function shortcutLabel(id: PanelId) {
         >
           <GripVertical class="layout-menu-handle size-3.5 cursor-grab text-muted-foreground shrink-0" />
           <span class="font-medium text-foreground truncate">{{ PANEL_TITLES[id] }}</span>
+          <SimpleTooltip
+            v-if="floatingSet.has(id)"
+            content="点击停靠回分栏"
+          >
+            <Button
+              variant="secondary"
+              size="none"
+              class="h-4 px-1.5 text-[10px] rounded-sm shrink-0"
+              @click="dockPanel(layout, id)"
+            >
+              悬浮中
+            </Button>
+          </SimpleTooltip>
+          <Badge
+            v-else-if="layout.columns > 1"
+            variant="secondary"
+            size="xs"
+            class="shrink-0"
+          >
+            {{ (panelColumnMap.get(id) ?? 0) + 1 }}列
+          </Badge>
           <span
             v-if="shortcutLabel(id)"
             class="ml-auto text-[10px] text-muted-foreground tabular-nums shrink-0"
@@ -197,13 +244,23 @@ function shortcutLabel(id: PanelId) {
     <Separator />
 
     <!-- 布局行为选项 -->
-    <div class="space-y-1.5">
-      <SettingRow
-        variant="none"
-        title="竖屏布局（上下排列）"
-      >
-        <Switch v-model="layout.vertical" />
-      </SettingRow>
+    <div class="space-y-2">
+      <div class="space-y-1">
+        <div class="flex-between">
+          <span class="font-medium text-foreground">工作区列数</span>
+          <span class="text-[11px] text-muted-foreground">多模块自动上下堆叠</span>
+        </div>
+        <ToggleGroup
+          type="single"
+          :model-value="String(layout.columns)"
+          class="w-full grid grid-cols-3"
+          @update:model-value="setColumns"
+        >
+          <ToggleGroupItem value="1">1 列 (竖屏)</ToggleGroupItem>
+          <ToggleGroupItem value="2">2 列</ToggleGroupItem>
+          <ToggleGroupItem value="3">3 列</ToggleGroupItem>
+        </ToggleGroup>
+      </div>
       <SettingRow
         variant="none"
         title="互动区在弹幕上方"

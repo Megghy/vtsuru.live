@@ -91,6 +91,11 @@ const videoCollectUrl = computed(() =>
 )
 const activeTables = computed(() => videoTables.value.filter(isActive))
 const totalVideoCount = computed(() => videoTables.value.reduce((sum, table) => sum + table.videoCount, 0))
+const metrics = computed(() => [
+  { label: '全部征集', value: videoTables.value.length, icon: FolderOpen, color: '', filter: 'all', selected: statusFilter.value === 'all' },
+  { label: '进行中 / 开放中', value: activeTables.value.length, icon: Clock, color: 'text-brand', filter: 'active', selected: statusFilter.value === 'active' },
+  { label: '累计征集视频', value: totalVideoCount.value, icon: Video, color: '', filter: 'all', selected: false },
+] as const)
 const filteredTables = computed(() => {
   const search = debouncedKeyword.value.trim().toLocaleLowerCase()
 
@@ -283,45 +288,23 @@ async function confirmDelete() {
       </template>
     </ManagePageHeader>
 
-    <!-- Bento 概览看板 -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-      <Card
-        class="p-3 cursor-pointer transition-colors hover:border-brand/40"
-        :class="{ 'border-brand bg-brand-soft/20': statusFilter === 'all' }"
-        @click="statusFilter = 'all'"
+      <button
+        v-for="metric in metrics"
+        :key="metric.label"
+        type="button"
+        class="rounded-lg border bg-card p-3 text-left shadow-sm transition-colors hover:border-brand/40 focus-visible:outline-brand"
+        :class="{ 'border-brand bg-brand-soft/20': metric.selected }"
+        @click="statusFilter = metric.filter"
       >
-        <div class="flex-between text-xs text-muted-foreground">
-          <span>全部征集</span>
-          <FolderOpen class="size-4" />
-        </div>
-        <div class="text-2xl font-bold font-mono tabular-nums text-foreground mt-1">
-          {{ videoTables.length }}
-        </div>
-      </Card>
-
-      <Card
-        class="p-3 cursor-pointer transition-colors hover:border-brand/40"
-        :class="{ 'border-brand bg-brand-soft/20': statusFilter === 'active' }"
-        @click="statusFilter = 'active'"
-      >
-        <div class="flex-between text-xs text-muted-foreground">
-          <span>进行中 / 开放中</span>
-          <Clock class="size-4 text-emerald-500" />
-        </div>
-        <div class="text-2xl font-bold font-mono tabular-nums text-emerald-500 mt-1">
-          {{ activeTables.length }}
-        </div>
-      </Card>
-
-      <Card class="p-3">
-        <div class="flex-between text-xs text-muted-foreground">
-          <span>累计征集视频</span>
-          <Video class="size-4 text-brand" />
-        </div>
-        <div class="text-2xl font-bold font-mono tabular-nums text-foreground mt-1">
-          {{ totalVideoCount }}
-        </div>
-      </Card>
+        <span class="flex-between text-xs text-muted-foreground">
+          {{ metric.label }}
+          <component :is="metric.icon" class="size-4" :class="metric.color" />
+        </span>
+        <span class="mt-1 block text-2xl font-bold font-mono tabular-nums" :class="metric.color">
+          {{ metric.value }}
+        </span>
+      </button>
     </div>
 
     <!-- 工具栏 -->

@@ -5,11 +5,15 @@ import { defineComponent } from 'vue'
 import { defaultDanmujiStyle } from '@/shared/danmujiStyle'
 
 import * as constants from './constants'
+import LaplaceMessageItem from './LaplaceMessageItem.vue'
+import LaplaceMessageList from './LaplaceMessageList.vue'
 import MembershipItem from './MembershipItem.vue'
 import messageMerge from './messageMerge'
 import messageQueue from './messageQueue'
 import messageScroll from './messageScroll'
 import PaidMessage from './PaidMessage.vue'
+import SemanticMessageItem from './SemanticMessageItem.vue'
+import SemanticMessageList from './SemanticMessageList.vue'
 import TextMessage from './TextMessage.vue'
 import Ticker from './Ticker.vue'
 
@@ -21,6 +25,10 @@ export default defineComponent({
     TextMessage,
     MembershipItem,
     PaidMessage,
+    SemanticMessageList,
+    SemanticMessageItem,
+    LaplaceMessageList,
+    LaplaceMessageItem,
   },
   props: {
     appearance: { type: Object, default: () => ({ ...defaultDanmujiStyle }) },
@@ -71,6 +79,9 @@ export default defineComponent({
     }
   },
   computed: {
+    renderMode() {
+      return this.appearance?.renderMode || 'youtube'
+    },
     displayMessages() {
       return this.appearance.reverse ? this.messages : this.messages.toReversed()
     },
@@ -82,6 +93,13 @@ export default defineComponent({
     'appearance.reverse'() {
       this.resetSmoothScroll()
       this.$nextTick(this.scrollToBottom)
+    },
+    'appearance.renderMode'() {
+      this.resetSmoothScroll()
+      this.$nextTick(() => {
+        this.maybeResizeScrollContainer()
+        this.scrollToBottom()
+      })
     },
     canScrollToBottom(val) {
       this.cantScrollStartTime = val ? null : new Date()
@@ -349,7 +367,9 @@ export default defineComponent({
 </script>
 
 <template>
+  <!-- 引擎 1: YouTube 传统 DOM（兼容所有社区 YouTube 样式包） -->
   <yt-live-chat-renderer
+    v-if="renderMode === 'youtube'"
     class="style-scope yt-live-chat-app"
     style="--scrollbar-width: 11px"
     hide-timestamps
@@ -436,6 +456,118 @@ export default defineComponent({
       </div>
     </yt-live-chat-item-list-renderer>
   </yt-live-chat-renderer>
+
+  <!-- 引擎 2: 现代语义化渲染层（支持纯文字无框描边 / 毛玻璃 / 粉丝牌） -->
+  <div
+    v-else-if="renderMode === 'semantic'"
+    class="vtsuru-danmuji-root w-full h-full overflow-hidden flex flex-col"
+    :data-preset="appearance.preset"
+    @mousemove="refreshCantScrollStartTime"
+  >
+    <SemanticMessageList
+      :messages="displayMessages"
+      :paid-messages="paidMessages"
+      :appearance="appearance"
+      :show-gift-name="showGiftName"
+      :get-show-content-parts="getShowContentParts"
+      :get-show-content="getShowContent"
+      :get-show-author-name="getShowAuthorName"
+      :get-gift-show-content="(msg) => getGiftShowContent(msg)"
+      :get-gift-show-name-and-num="getGiftShowNameAndNum"
+    >
+      <div
+        id="item-scroller"
+        ref="scroller"
+        class="w-full h-full overflow-y-auto overflow-x-hidden no-scrollbar"
+        @scroll="onScroll"
+      >
+        <div
+          id="item-offset"
+          ref="itemOffset"
+          class="relative w-full"
+        >
+          <div
+            id="items"
+            ref="items"
+            class="vd-items absolute left-0 right-0 flex flex-col px-2 py-1"
+            style="overflow: hidden"
+            :style="{
+              top: appearance.reverse ? undefined : 0,
+              bottom: appearance.reverse ? 0 : 'auto',
+              transform: `translateY(${Math.floor(appearance.reverse ? scrollPixelsRemaining : -scrollPixelsRemaining)}px)`,
+            }"
+          >
+            <SemanticMessageItem
+              v-for="message in displayMessages"
+              :key="message.id"
+              :message="message"
+              :appearance="appearance"
+              :show-gift-name="showGiftName"
+              :content-parts="getShowContentParts(message)"
+              :display-content="getShowContent(message)"
+              :display-author-name="getShowAuthorName(message)"
+              :gift-content="getGiftShowContent(message)"
+              :gift-name-and-num="getGiftShowNameAndNum(message)"
+            />
+          </div>
+        </div>
+      </div>
+    </SemanticMessageList>
+  </div>
+
+  <!-- 引擎 3: LAPLACE Chat (chat.laplace.live) DOM 与样式层叠规范兼容层 -->
+  <div
+    v-else
+    class="laplace-chat w-full h-full overflow-hidden flex flex-col"
+    :data-preset="appearance.preset"
+    @mousemove="refreshCantScrollStartTime"
+  >
+    <LaplaceMessageList
+      :paid-messages="paidMessages"
+      :appearance="appearance"
+      :get-show-content="getShowContent"
+      :get-show-author-name="getShowAuthorName"
+      :get-gift-show-content="(msg) => getGiftShowContent(msg)"
+    >
+      <div
+        id="item-scroller"
+        ref="scroller"
+        class="w-full h-full overflow-y-auto overflow-x-hidden no-scrollbar"
+        @scroll="onScroll"
+      >
+        <div
+          id="item-offset"
+          ref="itemOffset"
+          class="relative w-full"
+        >
+          <div
+            id="items"
+            ref="items"
+            class="events-list absolute left-0 right-0 flex flex-col px-2 py-1"
+            style="overflow: hidden"
+            :style="{
+              top: appearance.reverse ? undefined : 0,
+              bottom: appearance.reverse ? 0 : 'auto',
+              transform: `translateY(${Math.floor(appearance.reverse ? scrollPixelsRemaining : -scrollPixelsRemaining)}px)`,
+            }"
+          >
+            <LaplaceMessageItem
+              v-for="message in displayMessages"
+              :key="message.id"
+              :message="message"
+              :appearance="appearance"
+              :show-gift-name="showGiftName"
+              :content-parts="getShowContentParts(message)"
+              :display-content="getShowContent(message)"
+              :display-author-name="getShowAuthorName(message)"
+              :gift-content="getGiftShowContent(message)"
+              :gift-name-and-num="getGiftShowNameAndNum(message)"
+            />
+          </div>
+        </div>
+      </div>
+    </LaplaceMessageList>
+  </div>
 </template>
 
 <style src="@/assets/css/youtube/yt-html.css"></style>

@@ -15,7 +15,7 @@ const delegatedProps = reactiveOmit(props, 'class')
   <TabsContent
     :class="
       cn(
-        'mt-2 ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+        'mt-2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring/40',
         'data-[state=active]:animate-in data-[state=active]:fade-in-50 data-[state=active]:duration-150',
         props.class,
       )

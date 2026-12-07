@@ -242,7 +242,7 @@ async function handleSubmit() {
         </DialogDescription>
       </DialogHeader>
 
-      <div class="flex-1 min-h-0 overflow-y-auto scrollbar-thin pr-1 space-y-4">
+      <div class="flex-1 min-h-0 overflow-y-auto scrollbar-thin -mx-1 pl-1 pr-2 py-1 -my-1 space-y-4">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FormField
             label="发放礼物"

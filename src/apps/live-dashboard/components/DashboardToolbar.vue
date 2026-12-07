@@ -4,6 +4,7 @@ import {
   Cake,
   Check,
   Clapperboard,
+  Download,
   Ellipsis,
   ExternalLink,
   Eye,
@@ -205,8 +206,9 @@ function openRedeemPanel() {
 
 const SEARCH_HELP = [
   'type:superchat,gift,toast,message,enter,follow,like',
-  'uid:12345  username:名字  message:内容  medal:勋章  note:备注',
+  'uid:12345  ouid:xxx  username:名字  message:内容  medal:勋章  note:备注',
   'price:>=30  price:10..50（仅付费事件）',
+  'time:10m  time:1h  time:20:00..21:30  time:>=20:00',
   '-前缀取反，如 -type:message；多值用逗号；含空格用引号',
 ]
 </script>
@@ -945,6 +947,10 @@ const SEARCH_HELP = [
             />
             <span>{{ isDarkMode ? '切换浅色主题' : '切换深色主题' }}</span>
             <DropdownMenuShortcut>Alt+D</DropdownMenuShortcut>
+          </DropdownMenuItem>
+          <DropdownMenuItem @select="ui.exportOpen = true">
+            <Download class="!size-3.5 text-muted-foreground" />
+            <span>导出与本地归档</span>
           </DropdownMenuItem>
           <DropdownMenuItem @select="ui.shortcutsOpen = true">
             <Keyboard class="!size-3.5 text-muted-foreground" />

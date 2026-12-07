@@ -10,7 +10,7 @@ import {
   QuestionDisplayTransition,
   QuestionDisplayVerticalAlign,
 } from '@/api/generated/model'
-import { normalizeGoogleFontFamily, useGoogleFont } from '@/apps/user-page/googleFonts'
+import { resolveFontFamilyCss, resolveLoadableGoogleFont, useGoogleFont } from '@/shared/fonts/googleFonts'
 import {
   formatColor,
   formatColorWithOpacity,
@@ -20,27 +20,7 @@ import {
 } from '@/shared/questionDisplay'
 import { fallbackImageOnError, transformImageUrl } from '@/shared/services/imageTransform'
 
-const LOCAL_FONT_FAMILIES = new Set([
-  'sans-serif',
-  'serif',
-  'monospace',
-  'cursive',
-  'fantasy',
-  'Microsoft YaHei',
-  'Source Han Sans SC',
-  'Source Han Serif SC',
-  'PingFang SC',
-  'STKaiti',
-  'KaiTi',
-  'SimSun',
-  'SimHei',
-])
-
-function resolveLoadableGoogleFont(value: string | undefined) {
-  if (!value || LOCAL_FONT_FAMILIES.has(value)) return undefined
-  if (value.includes(',')) return undefined
-  return normalizeGoogleFontFamily(value) || undefined
-}
+// 字体映射与按需 Google Fonts 加载均由 `@/shared/fonts/googleFonts` 统一管理
 
 type DisplayStatus = 'loading' | 'empty' | 'ready' | 'stale' | 'error'
 
@@ -125,7 +105,7 @@ const contentStyle = computed<CSSProperties>(() => ({
   fontSize: `${Math.max(1, props.setting.fontSize ?? 20)}px`,
   fontWeight: props.setting.fontWeight || undefined,
   textAlign: align.value,
-  fontFamily: props.setting.font || undefined,
+  fontFamily: resolveFontFamilyCss(props.setting.font) || undefined,
   lineHeight: Math.max(1, props.setting.lineHeight ?? 1.5),
   letterSpacing: props.setting.letterSpacing ? `${props.setting.letterSpacing}em` : undefined,
   textShadow: formatTextShadow(props.setting.textShadow),
@@ -141,7 +121,7 @@ const nameStyle = computed<CSSProperties>(() => {
     fontSize: `${Math.max(1, props.setting.nameFontSize ?? 18)}px`,
     fontWeight: props.setting.nameFontWeight || undefined,
     textAlign: align.value,
-    fontFamily: props.setting.nameFont || undefined,
+    fontFamily: resolveFontFamilyCss(props.setting.nameFont) || undefined,
     letterSpacing: props.setting.nameLetterSpacing ? `${props.setting.nameLetterSpacing}em` : undefined,
     textShadow: formatTextShadow(props.setting.textShadow),
   }

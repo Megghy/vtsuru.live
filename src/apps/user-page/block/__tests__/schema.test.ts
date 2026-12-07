@@ -398,6 +398,77 @@ describe('validateBlockPageProject', () => {
     )
   })
 
+  it('校验页面级版式、区块 slot 与 layout columnTemplate', () => {
+    const valid = validateBlockPageProject({
+      version: 1,
+      layout: {
+        mode: 'banner-sidebar-left',
+        sidebarWidth: 300,
+        sidebarSticky: true,
+        columns: 3,
+        gap: 16,
+        mobileOrder: 'main-first',
+      },
+      blocks: [
+        { id: 'banner', type: 'profile', slot: 'banner', props: {} },
+        { id: 'aside', type: 'socialLinks', slot: 'aside', props: { items: [] } },
+        {
+          id: 'main-grid',
+          type: 'layout',
+          slot: 'main',
+          props: {
+            layout: 'grid',
+            columnTemplate: '1:2',
+            columns: 2,
+            gap: 12,
+            align: 'stretch',
+            children: [
+              { id: 'left', type: 'text', props: { text: '左' } },
+              { id: 'right', type: 'text', props: { text: '右' } },
+            ],
+          },
+        },
+      ],
+    })
+    expect(valid).toMatchObject({ ok: true })
+
+    const invalid = validateBlockPageProject({
+      version: 1,
+      layout: {
+        mode: 'invalid-mode' as any,
+        sidebarWidth: 180,
+        columns: 8,
+        gap: 120,
+        mobileOrder: 'bottom' as any,
+      },
+      blocks: [
+        {
+          id: 'bad-layout',
+          type: 'layout',
+          slot: 'footer' as any,
+          props: {
+            layout: 'grid',
+            columnTemplate: '1:5',
+            columns: 2,
+            children: [],
+          },
+        },
+      ],
+    })
+    const fields = invalid.ok === false ? invalid.issues.map((issue) => issue.fieldPath) : []
+    expect(fields).toEqual(
+      expect.arrayContaining([
+        'layout.mode',
+        'layout.sidebarWidth',
+        'layout.columns',
+        'layout.gap',
+        'layout.mobileOrder',
+        'slot',
+        'columnTemplate',
+      ]),
+    )
+  })
+
   it('嵌套过深时返回明确错误', () => {
     let node: unknown = { id: 'leaf', type: 'text', props: { text: '' } }
     for (let depth = 8; depth >= 0; depth--) {

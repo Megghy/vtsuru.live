@@ -54,6 +54,7 @@ const CustomPageSettings = defineAsyncComponent(() => import('./CustomPageSettin
 const LegacyIndexSettings = defineAsyncComponent(() => import('./LegacyIndexSettings.vue'))
 const PageAppearanceOverrides = defineAsyncComponent(() => import('./PageAppearanceOverrides.vue'))
 const PageIconPickerModal = defineAsyncComponent(() => import('./PageIconPickerModal.vue'))
+const PageLayoutSettings = defineAsyncComponent(() => import('./PageLayoutSettings.vue'))
 
 const editor = inject(UserPageEditorKey)
 if (!editor) throw new Error('UserPageEditor context is missing')
@@ -640,8 +641,10 @@ function groupSelection() {
               <div
                 v-else
                 key="overview-workbench"
-                class="p-3 border border-border rounded-lg bg-muted/40 space-y-2.5"
+                class="space-y-3"
               >
+                <PageLayoutSettings />
+                <div class="p-3 border border-border rounded-lg bg-muted/40 space-y-2.5">
                 <div class="flex flex-col gap-1">
                   <div class="flex-between">
                     <div class="flex items-center gap-1.5 text-xs font-semibold">
@@ -727,6 +730,7 @@ function groupSelection() {
                     <Palette class="size-3.5 text-primary" />
                     {{ isHome ? '设置主页外观与全局主题' : '设置本页专属主题与背景' }}
                   </Button>
+                </div>
                 </div>
               </div>
             </Transition>

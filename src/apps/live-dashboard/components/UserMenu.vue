@@ -497,7 +497,7 @@ onUnmounted(() => {
         <Button
           variant="secondary"
           size="xs"
-          @click="run(() => (ui.imageTarget = event!))"
+          @click="run(() => (ui.imageTarget = { kind: 'single', event: event! }))"
         >
           <ImageIcon class="size-3.5 mr-1" />
           保存图片

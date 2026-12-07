@@ -89,7 +89,7 @@ const iconSize: Record<string, string> = {
     v-bind="forwarded"
     :class="
       cn(
-        'inline-flex items-center w-full overflow-hidden rounded-md border border-input bg-control ring-offset-background transition-colors focus-within:outline-none focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50',
+        'relative inline-flex items-center w-full overflow-hidden rounded-md border border-input bg-control transition-colors after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:transition-shadow focus-within:outline-none focus-within:border-ring focus-within:after:ring-1 focus-within:after:ring-inset focus-within:after:ring-ring data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50',
         sizeClasses[props.size] || sizeClasses.sm,
         props.class,
       )

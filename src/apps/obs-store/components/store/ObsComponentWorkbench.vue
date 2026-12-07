@@ -1,30 +1,38 @@
 <script setup lang="ts">
-import ArrowLeft24Regular from '@vicons/fluent/es/ArrowLeft24Regular'
-import Checkmark24Regular from '@vicons/fluent/es/Checkmark24Regular'
-import Copy24Regular from '@vicons/fluent/es/Copy24Regular'
-import Open24Regular from '@vicons/fluent/es/Open24Regular'
 import { useClipboard } from '@vueuse/core'
+import { ArrowLeft, Check, Copy, ExternalLink } from 'lucide-vue-next'
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
+import { EventDataTypes, GuardLevel } from '@/api/generated/model'
 import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
 import { onAssistantProposalExecuted } from '@/apps/assistant/events/assistantEvents'
+import { createSampleAlertPayload, type AlertBoxAction } from '@/apps/obs-store/components/alert-box/types'
+import type { EmoteHypeAction } from '@/apps/obs-store/components/emote-hype/types'
+import { computeGoalEventDelta } from '@/apps/obs-store/components/goal/goalEngine'
+import { DEFAULT_GOAL_STATE, type GoalAction, type GoalState } from '@/apps/obs-store/components/goal/types'
+import type { MysteryBoxAction } from '@/apps/obs-store/components/mystery-box/types'
+import ObsChannelSwitcher from '@/apps/obs-store/components/store/ObsChannelSwitcher.vue'
+import type { TypingCatAction } from '@/apps/obs-store/components/typing-cat/types'
 import { getCategoryMeta } from '@/apps/obs-store/registry'
 import type { ObsComponentDefinition } from '@/apps/obs-store/registry'
+import { parseObsSyncChannel, resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
 import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Separator } from '@/shared/ui/separator'
 import { Spin } from '@/shared/ui/spin'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 
 const props = defineProps<{
   component: ObsComponentDefinition
+  channelId?: string
 }>()
 
 const emit = defineEmits<{
   back: []
+  changeChannel: [channel: string]
 }>()
 
 const activeComponentLoader = shallowRef<ReturnType<typeof defineAsyncComponent> | null>(null)
@@ -84,6 +92,106 @@ onUnmounted(() => {
   offAssistantProposal?.()
 })
 
+const channelId = computed(() => resolveObsSyncChannel(props.channelId))
+const channelDraft = ref(channelId.value)
+watch(channelId, (value) => {
+  channelDraft.value = value
+})
+
+function changeChannel() {
+  const channel = parseObsSyncChannel(channelDraft.value)
+  if (!channel) {
+    toast.warning('频道名仅支持字母、数字、下划线和短横线')
+    return
+  }
+  channelDraft.value = channel
+  emit('changeChannel', channel)
+}
+
+const events = {
+  danmaku: { label: '模拟弹幕', type: EventDataTypes.Message, price: 0 },
+  gift: { label: '模拟礼物 (¥10)', type: EventDataTypes.Gift, price: 10 },
+  sc: { label: '模拟 SC (¥30)', type: EventDataTypes.SC, price: 30 },
+  guard: { label: '模拟上舰', type: EventDataTypes.Guard, price: 198 },
+  follow: { label: '模拟关注', type: EventDataTypes.Follow, price: 0 },
+  like: { label: '模拟点赞', type: EventDataTypes.Like, price: 0 },
+} as const
+type TestEvent = keyof typeof events
+type WidgetAction = AlertBoxAction | EmoteHypeAction | TypingCatAction | MysteryBoxAction
+
+function createTestDispatcher(id: string): (kind: TestEvent) => boolean {
+  const options = { componentId: id, channelId, persist: false }
+  if (id === 'goal') {
+    const bridge = useObsBridge<GoalState, GoalAction>({ ...options, defaultState: DEFAULT_GOAL_STATE })
+    return (kind) => {
+      const event = events[kind]
+      const delta = computeGoalEventDelta(bridge.state.value, {
+        type: event.type,
+        priceYuan: event.price,
+        guardLevel: GuardLevel.Jianzhang,
+        giftName: bridge.state.value.targetGiftName,
+        num: 1,
+      })
+      if (!delta) return false
+      bridge.sendAction(
+        delta.addedSeconds
+          ? { type: 'DELTA_TIME', seconds: delta.addedSeconds, label: delta.deltaText }
+          : { type: 'DELTA_PROGRESS', amount: delta.addedProgress, label: delta.deltaText },
+      )
+      return true
+    }
+  }
+  if (!['alert-box', 'typing-cat', 'mystery-box', 'emote-hype'].includes(id)) return () => false
+  const { sendAction } = useObsBridge<Record<string, never>, WidgetAction>({ ...options, defaultState: {} })
+  return (kind) => {
+    if (id === 'alert-box' && kind !== 'danmaku' && kind !== 'like') {
+      const payload = createSampleAlertPayload(kind)
+      sendAction({ type: 'TRIGGER_ALERT', payload: { ...payload, price: events[kind].price, count: 1 } })
+    } else if (id === 'typing-cat' && kind !== 'like' && kind !== 'follow') {
+      if (kind === 'danmaku') sendAction({ type: 'KEY_TAP', code: 'KeyA' })
+      else if (kind === 'gift') {
+        sendAction({ type: 'PET' })
+        sendAction({ type: 'SPIN' })
+      } else {
+        sendAction({ type: 'SPIN' })
+        sendAction({ type: 'POUNCE' })
+      }
+    } else if (id === 'emote-hype' && kind !== 'guard' && kind !== 'follow') {
+      const gain = { danmaku: 4, gift: 18, sc: 36, like: 2.4 }
+      sendAction({ type: 'HYPE_ADD', delta: gain[kind], isHot: kind === 'gift' || kind === 'sc' })
+    } else if (id === 'mystery-box' && kind === 'gift') {
+      sendAction({
+        type: 'PULL_FLASH',
+        pull: {
+          id: crypto.randomUUID(),
+          uname: '测试观众',
+          boxName: '测试盲盒',
+          giftName: '小花花',
+          num: 1,
+          cost: 10,
+          value: 10,
+          profit: 0,
+          timestamp: Date.now(),
+        },
+      })
+    } else return false
+    return true
+  }
+}
+
+const dispatchTest = createTestDispatcher(props.component.id)
+function testEvent(kind: TestEvent) {
+  if (!account.value.id) {
+    toast.info('请登录后测试频道联动')
+    return
+  }
+  if (!dispatchTest(kind)) {
+    toast.info(props.component.id === 'goal' ? '此事件不推进当前目标' : '该组件未绑定此类直播事件')
+    return
+  }
+  toast.success(`已向频道 ${channelId.value} 发送${events[kind].label.slice(2)}测试`)
+}
+
 const absoluteObsUrl = computed(() => {
   if (!props.component.obsPath || typeof window === 'undefined') return ''
   return buildObsSourceUrl({
@@ -91,7 +199,7 @@ const absoluteObsUrl = computed(() => {
     host: window.location.origin,
     credential: props.component.requiresAccount ? 'public-id' : 'none',
     userId: props.component.requiresAccount ? account.value.id : undefined,
-    params: props.component.requiresAccount ? { channel: 'default' } : undefined,
+    params: props.component.requiresAccount ? { channel: channelId.value } : undefined,
   })
 })
 
@@ -132,7 +240,7 @@ async function handleCopy() {
           class="gap-1.5 text-muted-foreground shrink-0"
           @click="emit('back')"
         >
-          <ArrowLeft24Regular class="size-4" />
+          <ArrowLeft class="size-4" />
           返回组件库
         </Button>
 
@@ -196,84 +304,100 @@ async function handleCopy() {
           </span>
         </div>
 
-        <TooltipProvider v-if="props.component.obsPath && !props.component.managesOwnObsUrl">
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <Button
-                variant="secondary"
-                class="gap-1.5"
-                :disabled="!absoluteObsUrl"
-                @click="handleCopy"
-              >
-                <Checkmark24Regular
-                  v-if="copied"
-                  class="size-4"
-                />
-                <Copy24Regular
-                  v-else
-                  class="size-4"
-                />
-                <span class="hidden sm:inline">复制 OBS 源链接</span>
-                <span class="sm:hidden">复制链接</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent> 复制直接粘贴进 OBS 浏览器源的完整 URL </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
+        <SimpleTooltip
+          v-if="props.component.obsPath && !props.component.managesOwnObsUrl"
+          content="复制直接粘贴进 OBS 浏览器源的完整 URL"
+        >
+          <Button
+            variant="secondary"
+            class="gap-1.5"
+            :disabled="!absoluteObsUrl"
+            @click="handleCopy"
+          >
+            <Check
+              v-if="copied"
+              class="size-4"
+            />
+            <Copy
+              v-else
+              class="size-4"
+            />
+            <span class="hidden sm:inline">复制 OBS 源链接</span>
+            <span class="sm:hidden">复制链接</span>
+          </Button>
+        </SimpleTooltip>
 
-        <TooltipProvider v-if="props.component.obsPath && !props.component.managesOwnObsUrl">
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <Button
-                variant="outline"
-                class="gap-1.5"
-                as-child
-                :disabled="!absoluteObsUrl"
-              >
-                <a
-                  :href="absoluteObsUrl || undefined"
-                  target="_blank"
-                  rel="noopener"
-                >
-                  <Open24Regular class="size-4" />
-                  <span class="hidden sm:inline">OBS 画面预览</span>
-                </a>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent> 在新标签页打开 OBS 浏览器源渲染画面 </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
+        <SimpleTooltip
+          v-if="props.component.obsPath && !props.component.managesOwnObsUrl"
+          content="在新标签页打开 OBS 浏览器源渲染画面"
+        >
+          <Button
+            variant="outline"
+            class="gap-1.5"
+            as-child
+            :disabled="!absoluteObsUrl"
+          >
+            <a
+              :href="absoluteObsUrl || undefined"
+              target="_blank"
+              rel="noopener"
+            >
+              <ExternalLink class="size-4" />
+              <span class="hidden sm:inline">OBS 画面预览</span>
+            </a>
+          </Button>
+        </SimpleTooltip>
 
-        <TooltipProvider v-if="props.component.managePath">
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <Button
-                variant="outline"
-                class="gap-1.5"
-                as-child
-              >
-                <a
-                  :href="props.component.managePath"
-                  target="_blank"
-                  rel="noopener"
-                >
-                  <Open24Regular class="size-4" />
-                  <span class="hidden md:inline">独立窗口</span>
-                </a>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent> 在新标签页打开独立全屏控制台 </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
+        <SimpleTooltip
+          v-if="props.component.managePath"
+          content="在新标签页打开独立全屏控制台"
+        >
+          <Button
+            variant="outline"
+            class="gap-1.5"
+            as-child
+          >
+            <a
+              :href="props.component.managePath"
+              target="_blank"
+              rel="noopener"
+            >
+              <ExternalLink class="size-4" />
+              <span class="hidden md:inline">独立窗口</span>
+            </a>
+          </Button>
+        </SimpleTooltip>
       </div>
     </div>
 
-    <!-- 工作台主体内容区：享受 100% 全宽，双栏舒展平铺 -->
+    <section
+      class="panel-surface flex flex-wrap items-center gap-2 p-3"
+      aria-label="直播事件联动测试"
+    >
+      <h2 class="text-xs font-semibold">直播事件联动测试</h2>
+      <ObsChannelSwitcher
+        v-model="channelDraft"
+        button-label="切换测试频道"
+        @submit="changeChannel"
+      />
+      <div class="flex flex-wrap gap-1.5">
+        <Button
+          v-for="(event, kind) in events"
+          :key="kind"
+          size="xs"
+          variant="outline"
+          @click="testEvent(kind)"
+        >
+          {{ event.label }}
+        </Button>
+      </div>
+    </section>
     <div class="w-full">
       <Spin :show="isLoading">
         <component
           :is="activeComponentLoader"
           v-if="activeComponentLoader"
+          :channel-id="channelId"
           :key="`${props.component.id}-${workbenchReloadKey}`"
         />
         <div

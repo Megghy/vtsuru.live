@@ -182,7 +182,7 @@ function runTest(dryRun: boolean) {
 
       <div
         v-if="action"
-        class="space-y-3 py-1 max-h-[65vh] overflow-y-auto scrollbar-thin pr-1"
+        class="space-y-3 py-1 -my-1 -mx-1 pl-1 pr-2 max-h-[65vh] overflow-y-auto scrollbar-thin"
       >
         <!-- 定时任务 / 状态触发器无事件字段 -->
         <Alert

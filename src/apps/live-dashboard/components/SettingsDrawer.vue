@@ -20,8 +20,7 @@ import { Switch } from '@/shared/ui/switch'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { useMessage } from '@/shared/utils'
 
-import type { ExportFormat } from '../core/archive'
-import { clearArchive, countByType, exportArchive, importArchive } from '../core/archive'
+import { clearArchive, countByType } from '../core/archive'
 import type { ToolbarStatOption } from '../store/settings'
 import { DEFAULT_TOOLBAR_ORDER, TOOLBAR_STAT_OPTIONS } from '../store/settings'
 import { useDashboardUi } from '../store/ui'
@@ -32,7 +31,6 @@ const message = useMessage()
 const dashboard = useLiveDashboard()
 const ui = useDashboardUi()
 const counts = ref<{ label: string; count: number }[]>([])
-const exporting = ref<ExportFormat>()
 
 async function refreshCounts() {
   await dashboard.flushWrites()
@@ -44,15 +42,9 @@ watch(
   (open) => open && void refreshCounts(),
 )
 
-async function doExport(format: ExportFormat) {
-  exporting.value = format
-  try {
-    await dashboard.flushWrites()
-    const count = await exportArchive(format, dashboard.historyRange ?? undefined)
-    message.success(`已导出 ${count} 条事件`)
-  } finally {
-    exporting.value = undefined
-  }
+function openExportModal() {
+  ui.settingsOpen = false
+  ui.exportOpen = true
 }
 
 const { open: openJsonPicker } = useFilePicker({
@@ -70,15 +62,6 @@ function chooseJsonFile(action: (file: File) => Promise<string>) {
         message.error(error instanceof Error ? error.message : '导入失败')
       }
     },
-  })
-}
-
-function onImportEvents() {
-  chooseJsonFile(async (file) => {
-    const count = await importArchive(file)
-    await dashboard.reloadArchive()
-    await refreshCounts()
-    return `已导入并载入 ${count} 条事件`
   })
 }
 
@@ -343,23 +326,12 @@ function resetToolbarOrder() {
           >
           <span v-if="!counts.length">暂无数据</span>
         </div>
-        <div class="flex flex-wrap gap-1.5">
-          <Button
-            v-for="f in ['json', 'csv', 'xlsx'] as const"
-            :key="f"
-            variant="outline"
-            :disabled="exporting === f"
-            @click="doExport(f)"
-          >
-            导出 {{ f.toUpperCase() }}
-          </Button>
-        </div>
         <div class="flex flex-wrap items-center gap-1.5">
           <Button
             variant="outline"
-            @click="onImportEvents"
+            @click="openExportModal"
           >
-            导入 JSON 归档
+            打开导出与归档弹窗
           </Button>
           <Popconfirm @positive-click="clearAll">
             <template #trigger>

@@ -346,6 +346,7 @@ function handleSave() {
                     <SelectItem value="minimal">极简深色 (Minimal)</SelectItem>
                     <SelectItem value="light">浅色通透 (Light)</SelectItem>
                     <SelectItem value="transparent">透明无底 (Transparent)</SelectItem>
+                    <SelectItem value="bare-stroke">纯文字描边 (无框)</SelectItem>
                   </SelectContent>
                 </Select>
               </FormField>

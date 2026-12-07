@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import ChartMultiple24Regular from '@vicons/fluent/es/ChartMultiple24Regular'
 import CloudArrowDown20Filled from '@vicons/fluent/es/CloudArrowDown20Filled'
 import DocumentText24Regular from '@vicons/fluent/es/DocumentText24Regular'
 import Mic24Filled from '@vicons/fluent/es/Mic24Filled'
@@ -13,7 +12,6 @@ import SpeakerSettings24Regular from '@vicons/fluent/es/SpeakerSettings24Regular
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from 'vue'
 
 import { useAccount } from '@/api/account'
-import { EventDataTypes } from '@/api/generated/model'
 import ManagePageHeader from '@/apps/manage/components/ManagePageHeader.vue'
 import AdvancedSettingsPanel from '@/apps/open-live/components/read-danmaku/AdvancedSettingsPanel.vue'
 import FilterSettingsPanel from '@/apps/open-live/components/read-danmaku/FilterSettingsPanel.vue'
@@ -66,12 +64,19 @@ let keydownBound = false
 const activeConfigTab = ref('voice')
 const activeQueueTab = ref('queue')
 
-const queueStats = computed(() => {
-  const total = speakQueue.value.length
-  const gifts = speakQueue.value.filter((i) => i.data.type === EventDataTypes.Gift).length
-  const messages = speakQueue.value.filter((i) => i.data.type === EventDataTypes.Message).length
-  return { total, gifts, messages }
+const liveStatus = computed(() => {
+  if (!speechState.canSpeech) return '未启动'
+  if (isPaused.value) return '已暂停'
+  if (speechState.isApiAudioLoading) return '正在合成'
+  return speechState.isSpeaking ? '正在朗读' : '监听中'
 })
+
+const statusCards = computed(() => [
+  { label: '当前状态', value: liveStatus.value },
+  { label: '待播队列', value: speakQueue.value.length },
+  { label: '本次已播报', value: readedDanmaku.value },
+  { label: '当前引擎', value: speechService.getCurrentProvider()?.name ?? '不可用' },
+])
 
 const supportsFollow = computed(() => {
   const sourceType = client.danmakuClient?.type
@@ -224,6 +229,22 @@ onDeactivated(unbindKeydown)
       </template>
     </ManagePageHeader>
 
+    <div class="grid grid-cols-2 gap-2 md:grid-cols-4">
+      <Card v-for="item in statusCards" :key="item.label">
+        <CardContent class="px-3 py-2">
+          <div class="text-xs text-muted-foreground">{{ item.label }}</div>
+          <div class="font-semibold">{{ item.value }}</div>
+        </CardContent>
+      </Card>
+    </div>
+    <div
+      v-if="speechState.isSpeaking && speechState.speakingText"
+      class="flex items-baseline gap-2 rounded-lg bg-brand-soft px-3 py-2 text-xs"
+    >
+      <span class="shrink-0 font-semibold text-brand">正在播报</span>
+      <span class="break-all">{{ speechState.speakingText }}</span>
+    </div>
+
     <!-- 异常状态提示 -->
     <Alert
       v-if="!speechSynthesisInfo || !speechSynthesisInfo.speechSynthesis"
@@ -315,80 +336,17 @@ onDeactivated(unbindKeydown)
 
       <!-- 右侧：运行监控与待播队列 -->
       <div class="lg:col-span-5 space-y-4">
-        <!-- 运行监控卡片 -->
-        <Card>
-          <CardHeader class="p-3.5">
-            <div class="flex-between">
-              <div class="flex items-center gap-1.5 text-xs font-semibold">
-                <component
-                  :is="ChartMultiple24Regular"
-                  class="h-4 w-4 text-brand"
-                />
-                <span>运行状态与统计</span>
-              </div>
-
-              <Badge
-                :variant="speechState.canSpeech ? (isPaused ? 'warning' : 'brand') : 'secondary'"
-                size="xs"
-              >
-                {{ speechState.canSpeech ? (isPaused ? '已暂停' : '监听中') : '未启动' }}
-              </Badge>
-            </div>
-          </CardHeader>
-
-          <CardContent class="space-y-3">
-            <div class="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-muted/40 border border-border text-center">
-              <div>
-                <span class="text-[11px] text-muted-foreground block">朗读状态</span>
-                <span
-                  class="text-xs font-semibold mt-0.5 block"
-                  :class="{
-                    'text-brand': speechState.isSpeaking,
-                    'text-amber-500': isPaused,
-                    'text-muted-foreground': !speechState.isSpeaking && !isPaused,
-                  }"
-                >
-                  {{ isPaused ? '已暂停' : speechState.isSpeaking ? '正在朗读' : '空闲待机' }}
-                </span>
-              </div>
-              <div>
-                <span class="text-[11px] text-muted-foreground block">待播积压</span>
-                <span class="text-sm font-semibold font-mono mt-0.5 block text-foreground">
-                  {{ queueStats.total }}
-                </span>
-              </div>
-              <div>
-                <span class="text-[11px] text-muted-foreground block">累计已读</span>
-                <span class="text-sm font-semibold font-mono mt-0.5 block text-foreground">
-                  {{ readedDanmaku }}
-                </span>
-              </div>
-            </div>
-
-            <!-- 当前正在朗读的文本 -->
-            <div
-              v-if="speechState.isSpeaking && speechState.speakingText"
-              class="p-2.5 rounded-md bg-brand/10 border border-brand/20 text-xs flex items-baseline gap-1.5"
-            >
-              <span class="font-bold text-brand shrink-0">正在播报:</span>
-              <span class="text-foreground break-all">{{ speechState.speakingText }}</span>
-            </div>
-
-            <!-- 快捷键提示 -->
-            <div class="text-[11px] text-muted-foreground text-center space-x-1.5">
-              <span>快捷键:</span>
-              <kbd class="px-1 py-0.5 rounded bg-muted font-mono text-[10px] border border-border">Ctrl + 空格</kbd>
-              <span>暂停</span>
-              <span class="text-muted-foreground/40">|</span>
-              <kbd class="px-1 py-0.5 rounded bg-muted font-mono text-[10px] border border-border">Ctrl + N</kbd>
-              <span>跳过</span>
-              <span class="text-muted-foreground/40">|</span>
-              <kbd class="px-1 py-0.5 rounded bg-muted font-mono text-[10px] border border-border">Ctrl + Q</kbd>
-              <span>清空</span>
-            </div>
-          </CardContent>
-        </Card>
-
+        <div class="text-[11px] text-muted-foreground text-center space-x-1.5">
+          <span>快捷键:</span>
+          <kbd class="px-1 py-0.5 rounded bg-muted font-mono text-[10px] border border-border">Ctrl + 空格</kbd>
+          <span>暂停</span>
+          <span class="text-muted-foreground/40">|</span>
+          <kbd class="px-1 py-0.5 rounded bg-muted font-mono text-[10px] border border-border">Ctrl + N</kbd>
+          <span>跳过</span>
+          <span class="text-muted-foreground/40">|</span>
+          <kbd class="px-1 py-0.5 rounded bg-muted font-mono text-[10px] border border-border">Ctrl + Q</kbd>
+          <span>清空</span>
+        </div>
         <!-- 待读队列与历史卡片 -->
         <Card>
           <CardContent>
@@ -406,11 +364,11 @@ onDeactivated(unbindKeydown)
                 >
                   待读队列
                   <Badge
-                    v-if="queueStats.total > 0"
+                    v-if="speakQueue.length > 0"
                     variant="brand"
                     class="text-[10px] px-1 py-0 h-4 ml-1"
                   >
-                    {{ queueStats.total }}
+                    {{ speakQueue.length }}
                   </Badge>
                 </TabsTrigger>
                 <TabsTrigger value="history"> 已读历史 </TabsTrigger>

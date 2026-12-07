@@ -148,6 +148,7 @@ async function loadCloudConfig() {
     // 若当前图层上已有快捷样式覆盖，同步显示为初始草稿便于统一保存
     if (props.layer) {
       const mod = props.layer.module
+      if (mod.danmujiRenderMode) base.style.renderMode = mod.danmujiRenderMode
       if (mod.danmujiPreset) base.style.preset = mod.danmujiPreset
       if (typeof mod.danmujiFontSize === 'number') base.style.fontSize = mod.danmujiFontSize
       if (typeof mod.danmujiFontFamily === 'string') base.style.fontFamily = mod.danmujiFontFamily
@@ -195,6 +196,7 @@ async function handleSave() {
     // 同步图层上的快捷外观参数，让画布预览与播出链接与云端配置一致
     if (props.layer) {
       const st = configDraft.value.style
+      props.layer.module.danmujiRenderMode = st.renderMode
       props.layer.module.danmujiPreset = st.preset
       props.layer.module.danmujiFontSize = st.fontSize
       props.layer.module.danmujiFontFamily = st.fontFamily || undefined
@@ -205,7 +207,7 @@ async function handleSave() {
       props.layer.module.danmujiPinnedMinPrice = st.pinnedMinPrice
       store.pushHistory()
     }
-    toast.success('弹幕机样式与规则已保存，OBS 将在 5 秒内同步')
+    toast.success('弹幕机样式与规则已保存，OBS 将即时热更新')
     emit('update:open', false)
   } catch (err) {
     toast.error(err instanceof Error ? err.message : '保存失败')

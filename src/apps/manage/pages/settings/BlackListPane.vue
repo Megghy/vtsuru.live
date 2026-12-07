@@ -1,14 +1,27 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { Plus, Trash2 } from 'lucide-vue-next'
+import { computed, ref } from 'vue'
 
 import { AddBiliBlackList, DelBiliBlackList, DelBlackList, useAccount } from '@/api/account'
-import { Alert, AlertDescription } from '@/shared/ui/alert'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/shared/ui/alert-dialog'
+import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
+import { Checkbox } from '@/shared/ui/checkbox'
+import { Empty } from '@/shared/ui/empty'
 import { Input } from '@/shared/ui/input'
 import { NumberField } from '@/shared/ui/number-field'
-import { useMessage } from '@/shared/utils'
-import { GuidUtils } from '@/shared/utils'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
+import { GuidUtils, useMessage } from '@/shared/utils'
 
 const accountInfo = useAccount()
 const message = useMessage()
@@ -23,14 +36,19 @@ function displayOuid(ouid: string) {
 }
 
 async function addBiliUser() {
-  if (!biliId.value || biliId.value <= 0) {
+  if (!biliId.value || !Number.isSafeInteger(biliId.value) || biliId.value <= 0) {
     message.warning('请输入有效的 B 站 UID')
+    return
+  }
+  const ouid = GuidUtils.numToGuid(biliId.value)
+  if (Object.hasOwn(accountInfo.value.biliBlackList ?? {}, ouid)) {
+    message.warning('该用户已在 B 站黑名单中')
     return
   }
   const name = biliName.value.trim() || String(biliId.value)
   isAdding.value = true
   try {
-    const data = await AddBiliBlackList(GuidUtils.numToGuid(biliId.value), name)
+    const data = await AddBiliBlackList(ouid, name)
     if (data.code === 200) {
       message.success(`已将 ${name} 加入 B 站黑名单`)
       biliId.value = null
@@ -45,136 +63,199 @@ async function addBiliUser() {
   }
 }
 
-function unblockBiliUser(ouid: string) {
-  DelBiliBlackList(ouid)
-    .then((data) => {
-      if (data.code === 200) {
-        message.success(`[${displayOuid(ouid)}] 已移除黑名单`)
-      } else {
-        message.error(data.message)
-      }
-    })
-    .catch((err) => message.error(String(err)))
+interface Entry {
+  id: string | number
+  name: string
+  displayId: string
 }
 
-function unblockUser(id: number) {
-  DelBlackList(id)
-    .then((data) => {
-      if (data.code === 200) {
-        message.success(`[${id}] 已移除黑名单`)
-        if (accountInfo.value) accountInfo.value.blackList = accountInfo.value.blackList.filter((u) => u.id !== id)
-      } else {
-        message.error(data.message)
+const search = ref('')
+const selected = ref(new Set<Entry['id']>())
+const pending = ref<Entry[]>([])
+const confirming = ref(false)
+const removing = ref(false)
+const groups = computed(() => {
+  const keyword = search.value.trim().toLowerCase()
+  const bili = Object.entries(accountInfo.value.biliBlackList ?? {}).map(([id, name]) => ({
+    id,
+    name,
+    displayId: displayOuid(id),
+  }))
+  const site = (accountInfo.value.blackList ?? []).map(({ id, name }) => ({ id, name, displayId: `#${id}` }))
+  return [
+    { key: 'bili', label: 'B 站黑名单', entries: bili },
+    { key: 'site', label: '站内黑名单', entries: site },
+  ].map((group) => ({
+    ...group,
+    visible: group.entries.filter((entry) =>
+      [entry.name, String(entry.id), entry.displayId].some((value) => value.toLowerCase().includes(keyword)),
+    ),
+  }))
+})
+const selectedVisible = computed(() =>
+  groups.value.flatMap((group) => group.visible.filter((entry) => selected.value.has(entry.id))),
+)
+
+function select(entries: Entry[], checked: boolean) {
+  for (const entry of entries) {
+    if (checked) selected.value.add(entry.id)
+    else selected.value.delete(entry.id)
+  }
+}
+
+function askRemove(entries: Entry[]) {
+  pending.value = entries
+  confirming.value = true
+}
+
+async function removeEntry({ id }: Entry) {
+  const response = typeof id === 'string' ? await DelBiliBlackList(id) : await DelBlackList(id)
+  if (response.code !== 200) throw new Error(response.message || '移出失败')
+  if (typeof id === 'number') accountInfo.value.blackList = accountInfo.value.blackList.filter((user) => user.id !== id)
+  selected.value.delete(id)
+}
+
+async function removePending() {
+  removing.value = true
+  try {
+    const failures: string[] = []
+    for (const entry of pending.value) {
+      try {
+        await removeEntry(entry)
+      } catch (error) {
+        failures.push(`${entry.name}：${error instanceof Error ? error.message : String(error)}`)
       }
-    })
-    .catch((err) => message.error(String(err)))
+    }
+    if (failures.length) message.error(`${failures.length} 条移出失败，${failures[0]}`)
+    else message.success(`已移出 ${pending.value.length} 条黑名单记录`)
+  } finally {
+    removing.value = false
+  }
 }
 </script>
 
 <template>
-  <div class="flex flex-col gap-3">
-    <Alert class="border-border bg-muted/30">
-      <AlertDescription class="text-muted-foreground">
-        黑名单用于限制互动：B 站 UID 黑名单主要影响弹幕相关互动；站内黑名单限制本站注册用户（提问箱等）。
-      </AlertDescription>
-    </Alert>
-
-    <!-- B 站黑名单 -->
-    <Card>
-      <CardHeader class="p-3.5">
-        <CardTitle class="text-xs uppercase tracking-wide"> B 站黑名单 </CardTitle>
+  <div class="space-y-3">
+    <div class="flex flex-wrap items-center gap-2">
+      <Input
+        v-model="search"
+        type="search"
+        aria-label="搜索黑名单"
+        placeholder="搜索昵称、ID 或备注"
+        class="max-w-sm"
+      />
+      <Button
+        v-if="selectedVisible.length"
+        variant="destructive"
+        :disabled="removing"
+        @click="askRemove(selectedVisible)"
+      >
+        <Trash2 />批量移出（{{ selectedVisible.length }}）
+      </Button>
+    </div>
+    <Card
+      v-for="group in groups"
+      :key="group.key"
+    >
+      <CardHeader class="flex-row items-center gap-2 p-3.5">
+        <CardTitle class="text-xs font-semibold">{{ group.label }}</CardTitle>
+        <Badge variant="secondary">{{ group.entries.length }}</Badge>
+        <label
+          v-if="group.visible.length"
+          class="ml-auto flex items-center gap-2 text-xs"
+        >
+          <Checkbox
+            :model-value="group.visible.every((item) => selected.has(item.id))"
+            :disabled="removing"
+            @update:model-value="select(group.visible, $event === true)"
+          />
+          全选
+        </label>
       </CardHeader>
       <CardContent class="space-y-3">
-        <div class="flex items-center gap-2 flex-wrap">
-          <NumberField v-model="biliId" placeholder="B 站 UID" class="w-40 font-mono" :show-buttons="false" />
+        <form
+          v-if="group.key === 'bili'"
+          class="flex flex-wrap items-center gap-2"
+          @submit.prevent="addBiliUser"
+        >
+          <NumberField
+            v-model="biliId"
+            aria-label="B 站 UID"
+            placeholder="B 站 UID"
+            class="w-40 font-mono"
+            :show-buttons="false"
+          />
           <Input
             v-model="biliName"
+            aria-label="备注名"
             placeholder="备注名（可选）"
             class="w-48"
           />
           <Button
+            type="submit"
             variant="brand"
             :loading="isAdding"
-            @click="addBiliUser"
+            :disabled="!biliId || removing"
+            ><Plus />添加</Button
           >
-            添加
-          </Button>
-        </div>
-
+        </form>
         <ul
-          v-if="accountInfo.biliBlackList && Object.keys(accountInfo.biliBlackList).length > 0"
+          v-if="group.visible.length"
           class="divide-y divide-border rounded-md border border-border"
         >
           <li
-            v-for="item in Object.entries(accountInfo.biliBlackList)"
-            :key="item[0]"
-            class="flex-between p-2.5 text-xs hover:bg-muted/30 transition-colors"
-          >
-            <div class="flex items-center gap-2">
-              <span class="font-medium text-foreground">{{ item[1] }}</span>
-              <code class="px-1.5 py-0.5 rounded bg-muted text-[11px] text-muted-foreground font-mono">
-                {{ displayOuid(item[0]) }}
-              </code>
-            </div>
-            <Button
-              size="xs"
-              variant="ghost"
-              class="text-destructive hover:bg-destructive/10"
-              @click="unblockBiliUser(item[0])"
-            >
-              移除
-            </Button>
-          </li>
-        </ul>
-        <div
-          v-else
-          class="text-xs text-muted-foreground py-4 text-center border border-dashed rounded-md"
-        >
-          暂无 B 站黑名单
-        </div>
-      </CardContent>
-    </Card>
-
-    <!-- 站内黑名单 -->
-    <Card>
-      <CardHeader class="p-3.5">
-        <CardTitle class="text-xs uppercase tracking-wide"> 站内黑名单 </CardTitle>
-      </CardHeader>
-      <CardContent class="space-y-3">
-        <div class="text-xs text-muted-foreground">站内用户通常在提问箱等场景操作时加入；此处支持移除。</div>
-
-        <ul
-          v-if="accountInfo.blackList && accountInfo.blackList.length > 0"
-          class="divide-y divide-border rounded-md border border-border"
-        >
-          <li
-            v-for="item in accountInfo.blackList"
+            v-for="item in group.visible"
             :key="item.id"
-            class="flex-between p-2.5 text-xs hover:bg-muted/30 transition-colors"
+            class="flex items-center gap-2 px-3 py-2 text-xs"
           >
-            <div class="flex items-center gap-2">
-              <span class="font-medium text-foreground">{{ item.name }}</span>
-              <code class="px-1.5 py-0.5 rounded bg-muted text-[11px] text-muted-foreground font-mono">
-                #{{ item.id }}
-              </code>
-            </div>
-            <Button
-              size="xs"
-              variant="ghost"
-              class="text-destructive hover:bg-destructive/10"
-              @click="unblockUser(item.id)"
-            >
-              移除
-            </Button>
+            <Checkbox
+              :model-value="selected.has(item.id)"
+              :aria-label="`选择 ${item.name}`"
+              :disabled="removing"
+              @update:model-value="select([item], $event === true)"
+            />
+            <span class="min-w-0 truncate font-medium">{{ item.name }}</span>
+            <code class="min-w-0 break-all rounded bg-muted px-1.5 text-muted-foreground">{{ item.displayId }}</code>
+            <SimpleTooltip content="移出黑名单">
+              <Button
+                size="icon-xs"
+                variant="ghost"
+                class="ml-auto text-destructive"
+                :aria-label="`移出 ${item.name}`"
+                :disabled="removing"
+                @click="askRemove([item])"
+              >
+                <Trash2 />
+              </Button>
+            </SimpleTooltip>
           </li>
         </ul>
-        <div
+        <Empty
           v-else
-          class="text-xs text-muted-foreground py-4 text-center border border-dashed rounded-md"
-        >
-          暂无站内黑名单
-        </div>
+          size="small"
+          :description="search.trim() ? '没有匹配的记录' : `暂无${group.label}`"
+        />
       </CardContent>
     </Card>
+    <AlertDialog v-model:open="confirming">
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>确认移出黑名单？</AlertDialogTitle>
+          <AlertDialogDescription>
+            移出后，{{
+              pending.length === 1 ? pending[0]?.name : `所选的 ${pending.length} 个账号`
+            }}将恢复相应的互动权限。
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>取消</AlertDialogCancel>
+          <AlertDialogAction
+            class="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            @click="removePending"
+            >确认移出</AlertDialogAction
+          >
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   </div>
 </template>

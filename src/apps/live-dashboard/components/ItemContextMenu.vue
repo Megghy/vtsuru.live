@@ -106,7 +106,7 @@ const items = computed<MenuItem[]>(() => {
     { key: 'speak', label: '朗读', icon: Volume2, run: async () => actions.speak(event) },
     { key: 'copy', label: '复制内容', icon: Quote, run: () => copyToClipboard(event.msg), show: hasText },
     { key: 'copy-name', label: '复制用户名', icon: Copy, run: () => copyToClipboard(event.uname) },
-    { key: 'image', label: '保存为图片', icon: ImageIcon, run: () => (ui.imageTarget = event) },
+    { key: 'image', label: '保存为图片', icon: ImageIcon, run: () => (ui.imageTarget = { kind: 'single', event }) },
     {
       key: 'block',
       label: actions.isBlocked(event) ? '移出黑名单' : '拉黑',

@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { useClipboard, useDropZone, useEventListener, useFileDialog } from '@vueuse/core'
+import { Check } from 'lucide-vue-next'
 import { nextTick, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
+import { getToolRouteName } from '@/app/router/toolRoutes'
 import { LANG_OPTIONS, useTranslate } from '@/composables/useTranslate'
 import { trackManageToolSuccess } from '@/shared/services/analytics'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/shared/ui/accordion'
@@ -12,6 +15,8 @@ import { Spin } from '@/shared/ui/spin'
 import { Textarea } from '@/shared/ui/textarea'
 import { useMessage } from '@/shared/utils'
 
+const route = useRoute()
+const router = useRouter()
 const message = useMessage()
 const { copy } = useClipboard()
 const { targetLang, translating, translate, mode, modeOptions } = useTranslate()
@@ -223,6 +228,11 @@ async function copyOne(task: ImageTask) {
   message.success('已复制')
 }
 
+function sendToTranslate(text: string) {
+  const scope = route.name === getToolRouteName('Ocr', 'open-live') ? 'open-live' : 'manage'
+  return router.push({ name: getToolRouteName('Translate', scope), query: route.query, state: { ocrText: text } })
+}
+
 async function translateTask(task: ImageTask) {
   if (!task.fullText) return message.warning('请先识别文字')
   try {
@@ -296,7 +306,7 @@ async function translateTask(task: ImageTask) {
               v-if="task.lines.length"
               class="tab-badge text-[10px]"
             >
-              ✓
+              <Check class="size-3.5" />
             </span>
           </Button>
         </div>
@@ -410,6 +420,14 @@ async function translateTask(task: ImageTask) {
                       @click="translateTask(task)"
                     >
                       翻译
+                    </Button>
+                    <Button
+                      v-if="task.fullText.trim()"
+                      size="xs"
+                      variant="outline"
+                      @click="sendToTranslate(task.fullText)"
+                    >
+                      发送到翻译
                     </Button>
                   </div>
                   <Textarea

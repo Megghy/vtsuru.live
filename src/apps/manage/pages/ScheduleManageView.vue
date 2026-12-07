@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { addWeeks, endOfWeek, endOfYear, format, isBefore, startOfWeek, startOfYear } from 'date-fns'
+import { addWeeks, getISOWeek, getISOWeeksInYear, getISOWeekYear } from 'date-fns'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -26,7 +26,10 @@ import FanScheduleCalendarStrip from '@/apps/manage/components/FanScheduleCalend
 import TemplateManager from '@/apps/manage/pages/settings/TemplateManager.vue'
 import ScheduleView from '@/apps/user/pages/ScheduleView.vue'
 import BiliLiveReservePanel from '@/components/BiliLiveReservePanel.vue'
-import ScheduleList from '@/components/ScheduleList.vue'
+import ScheduleWeekGrid from '@/apps/manage/components/schedule/ScheduleWeekGrid.vue'
+import { getISOWeekStart, getWeekDateRange } from '@/apps/user/pages/scheduleTemplate/scheduleTemplateUtils'
+import { ScheduleTemplateMap } from '@/shared/config/templates'
+import { AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from '@/shared/ui/alert-dialog'
 import { CURRENT_HOST, SCHEDULE_API_URL } from '@/shared/config'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
@@ -40,7 +43,7 @@ import { Separator } from '@/shared/ui/separator'
 import { useMessage } from '@/shared/utils'
 
 const weekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
-const currentYear = new Date().getFullYear()
+const currentYear = getISOWeekYear(new Date())
 const currentRoute = useRoute()
 const routerInstance = useRouter()
 const showPosterExportModal = ref(false)
@@ -226,8 +229,8 @@ function normalizeWeek(week?: ResponseScheduleModel): ResponseScheduleModel {
   })
 
   return {
-    year: week?.year ?? new Date().getFullYear(),
-    week: week?.week ?? Number(format(Date.now(), 'w')) + 1,
+    year: week?.year ?? getISOWeekYear(new Date()),
+    week: week?.week ?? getISOWeek(new Date()),
     version: week?.version ?? '',
     days: normalizedDays,
   }
@@ -254,8 +257,8 @@ function cloneWeek(week: ResponseScheduleModel, options: { resetIds?: boolean } 
 
 function createEmptyWeek(year?: number, week?: number): ResponseScheduleModel {
   return {
-    year: year ?? new Date().getFullYear(),
-    week: week ?? Number(format(Date.now(), 'w')) + 1,
+    year: year ?? getISOWeekYear(new Date()),
+    week: week ?? getISOWeek(new Date()),
     version: '',
     days: createEmptyDays(),
   }
@@ -289,22 +292,8 @@ function sanitizeDays(days?: ResponseScheduleDayModel[][]): ResponseScheduleDayM
 }
 
 function getAllWeeks(year: number) {
-  const startDate = startOfYear(new Date(year, 0, 1))
-  const endDate = endOfYear(new Date(year, 11, 31))
-
-  let date = startOfWeek(startDate, { weekStartsOn: 1 })
-  const weeks: [number, string][] = []
-  let index = 0
-
-  while (isBefore(date, endDate)) {
-    const weekStart = format(date, 'MM/dd')
-    const weekEnd = format(endOfWeek(date, { weekStartsOn: 1 }), 'MM/dd')
-    weeks.push([index, `${weekStart} - ${weekEnd}`])
-    date = addWeeks(date, 1)
-    index++
-  }
-
-  return weeks
+  return Array.from({ length: getISOWeeksInYear(new Date(year, 6, 1)) }, (_, index): [number, string] =>
+    [index, getWeekDateRange(year, index + 1)])
 }
 
 const accountInfo = useAccount()
@@ -332,12 +321,12 @@ const scheduleConflict = ref(false)
 const copyMode = ref<'merge' | 'replace'>('merge')
 
 const selectedDay = ref('0')
-const selectedScheduleYear = ref(String(new Date().getFullYear()))
-const selectedScheduleWeek = ref(String(Number(format(Date.now(), 'w')) + 1))
+const selectedScheduleYear = ref(String(getISOWeekYear(new Date())))
+const selectedScheduleWeek = ref(String(getISOWeek(new Date())))
 
-const batchAddYear = ref(String(new Date().getFullYear()))
-const batchAddWeekFrom = ref(String(Number(format(Date.now(), 'w')) + 1))
-const batchAddWeekTo = ref(String(Number(format(Date.now(), 'w')) + 1))
+const batchAddYear = ref(String(getISOWeekYear(new Date())))
+const batchAddWeekFrom = ref(String(getISOWeek(new Date())))
+const batchAddWeekTo = ref(String(getISOWeek(new Date())))
 const batchAddDay = ref('0')
 const batchAddItem = ref<ResponseScheduleDayModel>(createEmptyDay())
 
@@ -396,7 +385,7 @@ async function get() {
 
 async function reloadAfterConflict() {
   scheduleConflict.value = true
-  message.warning('日程已在其他窗口更新，已保留当前草稿；请加载最新版本后重试')
+  message.warning(showUpdateModal.value || showCopyModal.value ? '日程已更新，请加载最新版本后重试' : '日程已更新，正在刷新周历')
   await get()
 }
 
@@ -496,6 +485,7 @@ async function addSchedule() {
     if (data.code !== 200 || !data.data) return message.error(`添加失败: ${data.message}`)
     message.success('添加成功')
     showAddModal.value = false
+    workspaceDate.value = getISOWeekStart(emptyWeek.year, emptyWeek.week)
     schedules.value = sortSchedules([...schedules.value, normalizeWeek(data.data)])
   } finally {
     isFetching.value = false
@@ -530,6 +520,7 @@ async function onCopySchedule() {
     if (index >= 0) schedules.value.splice(index, 1, copied)
     else schedules.value.push(copied)
     schedules.value = sortSchedules(schedules.value)
+    workspaceDate.value = getISOWeekStart(copied.year, copied.week)
     message.success('复制成功')
     showCopyModal.value = false
   } finally {
@@ -537,65 +528,45 @@ async function onCopySchedule() {
   }
 }
 
-async function saveSchedule(day: number | null) {
+async function saveSchedule(day: number | null, draft = updateScheduleModel.value) {
   isFetching.value = true
-  const sanitizedDays = sanitizeDays(updateScheduleModel.value.days)
-  const payload: {
-    year: number
-    week: number
-    day?: number
-    days: ResponseScheduleDayModel[][]
-    expectedVersion: string
-  } = {
-    year: updateScheduleModel.value.year,
-    week: updateScheduleModel.value.week,
-    days: sanitizedDays,
-    expectedVersion: updateScheduleModel.value.version ?? '',
-  }
-
-  if (day !== null && day !== undefined) {
-    payload.day = day
-  }
-
   try {
-    const data = await postApiScheduleUpdate(payload as any)
+    const data = await postApiScheduleUpdate({
+      year: draft.year,
+      week: draft.week,
+      days: sanitizeDays(draft.days),
+      ...(day === null ? {} : { day }),
+      expectedVersion: draft.version ?? '',
+    })
     if (data.code === 409) return await reloadAfterConflict()
-    if (data.code === 200 && data.data) {
-      message.success('成功')
-      const normalizedWeek = normalizeWeek(data.data)
-      const index = schedules.value.findIndex(
-        (s) => s.year === updateScheduleModel.value.year && s.week === updateScheduleModel.value.week,
-      )
-      if (index >= 0) schedules.value.splice(index, 1, normalizedWeek)
-      else schedules.value.push(normalizedWeek)
-      schedules.value = sortSchedules(schedules.value)
-      updateScheduleModel.value = normalizeWeek({
-        year: payload.year,
-        week: payload.week,
-        version: normalizedWeek.version,
-        days: normalizedWeek.days,
-      })
-      ensureDayInitialized(updateScheduleModel.value, Number(selectedDay.value))
-    } else {
-      message.error(`修改失败: ${data.message}`)
+    if (data.code !== 200 || !data.data) return message.error(`修改失败: ${data.message}`)
+    const saved = normalizeWeek(data.data)
+    const others = schedules.value.filter(s => s.year !== saved.year || s.week !== saved.week)
+    schedules.value = sortSchedules([...others, saved])
+    if (day !== null) {
+      updateScheduleModel.value = cloneWeek(saved)
+      ensureDayInitialized(updateScheduleModel.value, day)
     }
+    message.success('已保存')
   } finally {
     isFetching.value = false
   }
 }
 
 async function onDeleteSchedule(schedule: ResponseScheduleModel) {
-  const data = await postApiScheduleDelete({
-    year: schedule.year,
-    week: schedule.week,
-    expectedVersion: schedule.version ?? '',
-  })
-  if (data.code === 409) await reloadAfterConflict()
-  else if (data.code === 200) {
+  isFetching.value = true
+  try {
+    const data = await postApiScheduleDelete({
+      year: schedule.year,
+      week: schedule.week,
+      expectedVersion: schedule.version ?? '',
+    })
+    if (data.code === 409) return await reloadAfterConflict()
+    if (data.code !== 200) return message.error(`删除失败: ${data.message}`)
+    schedules.value = schedules.value.filter(s => s.year !== schedule.year || s.week !== schedule.week)
     message.success('已删除')
-    await get()
-  } else {
-    message.error(`删除失败: ${data.message}`)
+  } finally {
+    isFetching.value = false
   }
 }
 
@@ -616,43 +587,30 @@ function onOpenCopyModal(schedule: ResponseScheduleModel) {
   showCopyModal.value = true
 }
 
-function onEditScheduleItem(schedule: ResponseScheduleModel, dayIndex: number, _item: ResponseScheduleDayModel) {
-  updateScheduleModel.value = cloneWeek(schedule)
-  selectedDay.value = String(dayIndex)
-  ensureDayInitialized(updateScheduleModel.value, dayIndex)
-  showUpdateModal.value = true
+const workspaceDate = ref(new Date())
+const workspaceYear = computed(() => getISOWeekYear(workspaceDate.value))
+const workspaceYears = computed(() => [...new Set([currentYear, currentYear + 1, workspaceYear.value, ...schedules.value.map(s => s.year)])].toSorted((a, b) => a - b))
+const workspaceWeek = computed(() => getISOWeek(workspaceDate.value))
+const weekStart = computed(() => getISOWeekStart(workspaceYear.value, workspaceWeek.value))
+const activeWeek = computed(() => schedules.value.find(s => s.year === workspaceYear.value && s.week === workspaceWeek.value))
+const displayedWeek = computed(() => activeWeek.value ?? createEmptyWeek(workspaceYear.value, workspaceWeek.value))
+const activeDays = computed(() => displayedWeek.value.days.filter(day => day.length).length)
+const weekLabel = computed(() => `${workspaceYear.value} 年第 ${workspaceWeek.value} 周`)
+const metrics = computed(() => [
+  { label: '当前周场次', value: displayedWeek.value.days.reduce((n, day) => n + day.length, 0), hint: weekLabel.value },
+  { label: '开播天数', value: `${activeDays.value} / 7 天` },
+  { label: '休息日', value: `${7 - activeDays.value} 天` },
+  { label: '已排班周数', value: schedules.value.length, hint: `模板 · ${(ScheduleTemplateMap[accountInfo.value?.extra?.templateTypes.schedule?.toLowerCase() ?? ''] ?? ScheduleTemplateMap.default).name}` },
+])
+
+function initializeWorkspaceWeek() {
+  selectedScheduleYear.value = String(workspaceYear.value)
+  selectedScheduleWeek.value = String(workspaceWeek.value)
+  return addSchedule()
 }
 
-async function onDeleteScheduleItem(schedule: ResponseScheduleModel, dayIndex: number, item: ResponseScheduleDayModel) {
-  const targetSchedule = schedules.value.find((s) => s.year === schedule.year && s.week === schedule.week)
-  if (!targetSchedule) return
-
-  const itemIndex = targetSchedule.days[dayIndex].findIndex(
-    (i) => i.id === item.id || (i.title === item.title && i.time === item.time && i.tag === item.tag),
-  )
-  if (itemIndex === -1) return
-
-  const updatedDays = targetSchedule.days.map((dayList, idx) => {
-    if (idx === dayIndex) {
-      return dayList.filter((_, i) => i !== itemIndex)
-    }
-    return dayList
-  })
-
-  const data = await postApiScheduleUpdate({
-    year: schedule.year,
-    week: schedule.week,
-    days: sanitizeDays(updatedDays) as any,
-    expectedVersion: targetSchedule.version ?? '',
-  })
-  if (data.code === 409) await reloadAfterConflict()
-  else if (data.code === 200 && data.data) {
-    message.success('已删除')
-    const index = schedules.value.findIndex((s) => s.year === schedule.year && s.week === schedule.week)
-    if (index >= 0) schedules.value[index] = normalizeWeek(data.data)
-  } else {
-    message.error(`删除失败: ${data.message}`)
-  }
+function saveGridDays(days: ResponseScheduleDayModel[][]) {
+  return saveSchedule(null, { ...displayedWeek.value, days })
 }
 
 async function onBatchAddSchedule() {
@@ -722,6 +680,7 @@ async function onBatchAddSchedule() {
     }
 
     schedules.value = sortSchedules(schedules.value)
+    workspaceDate.value = getISOWeekStart(year, weekFrom)
     message.success('批量添加完成')
     showBatchAddModal.value = false
   } catch {
@@ -871,8 +830,58 @@ onUnmounted(() => {
       </template>
     </ManagePageHeader>
 
+    <div class="grid grid-cols-2 gap-2 md:grid-cols-4">
+      <Card v-for="metric in metrics" :key="metric.label" class="p-3">
+        <div class="text-xs text-muted-foreground">{{ metric.label }}</div>
+        <div class="text-xl font-semibold tabular-nums">{{ isLoading ? '…' : metric.value }}</div>
+        <div v-if="metric.hint" class="text-xs text-muted-foreground">{{ metric.hint }}</div>
+      </Card>
+    </div>
+
+    <div
+      v-if="isLoading"
+      class="text-center py-20 text-xs text-muted-foreground"
+    >
+      正在加载日程表…
+    </div>
+    <section v-else class="space-y-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <Button variant="outline" @click="workspaceDate = addWeeks(weekStart, -1)">上一周</Button>
+        <Button variant="outline" @click="workspaceDate = new Date()">本周</Button>
+        <Button variant="outline" @click="workspaceDate = addWeeks(weekStart, 1)">下一周</Button>
+        <Select :model-value="String(workspaceYear)" @update:model-value="y => workspaceDate = getISOWeekStart(Number(y), Math.min(workspaceWeek, getISOWeeksInYear(new Date(Number(y), 6, 1))))">
+          <SelectTrigger class="w-24" aria-label="选择年份"><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem v-for="year in workspaceYears" :key="year" :value="String(year)">{{ year }} 年</SelectItem></SelectContent>
+        </Select>
+        <Select :model-value="String(workspaceWeek)" @update:model-value="w => workspaceDate = getISOWeekStart(workspaceYear, Number(w))">
+          <SelectTrigger class="w-44" aria-label="选择周次"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem v-for="[index, range] in getAllWeeks(workspaceYear)" :key="index" :value="String(index + 1)">第 {{ index + 1 }} 周 ({{ range }})</SelectItem>
+          </SelectContent>
+        </Select>
+        <template v-if="activeWeek">
+          <Button variant="outline" :disabled="isFetching" @click="onOpenUpdateModal(activeWeek)">编辑周程</Button>
+          <Button variant="outline" :disabled="isFetching" @click="onOpenCopyModal(activeWeek)">复制周程</Button>
+          <AlertDialog>
+            <AlertDialogTrigger as-child><Button variant="outline" :disabled="isFetching">删除本周</Button></AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>删除 {{ weekLabel }}日程？</AlertDialogTitle>
+                <AlertDialogDescription>本周的全部行程将被删除，此操作无法撤销。</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>取消</AlertDialogCancel>
+                <AlertDialogAction @click="onDeleteSchedule(activeWeek)">确认删除</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </template>
+        <Button v-else :disabled="isFetching" @click="initializeWorkspaceWeek">初始化本周日程</Button>
+      </div>
+      <ScheduleWeekGrid :key="weekLabel + displayedWeek.version" :schedule="displayedWeek" :start="weekStart" :busy="isFetching" @save="saveGridDays" />
+    </section>
+
     <BiliLiveReservePanel
-      class="my-3"
       manage
       :items="biliReserve.items"
       :fetched-at="biliReserve.fetchedAt"
@@ -886,23 +895,6 @@ onUnmounted(() => {
     />
 
     <FanScheduleCalendarStrip />
-
-    <div
-      v-if="isLoading"
-      class="text-center py-20 text-xs text-muted-foreground"
-    >
-      正在加载日程表…
-    </div>
-    <ScheduleList
-      v-else
-      :schedules="schedules ?? []"
-      is-self
-      @on-update="onOpenUpdateModal"
-      @on-delete="onDeleteSchedule"
-      @on-copy="onOpenCopyModal"
-      @on-edit-item="onEditScheduleItem"
-      @on-delete-item="onDeleteScheduleItem"
-    />
 
     <!-- 添加周程弹窗 -->
     <Dialog v-model:open="showAddModal">
@@ -1062,7 +1054,7 @@ onUnmounted(() => {
           <DialogDescription class="text-xs"> 选择星期并为当天安排标签、活动内容与开播时间。 </DialogDescription>
         </DialogHeader>
 
-        <div class="flex-1 overflow-y-auto space-y-3 py-2 pr-1">
+        <div class="flex-1 overflow-y-auto space-y-3 py-2 -mx-1 pl-1 pr-2">
           <Alert size="sm" v-if="scheduleConflict" variant="destructive">
             <AlertDescription class="flex-between">
               <span>当前草稿已保留，加载最新版本会替换草稿。</span>

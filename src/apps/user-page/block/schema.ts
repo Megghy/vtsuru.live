@@ -1,4 +1,5 @@
 import { SHARED_BLOCK_DEFINITION_MAP } from './definitions'
+import { PAGE_LAYOUT_MOBILE_ORDERS, PAGE_LAYOUT_MODES } from './pageLayout'
 import { isBlockPropertyAvailable } from './propertyCapabilities'
 import { BLOCK_PAGE_VERSION, BLOCK_TYPES, MAX_PAGE_IMAGES } from './schemaTypes'
 import type { BlockNode, BlockPageProject, BlockType } from './schemaTypes'
@@ -111,6 +112,7 @@ function validateNode(
 
   validateNodeName(node, errors)
   optionalBoolean(node, 'hidden', path, errors)
+  optionalEnum(node, 'slot', ['main', 'aside', 'banner'], path, errors)
   optionalNumber(node, 'colSpan', 1, 12, path, errors, true)
   optionalNumber(node, 'rowSpan', 1, 6, path, errors, true)
   validateNodeVisibility(node, path, errors)
@@ -164,6 +166,31 @@ export function validateBlockPageProject(
   if (object.version !== BLOCK_PAGE_VERSION) projectErrors.push(`version 不支持: ${String(object.version)}`, 'version')
   if (!Array.isArray(object.blocks)) projectErrors.push('blocks 必须是 array', 'blocks')
   validateBlockPageTheme(object.theme, projectErrors)
+  if (object.layout !== undefined && object.layout !== null) {
+    const layoutObj = asObject(object.layout)
+    if (!layoutObj) {
+      projectErrors.push('layout 必须是 object', 'layout')
+    } else {
+      optionalEnum(layoutObj, 'mode', PAGE_LAYOUT_MODES, 'BlockPageProject.layout', {
+        push: (message, fieldPath) => projectErrors.push(message, fieldPath ? `layout.${fieldPath}` : 'layout'),
+      })
+      optionalNumber(layoutObj, 'sidebarWidth', 220, 480, 'BlockPageProject.layout', {
+        push: (message, fieldPath) => projectErrors.push(message, fieldPath ? `layout.${fieldPath}` : 'layout'),
+      }, true)
+      optionalBoolean(layoutObj, 'sidebarSticky', 'BlockPageProject.layout', {
+        push: (message, fieldPath) => projectErrors.push(message, fieldPath ? `layout.${fieldPath}` : 'layout'),
+      })
+      optionalNumber(layoutObj, 'columns', 2, 6, 'BlockPageProject.layout', {
+        push: (message, fieldPath) => projectErrors.push(message, fieldPath ? `layout.${fieldPath}` : 'layout'),
+      }, true)
+      optionalNumber(layoutObj, 'gap', 0, 80, 'BlockPageProject.layout', {
+        push: (message, fieldPath) => projectErrors.push(message, fieldPath ? `layout.${fieldPath}` : 'layout'),
+      })
+      optionalEnum(layoutObj, 'mobileOrder', PAGE_LAYOUT_MOBILE_ORDERS, 'BlockPageProject.layout', {
+        push: (message, fieldPath) => projectErrors.push(message, fieldPath ? `layout.${fieldPath}` : 'layout'),
+      })
+    }
+  }
 
   if (Array.isArray(object.blocks)) {
     object.blocks.forEach((node, index) => validateNode(node, `blocks[${index}]`, 0, [], state))

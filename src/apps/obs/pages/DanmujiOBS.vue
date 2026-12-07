@@ -12,7 +12,7 @@ import { getRichContent } from '@/apps/obs/components/blivechat/richContent'
 import * as pronunciation from '@/apps/obs/components/blivechat/utils/pronunciation'
 import * as trie from '@/apps/obs/components/blivechat/utils/trie'
 import { useDanmujiConfig } from '@/apps/obs/composables/useDanmujiConfig'
-import { useGoogleFont } from '@/apps/user-page/googleFonts'
+import { useGoogleFont } from '@/shared/fonts/googleFonts'
 import { type DanmujiConfig } from '@/shared/danmujiConfig'
 import { buildDanmujiCss } from '@/shared/danmujiStyle'
 import type { AuthInfo } from '@/shared/services/DanmakuClients/OpenLiveClient'
@@ -143,6 +143,9 @@ async function onAddText(event: EventModel, _command: unknown) {
     content: event.msg,
     richContent,
     privilegeType: event.guard_level,
+    medalName: event.fans_medal_name ?? '',
+    medalLevel: event.fans_medal_level ?? 0,
+    medalWearing: Boolean(event.fans_medal_wearing_status),
     repeated: 1,
     translation: '',
   }
@@ -198,7 +201,7 @@ function onAddMember(event: EventModel, _command: unknown) {
     authorName: event.uname,
     authorNamePronunciation: getPronunciation(event.uname),
     privilegeType: event.guard_level,
-    title: '新舰长',
+    title: `新${constants.getShowGuardLevelText(event.guard_level) || '大航海'}`,
   }
   messageRender.value?.addMessage(message)
 }

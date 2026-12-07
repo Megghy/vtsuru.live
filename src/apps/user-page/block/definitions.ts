@@ -10,6 +10,7 @@ import {
   utf8ByteLength,
 } from './customHtmlContract'
 import { parseEmbedUrl, parseFeedbackEmbedUrl, parseMusicEmbedUrl } from './embed'
+import { LAYOUT_COLUMN_TEMPLATES } from './pageLayout'
 import { getBlockPropertyNumberRange, getBlockPropertyValues, isBlockPropertyAvailable } from './propertyCapabilities'
 import { hasQrCodeCapacity, QR_CODE_LEVELS } from './qrcode'
 import { BLOCK_TYPES } from './schemaTypes'
@@ -70,7 +71,9 @@ function booleans(props: PropsObject, keys: string[], path: string, errors: Vali
 const validateLayout = withProps((props, path, errors) => {
   optionalEnum(props, 'layout', ['row', 'column', 'grid'], path, errors)
   optionalNumber(props, 'gap', 0, 80, path, errors)
-  if (isBlockPropertyAvailable('layout', props, 'columns')) optionalNumber(props, 'columns', 1, 12, path, errors, true)
+  if (props.layout === 'grid' || props.columns !== undefined) optionalNumber(props, 'columns', 1, 12, path, errors, true)
+  if (isBlockPropertyAvailable('layout', props, 'columnTemplate'))
+    optionalEnum(props, 'columnTemplate', LAYOUT_COLUMN_TEMPLATES, path, errors)
   if (isBlockPropertyAvailable('layout', props, 'wrap')) optionalBoolean(props, 'wrap', path, errors)
   optionalCssSize(props, 'maxWidth', path, errors)
   optionalEnum(
