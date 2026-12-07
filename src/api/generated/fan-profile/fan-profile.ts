@@ -8,6 +8,7 @@ import { vtsuruMutator } from '../../orval-mutator'
  */
 import type {
   AddFanMemoryRequest,
+  BatchImportFanProfilesRequest,
   BatchResolveFactsRequest,
   BatchUpdateFansRequest,
   ConvertMemoryToTodoRequest,
@@ -27,6 +28,7 @@ import type {
   MergeFanProfileRequest,
   QuickNoteRequest,
   ResolveCandidateFactRequest,
+  ResponseResultOfBatchImportFanProfilesResponse,
   ResponseResultOfBoolean,
   ResponseResultOfExtractLiveFactsResponse,
   ResponseResultOfFanDashboardIndexResponse,
@@ -211,6 +213,36 @@ export const postApiFanProfileAiSummarizeStart = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(fanAiSummarizeRequest),
+  })
+}
+
+export const getPostApiFanProfileBatchImportUrl = () => {
+  return `/api/fan-profile/batch-import`
+}
+
+export const postApiFanProfileBatchImport = async (
+  batchImportFanProfilesRequest?: BatchImportFanProfilesRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfBatchImportFanProfilesResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfBatchImportFanProfilesResponse>(getPostApiFanProfileBatchImportUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(batchImportFanProfilesRequest),
   })
 }
 

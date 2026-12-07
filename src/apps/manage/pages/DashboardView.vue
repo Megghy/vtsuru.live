@@ -3,7 +3,14 @@ import { CircleHelp, Copy, ExternalLink, Eye, EyeOff, Image, Info, Mic, Palette 
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { GetSelfAccount, logoutAccount, useAccount } from '@/api/account'
+import {
+  getAccountPageAlias,
+  getAccountPageRouteId,
+  GetSelfAccount,
+  logoutAccount,
+  UpdatePageAlias,
+  useAccount,
+} from '@/api/account'
 import {
   postApiAccountBindBili,
   postApiAccountChangeBili,
@@ -92,9 +99,11 @@ const blacklistCount = computed(
 
 const bindBiliCodeModalVisible = ref(false)
 const resetNameModalVisible = ref(false)
+const pageAliasModalVisible = ref(false)
 const showToken = ref(false)
 
 const newName = ref('')
+const newPageAlias = ref('')
 const biliCode = ref('')
 const isLoading = ref(false)
 
@@ -113,7 +122,9 @@ function goToDecorate(action?: 'theme') {
   }
 }
 
-const publicPage = computed(() => ({ name: 'user-index', params: { id: accountInfo.value.name } }))
+const pageAlias = computed(() => getAccountPageAlias(accountInfo.value))
+const publicRouteId = computed(() => getAccountPageRouteId(accountInfo.value))
+const publicPage = computed(() => ({ name: 'user-index', params: { id: publicRouteId.value } }))
 
 function copyPublicPage() {
   return copyToClipboard(new URL(router.resolve(publicPage.value).href, window.location.href).href, '已复制主页链接')
@@ -157,6 +168,33 @@ function resetBili() {
     .finally(() => {
       isLoading.value = false
     })
+}
+
+function openPageAliasModal() {
+  newPageAlias.value = pageAlias.value
+  pageAliasModalVisible.value = true
+}
+
+async function savePageAlias() {
+  const trimmed = newPageAlias.value.trim().toLowerCase()
+  if (trimmed && !/^[a-z0-9][a-z0-9_-]{1,31}$/.test(trimmed)) {
+    message.error('短链别名需为 2-32 位小写字母、数字、连字符或下划线，且以字母或数字开头')
+    return
+  }
+  isLoading.value = true
+  try {
+    const resp = await UpdatePageAlias(trimmed || null)
+    if (resp.code === 200) {
+      message.success(trimmed ? '已保存展示页短链别名' : '已清除短链别名')
+      pageAliasModalVisible.value = false
+    } else {
+      message.error(resp.message || '保存失败')
+    }
+  } catch (err) {
+    message.error(`保存失败: ${err instanceof Error ? err.message : String(err)}`)
+  } finally {
+    isLoading.value = false
+  }
 }
 
 function resetName() {
@@ -378,6 +416,13 @@ onUnmounted(() => {
                 >
                   修改用户名
                 </Button>
+                <Button
+                  size="xs"
+                  variant="outline"
+                  @click="openPageAliasModal"
+                >
+                  {{ pageAlias ? `短链 /@${pageAlias}` : '设置短链别名' }}
+                </Button>
 
                 <!-- 登出按钮 + AlertDialog -->
                 <AlertDialog>
@@ -525,9 +570,17 @@ onUnmounted(() => {
 
             <!-- Token 卡片 -->
             <div class="p-3.5 rounded-lg border border-border bg-card space-y-2">
-              <div class="flex-between">
+              <div class="flex-between gap-2 flex-wrap">
                 <span class="text-xs font-semibold tracking-wide text-foreground uppercase">Token</span>
-                <span class="text-[11px] text-muted-foreground">敏感凭据，用于 EventFetcher / OBS 鉴权</span>
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] text-muted-foreground">敏感凭据，用于 EventFetcher / OBS 鉴权</span>
+                  <RouterLink
+                    :to="{ name: 'manage-apiKeys' }"
+                    class="text-[11px] text-primary hover:underline shrink-0"
+                  >
+                    个人 API Key
+                  </RouterLink>
+                </div>
               </div>
 
               <div class="flex items-center gap-2 max-w-lg">
@@ -721,6 +774,50 @@ onUnmounted(() => {
             @click="resetName"
           >
             确定修改
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    <!-- 展示页短链别名弹窗 -->
+    <Dialog v-model:open="pageAliasModalVisible">
+      <DialogContent class="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle class="text-base"> 展示页短链别名 </DialogTitle>
+          <DialogDescription class="text-xs">
+            不修改站内用户名，额外绑定一个英文/数字短链（支持 /@别名 与 /@别名/song-list），原有用户名链接继续有效。
+          </DialogDescription>
+        </DialogHeader>
+
+        <FormField
+          label="短链别名（留空则清除）"
+          class="py-2"
+        >
+          <Input
+            v-model="newPageAlias"
+            placeholder="例如 getsushop 或 klee-live"
+            class="font-mono"
+            @keyup.enter="savePageAlias"
+          />
+        </FormField>
+
+        <div class="text-xs text-muted-foreground font-mono truncate">
+          预览路径：/@{{ newPageAlias.trim().toLowerCase() || accountInfo?.name || 'your-name' }}/song-list
+        </div>
+
+        <DialogFooter>
+          <Button
+            variant="outline"
+            @click="pageAliasModalVisible = false"
+          >
+            取消
+          </Button>
+          <Button
+            variant="brand"
+            :loading="isLoading"
+            @click="savePageAlias"
+          >
+            保存别名
           </Button>
         </DialogFooter>
       </DialogContent>

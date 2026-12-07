@@ -1189,6 +1189,115 @@ export const SHARED_BLOCK_DEFINITIONS = [
       optionalBoolean(p, 'showImages', path, errors)
     }),
   ),
+  definition(
+    'liveStats',
+    '直播统计概览',
+    'data',
+    ['统计', '直播数据', '场次', '时长', '弹幕量', '收益'],
+    {
+      title: '直播统计概览',
+      days: 30,
+      showDailyChart: true,
+      showIncomeCurve: true,
+      framed: true,
+      backgrounded: true,
+    },
+    withProps((p, path, errors) => {
+      optionalString(p, 'title', path, errors)
+      optionalNumber(p, 'days', 7, 60, path, errors, true)
+      booleans(p, ['showDailyChart', 'showIncomeCurve'], path, errors)
+    }),
+  ),
+  definition(
+    'danmakuRanking',
+    '弹幕活跃榜',
+    'data',
+    ['弹幕', '排行', '活跃榜', '统计'],
+    {
+      title: '弹幕活跃榜',
+      days: 30,
+      count: 10,
+      framed: true,
+      backgrounded: true,
+    },
+    withProps((p, path, errors) => {
+      optionalString(p, 'title', path, errors)
+      optionalNumber(p, 'days', 7, 60, path, errors, true)
+      optionalNumber(p, 'count', 5, 50, path, errors, true)
+    }),
+  ),
+  definition(
+    'medalRanking',
+    '粉丝牌排行',
+    'data',
+    ['粉丝牌', '牌子', '等级榜', '排行'],
+    {
+      title: '粉丝牌排行',
+      count: 10,
+      framed: true,
+      backgrounded: true,
+    },
+    withProps((p, path, errors) => {
+      optionalString(p, 'title', path, errors)
+      optionalNumber(p, 'count', 5, 50, path, errors, true)
+    }),
+  ),
+  definition(
+    'guardList',
+    '在舰名单',
+    'data',
+    ['舰长', '提督', '总督', '大航海', '在舰'],
+    {
+      title: '在舰名单',
+      limit: 50,
+      showLevelSummary: true,
+      framed: true,
+      backgrounded: true,
+    },
+    withProps((p, path, errors) => {
+      optionalString(p, 'title', path, errors)
+      optionalNumber(p, 'limit', 10, 200, path, errors, true)
+      optionalBoolean(p, 'showLevelSummary', path, errors)
+    }),
+  ),
+  definition(
+    'songRanking',
+    '热歌点播榜',
+    'data',
+    ['热歌榜', '点歌排行', '歌单统计', '高频歌曲'],
+    {
+      title: '热歌点播榜',
+      days: 30,
+      count: 10,
+      framed: true,
+      backgrounded: true,
+    },
+    withProps((p, path, errors) => {
+      optionalString(p, 'title', path, errors)
+      optionalNumber(p, 'days', 7, 60, path, errors, true)
+      optionalNumber(p, 'count', 5, 50, path, errors, true)
+    }),
+  ),
+  definition(
+    'giftCatalog',
+    '礼物目录',
+    'data',
+    ['礼物', '礼物列表', '投喂', '盲盒'],
+    {
+      title: '礼物目录',
+      coinType: 'all',
+      count: 18,
+      showBlindBox: true,
+      framed: true,
+      backgrounded: true,
+    },
+    withProps((p, path, errors) => {
+      optionalString(p, 'title', path, errors)
+      optionalEnum(p, 'coinType', ['all', 'gold', 'silver'], path, errors)
+      optionalNumber(p, 'count', 6, 60, path, errors, true)
+      optionalBoolean(p, 'showBlindBox', path, errors)
+    }),
+  ),
 ] as const satisfies readonly SharedBlockDefinition[]
 
 export const SHARED_BLOCK_DEFINITION_MAP = Object.fromEntries(

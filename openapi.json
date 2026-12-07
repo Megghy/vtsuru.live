@@ -559,6 +559,58 @@
         }
       }
     },
+    "/api/account/page-alias": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "operationId": "postApiAccountPageAlias",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePageAliasRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePageAliasRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePageAliasRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfString"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfString"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfString"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
     "/api/account/refresh-token": {
       "post": {
         "tags": [
@@ -1166,6 +1218,58 @@
         ]
       }
     },
+    "/api/account/settings/public-stats": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "operationId": "postApiAccountSettingsPublicStats",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setting_PublicStats"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setting_PublicStats"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setting_PublicStats"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
     "/api/account/settings/question-box": {
       "post": {
         "tags": [
@@ -1705,6 +1809,161 @@
                 }
               }
             }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/api-key/create": {
+      "post": {
+        "tags": [
+          "ApiKey"
+        ],
+        "operationId": "postApiApiKeyCreate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfCreateResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfCreateResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfCreateResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/api-key/list": {
+      "get": {
+        "tags": [
+          "ApiKey"
+        ],
+        "operationId": "getApiApiKeyList",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfKeyList"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfKeyList"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfKeyList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/api-key/revoke": {
+      "post": {
+        "tags": [
+          "ApiKey"
+        ],
+        "operationId": "postApiApiKeyRevoke",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfBoolean"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfBoolean"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfBoolean"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
           }
         },
         "security": [
@@ -4753,6 +5012,58 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResponseResultOfFanProfileAiJobStatus"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/fan-profile/batch-import": {
+      "post": {
+        "tags": [
+          "FanProfile"
+        ],
+        "operationId": "postApiFanProfileBatchImport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchImportFanProfilesRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchImportFanProfilesRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchImportFanProfilesRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfBatchImportFanProfilesResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfBatchImportFanProfilesResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfBatchImportFanProfilesResponse"
                 }
               }
             }
@@ -12300,6 +12611,820 @@
         }
       }
     },
+    "/api/open/v1/fans": {
+      "get": {
+        "tags": [
+          "OpenApiV1"
+        ],
+        "description": "API Key 作用域为 `read:fan`，满足任意一项即可。",
+        "operationId": "getApiOpenV1Fans",
+        "parameters": [
+          {
+            "name": "keyword",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "all"
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "stage",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "lastActive"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 30
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfFanListResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfFanListResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfFanListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          { }
+        ]
+      },
+      "post": {
+        "tags": [
+          "OpenApiV1"
+        ],
+        "description": "API Key 作用域为 `write:fan`，满足任意一项即可。",
+        "operationId": "postApiOpenV1Fans",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveFanProfileRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveFanProfileRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveFanProfileRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfFanDetailResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfFanDetailResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfFanDetailResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/open/v1/live": {
+      "get": {
+        "tags": [
+          "OpenApiV1"
+        ],
+        "description": "API Key 作用域为 `read:live`，满足任意一项即可。",
+        "operationId": "getApiOpenV1Live",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfResponseLiveInfoModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfResponseLiveInfoModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfResponseLiveInfoModel"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/open/v1/points": {
+      "get": {
+        "tags": [
+          "OpenApiV1"
+        ],
+        "description": "API Key 作用域为 `read:point`，满足任意一项即可。",
+        "operationId": "getApiOpenV1Points",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfResponsePointUserModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfResponsePointUserModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfResponsePointUserModel"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/open/v1/points/adjust": {
+      "post": {
+        "tags": [
+          "OpenApiV1"
+        ],
+        "description": "API Key 作用域为 `write:point`，满足任意一项即可。",
+        "operationId": "postApiOpenV1PointsAdjust",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdjustPointRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdjustPointRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdjustPointRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfGivePointResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfGivePointResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfGivePointResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/open/v1/profile": {
+      "get": {
+        "tags": [
+          "OpenApiV1"
+        ],
+        "description": "API Key 作用域为 `read:profile`，满足任意一项即可。",
+        "operationId": "getApiOpenV1Profile",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseUserInfo"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseUserInfo"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseUserInfo"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/open/v1/qa": {
+      "get": {
+        "tags": [
+          "OpenApiV1"
+        ],
+        "description": "API Key 作用域为 `read:qa`，满足任意一项即可。",
+        "operationId": "getApiOpenV1Qa",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfTempResponseRecievedQuestions"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfTempResponseRecievedQuestions"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfTempResponseRecievedQuestions"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/open/v1/qa/reply": {
+      "post": {
+        "tags": [
+          "OpenApiV1"
+        ],
+        "description": "API Key 作用域为 `write:qa`，满足任意一项即可。",
+        "operationId": "postApiOpenV1QaReply",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "message"
+                ],
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "integer",
+                    "format": "int32"
+                  },
+                  "message": {
+                    "maxLength": 10000,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    }
+                  }
+                }
+              },
+              "encoding": {
+                "id": {
+                  "style": "form"
+                },
+                "message": {
+                  "style": "form"
+                },
+                "files": {
+                  "style": "form"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseQAInfoToTarget"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseQAInfoToTarget"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseQAInfoToTarget"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/open/v1/schedules": {
+      "get": {
+        "tags": [
+          "OpenApiV1"
+        ],
+        "description": "API Key 作用域为 `read:schedule`，满足任意一项即可。",
+        "operationId": "getApiOpenV1Schedules",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfResponseScheduleModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfResponseScheduleModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfResponseScheduleModel"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          { }
+        ]
+      },
+      "post": {
+        "tags": [
+          "OpenApiV1"
+        ],
+        "description": "API Key 作用域为 `write:schedule`，满足任意一项即可。",
+        "operationId": "postApiOpenV1Schedules",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestUpdateScheduleModel"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestUpdateScheduleModel"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestUpdateScheduleModel"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseScheduleModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseScheduleModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseScheduleModel"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/open/v1/song-requests": {
+      "get": {
+        "tags": [
+          "OpenApiV1"
+        ],
+        "description": "API Key 作用域为 `read:live`，满足任意一项即可。",
+        "operationId": "getApiOpenV1SongRequests",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfResponseSongRequestModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfResponseSongRequestModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfResponseSongRequestModel"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          { }
+        ]
+      },
+      "post": {
+        "tags": [
+          "OpenApiV1"
+        ],
+        "description": "API Key 作用域为 `write:live_request`，满足任意一项即可。",
+        "operationId": "postApiOpenV1SongRequests",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddSongRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddSongRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddSongRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseSongRequestModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseSongRequestModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseSongRequestModel"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/open/v1/songs": {
+      "get": {
+        "tags": [
+          "OpenApiV1"
+        ],
+        "description": "API Key 作用域为 `read:song`，满足任意一项即可。",
+        "operationId": "getApiOpenV1Songs",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfResponseSongModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfResponseSongModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfResponseSongModel"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          { }
+        ]
+      },
+      "post": {
+        "tags": [
+          "OpenApiV1"
+        ],
+        "description": "API Key 作用域为 `write:song`，满足任意一项即可。",
+        "operationId": "postApiOpenV1Songs",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AddSongModel"
+                }
+              }
+            },
+            "text/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AddSongModel"
+                }
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AddSongModel"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfUpsertSongsBatchResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfUpsertSongsBatchResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfUpsertSongsBatchResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/open/v1/songs/delete": {
+      "post": {
+        "tags": [
+          "OpenApiV1"
+        ],
+        "description": "API Key 作用域为 `write:song`，满足任意一项即可。",
+        "operationId": "postApiOpenV1SongsDelete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteSongRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteSongRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteSongRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
     "/api/org/{orgId}": {
       "get": {
         "tags": [
@@ -17405,6 +18530,166 @@
         "security": [
           { }
         ]
+      }
+    },
+    "/api/public-stats/guards": {
+      "get": {
+        "tags": [
+          "PublicStats"
+        ],
+        "operationId": "getApiPublicStatsGuards",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfGuardStats"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfGuardStats"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfGuardStats"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/public-stats/overview": {
+      "get": {
+        "tags": [
+          "PublicStats"
+        ],
+        "operationId": "getApiPublicStatsOverview",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 30
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOverviewStats"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOverviewStats"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOverviewStats"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/public-stats/rankings": {
+      "get": {
+        "tags": [
+          "PublicStats"
+        ],
+        "operationId": "getApiPublicStatsRankings",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 30
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfRankingStats"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfRankingStats"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfRankingStats"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/qa/add-tag": {
@@ -23502,7 +24787,7 @@
           {
             "name": "id",
             "in": "query",
-            "description": "通过本站id或用户名获取用户信息",
+            "description": "通过本站 ID、用户名或展示页别名获取用户信息",
             "schema": {
               "type": "string"
             }
@@ -25894,6 +27179,18 @@
         },
         "additionalProperties": false
       },
+      "AddSongRequest": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "AddSupportTicketMessageModel": {
         "required": [
           "content",
@@ -25912,6 +27209,38 @@
               "type": "integer",
               "format": "int64"
             }
+          }
+        },
+        "additionalProperties": false
+      },
+      "AdjustPointRequest": {
+        "required": [
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "authId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "oId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "uId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "count": {
+            "type": "number",
+            "format": "double"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -27192,6 +28521,118 @@
         },
         "additionalProperties": false
       },
+      "BatchImportFanEntry": {
+        "required": [
+          "displayName"
+        ],
+        "type": "object",
+        "properties": {
+          "uId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "ouId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "nickname": {
+            "type": "string",
+            "nullable": true
+          },
+          "birthdayMonth": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "birthdayDay": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "relationStage": {
+            "type": "string",
+            "nullable": true
+          },
+          "isStarred": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "likes": {
+            "type": "string",
+            "nullable": true
+          },
+          "taboos": {
+            "type": "string",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "BatchImportFanProfilesRequest": {
+        "required": [
+          "entries",
+          "conflictMode"
+        ],
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BatchImportFanEntry"
+            }
+          },
+          "conflictMode": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BatchImportFanProfilesResponse": {
+        "required": [
+          "createdCount",
+          "updatedCount",
+          "skippedCount",
+          "errors"
+        ],
+        "type": "object",
+        "properties": {
+          "createdCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updatedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skippedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "BatchLiveRequestStatusModel": {
         "required": [
           "ids",
@@ -28179,6 +29620,46 @@
         },
         "additionalProperties": false
       },
+      "CreateRequest": {
+        "required": [
+          "name",
+          "scopes"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expiresInDays": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "CreateResult": {
+        "required": [
+          "key",
+          "plainTextKey"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/KeyInfo"
+          },
+          "plainTextKey": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "CreateSupportTicketModel": {
         "required": [
           "content",
@@ -28215,6 +29696,38 @@
               "type": "integer",
               "format": "int64"
             }
+          }
+        },
+        "additionalProperties": false
+      },
+      "DailyStats": {
+        "required": [
+          "date",
+          "sessions",
+          "durationMinutes",
+          "danmakuCount"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "sessions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "durationMinutes": {
+            "type": "number",
+            "format": "double"
+          },
+          "danmakuCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "income": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -28345,6 +29858,30 @@
         },
         "additionalProperties": false
       },
+      "Definition": {
+        "required": [
+          "scope",
+          "label",
+          "description",
+          "category"
+        ],
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "DeleteFanExclusiveSongRequest": {
         "required": [
           "songId"
@@ -28420,6 +29957,19 @@
           "id": {
             "type": "integer",
             "format": "int64"
+          }
+        },
+        "additionalProperties": false
+      },
+      "DeleteSongRequest": {
+        "required": [
+          "key"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "format": "uuid"
           }
         },
         "additionalProperties": false
@@ -30993,6 +32543,33 @@
           "Guard"
         ]
       },
+      "GuardItem": {
+        "required": [
+          "name",
+          "guardLevel",
+          "accompanyDays"
+        ],
+        "type": "object",
+        "properties": {
+          "uId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "name": {
+            "type": "string"
+          },
+          "guardLevel": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "accompanyDays": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
       "GuardLevel": {
         "enum": [
           0,
@@ -31066,6 +32643,45 @@
           "Fixed",
           "PerMonth"
         ]
+      },
+      "GuardStats": {
+        "required": [
+          "enabled",
+          "totalCount",
+          "zongduCount",
+          "tiduCount",
+          "jianzhangCount",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "zongduCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tiduCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "jianzhangCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GuardItem"
+            }
+          }
+        },
+        "additionalProperties": false
       },
       "GuardStatsModel": {
         "required": [
@@ -31191,6 +32807,80 @@
           "skipped": {
             "type": "integer",
             "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "KeyInfo": {
+        "required": [
+          "id",
+          "name",
+          "keyPrefix",
+          "scopes",
+          "createdAt",
+          "isRevoked"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "keyPrefix": {
+            "type": "string"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "createdAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lastUsedAt": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "expiresAt": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "isRevoked": {
+            "type": "boolean"
+          },
+          "revokedAt": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "KeyList": {
+        "required": [
+          "keys",
+          "availableScopes"
+        ],
+        "type": "object",
+        "properties": {
+          "keys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KeyInfo"
+            }
+          },
+          "availableScopes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Definition"
+            }
           }
         },
         "additionalProperties": false
@@ -32237,6 +33927,54 @@
           "Rejected",
           "Removed"
         ]
+      },
+      "OverviewStats": {
+        "required": [
+          "enabled",
+          "incomeEnabled",
+          "days",
+          "totalSessions",
+          "totalDurationMinutes",
+          "totalDanmaku",
+          "daily"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "incomeEnabled": {
+            "type": "boolean"
+          },
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalSessions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalDurationMinutes": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalDanmaku": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalIncome": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyStats"
+            }
+          }
+        },
+        "additionalProperties": false
       },
       "OwnerGrantListResponse": {
         "required": [
@@ -34103,6 +35841,69 @@
           },
           "asTodo": {
             "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RankingItem": {
+        "required": [
+          "rank",
+          "key",
+          "name",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "subLabel": {
+            "type": "string",
+            "nullable": true
+          },
+          "value": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "extraNumber": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "RankingStats": {
+        "required": [
+          "enabled",
+          "type",
+          "days",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string"
+          },
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RankingItem"
+            }
           }
         },
         "additionalProperties": false
@@ -36056,6 +37857,10 @@
           },
           "isServerFetcherOnline": {
             "type": "boolean"
+          },
+          "pageAlias": {
+            "type": "string",
+            "nullable": true
           },
           "createAt": {
             "type": "integer",
@@ -40063,6 +41868,28 @@
         "additionalProperties": false,
         "description": "统一响应信封：code / message / data"
       },
+      "ResponseResultOfBatchImportFanProfilesResponse": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/BatchImportFanProfilesResponse"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
       "ResponseResultOfBiliCollectionParseResult": {
         "required": [
           "code",
@@ -40190,6 +42017,28 @@
           },
           "data": {
             "$ref": "#/components/schemas/CheckInResponse"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfCreateResult": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CreateResult"
           }
         },
         "additionalProperties": false,
@@ -40601,6 +42450,28 @@
         "additionalProperties": false,
         "description": "统一响应信封：code / message / data"
       },
+      "ResponseResultOfGuardStats": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/GuardStats"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
       "ResponseResultOfGuardStatsModel": {
         "required": [
           "code",
@@ -40873,6 +42744,28 @@
               "format": "int64"
             },
             "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfKeyList": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/KeyList"
           }
         },
         "additionalProperties": false,
@@ -42495,6 +44388,28 @@
         "additionalProperties": false,
         "description": "统一响应信封：code / message / data"
       },
+      "ResponseResultOfOverviewStats": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/OverviewStats"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
       "ResponseResultOfOwnerGrantListResponse": {
         "required": [
           "code",
@@ -42732,6 +44647,28 @@
           },
           "data": {
             "$ref": "#/components/schemas/QueueBatchActionResult"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfRankingStats": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/RankingStats"
           }
         },
         "additionalProperties": false,
@@ -45873,6 +47810,10 @@
         ],
         "type": "object",
         "properties": {
+          "pageAlias": {
+            "type": "string",
+            "nullable": true
+          },
           "createAt": {
             "type": "integer",
             "format": "int64"
@@ -45931,7 +47872,8 @@
           "questionBoxPaused",
           "questionBoxCooldownSeconds",
           "questionBoxMaxMessageLength",
-          "questionBoxAllowFollowUp"
+          "questionBoxAllowFollowUp",
+          "enableGiftCatalog"
         ],
         "type": "object",
         "properties": {
@@ -45986,6 +47928,9 @@
             "format": "int32"
           },
           "questionBoxAllowFollowUp": {
+            "type": "boolean"
+          },
+          "enableGiftCatalog": {
             "type": "boolean"
           }
         },
@@ -46174,6 +48119,19 @@
           },
           "creator": {
             "$ref": "#/components/schemas/ResponseUserBasicInfo"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RevokeRequest": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
           }
         },
         "additionalProperties": false
@@ -47106,6 +49064,42 @@
             "type": "number",
             "format": "double",
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "Setting_PublicStats": {
+        "required": [
+          "enableLiveSummary",
+          "enableIncomeStats",
+          "enableGuardList",
+          "enableDanmakuRanking",
+          "enableMedalRanking",
+          "enableSongRequestRanking",
+          "enableGiftCatalog"
+        ],
+        "type": "object",
+        "properties": {
+          "enableLiveSummary": {
+            "type": "boolean"
+          },
+          "enableIncomeStats": {
+            "type": "boolean"
+          },
+          "enableGuardList": {
+            "type": "boolean"
+          },
+          "enableDanmakuRanking": {
+            "type": "boolean"
+          },
+          "enableMedalRanking": {
+            "type": "boolean"
+          },
+          "enableSongRequestRanking": {
+            "type": "boolean"
+          },
+          "enableGiftCatalog": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -49481,6 +51475,16 @@
         },
         "additionalProperties": false
       },
+      "UpdatePageAliasRequest": {
+        "type": "object",
+        "properties": {
+          "alias": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "UpdateQueueItemModel": {
         "required": [
           "id"
@@ -49833,6 +51837,7 @@
           "questionDisplay",
           "index",
           "fanProfile",
+          "publicStats",
           "enableFunctions",
           "syncBiliLiveReserveToSchedule"
         ],
@@ -49864,6 +51869,9 @@
           },
           "fanProfile": {
             "$ref": "#/components/schemas/Setting_FanProfile"
+          },
+          "publicStats": {
+            "$ref": "#/components/schemas/Setting_PublicStats"
           },
           "enableFunctions": {
             "type": "array",
@@ -50869,9 +52877,8 @@
     "securitySchemes": {
       "Bearer": {
         "type": "http",
-        "description": "请输入一个有效的Token (cookie)",
-        "scheme": "Bearer",
-        "bearerFormat": "JWT"
+        "description": "请输入登录凭据。开放接口也接受具备相应作用域的 API Key。",
+        "scheme": "Bearer"
       }
     }
   },
@@ -50882,6 +52889,9 @@
     },
     {
       "name": "Analyze"
+    },
+    {
+      "name": "ApiKey"
     },
     {
       "name": "Assistant"
@@ -50947,10 +52957,16 @@
       "name": "OpenLive"
     },
     {
+      "name": "OpenApiV1"
+    },
+    {
       "name": "Org"
     },
     {
       "name": "Point"
+    },
+    {
+      "name": "PublicStats"
     },
     {
       "name": "QA"

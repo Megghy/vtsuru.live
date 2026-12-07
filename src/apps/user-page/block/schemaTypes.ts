@@ -47,6 +47,12 @@ export const BLOCK_TYPES = [
   'voiceBoard',
   'biliVideos',
   'biliDynamics',
+  'liveStats',
+  'danmakuRanking',
+  'medalRanking',
+  'guardList',
+  'songRanking',
+  'giftCatalog',
 ] as const
 
 export type BlockType = (typeof BLOCK_TYPES)[number]

@@ -756,6 +756,35 @@ export function batchUpdateFanProfiles(body: {
   return QueryPostAPI<number>(fanApi('batch-update'), body)
 }
 
+export interface BatchImportFanEntry {
+  uId?: number | null
+  oUId?: string | null
+  displayName: string
+  nickname?: string | null
+  birthdayMonth?: number | null
+  birthdayDay?: number | null
+  relationStage?: string | null
+  isStarred?: boolean | null
+  tags?: string[] | null
+  likes?: string | null
+  taboos?: string | null
+  note?: string | null
+}
+
+export interface BatchImportFanProfilesResponse {
+  createdCount: number
+  updatedCount: number
+  skippedCount: number
+  errors: string[]
+}
+
+export function batchImportFanProfiles(body: {
+  entries: BatchImportFanEntry[]
+  conflictMode: 'merge' | 'overwrite'
+}) {
+  return QueryPostAPI<BatchImportFanProfilesResponse>(fanApi('batch-import'), body)
+}
+
 export function updateFanCardSettings(body: { enableSelfCard: boolean; selfCardPrompt: string }) {
   return QueryPostAPI<boolean>(fanApi('card-settings'), body)
 }

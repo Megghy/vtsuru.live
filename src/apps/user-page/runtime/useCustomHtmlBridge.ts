@@ -247,6 +247,15 @@ export function useCustomHtmlBridge(options: {
     getQuestions: (params) => data.getQuestions(params, user().extra?.showQuestionBoxPublicReplies !== false),
     getPointGoods: data.getPointGoods,
     getVideoCollects: data.getVideoCollects,
+    getLiveStats: data.getLiveStats,
+    getGuards: data.getGuards,
+    getPublicRankings: data.getPublicRankings,
+    getGiftCatalog: (params) =>
+      data.getGiftCatalog(
+        user().biliRoomId ?? 0,
+        params,
+        (user().extra as { enableGiftCatalog?: boolean } | undefined)?.enableGiftCatalog !== false,
+      ),
     requestSong: songRequest.requestSong,
     async openQuestionBox(params) {
       if (params != null && (typeof params !== 'string' || params.length > 100))

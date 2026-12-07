@@ -39,6 +39,8 @@ export interface ResponseAccountInfo {
   /** @nullable */
   nextSendEmailTime?: number | null
   isServerFetcherOnline: boolean
+  /** @nullable */
+  pageAlias?: string | null
   createAt: number
   isBiliVerified: boolean
   /** @nullable */

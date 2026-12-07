@@ -49,6 +49,9 @@ const MediaDecorationPropsEditor = defineAsyncComponent(
 )
 const NavigationPropsEditor = defineAsyncComponent(() => import('./block-props-editors/NavigationPropsEditor.vue'))
 const NowPlayingPropsEditor = defineAsyncComponent(() => import('./block-props-editors/NowPlayingPropsEditor.vue'))
+const PublicStatsPropsEditor = defineAsyncComponent(
+  () => import('./block-props-editors/PublicStatsPropsEditor.vue'),
+)
 const QrCodePropsEditor = defineAsyncComponent(() => import('./block-props-editors/QrCodePropsEditor.vue'))
 const RemoteContentPropsEditor = defineAsyncComponent(() => import('./block-props-editors/RemoteContentPropsEditor.vue'))
 const SectionNavPropsEditor = defineAsyncComponent(() => import('./block-props-editors/SectionNavPropsEditor.vue'))
@@ -105,6 +108,12 @@ const editorByType: Partial<Record<BlockType, Component>> = {
   voiceBoard: VoiceBoardPropsEditor,
   biliVideos: BiliContentPropsEditor,
   biliDynamics: BiliContentPropsEditor,
+  liveStats: PublicStatsPropsEditor,
+  danmakuRanking: PublicStatsPropsEditor,
+  medalRanking: PublicStatsPropsEditor,
+  guardList: PublicStatsPropsEditor,
+  songRanking: PublicStatsPropsEditor,
+  giftCatalog: PublicStatsPropsEditor,
 }
 
 const unframedTypes = new Set<BlockType>([

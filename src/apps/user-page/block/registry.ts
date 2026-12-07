@@ -1,6 +1,7 @@
 import {
   AlertCircle,
   AlignLeft,
+  Award,
   BarChart3,
   Briefcase,
   Calendar,
@@ -8,9 +9,12 @@ import {
   Clock,
   Code2,
   Compass,
+  Crown,
   ExternalLink,
   FileText,
   Film,
+  Flame,
+  Gift,
   Grid2x2,
   Heading,
   Heart,
@@ -21,6 +25,7 @@ import {
   List,
   ListOrdered,
   Megaphone,
+  MessageSquare,
   Minus,
   MousePointerClick,
   MoveVertical,
@@ -108,6 +113,12 @@ const ICONS: Record<BlockType, Component> = {
   voiceBoard: Volume2,
   biliVideos: Film,
   biliDynamics: Megaphone,
+  liveStats: BarChart3,
+  danmakuRanking: MessageSquare,
+  medalRanking: Award,
+  guardList: Crown,
+  songRanking: Flame,
+  giftCatalog: Gift,
 }
 
 export const BLOCK_DEFINITIONS = SHARED_BLOCK_DEFINITIONS.map((definition): BlockDefinition => ({

@@ -10,6 +10,7 @@ import type { SettingFanProfile } from './settingFanProfile'
 import type { SettingIndex } from './settingIndex'
 import type { SettingMusicRequest } from './settingMusicRequest'
 import type { SettingPoint } from './settingPoint'
+import type { SettingPublicStats } from './settingPublicStats'
 import type { SettingQuestionBox } from './settingQuestionBox'
 import type { SettingQuestionDisplay } from './settingQuestionDisplay'
 import type { SettingQueue } from './settingQueue'
@@ -26,6 +27,7 @@ export interface UserSetting {
   questionDisplay: SettingQuestionDisplay
   index: SettingIndex
   fanProfile: SettingFanProfile
+  publicStats: SettingPublicStats
   enableFunctions: FunctionTypes[]
   /** @nullable */
   songListTemplate?: string | null

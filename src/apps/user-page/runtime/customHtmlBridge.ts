@@ -9,6 +9,10 @@ export type CustomHtmlBridgeMethod =
   | 'getQuestions'
   | 'getPointGoods'
   | 'getVideoCollects'
+  | 'getLiveStats'
+  | 'getGuards'
+  | 'getPublicRankings'
+  | 'getGiftCatalog'
   | 'requestSong'
   | 'openQuestionBox'
   | 'navigate'
@@ -36,6 +40,10 @@ interface VtsuruRankingItem {ouId?:string;name:string;consecutiveDays:number;poi
 interface VtsuruQuestion {id:number;tag?:string|null;question:{message:string;createdAt?:number};answer:{message:string;createdAt?:number}|null;sendAt:number;isAnonymous:boolean;senderName:string;questionImages:{path:string}[];answerImages:{path:string}[]}
 interface VtsuruPointGood {id:number;name:string;description:string;price:number;count?:number|null;tags:string[];status:number;type:number;coverUrl:string|null;canPurchase:boolean;cannotPurchaseReason:string|null}
 interface VtsuruVideoCollect {id:string;shortId:string;name:string;description:string;createAt:number;startAt:number;endAt:number;videoCount:number;maxVideoCount:number;minVideoDuration:number;maxVideoDuration:number;allowedPartitions:string[];allowUnregisteredUser:boolean;maxVideoPerUser:number;requireDescription:boolean;isFinish:boolean}
+interface VtsuruLiveStats {enabled:boolean;incomeEnabled:boolean;days:number;totalSessions:number;totalDurationMinutes:number;totalDanmaku:number;totalIncome?:number|null;daily:{date:string;sessions:number;durationMinutes:number;danmakuCount:number;income?:number|null}[]}
+interface VtsuruGuardList {enabled:boolean;totalCount:number;zongduCount:number;tiduCount:number;jianzhangCount:number;items:{uId:number;name:string;guardLevel:number;accompanyDays:number}[]}
+interface VtsuruPublicRankings {enabled:boolean;type:'danmaku'|'medal'|'song_request';days:number;items:{rank:number;key:string;name:string;subLabel?:string|null;value:number;extraNumber?:number|null}[]}
+interface VtsuruGiftItem {id:number;name:string;price:number;coinType:string;imgBasic:string;gif:string;webp:string;desc:string;isBlindBox:boolean}
 interface VtsuruBiliProfile {name?:string;face?:string;sign?:string;top_photo?:string;top_photo_v2?:string;fans?:number;follower?:number;follower_count?:number;attention?:number;friend?:number;archive_count?:number;video?:number;likes?:number;like_num?:number;level?:number;pendant?:{image?:string;image_enhance?:string;image_enhance_frame?:string};nameplate?:{image?:string;name?:string};level_info?:{current_level?:number};official?:{title?:string;desc?:string};Official?:{title?:string;desc?:string};official_verify?:{desc?:string};vip?:{label?:{text?:string}}}
 interface VtsuruPageContext {streamer:{id:number;name:string;biliId:number;roomId:number;faceUrl:string;title:string;bio:string;isStreaming:boolean;enabledFeatures:string[]};bili:VtsuruBiliProfile|null;theme:VtsuruTheme;page:{slug:string|null;mode:'block'|'custom';immersive:boolean}}
 interface VtsuruSandboxSdk {
@@ -55,6 +63,14 @@ getQuestions(options?:{tag?:string}):Promise<{tags:string[];questions:VtsuruQues
 getPointGoods():Promise<VtsuruPointGood[]>;
 /** 获取进行中的视频征集活动。 */
 getVideoCollects():Promise<VtsuruVideoCollect[]>;
+/** 直播场次、时长、弹幕量与（若主播开启）收益趋势统计。 */
+getLiveStats(options?:{days?:number}):Promise<VtsuruLiveStats>;
+/** 在舰 / 大航海名单（需主播在隐私设置中开启）。 */
+getGuards(options?:{limit?:number}):Promise<VtsuruGuardList>;
+/** 公开榜单：弹幕活跃榜、粉丝牌排行、热歌点播榜（需主播开启）。 */
+getPublicRankings(options:{type:'danmaku'|'medal'|'song_request';days?:number;limit?:number}):Promise<VtsuruPublicRankings>;
+/** 直播间礼物目录配置（需主播开启）。 */
+getGiftCatalog(options?:{coinType?:'all'|'gold'|'silver';includeBlindBox?:boolean}):Promise<{enabled:boolean;items:VtsuruGiftItem[]}>;
 /** 同步读取当前页面绑定资源的 URL，找不到时返回 null。 */
 getAssetUrl(key:string):string|null;
 /** 宿主确认后提交网页点歌；仅指令点歌时复制指令。 */
@@ -90,7 +106,7 @@ addEventListener('message',e=>{if(e.source!==parent)return;const m=e.data;if(!m|
 if(m.direction==='event'&&m.event==='theme-change'){const theme=m.payload,style=document.documentElement.style;style.setProperty('--foreground',theme.fgColor);style.setProperty('--muted-foreground',theme.mutedColor);style.setProperty('--background',theme.bgColor);style.setProperty('--popover',theme.cardBg);style.setProperty('--border',theme.borderColor);style.setProperty('--primary',theme.primaryColor);style.setProperty('--primary-readable',theme.accentColor);style.colorScheme=theme.isDark?'dark':'light';for(const fn of listeners)try{fn(theme)}catch(error){console.error(error)}return}
 if(m.direction!=='to-sandbox')return;const p=pending.get(m.requestId);if(!p)return;pending.delete(m.requestId);clearTimeout(p.timer);m.ok?p.resolve(m.data):p.reject(Error(m.error||'Bridge request failed'))});
 const call=(method,params)=>new Promise((resolve,reject)=>{const requestId=++id,timer=setTimeout(()=>{pending.delete(requestId);reject(Error('Bridge request timed out'))},15000);pending.set(requestId,{resolve,reject,timer});parent.postMessage({__vtsuruBridge:true,channelId:channel,direction:'to-host',requestId,method,params},'*')});
-const sdk={};for(const method of ['getContext','getSongs','getSongRequestState','getSchedule','getCheckInRanking','getQuestions','getPointGoods','getVideoCollects'])sdk[method]=params=>call(method,params);
+const sdk={};for(const method of ['getContext','getSongs','getSongRequestState','getSchedule','getCheckInRanking','getQuestions','getPointGoods','getVideoCollects','getLiveStats','getGuards','getPublicRankings','getGiftCatalog'])sdk[method]=params=>call(method,params);
 sdk.getAssetUrl=key=>Object.hasOwn(assets,key)?assets[key]:null;sdk.requestSong=value=>call('requestSong',value);sdk.openQuestionBox=value=>call('openQuestionBox',value);sdk.navigate=value=>call('navigate',value);sdk.copyText=value=>call('copyText',value);sdk.toast=(message,type='info')=>call('toast',{message,type});
 sdk.onThemeChange=fn=>{listeners.add(fn);return()=>listeners.delete(fn)};sdk.reportHeight=height=>parent.postMessage({__vtsuruBridge:true,channelId:channel,direction:'height',height},'*');Object.defineProperty(window,'vtsuru',{value:Object.freeze(sdk),writable:false,configurable:false})})()`
 }

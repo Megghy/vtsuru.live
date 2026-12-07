@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { AlertCircle, RefreshCw, Sparkles } from 'lucide-vue-next'
+import { AlertCircle, CheckCheck, RefreshCw, Sparkles } from 'lucide-vue-next'
 import { nextTick, onMounted, ref, watch } from 'vue'
 
 import { Button } from '@/shared/ui/button'
+import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Spin } from '@/shared/ui/spin'
 
 import type { AssistantDigestItem, AssistantTextAttachment } from '../api/assistant'
@@ -267,6 +268,43 @@ function onPickSuggestion(text: string) {
           </Button>
         </div>
       </div>
+    </div>
+
+    <div
+      v-if="store.pendingMessageCount >= 2"
+      class="shrink-0 flex items-center justify-between gap-2 px-3 py-1.5 border-t border-border bg-muted/50 text-xs"
+    >
+      <span class="text-muted-foreground tabular-nums">
+        当前对话有 {{ store.pendingActionsCount }} 项待确认方案
+      </span>
+      <Popconfirm
+        v-if="store.hasHighRiskPending"
+        title="其中包含高风险操作，确认全部执行？"
+        positive-text="确认全部执行"
+        type="warning"
+        @positive-click="store.confirmAllPendingInConversation()"
+      >
+        <template #trigger>
+          <Button
+            size="xs"
+            :loading="store.confirmingAllPending"
+            :disabled="store.sending"
+          >
+            <CheckCheck class="size-3.5 mr-1" />
+            全部执行
+          </Button>
+        </template>
+      </Popconfirm>
+      <Button
+        v-else
+        size="xs"
+        :loading="store.confirmingAllPending"
+        :disabled="store.sending"
+        @click="store.confirmAllPendingInConversation()"
+      >
+        <CheckCheck class="size-3.5 mr-1" />
+        全部执行
+      </Button>
     </div>
 
     <div class="shrink-0 pt-2.5 mt-1.5 border-t border-border">

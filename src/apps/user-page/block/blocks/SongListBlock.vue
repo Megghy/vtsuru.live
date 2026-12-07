@@ -26,7 +26,7 @@ import { Button } from '@/shared/ui/button'
 import { Empty } from '@/shared/ui/empty'
 import { Input } from '@/shared/ui/input'
 import { Spin } from '@/shared/ui/spin'
-import { TooltipProvider } from '@/shared/ui/tooltip'
+import { SimpleTooltip, TooltipProvider } from '@/shared/ui/tooltip'
 import { getPlayableAudioUrl, getSongExternalLink } from '@/shared/utils/songMedia'
 
 import BlockCard from '../BlockCard.vue'
@@ -364,6 +364,19 @@ function handleRandomPick() {
                   <ExternalLink class="size-3" />
                 </Button>
               </a>
+              <SimpleTooltip
+                v-if="allowQuickRequest && getSongAction(song).kind === 'request'"
+                content="复制点歌弹幕指令"
+              >
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  :aria-label="`复制《${song.name}》点歌指令`"
+                  @click="requestFlow.copyDanmakuCommand(song)"
+                >
+                  <Copy class="size-3" />
+                </Button>
+              </SimpleTooltip>
               <Button
                 v-if="allowQuickRequest"
                 variant="outline"

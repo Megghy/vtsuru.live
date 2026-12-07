@@ -12,7 +12,7 @@ export type GetApiUserInfoParams = {
    */
   uId?: number
   /**
-   * 通过本站id或用户名获取用户信息
+   * 通过本站 ID、用户名或展示页别名获取用户信息
    */
   id?: string
 }

@@ -1,8 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
-import { PatchSetting, SetFunctionEnabled, useAccount } from '@/api/account'
-import { FunctionTypes, type SettingSendEmail } from '@/api/generated/model'
+import {
+  DEFAULT_PUBLIC_STATS_SETTING,
+  PatchSetting,
+  SetFunctionEnabled,
+  type SettingPublicStats,
+  useAccount,
+} from '@/api/account'
+import { FunctionTypes, type SettingSendEmail, type UserSetting } from '@/api/generated/model'
 import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
 import { Badge } from '@/shared/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
@@ -46,6 +52,73 @@ async function toggleFunction(fn: FunctionTypes, checked: boolean) {
     if (!ok) {
       message.error('修改失败')
     }
+  } catch (err) {
+    message.error(`修改失败: ${err instanceof Error ? err.message : String(err)}`)
+  } finally {
+    isSaving.value = false
+  }
+}
+
+const publicStatsOptions: ReadonlyArray<{
+  key: keyof SettingPublicStats
+  label: string
+  description: string
+  requiresSummary?: boolean
+}> = [
+  {
+    key: 'enableLiveSummary',
+    label: '公开直播统计概览',
+    description: '允许在展示页「直播统计概览」区块展示近期开播场次、时长与弹幕总量（默认关闭）',
+  },
+  {
+    key: 'enableIncomeStats',
+    label: '公开收益趋势与汇总',
+    description: '独立隐私开关，默认关闭；仅在同时开启「公开直播统计概览」后生效',
+    requiresSummary: true,
+  },
+  {
+    key: 'enableGuardList',
+    label: '公开在舰名单',
+    description: '允许展示当前有效舰长 / 提督 / 总督列表与人数（默认关闭）',
+  },
+  {
+    key: 'enableDanmakuRanking',
+    label: '公开弹幕活跃榜',
+    description: '允许展示近期弹幕互动次数排行（默认关闭）',
+  },
+  {
+    key: 'enableMedalRanking',
+    label: '公开粉丝牌排行',
+    description: '允许展示已记录的粉丝牌等级排行（默认关闭）',
+  },
+  {
+    key: 'enableSongRequestRanking',
+    label: '公开热歌点播榜',
+    description: '允许展示近期歌曲点播次数排行（默认关闭）',
+  },
+  {
+    key: 'enableGiftCatalog',
+    label: '公开礼物目录',
+    description: '允许在展示页渲染直播间可用礼物配置目录（默认开启）',
+  },
+]
+
+const publicStatsSetting = computed<SettingPublicStats>(() => {
+  const settings = accountInfo.value?.settings as (UserSetting & { publicStats?: SettingPublicStats }) | undefined
+  return {
+    ...DEFAULT_PUBLIC_STATS_SETTING,
+    ...settings?.publicStats,
+  }
+})
+
+async function updatePublicStatsFlag(key: keyof SettingPublicStats, checked: boolean) {
+  if (!accountInfo.value || isSaving.value) return
+  isSaving.value = true
+  try {
+    const patch: Partial<SettingPublicStats> =
+      key === 'enableLiveSummary' && !checked ? { [key]: checked, enableIncomeStats: false } : { [key]: checked }
+    await PatchSetting('PublicStats', patch)
+    message.success('已保存')
   } catch (err) {
     message.error(`修改失败: ${err instanceof Error ? err.message : String(err)}`)
   } finally {
@@ -121,6 +194,32 @@ async function updateEmailFlag(key: keyof SettingSendEmail, checked: boolean) {
             :disabled="isSaving"
             :model-value="accountInfo.settings.sendEmail[option.key]"
             @update:model-value="updateEmailFlag(option.key, $event)"
+          />
+        </SettingRow>
+      </CardContent>
+    </Card>
+
+    <Card>
+      <CardHeader>
+        <CardTitle>展示页公开统计隐私开关</CardTitle>
+        <p class="text-[11px] text-muted-foreground">
+          控制公开统计区块及自定义页面 SDK 能否读取对应统计，敏感收益需单独二次开启。
+        </p>
+      </CardHeader>
+      <CardContent class="grid gap-2 sm:grid-cols-2">
+        <SettingRow
+          v-for="option in publicStatsOptions"
+          :key="option.key"
+          :title="option.label"
+          :description="option.description"
+          class="min-w-0"
+          variant="card"
+        >
+          <Switch
+            :aria-label="option.label"
+            :disabled="isSaving || Boolean(option.requiresSummary && !publicStatsSetting.enableLiveSummary)"
+            :model-value="publicStatsSetting[option.key]"
+            @update:model-value="updatePublicStatsFlag(option.key, $event)"
           />
         </SettingRow>
       </CardContent>

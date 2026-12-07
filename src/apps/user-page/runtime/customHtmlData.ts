@@ -1,6 +1,13 @@
+import { fetchGiftConfig } from '@/api/bili-extra'
 import { getApiCheckinKeyword, getApiCheckinRanking } from '@/api/generated/check-in/check-in'
 import { getApiQaGetPublic, getApiQaGetTags } from '@/api/generated/qa/qa'
 import { getApiScheduleBiliReserve, getApiScheduleGet } from '@/api/generated/schedule/schedule'
+import {
+  fetchPublicGuardList,
+  fetchPublicLiveStatsOverview,
+  fetchPublicRankings,
+  type PublicRankingType,
+} from '@/api/publicStats'
 import { unwrapOk } from '@/api/query'
 import {
   fetchPublicActiveVideoCollect,
@@ -218,6 +225,54 @@ async function getVideoCollects(userId: OwnerId) {
   }))
 }
 
+async function getLiveStats(userId: OwnerId, params: unknown) {
+  const options = objectParam(params)
+  const days = Math.max(7, bounded(options.days, 30, 60))
+  return cached(`public-stats:overview:${userId()}:${days}`, (signal) =>
+    fetchPublicLiveStatsOverview(userId(), days, signal),
+  60_000)
+}
+
+async function getGuards(userId: OwnerId, params: unknown) {
+  const options = objectParam(params)
+  const limit = Math.max(1, bounded(options.limit, 50, 200))
+  return cached(`public-stats:guards:${userId()}:${limit}`, (signal) =>
+    fetchPublicGuardList(userId(), limit, signal),
+  60_000)
+}
+
+async function getPublicRankings(userId: OwnerId, params: unknown) {
+  const options = objectParam(params)
+  const type = options.type
+  if (type !== 'danmaku' && type !== 'medal' && type !== 'song_request') {
+    throw new TypeError('Invalid ranking type')
+  }
+  const days = Math.max(7, bounded(options.days, 30, 60))
+  const limit = Math.max(1, bounded(options.limit, 20, 50))
+  return cached(`public-stats:rankings:${userId()}:${type}:${days}:${limit}`, (signal) =>
+    fetchPublicRankings(userId(), type as PublicRankingType, { days, limit, signal }),
+  60_000)
+}
+
+async function getGiftCatalog(roomId: number, params: unknown, enabled: boolean) {
+  if (!enabled) return { enabled: false, items: [] }
+  const options = objectParam(params)
+  const coinType = options.coinType == null ? 'all' : String(options.coinType)
+  if (coinType !== 'all' && coinType !== 'gold' && coinType !== 'silver') {
+    throw new TypeError('Invalid coinType')
+  }
+  const includeBlindBox = options.includeBlindBox !== false
+  const allItems = await cached(`gift-catalog:${roomId}`, () => fetchGiftConfig(roomId), 120_000)
+  return {
+    enabled: true,
+    items: allItems.filter((item) => {
+      if (!includeBlindBox && item.isBlindBox) return false
+      if (coinType !== 'all' && item.coinType !== coinType) return false
+      return true
+    }),
+  }
+}
+
 export function createCustomHtmlDataHandlers(userId: OwnerId) {
   return {
     findSong: async (keyOrName: string) =>
@@ -229,5 +284,9 @@ export function createCustomHtmlDataHandlers(userId: OwnerId) {
     getQuestions: (params: unknown, showPublic: boolean) => getQuestions(userId, params, showPublic),
     getPointGoods: () => getPointGoods(userId),
     getVideoCollects: () => getVideoCollects(userId),
+    getLiveStats: (params: unknown) => getLiveStats(userId, params),
+    getGuards: (params: unknown) => getGuards(userId, params),
+    getPublicRankings: (params: unknown) => getPublicRankings(userId, params),
+    getGiftCatalog: (roomId: number, params: unknown, enabled: boolean) => getGiftCatalog(roomId, params, enabled),
   }
 }

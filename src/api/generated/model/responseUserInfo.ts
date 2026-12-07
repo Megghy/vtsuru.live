@@ -10,6 +10,8 @@ import type { ResponseUserInfoExtra } from './responseUserInfoExtra'
 import type { StreamerBaseModel } from './streamerBaseModel'
 
 export interface ResponseUserInfo {
+  /** @nullable */
+  pageAlias?: string | null
   createAt: number
   isBiliVerified: boolean
   /** @nullable */

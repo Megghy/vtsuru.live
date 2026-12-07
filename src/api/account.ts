@@ -46,11 +46,13 @@ import type {
 import type { PrepareAccountBiliAuthResponse } from '@/api/generated/model/prepareAccountBiliAuthResponse'
 import type { ResponseAccountInfo } from '@/api/generated/model/responseAccountInfo'
 import type { TempResponseAloginModel } from '@/api/generated/model/tempResponseAloginModel'
+import { getApiBaseUrl } from '@/shared/config'
 import { identifyAnalyticsUser, resetAnalyticsUser } from '@/shared/services/analytics'
 import { persistedRemoveItem } from '@/shared/storage/persist'
 import { message } from '@/shared/utils'
 
 import { broadcastAuthSync, cookie, onAuthSync } from './auth'
+import { QueryPostAPI } from './query'
 
 // 手动登出后本次标签页会话内不再 dev 自动登录；关闭标签页后恢复。生产构建不会读写该键。
 const DEV_AUTO_LOGIN_SUPPRESSED_KEY = 'vtsuru.devAutoLoginSuppressed'
@@ -195,6 +197,26 @@ const stopAuthSync = onAuthSync((event) => {
 })
 import.meta.hot?.dispose(stopAuthSync)
 
+export interface SettingPublicStats {
+  enableLiveSummary: boolean
+  enableIncomeStats: boolean
+  enableGuardList: boolean
+  enableDanmakuRanking: boolean
+  enableMedalRanking: boolean
+  enableSongRequestRanking: boolean
+  enableGiftCatalog: boolean
+}
+
+export const DEFAULT_PUBLIC_STATS_SETTING: SettingPublicStats = {
+  enableLiveSummary: false,
+  enableIncomeStats: false,
+  enableGuardList: false,
+  enableDanmakuRanking: false,
+  enableMedalRanking: false,
+  enableSongRequestRanking: false,
+  enableGiftCatalog: true,
+}
+
 export interface AccountSettingSectionMap {
   SendEmail: SettingSendEmail
   QuestionBox: SettingQuestionBox
@@ -205,6 +227,7 @@ export interface AccountSettingSectionMap {
   Point: SettingPoint
   Index: SettingIndex
   FanProfile: SettingFanProfile
+  PublicStats: SettingPublicStats
 }
 
 export type AccountSettingSection = keyof AccountSettingSectionMap
@@ -219,6 +242,7 @@ type UserSettingKeyMap = {
   Point: 'point'
   Index: 'index'
   FanProfile: 'fanProfile'
+  PublicStats: 'publicStats'
 }
 
 const SECTION_PROPERTY_MAP: UserSettingKeyMap = {
@@ -231,6 +255,12 @@ const SECTION_PROPERTY_MAP: UserSettingKeyMap = {
   Point: 'point',
   Index: 'index',
   FanProfile: 'fanProfile',
+  PublicStats: 'publicStats',
+}
+
+function savePublicStatsSetting(payload: SettingPublicStats): Promise<ResponseResult> {
+  const base = getApiBaseUrl().replace(/\/+$/, '')
+  return QueryPostAPI<unknown>(`${base}/account/settings/public-stats`, payload) as Promise<ResponseResult>
 }
 
 const SECTION_SAVERS: {
@@ -245,6 +275,7 @@ const SECTION_SAVERS: {
   Point: postApiAccountSettingsPoint,
   Index: postApiAccountSettingsIndex,
   FanProfile: postApiAccountSettingsFanProfile,
+  PublicStats: savePublicStatsSetting,
 }
 
 export function getAccountSettingKey<K extends AccountSettingSection>(name: K): UserSettingKeyMap[K] {
@@ -263,7 +294,9 @@ export async function SaveSetting<K extends AccountSettingSection>(
   }
   if (ACCOUNT.value?.settings) {
     const propKey = SECTION_PROPERTY_MAP[name]
-    ;(ACCOUNT.value.settings as UserSetting)[propKey] = structuredClone(payload) as never
+    ;(ACCOUNT.value.settings as UserSetting & { publicStats?: SettingPublicStats })[propKey] = structuredClone(
+      payload,
+    ) as never
   }
   return true
 }
@@ -273,7 +306,9 @@ export async function PatchSetting<K extends AccountSettingSection>(
   patch: Partial<AccountSettingSectionMap[K]>,
 ): Promise<AccountSettingSectionMap[K]> {
   const propKey = SECTION_PROPERTY_MAP[name]
-  const current = ACCOUNT.value?.settings?.[propKey]
+  const current =
+    (ACCOUNT.value?.settings as (UserSetting & { publicStats?: SettingPublicStats }) | undefined)?.[propKey] ??
+    (name === 'PublicStats' ? DEFAULT_PUBLIC_STATS_SETTING : undefined)
   if (!current) {
     throw new Error('账户设置尚未就绪')
   }
@@ -387,6 +422,24 @@ export async function prepareBiliAccount(key: string) {
 
 export async function completeBiliAccount(proof: string, password?: string, resetPassword = false) {
   return postApiAccountBiliAuthComplete({ proof, password, resetPassword })
+}
+
+export function getAccountPageAlias(account?: Pick<ResponseAccountInfo, 'name'> & { pageAlias?: string | null }) {
+  return account?.pageAlias?.trim() || ''
+}
+
+export function getAccountPageRouteId(account?: Pick<ResponseAccountInfo, 'name'> & { pageAlias?: string | null }) {
+  return getAccountPageAlias(account) || account?.name || ''
+}
+
+export async function UpdatePageAlias(alias: string | null) {
+  const base = getApiBaseUrl().replace(/\/+$/, '')
+  const trimmed = alias?.trim() || null
+  const resp = await QueryPostAPI<{ pageAlias?: string | null }>(`${base}/account/page-alias`, { alias: trimmed })
+  if (resp.code === 200 && ACCOUNT.value) {
+    ;(ACCOUNT.value as ResponseAccountInfo & { pageAlias?: string | null }).pageAlias = resp.data?.pageAlias ?? trimmed
+  }
+  return resp
 }
 
 export async function Login(nameOrEmail: string, password: string) {

@@ -21,6 +21,7 @@ import {
   Sparkles,
   Star,
   Tag,
+  Upload,
   Users,
   X,
 } from 'lucide-vue-next'
@@ -57,6 +58,7 @@ import { Skeleton } from '@/shared/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
 
+import BatchImportFanDialog from './BatchImportFanDialog.vue'
 import CreateManualFanDialog from './CreateManualFanDialog.vue'
 import ExtractLiveFactsDialog from './ExtractLiveFactsDialog.vue'
 import FanCardSettingsDialog from './FanCardSettingsDialog.vue'
@@ -155,6 +157,7 @@ function clearSelection() {
 
 // 弹窗状态：建档 / 情报收件箱 / 名片设置 / 单场挖掘
 const createDialogOpen = ref(false)
+const batchImportDialogOpen = ref(false)
 const inboxDialogOpen = ref(false)
 const cardSettingsOpen = ref(false)
 const extractDialogOpen = ref(false)
@@ -449,6 +452,14 @@ onUnmounted(() => {
             >
               {{ runningExtractCount }}
             </Badge>
+          </Button>
+
+          <Button
+            variant="outline"
+            @click="batchImportDialogOpen = true"
+          >
+            <Upload class="size-3.5 mr-1.5" />
+            批量导入
           </Button>
 
           <Button
@@ -893,6 +904,11 @@ onUnmounted(() => {
     <CreateManualFanDialog
       v-model:open="createDialogOpen"
       @created="handleManualCreated"
+    />
+
+    <BatchImportFanDialog
+      v-model:open="batchImportDialogOpen"
+      @imported="fetchList"
     />
 
     <FanProfileDetailSheet

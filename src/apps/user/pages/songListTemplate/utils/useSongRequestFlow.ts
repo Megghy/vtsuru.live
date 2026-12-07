@@ -13,7 +13,7 @@ import { copyToClipboard, useMessage } from '@/shared/utils'
 import { useBiliAuth } from '@/store/useBiliAuth'
 
 import { useSongRequestCooldown } from './songRequestCooldown'
-import { canRequestSong } from './songRequestUtils'
+import { canRequestSong, formatSongRequestCommand } from './songRequestUtils'
 
 export interface UseSongRequestFlowOptions {
   userInfo: MaybeRefOrGetter<ResponseUserInfo | undefined>
@@ -78,7 +78,16 @@ export function useSongRequestFlow(options: UseSongRequestFlowOptions) {
   }
 
   function getDanmakuCommand(song: ResponseSongModel): string {
-    return `${currentSettings.value?.orderPrefix || ''} ${song.name}`.trim()
+    return formatSongRequestCommand(song, currentSettings.value)
+  }
+
+  async function copyDanmakuCommand(song: ResponseSongModel) {
+    const command = getDanmakuCommand(song)
+    const copied = await copyToClipboard(command, false)
+    if (copied) {
+      message.success(`已复制点歌指令：${command}`)
+    }
+    return copied
   }
 
   function checkSongRequestable(song: ResponseSongModel) {
@@ -230,6 +239,7 @@ export function useSongRequestFlow(options: UseSongRequestFlowOptions) {
     totalPendingPointCost,
     myWaitingSongs,
     getDanmakuCommand,
+    copyDanmakuCommand,
     checkSongRequestable,
     refreshUserPoints,
     requestSong,

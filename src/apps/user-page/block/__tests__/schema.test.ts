@@ -478,6 +478,21 @@ describe('validateBlockPageProject', () => {
     expect(result.ok === false && result.issues.some((issue) => issue.message.includes('layout 嵌套过深'))).toBe(true)
   })
 
+  it('校验新增公开统计与礼物目录区块配置', () => {
+    expect(
+      validateBlockPageProject(
+        project([
+          { id: 'ls', type: 'liveStats', props: { days: 30, showDailyChart: true, showIncomeCurve: false } },
+          { id: 'dr', type: 'danmakuRanking', props: { days: 30, count: 10 } },
+          { id: 'mr', type: 'medalRanking', props: { count: 15 } },
+          { id: 'gl', type: 'guardList', props: { limit: 100, showLevelSummary: true } },
+          { id: 'sr', type: 'songRanking', props: { days: 30, count: 20 } },
+          { id: 'gc', type: 'giftCatalog', props: { coinType: 'gold', count: 12, showBlindBox: false } },
+        ]),
+      ),
+    ).toMatchObject({ ok: true })
+  })
+
   it('无效节点只返回错误而不会导致校验器崩溃', () => {
     expect(validateBlockPageProject(project([null, 1, 'bad']))).toMatchObject({
       ok: false,

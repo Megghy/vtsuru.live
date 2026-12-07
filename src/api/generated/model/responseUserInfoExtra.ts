@@ -26,4 +26,5 @@ export interface ResponseUserInfoExtra {
   questionBoxCooldownSeconds: number
   questionBoxMaxMessageLength: number
   questionBoxAllowFollowUp: boolean
+  enableGiftCatalog: boolean
 }

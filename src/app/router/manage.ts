@@ -359,6 +359,15 @@ const manageRoute: RouteRecordRaw = {
       },
     },
     {
+      path: 'api-keys',
+      name: 'manage-apiKeys',
+      component: async () => import('@/apps/manage/pages/ApiKeyManageView.vue'),
+      meta: {
+        title: 'API 密钥',
+        pageWidth: 'lg',
+      },
+    },
+    {
       path: 'user-page-builder',
       name: 'manage-userPageBuilder',
       component: async () => import('@/apps/manage/pages/UserPageBuilderView.vue'),

@@ -74,7 +74,7 @@ function isAnonymousWebRequestBlocked(
   )
 }
 
-function getCopyOnlyReason(
+export function getCopyOnlyReason(
   song: ResponseSongModel,
   liveRequestSettings: SongRequestPublicRuleSetting | undefined,
   authState: SongRequestAuthState,
@@ -188,6 +188,16 @@ export function canRequestSong(
   }
 
   return { canRequest: true }
+}
+
+/**
+ * 生成弹幕点歌指令文本
+ */
+export function formatSongRequestCommand(
+  song: Pick<ResponseSongModel, 'name'>,
+  liveRequestSettings: Pick<SongRequestPublicRuleSetting, 'orderPrefix'> | undefined,
+): string {
+  return `${liveRequestSettings?.orderPrefix || ''} ${song.name}`.trim()
 }
 
 /**

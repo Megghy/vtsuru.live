@@ -50,6 +50,12 @@ const VIEWERS: Record<BlockType, AsyncComponentLoader> = {
   voiceBoard: async () => import('./blocks/VoiceBoardBlock.vue'),
   biliVideos: async () => import('./blocks/BiliVideosBlock.vue'),
   biliDynamics: async () => import('./blocks/BiliDynamicsBlock.vue'),
+  liveStats: async () => import('./blocks/LiveStatsBlock.vue'),
+  danmakuRanking: async () => import('./blocks/DanmakuRankingBlock.vue'),
+  medalRanking: async () => import('./blocks/MedalRankingBlock.vue'),
+  guardList: async () => import('./blocks/GuardListBlock.vue'),
+  songRanking: async () => import('./blocks/SongRankingBlock.vue'),
+  giftCatalog: async () => import('./blocks/GiftCatalogBlock.vue'),
 }
 
 const AsyncBlockLoading = () =>

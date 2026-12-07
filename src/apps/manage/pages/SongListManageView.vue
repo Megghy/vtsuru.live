@@ -6,7 +6,7 @@ import { Download, GitMerge, MoreHorizontal, Sparkles } from 'lucide-vue-next'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { useAccount } from '@/api/account'
+import { getAccountPageRouteId, useAccount } from '@/api/account'
 import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
 import { onAssistantProposalExecuted } from '@/apps/assistant/events/assistantEvents'
 import type { AddSongModel, ResponseSongModel } from '@/api/generated/model'
@@ -75,9 +75,10 @@ const { open: openCsvPicker } = useFilePicker({
   onError: message.error,
   onSelect: ([file]) => parseAndPromptCsv(file),
 })
-const songListUrl = computed(() =>
-  accountInfo.value?.name ? `${CURRENT_HOST}@${accountInfo.value.name}/song-list` : '',
-)
+const songListUrl = computed(() => {
+  const routeId = getAccountPageRouteId(accountInfo.value)
+  return routeId ? `${CURRENT_HOST}@${routeId}/song-list` : ''
+})
 
 async function getSongs() {
   isLoading.value = true

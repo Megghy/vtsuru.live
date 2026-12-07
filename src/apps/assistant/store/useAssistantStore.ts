@@ -506,6 +506,22 @@ export const useAssistantStore = defineStore('assistant', () => {
   }
 
   const confirmingMessages = new Set<string>()
+  const confirmingAllPending = ref(false)
+
+  function isActionPending(action: AssistantAction): boolean {
+    return action.proposal.status === 'draft' || action.proposal.status === 'requires_confirmation'
+  }
+
+  const pendingActions = computed(() =>
+    messages.value.flatMap((msg) => msg.actions.filter(isActionPending)),
+  )
+  const pendingActionsCount = computed(() => pendingActions.value.length)
+  const pendingMessageCount = computed(
+    () => messages.value.filter((msg) => msg.actions.some(isActionPending)).length,
+  )
+  const hasHighRiskPending = computed(() =>
+    pendingActions.value.some((action) => action.proposal.risk === 'high'),
+  )
 
   async function executeProposal(action: AssistantAction): Promise<boolean> {
     action.proposal.status = 'running'
@@ -532,12 +548,10 @@ export const useAssistantStore = defineStore('assistant', () => {
   }
 
   async function confirmAllActions(messageId: string) {
-    if (confirmingMessages.has(messageId)) return
+    if (confirmingMessages.has(messageId) || confirmingAllPending.value) return
     const msg = messages.value.find((m) => m.id === messageId)
     if (!msg) return
-    const pending = msg.actions.filter(
-      (action) => action.proposal.status === 'draft' || action.proposal.status === 'requires_confirmation',
-    )
+    const pending = msg.actions.filter(isActionPending)
     if (pending.length === 0) return
     confirmingMessages.add(messageId)
     let ok = 0
@@ -549,6 +563,25 @@ export const useAssistantStore = defineStore('assistant', () => {
       }
     } finally {
       confirmingMessages.delete(messageId)
+    }
+    if (failed === 0) window.$message?.success(`已执行 ${ok} 项`)
+    else window.$message?.warning(`已执行 ${ok} 项，${failed} 项失败`)
+  }
+
+  async function confirmAllPendingInConversation() {
+    if (confirmingAllPending.value) return
+    const pending = pendingActions.value
+    if (pending.length === 0) return
+    confirmingAllPending.value = true
+    let ok = 0
+    let failed = 0
+    try {
+      for (const action of pending) {
+        if (await executeProposal(action)) ok++
+        else failed++
+      }
+    } finally {
+      confirmingAllPending.value = false
     }
     if (failed === 0) window.$message?.success(`已执行 ${ok} 项`)
     else window.$message?.warning(`已执行 ${ok} 项，${failed} 项失败`)
@@ -649,6 +682,11 @@ export const useAssistantStore = defineStore('assistant', () => {
     abortPending,
     confirmAction,
     confirmAllActions,
+    confirmAllPendingInConversation,
+    pendingActionsCount,
+    pendingMessageCount,
+    hasHighRiskPending,
+    confirmingAllPending,
     rejectActionById,
     rollbackActionById,
     saveActionEdit,
