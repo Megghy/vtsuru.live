@@ -76,10 +76,10 @@ function applyTemplateAndClose(key: string) {
         </TooltipProvider>
 
         <Popover v-model:open="templatePopoverOpen">
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <PopoverTrigger as-child>
+          <PopoverTrigger as-child>
+            <span class="inline-flex">
+              <Tooltip>
+                <TooltipTrigger as-child>
                   <Button
                     size="icon-xs"
                     variant="ghost"
@@ -87,11 +87,11 @@ function applyTemplateAndClose(key: string) {
                   >
                     <Layers class="size-3.5" />
                   </Button>
-                </PopoverTrigger>
-              </TooltipTrigger>
-              <TooltipContent>预设与个人模板</TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+                </TooltipTrigger>
+                <TooltipContent>预设与个人模板</TooltipContent>
+              </Tooltip>
+            </span>
+          </PopoverTrigger>
           <PopoverContent
             align="end"
             class="w-72 p-2.5 space-y-2.5"

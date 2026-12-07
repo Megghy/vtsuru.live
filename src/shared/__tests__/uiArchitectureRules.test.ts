@@ -116,10 +116,15 @@ const NATIVE_HTML_TAGS_FOR_TITLE = new Set([
   'strong',
   'small',
   'code',
+  // Shared UI primitives that fall through `title` as a native HTML tooltip attribute
+  'Button',
+  'Badge',
+  'Tag',
 ])
 
-const BASE_SIZE_SM_COMPONENTS = new Set(['Button', 'Input', 'SelectTrigger', 'TabsList'])
+const BASE_SIZE_SM_COMPONENTS = new Set(['Button', 'Input', 'SelectTrigger', 'TabsList', 'ToggleGroup', 'Switch', 'NumberField'])
 const POPPER_TRIGGER_COMPONENTS = new Set(['PopoverTrigger', 'DropdownMenuTrigger', 'TooltipTrigger'])
+const TOOLTIP_ANCESTOR_COMPONENTS = new Set(['SimpleTooltip', 'Tooltip', 'TooltipTrigger'])
 const ALLOWED_NATIVE_INPUT_TYPES = new Set(['file', 'hidden', 'color', 'range', 'checkbox', 'radio'])
 
 const SCROLLBAR_WHITELIST = new Set(['app/App.vue'])
@@ -130,8 +135,10 @@ const CUSTOM_RELAY_VAR_WHITELIST = new Set([
 const LAYOUT_TRANSITION_WHITELIST = new Set(['apps/layouts/UserLayout.vue'])
 
 import nativeTitleRatchet from './nativeTitleRatchet.json'
+import tooltipProviderRatchet from './tooltipProviderRatchet.json'
 
 const NATIVE_TITLE_RATCHET: Record<string, number> = nativeTitleRatchet
+const TOOLTIP_PROVIDER_RATCHET: Record<string, number> = tooltipProviderRatchet
 
 describe('UI architecture & style invariants', () => {
   it('actually traverses Vue template ASTs across the repository', () => {
@@ -165,17 +172,41 @@ describe('UI architecture & style invariants', () => {
     expect(violations).toEqual([])
   })
 
-  it('forbids nesting PopoverTrigger / DropdownMenuTrigger / TooltipTrigger inside SimpleTooltip', () => {
+  it('forbids nesting PopoverTrigger / DropdownMenuTrigger inside SimpleTooltip / Tooltip / TooltipTrigger', () => {
     const violations: string[] = []
     for (const file of PARSED_VUES) {
-      if (!file.templateAst) continue
+      if (file.rel.startsWith('shared/ui/') || !file.templateAst) continue
       visitElements(file.templateAst, (el, ancestors) => {
         if (!POPPER_TRIGGER_COMPONENTS.has(el.tag)) return
-        const insideSimpleTooltip = ancestors.some((a) => a.tag === 'SimpleTooltip')
-        if (insideSimpleTooltip) {
-          violations.push(`${file.rel}:${el.loc.start.line} <${el.tag}> inside <SimpleTooltip>`)
+        if (el.tag === 'TooltipTrigger') {
+          if (ancestors.some((a) => a.tag === 'SimpleTooltip')) {
+            violations.push(`${file.rel}:${el.loc.start.line} <${el.tag}> inside <SimpleTooltip>`)
+          }
+          return
+        }
+        const insideTooltip = ancestors.some((a) => TOOLTIP_ANCESTOR_COMPONENTS.has(a.tag))
+        if (insideTooltip) {
+          violations.push(`${file.rel}:${el.loc.start.line} <${el.tag}> inside Tooltip ancestor`)
         }
       })
+    }
+    expect(violations).toEqual([])
+  })
+
+  it('forbids new redundant <TooltipProvider> wrappers outside App.vue (ratchet baseline)', () => {
+    const violations: string[] = []
+    for (const file of PARSED_VUES) {
+      if (file.rel === 'app/App.vue' || file.rel.startsWith('shared/ui/') || !file.templateAst) continue
+      const hits: string[] = []
+      visitElements(file.templateAst, (el) => {
+        if (el.tag === 'TooltipProvider') {
+          hits.push(`${file.rel}:${el.loc.start.line}`)
+        }
+      })
+      const allowed = TOOLTIP_PROVIDER_RATCHET[file.rel] ?? 0
+      if (hits.length > allowed) {
+        violations.push(`${file.rel}: found ${hits.length} <TooltipProvider> (allowed ${allowed})`)
+      }
     }
     expect(violations).toEqual([])
   })
