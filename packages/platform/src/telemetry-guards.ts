@@ -15,7 +15,7 @@ export const BUGSINK_IGNORE_ERRORS: Array<string | RegExp> = [
   /takeRecords/i,
   /analytics\.suki\.club/i,
   /Turnstile/i,
-  /SignalR|WebSocket closed|Server timeout elapsed/i,
+  /SignalR|WebSocket closed|WebSocket failed to connect|Handshake was canceled|OperationCanceledException|Server timeout elapsed/i,
   /backing store for indexedDB/i,
 ]
 

@@ -330,9 +330,9 @@ export default function LiveLotteryPage({ params, embedded = false }: LiveLotter
           </div>
         )}
 
-        <div className="min-h-0 flex-1 overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {displayUsers.length === 0 ? (
-            <div className="flex h-full items-center justify-center">
+            <div className="flex flex-1 items-center justify-center">
               <Empty
                 title={snapshot.isResult ? '未产生中奖用户' : '等待观众发送弹幕参与…'}
                 className={cn('py-4', tone.muted)}
@@ -341,7 +341,7 @@ export default function LiveLotteryPage({ params, embedded = false }: LiveLotter
           ) : snapshot.isResult && winners.length === 1 && winners[0] ? (
             <div
               className={cn(
-                'flex h-full flex-col items-center justify-center gap-2.5 p-4',
+                'flex flex-1 flex-col items-center justify-center gap-2.5 p-4',
                 tone.item,
               )}
             >
@@ -356,7 +356,7 @@ export default function LiveLotteryPage({ params, embedded = false }: LiveLotter
               )}
             </div>
           ) : mode === 'grid' ? (
-            <div className="grid auto-rows-min grid-cols-[repeat(auto-fill,minmax(112px,1fr))] content-start gap-1.5 overflow-y-auto">
+            <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(112px,1fr))] content-start gap-1.5 overflow-y-auto">
               {displayUsers.slice(0, 32).map((user) => (
                 <div
                   key={user.id}

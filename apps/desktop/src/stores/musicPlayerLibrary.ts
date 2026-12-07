@@ -61,42 +61,73 @@ export function libraryTrack(song: ResponseSongModel): DesktopMusicTrack {
   return { source: 'library', song, title: song.name, artist: song.author?.join(' / ') }
 }
 
+function legacyQueueId(entry: VueQueueEntry) {
+  const source = String(entry.music.sourceId ?? entry.music.id ?? entry.music.name)
+  const requester = String(entry.from?.uid ?? entry.from?.oid ?? entry.from?.name ?? '')
+  return entry.requestId || `vue-queue:${source}:${requester}:${entry.isPinned ? 'pinned' : 'normal'}`
+}
+
+function legacyHistoryId(entry: VueHistoryEntry | PreviousHistoryEntry) {
+  const track = 'title' in entry ? entry.title : entry.music.name
+  const artist = 'title' in entry ? entry.artist ?? '' : entry.music.author?.join('/') ?? ''
+  const requester = 'from' in entry ? entry.from?.name ?? '' : ''
+  return `vue-history:${entry.time}:${entry.status}:${track}:${artist}:${requester}`
+}
+
 async function importVueQueue(library: Library): Promise<Library> {
-  const oldQueue = await readPreviousDesktopKv<VueQueueEntry[]>(legacyQueueKey)
-  if (!Array.isArray(oldQueue)) return library
+  const [oldQueue, oldHistory] = await Promise.all([
+    readPreviousDesktopKv<VueQueueEntry[]>(legacyQueueKey),
+    readPreviousDesktopKv<VueHistoryEntry[]>(legacyHistoryKey),
+  ])
   const ids = new Set(library.queue.map((entry) => entry.id))
-  const imported: QueueEntry[] = []
-  for (const entry of oldQueue) {
-    if (!entry.music?.name) continue
-    const id = entry.requestId || crypto.randomUUID()
-    if (ids.has(id)) continue
-    ids.add(id)
-    imported.push({
-      id,
-      track: libraryTrack(entry.music),
-      requester: entry.from?.name,
-      requesterKey:
-        entry.from &&
-        (String(entry.from.uid || entry.from.oid || entry.from.name || '') || undefined),
-      pinned: entry.isPinned,
-    })
+  const importedQueue: QueueEntry[] = []
+  if (Array.isArray(oldQueue)) {
+    for (const entry of oldQueue) {
+      if (!entry.music?.name) continue
+      const id = legacyQueueId(entry)
+      if (ids.has(id)) continue
+      ids.add(id)
+      importedQueue.push({
+        id,
+        track: libraryTrack(entry.music),
+        requester: entry.from?.name,
+        requesterKey:
+          entry.from &&
+          (String(entry.from.uid || entry.from.oid || entry.from.name || '') || undefined),
+        pinned: entry.isPinned,
+      })
+    }
   }
-  const queue = [...library.queue, ...imported].toSorted(
-    (a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)),
-  )
-  const merged = { ...library, queue }
+  const historyIds = new Set(library.history.map((entry) => entry.id))
+  const importedHistory: MusicHistoryEntry[] = []
+  if (Array.isArray(oldHistory)) {
+    for (const entry of oldHistory) {
+      const id = legacyHistoryId(entry)
+      if (historyIds.has(id)) continue
+      const migrated = migrateHistory(entry, id)
+      if (!migrated) continue
+      historyIds.add(id)
+      importedHistory.push(migrated)
+    }
+  }
+  if (importedQueue.length === 0 && importedHistory.length === 0) return library
+  const merged = {
+    queue: [...library.queue, ...importedQueue].toSorted(
+      (a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)),
+    ),
+    history: [...library.history, ...importedHistory].slice(0, historyLimit),
+  }
   await saveLibrary(merged)
   return merged
 }
-
 function saveLibrary(library: Library): Promise<void> {
   return desktopKvSet<SavedLibrary>(libraryKey, { ...library, importedVueQueue: true })
 }
 
-function migrateHistory(entry: VueHistoryEntry | PreviousHistoryEntry): MusicHistoryEntry | null {
+function migrateHistory(entry: VueHistoryEntry | PreviousHistoryEntry, id: string = crypto.randomUUID()): MusicHistoryEntry | null {
   if (!Number.isFinite(entry.time) || (entry.status !== 'played' && entry.status !== 'cancelled'))
     return null
-  const base = { id: crypto.randomUUID(), time: entry.time, status: entry.status }
+  const base = { id, time: entry.time, status: entry.status }
   if ('title' in entry) {
     return { ...base, title: entry.title, artist: entry.artist, track: entry }
   }
@@ -114,7 +145,7 @@ function migrateHistory(entry: VueHistoryEntry | PreviousHistoryEntry): MusicHis
 
 async function loadLibrary(): Promise<Library> {
   const saved = await desktopKvGet<SavedLibrary>(libraryKey)
-  if (saved) return saved.importedVueQueue ? saved : importVueQueue(saved)
+  if (saved) return importVueQueue(saved)
   const [queue, previousHistory] = await Promise.all([
     desktopKvGet<QueueEntry[]>('client.musicPlayer.queue'),
     desktopKvGet<PreviousHistoryEntry[]>('client.musicPlayer.history'),

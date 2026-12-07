@@ -185,7 +185,7 @@ test('native backup writes a redacted archive, retains recent backups and runs a
   })
 })
 
-async function legacyBackup(corrupt = false) {
+async function legacyBackup(corrupt = false, additionalEntries: [string, unknown][] = []) {
   const zip = new JSZip()
   const payloads = {
     tauriStore: [
@@ -194,7 +194,7 @@ async function legacyBackup(corrupt = false) {
     ],
     persistKv: [
       'idb-persist-kv.json',
-      [['vtsuru:setting:danmaku-window', { displayStyle: 'text', showFansMedal: false }]],
+      [['vtsuru:setting:danmaku-window', { displayStyle: 'text', showFansMedal: false }], ...additionalEntries],
     ],
     autoActionConfig: [
       'idb-autoaction-config.json',
@@ -264,6 +264,60 @@ async function legacyBackup(corrupt = false) {
   }
 }
 
+test('restores Vue music over an initialized desktop library', async ({ page }) => {
+  const musicUrl = `${baseUrl()}/client/music-request?demo=1`
+  await page.goto(musicUrl)
+  await page.getByText('播放历史 (0)').waitFor()
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('vtsuru.desktop')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    try {
+      const transaction = db.transaction('kv', 'readwrite')
+      transaction.objectStore('kv').put({
+        key: 'client.musicPlayer.library',
+        value: {
+          importedVueQueue: true,
+          queue: [{ id: 'react', track: { title: 'React queue fixture', source: 'netease', songId: 20 } }],
+          history: [{ id: 'react', title: 'React history fixture', status: 'played', time: 1_791_000_000_000 }],
+        },
+      })
+      await new Promise<void>((resolve, reject) => {
+        transaction.oncomplete = () => resolve()
+        transaction.onerror = () => reject(transaction.error)
+      })
+    } finally {
+      db.close()
+    }
+  })
+  await page.reload()
+  await expect(page.getByRole('list', { name: '待播队列' })).toContainText('React queue fixture')
+  await expect(page.getByRole('list', { name: '播放历史' })).toContainText('React history fixture')
+
+  await page.goto(`${baseUrl()}/client/settings?demo=1`)
+  await page.getByRole('tab', { name: '备份与恢复' }).click()
+  const fixture = await legacyBackup(false, [
+    ['vtsuru:setting:music-request:waiting', [{ requestId: 'vue-request', isPinned: true, from: { uid: 42, name: 'Queue requester' }, music: { name: 'Vue queue fixture', from: 1, id: 13, author: ['Vue artist'] } }]],
+    ['vtsuru:setting:music-request:history', [{ music: { name: 'Vue history fixture', from: 1, id: 14, author: ['Vue artist'] }, from: { name: 'History requester' }, status: 'played', time: 1_790_000_000_000 }]],
+  ])
+  await page.getByLabel('备份 ZIP 文件').setInputFiles(fixture)
+  const dialog = page.getByRole('dialog', { name: '恢复备份' })
+  await dialog.getByRole('button', { name: '恢复所选配置' }).click()
+  await page.getByRole('button', { name: '重新加载以应用全部设置' }).click()
+  await page.goto(musicUrl)
+  const queue = page.getByRole('list', { name: '待播队列' })
+  await expect(queue.getByRole('listitem')).toHaveCount(1)
+  await expect(queue).toContainText('Vue queue fixture')
+  await expect(queue).toContainText('Queue requester')
+  await expect(queue.getByText('置顶', { exact: true })).toBeVisible()
+  const history = page.getByRole('list', { name: '播放历史' })
+  await expect(history.getByRole('listitem')).toHaveCount(1)
+  await expect(history).toContainText('Vue history fixture')
+  await expect(history).toContainText('History requester')
+  await expect(history.getByRole('button', { name: '再次加入' })).toBeEnabled()
+})
 test('legacy backup validates modules and restores only selected data across reload', async ({
   page,
 }, info) => {
