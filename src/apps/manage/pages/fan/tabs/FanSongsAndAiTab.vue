@@ -26,9 +26,15 @@ import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
 
-const props = defineProps<{
-  detail: FanDetailResponse
-}>()
+const props = withDefaults(
+  defineProps<{
+    detail: FanDetailResponse
+    wide?: boolean
+  }>(),
+  {
+    wide: false,
+  },
+)
 
 const emit = defineEmits<{
   refreshed: [detail: FanDetailResponse]
@@ -172,7 +178,11 @@ function formatDate(iso?: string | null) {
 </script>
 
 <template>
-  <div class="p-4 space-y-4">
+  <div
+    class="p-4"
+    :class="wide ? 'grid grid-cols-1 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-5 items-start' : 'space-y-4'"
+  >
+    <div class="space-y-4 min-w-0">
     <!-- 专属关联曲目 -->
     <div class="rounded-lg border border-border bg-card p-3.5 space-y-3">
       <div class="text-xs font-semibold flex items-center gap-1.5">
@@ -180,38 +190,43 @@ function formatDate(iso?: string | null) {
         专属关联曲目（{{ detail.exclusiveSongs.length }}）
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-[1fr_110px_100px_auto] gap-1.5 items-center">
+      <div class="space-y-1.5">
         <Input
           v-model="newSongName"
           placeholder="歌曲名称（如：下一个天亮）"
           @keyup.enter.prevent="handleAddSong()"
         />
-        <Input
-          v-model="newSongArtist"
-          placeholder="歌手（选填）"
-        />
-        <Select v-model="newSongScene">
-          <SelectTrigger class="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem
-              v-for="t in SCENE_TAGS"
-              :key="t"
-              :value="t"
-            >
-              {{ t }}
-            </SelectItem>
-          </SelectContent>
-        </Select>
-        <Button
-          variant="secondary"
-          :disabled="addingSong || !newSongName.trim()"
-          @click="handleAddSong()"
-        >
-          <Plus class="size-3.5 mr-1" />
-          关联
-        </Button>
+        <div class="flex items-center gap-1.5">
+          <Input
+            v-model="newSongArtist"
+            class="flex-1 min-w-0"
+            placeholder="歌手（选填）"
+            @keyup.enter.prevent="handleAddSong()"
+          />
+          <Select v-model="newSongScene">
+            <SelectTrigger class="w-24 shrink-0">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem
+                v-for="t in SCENE_TAGS"
+                :key="t"
+                :value="t"
+              >
+                {{ t }}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+          <Button
+            variant="secondary"
+            class="shrink-0"
+            :disabled="addingSong || !newSongName.trim()"
+            @click="handleAddSong()"
+          >
+            <Plus class="size-3.5 mr-1" />
+            关联
+          </Button>
+        </div>
       </div>
 
       <!-- 从真实点歌记录一键关联 -->
@@ -380,9 +395,10 @@ function formatDate(iso?: string | null) {
         description="点击右上角「生成画像」即可基于本直播间弹幕与自填名片自动归纳印象与共同话题"
       />
     </div>
+    </div>
 
     <!-- 待确认候选情报 -->
-    <div class="space-y-2.5">
+    <div class="space-y-2.5 min-w-0">
       <div class="text-xs font-semibold text-foreground flex items-center gap-1.5">
         <AlertTriangle class="size-3.5 text-amber-500" />
         待确认 AI 候选情报（{{ detail.pendingFacts.length }}）

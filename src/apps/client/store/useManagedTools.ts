@@ -136,8 +136,8 @@ export const useManagedTools = defineStore('managedTools', () => {
       config.value = {
         ...structuredClone(DEFAULT_CONFIG),
         ...saved,
-        obsLaunch: { ...DEFAULT_CONFIG.obsLaunch, ...(saved.obsLaunch ?? {}) },
-        vtsLaunch: { ...DEFAULT_CONFIG.vtsLaunch, ...(saved.vtsLaunch ?? {}) },
+        obsLaunch: { ...DEFAULT_CONFIG.obsLaunch, ...saved.obsLaunch },
+        vtsLaunch: { ...DEFAULT_CONFIG.vtsLaunch, ...saved.vtsLaunch },
       }
     }
     if (featureCheck.value.supported) {

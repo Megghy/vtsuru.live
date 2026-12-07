@@ -47,8 +47,8 @@ function onDragEnd() {
       <Button
         v-if="speakQueue.length > 0"
         variant="ghost"
-        size="sm"
-        class="h-6 text-xs text-destructive hover:bg-destructive/10 ml-auto gap-1 px-2"
+        size="xs"
+        class="text-destructive hover:bg-destructive/10 ml-auto gap-1 px-2"
         @click="speakQueue.splice(0)"
       >
         <Dismiss20Filled class="size-3.5" />

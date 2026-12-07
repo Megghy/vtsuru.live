@@ -36,9 +36,15 @@ import { NumberField } from '@/shared/ui/number-field'
 import { Separator } from '@/shared/ui/separator'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
 
-const props = defineProps<{
-  detail: FanDetailResponse
-}>()
+const props = withDefaults(
+  defineProps<{
+    detail: FanDetailResponse
+    wide?: boolean
+  }>(),
+  {
+    wide: false,
+  },
+)
 
 const emit = defineEmits<{
   refreshed: [detail: FanDetailResponse]
@@ -248,7 +254,11 @@ function formatDate(iso?: string | null) {
 </script>
 
 <template>
-  <div class="p-4 space-y-4">
+  <div
+    class="p-4"
+    :class="wide ? 'grid grid-cols-1 xl:grid-cols-2 gap-5 items-start' : 'space-y-4'"
+  >
+    <div class="space-y-4 min-w-0">
     <!-- 约定与待办 -->
     <div class="space-y-2.5 rounded-lg border border-border bg-card p-3">
       <div class="flex-between gap-2">
@@ -258,24 +268,30 @@ function formatDate(iso?: string | null) {
         </div>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-[1fr_140px_auto] gap-1.5 items-center">
+      <div class="space-y-1.5">
         <Input
           v-model="newTodoText"
           placeholder="记录答应过的事（如：学唱《晴天》、寄舰长明信片）"
           @keyup.enter.prevent="handleAddTodo"
         />
-        <Input
-          v-model="newTodoDue"
-          type="date"
-        />
-        <Button
-          variant="secondary"
-          :disabled="addingTodo || !newTodoText.trim()"
-          @click="handleAddTodo"
-        >
-          <Plus class="size-3.5 mr-1" />
-          添加待办
-        </Button>
+        <div class="flex flex-wrap items-center justify-between gap-1.5">
+          <div class="flex items-center gap-1.5">
+            <span class="text-[11px] text-muted-foreground shrink-0">截止</span>
+            <Input
+              v-model="newTodoDue"
+              type="date"
+              class="w-36"
+            />
+          </div>
+          <Button
+            variant="secondary"
+            :disabled="addingTodo || !newTodoText.trim()"
+            @click="handleAddTodo"
+          >
+            <Plus class="size-3.5 mr-1" />
+            添加待办
+          </Button>
+        </div>
       </div>
 
       <div
@@ -295,29 +311,34 @@ function formatDate(iso?: string | null) {
           />
 
           <template v-if="editingTodoId === todo.id">
-            <div class="flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-[1fr_132px_auto_auto] gap-1.5 items-center">
+            <div class="flex-1 min-w-0 space-y-1.5">
               <Input
                 v-model="editingTodoText"
                 @keyup.enter.prevent="saveEditTodo"
               />
-              <Input
-                v-model="editingTodoDue"
-                type="date"
-              />
-              <Button
-                size="xs"
-                @click="saveEditTodo"
-              >
-                <Check class="size-3 mr-1" />
-                保存
-              </Button>
-              <Button
-                size="xs"
-                variant="ghost"
-                @click="editingTodoId = null"
-              >
-                取消
-              </Button>
+              <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <Input
+                  v-model="editingTodoDue"
+                  type="date"
+                  class="w-36"
+                />
+                <div class="flex items-center gap-1">
+                  <Button
+                    size="xs"
+                    @click="saveEditTodo"
+                  >
+                    <Check class="size-3 mr-1" />
+                    保存
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    @click="editingTodoId = null"
+                  >
+                    取消
+                  </Button>
+                </div>
+              </div>
             </div>
           </template>
           <template v-else>
@@ -408,43 +429,55 @@ function formatDate(iso?: string | null) {
         </div>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-[1fr_132px_92px_auto_auto] gap-1.5 items-center">
+      <div class="space-y-1.5">
         <Input
           v-model="newAnnTitle"
-          placeholder="名称（如：初见 / 16级灯牌）"
+          placeholder="纪念日名称（如：初见 / 16级灯牌）"
         />
-        <Input
-          v-model="newAnnDate"
-          type="date"
-        />
-        <SimpleTooltip content="提前提醒天数">
-          <div class="min-w-0">
-            <NumberField
-              v-model="newAnnRemindDays"
-              :min="0"
-              :max="60"
-              :show-buttons="false"
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <Input
+              v-model="newAnnDate"
+              type="date"
+              class="w-36"
             />
+            <SimpleTooltip content="提前提醒天数">
+              <div class="flex items-center gap-1 shrink-0">
+                <span class="text-[11px] text-muted-foreground whitespace-nowrap">提前</span>
+                <div class="w-16">
+                  <NumberField
+                    v-model="newAnnRemindDays"
+                    :min="0"
+                    :max="60"
+                    :show-buttons="false"
+                  />
+                </div>
+                <span class="text-[11px] text-muted-foreground whitespace-nowrap">天</span>
+              </div>
+            </SimpleTooltip>
+            <label class="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground cursor-pointer whitespace-nowrap shrink-0 select-none">
+              <Checkbox
+                :model-value="newAnnRepeat"
+                @update:model-value="newAnnRepeat = Boolean($event)"
+              />
+              <span>每年</span>
+            </label>
           </div>
-        </SimpleTooltip>
-        <label class="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground cursor-pointer px-1">
-          <Checkbox
-            :model-value="newAnnRepeat"
-            @update:model-value="newAnnRepeat = Boolean($event)"
-          />
-          <span>每年</span>
-        </label>
-        <Button
-          variant="secondary"
-          :disabled="savingAnn"
-          @click="handleAddAnniversary"
-        >
-          <Plus class="size-3.5 mr-1" />
-          添加
-        </Button>
+          <Button
+            variant="secondary"
+            class="shrink-0"
+            :disabled="savingAnn"
+            @click="handleAddAnniversary"
+          >
+            <Plus class="size-3.5 mr-1" />
+            添加
+          </Button>
+        </div>
       </div>
     </div>
+    </div>
 
+    <div class="space-y-4 min-w-0">
     <!-- 关系记录 / 记忆片段（支持搜索、编辑、一键转待办） -->
     <div class="space-y-2.5">
       <div class="flex-between gap-2 flex-wrap">
@@ -580,5 +613,6 @@ function formatDate(iso?: string | null) {
         </div>
       </div>
     </template>
+    </div>
   </div>
 </template>

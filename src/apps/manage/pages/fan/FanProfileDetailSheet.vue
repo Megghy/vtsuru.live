@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Crown,
+  ExternalLink,
   Eye,
   EyeOff,
   Heart,
@@ -14,6 +15,7 @@ import {
   Star,
 } from 'lucide-vue-next'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
 import {
@@ -27,6 +29,16 @@ import AssistantTriggerButton from '@/apps/assistant/components/AssistantTrigger
 import { onAssistantProposalExecuted } from '@/apps/assistant/events/assistantEvents'
 import { useFanPrivacy } from '@/shared/composables/useFanPrivacy'
 import { broadcastFanProfileSync } from '@/shared/composables/useFanProfileSync'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/shared/ui/alert-dialog'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Checkbox } from '@/shared/ui/checkbox'
@@ -42,6 +54,9 @@ import FanBasicTab from './tabs/FanBasicTab.vue'
 import FanRecordsTab from './tabs/FanRecordsTab.vue'
 import FanSongsAndAiTab from './tabs/FanSongsAndAiTab.vue'
 import FanTodosAndNotesTab from './tabs/FanTodosAndNotesTab.vue'
+import { invalidateCachedFanDetail, setCachedFanDetail } from './useFanDetailCache'
+
+const router = useRouter()
 
 const props = withDefaults(
   defineProps<{
@@ -118,6 +133,7 @@ async function loadDetail() {
     const res = await getFanDetail({ ouid: props.ouid || undefined, uid: props.uid || undefined })
     if (res.code === 200 && res.data) {
       detail.value = res.data
+      setCachedFanDetail(res.data)
       birthdayRevealed.value = false
       basicFormDirty.value = false
     } else {
@@ -139,6 +155,10 @@ onMounted(() => {
 })
 onUnmounted(() => {
   offAssistantProposal?.()
+  if (discardResolver) {
+    discardResolver(false)
+    discardResolver = null
+  }
 })
 
 watch(
@@ -151,20 +171,49 @@ watch(
   { immediate: true },
 )
 
-function confirmDiscardIfNeeded(): boolean {
-  if (!basicFormDirty.value) return true
-  return window.confirm('基础档案有尚未保存的修改，确定放弃修改吗？')
+const discardDialogOpen = ref(false)
+let discardResolver: ((confirmed: boolean) => void) | null = null
+
+function confirmDiscardIfNeeded(): Promise<boolean> {
+  if (!basicFormDirty.value) return Promise.resolve(true)
+  discardDialogOpen.value = true
+  return new Promise<boolean>((resolve) => {
+    discardResolver = resolve
+  })
 }
 
-function handleOpenChange(nextOpen: boolean) {
-  if (!nextOpen && !confirmDiscardIfNeeded()) return
+function resolveDiscard(confirmed: boolean) {
+  discardDialogOpen.value = false
+  if (confirmed) {
+    basicFormDirty.value = false
+  }
+  const resolver = discardResolver
+  discardResolver = null
+  resolver?.(confirmed)
+}
+
+async function handleOpenChange(nextOpen: boolean) {
+  if (!nextOpen) {
+    const ok = await confirmDiscardIfNeeded()
+    if (!ok) return
+  }
   emit('update:open', nextOpen)
 }
 
-function handleNavigate(dir: 'prev' | 'next') {
-  if (!confirmDiscardIfNeeded()) return
+async function handleNavigate(dir: 'prev' | 'next') {
+  const ok = await confirmDiscardIfNeeded()
+  if (!ok) return
   if (dir === 'prev') emit('prev')
   else emit('next')
+}
+
+async function openFullWorkspace() {
+  if (!detail.value) return
+  const ok = await confirmDiscardIfNeeded()
+  if (!ok) return
+  const targetOuid = detail.value.canonicalOUId
+  emit('update:open', false)
+  void router.push({ name: 'manage-fans', params: { ouid: targetOuid } })
 }
 
 async function handleToggleStar() {
@@ -206,6 +255,7 @@ async function handleQuickSubmit() {
     if (res.code === 200) {
       const asTodo = quickAsTodo.value
       quickInput.value = ''
+      invalidateCachedFanDetail(detail.value.canonicalOUId)
       await loadDetail()
       emit('updated')
       broadcastFanProfileSync('updated', detail.value.canonicalOUId)
@@ -407,8 +457,19 @@ function guardName(level: number) {
                 :entity-label="displayName"
                 :extra="detail.uId ? { uid: String(detail.uId) } : undefined"
                 :prompt="`结合粉丝「${displayName}」(OUId=${detail.canonicalOUId}) 的完整档案、共同梗与忌讳，帮我写一段走心的感谢信/生日祝福，或整理需要跟进的约定待办`"
-                display-mode="dock"
+                display-mode="dialog"
               />
+
+              <SimpleTooltip content="在粉丝档案工作台打开完整视图">
+                <Button
+                  variant="outline"
+                  size="xs"
+                  @click="openFullWorkspace"
+                >
+                  <ExternalLink class="size-3 mr-1" />
+                  完整档案
+                </Button>
+              </SimpleTooltip>
 
               <Button
                 variant="outline"
@@ -563,7 +624,6 @@ function guardName(level: number) {
             <span>记待办</span>
           </label>
           <Button
-            size="sm"
             :disabled="submittingQuick || !quickInput.trim()"
             @click="handleQuickSubmit"
           >
@@ -587,4 +647,22 @@ function guardName(level: number) {
     v-model:open="bookletOpen"
     :detail="detail"
   />
+
+  <AlertDialog
+    :open="discardDialogOpen"
+    @update:open="(v) => !v && resolveDiscard(false)"
+  >
+    <AlertDialogContent>
+      <AlertDialogHeader>
+        <AlertDialogTitle>放弃未保存的修改？</AlertDialogTitle>
+        <AlertDialogDescription>
+          当前基础档案表单还有尚未保存的改动，继续操作将丢失这些修改。
+        </AlertDialogDescription>
+      </AlertDialogHeader>
+      <AlertDialogFooter>
+        <AlertDialogCancel @click="resolveDiscard(false)">留在此处</AlertDialogCancel>
+        <AlertDialogAction @click="resolveDiscard(true)">放弃修改</AlertDialogAction>
+      </AlertDialogFooter>
+    </AlertDialogContent>
+  </AlertDialog>
 </template>

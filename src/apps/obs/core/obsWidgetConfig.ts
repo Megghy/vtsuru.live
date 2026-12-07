@@ -579,7 +579,7 @@ export function mergeAppearanceConfig(
     presetId: presetBase.presetId,
     surface: {
       ...presetBase.surface,
-      ...(raw?.surface ?? {}),
+      ...raw?.surface,
       backdropBlur: clampNumber(raw?.surface?.backdropBlur, 0, 40, presetBase.surface.backdropBlur),
       borderWidth: clampNumber(raw?.surface?.borderWidth, 0, 6, presetBase.surface.borderWidth),
       borderRadius: clampNumber(raw?.surface?.borderRadius, 0, 32, presetBase.surface.borderRadius),
@@ -587,19 +587,19 @@ export function mergeAppearanceConfig(
     },
     itemCard: {
       ...presetBase.itemCard,
-      ...(raw?.itemCard ?? {}),
+      ...raw?.itemCard,
       borderWidth: clampNumber(raw?.itemCard?.borderWidth, 0, 6, presetBase.itemCard.borderWidth),
       borderRadius: clampNumber(raw?.itemCard?.borderRadius, 0, 32, presetBase.itemCard.borderRadius),
     },
     layout: {
       ...presetBase.layout,
-      ...(raw?.layout ?? {}),
+      ...raw?.layout,
       maxItems: clampNumber(raw?.layout?.maxItems, 0, 50, presetBase.layout.maxItems),
       scrollSpeed: clampNumber(raw?.layout?.scrollSpeed, 0.25, 3, presetBase.layout.scrollSpeed),
     },
     typography: {
       ...presetBase.typography,
-      ...(raw?.typography ?? {}),
+      ...raw?.typography,
       fontSize: clampNumber(raw?.typography?.fontSize, 11, 36, presetBase.typography.fontSize),
       lineHeight: clampNumber(raw?.typography?.lineHeight, 1.1, 2.0, presetBase.typography.lineHeight),
       textStrokeWidth: clampNumber(raw?.typography?.textStrokeWidth, 0, 4, presetBase.typography.textStrokeWidth),
@@ -616,7 +616,7 @@ export function mergeObsWidgetConfig<TContent extends object>(
   if (!raw) return base
   const mergedContent: TContent = {
     ...base.content,
-    ...(raw.content ?? {}),
+    ...raw.content,
   }
   return {
     appearance: mergeAppearanceConfig(raw.appearance, base.appearance.presetId),

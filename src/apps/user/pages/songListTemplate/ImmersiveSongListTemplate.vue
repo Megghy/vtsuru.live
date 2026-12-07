@@ -267,7 +267,6 @@ const externalSelectedLink = computed(() => (selectedSong.value ? getSongExterna
             <Button
               v-if="playableSelectedUrl"
               variant="secondary"
-              size="sm"
               class="gap-1.5"
               :disabled="isLrcLoading === selectedSong.key"
               @click="playSong(selectedSong)"
@@ -295,7 +294,6 @@ const externalSelectedLink = computed(() => (selectedSong.value ? getSongExterna
             >
               <Button
                 variant="outline"
-                size="sm"
                 class="gap-1.5"
               >
                 <ExternalLink class="size-3.5" />

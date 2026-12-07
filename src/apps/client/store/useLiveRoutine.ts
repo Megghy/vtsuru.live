@@ -112,8 +112,8 @@ export const useLiveRoutine = defineStore('liveRoutine', () => {
     const saved = await tauriStore.get<Partial<LiveRoutineConfig>>(STORAGE_KEY)
     if (saved) {
       config.value = {
-        start: { ...DEFAULT_ROUTINE_CONFIG.start, ...(saved.start ?? {}) },
-        stop: { ...DEFAULT_ROUTINE_CONFIG.stop, ...(saved.stop ?? {}) },
+        start: { ...DEFAULT_ROUTINE_CONFIG.start, ...saved.start },
+        stop: { ...DEFAULT_ROUTINE_CONFIG.stop, ...saved.stop },
       }
     }
   }

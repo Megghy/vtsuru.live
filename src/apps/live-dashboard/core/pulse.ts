@@ -27,7 +27,7 @@ function normalizePhrase(raw: string): string {
 }
 
 export function computeDanmakuPulse(events: readonly DashboardEvent[], now = Date.now()): DanmakuPulseSnapshot {
-  const buckets = new Array<number>(BUCKET_COUNT).fill(0)
+  const buckets = Array.from<number>({ length: BUCKET_COUNT }).fill(0)
   const windowStart = now - BUCKET_COUNT * BUCKET_MS
   const hotStart = now - HOT_WINDOW_MS
   const counts = new Map<string, { display: string; count: number }>()

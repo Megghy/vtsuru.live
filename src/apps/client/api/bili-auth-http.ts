@@ -157,7 +157,7 @@ export async function biliPostJson<T>(
   },
 ): Promise<T> {
   const auth = options?.auth ?? (await getMainBiliAuth())
-  const query = { ...(options?.query ?? {}) }
+  const query = { ...options?.query }
   if (options?.appendCsrfToQuery !== false && query.csrf === undefined) {
     query.csrf = auth.csrf
   }

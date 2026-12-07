@@ -24,9 +24,15 @@ import { Button } from '@/shared/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
 
-const props = defineProps<{
-  detail: FanDetailResponse
-}>()
+const props = withDefaults(
+  defineProps<{
+    detail: FanDetailResponse
+    wide?: boolean
+  }>(),
+  {
+    wide: false,
+  },
+)
 
 const router = useRouter()
 const { privacyMode, formatPrice } = useFanPrivacy()
@@ -196,31 +202,34 @@ function eventTypeLabel(t: EventDataTypes) {
       </div>
     </div>
 
-    <!-- ClickHouse 历史弹幕明细 -->
-    <div class="space-y-2">
-      <div class="flex-between gap-2">
-        <div class="text-xs font-semibold flex items-center gap-1.5">
-          <MessageSquare class="size-3.5 text-brand" />
-          历史互动明细
+    <!-- 宽屏双列主体：左列 ClickHouse 历史互动明细 / 右列场次与跨模块足迹 -->
+    <div :class="wide ? 'grid grid-cols-1 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-5 items-start' : 'space-y-4'">
+      <!-- ClickHouse 历史弹幕明细 -->
+      <div class="space-y-2 min-w-0">
+        <div class="flex-between gap-2">
+          <div class="text-xs font-semibold flex items-center gap-1.5">
+            <MessageSquare class="size-3.5 text-brand" />
+            历史互动明细
+          </div>
+          <Select v-model="dmFilterType">
+            <SelectTrigger class="w-28">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">全部类型</SelectItem>
+              <SelectItem :value="String(EventDataTypes.Message)">弹幕</SelectItem>
+              <SelectItem :value="String(EventDataTypes.SC)">醒目留言</SelectItem>
+              <SelectItem :value="String(EventDataTypes.Gift)">礼物</SelectItem>
+              <SelectItem :value="String(EventDataTypes.Guard)">大航海</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
-        <Select v-model="dmFilterType">
-          <SelectTrigger class="w-28">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部类型</SelectItem>
-            <SelectItem :value="String(EventDataTypes.Message)">弹幕</SelectItem>
-            <SelectItem :value="String(EventDataTypes.SC)">醒目留言</SelectItem>
-            <SelectItem :value="String(EventDataTypes.Gift)">礼物</SelectItem>
-            <SelectItem :value="String(EventDataTypes.Guard)">大航海</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
 
-      <div
-        v-if="dmList.length > 0"
-        class="rounded-md border border-border divide-y divide-border max-h-[280px] overflow-y-auto scrollbar-thin"
-      >
+        <div
+          v-if="dmList.length > 0"
+          class="rounded-md border border-border divide-y divide-border overflow-y-auto scrollbar-thin"
+          :class="wide ? 'max-h-[540px]' : 'max-h-[280px]'"
+        >
         <div
           v-for="(dm, idx) in dmList"
           :key="`${dm.time}-${idx}`"
@@ -254,9 +263,10 @@ function eventTypeLabel(t: EventDataTypes) {
       >
         {{ dmLoading ? '加载中...' : '加载更多历史弹幕' }}
       </Button>
-    </div>
+      </div>
 
-    <!-- 近期参与场次 -->
+      <div class="space-y-4 min-w-0">
+      <!-- 近期参与场次 -->
     <div
       v-if="detail.recentLives.length > 0"
       class="space-y-1.5"
@@ -363,6 +373,8 @@ function eventTypeLabel(t: EventDataTypes) {
             A: {{ q.answer }}
           </p>
         </div>
+      </div>
+    </div>
       </div>
     </div>
   </div>

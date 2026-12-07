@@ -28,6 +28,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Spin } from '@/shared/ui/spin'
 import { Textarea } from '@/shared/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 
 import GoogleFontBrowserRow from './GoogleFontBrowserRow.vue'
 
@@ -350,9 +351,11 @@ function onScriptChange(val: unknown) {
         >
           <div class="space-y-2.5 flex-1 flex flex-col min-h-0">
             <div class="space-y-1">
-              <div class="text-sm font-semibold text-foreground truncate" :title="activeEntry.label">
-                {{ activeEntry.label }}
-              </div>
+              <SimpleTooltip :content="activeEntry.label">
+                <div class="text-sm font-semibold text-foreground truncate">
+                  {{ activeEntry.label }}
+                </div>
+              </SimpleTooltip>
               <div class="flex flex-wrap items-center gap-1">
                 <Badge
                   v-if="activeScriptBadge"

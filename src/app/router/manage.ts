@@ -145,7 +145,7 @@ const manageRoute: RouteRecordRaw = {
       },
     },
     {
-      path: 'fans',
+      path: 'fans/:ouid?',
       name: 'manage-fans',
       component: async () => import('@/apps/manage/pages/fan/FanProfileManageView.vue'),
       meta: {

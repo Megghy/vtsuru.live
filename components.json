@@ -4,7 +4,7 @@
   "typescript": true,
   "tailwind": {
     "config": "",
-    "css": "src/shared/styles/shadcn-theme.css",
+    "css": "",
     "baseColor": "zinc",
     "cssVariables": true
   },

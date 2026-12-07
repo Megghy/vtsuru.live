@@ -43,6 +43,7 @@ import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { formatCountdown, remainingMs } from '@/shared/utils/countdown'
 import { formatContribution, getVoteStandings } from '@/shared/utils/voteStandings'
 
@@ -324,9 +325,11 @@ function handleMerge(sourceText: string, targetText: string) {
               <span class="flex-center size-5 shrink-0 rounded bg-muted text-[11px] font-semibold text-muted-foreground tabular-nums">
                 {{ idx + 1 }}
               </span>
-              <span class="font-medium text-sm truncate" :title="option.text">
-                {{ option.text }}
-              </span>
+              <SimpleTooltip :content="option.text">
+                <span class="font-medium text-sm truncate">
+                  {{ option.text }}
+                </span>
+              </SimpleTooltip>
               <Badge
                 v-if="isLeader(option.text)"
                 variant="secondary"

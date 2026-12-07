@@ -472,7 +472,7 @@ export async function executeHostStreamProxy(req: RpcStreamProxyRequest): Promis
       throw new Error('无法解析 B 站 DASH 音轨地址')
     }
     targetUrl = resolved.url
-    targetHeaders = { ...resolved.headers, ...(req.headers ?? {}) }
+    targetHeaders = { ...resolved.headers, ...req.headers }
   }
 
   if (!targetUrl) {
