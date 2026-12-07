@@ -1,6 +1,6 @@
 import { onScopeDispose } from 'vue'
 
-import type { PngtuberExpression, PngtuberRuntime } from '@/shared/pngtuber/types'
+import type { PngtuberExpression, PngtuberRuntime } from '@/domains/pngtuber/types'
 
 /** Browser hotkeys deliberately ignore editable targets and release holds on focus loss. */
 export function usePngtuberHotkeys(options: {

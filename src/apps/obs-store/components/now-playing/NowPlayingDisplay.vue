@@ -7,10 +7,10 @@ import type { PlaybackSyncState, WaitingMusicModel } from '@/api/generated/model
 import { getApiLiveRequestPlaybackState } from '@/api/generated/live-request/live-request'
 import { getApiMusicRequestGetWaiting } from '@/api/generated/music-request/music-request'
 import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
-import { useObsRealtimeSync } from '@/apps/obs/composables/useObsRealtimeSync'
-import { resolveFontFamilyCss, useGoogleFont } from '@/apps/user-page/googleFonts'
+import { useObsRealtimeSync } from '@/domains/obs/useObsRealtimeSync'
+import { resolveFontFamilyCss, useGoogleFont } from '@/shared/fonts/googleFonts'
 import { AVATAR_URL } from '@/shared/config'
-import { fetchUnifiedSyncedLyric, type SyncedLyricLine } from '@/shared/utils/lyric'
+import { fetchUnifiedSyncedLyric, type SyncedLyricLine } from '@/domains/music/lyric'
 
 import {
   computeElapsedSec,

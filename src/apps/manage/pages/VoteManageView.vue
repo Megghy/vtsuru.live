@@ -31,11 +31,11 @@ import VoteCreatePanel from '@/apps/manage/components/vote/VoteCreatePanel.vue'
 import VoteHistoryPanel from '@/apps/manage/components/vote/VoteHistoryPanel.vue'
 import VotePreviewPanel from '@/apps/manage/components/vote/VotePreviewPanel.vue'
 import VoteSettingsDialog from '@/apps/manage/components/vote/VoteSettingsDialog.vue'
-import { useVoteDanmakuBridge } from '@/composables/useVoteDanmakuBridge'
+import { useVoteDanmakuBridge } from '@/domains/vote/useVoteDanmakuBridge'
 import { Button } from '@/shared/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { mergeCloudAndLocalTemplates, useVoteTemplates } from '@/shared/utils/votePresets'
-import { useDanmakuClient } from '@/store/useDanmakuClient'
+import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 
 const PAGE_SIZE = 20
 

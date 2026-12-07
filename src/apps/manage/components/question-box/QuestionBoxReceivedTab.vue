@@ -22,7 +22,7 @@ import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import type { ResponseQAInfoToTarget } from '@/api/generated/model'
-import QuestionItems from '@/components/QuestionItems.vue'
+import QuestionItems from '@/domains/question-box/QuestionItems.vue'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -45,8 +45,8 @@ import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Separator } from '@/shared/ui/separator'
 import { Skeleton } from '@/shared/ui/skeleton'
-import type { SortMode } from '@/store/useQuestionBox'
-import { useQuestionBox } from '@/store/useQuestionBox'
+import type { SortMode } from '@/domains/question-box/useQuestionBox'
+import { useQuestionBox } from '@/domains/question-box/useQuestionBox'
 
 const emit = defineEmits<{
   (e: 'reply', item: ResponseQAInfoToTarget): void

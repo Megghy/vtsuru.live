@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import DataTrending24Regular from '@vicons/fluent/es/DataTrending24Regular'
+import { ChartLine as DataTrending24Regular } from 'lucide-vue-next'
 import { BarChart, LineChart, PieChart } from 'echarts/charts'
 import {
   DataZoomComponent,

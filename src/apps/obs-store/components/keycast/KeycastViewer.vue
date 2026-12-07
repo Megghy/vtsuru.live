@@ -1,10 +1,5 @@
 <script setup lang="ts">
-import ArrowCounterclockwise24Regular from '@vicons/fluent/es/ArrowCounterclockwise24Regular'
-import Checkmark24Regular from '@vicons/fluent/es/Checkmark24Regular'
-import Copy24Regular from '@vicons/fluent/es/Copy24Regular'
-import Keyboard24Regular from '@vicons/fluent/es/Keyboard24Regular'
-import Play24Regular from '@vicons/fluent/es/Play24Regular'
-import Stop24Regular from '@vicons/fluent/es/Stop24Regular'
+import { Check, Copy, Keyboard, Play, RotateCcw, Square } from 'lucide-vue-next'
 import { useClipboard } from '@vueuse/core'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -400,11 +395,11 @@ onBeforeUnmount(() => {
               class="gap-1.5"
               @click="copyObsUrl"
             >
-              <Checkmark24Regular
+              <Check
                 v-if="copied"
                 class="size-4"
               />
-              <Copy24Regular
+              <Copy
                 v-else
                 class="size-4"
               />
@@ -470,7 +465,7 @@ onBeforeUnmount(() => {
         <div class="rounded-lg border border-border bg-muted/20 p-3.5 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <span class="text-xs font-semibold text-foreground flex items-center gap-1.5">
-              <Keyboard24Regular class="size-4 text-primary" />
+              <Keyboard class="size-4 text-primary" />
               按键捕获与仿真控制台
             </span>
             <div class="flex flex-wrap items-center gap-4">
@@ -484,11 +479,11 @@ onBeforeUnmount(() => {
                 class="gap-1"
                 @click="toggleSimulation"
               >
-                <Stop24Regular
+                <Square
                   v-if="isSimulating"
                   class="size-3.5"
                 />
-                <Play24Regular
+                <Play
                   v-else
                   class="size-3.5"
                 />
@@ -538,7 +533,7 @@ onBeforeUnmount(() => {
               class="gap-1 text-muted-foreground"
               @click="handleClear"
             >
-              <ArrowCounterclockwise24Regular class="size-3.5" />
+              <RotateCcw class="size-3.5" />
               重置计数与画面
             </Button>
           </div>

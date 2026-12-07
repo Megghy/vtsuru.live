@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import ImageOutline from '@vicons/ionicons5/es/ImageOutline'
-import TextOutline from '@vicons/ionicons5/es/TextOutline'
-import TrashOutline from '@vicons/ionicons5/es/TrashOutline'
+import { Image, Trash2, Type } from 'lucide-vue-next'
 import { useDropZone, useFileDialog } from '@vueuse/core'
 import { saveAs } from 'file-saver'
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
@@ -9,7 +7,7 @@ import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import CanvasEditor from '@/apps/manage/components/tools/CanvasEditor.vue'
 import type { EditorLayer, ImageLayer, TextLayer } from '@/apps/manage/components/tools/CanvasEditor.vue'
 import RemoveBgDialog from '@/apps/manage/components/tools/RemoveBgDialog.vue'
-import { useLocalFonts, markFontUsed } from '@/composables/useLocalFonts'
+import { useLocalFonts, markFontUsed } from '@/apps/manage/composables/useLocalFonts'
 import GoogleFontPicker from '@/shared/components/GoogleFontPicker.vue'
 import { trackManageToolSuccess } from '@/shared/services/analytics'
 import { Button } from '@/shared/ui/button'
@@ -151,7 +149,7 @@ async function onRemoveBgConfirm(blob: Blob) {
         @click="() => openBgPicker()"
       >
         <div class="flex flex-col items-center gap-2">
-          <ImageOutline class="w-9 h-9 text-muted-foreground" />
+          <Image class="w-9 h-9 text-muted-foreground" />
           <span class="text-sm font-medium">拖拽或点击上传源图片</span>
           <span class="text-xs text-muted-foreground"> 将作为表情包背景 </span>
         </div>
@@ -239,14 +237,14 @@ async function onRemoveBgConfirm(blob: Blob) {
                   variant="outline"
                   @click="editorRef?.addTextLayer()"
                 >
-                  <TextOutline class="w-3.5 h-3.5" />
+                  <Type class="w-3.5 h-3.5" />
                 </Button>
                 <Button
                   size="icon-xs"
                   variant="outline"
                   @click="() => openImgPicker()"
                 >
-                  <ImageOutline class="w-3.5 h-3.5" />
+                  <Image class="w-3.5 h-3.5" />
                 </Button>
               </div>
             </div>
@@ -266,11 +264,11 @@ async function onRemoveBgConfirm(blob: Blob) {
                   }
                 "
               >
-                <TextOutline
+                <Type
                   v-if="layer.type === 'text'"
                   class="w-3.5 h-3.5 shrink-0"
                 />
-                <ImageOutline
+                <Image
                   v-else
                   class="w-3.5 h-3.5 shrink-0"
                 />
@@ -283,7 +281,7 @@ async function onRemoveBgConfirm(blob: Blob) {
                   class="h-5 w-5 text-destructive hover:text-destructive hover:bg-destructive/10"
                   @click.stop="editorRef?.removeLayer(layer.id)"
                 >
-                  <TrashOutline class="w-3 h-3" />
+                  <Trash2 class="w-3 h-3" />
                 </Button>
               </div>
             </div>

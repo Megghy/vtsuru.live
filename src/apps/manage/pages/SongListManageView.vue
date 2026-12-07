@@ -7,8 +7,8 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { getAccountPageRouteId, useAccount } from '@/api/account'
-import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
-import { onAssistantProposalExecuted } from '@/apps/assistant/events/assistantEvents'
+import AssistantTriggerButton from '@/domains/assistant/components/AssistantTriggerButton.vue'
+import { onAssistantProposalExecuted } from '@/domains/assistant/events/assistantEvents'
 import type { AddSongModel, ResponseSongModel } from '@/api/generated/model'
 import { FunctionTypes, SongPlatform } from '@/api/generated/model'
 import { getApiSongListGet } from '@/api/generated/song-list/song-list'
@@ -19,16 +19,16 @@ import ManagePageHeader from '@/apps/manage/components/ManagePageHeader.vue'
 import SongListAddSongModal from '@/apps/manage/components/song-list/SongListAddSongModal.vue'
 import SongListBatchCompleteModal from '@/apps/manage/components/song-list/SongListBatchCompleteModal.vue'
 import SongListDuplicateModal from '@/apps/manage/components/song-list/SongListDuplicateModal.vue'
-import { addSongsToSongList } from '@/apps/manage/components/song-list/useSongListAddSongs'
+import { addSongsToSongList } from '@/domains/song-list/useSongListAddSongs'
 import TemplateManager from '@/apps/manage/pages/settings/TemplateManager.vue'
 import {
   buildSongListCsvTemplate,
   formatSongOptionsForCsv,
   parseSongListCsv,
   parsedRowsToSongsInfo,
-} from '@/apps/manage/composables/songListCsv'
-import SongList from '@/components/SongList.vue'
-import { useFilePicker } from '@/composables/useFilePicker'
+} from '@/domains/song-list/songListCsv'
+import SongList from '@/domains/song-list/SongList.vue'
+import { useFilePicker } from '@/shared/composables/useFilePicker'
 import { CURRENT_HOST } from '@/shared/config'
 import { Button } from '@/shared/ui/button'
 import {

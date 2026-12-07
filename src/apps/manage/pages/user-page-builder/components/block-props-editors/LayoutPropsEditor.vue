@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { BlockNode, LayoutColumnTemplate } from '@/apps/user-page/block/schema'
-import { getLayoutColumnTemplateMeta, LAYOUT_COLUMN_TEMPLATE_OPTIONS } from '@/apps/user-page/block/pageLayout'
+import type { BlockNode, LayoutColumnTemplate } from '@/domains/user-page/block/schema'
+import { getLayoutColumnTemplateMeta, LAYOUT_COLUMN_TEMPLATE_OPTIONS } from '@/domains/user-page/block/pageLayout'
 import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { NumberField } from '@/shared/ui/number-field'
@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { SettingRow } from '@/shared/ui/setting-row'
 import { Switch } from '@/shared/ui/switch'
 
-import PropsGrid from '../PropsGrid.vue'
+import PropsGrid from '../editors/PropsGrid.vue'
 import { useBlockPropsEditor } from './useBlockPropsEditor'
 
 const props = defineProps<{ block: BlockNode }>()

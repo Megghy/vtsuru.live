@@ -7,7 +7,7 @@ import {
   USER_PAGE_BUILDER_COLUMNS_ORDER_KEY,
   USER_PAGE_BUILDER_COLUMNS_WIDTHS_KEY,
   USER_PAGE_BUILDER_PAGES_COLLAPSED_KEY,
-} from './storageKeys'
+} from './constants'
 
 export type BuilderColumnId = 'pages' | 'blocks' | 'preview' | 'props'
 export type BuilderLayoutPreset = 'content' | 'preview' | 'compact'

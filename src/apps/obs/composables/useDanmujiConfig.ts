@@ -1,7 +1,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
 import { DownloadConfig, GetConfigHash, useAccount } from '@/api/account'
-import { useRouteQueryParam } from '@/composables/useRouteQueryParam'
+import { useRouteQueryParam } from '@/shared/composables/useRouteQueryParam'
 import { normalizeDanmujiConfig, type DanmujiConfig } from '@/shared/danmujiConfig'
 import { normalizeDanmujiStyle } from '@/shared/danmujiStyle'
 import { firstQueryValue, parsePositiveId } from '@/shared/obs/obsUrl'

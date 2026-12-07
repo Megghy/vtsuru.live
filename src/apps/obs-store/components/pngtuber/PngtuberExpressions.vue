@@ -2,14 +2,14 @@
 import { useDebounceFn } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
 
-import { createExpression } from '@/shared/pngtuber/types'
+import { createExpression } from '@/domains/pngtuber/types'
 import type {
   IdleAnimationType,
   ImageSlot,
   PngtuberExpression,
   PngtuberState,
   SpeakingAnimationType,
-} from '@/shared/pngtuber/types'
+} from '@/domains/pngtuber/types'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { FormField } from '@/shared/ui/form-field'

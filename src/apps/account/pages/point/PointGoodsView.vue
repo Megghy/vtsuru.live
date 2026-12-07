@@ -1,11 +1,16 @@
 <script setup lang="ts">
-import ArrowSync24Regular from '@vicons/fluent/es/ArrowSync24Regular'
-import Cart24Regular from '@vicons/fluent/es/Cart24Regular'
-import Person24Regular from '@vicons/fluent/es/Person24Regular'
-import Search24Regular from '@vicons/fluent/es/Search24Regular'
-import Trophy24Regular from '@vicons/fluent/es/Trophy24Regular'
+import {
+  ChevronRight,
+  Crown,
+  Folder,
+  RefreshCw as ArrowSync24Regular,
+  RotateCcw,
+  Search as Search24Regular,
+  ShoppingCart as Cart24Regular,
+  Trophy as Trophy24Regular,
+  User as Person24Regular,
+} from 'lucide-vue-next'
 import { useDebounceFn } from '@vueuse/core'
-import { ChevronRight, Crown, Folder, RotateCcw } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -29,12 +34,12 @@ import {
   type GoodsCategoryModel,
   matchesGoodsCategoryFilter,
 } from '@/api/point-categories'
-import PointCartSheet from '@/shared/components/points/PointCartSheet.vue'
-import PointGoodsCategoryNav from '@/shared/components/points/PointGoodsCategoryNav.vue'
-import PointGoodsExchangeDialog from '@/shared/components/points/PointGoodsExchangeDialog.vue'
-import PointGoodsItem from '@/shared/components/points/PointGoodsItem.vue'
-import PointOrderSuccessDialog from '@/shared/components/points/PointOrderSuccessDialog.vue'
-import { usePointCart } from '@/shared/components/points/usePointCart'
+import PointCartSheet from '@/domains/points/PointCartSheet.vue'
+import PointGoodsCategoryNav from '@/domains/points/PointGoodsCategoryNav.vue'
+import PointGoodsExchangeDialog from '@/domains/points/PointGoodsExchangeDialog.vue'
+import PointGoodsItem from '@/domains/points/PointGoodsItem.vue'
+import PointOrderSuccessDialog from '@/domains/points/PointOrderSuccessDialog.vue'
+import { usePointCart } from '@/domains/points/usePointCart'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
@@ -47,7 +52,7 @@ import { Separator } from '@/shared/ui/separator'
 import { Spin } from '@/shared/ui/spin'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { NavigateToNewTab, toast } from '@/shared/utils'
-import { useBiliAuth } from '@/store/useBiliAuth'
+import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 const props = defineProps<{
   userInfo: ResponseUserInfo

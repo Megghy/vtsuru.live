@@ -12,7 +12,7 @@ import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { Separator } from '@/shared/ui/separator'
 import { copyToClipboard, useMessage } from '@/shared/utils'
-import { useQuestionBox } from '@/store/useQuestionBox'
+import { useQuestionBox } from '@/domains/question-box/useQuestionBox'
 
 const show = defineModel<boolean>('show', { required: true })
 const accountInfo = useAccount()

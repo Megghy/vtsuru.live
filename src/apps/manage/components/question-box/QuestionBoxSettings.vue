@@ -26,7 +26,7 @@ import { Textarea } from '@/shared/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
 import { useMessage } from '@/shared/utils'
-import { useQuestionBox } from '@/store/useQuestionBox'
+import { useQuestionBox } from '@/domains/question-box/useQuestionBox'
 
 function normalizeQuestionBoxSetting(raw?: Partial<SettingQuestionBox> | null): SettingQuestionBox {
   return {

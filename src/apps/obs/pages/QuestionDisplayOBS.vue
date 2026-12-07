@@ -4,7 +4,7 @@ import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref, toRe
 import { QuestionDisplayShadow } from '@/api/generated/model'
 import { useAccount } from '@/api/account'
 import { useQuestionDisplayOBS } from '@/apps/obs/composables/useQuestionDisplayOBS'
-import { useRouteQueryParam } from '@/composables/useRouteQueryParam'
+import { useRouteQueryParam } from '@/shared/composables/useRouteQueryParam'
 import QuestionDisplayCard from '@/shared/components/QuestionDisplayCard.vue'
 import { firstQueryValue, parsePositiveId } from '@/shared/obs/obsUrl'
 import { getRealtimeBus, useRealtimeTopic } from '@/shared/realtime'

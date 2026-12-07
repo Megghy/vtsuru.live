@@ -3,7 +3,7 @@ import { onMounted, ref } from 'vue'
 
 import type { ResponseUserInfo, ResponseVideoCollectModel } from '@/api/generated/model'
 import { getApiVideoCollectGetActive } from '@/api/generated/video-collect/video-collect'
-import VideoCollectInfoCard from '@/components/VideoCollectInfoCard.vue'
+import VideoCollectInfoCard from '@/apps/user/components/VideoCollectInfoCard.vue'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Empty } from '@/shared/ui/empty'
 import { Spin } from '@/shared/ui/spin'

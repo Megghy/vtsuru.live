@@ -15,7 +15,7 @@ import { isTauri } from '@/shared/config'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { GuidUtils } from '@/shared/utils'
 import { postBroadcastMessage } from '@/shared/utils/broadcastChannel'
-import { useDanmakuClient } from '@/store/useDanmakuClient'
+import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 
 import { applyOverlayClickThrough, DEFAULT_OVERLAY_POSITION, ensureOverlayWindow, normalizePaidYuan } from '../utils/overlayWindow'
 import type {

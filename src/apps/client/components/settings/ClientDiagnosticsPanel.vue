@@ -25,9 +25,9 @@ import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Empty } from '@/shared/ui/empty'
 import { Spin } from '@/shared/ui/spin'
-import { useDanmakuClient } from '@/store/useDanmakuClient'
-import { useFetcherRpcServer } from '@/store/useFetcherRpcServer'
-import { useWebFetcher } from '@/store/useWebFetcher'
+import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
+import { useFetcherRpcServer } from '@/apps/client/store/useFetcherRpcServer'
+import { useWebFetcher } from '@/domains/danmaku/useWebFetcher'
 
 interface LogFileMeta {
   name: string

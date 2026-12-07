@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import ArrowDownload24Regular from '@vicons/fluent/es/ArrowDownload24Regular'
-import ArrowSync24Regular from '@vicons/fluent/es/ArrowSync24Regular'
+import { Download as ArrowDownload24Regular, RefreshCw as ArrowSync24Regular } from 'lucide-vue-next'
 import { format } from 'date-fns'
 import { saveAs } from 'file-saver'
 import { computed, onMounted, ref } from 'vue'
@@ -10,14 +9,14 @@ import { PointFrom } from '@/api/generated/model'
 import { getApiPointUserGetHistories } from '@/api/generated/point/point'
 import AccountDataPanel from '@/apps/account/components/AccountDataPanel.vue'
 import AccountPageHeader from '@/apps/account/components/AccountPageHeader.vue'
-import PointHistoryCard from '@/shared/components/points/PointHistoryCard.vue'
+import PointHistoryCard from '@/domains/points/PointHistoryCard.vue'
 import { Button } from '@/shared/ui/button'
 import { DateRangePicker } from '@/shared/ui/date-picker'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Spin } from '@/shared/ui/spin'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { objectsToCSV, toast } from '@/shared/utils'
-import { useBiliAuth } from '@/store/useBiliAuth'
+import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 const emit = defineEmits<{ dataLoaded: [] }>()
 const auth = useBiliAuth()

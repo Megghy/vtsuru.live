@@ -1,4 +1,4 @@
-import type { BlockNode, BlockPageProject } from '@/apps/user-page/block/schema'
+import type { BlockNode, BlockPageProject } from '@/domains/user-page/block/schema'
 
 export interface BlockLocation {
   list: BlockNode[]

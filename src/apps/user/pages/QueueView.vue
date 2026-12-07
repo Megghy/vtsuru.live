@@ -1,9 +1,5 @@
 <script setup lang="ts">
-import ArrowClockwise24Regular from '@vicons/fluent/es/ArrowClockwise24Regular'
-import ArrowTrending24Regular from '@vicons/fluent/es/ArrowTrending24Regular'
-import PeopleQueue24Regular from '@vicons/fluent/es/PeopleQueue24Regular'
-import PersonAdd24Regular from '@vicons/fluent/es/PersonAdd24Regular'
-import { Undo2 } from 'lucide-vue-next'
+import { RotateCw, TrendingUp, Undo2, UserPlus, Users } from 'lucide-vue-next'
 import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
@@ -15,7 +11,7 @@ import {
   postApiQueuePriorityFromWeb,
 } from '@/api/generated/queue/queue'
 import { postApiQueueCancelFromWeb } from '@/api/queueExtras'
-import { useObsRealtimeSync } from '@/apps/obs/composables/useObsRealtimeSync'
+import { useObsRealtimeSync } from '@/domains/obs/useObsRealtimeSync'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -26,7 +22,7 @@ import { Input } from '@/shared/ui/input'
 import { Spin } from '@/shared/ui/spin'
 import { useMessage } from '@/shared/utils'
 import { sortByQueueType } from '@/shared/utils/queue'
-import { useBiliAuth } from '@/store/useBiliAuth'
+import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 const LAST_NOTE_STORAGE_KEY = 'vtsuru:queue:lastNote'
 
@@ -326,7 +322,7 @@ onUnmounted(() => {
       <CardHeader class="pb-3 border-b border-border/60">
         <div class="flex-between flex-wrap gap-3">
           <div class="flex items-center gap-2 flex-wrap">
-            <PeopleQueue24Regular class="size-5 text-primary" />
+            <Users class="size-5 text-primary" />
             <CardTitle class="text-base">
               {{ userInfo?.name ? `${userInfo.name} 的直播排队` : '直播排队' }}
             </CardTitle>
@@ -344,7 +340,7 @@ onUnmounted(() => {
             :loading="isLoading"
             @click="fetchQueueState"
           >
-            <ArrowClockwise24Regular class="size-4 mr-1" />
+            <RotateCw class="size-4 mr-1" />
             刷新队列
           </Button>
         </div>
@@ -416,7 +412,7 @@ onUnmounted(() => {
                 :disabled="!biliAuth.isAuthed"
                 @click="handleJoinQueue"
               >
-                <PersonAdd24Regular class="size-4 mr-1" />
+                <UserPlus class="size-4 mr-1" />
                 {{ totalJoinCost > 0 ? `消耗 ${totalJoinCost} 积分加入` : '加入排队' }}
               </Button>
             </div>
@@ -484,7 +480,7 @@ onUnmounted(() => {
                 :loading="prioritizingId === entry.item.id"
                 @click="handlePriority(entry.item)"
               >
-                <ArrowTrending24Regular class="size-3.5 mr-1" />
+                <TrendingUp class="size-3.5 mr-1" />
                 {{ (entry.item.priorityLevel ?? 0) > 0 ? '已置顶插队' : `积分插队 (${priorityPointCost} 积分)` }}
               </Button>
               <Button

@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import Checkmark24Regular from '@vicons/fluent/es/Checkmark24Regular'
-import Copy24Regular from '@vicons/fluent/es/Copy24Regular'
-import Delete24Regular from '@vicons/fluent/es/Delete24Regular'
-import Open24Regular from '@vicons/fluent/es/Open24Regular'
-import Send24Regular from '@vicons/fluent/es/Send24Regular'
+import {
+  Check as Checkmark24Regular,
+  Copy as Copy24Regular,
+  ExternalLink as Open24Regular,
+  Send as Send24Regular,
+  Trash2 as Delete24Regular,
+} from 'lucide-vue-next'
 import { useClipboard } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'

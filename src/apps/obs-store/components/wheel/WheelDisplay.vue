@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
-import { resolveFontFamilyCss, useGoogleFont } from '@/apps/user-page/googleFonts'
+import { resolveFontFamilyCss, useGoogleFont } from '@/shared/fonts/googleFonts'
 
 import { DEFAULT_WHEEL_STATE } from './types'
 import type { WheelAction, WheelSpinRecord, WheelState } from './types'

@@ -1,4 +1,4 @@
-import ClosedCaption24Regular from '@vicons/fluent/es/ClosedCaption24Regular'
+import { Captions as ClosedCaption24Regular } from 'lucide-vue-next'
 
 import type { ObsComponentDefinition } from '../types'
 

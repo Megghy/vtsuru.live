@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { DEFAULT_CUSTOM_VUE_SOURCE, normalizeCustomHtmlProps } from '@/apps/user-page/block/customHtmlContract'
+import { DEFAULT_CUSTOM_VUE_SOURCE, normalizeCustomHtmlProps } from '@/domains/user-page/block/customHtmlContract'
 
 import {
   appliedCustomHtmlDraft,

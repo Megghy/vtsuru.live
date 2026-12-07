@@ -1,12 +1,11 @@
 {
-  "$schema": "https://unpkg.com/knip@5/schema.json",
-  "entry": ["scripts/*.mjs"],
-  "project": ["src/**/*.{ts,tsx,js,jsx,vue}", "scripts/*.mjs"],
+  "$schema": "https://unpkg.com/knip@6.42.1/schema.json",
+  "entry": ["scripts/*.mjs", "src/content/**/*.md"],
+  "project": ["src/**/*.{ts,tsx,js,jsx,vue,styl,stylus}", "src/content/**/*.md", "scripts/*.{mjs,ts}"],
   "ignore": ["src/api/generated/**"],
   "ignoreDependencies": [
     "@playwright/test",
     "@unocss/preset-wind3",
-    "dayjs",
     "playwright",
     "playwright-core",
     "shadcn-vue"

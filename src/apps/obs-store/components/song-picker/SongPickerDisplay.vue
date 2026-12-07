@@ -5,7 +5,7 @@ import { useRoute } from 'vue-router'
 
 import { getApiSongListGet } from '@/api/generated/song-list/song-list'
 import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
-import { resolveFontFamilyCss, useGoogleFont } from '@/apps/user-page/googleFonts'
+import { resolveFontFamilyCss, useGoogleFont } from '@/shared/fonts/googleFonts'
 
 import { DEFAULT_SONG_PICKER_STATE, DEMO_SONGS, filterPickerSongs, normalizeSongModel } from './types'
 import type { PickerSongItem, SongDrawRecord, SongPickerAction, SongPickerState } from './types'

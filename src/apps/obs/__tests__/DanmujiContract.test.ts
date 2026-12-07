@@ -14,7 +14,7 @@ import { normalizeDanmujiConfig } from '@/shared/danmujiConfig'
 import { buildDanmujiCss } from '@/shared/danmujiStyle'
 import { GuidUtils } from '@/shared/utils'
 
-vi.mock('@/composables/useRouteQueryParam', () => ({ useRouteQueryParam: () => ref(undefined) }))
+vi.mock('@/shared/composables/useRouteQueryParam', () => ({ useRouteQueryParam: () => ref(undefined) }))
 
 vi.mock('@/api/query', () => ({
   QueryGetAPI: vi.fn().mockResolvedValue({ code: 200, data: [] }),
@@ -30,7 +30,7 @@ vi.mock('@/api/account', () => ({
 }))
 
 const mockInitOpenlive = vi.fn()
-vi.mock('@/store/useDanmakuClient', () => ({
+vi.mock('@/domains/danmaku/useDanmakuClient', () => ({
   useDanmakuClient: () => ({
     connected: false,
     initOpenlive: mockInitOpenlive,

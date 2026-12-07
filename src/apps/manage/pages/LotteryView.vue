@@ -1,20 +1,22 @@
 <script setup lang="ts">
-import ArrowDownload24Regular from '@vicons/fluent/es/ArrowDownload24Regular'
-import Comment24Regular from '@vicons/fluent/es/Comment24Regular'
-import Copy24Regular from '@vicons/fluent/es/Copy24Regular'
-import Delete24Filled from '@vicons/fluent/es/Delete24Filled'
-import Games24Filled from '@vicons/fluent/es/Games24Filled'
-import Games24Regular from '@vicons/fluent/es/Games24Regular'
-import History24Filled from '@vicons/fluent/es/History24Filled'
-import Link24Regular from '@vicons/fluent/es/Link24Regular'
-import Pause24Filled from '@vicons/fluent/es/Pause24Filled'
-import PeopleQueue24Regular from '@vicons/fluent/es/PeopleQueue24Regular'
-import PersonAdd24Filled from '@vicons/fluent/es/PersonAdd24Filled'
-import Play24Filled from '@vicons/fluent/es/Play24Filled'
-import Settings24Regular from '@vicons/fluent/es/Settings24Regular'
-import Sparkle24Filled from '@vicons/fluent/es/Sparkle24Filled'
-import Target24Regular from '@vicons/fluent/es/Target24Regular'
-import Trophy24Filled from '@vicons/fluent/es/Trophy24Filled'
+import {
+  Copy as Copy24Regular,
+  Download as ArrowDownload24Regular,
+  Gamepad2 as Games24Filled,
+  Gamepad2 as Games24Regular,
+  History as History24Filled,
+  Link as Link24Regular,
+  MessageSquare as Comment24Regular,
+  Pause as Pause24Filled,
+  Play as Play24Filled,
+  Settings as Settings24Regular,
+  Sparkles as Sparkle24Filled,
+  Target as Target24Regular,
+  Trash2 as Delete24Filled,
+  Trophy as Trophy24Filled,
+  UserPlus as PersonAdd24Filled,
+  Users as PeopleQueue24Regular,
+} from 'lucide-vue-next'
 import { saveAs } from 'file-saver'
 import { List } from 'linqts'
 import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref } from 'vue'
@@ -49,7 +51,7 @@ import {
   resolveLotteryIdentityCode,
   shouldSyncLiveLottery,
 } from '@/apps/open-live/components/lottery/lotteryUtils'
-import CaptchaWidget from '@/apps/user/components/CaptchaWidget.vue'
+import CaptchaWidget from '@/domains/auth/CaptchaWidget.vue'
 import { refreshCaptcha, requestWithCaptchaRetry } from '@/shared/captcha'
 import { CURRENT_HOST } from '@/shared/config'
 import type { DanmakuInfo, GiftInfo } from '@/shared/services/DanmakuClients/OpenLiveClient'
@@ -77,7 +79,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { useMessage } from '@/shared/utils'
 import { objectsToCSV } from '@/shared/utils'
-import { useDanmakuClient } from '@/store/useDanmakuClient'
+import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 
 const route = useRoute()
 const router = useRouter()

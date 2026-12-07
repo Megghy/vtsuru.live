@@ -2,7 +2,7 @@
 import { computed, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import PngtuberCollabCard from '@/shared/pngtuber/PngtuberCollabCard.vue'
+import PngtuberCollabCard from '@/domains/pngtuber/PngtuberCollabCard.vue'
 import { Alert, AlertTitle, AlertDescription } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'

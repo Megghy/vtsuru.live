@@ -20,7 +20,7 @@ import { Slider } from '@/shared/ui/slider'
 import { Switch } from '@/shared/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { useLiveEmoji } from '@/store/useLiveEmoji'
+import { useLiveEmoji } from '@/domains/danmaku/useLiveEmoji'
 
 const danmakuWindow = useDanmakuWindow()
 const liveEmoji = useLiveEmoji()

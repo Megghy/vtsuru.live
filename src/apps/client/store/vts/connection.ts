@@ -8,7 +8,7 @@ import type {
   VtsModelMovedEventData,
   VtsStatisticsResponseData,
 } from '@/apps/client/api/vts/messages'
-import pluginSvgUrl from '@/svgs/ic_vtuber.svg?url'
+import pluginSvgUrl from '@/assets/svgs/ic_vtuber.svg?url'
 
 import type { VtsConfig } from './config'
 import type { VtsHistory, VtsOpKind } from './history'

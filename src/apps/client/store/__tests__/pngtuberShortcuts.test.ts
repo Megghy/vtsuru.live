@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createOwnedShortcuts } from '@/shared/helpers/ownedShortcuts'
-import { createExpressionHotkeys } from '@/shared/helpers/pngtuberHotkeys'
-import { DEFAULT_PNGTUBER_STATE } from '@/shared/pngtuber/types'
+import { createOwnedShortcuts } from '@/apps/client/helpers/ownedShortcuts'
+import { createExpressionHotkeys } from '@/apps/client/helpers/pngtuberHotkeys'
+import { DEFAULT_PNGTUBER_STATE } from '@/domains/pngtuber/types'
 
 describe('shortcut ownership and expression semantics', () => {
   it('serializes disposal behind pending registration and retains external keys', async () => {

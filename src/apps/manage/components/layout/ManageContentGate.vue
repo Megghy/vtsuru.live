@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import Info24Filled from '@vicons/fluent/es/Info24Filled'
-import Mail24Filled from '@vicons/fluent/es/Mail24Filled'
-import PersonFeedback24Filled from '@vicons/fluent/es/PersonFeedback24Filled'
+import { Info, Mail, MessageSquare } from 'lucide-vue-next'
 import { computed, onErrorCaptured, onUnmounted, ref, watch, watchEffect } from 'vue'
 import type { RouteLocationNormalizedLoadedGeneric } from 'vue-router'
 import { RouterView, useRoute } from 'vue-router'
@@ -217,7 +215,7 @@ async function resendEmail() {
         <Card class="w-full max-w-lg p-6">
           <CardContent class="flex flex-col items-center text-center p-0 space-y-4">
             <div class="size-12 rounded-full bg-primary/10 flex-center text-primary">
-              <Mail24Filled class="size-7" />
+              <Mail class="size-7" />
             </div>
             <div>
               <h2 class="text-lg font-semibold text-foreground">请查收验证邮件</h2>
@@ -232,7 +230,7 @@ async function resendEmail() {
               variant="warning"
               class="text-left"
             >
-              <Info24Filled class="size-4 shrink-0" />
+              <Info class="size-4 shrink-0" />
               <AlertDescription class="ml-2">
                 如果长时间未收到邮件，请检查垃圾邮件文件夹，或点击下方按钮重新发送
               </AlertDescription>
@@ -244,7 +242,7 @@ async function resendEmail() {
                 class="gap-1.5"
                 @click="resendEmail"
               >
-                <Mail24Filled class="size-4" />
+                <Mail class="size-4" />
                 重新发送验证邮件
               </Button>
               <Tag
@@ -268,7 +266,7 @@ async function resendEmail() {
                   variant="outline"
                   class="gap-1.5"
                 >
-                  <PersonFeedback24Filled class="size-4" />
+                  <MessageSquare class="size-4" />
                   切换账号
                 </Button>
               </template>

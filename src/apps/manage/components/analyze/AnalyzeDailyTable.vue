@@ -1,7 +1,9 @@
 <script lang="ts" setup>
-import ChevronDown24Regular from '@vicons/fluent/es/ChevronDown24Regular'
-import ChevronUp24Regular from '@vicons/fluent/es/ChevronUp24Regular'
-import Table24Regular from '@vicons/fluent/es/Table24Regular'
+import {
+  ChevronDown as ChevronDown24Regular,
+  ChevronUp as ChevronUp24Regular,
+  Table as Table24Regular,
+} from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 
 import { formatCurrency, formatNumber } from '@/apps/manage/composables/formatters'
@@ -86,7 +88,10 @@ function toggleSort(key: SortKey) {
           size="icon-xs"
           variant="ghost"
         >
-          <component :is="isExpanded ? ChevronUp24Regular : ChevronDown24Regular" />
+          <component
+            :is="isExpanded ? ChevronUp24Regular : ChevronDown24Regular"
+            class="size-[1em]"
+          />
         </Button>
       </div>
     </div>

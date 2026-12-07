@@ -2,7 +2,7 @@
 import { Clock, ListPlus, Search, X } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 
-import SongTimelineExportDialog from '@/components/song/SongTimelineExportDialog.vue'
+import SongTimelineExportDialog from '@/domains/song-list/SongTimelineExportDialog.vue'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,7 +22,7 @@ import { Input } from '@/shared/ui/input'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
-import { useMusicRequestProvider } from '@/store/useMusicRequest'
+import { useMusicRequestProvider } from '@/domains/music/useMusicRequest'
 
 const musicRequestStore = useMusicRequestProvider()
 const showTimelineExport = ref(false)

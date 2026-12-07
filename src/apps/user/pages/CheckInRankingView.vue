@@ -41,7 +41,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { toast } from '@/shared/utils'
 import { buildBiliAuthRoute } from '@/shared/utils/authRedirect'
-import { useBiliAuth } from '@/store/useBiliAuth'
+import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 type CheckInPeriod = 'all' | 'today' | 'week' | 'month'
 

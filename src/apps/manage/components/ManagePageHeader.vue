@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import Copy24Regular from '@vicons/fluent/es/Copy24Regular'
-import Info24Filled from '@vicons/fluent/es/Info24Filled'
+import { Copy as Copy24Regular, Info as Info24Filled } from 'lucide-vue-next'
 import { computed } from 'vue'
 
 import { useAccount } from '@/api/account'

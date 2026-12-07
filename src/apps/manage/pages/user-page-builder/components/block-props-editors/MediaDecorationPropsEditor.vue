@@ -3,7 +3,7 @@ import { Image as ImageIcon } from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
 
 import { getApiQaGetTags } from '@/api/generated/qa/qa'
-import type { BlockNode } from '@/apps/user-page/block/schema'
+import type { BlockNode } from '@/domains/user-page/block/schema'
 import { Button } from '@/shared/ui/button'
 import { FormField } from '@/shared/ui/form-field'
 import { ImagePreview } from '@/shared/ui/image-preview'
@@ -14,7 +14,7 @@ import { SettingRow } from '@/shared/ui/setting-row'
 import { Switch } from '@/shared/ui/switch'
 import { Textarea } from '@/shared/ui/textarea'
 
-import PropsGrid from '../PropsGrid.vue'
+import PropsGrid from '../editors/PropsGrid.vue'
 import TextAppearanceFields from './TextAppearanceFields.vue'
 import { useBlockPropsEditor } from './useBlockPropsEditor'
 

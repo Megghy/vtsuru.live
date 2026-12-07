@@ -129,10 +129,10 @@ const ALLOWED_NATIVE_INPUT_TYPES = new Set(['file', 'hidden', 'color', 'range', 
 
 const SCROLLBAR_WHITELIST = new Set(['app/App.vue'])
 const CUSTOM_RELAY_VAR_WHITELIST = new Set([
-  'apps/layouts/OBSLayout.vue',
+  'app/layouts/OBSLayout.vue',
   'apps/client/pages/danmaku-window/ClientDanmakuWindow.vue',
 ])
-const LAYOUT_TRANSITION_WHITELIST = new Set(['apps/layouts/UserLayout.vue'])
+const LAYOUT_TRANSITION_WHITELIST = new Set(['app/layouts/UserLayout.vue'])
 
 import nativeTitleRatchet from './nativeTitleRatchet.json'
 import tooltipProviderRatchet from './tooltipProviderRatchet.json'

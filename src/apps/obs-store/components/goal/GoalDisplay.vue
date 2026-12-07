@@ -6,8 +6,8 @@ import { useRoute } from 'vue-router'
 import { useAccount } from '@/api/account'
 import type { EventModel } from '@/api/client-types'
 import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
-import { resolveFontFamilyCss, useGoogleFont } from '@/apps/user-page/googleFonts'
-import { useDanmakuClient } from '@/store/useDanmakuClient'
+import { resolveFontFamilyCss, useGoogleFont } from '@/shared/fonts/googleFonts'
+import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 
 import {
   computeGoalEventDelta,

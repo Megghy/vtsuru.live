@@ -1,6 +1,6 @@
-import { filterUsedRichTextImages, resolveRichTextImageUrls } from '@/apps/user-page/block/richTextImages'
-import type { BlockNode, BlockPageProject } from '@/apps/user-page/block/schema'
-import type { UserPagesSettings } from '@/apps/user-page/types'
+import { filterUsedRichTextImages, resolveRichTextImageUrls } from '@/domains/user-page/block/richTextImages'
+import type { BlockNode, BlockPageProject } from '@/domains/user-page/block/schema'
+import type { UserPagesSettings } from '@/domains/user-page/types'
 
 export interface FileRefEntry {
   id: number

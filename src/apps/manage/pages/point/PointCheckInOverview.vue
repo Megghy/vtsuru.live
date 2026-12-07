@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import ArrowSync24Regular from '@vicons/fluent/es/ArrowSync24Regular'
-import Open24Regular from '@vicons/fluent/es/Open24Regular'
-import Search24Regular from '@vicons/fluent/es/Search24Regular'
+import { ExternalLink, RefreshCw, Search } from 'lucide-vue-next'
 import { useDebounceFn } from '@vueuse/core'
 import { format, formatDistanceToNow } from 'date-fns'
 import { zhCN } from 'date-fns/locale'
@@ -161,7 +159,7 @@ onMounted(() => {
     <div class="p-3 rounded-lg border border-border/80 bg-card flex-between flex-wrap gap-2.5 text-xs">
       <div class="flex items-center gap-2 flex-wrap">
         <div class="relative w-52 max-w-full">
-          <Search24Regular class="absolute left-2.5 top-2 size-3.5 text-muted-foreground" />
+          <Search class="absolute left-2.5 top-2 size-3.5 text-muted-foreground" />
           <Input
             v-model="searchKeyword"
             placeholder="搜索观众昵称"
@@ -199,7 +197,7 @@ onMounted(() => {
             target="_blank"
             class="gap-1 text-primary"
           >
-            <Open24Regular class="size-3.5" />
+            <ExternalLink class="size-3.5" />
             查看公开榜
           </Button>
         </div>
@@ -209,7 +207,7 @@ onMounted(() => {
           :loading="isLoading"
           @click="loadRecords"
         >
-          <ArrowSync24Regular class="size-3.5 mr-1" />
+          <RefreshCw class="size-3.5 mr-1" />
           刷新
         </Button>
       </div>

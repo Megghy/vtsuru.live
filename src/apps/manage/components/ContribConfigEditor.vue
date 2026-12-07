@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 
 import type { APIFileModel } from '@/api/generated/model'
-import { useFilePicker } from '@/composables/useFilePicker'
+import { useFilePicker } from '@/shared/composables/useFilePicker'
 import { FileStore, uploadFiles } from '@/shared/services/fileUpload'
 import type { ConfigItemDefinition, RGBAColor, TemplateConfigFileItem } from '@/shared/types/VTsuruConfigTypes'
 import { isValidRGBAColor, rgbaToString } from '@/shared/types/VTsuruConfigTypes'

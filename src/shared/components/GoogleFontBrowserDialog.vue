@@ -3,7 +3,7 @@ import { useEventListener, useVirtualList } from '@vueuse/core'
 import { RotateCcw, Search, X } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
-import type { FontBrowserEntry, FontPickerOption, FontScriptFilter } from '@/apps/user-page/googleFonts'
+import type { FontBrowserEntry, FontPickerOption, FontScriptFilter } from '@/shared/fonts/googleFonts'
 import {
   FONT_CATEGORY_LABELS,
   buildFontBrowserEntries,
@@ -18,7 +18,7 @@ import {
   recentFontFamilies,
   resolveFontFamilyCss,
   useGoogleFont,
-} from '@/apps/user-page/googleFonts'
+} from '@/shared/fonts/googleFonts'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/shared/ui/dialog'

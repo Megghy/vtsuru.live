@@ -21,7 +21,7 @@ import {
   type MusicRequestSettings,
   normalizeMusicSearchPlatform,
   useMusicRequestProvider,
-} from '@/store/useMusicRequest'
+} from '@/domains/music/useMusicRequest'
 
 import { useActiveMusicCooldowns } from './useActiveMusicCooldowns'
 

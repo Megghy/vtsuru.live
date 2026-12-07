@@ -1,14 +1,20 @@
 <script setup lang="ts">
-import ArrowLeft24Regular from '@vicons/fluent/es/ArrowLeft24Regular'
-import Chat24Regular from '@vicons/fluent/es/Chat24Regular'
-import DataPie24Regular from '@vicons/fluent/es/DataPie24Regular'
-import Mic24Regular from '@vicons/fluent/es/Mic24Regular'
-import { Check, Film, Loader2, Sparkles, UserRoundSearch } from 'lucide-vue-next'
+import {
+  ArrowLeft as ArrowLeft24Regular,
+  ChartPie as DataPie24Regular,
+  Check,
+  Film,
+  Loader2,
+  MessageCircle as Chat24Regular,
+  Mic as Mic24Regular,
+  Sparkles,
+  UserRoundSearch,
+} from 'lucide-vue-next'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useAccount } from '@/api/account'
-import { useLiveEmoji } from '@/store/useLiveEmoji'
+import { useLiveEmoji } from '@/domains/danmaku/useLiveEmoji'
 import type { DanmakuModel } from '@/api/client-types'
 import {
   type ExtractLiveFactsResponse,
@@ -23,7 +29,7 @@ import LiveOverviewPanel from '@/apps/manage/components/live/LiveOverviewPanel.v
 import LiveReplayPanel from '@/apps/manage/components/live/LiveReplayPanel.vue'
 import LiveTranscriptPanel from '@/apps/manage/components/live/LiveTranscriptPanel.vue'
 import ManagePageHeader from '@/apps/manage/components/ManagePageHeader.vue'
-import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
+import AssistantTriggerButton from '@/domains/assistant/components/AssistantTriggerButton.vue'
 import { useFanProfileAiJobs } from '@/shared/composables/useFanProfileAiJobs'
 import { useRealtimeTopic } from '@/shared/realtime'
 import { Badge } from '@/shared/ui/badge'

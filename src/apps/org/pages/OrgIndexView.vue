@@ -17,7 +17,7 @@ import { useRouter } from 'vue-router'
 import { isLoggedIn } from '@/api/account'
 import { getApiOrgMy } from '@/api/generated/org/org'
 import { unwrapOk } from '@/api/query'
-import RegisterAndLogin from '@/components/RegisterAndLogin.vue'
+import RegisterAndLogin from '@/domains/auth/RegisterAndLogin.vue'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import {
   AlertDialog,

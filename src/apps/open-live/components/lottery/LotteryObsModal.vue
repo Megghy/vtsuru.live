@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import Copy24Regular from '@vicons/fluent/es/Copy24Regular'
-import Open24Regular from '@vicons/fluent/es/Open24Regular'
+import { Copy, ExternalLink } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 
 import ObsLotteryContentEditor from '@/apps/obs/components/studio/ObsLotteryContentEditor.vue'
@@ -123,7 +122,7 @@ const previewBoxStyle = computed(() => {
           :href="url"
           class="mr-6 gap-1"
         >
-          <Open24Regular class="size-4" />
+          <ExternalLink class="size-4" />
           浏览
         </Button>
       </DialogHeader>
@@ -249,7 +248,7 @@ const previewBoxStyle = computed(() => {
                   class="shrink-0 gap-1.5"
                   @click="copyToClipboard(url)"
                 >
-                  <Copy24Regular class="size-4" />
+                  <Copy class="size-4" />
                   复制
                 </Button>
               </div>

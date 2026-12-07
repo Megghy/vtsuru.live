@@ -14,7 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/shared/ui/di
 import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { copyToClipboard, useMessage } from '@/shared/utils'
-import { useQuestionBox } from '@/store/useQuestionBox'
+import { useQuestionBox } from '@/domains/question-box/useQuestionBox'
 
 const show = defineModel<boolean>('show', { required: true })
 const accountInfo = useAccount()

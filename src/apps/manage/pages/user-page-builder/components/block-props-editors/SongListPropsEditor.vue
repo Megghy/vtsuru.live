@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import type { BlockNode } from '@/apps/user-page/block/schema'
+import type { BlockNode } from '@/domains/user-page/block/schema'
 import { FormField } from '@/shared/ui/form-field'
 import { NumberField } from '@/shared/ui/number-field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { Switch } from '@/shared/ui/switch'
 
-import PropsGrid from '../PropsGrid.vue'
+import PropsGrid from '../editors/PropsGrid.vue'
 import { useBlockPropsEditor } from './useBlockPropsEditor'
 
 const props = defineProps<{ block: BlockNode }>()

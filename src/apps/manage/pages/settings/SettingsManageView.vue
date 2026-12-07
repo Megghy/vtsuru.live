@@ -9,7 +9,7 @@ import {
   useAccount,
 } from '@/api/account'
 import { FunctionTypes, type SettingSendEmail, type UserSetting } from '@/api/generated/model'
-import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
+import AssistantTriggerButton from '@/domains/assistant/components/AssistantTriggerButton.vue'
 import { Badge } from '@/shared/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { SettingRow } from '@/shared/ui/setting-row'

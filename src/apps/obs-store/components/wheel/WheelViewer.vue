@@ -1,11 +1,5 @@
 <script setup lang="ts">
-import Add24Regular from '@vicons/fluent/es/Add24Regular'
-import ArrowClockwise24Regular from '@vicons/fluent/es/ArrowClockwise24Regular'
-import Checkmark24Regular from '@vicons/fluent/es/Checkmark24Regular'
-import Copy24Regular from '@vicons/fluent/es/Copy24Regular'
-import Open24Regular from '@vicons/fluent/es/Open24Regular'
-import Play24Regular from '@vicons/fluent/es/Play24Regular'
-import Subtract24Regular from '@vicons/fluent/es/Subtract24Regular'
+import { Check, Copy, ExternalLink, Minus, Play, Plus, RotateCw } from 'lucide-vue-next'
 import { useClipboard } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -233,18 +227,18 @@ function changeChannel() {
               class="gap-1.5"
               @click="openPopoutWindow"
             >
-              <Open24Regular class="size-4" />
+              <ExternalLink class="size-4" />
               独立小窗
             </Button>
             <Button
               class="gap-1.5"
               @click="copyObsUrl"
             >
-              <Checkmark24Regular
+              <Check
                 v-if="copied"
                 class="size-4"
               />
-              <Copy24Regular
+              <Copy
                 v-else
                 class="size-4"
               />
@@ -282,7 +276,7 @@ function changeChannel() {
                   :disabled="isSpinningLock"
                   @click="triggerSpin"
                 >
-                  <Play24Regular class="size-4.5" />
+                  <Play class="size-4.5" />
                   {{ isSpinningLock ? '转盘转动中...' : '立即抽取（同步 OBS）' }}
                 </Button>
                 <Button
@@ -290,7 +284,7 @@ function changeChannel() {
                   size="lg"
                   @click="resetRotation"
                 >
-                  <ArrowClockwise24Regular class="size-4" />
+                  <RotateCw class="size-4" />
                 </Button>
               </div>
 
@@ -323,7 +317,7 @@ function changeChannel() {
                   class="gap-1"
                   @click="addSegment"
                 >
-                  <Add24Regular class="size-3.5" />
+                  <Plus class="size-3.5" />
                   新增选项
                 </Button>
               </div>
@@ -359,7 +353,7 @@ function changeChannel() {
                     class="shrink-0"
                     @click="removeSegment(seg.id)"
                   >
-                    <Subtract24Regular class="size-3.5" />
+                    <Minus class="size-3.5" />
                   </Button>
                 </div>
               </div>

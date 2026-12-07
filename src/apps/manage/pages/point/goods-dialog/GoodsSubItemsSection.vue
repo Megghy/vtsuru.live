@@ -1,9 +1,5 @@
 <script setup lang="ts">
-import Add24Filled from '@vicons/fluent/es/Add24Filled'
-import ArrowDown24Filled from '@vicons/fluent/es/ArrowDown24Filled'
-import ArrowUp24Filled from '@vicons/fluent/es/ArrowUp24Filled'
-import Delete24Filled from '@vicons/fluent/es/Delete24Filled'
-import Info24Regular from '@vicons/fluent/es/Info24Regular'
+import { ArrowDown, ArrowUp, Info, Plus, Trash2 } from 'lucide-vue-next'
 import { ref } from 'vue'
 
 import type { UploadPointGoodsModel } from '@/api/client-types'
@@ -105,7 +101,7 @@ function updateSubItemInheritFlag(
       variant="info"
       size="sm"
     >
-      <Info24Regular class="size-4" />
+      <Info class="size-4" />
       <AlertDescription>
         前台兑换时观众可选择具体款式；款式价格为最终兑换价，库存按款式独立计算，未单独配置的属性沿用主商品。
       </AlertDescription>
@@ -148,7 +144,7 @@ function updateSubItemInheritFlag(
         variant="outline"
         @click="addSubItem"
       >
-        <Add24Filled class="size-3.5 mr-1" />
+        <Plus class="size-3.5 mr-1" />
         添加款式
       </Button>
     </div>
@@ -179,7 +175,7 @@ function updateSubItemInheritFlag(
                 :disabled="getSubItemIndex(sub) <= 1"
                 @click="moveSubItem(sub.id, -1)"
               >
-                <ArrowUp24Filled class="size-3.5" />
+                <ArrowUp class="size-3.5" />
               </Button>
               <Button
                 type="button"
@@ -188,7 +184,7 @@ function updateSubItemInheritFlag(
                 :disabled="getSubItemIndex(sub) >= (goods.subItems?.length ?? 0)"
                 @click="moveSubItem(sub.id, 1)"
               >
-                <ArrowDown24Filled class="size-3.5" />
+                <ArrowDown class="size-3.5" />
               </Button>
               <Button
                 type="button"
@@ -197,7 +193,7 @@ function updateSubItemInheritFlag(
                 class="text-destructive"
                 @click="removeSubItem(sub.id)"
               >
-                <Delete24Filled class="size-3.5 mr-1" />
+                <Trash2 class="size-3.5 mr-1" />
                 删除
               </Button>
             </div>

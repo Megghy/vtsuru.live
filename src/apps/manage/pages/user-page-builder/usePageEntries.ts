@@ -1,5 +1,7 @@
-import type { UserPageNavIconId } from '@/apps/user-page/pageIcons'
-import type { UserPageConfig } from '@/apps/user-page/types'
+import { computed } from 'vue'
+
+import type { UserPageNavIconId } from '@/domains/user-page/pageIcons'
+import type { UserPageConfig } from '@/domains/user-page/types'
 
 import type { UserPageEditor } from './useUserPageEditor'
 

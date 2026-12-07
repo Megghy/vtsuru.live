@@ -1,6 +1,6 @@
 import Konva from 'konva'
 
-import { resolveFontFamilyCss } from '@/apps/user-page/googleFonts'
+import { resolveFontFamilyCss } from '@/shared/fonts/googleFonts'
 
 import type { ComputedKeyboardGeometry, ComputedKeyBox } from './keyboardLayouts'
 import { resolveKeyAccentTokens, withAlpha } from './keycastTheme'

@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import Delete24Filled from '@vicons/fluent/es/Delete24Filled'
-import SyncCircleSharp from '@vicons/ionicons5/es/SyncCircleSharp'
+import { RefreshCw as SyncCircleSharp, Trash2 as Delete24Filled } from 'lucide-vue-next'
 import { computed } from 'vue'
 
 import { Button } from '@/shared/ui/button'

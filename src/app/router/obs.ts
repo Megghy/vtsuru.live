@@ -1,6 +1,7 @@
 export default {
   path: '/obs',
   name: 'obs',
+  meta: { layout: 'obs' as const },
   // 只做路径分组；页面由布局的 RouterView + KeepAlive 渲染。
   children: [
     {

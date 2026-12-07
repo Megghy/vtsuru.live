@@ -1,8 +1,5 @@
 <script setup lang="ts">
-import Checkmark24Regular from '@vicons/fluent/es/Checkmark24Regular'
-import Copy24Regular from '@vicons/fluent/es/Copy24Regular'
-import Open24Regular from '@vicons/fluent/es/Open24Regular'
-import Settings24Regular from '@vicons/fluent/es/Settings24Regular'
+import { Check, Copy, ExternalLink, Settings } from 'lucide-vue-next'
 import { useClipboard } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
@@ -164,7 +161,7 @@ async function handleCopy() {
           class="flex-1 gap-1.5"
           @click="emit('configure', item)"
         >
-          <Settings24Regular class="size-4" />
+          <Settings class="size-4" />
           配置与调试
         </Button>
 
@@ -177,11 +174,11 @@ async function handleCopy() {
                   class="w-8 p-0"
                   @click="handleCopy"
                 >
-                  <Checkmark24Regular
+                  <Check
                     v-if="copied"
                     class="size-4"
                   />
-                  <Copy24Regular
+                  <Copy
                     v-else
                     class="size-4"
                   />
@@ -204,7 +201,7 @@ async function handleCopy() {
                     :href="absoluteObsUrl || undefined"
                     target="_blank"
                   >
-                    <Open24Regular class="size-4" />
+                    <ExternalLink class="size-4" />
                   </a>
                 </Button>
               </TooltipTrigger>

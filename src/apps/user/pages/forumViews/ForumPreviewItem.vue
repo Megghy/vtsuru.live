@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import ArrowReply24Filled from '@vicons/fluent/es/ArrowReply24Filled'
-import Chat24Regular from '@vicons/fluent/es/Chat24Regular'
-import Delete24Filled from '@vicons/fluent/es/Delete24Filled'
-import MoreVertical24Filled from '@vicons/fluent/es/MoreVertical24Filled'
-import Star24Filled from '@vicons/fluent/es/Star24Filled'
-import SyncCircleSharp from '@vicons/ionicons5/es/SyncCircleSharp'
+import {
+  EllipsisVertical as MoreVertical24Filled,
+  MessageCircle as Chat24Regular,
+  RefreshCw as SyncCircleSharp,
+  Reply as ArrowReply24Filled,
+  Star,
+  Trash2 as Delete24Filled,
+} from 'lucide-vue-next'
 import { format, formatDistanceToNow } from 'date-fns'
 import { zhCN } from 'date-fns/locale'
 
@@ -16,7 +18,7 @@ import { Button } from '@/shared/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/shared/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip'
 import { dialog, toast } from '@/shared/utils'
-import { useForumStore } from '@/store/useForumStore'
+import { useForumStore } from '@/domains/forum/useForumStore'
 
 const props = defineProps<{
   item: ResponseForumTopicSimpleModel
@@ -112,9 +114,8 @@ function formatFullTime(time: number) {
           class="size-4 text-amber-500 inline-flex-center shrink-0"
           title="置顶"
         >
-          <component
-            :is="Star24Filled"
-            class="size-3.5"
+          <Star
+            class="size-3.5 fill-current"
           />
         </span>
         <Badge
@@ -179,9 +180,8 @@ function formatFullTime(time: number) {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem @select="handleDropdownAction('top')">
-              <component
-                :is="Star24Filled"
-                class="size-3.5 mr-1.5 text-amber-500"
+              <Star
+                class="size-3.5 mr-1.5 fill-current text-amber-500"
               />
               <span>{{ item.isPinned ? '取消置顶' : '置顶' }}</span>
             </DropdownMenuItem>

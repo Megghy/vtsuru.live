@@ -4,7 +4,7 @@ import { Download, Upload } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 
 import { useVtsStore } from '@/apps/client/store/useVtsStore'
-import { useFilePicker } from '@/composables/useFilePicker'
+import { useFilePicker } from '@/shared/composables/useFilePicker'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'

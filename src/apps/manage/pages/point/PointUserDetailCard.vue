@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import AddSquare24Regular from '@vicons/fluent/es/AddSquare24Regular'
+import { SquarePlus } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 
 import type { ResponsePointHisrotyModel } from '@/api/client-types'
@@ -10,8 +10,8 @@ import {
   postApiPointGivePoint,
 } from '@/api/generated/point/point'
 import { formatTime } from '@/apps/manage/composables/formatters'
-import PointHistoryCard from '@/shared/components/points/PointHistoryCard.vue'
-import PointOrderCard from '@/shared/components/points/PointOrderCard.vue'
+import PointHistoryCard from '@/domains/points/PointHistoryCard.vue'
+import PointOrderCard from '@/domains/points/PointOrderCard.vue'
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -218,7 +218,7 @@ async function givePoint() {
             :disabled="!canAdjustPoint"
             @click="showAddPointModal = true"
           >
-            <AddSquare24Regular class="size-4" />
+            <SquarePlus class="size-4" />
             积分调整
           </Button>
         </div>

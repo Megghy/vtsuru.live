@@ -1,8 +1,8 @@
 import type { Ref } from 'vue'
 
-import { createDefaultCustomPageProps } from '@/apps/user-page/block/customHtmlContract'
-import type { BlockPageProject } from '@/apps/user-page/block/schema'
-import type { UserPageConfig, UserPagesSettings } from '@/apps/user-page/types'
+import { createDefaultCustomPageProps } from '@/domains/user-page/block/customHtmlContract'
+import type { BlockPageProject } from '@/domains/user-page/block/schema'
+import type { UserPageConfig, UserPagesSettings } from '@/domains/user-page/types'
 
 import { cloneBlockNode, deepCloneJson } from './editorHelpers'
 

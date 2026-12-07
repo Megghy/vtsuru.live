@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import ArrowSync24Regular from '@vicons/fluent/es/ArrowSync24Regular'
-import Search24Regular from '@vicons/fluent/es/Search24Regular'
-import { Gift } from 'lucide-vue-next'
+import { Gift, RefreshCw as ArrowSync24Regular, Search as Search24Regular } from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -18,7 +16,7 @@ import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Spin } from '@/shared/ui/spin'
 import { toast } from '@/shared/utils'
-import { useBiliAuth } from '@/store/useBiliAuth'
+import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 const emit = defineEmits<{ dataLoaded: [] }>()
 const auth = useBiliAuth()

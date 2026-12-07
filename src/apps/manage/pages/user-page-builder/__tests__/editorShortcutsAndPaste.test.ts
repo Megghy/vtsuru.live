@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 
-import type { BlockPageProject } from '@/apps/user-page/block/schema'
+import type { BlockPageProject } from '@/domains/user-page/block/schema'
 
 import { isEditorShortcutBlocked, shouldIgnoreDeleteKey } from '../editorShortcutGuard'
 import { useUserPageBlocks } from '../useUserPageBlocks'

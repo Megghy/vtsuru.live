@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
 
-import { useLiveEmoji } from '@/store/useLiveEmoji'
+import { useLiveEmoji } from '@/domains/danmaku/useLiveEmoji'
 
 import CardStyleDanmakuItem from './CardStyleDanmakuItem.vue'
 import type { BaseDanmakuItemProps } from './danmakuUtils'

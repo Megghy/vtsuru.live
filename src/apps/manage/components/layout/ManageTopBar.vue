@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { logoutAccount, useAccount } from '@/api/account'
-import { useAssistantStore } from '@/apps/assistant/store/useAssistantStore'
+import { useAssistantStore } from '@/domains/assistant/store/useAssistantStore'
 import NotificationsPopover from '@/apps/manage/components/NotificationsPopover.vue'
 import { useManageShell } from '@/apps/manage/composables/useManageShell'
 import { WORKSPACE_LABELS, useManageWorkspace } from '@/apps/manage/composables/useManageWorkspace'
@@ -13,7 +13,7 @@ import { useCommandPalette } from '@/shared/composables/useCommandPalette'
 import { Button } from '@/shared/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/shared/ui/dropdown-menu'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
-import logoUrl from '@/svgs/ic_vtuber.svg?url'
+import logoUrl from '@/assets/svgs/ic_vtuber.svg?url'
 
 const props = defineProps<{
   accountName?: string

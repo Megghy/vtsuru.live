@@ -7,9 +7,9 @@ import type { ResponseObsSyncState } from '@/api/generated/model'
 import { getObsSyncState, ObsSyncConflict, updateObsSyncState } from '@/api/obs-store'
 import { parsePositiveId } from '@/shared/obs/obsUrl'
 
-import { isObsSyncChannel } from './channel'
-import type { ObsBridgeOptions } from './types'
 import { useRealtimeTopic } from '@/shared/realtime'
+
+import { isObsSyncChannel, type ObsBridgeOptions } from '.'
 
 export function useObsBridge<TState extends Record<string, any>, TAction = unknown>(options: ObsBridgeOptions<TState>) {
   const account = useAccount()

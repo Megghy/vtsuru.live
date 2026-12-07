@@ -10,7 +10,7 @@ import { useRealtimeTopic } from '@/shared/realtime'
 import type { RpcClient } from '@/shared/rpc/client'
 import { connectLocalFetcher, probeLocalFetcher } from '@/shared/rpc/client'
 
-import ObsSceneRenderer from '../components/ObsSceneRenderer.vue'
+import ObsSceneRenderer from '../components/layers/ObsSceneRenderer.vue'
 import type { ObsSceneDocument } from '../types'
 import { normalizeSceneDocument } from '../types'
 import {

@@ -1,9 +1,11 @@
 <script lang="ts" setup>
-import CalendarLtr24Regular from '@vicons/fluent/es/CalendarLtr24Regular'
-import Grid24Regular from '@vicons/fluent/es/Grid24Regular'
-import MoneyHand24Regular from '@vicons/fluent/es/MoneyHand24Regular'
-import Sparkle24Regular from '@vicons/fluent/es/Sparkle24Regular'
-import Star24Regular from '@vicons/fluent/es/Star24Regular'
+import {
+  CalendarDays as CalendarLtr24Regular,
+  HandCoins as MoneyHand24Regular,
+  LayoutGrid as Grid24Regular,
+  Sparkles as Sparkle24Regular,
+  Star as Star24Regular,
+} from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 
 import type {

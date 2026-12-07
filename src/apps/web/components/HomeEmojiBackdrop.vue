@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 
-import BilibiliIcon from '@/svgs/social/bilibili.svg?component'
+import BilibiliIcon from '@/assets/svgs/social/bilibili.svg?component'
 
 const props = withDefaults(
   defineProps<{

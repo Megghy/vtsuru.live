@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import Bot24Regular from '@vicons/fluent/es/Bot24Regular'
-import Copy24Regular from '@vicons/fluent/es/Copy24Regular'
-import Delete24Regular from '@vicons/fluent/es/Delete24Regular'
+import { Bot as Bot24Regular, Copy as Copy24Regular, Trash2 as Delete24Regular } from 'lucide-vue-next'
 import { onMounted, ref } from 'vue'
 
 import {

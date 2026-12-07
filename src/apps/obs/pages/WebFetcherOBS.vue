@@ -6,7 +6,7 @@ import { useRoute } from 'vue-router'
 import type { DirectClientAuthInfo } from '@/shared/services/DanmakuClients/DirectClient'
 import DirectClient from '@/shared/services/DanmakuClients/DirectClient'
 import OpenLiveClient from '@/shared/services/DanmakuClients/OpenLiveClient'
-import { useWebFetcher } from '@/store/useWebFetcher'
+import { useWebFetcher } from '@/domains/danmaku/useWebFetcher'
 
 const route = useRoute()
 const webFetcher = useWebFetcher()

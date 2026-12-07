@@ -19,8 +19,8 @@ import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
 import { Button } from '@/shared/ui/button'
 import { copyToClipboard, useMessage } from '@/shared/utils'
 import { formatListForCopy } from '@/shared/utils/queue'
-import { useDanmakuClient } from '@/store/useDanmakuClient'
-import { useMusicRequestProvider } from '@/store/useMusicRequest'
+import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
+import { useMusicRequestProvider } from '@/domains/music/useMusicRequest'
 
 defineProps<{
   roomInfo?: AppStartData

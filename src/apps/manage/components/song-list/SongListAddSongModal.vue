@@ -4,7 +4,7 @@ import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 
 import type { ResponseSongModel } from '@/api/generated/model'
-import { useAssistantStore } from '@/apps/assistant/store/useAssistantStore'
+import { useAssistantStore } from '@/domains/assistant/store/useAssistantStore'
 import SongListAddSongModalBilibiliTab from '@/apps/manage/components/song-list/add-modal/SongListAddSongModalBilibiliTab.vue'
 import SongListAddSongModalCustomTab from '@/apps/manage/components/song-list/add-modal/SongListAddSongModalCustomTab.vue'
 import SongListAddSongModalDirectoryTab from '@/apps/manage/components/song-list/add-modal/SongListAddSongModalDirectoryTab.vue'

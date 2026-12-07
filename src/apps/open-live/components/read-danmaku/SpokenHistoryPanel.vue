@@ -3,7 +3,7 @@ import { formatTime } from '@/apps/manage/composables/formatters'
 import { Empty } from '@/shared/ui/empty'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
-import { useSpeechService } from '@/store/useSpeechService'
+import { useSpeechService } from '@/domains/danmaku/useSpeechService'
 
 const { spokenHistory, rejectedHistory } = useSpeechService()
 </script>

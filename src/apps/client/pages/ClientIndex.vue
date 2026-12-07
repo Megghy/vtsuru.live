@@ -43,8 +43,8 @@ import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { SimpleTooltip, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
-import { useFetcherRpcServer } from '@/store/useFetcherRpcServer'
-import { useWebFetcher } from '@/store/useWebFetcher'
+import { useFetcherRpcServer } from '@/apps/client/store/useFetcherRpcServer'
+import { useWebFetcher } from '@/domains/danmaku/useWebFetcher'
 
 const router = useRouter()
 const accountInfo = useAccount()

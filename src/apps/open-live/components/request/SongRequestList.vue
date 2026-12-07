@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import ArrowReset24Regular from '@vicons/fluent/es/ArrowReset24Regular'
-import Checkmark12Regular from '@vicons/fluent/es/Checkmark12Regular'
-import Copy24Regular from '@vicons/fluent/es/Copy24Regular'
-import Dismiss16Filled from '@vicons/fluent/es/Dismiss16Filled'
-import Edit24Regular from '@vicons/fluent/es/Edit24Regular'
-import Mic24Filled from '@vicons/fluent/es/Mic24Filled'
-import Next24Filled from '@vicons/fluent/es/Next24Filled'
-import PeopleQueue24Filled from '@vicons/fluent/es/PeopleQueue24Filled'
-import Play24Filled from '@vicons/fluent/es/Play24Filled'
-import Search24Regular from '@vicons/fluent/es/Search24Regular'
+import {
+  Check,
+  Copy,
+  Mic as Mic24Filled,
+  Pencil,
+  Play,
+  RotateCcw,
+  Search,
+  SkipForward,
+  Users,
+  X,
+} from 'lucide-vue-next'
 import { isSameDay } from 'date-fns'
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
@@ -19,7 +21,7 @@ import { QueueSortType, type ResponseSongModel, SongRequestFrom, SongRequestStat
 import { getApiSongListGet } from '@/api/generated/song-list/song-list'
 import LiveActiveFocusCard from '@/apps/open-live/components/shared/LiveActiveFocusCard.vue'
 import UserBadges from '@/apps/open-live/components/UserBadges.vue'
-import { useLiveRequest } from '@/composables/useLiveRequest'
+import { useLiveRequest } from '@/domains/live-request/useLiveRequest'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -312,14 +314,14 @@ async function copyWaitingQueue() {
               variant="outline"
               class="gap-1 border-sky-500/40 text-sky-600 bg-sky-500/10"
             >
-              <PeopleQueue24Filled class="size-3.5" />
+              <Users class="size-3.5" />
               待唱: {{ waitingSongs.length }}
             </Badge>
             <Badge
               variant="success"
               class="gap-1"
             >
-              <Checkmark12Regular class="size-3.5" />
+              <Check class="size-3.5" />
               今日已唱: {{ todayFinishedCount }}
             </Badge>
             <span class="text-xs text-muted-foreground"
@@ -358,7 +360,7 @@ async function copyWaitingQueue() {
               :disabled="songRequest.activeSongs.length === 0"
               @click="copyWaitingQueue"
             >
-              <Copy24Regular class="size-3.5 mr-1" />
+              <Copy class="size-3.5 mr-1" />
               复制歌单
             </Button>
 
@@ -384,7 +386,7 @@ async function copyWaitingQueue() {
         <!-- 第二行：搜索 + 排序策略 -->
         <div class="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-border/60">
           <div class="relative w-[220px] max-w-full">
-            <Search24Regular
+            <Search
               class="size-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
             />
             <Input
@@ -399,7 +401,7 @@ async function copyWaitingQueue() {
               aria-label="清空搜索"
               @click="songRequest.activeFilterKeyword = ''"
             >
-              <Dismiss16Filled class="size-3" />
+              <X class="size-3" />
             </button>
           </div>
 
@@ -436,7 +438,7 @@ async function copyWaitingQueue() {
               :disabled="songRequest.isLoading"
               @click="songRequest.resetOrder()"
             >
-              <ArrowReset24Regular class="size-3.5 mr-1" />
+              <RotateCcw class="size-3.5 mr-1" />
               恢复规则排序
             </Button>
           </div>
@@ -534,7 +536,7 @@ async function copyWaitingQueue() {
           :disabled="songRequest.isLoading || songRequest.isSongOperating(item.id)"
           @click="openEditDialog(item)"
         >
-          <Edit24Regular class="size-3.5 mr-1" />
+          <Pencil class="size-3.5 mr-1" />
           编辑
         </Button>
         <Button
@@ -544,7 +546,7 @@ async function copyWaitingQueue() {
           :disabled="songRequest.isLrcLoading === item.song?.key"
           @click="previewSong(item)"
         >
-          <Play24Filled class="size-3.5 mr-1" />
+          <Play class="size-3.5 mr-1" />
           试听
         </Button>
         <Button
@@ -561,7 +563,7 @@ async function copyWaitingQueue() {
           :disabled="songRequest.isLoading || songRequest.isSongOperating(item.id)"
           @click="songRequest.finishAndStartNext()"
         >
-          <Next24Filled class="size-3.5 mr-1" />
+          <SkipForward class="size-3.5 mr-1" />
           完成并唱下一首
         </Button>
         <Button
@@ -570,7 +572,7 @@ async function copyWaitingQueue() {
           :disabled="songRequest.isLoading || songRequest.isSongOperating(item.id)"
           @click="songRequest.updateSongStatus(item, SongRequestStatus.Finish)"
         >
-          <Checkmark12Regular class="size-3.5 mr-1" />
+          <Check class="size-3.5 mr-1" />
           标记完成
         </Button>
       </template>

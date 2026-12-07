@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PngtuberState } from '@/shared/pngtuber/types'
+import type { PngtuberState } from '@/domains/pngtuber/types'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { FormField } from '@/shared/ui/form-field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'

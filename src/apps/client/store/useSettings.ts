@@ -1,3 +1,5 @@
+import { acceptHMRUpdate, defineStore } from 'pinia'
+
 import { persistedSetJson, usePersistedStorage, whenPersistedReady } from '@/shared/storage/persist'
 
 export type NotificationType =

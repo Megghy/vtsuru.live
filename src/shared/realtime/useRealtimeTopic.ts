@@ -1,7 +1,7 @@
 import { onScopeDispose, ref, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
-import type { RealtimeEventHandler, RealtimeTopicOptions } from './types'
+import type { RealtimeEventHandler, RealtimeTopicOptions } from '.'
 import { getRealtimeBus } from './useRealtimeBus'
 
 export function useRealtimeTopic(

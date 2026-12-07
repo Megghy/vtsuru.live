@@ -6,7 +6,7 @@ import { toast } from 'vue-sonner'
 
 import { useOBSStore } from '@/apps/client/store/useOBSStore'
 import { useObsSceneControl } from '@/apps/client/store/useObsSceneControl'
-import ObsSceneRenderer from '@/apps/obs-scene/components/ObsSceneRenderer.vue'
+import ObsSceneRenderer from '@/apps/obs-scene/components/layers/ObsSceneRenderer.vue'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'

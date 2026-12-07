@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import NotificationsOutline from '@vicons/ionicons5/es/NotificationsOutline'
+import { Bell as NotificationsOutline } from 'lucide-vue-next'
 import { format } from 'date-fns'
 import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -19,7 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import { useMessage } from '@/shared/utils'
 import { NavigateToNewTab } from '@/shared/utils'
-import { useNotificationStore } from '@/store/useNotificationStore'
+import { useNotificationStore } from '@/domains/notifications/useNotificationStore'
 
 const accountInfo = useAccount()
 const router = useRouter()

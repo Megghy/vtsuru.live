@@ -10,7 +10,7 @@ import {
   VoteResultMode,
   type VoteSessionModel,
 } from '@/api/vote'
-import { useVoteDanmakuBridge } from '@/composables/useVoteDanmakuBridge'
+import { useVoteDanmakuBridge } from '@/domains/vote/useVoteDanmakuBridge'
 import { getVoteStandings } from '@/shared/utils/voteStandings'
 
 const POLL_MS = 2000

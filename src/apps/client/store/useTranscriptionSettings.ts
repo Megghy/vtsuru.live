@@ -1,5 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { nanoid } from 'nanoid'
+import { acceptHMRUpdate, defineStore } from 'pinia'
+import { computed, ref } from 'vue'
 
 import { isTauri } from '@/shared/config'
 import type {

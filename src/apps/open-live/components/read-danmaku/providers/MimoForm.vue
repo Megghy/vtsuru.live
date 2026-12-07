@@ -1,9 +1,5 @@
 <script setup lang="ts">
-import Add20Filled from '@vicons/fluent/es/Add20Filled'
-import Delete20Filled from '@vicons/fluent/es/Delete20Filled'
-import Edit20Filled from '@vicons/fluent/es/Edit20Filled'
-import Mic20Filled from '@vicons/fluent/es/Mic20Filled'
-import TextDescription20Filled from '@vicons/fluent/es/TextDescription20Filled'
+import { Mic, Pencil, Plus, TextAlignStart, Trash2 } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
@@ -19,7 +15,7 @@ import { Button } from '@/shared/ui/button'
 import { Empty } from '@/shared/ui/empty'
 import { Input } from '@/shared/ui/input'
 import { Popconfirm } from '@/shared/ui/popconfirm'
-import { useSpeechService } from '@/store/useSpeechService'
+import { useSpeechService } from '@/domains/danmaku/useSpeechService'
 
 import SectionField from '../SectionField.vue'
 import VoiceSelectWithPreview from '../VoiceSelectWithPreview.vue'
@@ -233,7 +229,7 @@ watch(
           :disabled="!account.id"
           @click="showCreateDialog = true"
         >
-          <Add20Filled class="size-3.5" />
+          <Plus class="size-3.5" />
           新建
         </Button>
       </div>
@@ -254,11 +250,11 @@ watch(
           class="flex items-center gap-2 py-1.5 px-2 border border-border rounded-md text-xs transition-colors"
           :class="{ 'border-primary bg-primary/5': isCustomSelected(v) }"
         >
-          <Mic20Filled
+          <Mic
             v-if="v.type === 'clone'"
             class="size-3.5 shrink-0 text-muted-foreground"
           />
-          <TextDescription20Filled
+          <TextAlignStart
             v-else
             class="size-3.5 shrink-0 text-muted-foreground"
           />
@@ -287,7 +283,7 @@ watch(
               class="text-muted-foreground"
               @click="editCustomVoice(v)"
             >
-              <Edit20Filled class="size-3.5" />
+              <Pencil class="size-3.5" />
             </Button>
             <Popconfirm
               title="确认删除"
@@ -299,7 +295,7 @@ watch(
                   variant="ghost"
                   class="text-destructive hover:text-destructive"
                 >
-                  <Delete20Filled class="size-3.5" />
+                  <Trash2 class="size-3.5" />
                 </Button>
               </template>
               确定删除「{{ v.name }}」？

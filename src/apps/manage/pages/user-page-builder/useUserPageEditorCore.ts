@@ -2,8 +2,8 @@ import { debounceFilter, useRefHistory } from '@vueuse/core'
 import type { ComputedRef } from 'vue'
 import { computed, ref, watch } from 'vue'
 
-import type { BlockPageProject } from '@/apps/user-page/block/schema'
-import type { ContribPageRef, UserPageConfig, UserPagesSettings } from '@/apps/user-page/types'
+import type { BlockPageProject } from '@/domains/user-page/block/schema'
+import type { ContribPageRef, UserPageConfig, UserPagesSettings } from '@/domains/user-page/types'
 
 import { deepCloneJson } from './editorHelpers'
 import { createDefaultProject, ensurePageConfig, getPageModeLabel } from './editorPageConfig'

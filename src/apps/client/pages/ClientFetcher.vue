@@ -18,7 +18,7 @@ import { Card } from '@/shared/ui/card'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Switch } from '@/shared/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
-import { useWebFetcher } from '@/store/useWebFetcher'
+import { useWebFetcher } from '@/domains/danmaku/useWebFetcher'
 
 type TabKey = 'connection' | 'stats'
 

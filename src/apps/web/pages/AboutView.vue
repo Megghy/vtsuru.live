@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import CodeOutline from '@vicons/ionicons5/es/CodeOutline'
-import HeartOutline from '@vicons/ionicons5/es/HeartOutline'
-import LogoGithub from '@vicons/ionicons5/es/LogoGithub'
-import ServerOutline from '@vicons/ionicons5/es/ServerOutline'
+import {
+  BookOpen,
+  Code as CodeOutline,
+  Github as LogoGithub,
+  Heart as HeartOutline,
+  Server as ServerOutline,
+} from 'lucide-vue-next'
 import { formatDistanceToNow } from 'date-fns'
 import { zhCN } from 'date-fns/locale'
-import { BookOpen } from 'lucide-vue-next'
 import { computed } from 'vue'
 
-import UpdateNoteContainer from '@/apps/web/components/UpdateNoteContainer.vue'
+import UpdateNoteContainer from '@/shared/components/UpdateNoteContainer.vue'
 import { getCurrentAPIUrl } from '@/shared/config/api'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'

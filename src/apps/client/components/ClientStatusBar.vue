@@ -24,9 +24,9 @@ import { Button } from '@/shared/ui/button'
 import { Empty } from '@/shared/ui/empty'
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover'
 import { SimpleTooltip, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
-import { useDanmakuClient } from '@/store/useDanmakuClient'
-import { useFetcherRpcServer } from '@/store/useFetcherRpcServer'
-import { useWebFetcher } from '@/store/useWebFetcher'
+import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
+import { useFetcherRpcServer } from '@/apps/client/store/useFetcherRpcServer'
+import { useWebFetcher } from '@/domains/danmaku/useWebFetcher'
 
 const router = useRouter()
 const danmakuClient = useDanmakuClient()

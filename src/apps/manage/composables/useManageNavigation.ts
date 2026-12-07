@@ -1,35 +1,35 @@
-import Board24Regular from '@vicons/fluent/es/Board24Regular'
-import BookCoins20Filled from '@vicons/fluent/es/BookCoins20Filled'
-import Bot24Regular from '@vicons/fluent/es/Bot24Regular'
-import CalendarClock24Filled from '@vicons/fluent/es/CalendarClock24Filled'
-import Live24Filled from '@vicons/fluent/es/Live24Filled'
-import Lottery24Filled from '@vicons/fluent/es/Lottery24Filled'
-import PeopleQueue24Filled from '@vicons/fluent/es/PeopleQueue24Filled'
-import StoreMicrosoft24Regular from '@vicons/fluent/es/StoreMicrosoft24Regular'
-import TabletSpeaker24Filled from '@vicons/fluent/es/TabletSpeaker24Filled'
-import VehicleShip24Filled from '@vicons/fluent/es/VehicleShip24Filled'
-import VideoAdd20Filled from '@vicons/fluent/es/VideoAdd20Filled'
-import AnalyticsSharp from '@vicons/ionicons5/es/AnalyticsSharp'
-import Chatbox from '@vicons/ionicons5/es/Chatbox'
-import ChatbubbleEllipsesOutline from '@vicons/ionicons5/es/ChatbubbleEllipsesOutline'
-import ColorPaletteOutline from '@vicons/ionicons5/es/ColorPaletteOutline'
-import Eye from '@vicons/ionicons5/es/Eye'
-import GridOutline from '@vicons/ionicons5/es/GridOutline'
-import MusicalNote from '@vicons/ionicons5/es/MusicalNote'
-import MusicalNotesOutline from '@vicons/ionicons5/es/MusicalNotesOutline'
-import PlayCircleOutline from '@vicons/ionicons5/es/PlayCircleOutline'
-import StatsChartOutline from '@vicons/ionicons5/es/StatsChartOutline'
 import {
+  BookOpen as BookCoins20Filled,
+  Bot as Bot24Regular,
+  CalendarClock as CalendarClock24Filled,
+  ChartLine as AnalyticsSharp,
+  ChartNoAxesColumn as StatsChartOutline,
+  CirclePlay as PlayCircleOutline,
   Clapperboard,
+  Eye,
   Gift,
   History,
   IdCard,
   KeyRound,
+  LayoutDashboard as Board24Regular,
+  LayoutGrid as GridOutline,
   ListMusic,
+  MessageCircleMore as ChatbubbleEllipsesOutline,
+  MessageSquare as Chatbox,
   MessageSquareHeart,
+  Music as MusicalNotesOutline,
+  Music2 as MusicalNote,
+  Palette as ColorPaletteOutline,
+  Radio as Live24Filled,
   Receipt,
   Settings,
+  Ship as VehicleShip24Filled,
+  Store as StoreMicrosoft24Regular,
+  Tablet as TabletSpeaker24Filled,
+  Ticket as Lottery24Filled,
   Users,
+  Users as PeopleQueue24Filled,
+  Video as VideoAdd20Filled,
   Wallet,
 } from 'lucide-vue-next'
 import { computed, type Component, type Ref } from 'vue'

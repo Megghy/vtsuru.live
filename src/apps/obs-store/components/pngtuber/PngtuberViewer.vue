@@ -1,8 +1,5 @@
 <script setup lang="ts">
-import ArrowLeft24Regular from '@vicons/fluent/es/ArrowLeft24Regular'
-import CursorClick24Regular from '@vicons/fluent/es/CursorClick24Regular'
-import Image24Regular from '@vicons/fluent/es/Image24Regular'
-import Wrench24Regular from '@vicons/fluent/es/Wrench24Regular'
+import { ArrowLeft, Image, MousePointerClick, Wrench } from 'lucide-vue-next'
 import { useClipboard } from '@vueuse/core'
 import { saveAs } from 'file-saver'
 import { computed, onActivated, onDeactivated, onScopeDispose, ref, watch } from 'vue'
@@ -13,14 +10,14 @@ import { useAccount } from '@/api/account'
 import ObsChannelSwitcher from '@/apps/obs-store/components/store/ObsChannelSwitcher.vue'
 import { OBS_SYNC_CHANNEL_HINT, parseObsSyncChannel, resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
 import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
-import { exportPngtuberPackage, importPngtuberPackage, type PackageProgress } from '@/shared/pngtuber/modelPackage'
-import { normalizePngtuberState } from '@/shared/pngtuber/normalize'
-import PngtuberCollabCard from '@/shared/pngtuber/PngtuberCollabCard.vue'
-import { DEFAULT_PNGTUBER_STATE } from '@/shared/pngtuber/types'
-import type { PngtuberExpression, PngtuberRuntime, PngtuberState } from '@/shared/pngtuber/types'
-import { usePngtuberCollab } from '@/shared/pngtuber/usePngtuberCollab'
-import { usePngtuberDebugger } from '@/shared/pngtuber/usePngtuberDebugger'
-import { usePngtuberRuntime } from '@/shared/pngtuber/usePngtuberRuntime'
+import { exportPngtuberPackage, importPngtuberPackage, type PackageProgress } from '@/domains/pngtuber/modelPackage'
+import { normalizePngtuberState } from '@/domains/pngtuber/normalize'
+import PngtuberCollabCard from '@/domains/pngtuber/PngtuberCollabCard.vue'
+import { DEFAULT_PNGTUBER_STATE } from '@/domains/pngtuber/types'
+import type { PngtuberExpression, PngtuberRuntime, PngtuberState } from '@/domains/pngtuber/types'
+import { usePngtuberCollab } from '@/domains/pngtuber/usePngtuberCollab'
+import { usePngtuberDebugger } from '@/domains/pngtuber/usePngtuberDebugger'
+import { usePngtuberRuntime } from '@/domains/pngtuber/usePngtuberRuntime'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -397,7 +394,7 @@ function handleUpdateAccessoryFromCanvas(payload: { id: string; x?: number; y?: 
       class="w-fit gap-1.5"
       @click="goBack"
     >
-      <ArrowLeft24Regular class="size-4" />
+      <ArrowLeft class="size-4" />
       返回
     </Button>
 
@@ -492,7 +489,7 @@ function handleUpdateAccessoryFromCanvas(payload: { id: string; x?: number; y?: 
                   }"
                   @click="editAccessoriesMode = !editAccessoriesMode"
                 >
-                  <CursorClick24Regular class="size-3.5" />
+                  <MousePointerClick class="size-3.5" />
                   {{ editAccessoriesMode ? '完成配件定位' : '配件拖拽定位' }}
                 </Button>
                 <Button
@@ -504,7 +501,7 @@ function handleUpdateAccessoryFromCanvas(payload: { id: string; x?: number; y?: 
                   }"
                   @click="toggleSingleSimulation"
                 >
-                  <Wrench24Regular class="size-3" />
+                  <Wrench class="size-3" />
                   {{ isSimulating ? '退出调试模拟' : '调试模拟' }}
                 </Button>
               </div>
@@ -806,7 +803,7 @@ function handleUpdateAccessoryFromCanvas(payload: { id: string; x?: number; y?: 
                       :disabled="!userId"
                       @click="assetLibraryOpen = true"
                     >
-                      <Image24Regular class="size-4" />
+                      <Image class="size-4" />
                       管理素材库
                     </Button>
                   </div>

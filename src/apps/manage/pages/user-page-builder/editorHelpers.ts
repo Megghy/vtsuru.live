@@ -1,8 +1,8 @@
 import { toRaw } from 'vue'
 
-import { isEmptyBlock } from '@/apps/user-page/block/emptyBlock'
-import type { BlockNode, BlockPageProject } from '@/apps/user-page/block/schema'
-import type { UserPagesSettings } from '@/apps/user-page/types'
+import { isEmptyBlock } from '@/domains/user-page/block/emptyBlock'
+import type { BlockNode, BlockPageProject } from '@/domains/user-page/block/schema'
+import type { UserPagesSettings } from '@/domains/user-page/types'
 
 export { isEmptyBlock }
 

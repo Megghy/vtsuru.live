@@ -30,7 +30,7 @@ import { ScrollArea } from '@/shared/ui/scroll-area'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { Textarea } from '@/shared/ui/textarea'
-import { useBiliAuth } from '@/store/useBiliAuth'
+import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 const props = defineProps<{
   open: boolean

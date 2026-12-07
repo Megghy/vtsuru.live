@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import Info24Regular from '@vicons/fluent/es/Info24Regular'
-import { AlertTriangle, ArrowRight, CheckCircle2, Info, Send } from 'lucide-vue-next'
+import { AlertTriangle, ArrowRight, CheckCircle2, Info, Info as Info24Regular, Send } from 'lucide-vue-next'
 import { computed } from 'vue'
 
 import type { UploadPointGoodsModel } from '@/api/client-types'

@@ -6,7 +6,7 @@ import type { ResponseUserInfo } from '@/api/generated/model'
 import { postApiQaSend } from '@/api/generated/qa/qa'
 import { refreshCaptcha, requestWithCaptchaRetry, type CaptchaHandle } from '@/shared/captcha'
 import { usePersistedStorage } from '@/shared/storage/persist'
-import { useBiliAuth } from '@/store/useBiliAuth'
+import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 import { useQuestionBoxHistory } from './questionBoxHistory'
 

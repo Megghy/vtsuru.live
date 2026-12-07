@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useAccount } from '@/api/account'
 import type { ResponseUserIndexModel, ResponseUserInfo } from '@/api/generated/model'
 import { getApiUserIndexGet } from '@/api/generated/user-index/user-index'
-import type { BiliProfile } from '@/apps/user-page/types'
+import type { BiliProfile } from '@/domains/user-page/types'
 import { toast } from '@/shared/utils'
 import { formatBiliLiveReserveTime } from '@/shared/utils/formatBiliLiveReserve'
 

@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import Add24Filled from '@vicons/fluent/es/Add24Filled'
-import Delete24Filled from '@vicons/fluent/es/Delete24Filled'
-import Info24Filled from '@vicons/fluent/es/Info24Filled'
+import { Info, Plus, Trash2 } from 'lucide-vue-next'
 import { ref, watch } from 'vue'
 
 import { ServiceFieldType, type ServiceConfigData, type ServiceField } from '@/api/point-service'
@@ -217,7 +215,7 @@ function removeOption(field: ServiceField, optIndex: number) {
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger as-child>
-                <Info24Filled class="size-3.5 text-muted-foreground/70 cursor-help" />
+                <Info class="size-3.5 text-muted-foreground/70 cursor-help" />
               </TooltipTrigger>
               <TooltipContent>
                 <p class="text-xs">字段会保存到订单快照，系统会自动生成内部标识，修改字段标题不会影响已有订单。</p>
@@ -250,7 +248,7 @@ function removeOption(field: ServiceField, optIndex: number) {
             class="gap-1"
             @click="addField"
           >
-            <Add24Filled class="size-3.5" />
+            <Plus class="size-3.5" />
             添加字段
           </Button>
         </div>
@@ -315,7 +313,7 @@ function removeOption(field: ServiceField, optIndex: number) {
                   class="text-destructive/80 hover:text-destructive hover:bg-destructive/10"
                   @click="removeField(index)"
                 >
-                  <Delete24Filled class="size-3.5" />
+                  <Trash2 class="size-3.5" />
                 </Button>
               </div>
             </FormField>

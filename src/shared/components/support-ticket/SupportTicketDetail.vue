@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import ArrowLeft24Regular from '@vicons/fluent/es/ArrowLeft24Regular'
-import CheckmarkCircle24Regular from '@vicons/fluent/es/CheckmarkCircle24Regular'
-import Send24Regular from '@vicons/fluent/es/Send24Regular'
-import Settings24Regular from '@vicons/fluent/es/Settings24Regular'
+import {
+  ArrowLeft as ArrowLeft24Regular,
+  CircleCheck as CheckmarkCircle24Regular,
+  Send as Send24Regular,
+  Settings as Settings24Regular,
+} from 'lucide-vue-next'
 import { formatDistanceToNow } from 'date-fns'
 import { zhCN } from 'date-fns/locale'
 import { computed, nextTick, ref, watch } from 'vue'

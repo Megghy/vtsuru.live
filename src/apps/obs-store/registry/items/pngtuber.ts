@@ -1,4 +1,4 @@
-import PersonOutline from '@vicons/ionicons5/es/PersonOutline'
+import { User as PersonOutline } from 'lucide-vue-next'
 
 import type { ObsComponentDefinition } from '../types'
 

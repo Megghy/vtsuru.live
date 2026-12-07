@@ -52,7 +52,7 @@ import { Skeleton } from '@/shared/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
 import { copyToClipboard } from '@/shared/utils'
-import vtb from '@/svgs/ic_vtuber.svg'
+import vtb from '@/assets/svgs/ic_vtuber.svg'
 
 const router = useRouter()
 

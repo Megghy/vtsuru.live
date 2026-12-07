@@ -27,7 +27,7 @@ vi.mock('@/api/account', () => ({
   useAccount: () => ref(mockAccount.value),
 }))
 
-vi.mock('@/store/useBiliAuth', () => ({
+vi.mock('@/domains/auth/useBiliAuth', () => ({
   useBiliAuth: () => ({
     GetGoods: getGoodsMock,
   }),

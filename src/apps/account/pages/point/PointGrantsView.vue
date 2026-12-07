@@ -30,7 +30,7 @@ import {
   type UserGrantRecordModel,
 } from '@/api/point-grants'
 import AccountPageHeader from '@/apps/account/components/AccountPageHeader.vue'
-import ShippingAddressPicker from '@/shared/components/points/ShippingAddressPicker.vue'
+import ShippingAddressPicker from '@/domains/points/ShippingAddressPicker.vue'
 import { IMGUR_URL } from '@/shared/config'
 import { transformImageUrl } from '@/shared/services/imageTransform'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
@@ -48,7 +48,7 @@ import { Spin } from '@/shared/ui/spin'
 import { Textarea } from '@/shared/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { copyToClipboard, toast } from '@/shared/utils'
-import { useBiliAuth } from '@/store/useBiliAuth'
+import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 const auth = useBiliAuth()
 const router = useRouter()

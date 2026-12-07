@@ -29,7 +29,7 @@ import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { Separator } from '@/shared/ui/separator'
-import { useWebFetcher } from '@/store/useWebFetcher'
+import { useWebFetcher } from '@/domains/danmaku/useWebFetcher'
 
 const open = defineModel<boolean>('open', { default: false })
 

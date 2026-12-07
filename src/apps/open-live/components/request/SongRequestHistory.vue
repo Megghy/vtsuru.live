@@ -1,14 +1,12 @@
 <script setup lang="ts">
-import ArrowCounterclockwise24Regular from '@vicons/fluent/es/ArrowCounterclockwise24Regular'
-import Delete24Filled from '@vicons/fluent/es/Delete24Filled'
-import Timeline24Regular from '@vicons/fluent/es/Timeline24Regular'
+import { ListTree, RotateCcw, Trash2 } from 'lucide-vue-next'
 import { format } from 'date-fns'
 import { computed, onMounted, ref, watch } from 'vue'
 
 import type { SongRequestInfo } from '@/api/client-types'
 import { SongRequestFrom, SongRequestStatus } from '@/api/generated/model'
-import SongTimelineExportDialog from '@/components/song/SongTimelineExportDialog.vue'
-import { useLiveRequest } from '@/composables/useLiveRequest'
+import SongTimelineExportDialog from '@/domains/song-list/SongTimelineExportDialog.vue'
+import { useLiveRequest } from '@/domains/live-request/useLiveRequest'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
@@ -397,7 +395,7 @@ function getStatusBadge(status: SongRequestStatus) {
               class="border-destructive/40 text-destructive hover:bg-destructive/10"
               :disabled="songRequest.isLoading"
             >
-              <Delete24Filled class="size-3.5 mr-1" />
+              <Trash2 class="size-3.5 mr-1" />
               删除选中 ({{ selectedRowIds.length }})
             </Button>
           </template>
@@ -410,7 +408,7 @@ function getStatusBadge(status: SongRequestStatus) {
           :disabled="timelineEntries.length === 0"
           @click="showTimelineExport = true"
         >
-          <Timeline24Regular class="size-4" />
+          <ListTree class="size-4" />
           导出时间轴
         </Button>
       </div>
@@ -538,7 +536,7 @@ function getStatusBadge(status: SongRequestStatus) {
                           aria-label="放回待唱列表"
                           @click="songRequest.updateSongStatus(row, SongRequestStatus.Waiting)"
                         >
-                          <ArrowCounterclockwise24Regular class="size-3.5" />
+                          <RotateCcw class="size-3.5" />
                         </Button>
                       </TooltipTrigger>
                       <TooltipContent>重新放回等待列表</TooltipContent>
@@ -559,7 +557,7 @@ function getStatusBadge(status: SongRequestStatus) {
                                 :disabled="songRequest.isLoading"
                                 aria-label="删除记录"
                               >
-                                <Delete24Filled class="size-3.5" />
+                                <Trash2 class="size-3.5" />
                               </Button>
                             </template>
                             确定删除此点播记录？

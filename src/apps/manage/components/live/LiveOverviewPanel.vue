@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import BookmarkAdd24Regular from '@vicons/fluent/es/BookmarkAdd24Regular'
-import Chat24Regular from '@vicons/fluent/es/Chat24Regular'
-import Clock24Regular from '@vicons/fluent/es/Clock24Regular'
-import Copy24Regular from '@vicons/fluent/es/Copy24Regular'
-import DataTrending24Regular from '@vicons/fluent/es/DataTrending24Regular'
-import HandRight24Regular from '@vicons/fluent/es/HandRight24Regular'
-import Money24Regular from '@vicons/fluent/es/Money24Regular'
-import Person24Regular from '@vicons/fluent/es/Person24Regular'
-import Trophy24Filled from '@vicons/fluent/es/Trophy24Filled'
+import {
+  Banknote as Money24Regular,
+  BookmarkPlus as BookmarkAdd24Regular,
+  ChartLine as DataTrending24Regular,
+  Clock as Clock24Regular,
+  Copy as Copy24Regular,
+  Hand as HandRight24Regular,
+  MessageCircle as Chat24Regular,
+  Trophy as Trophy24Filled,
+  User as Person24Regular,
+} from 'lucide-vue-next'
 import { useClipboard } from '@vueuse/core'
 import { saveAs } from 'file-saver'
 import { computed, onMounted, ref, watch } from 'vue'

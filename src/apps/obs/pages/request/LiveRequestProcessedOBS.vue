@@ -3,7 +3,7 @@ import { computed } from 'vue'
 
 import ObsListRenderer from '@/apps/obs/components/list/ObsListRenderer.vue'
 import { useLiveRequestProcessedObsView } from '@/apps/obs/components/request/useLiveRequestProcessedObsView'
-import { useObsRealtimeSync } from '@/apps/obs/composables/useObsRealtimeSync'
+import { useObsRealtimeSync } from '@/domains/obs/useObsRealtimeSync'
 import { getObsListDemoData } from '@/apps/obs/core/obsDemoData'
 import type { ObsListContentConfig, ObsWidgetConfig } from '@/apps/obs/core/obsWidgetConfig'
 import { useObsListPage } from '@/apps/obs/core/useObsListPage'

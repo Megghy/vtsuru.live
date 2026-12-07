@@ -1,7 +1,7 @@
-import { createDefaultCustomPageProps } from '@/apps/user-page/block/customHtmlContract'
-import type { BlockPageProject } from '@/apps/user-page/block/schema'
-import { listContribPageRefs } from '@/apps/user-page/contrib/registry'
-import type { UserPageConfig, UserPagesSettings } from '@/apps/user-page/types'
+import { createDefaultCustomPageProps } from '@/domains/user-page/block/customHtmlContract'
+import type { BlockPageProject } from '@/domains/user-page/block/schema'
+import { listContribPageRefs } from '@/domains/user-page/contrib/registry'
+import type { UserPageConfig, UserPagesSettings } from '@/domains/user-page/types'
 
 import { createId } from './editorHelpers'
 

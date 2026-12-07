@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import ArrowCircleLeft12Regular from '@vicons/fluent/es/ArrowCircleLeft12Regular'
-import Comment24Regular from '@vicons/fluent/es/Comment24Regular'
-import Eye24Regular from '@vicons/fluent/es/Eye24Regular'
-import Heart from '@vicons/ionicons5/es/Heart'
-import HeartOutline from '@vicons/ionicons5/es/HeartOutline'
+import {
+  CircleArrowLeft as ArrowCircleLeft12Regular,
+  Eye as Eye24Regular,
+  Heart,
+  MessageSquare as Comment24Regular,
+} from 'lucide-vue-next'
 import { format, formatDistanceToNow } from 'date-fns'
 import { zhCN } from 'date-fns/locale'
 import { computed, onMounted, ref } from 'vue'
@@ -15,8 +16,8 @@ import type { ResponseForumTopicModel, ResponseUserInfo } from '@/api/generated/
 import { ForumCommentSortTypes } from '@/api/generated/model'
 import type { PaginationResponseOfListOfResponseForumCommentBaseModel } from '@/api/generated/model'
 import router from '@/app/router'
-import { sanitizeForumHtml } from '@/apps/user-page/block/richTextSanitizer'
-import CaptchaWidget from '@/apps/user/components/CaptchaWidget.vue'
+import { sanitizeForumHtml } from '@/domains/user-page/block/richTextSanitizer'
+import CaptchaWidget from '@/domains/auth/CaptchaWidget.vue'
 import VEditor from '@/apps/user/components/VEditor.vue'
 import { refreshCaptcha } from '@/shared/captcha'
 import { transformHtmlImages } from '@/shared/services/imageTransform'
@@ -32,7 +33,7 @@ import { Separator } from '@/shared/ui/separator'
 import { Textarea } from '@/shared/ui/textarea'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
 import { getUserAvatarUrl, toast } from '@/shared/utils'
-import { useForumStore } from '@/store/useForumStore'
+import { useForumStore } from '@/domains/forum/useForumStore'
 
 import ForumActionBar from './ForumActionBar.vue'
 import ForumCommentItem from './ForumCommentItem.vue'
@@ -307,9 +308,9 @@ onMounted(async () => {
                     })
                   "
                 >
-                  <component
-                    :is="topic.isLiked ? Heart : HeartOutline"
+                  <Heart
                     class="size-3.5"
+                    :class="{ 'fill-current': topic.isLiked }"
                   />
                   <span>{{ topic.likeCount }}</span>
                 </Button>

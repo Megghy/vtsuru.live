@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import Image24Regular from '@vicons/fluent/es/Image24Regular'
-import { X, ZoomIn } from 'lucide-vue-next'
+import { Image, X, ZoomIn } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 
-import { fileFingerprint, useFilePicker } from '@/composables/useFilePicker'
+import { fileFingerprint, useFilePicker } from '@/shared/composables/useFilePicker'
 import { ImageLightbox } from '@/shared/ui/image-preview'
 
 import type { UploadImageItem } from './types'
@@ -233,7 +232,7 @@ const labelText = computed(() => {
         v-if="isSingleReplaceMode"
         class="pointer-events-none absolute inset-0 bg-black/0 group-hover:bg-black/45 transition-colors flex-col-center gap-0.5 text-white opacity-0 group-hover:opacity-100"
       >
-        <Image24Regular :class="size === 'xs' ? 'size-3.5' : 'size-4'" />
+        <Image :class="size === 'xs' ? 'size-3.5' : 'size-4'" />
         <span
           v-if="size !== 'xs'"
           class="text-[10px] font-medium"
@@ -270,7 +269,7 @@ const labelText = computed(() => {
       ]"
       @click="triggerPick"
     >
-      <Image24Regular
+      <Image
         class="text-muted-foreground/70"
         :class="iconSizeClasses"
       />

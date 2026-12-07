@@ -1,11 +1,13 @@
 <script lang="ts" setup>
-import ArrowDown24Regular from '@vicons/fluent/es/ArrowDown24Regular'
-import ArrowTrending24Regular from '@vicons/fluent/es/ArrowTrending24Regular'
-import ChatMultiple24Regular from '@vicons/fluent/es/ChatMultiple24Regular'
-import People24Regular from '@vicons/fluent/es/People24Regular'
-import Timer24Regular from '@vicons/fluent/es/Timer24Regular'
-import Trophy24Regular from '@vicons/fluent/es/Trophy24Regular'
-import Wallet24Regular from '@vicons/fluent/es/Wallet24Regular'
+import {
+  ArrowDown as ArrowDown24Regular,
+  MessagesSquare as ChatMultiple24Regular,
+  Timer as Timer24Regular,
+  TrendingUp as ArrowTrending24Regular,
+  Trophy as Trophy24Regular,
+  Users as People24Regular,
+  Wallet as Wallet24Regular,
+} from 'lucide-vue-next'
 
 import type { AnalyzeMilestones } from '@/apps/manage/composables/analyzeRange'
 import { formatNumber } from '@/apps/manage/composables/formatters'

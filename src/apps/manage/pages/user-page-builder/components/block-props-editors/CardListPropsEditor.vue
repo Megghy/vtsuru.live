@@ -2,7 +2,7 @@
 import { ImageIcon, Plus } from 'lucide-vue-next'
 import { ref } from 'vue'
 
-import type { BlockNode } from '@/apps/user-page/block/schema'
+import type { BlockNode } from '@/domains/user-page/block/schema'
 import { Button } from '@/shared/ui/button'
 import { FormField } from '@/shared/ui/form-field'
 import { ImagePreview } from '@/shared/ui/image-preview'
@@ -12,8 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tag } from '@/shared/ui/tag'
 import { Textarea } from '@/shared/ui/textarea'
 
-import PropsGrid from '../PropsGrid.vue'
-import RepeaterEditor from '../RepeaterEditor.vue'
+import PropsGrid from '../editors/PropsGrid.vue'
+import RepeaterEditor from '../editors/RepeaterEditor.vue'
 import CardActionEditor from './CardActionEditor.vue'
 import { useBlockPropsEditor } from './useBlockPropsEditor'
 

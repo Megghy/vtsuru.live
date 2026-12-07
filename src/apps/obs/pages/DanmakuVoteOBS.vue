@@ -6,7 +6,7 @@ import { useAccount } from '@/api/account'
 import { getApiVoteObsData, getApiVoteObsHash } from '@/api/generated/bullet-vote/bullet-vote'
 import type { VoteOBSDataModel } from '@/api/vote'
 import { createVotePreviewScene } from '@/apps/manage/pages/votePreview'
-import { useObsRealtimeSync } from '@/apps/obs/composables/useObsRealtimeSync'
+import { useObsRealtimeSync } from '@/domains/obs/useObsRealtimeSync'
 import DanmakuVoteCard from '@/shared/components/DanmakuVoteCard.vue'
 import { firstQueryValue, parsePositiveId } from '@/shared/obs/obsUrl'
 

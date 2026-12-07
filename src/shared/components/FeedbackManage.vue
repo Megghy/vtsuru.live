@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import Add24Regular from '@vicons/fluent/es/Add24Regular'
-import ArrowClockwise24Regular from '@vicons/fluent/es/ArrowClockwise24Regular'
+import { Plus as Add24Regular, RotateCw as ArrowClockwise24Regular } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 

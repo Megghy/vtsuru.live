@@ -32,7 +32,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { Textarea } from '@/shared/ui/textarea'
 import { useMessage } from '@/shared/utils'
-import { useForumStore } from '@/store/useForumStore'
+import { useForumStore } from '@/domains/forum/useForumStore'
 
 const useForum = useForumStore()
 const accountInfo = useAccount()

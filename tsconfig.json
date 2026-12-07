@@ -45,9 +45,7 @@
     "tests/**/*.ts",
     "tests/**/*.tsx",
     "env.d.ts",
-    "default.d.ts",
-    "src/data/chat/models.js",
-    "src/store/useDanmakuClient.ts"
+    "default.d.ts"
   ],
   "exclude": ["node_modules", "dist", "**/*.spec.ts"]
 }

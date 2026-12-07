@@ -1,9 +1,5 @@
 <script setup lang="ts">
-import ArrowUp20Filled from '@vicons/fluent/es/ArrowUp20Filled'
-import Copy20Filled from '@vicons/fluent/es/Copy20Filled'
-import Delete20Filled from '@vicons/fluent/es/Delete20Filled'
-import Play20Filled from '@vicons/fluent/es/Play20Filled'
-import ReOrder24Filled from '@vicons/fluent/es/ReOrder24Filled'
+import { ArrowUp, Copy, GripVertical, Play, Trash2 } from 'lucide-vue-next'
 import { useTimeAgo } from '@vueuse/core'
 import { computed } from 'vue'
 
@@ -19,8 +15,8 @@ import {
 import { Tag } from '@/shared/ui/tag'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
 import { copyToClipboard } from '@/shared/utils'
-import { useSpeechService } from '@/store/useSpeechService'
-import type { QueueItem } from '@/store/useSpeechService'
+import { useSpeechService } from '@/domains/danmaku/useSpeechService'
+import type { QueueItem } from '@/domains/danmaku/useSpeechService'
 
 const props = defineProps<{
   item: QueueItem
@@ -107,7 +103,7 @@ function handleSelect(action: string) {
           class="text-muted-foreground flex items-center"
           @click.stop
         >
-          <ReOrder24Filled class="size-3.5" />
+          <GripVertical class="size-3.5" />
         </div>
 
         <Tag
@@ -163,7 +159,7 @@ function handleSelect(action: string) {
             class="rounded-full"
             @click="speechService.forceSpeak(item.data)"
           >
-            <Play20Filled class="size-3.5" />
+            <Play class="size-3.5" />
           </Button>
           <Button
             size="icon-xs"
@@ -171,7 +167,7 @@ function handleSelect(action: string) {
             class="rounded-full text-destructive hover:bg-destructive/10"
             @click="speechService.removeFromQueue(item)"
           >
-            <Delete20Filled class="size-3.5" />
+            <Trash2 class="size-3.5" />
           </Button>
         </div>
       </div>
@@ -181,15 +177,15 @@ function handleSelect(action: string) {
       class="w-36"
     >
       <DropdownMenuItem @click="handleSelect('play')">
-        <Play20Filled class="size-3.5 mr-2" />
+        <Play class="size-3.5 mr-2" />
         立即播放
       </DropdownMenuItem>
       <DropdownMenuItem @click="handleSelect('pin')">
-        <ArrowUp20Filled class="size-3.5 mr-2" />
+        <ArrowUp class="size-3.5 mr-2" />
         置顶
       </DropdownMenuItem>
       <DropdownMenuItem @click="handleSelect('copy')">
-        <Copy20Filled class="size-3.5 mr-2" />
+        <Copy class="size-3.5 mr-2" />
         复制内容
       </DropdownMenuItem>
       <DropdownMenuSeparator />
@@ -197,7 +193,7 @@ function handleSelect(action: string) {
         class="text-destructive"
         @click="handleSelect('remove')"
       >
-        <Delete20Filled class="size-3.5 mr-2" />
+        <Trash2 class="size-3.5 mr-2" />
         从队列移除
       </DropdownMenuItem>
     </DropdownMenuContent>

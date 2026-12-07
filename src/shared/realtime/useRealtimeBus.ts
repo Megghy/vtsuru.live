@@ -5,7 +5,7 @@ import { effectScope, ref, watch } from 'vue'
 import { useAccount } from '@/api/account'
 import { getCurrentAPIUrl, isDev, markAPIFailover } from '@/shared/config'
 
-import type { RealtimeBusStatus, RealtimeEventHandler } from './types'
+import type { RealtimeBusStatus, RealtimeEventHandler } from '.'
 
 interface TopicRegistration {
   key?: string

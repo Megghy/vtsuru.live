@@ -11,19 +11,19 @@ import { isTauri } from '@/shared/config'
 import 'splitpanes/dist/splitpanes.css'
 import { Button } from '@/shared/ui/button'
 import { Spin } from '@/shared/ui/spin'
-import { useLiveEmoji } from '@/store/useLiveEmoji'
+import { useLiveEmoji } from '@/domains/danmaku/useLiveEmoji'
 
-import DashboardPanelSlot from '../components/DashboardPanelSlot.vue'
-import DashboardToolbar from '../components/DashboardToolbar.vue'
-import ExportModal from '../components/ExportModal.vue'
-import FanAlertStrip from '../components/FanAlertStrip.vue'
-import FanTodayReminderDialog from '../components/FanTodayReminderDialog.vue'
-import FloatingPanelFrame from '../components/FloatingPanelFrame.vue'
-import ItemContextMenu from '../components/ItemContextMenu.vue'
-import SaveImageModal from '../components/SaveImageModal.vue'
-import SettingsDrawer from '../components/SettingsDrawer.vue'
-import ShortcutsModal from '../components/ShortcutsModal.vue'
-import UserMenu from '../components/UserMenu.vue'
+import DashboardPanelSlot from '../components/layout/DashboardPanelSlot.vue'
+import DashboardToolbar from '../components/layout/DashboardToolbar.vue'
+import ExportModal from '../components/dialogs/ExportModal.vue'
+import FanAlertStrip from '../components/events/FanAlertStrip.vue'
+import FanTodayReminderDialog from '../components/events/FanTodayReminderDialog.vue'
+import FloatingPanelFrame from '../components/layout/FloatingPanelFrame.vue'
+import ItemContextMenu from '../components/danmaku/ItemContextMenu.vue'
+import SaveImageModal from '../components/dialogs/SaveImageModal.vue'
+import SettingsDrawer from '../components/dialogs/SettingsDrawer.vue'
+import ShortcutsModal from '../components/dialogs/ShortcutsModal.vue'
+import UserMenu from '../components/danmaku/UserMenu.vue'
 import type { PanelId } from '../core/types'
 import { PANEL_IDS } from '../core/types'
 import {
@@ -39,7 +39,7 @@ import {
 import { useDashboardUi } from '../store/ui'
 import { useLiveDashboard } from '../store/useLiveDashboard'
 
-const ClientStreamDeckBar = defineAsyncComponent(() => import('../components/ClientStreamDeckBar.vue'))
+const ClientStreamDeckBar = defineAsyncComponent(() => import('../components/control/ClientStreamDeckBar.vue'))
 
 const inTauri = isTauri()
 

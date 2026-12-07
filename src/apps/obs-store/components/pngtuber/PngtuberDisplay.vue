@@ -2,16 +2,16 @@
 import { useElementSize } from '@vueuse/core'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
-import { normalizePngtuberState } from '@/shared/pngtuber/normalize'
+import { normalizePngtuberState } from '@/domains/pngtuber/normalize'
 import {
   motionIntensity,
   playbackSource,
   resolveExpressionAnimations,
   selectExpression,
   selectImage,
-} from '@/shared/pngtuber/renderer'
-import type { PngtuberAccessory, PngtuberState } from '@/shared/pngtuber/types'
-import { IMAGE_SLOTS } from '@/shared/pngtuber/types'
+} from '@/domains/pngtuber/renderer'
+import type { PngtuberAccessory, PngtuberState } from '@/domains/pngtuber/types'
+import { IMAGE_SLOTS } from '@/domains/pngtuber/types'
 
 const props = defineProps<{
   state: PngtuberState

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Image as ImageIcon } from 'lucide-vue-next'
 
-import type { BlockNode } from '@/apps/user-page/block/schema'
+import type { BlockNode } from '@/domains/user-page/block/schema'
 import { Button } from '@/shared/ui/button'
 import { ColorPicker } from '@/shared/ui/color-picker'
 import { FormField } from '@/shared/ui/form-field'
@@ -9,8 +9,8 @@ import { ImagePreview } from '@/shared/ui/image-preview'
 import { Input } from '@/shared/ui/input'
 import { Textarea } from '@/shared/ui/textarea'
 
-import PropsGrid from '../PropsGrid.vue'
-import RepeaterEditor from '../RepeaterEditor.vue'
+import PropsGrid from '../editors/PropsGrid.vue'
+import RepeaterEditor from '../editors/RepeaterEditor.vue'
 import { useBlockPropsEditor } from './useBlockPropsEditor'
 
 const props = defineProps<{ block: BlockNode }>()

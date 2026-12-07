@@ -2,7 +2,7 @@
 import Konva from 'konva'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-import { resolveFontFamilyCss } from '@/apps/user-page/googleFonts'
+import { resolveFontFamilyCss } from '@/shared/fonts/googleFonts'
 
 import { computeKeyboardGeometry } from './keyboardLayouts'
 import { buildStaticKonvaScene, renderDynamicKonvaFrame, STAGE_MARGIN } from './keycastCanvasRenderer'

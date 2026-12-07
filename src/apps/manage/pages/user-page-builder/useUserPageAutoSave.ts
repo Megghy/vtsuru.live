@@ -1,7 +1,7 @@
 import type { Ref } from 'vue'
 import { computed, ref, watch } from 'vue'
 
-import type { UserPagesSettings } from '@/apps/user-page/types'
+import type { UserPagesSettings } from '@/domains/user-page/types'
 
 import { deepCloneJson } from './editorHelpers'
 import type { UserPageValidationIssue } from './validateUserPagesSettings'

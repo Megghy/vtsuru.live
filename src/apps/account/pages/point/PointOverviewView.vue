@@ -13,7 +13,7 @@ import { Button } from '@/shared/ui/button'
 import { Empty } from '@/shared/ui/empty'
 import { Spin } from '@/shared/ui/spin'
 import { toast } from '@/shared/utils'
-import { useBiliAuth } from '@/store/useBiliAuth'
+import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 const auth = useBiliAuth()
 const router = useRouter()

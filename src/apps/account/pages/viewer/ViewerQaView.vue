@@ -13,7 +13,7 @@ import { ImagePreview } from '@/shared/ui/image-preview'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Skeleton } from '@/shared/ui/skeleton'
-import { useQuestionBox } from '@/store/useQuestionBox'
+import { useQuestionBox } from '@/domains/question-box/useQuestionBox'
 
 const router = useRouter()
 const useQB = useQuestionBox()

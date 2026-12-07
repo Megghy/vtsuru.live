@@ -4,14 +4,14 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { isLoadingAccount } from '@/api/account'
 import HomeEmojiBackdrop from '@/apps/web/components/HomeEmojiBackdrop.vue'
-import RegisterAndLogin from '@/components/RegisterAndLogin.vue'
+import RegisterAndLogin from '@/domains/auth/RegisterAndLogin.vue'
 import { currentAPIKey, setSelectedAPIKey } from '@/shared/config'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
 import { Spin } from '@/shared/ui/spin'
 import { buildBiliAuthRoute } from '@/shared/utils/authRedirect'
-import { useBiliAuth } from '@/store/useBiliAuth'
-import VtsuruLogo from '@/svgs/ic_vtuber.svg?component'
+import { useBiliAuth } from '@/domains/auth/useBiliAuth'
+import VtsuruLogo from '@/assets/svgs/ic_vtuber.svg?component'
 
 const route = useRoute()
 const router = useRouter()

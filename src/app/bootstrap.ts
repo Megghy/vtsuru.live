@@ -16,8 +16,8 @@ import { isAutomaticAPIFailover, isTauri, markAPIFailover, setSelectedAPIKey } f
 import { identifyAnalyticsUser, initAnalytics } from '@/shared/services/analytics'
 import { setSentryUser } from '@/shared/services/sentry'
 import { persistedGetItemRaw, persistedSetItemRaw } from '@/shared/storage/persist'
-import { useBiliAuth } from '@/store/useBiliAuth'
-import { useNotificationStore } from '@/store/useNotificationStore'
+import { useBiliAuth } from '@/domains/auth/useBiliAuth'
+import { useNotificationStore } from '@/domains/notifications/useNotificationStore'
 
 let currentVersion: string
 let isHaveNewVersion = false

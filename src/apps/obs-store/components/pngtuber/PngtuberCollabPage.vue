@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import Wrench24Regular from '@vicons/fluent/es/Wrench24Regular'
+import { Wrench } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
 import { firstQueryValue } from '@/shared/obs/obsUrl'
-import { normalizeCollabSettings, type PngtuberCollabSettings } from '@/shared/pngtuber/collabSettings'
-import { DEFAULT_PNGTUBER_STATE } from '@/shared/pngtuber/types'
-import type { PngtuberState } from '@/shared/pngtuber/types'
-import { watchCollabRoom, type CollabMemberItem } from '@/shared/pngtuber/usePngtuberCollab'
-import { usePngtuberDebugger } from '@/shared/pngtuber/usePngtuberDebugger'
+import { normalizeCollabSettings, type PngtuberCollabSettings } from '@/domains/pngtuber/collabSettings'
+import { DEFAULT_PNGTUBER_STATE } from '@/domains/pngtuber/types'
+import type { PngtuberState } from '@/domains/pngtuber/types'
+import { watchCollabRoom, type CollabMemberItem } from '@/domains/pngtuber/usePngtuberCollab'
+import { usePngtuberDebugger } from '@/domains/pngtuber/usePngtuberDebugger'
 import { Button } from '@/shared/ui/button'
 import { Progress } from '@/shared/ui/progress'
 import { Slider } from '@/shared/ui/slider'
@@ -177,7 +177,7 @@ function getMemberOpacity(m: CollabMemberItem) {
     >
       <div class="flex-between border-b border-white/10 pb-1.5">
         <span class="font-semibold flex items-center gap-1 text-amber-400">
-          <Wrench24Regular class="size-3.5" />
+          <Wrench class="size-3.5" />
           组队画面调试控制器
         </span>
         <Button

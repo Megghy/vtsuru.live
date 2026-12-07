@@ -8,7 +8,7 @@ import { Checkbox } from '@/shared/ui/checkbox'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { copyToClipboard } from '@/shared/utils'
-import { useSpeechService } from '@/store/useSpeechService'
+import { useSpeechService } from '@/domains/danmaku/useSpeechService'
 
 import SectionField from '../SectionField.vue'
 

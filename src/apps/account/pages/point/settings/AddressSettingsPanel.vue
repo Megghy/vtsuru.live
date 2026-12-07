@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import Add24Regular from '@vicons/fluent/es/Add24Regular'
-import Delete24Regular from '@vicons/fluent/es/Delete24Regular'
-import Edit24Regular from '@vicons/fluent/es/Edit24Regular'
-import Location24Regular from '@vicons/fluent/es/Location24Regular'
+import {
+  MapPin as Location24Regular,
+  Pencil as Edit24Regular,
+  Plus as Add24Regular,
+  Trash2 as Delete24Regular,
+} from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 
 import type { ShippingAddressInfo } from '@/api/generated/model'
 import { postApiPointUserDeleteAddress, postApiPointUserUpdateAddress } from '@/api/generated/point/point'
-import AddressDisplay from '@/shared/components/points/AddressDisplay.vue'
+import AddressDisplay from '@/domains/points/AddressDisplay.vue'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { Button } from '@/shared/ui/button'
 import { Checkbox } from '@/shared/ui/checkbox'
@@ -20,7 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Spin } from '@/shared/ui/spin'
 import { Textarea } from '@/shared/ui/textarea'
 import { toast } from '@/shared/utils'
-import { useBiliAuth } from '@/store/useBiliAuth'
+import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 interface AreaData {
   [province: string]: {

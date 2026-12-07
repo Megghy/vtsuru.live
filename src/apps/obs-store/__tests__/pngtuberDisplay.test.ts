@@ -2,7 +2,7 @@ import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { OBS_STORE_API_URL } from '@/shared/config/endpoints'
-import { DEFAULT_PNGTUBER_STATE } from '@/shared/pngtuber/types'
+import { DEFAULT_PNGTUBER_STATE } from '@/domains/pngtuber/types'
 
 import Display from '../components/pngtuber/PngtuberDisplay.vue'
 

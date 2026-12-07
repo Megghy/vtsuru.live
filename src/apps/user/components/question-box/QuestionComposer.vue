@@ -15,7 +15,7 @@ import { computed, onBeforeUnmount, toRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import type { ResponseUserInfo } from '@/api/generated/model'
-import CaptchaWidget from '@/apps/user/components/CaptchaWidget.vue'
+import CaptchaWidget from '@/domains/auth/CaptchaWidget.vue'
 import { AVATAR_URL } from '@/shared/config'
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar'
 import { Button } from '@/shared/ui/button'

@@ -1,21 +1,21 @@
 <script setup lang="ts">
-import ArrowReset24Regular from '@vicons/fluent/es/ArrowReset24Regular'
-import Checkmark12Regular from '@vicons/fluent/es/Checkmark12Regular'
-import Copy24Regular from '@vicons/fluent/es/Copy24Regular'
-import Dismiss16Filled from '@vicons/fluent/es/Dismiss16Filled'
-import PeopleQueue24Filled from '@vicons/fluent/es/PeopleQueue24Filled'
-import Search24Regular from '@vicons/fluent/es/Search24Regular'
-import { isSameDay } from 'date-fns'
 import {
   ArrowRight,
+  Check,
   Clock,
   Copy,
+  Copy as Copy24Regular,
   Play,
   RefreshCw,
   RotateCcw,
+  RotateCcw as ArrowReset24Regular,
+  Search,
   UserMinus,
   Users,
+  Users as PeopleQueue24Filled,
+  X,
 } from 'lucide-vue-next'
+import { isSameDay } from 'date-fns'
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
@@ -23,7 +23,7 @@ import type { ResponseQueueModel } from '@/api/client-types'
 import { QueueFrom, QueueSortType, QueueStatus } from '@/api/generated/model'
 import QueueItem from '@/apps/open-live/components/queue/QueueItem.vue'
 import UserBadges from '@/apps/open-live/components/UserBadges.vue'
-import { useQueue } from '@/composables/useQueue'
+import { useQueue } from '@/domains/queue/useQueue'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -278,7 +278,7 @@ async function copySingleNote(content: string | null | undefined) {
               variant="success"
               class="gap-1"
             >
-              <Checkmark12Regular class="size-3.5" />
+              <Check class="size-3.5" />
               今日完成: {{ todayFinishedCount }}
             </Badge>
             <span class="text-xs text-muted-foreground">活跃 {{ store.unfilteredQueue.length }} 人</span>
@@ -373,7 +373,7 @@ async function copySingleNote(content: string | null | undefined) {
 
           <div class="flex items-center gap-2.5 flex-wrap">
             <div class="relative w-[190px] max-w-full">
-              <Search24Regular
+              <Search
                 class="size-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
               />
               <Input
@@ -388,7 +388,7 @@ async function copySingleNote(content: string | null | undefined) {
                 aria-label="清空搜索"
                 @click="store.activeFilterName = ''"
               >
-                <Dismiss16Filled class="size-3" />
+                <X class="size-3" />
               </button>
             </div>
 
@@ -542,7 +542,7 @@ async function copySingleNote(content: string | null | undefined) {
               :disabled="store.isBatchLoading"
               @click="store.finishAndNextBatch()"
             >
-              <Checkmark12Regular class="size-3.5 mr-1" />
+              <Check class="size-3.5 mr-1" />
               <template v-if="store.waitingQueue.length > 0">
                 {{
                   isTeamMode
@@ -664,7 +664,7 @@ async function copySingleNote(content: string | null | undefined) {
                       aria-label="单独标记完成"
                       @click="store.updateStatus(item, QueueStatus.Finish)"
                     >
-                      <Checkmark12Regular class="size-4" />
+                      <Check class="size-4" />
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent>单独标记完成</TooltipContent>

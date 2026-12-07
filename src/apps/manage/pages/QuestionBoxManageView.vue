@@ -4,8 +4,8 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { useAccount } from '@/api/account'
-import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
-import { onAssistantProposalExecuted } from '@/apps/assistant/events/assistantEvents'
+import AssistantTriggerButton from '@/domains/assistant/components/AssistantTriggerButton.vue'
+import { onAssistantProposalExecuted } from '@/domains/assistant/events/assistantEvents'
 import { FunctionTypes } from '@/api/generated/model'
 import type { ResponseQAInfoToTarget } from '@/api/generated/model'
 import router from '@/app/router'
@@ -17,7 +17,7 @@ import QuestionBoxSettings from '@/apps/manage/components/question-box/QuestionB
 import QuestionBoxShareModal from '@/apps/manage/components/question-box/QuestionBoxShareModal.vue'
 import QuestionExportCardModal from '@/apps/manage/components/question-box/QuestionExportCardModal.vue'
 import ManagePageHeader from '@/apps/manage/components/ManagePageHeader.vue'
-import QuestionItem from '@/components/QuestionItem.vue'
+import QuestionItem from '@/domains/question-box/QuestionItem.vue'
 import { CURRENT_HOST } from '@/shared/config'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -28,7 +28,7 @@ import { Skeleton } from '@/shared/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
 import { useMessage } from '@/shared/utils'
-import { useQuestionBox } from '@/store/useQuestionBox'
+import { useQuestionBox } from '@/domains/question-box/useQuestionBox'
 
 const accountInfo = useAccount()
 const route = useRoute()

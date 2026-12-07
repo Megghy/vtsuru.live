@@ -14,7 +14,7 @@ import {
 import type { ResponseUserCheckInModel, SettingPoint } from '@/api/generated/model'
 import { FunctionTypes } from '@/api/generated/model'
 import { useAutoAction } from '@/apps/client/store/useAutoAction'
-import BiliUserSelector from '@/components/common/BiliUserSelector.vue'
+import BiliUserSelector from '@/shared/components/BiliUserSelector.vue'
 import { useSettingDraft } from '@/shared/composables/useSettingDraft'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'

@@ -3,10 +3,9 @@
 // 前端 bundle 部署在服务器 (frontendDist = https://vtsuru.suki.club/client/), 会被任意版本的
 // client 本体加载。新前端可能依赖新 client 才有的原生能力 (如工具管理需要 0.1.14)。
 // 这里在运行时拿到当前 client 版本与 Rust 能力清单, 供各处做统一门禁与升级提示。
-import { invoke } from '@tauri-apps/api/core'
 import { ref } from 'vue'
 
-import { isTauri } from './api'
+import { getTauriAppVersion, invokeTauri, isTauri } from '@/shared/platform'
 
 // 前端所需的最低 client 版本。提升某项原生能力的依赖时, 把这里抬到对应发布版本。
 export const REQUIRED_CLIENT_VERSION = '0.1.14'
@@ -242,7 +241,7 @@ export async function initClientCapabilities(): Promise<ClientCapabilitiesSnapsh
     return null
   }
   try {
-    const caps = await invoke<ClientCapabilitiesSnapshot>('get_client_capabilities')
+    const caps = await invokeTauri<ClientCapabilitiesSnapshot>('get_client_capabilities')
     clientCapabilities.value = caps
     return caps
   } catch {
@@ -254,8 +253,7 @@ export async function initClientCapabilities(): Promise<ClientCapabilitiesSnapsh
 /** 读取并缓存当前 client 版本及原生能力 (仅 Tauri 环境有效) */
 export async function initClientVersion(): Promise<string | undefined> {
   if (!isTauri()) return undefined
-  const { getVersion } = await import('@tauri-apps/api/app')
-  clientVersion.value = await getVersion()
+  clientVersion.value = await getTauriAppVersion()
   await initClientCapabilities()
   return clientVersion.value
 }

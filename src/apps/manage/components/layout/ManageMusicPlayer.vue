@@ -23,7 +23,7 @@ import {
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
 import { usePersistedStorage } from '@/shared/storage/persist'
-import { fetchUnifiedSyncedLyric, type SyncedLyricLine } from '@/shared/utils/lyric'
+import { fetchUnifiedSyncedLyric, type SyncedLyricLine } from '@/domains/music/lyric'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Empty } from '@/shared/ui/empty'
@@ -31,8 +31,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import { Slider } from '@/shared/ui/slider'
 import { SimpleTooltip, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
-import { formatAudioTime } from '@/store/musicRequestHelpers'
-import { useMusicRequestProvider } from '@/store/useMusicRequest'
+import { formatAudioTime } from '@/domains/music/musicRequestHelpers'
+import { useMusicRequestProvider } from '@/domains/music/useMusicRequest'
 
 const emit = defineEmits<{
   (e: 'heightChange', height: number): void

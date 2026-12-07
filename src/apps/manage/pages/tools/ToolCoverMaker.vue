@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import EyeOffOutline from '@vicons/ionicons5/es/EyeOffOutline'
-import EyeOutline from '@vicons/ionicons5/es/EyeOutline'
-import ImageOutline from '@vicons/ionicons5/es/ImageOutline'
-import TextOutline from '@vicons/ionicons5/es/TextOutline'
-import TrashOutline from '@vicons/ionicons5/es/TrashOutline'
+import {
+  Eye as EyeOutline,
+  EyeOff as EyeOffOutline,
+  Image as ImageOutline,
+  Trash2 as TrashOutline,
+  Type as TextOutline,
+} from 'lucide-vue-next'
 import { useFileDialog } from '@vueuse/core'
 import { saveAs } from 'file-saver'
 import { computed, defineAsyncComponent, onMounted, onUnmounted, reactive, ref } from 'vue'
@@ -17,7 +19,7 @@ const dynamicCoverBlobs = ref<Blob[]>([])
 import CanvasEditor from '@/apps/manage/components/tools/CanvasEditor.vue'
 import type { EditorLayer, ImageLayer, TextLayer } from '@/apps/manage/components/tools/CanvasEditor.vue'
 import RemoveBgDialog from '@/apps/manage/components/tools/RemoveBgDialog.vue'
-import { markFontUsed, useLocalFonts } from '@/composables/useLocalFonts'
+import { markFontUsed, useLocalFonts } from '@/apps/manage/composables/useLocalFonts'
 import GoogleFontPicker from '@/shared/components/GoogleFontPicker.vue'
 import { trackManageToolSuccess } from '@/shared/services/analytics'
 import { Button } from '@/shared/ui/button'

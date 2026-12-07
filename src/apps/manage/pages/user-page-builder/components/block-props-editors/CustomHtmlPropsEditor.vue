@@ -9,20 +9,20 @@ import {
   CUSTOM_VUE_MAX_BYTES,
   normalizeCustomHtmlProps,
   utf8ByteLength,
-} from '@/apps/user-page/block/customHtmlContract'
-import type { BlockNode } from '@/apps/user-page/block/schema'
+} from '@/domains/user-page/block/customHtmlContract'
+import type { BlockNode } from '@/domains/user-page/block/schema'
 import { Button } from '@/shared/ui/button'
 import { FormField } from '@/shared/ui/form-field'
 import { NumberField } from '@/shared/ui/number-field'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/shared/ui/select'
 
-import PropsGrid from '../PropsGrid.vue'
+import PropsGrid from '../editors/PropsGrid.vue'
 import { useBlockPropsEditor } from './useBlockPropsEditor'
 
 const props = defineProps<{ block: BlockNode }>()
 const { blockProps } = useBlockPropsEditor(() => props.block)
 const editorOpen = ref(false)
-const CustomHtmlEditorModal = defineAsyncComponent(() => import('../CustomHtmlEditorModal.vue'))
+const CustomHtmlEditorModal = defineAsyncComponent(() => import('../custom-html/CustomHtmlEditorModal.vue'))
 const config = computed(() => normalizeCustomHtmlProps(blockProps.value))
 const codeBytes = computed(() => utf8ByteLength(config.value.source))
 

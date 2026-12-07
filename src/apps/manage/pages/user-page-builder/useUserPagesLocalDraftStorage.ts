@@ -2,11 +2,11 @@ import { useStorage } from '@vueuse/core'
 import type { MaybeRefOrGetter } from 'vue'
 import { computed, toValue } from 'vue'
 
-import { migrateUserPagesSettings } from '@/apps/user-page/normalize'
-import type { UserPagesSettings } from '@/apps/user-page/types'
+import { migrateUserPagesSettings } from '@/domains/user-page/normalize'
+import type { UserPagesSettings } from '@/domains/user-page/types'
 import { persistedGetItemRaw, usePersistedStorage } from '@/shared/storage/persist'
 
-import { USER_PAGES_LOCAL_DRAFT_KEY } from './storageKeys'
+import { USER_PAGES_LOCAL_DRAFT_KEY } from './constants'
 
 export interface UserPagesLocalDraftSnapshot {
   settings: UserPagesSettings

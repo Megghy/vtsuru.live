@@ -1,7 +1,7 @@
 import type { Ref } from 'vue'
 
-import { fetchMyUserPagesState } from '@/apps/user-page/api'
-import type { UserPagesSettings } from '@/apps/user-page/types'
+import { fetchMyUserPagesState } from '@/domains/user-page/api'
+import type { UserPagesSettings } from '@/domains/user-page/types'
 
 import { deepCloneJson, stableStringify } from './editorHelpers'
 import { createDefaultProject, isEmptyDraftPlaceholder, isMeaningfulSettings } from './editorPageConfig'

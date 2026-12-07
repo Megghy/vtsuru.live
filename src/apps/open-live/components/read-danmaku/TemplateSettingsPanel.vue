@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import Add20Filled from '@vicons/fluent/es/Add20Filled'
-import Delete20Filled from '@vicons/fluent/es/Delete20Filled'
+import { Plus, Trash2 } from 'lucide-vue-next'
 import { reactive } from 'vue'
 
 import { EventDataTypes } from '@/api/generated/model'
@@ -22,7 +21,7 @@ import {
   type TemplateRule,
   templateConstants,
   useSpeechService,
-} from '@/store/useSpeechService'
+} from '@/domains/danmaku/useSpeechService'
 
 withDefaults(defineProps<{ supportsFollow?: boolean }>(), {
   supportsFollow: true,
@@ -378,7 +377,7 @@ function fireMock() {
                     class="text-destructive hover:bg-destructive/10"
                     @click="removeRule(row.eventKey, ri)"
                   >
-                    <Delete20Filled class="size-3.5" />
+                    <Trash2 class="size-3.5" />
                   </Button>
                 </div>
               </div>
@@ -397,7 +396,7 @@ function fireMock() {
                     class="gap-1"
                     @click="addCondition(rule, row.eventKey)"
                   >
-                    <Add20Filled class="size-3" />
+                    <Plus class="size-3" />
                     添加条件
                   </Button>
                 </div>
@@ -468,7 +467,7 @@ function fireMock() {
                     class="text-destructive hover:bg-destructive/10 shrink-0"
                     @click="removeCondition(rule, ci)"
                   >
-                    <Delete20Filled class="size-3.5" />
+                    <Trash2 class="size-3.5" />
                   </Button>
                 </div>
               </div>
@@ -478,7 +477,7 @@ function fireMock() {
               class="gap-1 w-fit"
               @click="addRule(row.eventKey)"
             >
-              <Add20Filled class="size-3.5" />
+              <Plus class="size-3.5" />
               添加模板规则
             </Button>
           </div>
@@ -622,7 +621,7 @@ function fireMock() {
           class="text-destructive hover:bg-destructive/10 shrink-0"
           @click="settings.timedBroadcast.texts.splice(i, 1)"
         >
-          <Delete20Filled class="size-3.5" />
+          <Trash2 class="size-3.5" />
         </Button>
       </div>
       <Button
@@ -630,7 +629,7 @@ function fireMock() {
         class="gap-1 w-fit"
         @click="settings.timedBroadcast.texts.push('')"
       >
-        <Add20Filled class="size-3.5" />
+        <Plus class="size-3.5" />
         添加播报文本
       </Button>
     </template>

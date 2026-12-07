@@ -1,10 +1,10 @@
 import {
   DEFAULT_CUSTOM_VUE_SOURCE,
   normalizeCustomHtmlProps,
-} from '@/apps/user-page/block/customHtmlContract'
-import type { CustomHtmlProps } from '@/apps/user-page/block/customHtmlContract'
+} from '@/domains/user-page/block/customHtmlContract'
+import type { CustomHtmlProps } from '@/domains/user-page/block/customHtmlContract'
 
-import { CUSTOM_HTML_WORKSPACE_KEY } from './storageKeys'
+import { CUSTOM_HTML_WORKSPACE_KEY } from './constants'
 
 export interface CustomHtmlWorkspaceDraft {
   baseSnapshot: string

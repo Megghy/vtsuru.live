@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import ArrowReply16Filled from '@vicons/fluent/es/ArrowReply16Filled'
-import Delete24Filled from '@vicons/fluent/es/Delete24Filled'
+import { Reply as ArrowReply16Filled, Trash2 as Delete24Filled } from 'lucide-vue-next'
 import { format, formatDistanceToNow } from 'date-fns'
 import { zhCN } from 'date-fns/locale'
 import { computed } from 'vue'
@@ -13,7 +12,7 @@ import { Button } from '@/shared/ui/button'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
 import { getUserAvatarUrl } from '@/shared/utils'
-import { useForumStore } from '@/store/useForumStore'
+import { useForumStore } from '@/domains/forum/useForumStore'
 
 const props = defineProps<{
   item: ResponseForumCommentReplyBaseModel

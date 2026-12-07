@@ -1,21 +1,23 @@
 <script setup lang="ts">
-import StitchIcon from '@vicons/ionicons5/es/AlbumsOutline'
-import Cloud from '@vicons/ionicons5/es/Cloud'
-import StickerIcon from '@vicons/ionicons5/es/ColorPaletteOutline'
-import RemoveBgIcon from '@vicons/ionicons5/es/ColorWandOutline'
-import DesktopOutline from '@vicons/ionicons5/es/DesktopOutline'
-import TextIcon from '@vicons/ionicons5/es/DocumentTextOutline'
-import MediaIcon from '@vicons/ionicons5/es/FilmOutline'
-import CompressIcon from '@vicons/ionicons5/es/ImageOutline'
-import NineGridIcon from '@vicons/ionicons5/es/ImagesOutline'
-import TranslateIcon from '@vicons/ionicons5/es/LanguageOutline'
-import QrcodeIcon from '@vicons/ionicons5/es/QrCodeOutline'
-import OcrIcon from '@vicons/ionicons5/es/ScanOutline'
-import CoverIcon from '@vicons/ionicons5/es/VideocamOutline'
+import {
+  Cloud,
+  FileText as TextIcon,
+  Film as MediaIcon,
+  Image as CompressIcon,
+  Images as NineGridIcon,
+  Languages as TranslateIcon,
+  Monitor as DesktopOutline,
+  Palette as StickerIcon,
+  PanelsTopLeft as StitchIcon,
+  QrCode as QrcodeIcon,
+  Scan as OcrIcon,
+  Video as CoverIcon,
+  WandSparkles as RemoveBgIcon,
+} from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 
-import { getToolRouteName } from '@/app/router/toolRoutes'
-import type { ToolKey } from '@/app/router/toolRoutes'
+import { getToolRouteName } from '@/app/router/tool-routes'
+import type { ToolKey } from '@/app/router/tool-routes'
 import ManagePageHeader from '@/apps/manage/components/ManagePageHeader.vue'
 import { Card } from '@/shared/ui/card'
 

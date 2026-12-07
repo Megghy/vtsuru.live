@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import Add24Filled from '@vicons/fluent/es/Add24Filled'
-import Delete24Filled from '@vicons/fluent/es/Delete24Filled'
+import { Plus, Trash2 } from 'lucide-vue-next'
 
 import type { TempGuardFreeDate } from '@/api/generated/model'
 import { Button } from '@/shared/ui/button'
@@ -149,7 +148,7 @@ function updateField(index: number, field: 'year' | 'month', raw: unknown) {
             :disabled="months.length <= 1"
             @click="removeYearMonth(idx)"
           >
-            <Delete24Filled class="size-3.5" />
+            <Trash2 class="size-3.5" />
           </Button>
         </div>
 
@@ -159,7 +158,7 @@ function updateField(index: number, field: 'year' | 'month', raw: unknown) {
           size="xs"
           @click="addYearMonth"
         >
-          <Add24Filled class="size-3 mr-1" />
+          <Plus class="size-3 mr-1" />
           添加月份
         </Button>
       </div>

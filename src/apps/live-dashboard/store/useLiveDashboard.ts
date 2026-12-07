@@ -9,7 +9,7 @@ import { EventDataTypes, GuardLevel } from '@/api/generated/model'
 import { isTauri } from '@/shared/config'
 import { fetchOfficialLiveStats, officialLiveStats } from '@/shared/services/officialLiveStats'
 import { getDeletedSuperChatIds } from '@/shared/utils/danmakuWindowEvents'
-import { useDanmakuClient } from '@/store/useDanmakuClient'
+import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 
 import { pruneArchive } from '../core/archive'
 import { CardGrid } from '../core/cardGrid'

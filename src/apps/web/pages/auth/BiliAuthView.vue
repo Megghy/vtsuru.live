@@ -26,8 +26,8 @@ import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Spin } from '@/shared/ui/spin'
 import { toast } from '@/shared/utils'
 import { DEFAULT_USER_HOME, sanitizeRedirectPath } from '@/shared/utils/authRedirect'
-import { useBiliAuth } from '@/store/useBiliAuth'
-import BilibiliIcon from '@/svgs/social/bilibili.svg?component'
+import { useBiliAuth } from '@/domains/auth/useBiliAuth'
+import BilibiliIcon from '@/assets/svgs/social/bilibili.svg?component'
 
 interface AuthStartModel {
   code: string

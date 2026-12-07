@@ -2,8 +2,8 @@
 import { saveAs } from 'file-saver'
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 
-import { resolveFontFamilyCss, useGoogleFont } from '@/apps/user-page/googleFonts'
-import { useLocalFonts, markFontUsed } from '@/composables/useLocalFonts'
+import { resolveFontFamilyCss, useGoogleFont } from '@/shared/fonts/googleFonts'
+import { useLocalFonts, markFontUsed } from '@/apps/manage/composables/useLocalFonts'
 import GoogleFontPicker from '@/shared/components/GoogleFontPicker.vue'
 import { trackManageToolSuccess } from '@/shared/services/analytics'
 import { Button } from '@/shared/ui/button'

@@ -7,8 +7,8 @@ import { useOBSStore } from '@/apps/client/store/useOBSStore'
 import { useSettings } from '@/apps/client/store/useSettings'
 import { useTranscription } from '@/apps/client/store/useTranscription'
 import { useVtsStore } from '@/apps/client/store/useVtsStore'
-import { useDanmakuClient } from '@/store/useDanmakuClient'
-import { useWebFetcher } from '@/store/useWebFetcher'
+import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
+import { useWebFetcher } from '@/domains/danmaku/useWebFetcher'
 
 import type { LiveControl } from './useLiveControl'
 

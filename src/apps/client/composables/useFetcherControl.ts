@@ -3,7 +3,7 @@ import { toast } from 'vue-sonner'
 
 import { callStartDanmakuClient, resetDanmakuClientInitState } from '@/apps/client/data/initialize'
 import { useSettings } from '@/apps/client/store/useSettings'
-import { useWebFetcher } from '@/store/useWebFetcher'
+import { useWebFetcher } from '@/domains/danmaku/useWebFetcher'
 
 const isSwitching = ref(false)
 

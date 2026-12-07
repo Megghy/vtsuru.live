@@ -1,11 +1,10 @@
 import { AzureVoiceProvider } from './azure'
 import { CosyVoiceProvider, DEFAULT_COSYVOICE_MODEL, DEFAULT_COSYVOICE_VOICE } from './cosyvoice'
 import { CustomApiVoiceProvider } from './custom-api'
-import { DEFAULT_GROK_VOICE, GrokVoiceProvider } from './grok'
 import { LocalVoiceProvider } from './local'
 import { DEFAULT_MIMO_VOICE, MimoVoiceProvider } from './mimo'
 import { OpenAICompatibleVoiceProvider } from './openai'
-import { DEFAULT_QWEN_VOICE, QwenVoiceProvider } from './qwen'
+import { DEFAULT_GROK_VOICE, DEFAULT_QWEN_VOICE, GrokVoiceProvider, QwenVoiceProvider } from './server'
 import type { ConfigSource, VoiceProvider } from './types'
 
 type ProviderFactory = (getConfig: ConfigSource) => VoiceProvider

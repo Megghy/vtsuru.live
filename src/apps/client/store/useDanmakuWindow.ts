@@ -10,7 +10,7 @@ import { clientSupportsOverlayHotzone } from '@/shared/config/clientVersion'
 import { officialLiveStats } from '@/shared/services/officialLiveStats'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { postBroadcastMessage } from '@/shared/utils/broadcastChannel'
-import { useDanmakuClient } from '@/store/useDanmakuClient'
+import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 
 import type { OverlayLogicalRect } from '../utils/overlayWindow'
 import {

@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { GrokVoiceProvider } from './grok'
-import { QwenVoiceProvider } from './qwen'
+import { GrokVoiceProvider, QwenVoiceProvider } from './server'
 
 const configState = vi.hoisted(() => ({
   ttsUrl: 'https://backend.example/api/tts/',

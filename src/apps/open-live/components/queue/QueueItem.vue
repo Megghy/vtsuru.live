@@ -1,20 +1,22 @@
 <script setup lang="ts">
-import ArrowDown24Regular from '@vicons/fluent/es/ArrowDown24Regular'
-import ArrowUp24Regular from '@vicons/fluent/es/ArrowUp24Regular'
-import Checkmark12Regular from '@vicons/fluent/es/Checkmark12Regular'
-import ClipboardTextLtr24Filled from '@vicons/fluent/es/ClipboardTextLtr24Filled'
-import Dismiss16Filled from '@vicons/fluent/es/Dismiss16Filled'
-import Pin24Filled from '@vicons/fluent/es/Pin24Filled'
-import Pin24Regular from '@vicons/fluent/es/Pin24Regular'
-import PresenceBlocked16Regular from '@vicons/fluent/es/PresenceBlocked16Regular'
-import { Copy, Pencil } from 'lucide-vue-next'
+import {
+  ArrowDown,
+  ArrowUp,
+  Ban,
+  Check,
+  ClipboardList,
+  Copy,
+  Pencil,
+  Pin,
+  X,
+} from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 
 import type { ResponseQueueModel } from '@/api/client-types'
 import { QueueFrom, QueueStatus } from '@/api/generated/model'
 import LiveQueueRowShell from '@/apps/open-live/components/shared/LiveQueueRowShell.vue'
 import UserBadges from '@/apps/open-live/components/UserBadges.vue'
-import { getQueuePaymentMeta, useQueue } from '@/composables/useQueue'
+import { getQueuePaymentMeta, useQueue } from '@/domains/queue/useQueue'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -304,13 +306,9 @@ function formatRelativeTime(timestamp: number) {
                 :aria-label="queueData.isPinned ? '取消置顶' : '置顶'"
                 @click="store.pinQueue(queueData)"
               >
-                <Pin24Filled
-                  v-if="queueData.isPinned"
+                <Pin
                   class="size-3.5"
-                />
-                <Pin24Regular
-                  v-else
-                  class="size-3.5"
+                  :class="{ 'fill-current': queueData.isPinned }"
                 />
               </Button>
             </TooltipTrigger>
@@ -326,7 +324,7 @@ function formatRelativeTime(timestamp: number) {
                 aria-label="上移"
                 @click="store.moveQueue(queueData, 'up')"
               >
-                <ArrowUp24Regular class="size-3.5" />
+                <ArrowUp class="size-3.5" />
               </Button>
             </TooltipTrigger>
             <TooltipContent>上移一位</TooltipContent>
@@ -341,7 +339,7 @@ function formatRelativeTime(timestamp: number) {
                 aria-label="下移"
                 @click="store.moveQueue(queueData, 'down')"
               >
-                <ArrowDown24Regular class="size-3.5" />
+                <ArrowDown class="size-3.5" />
               </Button>
             </TooltipTrigger>
             <TooltipContent>下移一位</TooltipContent>
@@ -359,7 +357,7 @@ function formatRelativeTime(timestamp: number) {
               aria-label="开始或暂停处理"
               @click="manage(isProcessing ? QueueStatus.Waiting : QueueStatus.Progressing)"
             >
-              <ClipboardTextLtr24Filled class="size-3.5" />
+              <ClipboardList class="size-3.5" />
             </Button>
           </TooltipTrigger>
           <TooltipContent>
@@ -386,7 +384,7 @@ function formatRelativeTime(timestamp: number) {
               aria-label="标记已完成"
               @click="manage(QueueStatus.Finish)"
             >
-              <Checkmark12Regular class="size-4" />
+              <Check class="size-4" />
             </Button>
           </TooltipTrigger>
           <TooltipContent>标记为已完成</TooltipContent>
@@ -403,7 +401,7 @@ function formatRelativeTime(timestamp: number) {
               aria-label="拉黑观众"
               @click="showBlockDialog = true"
             >
-              <PresenceBlocked16Regular class="size-3.5" />
+              <Ban class="size-3.5" />
             </Button>
           </TooltipTrigger>
           <TooltipContent>拉黑用户并取消</TooltipContent>
@@ -420,7 +418,7 @@ function formatRelativeTime(timestamp: number) {
               aria-label="取消排队"
               @click="openCancelDialog"
             >
-              <Dismiss16Filled class="size-3.5" />
+              <X class="size-3.5" />
             </Button>
           </TooltipTrigger>
           <TooltipContent>取消此排队</TooltipContent>

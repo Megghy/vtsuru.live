@@ -3,17 +3,17 @@ import { createPinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 
-import { resolveUserPageReadableAccent } from '@/apps/user-page/theme'
+import { resolveUserPageReadableAccent } from '@/domains/user-page/theme'
 
-import CustomHtmlEditorModal from '../components/CustomHtmlEditorModal.vue'
-import { UserPageEditorKey } from '../context'
+import CustomHtmlEditorModal from '../components/custom-html/CustomHtmlEditorModal.vue'
+import { UserPageEditorKey } from '../constants'
 
 vi.mock('@/shared/services/fileUpload', () => ({
   uploadFiles: vi.fn(),
   FileStore: { Configs: 'configs', Library: 'library', Questions: 'questions' },
 }))
 
-vi.mock('../components/CustomHtmlCodeEditor.vue', () => ({
+vi.mock('../components/custom-html/CustomHtmlCodeEditor.vue', () => ({
   default: {
     name: 'CustomHtmlCodeEditor',
     template: '<div class="mock-code-editor" />',

@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import Live24Filled from '@vicons/fluent/es/Live24Filled'
-import Person48Filled from '@vicons/fluent/es/Person48Filled'
+import { Radio, User } from 'lucide-vue-next'
 
 import { useManageWorkspace } from '@/apps/manage/composables/useManageWorkspace'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
@@ -27,7 +26,7 @@ function onChange(value: string | string[] | undefined) {
       :title="collapsed ? '主播后台' : undefined"
       :class="collapsed ? 'w-full px-0' : 'flex-1'"
     >
-      <component :is="Live24Filled" />
+      <Radio class="size-3.5" />
       <span v-if="!collapsed">主播</span>
     </ToggleGroupItem>
     <ToggleGroupItem
@@ -35,7 +34,7 @@ function onChange(value: string | string[] | undefined) {
       :title="collapsed ? '观众' : undefined"
       :class="collapsed ? 'w-full px-0' : 'flex-1'"
     >
-      <component :is="Person48Filled" />
+      <User class="size-3.5" />
       <span v-if="!collapsed">观众</span>
     </ToggleGroupItem>
   </ToggleGroup>

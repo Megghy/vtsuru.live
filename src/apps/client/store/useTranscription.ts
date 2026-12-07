@@ -1,3 +1,6 @@
+import { acceptHMRUpdate, defineStore } from 'pinia'
+import { ref } from 'vue'
+
 import { useAccount } from '@/api/account'
 import { getObsSyncState, ObsSyncConflict, updateObsSyncState } from '@/api/obs-store'
 import { DEFAULT_SUBTITLE_STATE, type SubtitleState } from '@/apps/obs-store/components/subtitle/types'
@@ -12,7 +15,7 @@ import { createProvider } from '@/apps/client/services/transcription/providers'
 import type { ProviderTranscript, TranscriptionProviderClient } from '@/apps/client/services/transcription/types'
 import { clientSupportsTranscription, TRANSCRIPTION_MIN_CLIENT_VERSION } from '@/shared/config/clientVersion'
 import type { TranscriptSegment, TranscriptionProfile, TranscriptionStatus } from '@/shared/models/transcription'
-import { useWebFetcher } from '@/store/useWebFetcher'
+import { useWebFetcher } from '@/domains/danmaku/useWebFetcher'
 
 import { useTranscriptionSettings } from './useTranscriptionSettings'
 

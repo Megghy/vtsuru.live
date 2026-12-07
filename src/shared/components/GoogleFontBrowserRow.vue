@@ -2,13 +2,13 @@
 import { Check } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 
-import type { FontBrowserEntry } from '@/apps/user-page/googleFonts'
+import type { FontBrowserEntry } from '@/shared/fonts/googleFonts'
 import {
   FONT_CATEGORY_LABELS,
   getGoogleFontScriptBadge,
   resolveFontFamilyCss,
   useGoogleFont,
-} from '@/apps/user-page/googleFonts'
+} from '@/shared/fonts/googleFonts'
 import { Button } from '@/shared/ui/button'
 
 export type { FontBrowserEntry }

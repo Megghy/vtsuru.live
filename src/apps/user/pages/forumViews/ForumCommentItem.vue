@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import ArrowReply16Filled from '@vicons/fluent/es/ArrowReply16Filled'
-import Heart from '@vicons/ionicons5/es/Heart'
-import HeartOutline from '@vicons/ionicons5/es/HeartOutline'
+import { Heart, Reply as ArrowReply16Filled } from 'lucide-vue-next'
 import { format, formatDistanceToNow } from 'date-fns'
 import { zhCN } from 'date-fns/locale'
 import { computed } from 'vue'
@@ -9,7 +7,7 @@ import { computed } from 'vue'
 import { useAccount } from '@/api/account'
 import type { ForumCommentModel } from '@/api/client-types'
 import type { ResponseForumTopicModel } from '@/api/generated/model'
-import { sanitizeForumHtml } from '@/apps/user-page/block/richTextSanitizer'
+import { sanitizeForumHtml } from '@/domains/user-page/block/richTextSanitizer'
 import { transformHtmlImages } from '@/shared/services/imageTransform'
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar'
 import { Badge } from '@/shared/ui/badge'
@@ -18,7 +16,7 @@ import { Card, CardContent } from '@/shared/ui/card'
 import { ImageLightbox, useHtmlImagePreview } from '@/shared/ui/image-preview'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
 import { getUserAvatarUrl } from '@/shared/utils'
-import { useForumStore } from '@/store/useForumStore'
+import { useForumStore } from '@/domains/forum/useForumStore'
 
 import ForumActionBar from './ForumActionBar.vue'
 import ForumReplyItem from './ForumReplyItem.vue'
@@ -160,9 +158,9 @@ function formatFullTime(time: number) {
                   })
                 "
               >
-                <component
-                  :is="item.isLiked ? Heart : HeartOutline"
+                <Heart
                   class="size-3.5"
+                  :class="{ 'fill-current': item.isLiked }"
                 />
                 <span>{{ item.likeCount }}</span>
               </Button>

@@ -9,7 +9,7 @@ import ClientDanmakuItem from '@/apps/client/components/danmaku/ClientDanmakuIte
 import type { DanmakuWindowBCData, DanmakuWindowSettings, LiveStatsData } from '@/apps/client/store/useDanmakuWindow'
 import { DANMAKU_WINDOW_BROADCAST_CHANNEL } from '@/apps/client/store/useDanmakuWindow'
 import type { OverlayLogicalRect } from '@/apps/client/utils/overlayWindow'
-import { resolveFontFamilyCss, useGoogleFont } from '@/apps/user-page/googleFonts'
+import { resolveFontFamilyCss, useGoogleFont } from '@/shared/fonts/googleFonts'
 import { Button } from '@/shared/ui/button'
 import { Spin } from '@/shared/ui/spin'
 import { SimpleTooltip } from '@/shared/ui/tooltip'

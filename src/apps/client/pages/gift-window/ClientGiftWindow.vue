@@ -17,7 +17,7 @@ import type {
 import { GIFT_WINDOW_BROADCAST_CHANNEL } from '@/apps/client/store/useGiftWindow'
 import { buildThankSummaryList, getGuardLevelLabel } from '@/apps/client/store/giftWindowUtils'
 import { formatYuanPrice } from '@/apps/client/utils/overlayWindow'
-import { resolveFontFamilyCss, useGoogleFont } from '@/apps/user-page/googleFonts'
+import { resolveFontFamilyCss, useGoogleFont } from '@/shared/fonts/googleFonts'
 import { Spin } from '@/shared/ui/spin'
 
 import './ClientGiftWindow.css'

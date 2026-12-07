@@ -3,7 +3,7 @@ import type { WorkerLanguageService } from '@volar/monaco/worker'
 import * as monaco from 'monaco-editor'
 import { createWebWorker } from 'monaco-editor/internal/common/workers.js'
 
-import { VTSURU_SANDBOX_DTS } from '@/apps/user-page/runtime/customHtmlBridge'
+import { VTSURU_SANDBOX_DTS } from '@/domains/user-page/runtime/customHtmlBridge'
 
 let setup: Promise<void> | null = null
 

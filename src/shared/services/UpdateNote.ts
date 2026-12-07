@@ -26,7 +26,7 @@ const NoteButton = (props: any, context: any) => {
   )
 }
 
-import UpdateNoteContainer from '@/apps/web/components/UpdateNoteContainer.vue'
+import UpdateNoteContainer from '@/shared/components/UpdateNoteContainer.vue'
 import { usePersistedStorage } from '@/shared/storage/persist'
 
 export const updateNotes: updateNoteType[] = [

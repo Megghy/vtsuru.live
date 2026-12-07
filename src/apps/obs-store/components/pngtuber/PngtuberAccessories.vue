@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import CursorClick24Regular from '@vicons/fluent/es/CursorClick24Regular'
+import { MousePointerClick } from 'lucide-vue-next'
 import { useDebounceFn } from '@vueuse/core'
 
-import type { PngtuberAccessory } from '@/shared/pngtuber/types'
+import type { PngtuberAccessory } from '@/domains/pngtuber/types'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/shared/ui/accordion'
 import { Button } from '@/shared/ui/button'
 import { FormField } from '@/shared/ui/form-field'
@@ -107,7 +107,7 @@ const fields = [
               :disabled="disabled || !a.image"
               @click="emit('locate-accessory', a.id)"
             >
-              <CursorClick24Regular class="size-3.5" />
+              <MousePointerClick class="size-3.5" />
               画布拖拽
             </Button>
           </div>

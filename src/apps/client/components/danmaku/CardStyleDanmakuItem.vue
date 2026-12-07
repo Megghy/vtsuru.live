@@ -5,7 +5,7 @@ import { storeToRefs } from 'pinia'
 import { EventDataTypes } from '@/api/generated/model'
 import { AVATAR_URL } from '@/shared/config'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
-import { useLiveEmoji } from '@/store/useLiveEmoji'
+import { useLiveEmoji } from '@/domains/danmaku/useLiveEmoji'
 
 import type { BaseDanmakuItemProps } from './danmakuUtils'
 import { useDanmakuUtils } from './danmakuUtils'

@@ -2,8 +2,8 @@
 import { useLocalStorage } from '@vueuse/core'
 import { computed } from 'vue'
 
-import type { PngtuberState } from '@/shared/pngtuber/types'
-import { useAudioReactive } from '@/shared/pngtuber/useAudioReactive'
+import type { PngtuberState } from '@/domains/pngtuber/types'
+import { useAudioReactive } from '@/domains/pngtuber/useAudioReactive'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
 import { FormField } from '@/shared/ui/form-field'

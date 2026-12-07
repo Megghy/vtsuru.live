@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import ArrowDown24Regular from '@vicons/fluent/es/ArrowDown24Regular'
-import ArrowUp24Regular from '@vicons/fluent/es/ArrowUp24Regular'
-import BookmarkAdd24Regular from '@vicons/fluent/es/BookmarkAdd24Regular'
-import Checkmark12Regular from '@vicons/fluent/es/Checkmark12Regular'
-import Dismiss16Filled from '@vicons/fluent/es/Dismiss16Filled'
-import Edit24Regular from '@vicons/fluent/es/Edit24Regular'
-import Mic24Filled from '@vicons/fluent/es/Mic24Filled'
-import Pin24Filled from '@vicons/fluent/es/Pin24Filled'
-import Pin24Regular from '@vicons/fluent/es/Pin24Regular'
-import Play24Filled from '@vicons/fluent/es/Play24Filled'
-import PresenceBlocked16Regular from '@vicons/fluent/es/PresenceBlocked16Regular'
+import {
+  ArrowDown,
+  ArrowUp,
+  Ban,
+  BookmarkPlus,
+  Check,
+  Mic,
+  Pencil,
+  Pin,
+  Play,
+  X,
+} from 'lucide-vue-next'
 import { format, formatDistanceToNow } from 'date-fns'
 import { zhCN } from 'date-fns/locale'
 import { computed, ref } from 'vue'
@@ -18,7 +19,7 @@ import type { SongRequestInfo } from '@/api/client-types'
 import { SongRequestFrom, SongRequestStatus } from '@/api/generated/model'
 import LiveQueueRowShell from '@/apps/open-live/components/shared/LiveQueueRowShell.vue'
 import UserBadges from '@/apps/open-live/components/UserBadges.vue'
-import { useLiveRequest } from '@/composables/useLiveRequest'
+import { useLiveRequest } from '@/domains/live-request/useLiveRequest'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -269,13 +270,9 @@ function formatTimeAbsolute(time: number | string | Date) {
                 :aria-label="song.isPinned ? '取消置顶' : '置顶'"
                 @click="songRequest.pinSong(song)"
               >
-                <Pin24Filled
-                  v-if="song.isPinned"
+                <Pin
                   class="size-3.5"
-                />
-                <Pin24Regular
-                  v-else
-                  class="size-3.5"
+                  :class="{ 'fill-current': song.isPinned }"
                 />
               </Button>
             </TooltipTrigger>
@@ -291,7 +288,7 @@ function formatTimeAbsolute(time: number | string | Date) {
                 aria-label="上移"
                 @click="songRequest.moveSong(song, 'up')"
               >
-                <ArrowUp24Regular class="size-3.5" />
+                <ArrowUp class="size-3.5" />
               </Button>
             </TooltipTrigger>
             <TooltipContent>上移一位</TooltipContent>
@@ -306,7 +303,7 @@ function formatTimeAbsolute(time: number | string | Date) {
                 aria-label="下移"
                 @click="songRequest.moveSong(song, 'down')"
               >
-                <ArrowDown24Regular class="size-3.5" />
+                <ArrowDown class="size-3.5" />
               </Button>
             </TooltipTrigger>
             <TooltipContent>下移一位</TooltipContent>
@@ -322,7 +319,7 @@ function formatTimeAbsolute(time: number | string | Date) {
               aria-label="收入我的歌单"
               @click="songRequest.addRequestToSongList(song)"
             >
-              <BookmarkAdd24Regular class="size-3.5" />
+              <BookmarkPlus class="size-3.5" />
             </Button>
           </TooltipTrigger>
           <TooltipContent>收入我的歌单</TooltipContent>
@@ -337,7 +334,7 @@ function formatTimeAbsolute(time: number | string | Date) {
               aria-label="编辑歌名"
               @click="emit('edit', song)"
             >
-              <Edit24Regular class="size-3.5" />
+              <Pencil class="size-3.5" />
             </Button>
           </TooltipTrigger>
           <TooltipContent>编辑歌名 / 绑定歌单</TooltipContent>
@@ -353,7 +350,7 @@ function formatTimeAbsolute(time: number | string | Date) {
               aria-label="试听"
               @click="onSelectSong"
             >
-              <Play24Filled class="size-3.5" />
+              <Play class="size-3.5" />
             </Button>
           </TooltipTrigger>
           <TooltipContent>试听</TooltipContent>
@@ -375,7 +372,7 @@ function formatTimeAbsolute(time: number | string | Date) {
                 )
               "
             >
-              <Mic24Filled class="size-3.5" />
+              <Mic class="size-3.5" />
             </Button>
           </TooltipTrigger>
           <TooltipContent>
@@ -392,7 +389,7 @@ function formatTimeAbsolute(time: number | string | Date) {
               aria-label="完成"
               @click="songRequest.updateSongStatus(song, SongRequestStatus.Finish)"
             >
-              <Checkmark12Regular class="size-3.5" />
+              <Check class="size-3.5" />
             </Button>
           </TooltipTrigger>
           <TooltipContent>标记已完成</TooltipContent>
@@ -408,7 +405,7 @@ function formatTimeAbsolute(time: number | string | Date) {
               aria-label="取消点播"
               @click="openCancelDialog"
             >
-              <Dismiss16Filled class="size-3.5" />
+              <X class="size-3.5" />
             </Button>
           </TooltipTrigger>
           <TooltipContent>取消点播</TooltipContent>
@@ -424,7 +421,7 @@ function formatTimeAbsolute(time: number | string | Date) {
               aria-label="拉黑用户"
               @click="showBlockDialog = true"
             >
-              <PresenceBlocked16Regular class="size-3.5" />
+              <Ban class="size-3.5" />
             </Button>
           </TooltipTrigger>
           <TooltipContent>拉黑观众</TooltipContent>

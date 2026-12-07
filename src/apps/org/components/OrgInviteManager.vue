@@ -3,7 +3,7 @@ import { Copy, Link2, RefreshCw, ShieldAlert } from 'lucide-vue-next'
 import { format } from 'date-fns'
 import { computed, ref } from 'vue'
 
-import UserAutocompleteSelect from '@/components/common/UserAutocompleteSelect.vue'
+import UserAutocompleteSelect from '@/apps/org/components/UserAutocompleteSelect.vue'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/shared/ui/accordion'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'

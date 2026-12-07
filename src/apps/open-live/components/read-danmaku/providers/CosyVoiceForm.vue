@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import ArrowSync20Regular from '@vicons/fluent/es/ArrowSync20Regular'
-import LockClosed16Filled from '@vicons/fluent/es/LockClosed16Filled'
+import { Lock, RefreshCw } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
@@ -18,7 +17,7 @@ import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
-import { useSpeechService } from '@/store/useSpeechService'
+import { useSpeechService } from '@/domains/danmaku/useSpeechService'
 
 import SectionField from '../SectionField.vue'
 import VoiceSelectWithPreview from '../VoiceSelectWithPreview.vue'
@@ -133,7 +132,7 @@ watch(hasUserKey, (value) => {
             <div class="flex-between gap-3 w-full">
               <div class="min-w-0 flex flex-col gap-0.5">
                 <div class="flex items-center gap-1.5 font-semibold">
-                  <LockClosed16Filled
+                  <Lock
                     v-if="opt.disabled"
                     class="size-3 text-muted-foreground shrink-0"
                   />
@@ -172,7 +171,7 @@ watch(hasUserKey, (value) => {
                   :disabled="!hasUserKey || customVoiceLoading"
                   @click="refreshCustomVoices"
                 >
-                  <ArrowSync20Regular
+                  <RefreshCw
                     class="size-4"
                     :class="{ 'animate-spin': customVoiceLoading }"
                   />

@@ -1,7 +1,7 @@
 import { EventDataTypes } from '@/api/generated/model'
 import { QueryGetAPI, QueryPostAPI, QueryPostAPIWithParams } from '@/api/query'
 import { getCurrentAPIUrl } from '@/shared/config'
-import { useBiliAuth } from '@/store/useBiliAuth'
+import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 function fanApi(path: string) {
   return new URL(`/api/fan-profile/${path}`, getCurrentAPIUrl()).toString()

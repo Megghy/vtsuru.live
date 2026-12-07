@@ -5,7 +5,7 @@ import { useRouter } from 'vue-router'
 import { ACCOUNT, isLoggedIn } from '@/api/account'
 import ThemeToggleButton from '@/shared/components/ThemeToggleButton.vue'
 import { Button } from '@/shared/ui/button'
-import vtb from '@/svgs/ic_vtuber.svg'
+import vtb from '@/assets/svgs/ic_vtuber.svg'
 
 import type { IndexSectionId } from './useIndexMotion'
 

@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import ArrowClockwise24Regular from '@vicons/fluent/es/ArrowClockwise24Regular'
+import { RotateCw as ArrowClockwise24Regular } from 'lucide-vue-next'
 import { addDays, endOfDay, format, startOfDay } from 'date-fns'
 import { storeToRefs } from 'pinia'
 import { computed, onMounted, ref } from 'vue'
@@ -11,7 +11,7 @@ import AnalyzeTrendChart from '@/apps/manage/components/analyze/AnalyzeTrendChar
 import type { ChartDayPoint, UnifiedSummary } from '@/apps/manage/components/analyze/types'
 import EventFetcherStatusCard from '@/apps/manage/components/event-fetcher/EventFetcherStatusCard.vue'
 import ManagePageHeader from '@/apps/manage/components/ManagePageHeader.vue'
-import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
+import AssistantTriggerButton from '@/domains/assistant/components/AssistantTriggerButton.vue'
 import {
   computeAreaStatsFromSessions,
   computeDayOfWeekStats,

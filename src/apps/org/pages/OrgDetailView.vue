@@ -14,8 +14,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { isLoggedIn } from '@/api/account'
 import { postApiOrgOrgIdDissolve, postApiOrgOrgIdLeave } from '@/api/generated/org/org'
 import { unwrapOk } from '@/api/query'
-import RegisterAndLogin from '@/components/RegisterAndLogin.vue'
-import PointOrderManage from '@/shared/components/points/PointOrderManage.vue'
+import RegisterAndLogin from '@/domains/auth/RegisterAndLogin.vue'
+import PointOrderManage from '@/domains/points/PointOrderManage.vue'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import {
   AlertDialog,
@@ -39,7 +39,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { Textarea } from '@/shared/ui/textarea'
 import { toast } from '@/shared/utils'
 
-import '@/apps/org/styles/org-page.css'
 
 import { postOrgRenameLegacy, postOrgUpdate } from '../api'
 import OrgAdminGate from '../components/OrgAdminGate.vue'
@@ -566,3 +565,10 @@ function openDissolveDialog() {
     </template>
   </div>
 </template>
+
+<style>
+.org-page {
+  width: 100%;
+  min-width: 0;
+}
+</style>

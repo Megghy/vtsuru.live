@@ -24,8 +24,8 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { batchImportVideoCollect, type BiliCollectionVideoItem } from '@/api/bili-extra'
-import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
-import { onAssistantProposalExecuted } from '@/apps/assistant/events/assistantEvents'
+import AssistantTriggerButton from '@/domains/assistant/components/AssistantTriggerButton.vue'
+import { onAssistantProposalExecuted } from '@/domains/assistant/events/assistantEvents'
 import type { RequestVideoTable, ResponseVideoCollectDetail, VideoCollectInfo } from '@/api/generated/model'
 import { DuplicateVideoPolicy, VideoStatus } from '@/api/generated/model'
 import {

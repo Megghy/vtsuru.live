@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import Dismiss20Filled from '@vicons/fluent/es/Dismiss20Filled'
+import { X } from 'lucide-vue-next'
 import { ref } from 'vue'
 
 import { Button } from '@/shared/ui/button'
 import { Empty } from '@/shared/ui/empty'
 import { ScrollArea } from '@/shared/ui/scroll-area'
-import { useSpeechService } from '@/store/useSpeechService'
+import { useSpeechService } from '@/domains/danmaku/useSpeechService'
 
 import QueueItem from './QueueItem.vue'
 
@@ -51,7 +51,7 @@ function onDragEnd() {
         class="text-destructive hover:bg-destructive/10 ml-auto gap-1 px-2"
         @click="speakQueue.splice(0)"
       >
-        <Dismiss20Filled class="size-3.5" />
+        <X class="size-3.5" />
         清空
       </Button>
     </div>

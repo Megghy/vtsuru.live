@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 
 import { getApiBiliRoomStats } from '@/api/generated/bili/bili'
-import { isTauri } from '@/shared/config'
+import { isTauri, tauriFetch } from '@/shared/platform'
 
 export interface OfficialLiveStats {
   /** 官方在线人数 (高能用户数/真实在线观众) */
@@ -88,8 +88,6 @@ export async function fetchOfficialLiveStats(roomId: number, uid?: number): Prom
   // 2. 客户端原生兜底（仅在 Tauri 桌面端环境下）
   if (isTauri()) {
     try {
-      const { fetch: tauriFetch } = await import('@tauri-apps/plugin-http')
-
       const promises: Promise<void>[] = []
 
       // 高能榜人数

@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import Add24Regular from '@vicons/fluent/es/Add24Regular'
-import ArrowSync24Regular from '@vicons/fluent/es/ArrowSync24Regular'
-import Copy24Regular from '@vicons/fluent/es/Copy24Regular'
-import Delete24Regular from '@vicons/fluent/es/Delete24Regular'
-import Key24Regular from '@vicons/fluent/es/Key24Regular'
-import Person24Regular from '@vicons/fluent/es/Person24Regular'
+import {
+  Copy as Copy24Regular,
+  KeyRound as Key24Regular,
+  Plus as Add24Regular,
+  RefreshCw as ArrowSync24Regular,
+  Trash2 as Delete24Regular,
+  User as Person24Regular,
+} from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 
 import { useAccount } from '@/api/account'
@@ -19,7 +21,7 @@ import { Input } from '@/shared/ui/input'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Spin } from '@/shared/ui/spin'
 import { copyToClipboard, toast } from '@/shared/utils'
-import { useBiliAuth } from '@/store/useBiliAuth'
+import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 const auth = useBiliAuth()
 const account = useAccount()

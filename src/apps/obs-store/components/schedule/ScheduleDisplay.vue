@@ -7,14 +7,14 @@ import { useRoute } from 'vue-router'
 import type { ResponseScheduleModel } from '@/api/generated/model'
 import { getApiScheduleGet } from '@/api/generated/schedule/schedule'
 import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
-import { resolveFontFamilyCss, useGoogleFont } from '@/apps/user-page/googleFonts'
+import { resolveFontFamilyCss, useGoogleFont } from '@/shared/fonts/googleFonts'
 import {
   buildScheduleDays,
   getCurrentWeekOrder,
   getWeekDateRange,
   getWeekOrder,
   useScheduleNow,
-} from '@/apps/user/pages/scheduleTemplate/scheduleTemplateUtils'
+} from '@/domains/schedule/templates/scheduleTemplateUtils'
 
 import { createSampleScheduleWeek, DEFAULT_SCHEDULE_STATE } from './types'
 import type { ScheduleWidgetAction, ScheduleWidgetState } from './types'

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Image24Regular from '@vicons/fluent/es/Image24Regular'
+import { Image } from 'lucide-vue-next'
 import { onScopeDispose, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
@@ -143,7 +143,7 @@ function selectFromLibrary(selectedUrl: string) {
         :disabled="disabled || busy"
         @click="libraryOpen = true"
       >
-        <Image24Regular class="size-3.5" />
+        <Image class="size-3.5" />
         素材库
       </Button>
     </div>

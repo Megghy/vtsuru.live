@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue'
 
 import type { VoiceOption } from '@/apps/open-live/voice-providers'
-import { useSpeechService } from '@/store/useSpeechService'
+import { useSpeechService } from '@/domains/danmaku/useSpeechService'
 
 import SectionField from '../SectionField.vue'
 import VoiceSelectWithPreview from '../VoiceSelectWithPreview.vue'

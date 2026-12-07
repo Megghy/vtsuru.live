@@ -1,11 +1,11 @@
 import type { Ref } from 'vue'
 import { ref } from 'vue'
 
-import type { BlockNode, BlockPageProject } from '@/apps/user-page/block/schema'
-import { countImagesInBlocks, MAX_PAGE_IMAGES } from '@/apps/user-page/block/schema'
-import { reportUserPageError } from '@/apps/user-page/runtime/observability'
-import type { UserPageConfig, UserPagesSettings } from '@/apps/user-page/types'
-import { useFilePicker } from '@/composables/useFilePicker'
+import type { BlockNode, BlockPageProject } from '@/domains/user-page/block/schema'
+import { countImagesInBlocks, MAX_PAGE_IMAGES } from '@/domains/user-page/block/schema'
+import { reportUserPageError } from '@/domains/user-page/runtime/observability'
+import type { UserPageConfig, UserPagesSettings } from '@/domains/user-page/types'
+import { useFilePicker } from '@/shared/composables/useFilePicker'
 import { FileStore, UploadStage, uploadFiles } from '@/shared/services/fileUpload'
 
 import { USER_PAGE_IMAGE_EXTENSIONS, USER_PAGE_IMAGE_MAX_BYTES, validateUserPageImageFiles } from './userPageImageUpload'

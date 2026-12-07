@@ -17,7 +17,7 @@ vi.mock('@/shared/realtime', () => ({
   }),
 }))
 vi.mock('../useOBSStore', () => ({ useOBSStore: () => ({}) }))
-vi.mock('@/shared/pngtuber/usePngtuberRuntime', () => ({
+vi.mock('@/domains/pngtuber/usePngtuberRuntime', () => ({
   usePngtuberRuntime: () => ({
     connected: ref(true),
     error: ref(''),

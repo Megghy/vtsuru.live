@@ -3,11 +3,11 @@ import { computed, onMounted } from 'vue'
 
 import ObsListRenderer from '@/apps/obs/components/list/ObsListRenderer.vue'
 import { useQueueObsView } from '@/apps/obs/components/queue/useQueueObsView'
-import { useObsRealtimeSync } from '@/apps/obs/composables/useObsRealtimeSync'
+import { useObsRealtimeSync } from '@/domains/obs/useObsRealtimeSync'
 import { getObsListDemoData } from '@/apps/obs/core/obsDemoData'
 import type { ObsListContentConfig, ObsWidgetConfig } from '@/apps/obs/core/obsWidgetConfig'
 import { useObsListPage } from '@/apps/obs/core/useObsListPage'
-import { useOBSNotification } from '@/store/useOBSNotification'
+import { useOBSNotification } from '@/domains/danmaku/useOBSNotification'
 
 const props = withDefaults(
   defineProps<{

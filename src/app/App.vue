@@ -3,11 +3,11 @@ import { computed, defineAsyncComponent, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { isLoggedIn } from '@/api/account'
+import AppBootstrapGate from '@/app/components/AppBootstrapGate.vue'
 import AppDialogHost from '@/app/components/AppDialogHost.vue'
 import GlobalCommandPalette from '@/app/components/GlobalCommandPalette.vue'
 import GlobalLoadingBar from '@/app/components/GlobalLoadingBar.vue'
-import TempComponent from '@/app/components/TempComponent.vue'
-import { useAssistantStore } from '@/apps/assistant/store/useAssistantStore'
+import { useAssistantStore } from '@/domains/assistant/store/useAssistantStore'
 import { applyThemeCssVars, buildSiteTokens, getThemeCssVars } from '@/shared/config/theme'
 import { provideThemeScope } from '@/shared/config/theme/scope'
 import { Toaster } from '@/shared/ui/sonner'
@@ -16,34 +16,22 @@ import { TooltipProvider } from '@/shared/ui/tooltip'
 import { isDarkMode } from '@/shared/utils'
 
 // 将大型布局组件改为异步组件，避免打入入口包
-const ManageLayout = defineAsyncComponent(() => import('@/apps/layouts/ManageLayout.vue'))
-const UserLayout = defineAsyncComponent(() => import('@/apps/layouts/UserLayout.vue'))
-const ClientLayout = defineAsyncComponent(() => import('@/apps/layouts/ClientLayout.vue'))
-const OBSLayout = defineAsyncComponent(() => import('@/apps/layouts/OBSLayout.vue'))
-const OpenLiveLayout = defineAsyncComponent(() => import('@/apps/layouts/OpenLiveLayout.vue'))
-const AssistantModal = defineAsyncComponent(() => import('@/apps/assistant/components/AssistantModal.vue'))
+const ManageLayout = defineAsyncComponent(() => import('@/app/layouts/ManageLayout.vue'))
+const UserLayout = defineAsyncComponent(() => import('@/app/layouts/UserLayout.vue'))
+const ClientLayout = defineAsyncComponent(() => import('@/app/layouts/ClientLayout.vue'))
+const OBSLayout = defineAsyncComponent(() => import('@/app/layouts/OBSLayout.vue'))
+const OpenLiveLayout = defineAsyncComponent(() => import('@/app/layouts/OpenLiveLayout.vue'))
+const AssistantModal = defineAsyncComponent(() => import('@/domains/assistant/components/AssistantModal.vue'))
 
 const route = useRoute()
 const assistantStore = useAssistantStore()
 
-const layout = computed(() => {
-  if (route.path.startsWith('/user') || route.name === 'user' || route.path.startsWith('/@')) {
-    return 'user'
-  } else if (
-    route.path.startsWith('/manage') ||
-    (route.path.startsWith('/org') && !route.path.startsWith('/org/join'))
-  ) {
-    return 'manage'
-  } else if (route.path.startsWith('/open-live')) {
-    return 'open-live'
-  } else if (route.path.startsWith('/obs') && !route.path.endsWith('-manage')) {
-    return 'obs'
-  } else if (route.path.startsWith('/client')) {
-    return 'client'
-  } else {
-    return ''
-  }
-})
+const layout = computed(() =>
+  route.matched.reduce<NonNullable<typeof route.meta.layout>>(
+    (current, record) => record.meta.layout ?? current,
+    'none',
+  ),
+)
 
 const pageTitle = computed(() => {
   const title = route.meta.title ? String(route.meta.title) : ''
@@ -69,7 +57,7 @@ provideThemeScope(computed(() => getThemeCssVars(siteTokens.value)))
 const shellStyle = computed(() => {
   if (isTransparentShell.value) return { height: '100%' }
   if (route.name === 'live-dashboard') return { height: '100dvh' }
-  if (layout.value === 'user' || layout.value === '') return { minHeight: '100dvh' }
+  if (layout.value === 'user' || layout.value === 'none') return { minHeight: '100dvh' }
   return { height: '100dvh' }
 })
 
@@ -90,7 +78,7 @@ watchEffect(() => {
     <TooltipProvider :delay-duration="200">
       <GlobalLoadingBar />
       <Suspense>
-        <TempComponent>
+        <AppBootstrapGate>
           <div
             :style="shellStyle"
             class="app-shell w-full h-full"
@@ -104,7 +92,7 @@ watchEffect(() => {
               <RouterView />
             </template>
           </div>
-        </TempComponent>
+        </AppBootstrapGate>
         <template #fallback>
           <div class="flex-center min-h-screen">
             <Spin size="large" />

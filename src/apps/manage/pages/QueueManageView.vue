@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import Checkmark12Regular from '@vicons/fluent/es/Checkmark12Regular'
-import CheckmarkCircle24Regular from '@vicons/fluent/es/CheckmarkCircle24Regular'
-import Desktop24Regular from '@vicons/fluent/es/Desktop24Regular'
-import Flash24Regular from '@vicons/fluent/es/Flash24Regular'
-import History24Regular from '@vicons/fluent/es/History24Regular'
-import PeopleQueue24Regular from '@vicons/fluent/es/PeopleQueue24Regular'
-import PersonAdd24Regular from '@vicons/fluent/es/PersonAdd24Regular'
-import Settings24Regular from '@vicons/fluent/es/Settings24Regular'
+import {
+  Check,
+  CircleCheck as CheckmarkCircle24Regular,
+  History as History24Regular,
+  Monitor as Desktop24Regular,
+  Settings as Settings24Regular,
+  UserPlus,
+  Users as PeopleQueue24Regular,
+  Zap as Flash24Regular,
+} from 'lucide-vue-next'
 import { format, isSameDay } from 'date-fns'
 import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref } from 'vue'
 
@@ -14,7 +16,7 @@ import { useAccount } from '@/api/account'
 import type { AppStartData } from '@/api/generated/model'
 import { FunctionTypes, QueueStatus } from '@/api/generated/model'
 import QueueOBS from '@/apps/obs/pages/QueueOBS.vue'
-import { useObsRealtimeSync } from '@/apps/obs/composables/useObsRealtimeSync'
+import { useObsRealtimeSync } from '@/domains/obs/useObsRealtimeSync'
 import QueueHistoryPanel from '@/apps/open-live/components/queue/QueueHistoryPanel.vue'
 import QueueListPanel from '@/apps/open-live/components/queue/QueueListPanel.vue'
 import QueueSettingsTab from '@/apps/open-live/components/queue/QueueSettingsTab.vue'
@@ -26,7 +28,7 @@ import LiveConsolePageShell, {
 import LiveDashboardEntryCard from '@/apps/open-live/components/shared/LiveDashboardEntryCard.vue'
 import LiveSideCard from '@/apps/open-live/components/shared/LiveSideCard.vue'
 import ObsWidgetStudio from '@/apps/obs/components/studio/ObsWidgetStudio.vue'
-import { useQueue } from '@/composables/useQueue'
+import { useQueue } from '@/domains/queue/useQueue'
 import { CURRENT_HOST } from '@/shared/config'
 import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
 import { Badge } from '@/shared/ui/badge'
@@ -34,7 +36,7 @@ import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { useMessage } from '@/shared/utils'
 import { normalizeTimestampMs } from '@/shared/utils/queue'
-import { useDanmakuClient } from '@/store/useDanmakuClient'
+import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 
 defineProps<{
   roomInfo?: AppStartData
@@ -306,7 +308,7 @@ onUnmounted(() => {
               class="w-full justify-center"
               @click="injectMockUser"
             >
-              <PersonAdd24Regular class="size-4 mr-1" />
+              <UserPlus class="size-4 mr-1" />
               注入测试观众 (+1)
             </Button>
           </LiveSideCard>
@@ -348,7 +350,7 @@ onUnmounted(() => {
                 class="w-full justify-center"
                 @click="injectMockUser"
               >
-                <PersonAdd24Regular class="size-4 mr-1" />
+                <UserPlus class="size-4 mr-1" />
                 注入测试观众 (+1)
               </Button>
 
@@ -359,7 +361,7 @@ onUnmounted(() => {
                 :disabled="store.isBatchLoading"
                 @click="store.finishAndNextBatch()"
               >
-                <Checkmark12Regular class="size-4 mr-1" />
+                <Check class="size-4 mr-1" />
                 {{ store.teamSize > 1 ? `完成本局并拉下一队 (${store.teamSize}人)` : '完成并切换下一位' }}
               </Button>
             </CardContent>

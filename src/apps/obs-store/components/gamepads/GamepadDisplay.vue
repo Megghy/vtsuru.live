@@ -4,9 +4,9 @@ import type { ComponentPublicInstance } from 'vue'
 import { computed, ref } from 'vue'
 
 import { controllerBodies, gamepadConfigs } from '@/apps/obs-store/data/gamepadConfigs'
-import { useRouteQueryParam } from '@/composables/useRouteQueryParam'
-import { useSvgGamepadRenderer } from '@/composables/useSvgGamepadRenderer'
-import type { GamepadConfig, GamepadType } from '@/types/gamepad'
+import { useRouteQueryParam } from '@/shared/composables/useRouteQueryParam'
+import { useSvgGamepadRenderer } from '@/apps/obs-store/composables/useSvgGamepadRenderer'
+import type { GamepadConfig, GamepadType } from '@/shared/types/gamepad'
 
 interface Props {
   type?: GamepadType

@@ -38,7 +38,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
-import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
+import AssistantTriggerButton from '@/domains/assistant/components/AssistantTriggerButton.vue'
 import ActionHistoryViewer from '@/apps/client/components/autoaction/ActionHistoryViewer.vue'
 import ActionList from '@/apps/client/components/autoaction/ActionList.vue'
 import AutoActionEditor from '@/apps/client/components/autoaction/AutoActionEditor.vue'
@@ -52,7 +52,7 @@ import { TriggerType, useAutoAction } from '@/apps/client/store/useAutoAction'
 import { useBiliAccountManager } from '@/apps/client/store/useBiliAccountManager'
 import { useBiliCookie } from '@/apps/client/store/useBiliCookie'
 import { useBiliFunction } from '@/apps/client/store/useBiliFunction'
-import BiliUserSelector from '@/components/common/BiliUserSelector.vue'
+import BiliUserSelector from '@/shared/components/BiliUserSelector.vue'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -65,7 +65,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { SettingRow } from '@/shared/ui/setting-row'
 import { Switch } from '@/shared/ui/switch'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
-import { useWebFetcher } from '@/store/useWebFetcher'
+import { useWebFetcher } from '@/domains/danmaku/useWebFetcher'
 
 const autoActionStore = useAutoAction()
 const accountStore = useAccount()

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { BlockNode } from '@/apps/user-page/block/schema'
+import type { BlockNode } from '@/domains/user-page/block/schema'
 import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
@@ -7,8 +7,8 @@ import { SettingRow } from '@/shared/ui/setting-row'
 import { Switch } from '@/shared/ui/switch'
 import { Textarea } from '@/shared/ui/textarea'
 
-import PropsGrid from '../PropsGrid.vue'
-import RepeaterEditor from '../RepeaterEditor.vue'
+import PropsGrid from '../editors/PropsGrid.vue'
+import RepeaterEditor from '../editors/RepeaterEditor.vue'
 import { useBlockPropsEditor } from './useBlockPropsEditor'
 
 const props = defineProps<{ block: BlockNode }>()

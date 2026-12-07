@@ -3,26 +3,26 @@ import { computed, defineAsyncComponent, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import type { ResponseUserInfo } from '@/api/generated/model'
-import { getPageBackgroundCssVars, getUserPageThemeCssVars, resolvePageBackground } from '@/apps/user-page/background'
-import { validateRenderableBlockPageProject } from '@/apps/user-page/block/schema'
-import { usePageCanvasColor } from '@/apps/user-page/canvasColor'
-import { useGoogleFont } from '@/apps/user-page/googleFonts'
-import { usePublicUserPageRuntime } from '@/apps/user-page/runtime/context'
-import { reportPublicPageError } from '@/apps/user-page/runtime/observability'
+import { getPageBackgroundCssVars, getUserPageThemeCssVars, resolvePageBackground } from '@/domains/user-page/background'
+import { validateRenderableBlockPageProject } from '@/domains/user-page/block/schema'
+import { usePageCanvasColor } from '@/domains/user-page/canvasColor'
+import { useGoogleFont } from '@/shared/fonts/googleFonts'
+import { usePublicUserPageRuntime } from '@/domains/user-page/runtime/context'
+import { reportPublicPageError } from '@/domains/user-page/runtime/observability'
 import {
   getSiteTemplate,
   mergeThemeWithSiteTemplate,
   resolveSiteTemplateId,
-} from '@/apps/user-page/site-templates/registry'
-import { resolvePageThemeIsDark } from '@/apps/user-page/theme'
-import type { BiliProfile, BiliProfileStatus, UserPageConfig } from '@/apps/user-page/types'
+} from '@/domains/user-page/site-templates/registry'
+import { resolvePageThemeIsDark } from '@/domains/user-page/theme'
+import type { BiliProfile, BiliProfileStatus, UserPageConfig } from '@/domains/user-page/types'
 import { provideThemeScope } from '@/shared/config/theme/scope'
 import { Button } from '@/shared/ui/button'
 import { isDarkMode } from '@/shared/utils'
 
-const BlockPageRenderer = defineAsyncComponent(() => import('@/apps/user-page/block/BlockPageRenderer.vue'))
-const CustomPageRenderer = defineAsyncComponent(() => import('@/apps/user-page/components/CustomPageRenderer.vue'))
-const ContribPageRenderer = defineAsyncComponent(() => import('@/apps/user-page/contrib/ContribPageRenderer.vue'))
+const BlockPageRenderer = defineAsyncComponent(() => import('@/domains/user-page/block/BlockPageRenderer.vue'))
+const CustomPageRenderer = defineAsyncComponent(() => import('@/domains/user-page/components/CustomPageRenderer.vue'))
+const ContribPageRenderer = defineAsyncComponent(() => import('@/domains/user-page/contrib/ContribPageRenderer.vue'))
 
 const props = defineProps<{
   biliInfo: BiliProfile | undefined

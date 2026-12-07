@@ -6,7 +6,7 @@ import { toast } from 'vue-sonner'
 import { useTauriStore } from '@/apps/client/store/useTauriStore'
 import { isTauri } from '@/shared/config'
 import { GLOBAL_SHORTCUT_MIN_CLIENT_VERSION, isClientAtLeast } from '@/shared/config/clientVersion'
-import { createOwnedShortcuts } from '@/shared/helpers/ownedShortcuts'
+import { createOwnedShortcuts } from '@/apps/client/helpers/ownedShortcuts'
 
 import type { VtsConfig } from './config'
 import type { VtsConnection } from './connection'

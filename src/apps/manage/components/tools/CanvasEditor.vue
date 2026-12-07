@@ -5,8 +5,8 @@ import { computed, getCurrentInstance, nextTick, onMounted, onUnmounted, ref, wa
 // @ts-expect-error vue3-konva types
 import VueKonva from 'vue3-konva'
 
-import { resolveFontFamilyCss, useGoogleFonts } from '@/apps/user-page/googleFonts'
-import { useLocalFonts } from '@/composables/useLocalFonts'
+import { resolveFontFamilyCss, useGoogleFonts } from '@/shared/fonts/googleFonts'
+import { useLocalFonts } from '@/apps/manage/composables/useLocalFonts'
 
 const registeredKonvaApps = new WeakSet<object>()
 const currentApp = getCurrentInstance()?.appContext.app

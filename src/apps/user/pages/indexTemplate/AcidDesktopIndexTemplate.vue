@@ -14,15 +14,15 @@ import {
 import { reactive, ref } from 'vue'
 
 import type { ResponseUserInfo } from '@/api/generated/model'
-import type { BiliProfile } from '@/apps/user-page/types'
-import SimpleVideoCard from '@/components/SimpleVideoCard.vue'
+import type { BiliProfile } from '@/domains/user-page/types'
+import SimpleVideoCard from '@/shared/components/SimpleVideoCard.vue'
 import type { ExtractConfigData } from '@/shared/types/VTsuruConfigTypes'
 import { defineTemplateConfig } from '@/shared/types/VTsuruConfigTypes'
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar'
 import { Button } from '@/shared/ui/button'
 import { Empty } from '@/shared/ui/empty'
 import { Spin } from '@/shared/ui/spin'
-import BilibiliIcon from '@/svgs/social/bilibili.svg?component'
+import BilibiliIcon from '@/assets/svgs/social/bilibili.svg?component'
 
 import { useIndexTemplateData } from './useIndexTemplateData'
 

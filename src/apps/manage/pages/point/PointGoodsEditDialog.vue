@@ -13,8 +13,8 @@ import {
   type GoodsCategoryModel,
 } from '@/api/point-categories'
 import { fetchGrantRules, type GrantRuleModel } from '@/api/point-grants'
-import PointGoodsItem from '@/shared/components/points/PointGoodsItem.vue'
-import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
+import PointGoodsItem from '@/domains/points/PointGoodsItem.vue'
+import AssistantTriggerButton from '@/domains/assistant/components/AssistantTriggerButton.vue'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/shared/ui/accordion'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'

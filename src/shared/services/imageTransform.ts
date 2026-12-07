@@ -1,4 +1,4 @@
-import { FILE_BASE_URL } from '@/shared/config/assets'
+import { FILE_BASE_URL } from '@/shared/config/env'
 
 export const IMAGE_ALLOWED_DIMENSIONS = [0, 64, 100, 128, 200, 240, 256, 320, 480, 640, 800, 960, 1280, 1920] as const
 export const IMAGE_ALLOWED_QUALITIES = [60, 75, 80, 85, 90] as const

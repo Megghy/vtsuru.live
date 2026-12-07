@@ -65,3 +65,19 @@ export class ServerVoiceProvider implements VoiceProvider {
     return response
   }
 }
+
+export const DEFAULT_GROK_VOICE = 'eve'
+
+export class GrokVoiceProvider extends ServerVoiceProvider {
+  constructor(getConfig: ConfigSource) {
+    super('grok-tts', 'Grok TTS', getConfig)
+  }
+}
+
+export const DEFAULT_QWEN_VOICE = 'longanlingxin'
+
+export class QwenVoiceProvider extends ServerVoiceProvider {
+  constructor(getConfig: ConfigSource) {
+    super('qwen-tts', '千问 TTS', getConfig)
+  }
+}

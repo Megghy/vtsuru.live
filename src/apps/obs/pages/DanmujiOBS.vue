@@ -19,7 +19,7 @@ import type { AuthInfo } from '@/shared/services/DanmakuClients/OpenLiveClient'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { GuidUtils } from '@/shared/utils'
 import { getDeletedSuperChatIds } from '@/shared/utils/danmakuWindowEvents'
-import { useDanmakuClient } from '@/store/useDanmakuClient'
+import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 
 export type { DanmujiConfig }
 

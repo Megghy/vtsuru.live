@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import CheckmarkCircle24Filled from '@vicons/fluent/es/CheckmarkCircle24Filled'
-import FlashCheckmark16Filled from '@vicons/fluent/es/FlashCheckmark16Filled'
-import Info24Filled from '@vicons/fluent/es/Info24Filled'
-import PlugDisconnected24Regular from '@vicons/fluent/es/PlugDisconnected24Regular'
-import Warning24Filled from '@vicons/fluent/es/Warning24Filled'
-import { AlertCircle } from 'lucide-vue-next'
+import {
+  AlertCircle,
+  CircleCheck as CheckmarkCircle24Filled,
+  Info as Info24Filled,
+  TriangleAlert as Warning24Filled,
+  Unplug as PlugDisconnected24Regular,
+  Zap as FlashCheckmark16Filled,
+} from 'lucide-vue-next'
 import { computed } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 

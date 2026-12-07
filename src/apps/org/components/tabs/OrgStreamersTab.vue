@@ -4,7 +4,7 @@ import { format } from 'date-fns'
 import { onMounted, watch } from 'vue'
 
 import { useFollowingStates } from '@/api/following'
-import FollowButton from '@/components/common/FollowButton.vue'
+import FollowButton from '@/domains/auth/FollowButton.vue'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'

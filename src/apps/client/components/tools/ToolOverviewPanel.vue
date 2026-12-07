@@ -33,7 +33,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Separator } from '@/shared/ui/separator'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { useFetcherRpcServer } from '@/store/useFetcherRpcServer'
+import { useFetcherRpcServer } from '@/apps/client/store/useFetcherRpcServer'
 
 const router = useRouter()
 const managedTools = useManagedTools()

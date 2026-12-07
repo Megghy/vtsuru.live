@@ -1,11 +1,11 @@
-import { GLOBAL_CUSTOM_CSS_MAX_BYTES, utf8ByteLength } from '@/apps/user-page/block/customHtmlContract'
-import { inspectCustomCss } from '@/apps/user-page/block/customHtmlRuntime'
-import { validateCustomHtmlConfig } from '@/apps/user-page/block/customHtmlValidation'
-import { validateBlockPageProject, validateRenderableBlockPageProject } from '@/apps/user-page/block/schema'
-import { isValidGoogleFontFamily } from '@/apps/user-page/googleFonts'
-import { isUserPageNavIcon } from '@/apps/user-page/pageIcons'
-import { isValidSiteTemplateId } from '@/apps/user-page/site-templates/registry'
-import { isNormalizedUserPageColor, USER_PAGE_THEME_COLOR_KEYS } from '@/apps/user-page/themeColor'
+import { GLOBAL_CUSTOM_CSS_MAX_BYTES, utf8ByteLength } from '@/domains/user-page/block/customHtmlContract'
+import { inspectCustomCss } from '@/domains/user-page/block/customHtmlRuntime'
+import { validateCustomHtmlConfig } from '@/domains/user-page/block/customHtmlValidation'
+import { validateBlockPageProject, validateRenderableBlockPageProject } from '@/domains/user-page/block/schema'
+import { isValidGoogleFontFamily } from '@/shared/fonts/googleFonts'
+import { isUserPageNavIcon } from '@/domains/user-page/pageIcons'
+import { isValidSiteTemplateId } from '@/domains/user-page/site-templates/registry'
+import { isNormalizedUserPageColor, USER_PAGE_THEME_COLOR_KEYS } from '@/domains/user-page/themeColor'
 import {
   isValidPageMaxWidth,
   PAGE_BORDER_STRENGTHS,
@@ -13,8 +13,8 @@ import {
   PAGE_CONTROL_SIZES,
   PAGE_SHADOW_LEVELS,
   PAGE_SPACING_LEVELS,
-} from '@/apps/user-page/themeConfig'
-import type { UserPageConfig, UserPagesSettings } from '@/apps/user-page/types'
+} from '@/domains/user-page/themeConfig'
+import type { UserPageConfig, UserPagesSettings } from '@/domains/user-page/types'
 
 export type UserPageValidationScope = 'settings' | 'page' | 'block'
 

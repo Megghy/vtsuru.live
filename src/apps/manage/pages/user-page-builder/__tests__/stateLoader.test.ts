@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { UserPagesSettings } from '@/apps/user-page/types'
+import type { UserPagesSettings } from '@/domains/user-page/types'
 
 import { getUserPagesLocalDraftKey, parseUserPagesLocalDraft } from '../useUserPagesLocalDraftStorage'
 import { selectInitialSettings } from '../useUserPageStateLoader'

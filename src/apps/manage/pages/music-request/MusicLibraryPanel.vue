@@ -10,7 +10,7 @@ import {
   postApiMusicRequestDelete,
 } from '@/api/generated/music-request/music-request'
 import { getApiSongListGet } from '@/api/generated/song-list/song-list'
-import { getNeteasePlaylistWithLocalFirst } from '@/shared/music/localMusicBridge'
+import { getNeteasePlaylistWithLocalFirst } from '@/domains/music/localMusicBridge'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -32,7 +32,7 @@ import { Input } from '@/shared/ui/input'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { useMessage } from '@/shared/utils'
-import { useMusicRequestProvider } from '@/store/useMusicRequest'
+import { useMusicRequestProvider } from '@/domains/music/useMusicRequest'
 
 const message = useMessage()
 const musicRequestStore = useMusicRequestProvider()

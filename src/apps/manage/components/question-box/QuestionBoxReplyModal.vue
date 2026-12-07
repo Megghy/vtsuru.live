@@ -2,15 +2,15 @@
 import { ImagePlus, X } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
-import QuestionThreadContext from '@/components/QuestionThreadContext.vue'
-import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
+import QuestionThreadContext from '@/domains/question-box/QuestionThreadContext.vue'
+import AssistantTriggerButton from '@/domains/assistant/components/AssistantTriggerButton.vue'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { ImagePreview } from '@/shared/ui/image-preview'
 import { Separator } from '@/shared/ui/separator'
 import { Textarea } from '@/shared/ui/textarea'
 import { useMessage } from '@/shared/utils'
-import { useQuestionBox } from '@/store/useQuestionBox'
+import { useQuestionBox } from '@/domains/question-box/useQuestionBox'
 
 const MAX_REPLY_IMAGES = 9
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024

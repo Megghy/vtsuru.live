@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Play20Filled from '@vicons/fluent/es/Play20Filled'
+import { Play } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 
 import { Button } from '@/shared/ui/button'
@@ -12,7 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/shared/ui/select'
-import { useSpeechService } from '@/store/useSpeechService'
+import { useSpeechService } from '@/domains/danmaku/useSpeechService'
 
 interface NormalizedItem {
   kind: 'item'
@@ -143,7 +143,7 @@ async function onPreview() {
       class="gap-1 shrink-0"
       @click="onPreview"
     >
-      <Play20Filled class="size-3.5" />
+      <Play class="size-3.5" />
       试听
     </Button>
   </div>

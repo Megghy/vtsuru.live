@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import Copy24Regular from '@vicons/fluent/es/Copy24Regular'
-import DocumentArrowDown20Regular from '@vicons/fluent/es/DocumentArrowDown20Regular'
-import DocumentText24Regular from '@vicons/fluent/es/DocumentText24Regular'
-import Mic24Regular from '@vicons/fluent/es/Mic24Regular'
-import Search24Filled from '@vicons/fluent/es/Search24Filled'
+import {
+  Copy as Copy24Regular,
+  FileDown as DocumentArrowDown20Regular,
+  FileText as DocumentText24Regular,
+  Mic as Mic24Regular,
+  Search as Search24Filled,
+} from 'lucide-vue-next'
 import { saveAs } from 'file-saver'
 import { computed, ref } from 'vue'
 

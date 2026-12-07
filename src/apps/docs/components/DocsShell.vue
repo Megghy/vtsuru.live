@@ -9,7 +9,7 @@ import ThemeToggleButton from '@/shared/components/ThemeToggleButton.vue'
 import { Button } from '@/shared/ui/button'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/shared/ui/sheet'
-import vtb from '@/svgs/ic_vtuber.svg'
+import vtb from '@/assets/svgs/ic_vtuber.svg'
 
 import DocsSearchDialog from './DocsSearchDialog.vue'
 import DocsSidebarNav from './DocsSidebarNav.vue'

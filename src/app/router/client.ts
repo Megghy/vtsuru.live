@@ -1,6 +1,7 @@
 export default {
   path: '/client',
   name: 'client',
+  meta: { layout: 'client' as const },
   // 只做路径分组；页面由布局的 RouterView + KeepAlive 渲染。
   children: [
     {

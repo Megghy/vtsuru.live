@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ViolationTypes } from '@/api/generated/model'
 import * as queryApi from '@/api/query'
-import { useQuestionBox } from '@/store/useQuestionBox'
+import { useQuestionBox } from '@/domains/question-box/useQuestionBox'
 import { createMockQuestion } from '@/test/testUtils'
 
 describe('useQuestionBox store', () => {

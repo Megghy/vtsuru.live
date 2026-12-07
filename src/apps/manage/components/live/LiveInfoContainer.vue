@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import Chat24Regular from '@vicons/fluent/es/Chat24Regular'
-import Clock24Regular from '@vicons/fluent/es/Clock24Regular'
-import HandRight24Regular from '@vicons/fluent/es/HandRight24Regular'
-import Info24Filled from '@vicons/fluent/es/Info24Filled'
-import Money24Regular from '@vicons/fluent/es/Money24Regular'
-import Open24Regular from '@vicons/fluent/es/Open24Regular'
-import Video24Regular from '@vicons/fluent/es/Video24Regular'
+import {
+  Banknote as Money24Regular,
+  Clock as Clock24Regular,
+  ExternalLink as Open24Regular,
+  Hand as HandRight24Regular,
+  Info as Info24Filled,
+  MessageCircle as Chat24Regular,
+  Video as Video24Regular,
+} from 'lucide-vue-next'
 import { format } from 'date-fns'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'

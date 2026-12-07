@@ -3,7 +3,7 @@ import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 
 import { useRoute } from 'vue-router'
 
 import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
-import { resolveFontFamilyCss, useGoogleFont } from '@/apps/user-page/googleFonts'
+import { resolveFontFamilyCss, useGoogleFont } from '@/shared/fonts/googleFonts'
 
 import { DEFAULT_KEYCAST_STATE, formatKeyboardEvent, mapMouseButton } from './types'
 import type { KeycastAction, KeycastState, KeyPressPayload, MouseButtonName, MouseWheelDirection } from './types'

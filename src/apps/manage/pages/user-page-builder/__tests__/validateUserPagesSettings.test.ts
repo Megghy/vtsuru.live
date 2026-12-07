@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { createDefaultCustomPageProps } from '@/apps/user-page/block/customHtmlContract'
-import type { UserPagesSettings } from '@/apps/user-page/types'
+import { createDefaultCustomPageProps } from '@/domains/user-page/block/customHtmlContract'
+import type { UserPagesSettings } from '@/domains/user-page/types'
 
 import {
   parseServerValidationIssues,

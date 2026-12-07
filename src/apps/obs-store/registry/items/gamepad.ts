@@ -1,4 +1,4 @@
-import GameControllerOutline from '@vicons/ionicons5/es/GameControllerOutline'
+import { Gamepad2 as GameControllerOutline } from 'lucide-vue-next'
 
 import type { ObsComponentDefinition } from '../types'
 

@@ -12,7 +12,7 @@ import type {
 } from '@/api/generated/model'
 import { getApiVideoCollectGet, getApiVideoCollectGetActive } from '@/api/generated/video-collect/video-collect'
 import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
-import { resolveFontFamilyCss, useGoogleFont } from '@/apps/user-page/googleFonts'
+import { resolveFontFamilyCss, useGoogleFont } from '@/shared/fonts/googleFonts'
 
 import {
   createSampleVideoCollectItems,

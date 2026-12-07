@@ -22,7 +22,7 @@ import { useRouter } from 'vue-router'
 
 import { Button } from '@/shared/ui/button'
 import { ImagePreview } from '@/shared/ui/image-preview'
-import vtb from '@/svgs/ic_vtuber.svg'
+import vtb from '@/assets/svgs/ic_vtuber.svg'
 
 import { CLIENT_CAPABILITIES, EXTERNAL_LINKS } from './indexData'
 import { lerp, useElementScrollProgress, useMultiElementScrollProgress } from './useIndexMotion'

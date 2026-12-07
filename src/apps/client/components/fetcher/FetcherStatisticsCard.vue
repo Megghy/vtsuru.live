@@ -10,7 +10,7 @@ import VChart from 'vue-echarts'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Empty } from '@/shared/ui/empty'
 import { isDarkMode } from '@/shared/utils'
-import { useWebFetcher } from '@/store/useWebFetcher'
+import { useWebFetcher } from '@/domains/danmaku/useWebFetcher'
 
 use([CanvasRenderer, PieChart, GaugeChart, TooltipComponent, LegendComponent])
 

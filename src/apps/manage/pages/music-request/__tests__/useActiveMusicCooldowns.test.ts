@@ -8,7 +8,7 @@ const mockStore = {
   settings: ref({ orderCooldown: 30 }),
 }
 
-vi.mock('@/store/useMusicRequest', () => ({
+vi.mock('@/domains/music/useMusicRequest', () => ({
   useMusicRequestProvider: () => ({
     get cooldownMap() {
       return mockStore.cooldownMap.value

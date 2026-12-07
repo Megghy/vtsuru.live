@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Music } from 'lucide-vue-next'
 
-import type { BlockNode } from '@/apps/user-page/block/schema'
+import type { BlockNode } from '@/domains/user-page/block/schema'
 import { Button } from '@/shared/ui/button'
 import { ColorPicker } from '@/shared/ui/color-picker'
 import { FormField } from '@/shared/ui/form-field'
@@ -10,8 +10,8 @@ import { NumberField } from '@/shared/ui/number-field'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { Switch } from '@/shared/ui/switch'
 
-import PropsGrid from '../PropsGrid.vue'
-import RepeaterEditor from '../RepeaterEditor.vue'
+import PropsGrid from '../editors/PropsGrid.vue'
+import RepeaterEditor from '../editors/RepeaterEditor.vue'
 import { useBlockPropsEditor } from './useBlockPropsEditor'
 
 const props = defineProps<{ block: BlockNode }>()

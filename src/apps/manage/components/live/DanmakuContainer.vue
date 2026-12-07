@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import DocumentArrowDown20Regular from '@vicons/fluent/es/DocumentArrowDown20Regular'
-import Money24Regular from '@vicons/fluent/es/Money24Regular'
-import Search24Filled from '@vicons/fluent/es/Search24Filled'
+import {
+  Banknote as Money24Regular,
+  FileDown as DocumentArrowDown20Regular,
+  Search as Search24Filled,
+} from 'lucide-vue-next'
 import { saveAs } from 'file-saver'
 import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
 
@@ -22,7 +24,7 @@ import { Separator } from '@/shared/ui/separator'
 import { Spin } from '@/shared/ui/spin'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { useMessage } from '@/shared/utils'
-import { useLiveEmoji } from '@/store/useLiveEmoji'
+import { useLiveEmoji } from '@/domains/danmaku/useLiveEmoji'
 
 const props = withDefaults(
   defineProps<{

@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import ArrowSync24Regular from '@vicons/fluent/es/ArrowSync24Regular'
-import Delete24Regular from '@vicons/fluent/es/Delete24Regular'
-import Eye24Regular from '@vicons/fluent/es/Eye24Regular'
+import { Eye, RefreshCw, Trash2 } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 
 import { useAccount } from '@/api/account'
@@ -324,7 +322,7 @@ async function applyCleanup(applyAll: boolean) {
             :disabled="scanLoading"
             @click="scanDuplicates"
           >
-            <ArrowSync24Regular
+            <RefreshCw
               class="size-3.5"
               :class="{ 'animate-spin': scanLoading }"
             />
@@ -427,7 +425,7 @@ async function applyCleanup(applyAll: boolean) {
                   :disabled="applyLoading"
                   class="gap-1.5"
                 >
-                  <Delete24Regular class="size-3.5" />
+                  <Trash2 class="size-3.5" />
                   一键清理全部
                 </Button>
               </template>
@@ -543,7 +541,7 @@ async function applyCleanup(applyAll: boolean) {
                       class="gap-1"
                       @click="openDetail(row)"
                     >
-                      <Eye24Regular class="size-3.5" />
+                      <Eye class="size-3.5" />
                       详情
                     </Button>
                   </TableCell>

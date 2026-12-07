@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import Delete24Filled from '@vicons/fluent/es/Delete24Filled'
-import DocumentLock24Regular from '@vicons/fluent/es/DocumentLock24Regular'
+import { FileLock2, Trash2 } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 
 import type { UploadPointGoodsModel } from '@/api/client-types'
@@ -192,7 +191,7 @@ function formatFileSize(bytes: number) {
               :loading="uploadingPrivateFile"
               @click="privateFileInputRef?.click()"
             >
-              <DocumentLock24Regular class="size-3.5 mr-1" />
+              <FileLock2 class="size-3.5 mr-1" />
               上传私有附件 (≤10MB)
             </Button>
           </div>
@@ -214,7 +213,7 @@ function formatFileSize(bytes: number) {
                   size="xs"
                   @click="removePrivateAttachment(file.id)"
                 >
-                  <Delete24Filled class="size-3.5 text-destructive" />
+                  <Trash2 class="size-3.5 text-destructive" />
                 </Button>
               </div>
             </div>

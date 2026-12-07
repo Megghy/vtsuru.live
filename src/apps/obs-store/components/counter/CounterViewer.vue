@@ -1,10 +1,5 @@
 <script setup lang="ts">
-import Add24Regular from '@vicons/fluent/es/Add24Regular'
-import ArrowCounterclockwise24Regular from '@vicons/fluent/es/ArrowCounterclockwise24Regular'
-import Checkmark24Regular from '@vicons/fluent/es/Checkmark24Regular'
-import Copy24Regular from '@vicons/fluent/es/Copy24Regular'
-import Open24Regular from '@vicons/fluent/es/Open24Regular'
-import Subtract24Regular from '@vicons/fluent/es/Subtract24Regular'
+import { Check, Copy, ExternalLink, Minus, Plus, RotateCcw } from 'lucide-vue-next'
 import { useClipboard } from '@vueuse/core'
 import { computed, onActivated, onDeactivated, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -212,7 +207,7 @@ activateKeyboard()
                     class="gap-1.5"
                     @click="openPopoutWindow"
                   >
-                    <Open24Regular class="size-4" />
+                    <ExternalLink class="size-4" />
                     独立小窗
                   </Button>
                 </TooltipTrigger>
@@ -224,11 +219,11 @@ activateKeyboard()
               class="gap-1.5"
               @click="copyObsUrl"
             >
-              <Checkmark24Regular
+              <Check
                 v-if="copied"
                 class="size-4"
               />
-              <Copy24Regular
+              <Copy
                 v-else
                 class="size-4"
               />
@@ -269,7 +264,7 @@ activateKeyboard()
                 class="h-11 font-semibold gap-1.5"
                 @click="handleIncrement(1)"
               >
-                <Add24Regular class="size-4.5" />
+                <Plus class="size-4.5" />
                 <span>+1 次</span>
               </Button>
 
@@ -289,7 +284,7 @@ activateKeyboard()
                 :disabled="state.count <= 0"
                 @click="handleDecrement(1)"
               >
-                <Subtract24Regular class="size-4.5" />
+                <Minus class="size-4.5" />
                 <span>-1</span>
               </Button>
 
@@ -299,7 +294,7 @@ activateKeyboard()
                 class="h-11 font-semibold gap-1.5"
                 @click="handleReset"
               >
-                <ArrowCounterclockwise24Regular class="size-4.5" />
+                <RotateCcw class="size-4.5" />
                 <span>归零</span>
               </Button>
             </div>

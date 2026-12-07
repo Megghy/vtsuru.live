@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, Copy, Pencil, Plus, Trash2 } from 'lucide-vue-next'
 import { ref } from 'vue'
 
 import type { ResponseScheduleDayModel, ResponseScheduleModel } from '@/api/generated/model'
-import { SCHEDULE_DAYS } from '@/apps/user/pages/scheduleTemplate/scheduleTemplateUtils'
+import { SCHEDULE_DAYS } from '@/domains/schedule/templates/scheduleTemplateUtils'
 import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
 import { ColorPicker } from '@/shared/ui/color-picker'

@@ -3,7 +3,7 @@ import { OPENAI_PRESET_VOICES } from '@/apps/open-live/voice-providers/openai'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { useSpeechService } from '@/store/useSpeechService'
+import { useSpeechService } from '@/domains/danmaku/useSpeechService'
 
 import SectionField from '../SectionField.vue'
 import VoiceSelectWithPreview from '../VoiceSelectWithPreview.vue'

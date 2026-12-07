@@ -6,9 +6,9 @@ import type {
   CanvasDropPayload,
   CanvasDropSlotPayload,
   QuickLayoutActionPayload,
-} from '@/apps/user-page/block/canvasInteraction'
-import { getLayoutColumnTemplateMeta, resolvePageLayout } from '@/apps/user-page/block/pageLayout'
-import { createBlockNode } from '@/apps/user-page/block/registry'
+} from '@/domains/user-page/block/canvasInteraction'
+import { getLayoutColumnTemplateMeta, resolvePageLayout } from '@/domains/user-page/block/pageLayout'
+import { createBlockNode } from '@/domains/user-page/block/registry'
 import type {
   BlockLayoutSlot,
   BlockNode,
@@ -17,11 +17,11 @@ import type {
   LayoutColumnTemplate,
   PageLayoutConfig,
   PageLayoutMode,
-} from '@/apps/user-page/block/schema'
+} from '@/domains/user-page/block/schema'
 import { usePersistedStorage } from '@/shared/storage/persist'
 
 import { cloneBlockNode, createId, deepCloneJson } from './editorHelpers'
-import { USER_PAGE_BLOCK_CLIPBOARD_KEY } from './storageKeys'
+import { USER_PAGE_BLOCK_CLIPBOARD_KEY } from './constants'
 import {
   asBlockProps,
   blockContainsId,

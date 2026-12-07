@@ -1,8 +1,10 @@
-import Apps24Regular from '@vicons/fluent/es/Apps24Regular'
-import ConstructOutline from '@vicons/ionicons5/es/ConstructOutline'
-import GameControllerOutline from '@vicons/ionicons5/es/GameControllerOutline'
-import LayersOutline from '@vicons/ionicons5/es/LayersOutline'
-import SparklesOutline from '@vicons/ionicons5/es/SparklesOutline'
+import {
+  Gamepad2 as GameControllerOutline,
+  Layers as LayersOutline,
+  LayoutGrid as Apps24Regular,
+  Sparkles as SparklesOutline,
+  Wrench as ConstructOutline,
+} from 'lucide-vue-next'
 
 import type { ObsCategory, ObsCategoryMeta } from './types'
 

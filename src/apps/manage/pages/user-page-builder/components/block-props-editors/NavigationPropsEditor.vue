@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import type { BlockNode } from '@/apps/user-page/block/schema'
-import { SOCIAL_PLATFORM_OPTIONS } from '@/apps/user-page/block/socialPlatforms'
+import type { BlockNode } from '@/domains/user-page/block/schema'
+import { SOCIAL_PLATFORM_OPTIONS } from '@/domains/user-page/block/socialPlatforms'
 import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { Switch } from '@/shared/ui/switch'
 
-import PropsGrid from '../PropsGrid.vue'
-import RepeaterEditor from '../RepeaterEditor.vue'
+import PropsGrid from '../editors/PropsGrid.vue'
+import RepeaterEditor from '../editors/RepeaterEditor.vue'
 import ButtonAppearanceFields from './ButtonAppearanceFields.vue'
 import { getNavigationTargetType, setNavigationTargetType } from './navigationTargets'
 import { useBlockPropsEditor } from './useBlockPropsEditor'

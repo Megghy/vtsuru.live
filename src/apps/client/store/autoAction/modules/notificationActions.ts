@@ -1,7 +1,7 @@
 import { sendCustomClientNotification } from '@/apps/client/data/notification'
 import { isTauri } from '@/shared/config'
-import { useOBSNotification } from '@/store/useOBSNotification'
-import { useSpeechService } from '@/store/useSpeechService'
+import { useOBSNotification } from '@/domains/danmaku/useOBSNotification'
+import { useSpeechService } from '@/domains/danmaku/useSpeechService'
 
 import { processTemplate } from '../actionUtils'
 import { evaluateTemplateExpressions } from '../expressionEvaluator'

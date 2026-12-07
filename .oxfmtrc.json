@@ -5,5 +5,5 @@
   "singleQuote": true,
   "singleAttributePerLine": true,
   "sortImports": true,
-  "ignorePatterns": ["public/**", "src/auto-imports.d.ts", "src/components.d.ts"]
+  "ignorePatterns": ["public/**", "src/components.d.ts"]
 }

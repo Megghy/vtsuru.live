@@ -16,7 +16,7 @@ import {
   getCurrentWeekOrder,
   getWeekDateRange,
   getWeekOrder,
-} from '@/apps/user/pages/scheduleTemplate/scheduleTemplateUtils'
+} from '@/domains/schedule/templates/scheduleTemplateUtils'
 import GoogleFontPicker from '@/shared/components/GoogleFontPicker.vue'
 import { SYSTEM_CHINESE_FONT_OPTIONS } from '@/shared/questionDisplayPresets'
 import { Badge } from '@/shared/ui/badge'

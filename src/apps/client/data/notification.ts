@@ -7,7 +7,7 @@ import { toast } from 'vue-sonner'
 
 import type { ResponsePointGoodModel } from '@/api/client-types'
 import type { ResponsePointOrder2OwnerModel, ResponseQAInfoToTarget } from '@/api/generated/model'
-import QuestionItem from '@/components/QuestionItem.vue'
+import QuestionItem from '@/domains/question-box/QuestionItem.vue'
 import { CN_HOST, isTauri } from '@/shared/config'
 import { dialog } from '@/shared/utils'
 

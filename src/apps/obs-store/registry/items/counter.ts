@@ -1,4 +1,4 @@
-import AddCircleOutline from '@vicons/ionicons5/es/AddCircleOutline'
+import { CirclePlus as AddCircleOutline } from 'lucide-vue-next'
 
 import type { ObsComponentDefinition } from '../types'
 

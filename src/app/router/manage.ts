@@ -1,11 +1,12 @@
 import type { RouteRecordRaw } from 'vue-router'
 
-import { createToolRoutes } from './toolRoutes'
+import { createToolRoutes } from './tool-routes'
 
 // 管理页面
 const manageRoute: RouteRecordRaw = {
   path: '/manage',
   name: 'manage',
+  meta: { layout: 'manage' as const },
   // 只做路径分组；页面由布局的 RouterView + KeepAlive 渲染。
   children: [
     {

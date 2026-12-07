@@ -19,7 +19,7 @@ import { useRouter } from 'vue-router'
 import { isLoggedIn } from '@/api/account'
 import { Button } from '@/shared/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip'
-import vtb from '@/svgs/ic_vtuber.svg'
+import vtb from '@/assets/svgs/ic_vtuber.svg'
 
 import { EXTERNAL_LINKS } from './indexData'
 import { useAnimatedNumber } from './useIndexMotion'

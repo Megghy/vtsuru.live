@@ -1,8 +1,5 @@
 <script setup lang="ts">
-import ArrowClockwise24Regular from '@vicons/fluent/es/ArrowClockwise24Regular'
-import Delete24Regular from '@vicons/fluent/es/Delete24Regular'
-import Image24Regular from '@vicons/fluent/es/Image24Regular'
-import { ZoomIn } from 'lucide-vue-next'
+import { Image, RotateCw, Trash2, ZoomIn } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
@@ -125,7 +122,7 @@ async function cleanupUnused() {
     <DialogContent class="max-w-3xl max-h-[85vh] flex flex-col">
       <DialogHeader>
         <DialogTitle class="flex items-center gap-2">
-          <Image24Regular class="size-4 text-brand" />
+          <Image class="size-4 text-brand" />
           {{ selectable ? '选择已上传素材' : '个人 PNGtuber 素材库' }}
         </DialogTitle>
         <DialogDescription>
@@ -167,7 +164,7 @@ async function cleanupUnused() {
             :disabled="loading"
             @click="load"
           >
-            <ArrowClockwise24Regular class="size-3.5" />
+            <RotateCw class="size-3.5" />
             刷新
           </Button>
           <Popconfirm
@@ -198,7 +195,7 @@ async function cleanupUnused() {
           v-if="!loading && filteredAssets.length === 0"
           class="flex-col-center py-12 text-xs text-muted-foreground gap-2 border border-dashed border-border rounded-lg"
         >
-          <Image24Regular class="size-8 opacity-40" />
+          <Image class="size-8 opacity-40" />
           <span>暂无符合条件的素材</span>
         </div>
 
@@ -277,7 +274,7 @@ async function cleanupUnused() {
                       :disabled="deletingId === asset.assetId"
                       :aria-label="`删除素材 ${asset.assetId}`"
                     >
-                      <Delete24Regular class="size-3.5" />
+                      <Trash2 class="size-3.5" />
                     </Button>
                   </template>
                   {{

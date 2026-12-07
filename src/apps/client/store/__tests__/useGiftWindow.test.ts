@@ -32,7 +32,7 @@ vi.mock('@/shared/utils/broadcastChannel', () => ({
   postBroadcastMessage: vi.fn(),
 }))
 
-vi.mock('@/store/useDanmakuClient', () => ({
+vi.mock('@/domains/danmaku/useDanmakuClient', () => ({
   useDanmakuClient: vi.fn(() => ({
     onEvent: vi.fn(),
   })),

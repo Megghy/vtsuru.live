@@ -3,14 +3,14 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 import { trackPageView } from '@/shared/services/analytics'
 import { isStaleChunkMessage, reloadOnStaleChunk } from '@/shared/services/staleChunkReload'
-import { useLoadingBarStore } from '@/store/useLoadingBarStore'
+import { useLoadingBarStore } from '@/app/store/useLoadingBarStore'
 
 import client from './client'
 import manage from './manage'
 import obs from './obs'
-import obs_store from './obs_store'
-import open_live from './open_live'
-import singlePage from './singlePage'
+import obs_store from './obs-store'
+import open_live from './open-live'
+import singlePage from './single-page'
 import user from './user'
 
 const routes: Array<RouteRecordRaw> = [
@@ -90,6 +90,7 @@ const routes: Array<RouteRecordRaw> = [
     name: 'org-join',
     component: async () => import('@/apps/web/pages/JoinView.vue'),
     meta: {
+      layout: 'none',
       title: '加入组织',
     },
   },
@@ -98,6 +99,7 @@ const routes: Array<RouteRecordRaw> = [
     name: 'org-index',
     component: async () => import('@/apps/org/pages/OrgIndexView.vue'),
     meta: {
+      layout: 'manage',
       title: '组织',
     },
   },
@@ -106,6 +108,7 @@ const routes: Array<RouteRecordRaw> = [
     name: 'org-detail',
     component: async () => import('@/apps/org/pages/OrgDetailView.vue'),
     meta: {
+      layout: 'manage',
       title: '组织',
     },
   },
@@ -204,6 +207,7 @@ const routes: Array<RouteRecordRaw> = [
   {
     path: '/@:id',
     name: 'user',
+    meta: { layout: 'user' },
     alias: '/user/:id',
     children: user,
   },

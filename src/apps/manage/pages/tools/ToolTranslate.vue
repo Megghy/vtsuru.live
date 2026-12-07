@@ -2,7 +2,7 @@
 import { ArrowLeftRight } from 'lucide-vue-next'
 import { computed, onActivated, onMounted, ref } from 'vue'
 
-import { LANG_OPTIONS, useTranslate } from '@/composables/useTranslate'
+import { LANG_OPTIONS, useTranslate } from '@/shared/composables/useTranslate'
 import { trackManageToolSuccess } from '@/shared/services/analytics'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'

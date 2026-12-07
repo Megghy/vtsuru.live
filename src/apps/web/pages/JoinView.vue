@@ -12,7 +12,7 @@ import {
   postApiOrgInviteStreamerAccept,
   postApiOrgInviteStreamerReject,
 } from '@/api/generated/org/org'
-import RegisterAndLogin from '@/components/RegisterAndLogin.vue'
+import RegisterAndLogin from '@/domains/auth/RegisterAndLogin.vue'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'

@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import ArrowClockwise24Regular from '@vicons/fluent/es/ArrowClockwise24Regular'
-import Info24Filled from '@vicons/fluent/es/Info24Filled'
+import { Info as Info24Filled, RotateCw as ArrowClockwise24Regular } from 'lucide-vue-next'
 import { addDays, endOfDay, format, formatDistanceToNow, startOfDay } from 'date-fns'
 import { zhCN } from 'date-fns/locale'
 import { BarChart, LineChart } from 'echarts/charts'

@@ -14,7 +14,6 @@ CHANGELOG*.md
 *.min.*
 LICENSE*
 __snapshots__
-auto-import*.d.ts
 components.d.ts
 src/api/generated
 openapi.json

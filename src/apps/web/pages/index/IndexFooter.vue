@@ -5,7 +5,7 @@ import { useRouter } from 'vue-router'
 
 import { isLoggedIn } from '@/api/account'
 import { Button } from '@/shared/ui/button'
-import vtb from '@/svgs/ic_vtuber.svg'
+import vtb from '@/assets/svgs/ic_vtuber.svg'
 
 import { EXTERNAL_LINKS } from './indexData'
 import { lerp, useElementScrollProgress } from './useIndexMotion'

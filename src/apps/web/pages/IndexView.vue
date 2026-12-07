@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { getApiVtsuruGetIndexData } from '@/api/generated/vtsuru/vtsuru'
-import { useBiliAuth } from '@/store/useBiliAuth'
+import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 import type { IndexDataModel } from './index/indexData'
 import IndexAmbientBackdrop from './index/IndexAmbientBackdrop.vue'

@@ -15,7 +15,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 
 import { getApiOrgOrgIdPointsStats } from '@/api/generated/org/org'
 import { unwrapOk } from '@/api/query'
-import PointSettings from '@/shared/components/points/PointSettings.vue'
+import PointSettings from '@/domains/points/PointSettings.vue'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import {
   AlertDialog,

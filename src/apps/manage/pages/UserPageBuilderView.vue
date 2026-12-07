@@ -4,8 +4,8 @@ import { AlertCircle, AlertTriangle, CheckCircle2, GripVertical } from 'lucide-v
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
-import { createDefaultCustomPageProps } from '@/apps/user-page/block/customHtmlContract'
-import { onAssistantProposalExecuted } from '@/apps/assistant/events/assistantEvents'
+import { createDefaultCustomPageProps } from '@/domains/user-page/block/customHtmlContract'
+import { onAssistantProposalExecuted } from '@/domains/assistant/events/assistantEvents'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
@@ -14,15 +14,15 @@ import { Spin } from '@/shared/ui/spin'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { useDialog, useMessage } from '@/shared/utils'
 
-import BuilderPaneHost from './user-page-builder/components/BuilderPaneHost.vue'
-import BuilderToolbar from './user-page-builder/components/BuilderToolbar.vue'
-import { UserPageEditorKey } from './user-page-builder/context'
+import BuilderPaneHost from './user-page-builder/components/panes/BuilderPaneHost.vue'
+import BuilderToolbar from './user-page-builder/components/panes/BuilderToolbar.vue'
+import { UserPageEditorKey } from './user-page-builder/constants'
 
 const VueDraggable = defineAsyncComponent(() => import('vue-draggable-plus').then((m) => m.VueDraggable))
 const BuilderResourcesModal = defineAsyncComponent(
-  () => import('./user-page-builder/components/BuilderResourcesModal.vue'),
+  () => import('./user-page-builder/components/dialogs/BuilderResourcesModal.vue'),
 )
-const ThemeStyleDrawer = defineAsyncComponent(() => import('./user-page-builder/components/ThemeStyleDrawer.vue'))
+const ThemeStyleDrawer = defineAsyncComponent(() => import('./user-page-builder/components/settings/ThemeStyleDrawer.vue'))
 import { isEditorShortcutBlocked, shouldIgnoreDeleteKey } from './user-page-builder/editorShortcutGuard'
 import { COLUMN_META, DEFAULT_COLUMNS_ORDER, useBuilderLayout } from './user-page-builder/useBuilderLayout'
 import type { BuilderColumnId } from './user-page-builder/useBuilderLayout'
@@ -727,7 +727,7 @@ onBeforeRouteLeave(() => {
   </div>
 </template>
 
-<style src="./user-page-builder/components/ui-transitions.css"></style>
+<style src="./user-page-builder/components/panes/ui-transitions.css"></style>
 
 <style scoped>
 .builder-pane-grid {

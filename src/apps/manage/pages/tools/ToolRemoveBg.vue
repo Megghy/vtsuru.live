@@ -4,7 +4,7 @@ import { useDropZone, useFileDialog } from '@vueuse/core'
 import { saveAs } from 'file-saver'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 
-import { useRemoveBg } from '@/composables/useRemoveBg'
+import { useRemoveBg } from '@/apps/manage/composables/useRemoveBg'
 import { trackManageToolSuccess } from '@/shared/services/analytics'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'

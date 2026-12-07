@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import ArrowReset24Regular from '@vicons/fluent/es/ArrowReset24Regular'
-import Checkmark16Regular from '@vicons/fluent/es/Checkmark16Regular'
+import { Check as Checkmark16Regular, RotateCcw as ArrowReset24Regular } from 'lucide-vue-next'
 import { computed } from 'vue'
 
 import type { SettingQuestionDisplay } from '@/api/generated/model'

@@ -3,13 +3,12 @@
 import vue from '@vitejs/plugin-vue'
 import vueJsx from '@vitejs/plugin-vue-jsx'
 import UnoCSS from 'unocss/vite'
-import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
 import Markdown from 'unplugin-vue-markdown/vite'
 import { defineConfig } from 'vite'
 import svgLoader from 'vite-svg-loader'
 
-import { customHtmlSandboxLibsPlugin } from './customHtmlSandboxLibsPlugin.ts'
+import { customHtmlSandboxLibsPlugin } from './scripts/customHtmlSandboxLibsPlugin.ts'
 import { docsFrontmatterMetaPlugin, setupDocsMarkdown } from './scripts/docsMarkdownSetup.ts'
 
 // 自定义SVGO插件，删除所有名称以sodipodi:和inkscape:开头的元素
@@ -85,12 +84,8 @@ export default defineConfig({
       wrapperClasses: (id) => (id.includes('/content/docs/') || id.includes('\\content\\docs\\') ? 'docs-prose' : 'markdown-body'),
       markdownSetup: setupDocsMarkdown,
     }),
-    AutoImport({
-      imports: ['vue', 'vue-router', '@vueuse/core', 'pinia', 'date-fns'],
-      dts: 'src/auto-imports.d.ts',
-    }),
     Components({
-      dirs: ['src/components', 'src/apps/docs/components/mdx'],
+      dirs: ['src/apps/docs/components/mdx'],
       resolvers: [],
       dts: 'src/components.d.ts',
       extensions: ['vue', 'md'],
@@ -111,7 +106,7 @@ export default defineConfig({
     __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
   },
   optimizeDeps: {
-    include: ['@vicons/fluent', '@vicons/ionicons5', 'vue', 'vue-router'],
+    include: ['vue', 'vue-router'],
   },
   worker: {
     format: 'es',
@@ -133,13 +128,12 @@ export default defineConfig({
         defaultHandler(level, log)
       },
       output: {
-        // @ts-ignore
         codeSplitting: {
           groups: [
             {
               // 基础运行时 helper 单独归组，避免被 echarts 等重型依赖吸纳导致非图表页反向引入
               name: 'runtime-vendor',
-              test: /[\\/]node_modules[\\/](@babel[\\/]runtime|tslib|@swc[\\/]helpers)[\\/]/,
+              test: /(?:[\\/]node_modules[\\/](@babel[\\/]runtime|tslib|@swc[\\/]helpers)[\\/]|^\0@oxc-project\+runtime@[^/]+\/helpers\/)/,
               priority: -3,
             },
             {
@@ -161,15 +155,16 @@ export default defineConfig({
               priority: -6,
             },
             {
-              name: 'ui-vendor',
-              test: /(?:[\\/]node_modules[\\/](@vueuse[\\/](core|router)|reka-ui|lucide-vue-next|vue-sonner|class-variance-authority|clsx|tailwind-merge|date-fns)[\\/]|[\\/]src[\\/]shared[\\/](ui[\\/](accordion|alert|badge|button|card|checkbox|dialog|dropdown-menu|empty|form-field|input|label|number-field|popover|progress|radio-group|select|separator|sheet|spin|switch|tabs|tag|textarea|toggle-group|tooltip)[\\/]|utils[\\/]cn\.ts|config[\\/]theme[\\/]scope\.ts))/,
-              priority: -10,
+              // Keep picker-only icons out of the shared UI chunk.
+              name: 'user-page-icon-catalog',
+              test: /\?nav-icon$/,
+              includeDependenciesRecursively: false,
+              priority: -9,
             },
             {
-              // 聚合零碎 @vicons 图标模块，大幅削减静态 HTTP 请求数
-              name: 'icons-vendor',
-              test: /[\\/]node_modules[\\/]@vicons[\\/]/,
-              priority: -15,
+              name: 'ui-vendor',
+              test: /(?:[\\/]node_modules[\\/](@vueuse[\\/](core|router)|reka-ui|lucide-vue-next|vue-sonner|class-variance-authority|clsx|tailwind-merge|date-fns)[\\/]|[\\/]src[\\/]shared[\\/](ui[\\/](accordion|alert|alert-dialog|avatar|badge|button|card|checkbox|dialog|dropdown-menu|empty|form-field|input|label|number-field|popover|progress|radio-group|select|separator|setting-row|sheet|spin|switch|tabs|tag|textarea|toggle-group|tooltip)[\\/]|utils[\\/]cn\.ts|config[\\/]theme[\\/]scope\.ts))/,
+              priority: -10,
             },
             // 精细化切分大体积依赖，提升缓存与首屏体积可控性
             {
@@ -211,6 +206,32 @@ export default defineConfig({
               name: 'three-vendor',
               test: /[\\/]node_modules[\\/]three[\\/]/,
               priority: -20,
+            },
+            {
+              name: 'user-page-core',
+              test: /[\\/]src[\\/]domains[\\/]user-page[\\/](?:(?:background|canvasColor|featureMeta|theme|themeColor|themeConfig)\.ts$|block[\\/](?:customHtmlContract|definitions|embed|pageLayout|propertyCapabilities|qrcode|schema|schemaTypes|socialPlatforms|themeValidation|validationUtils)\.ts$|runtime[\\/]observability\.ts$)/,
+              priority: -25,
+              includeDependenciesRecursively: false,
+            },
+            {
+              name: 'user-page-rendering',
+              test: /[\\/]src[\\/]domains[\\/]user-page[\\/](?:(?:featureNavigation|pageTitle)\.ts$|block[\\/](?:customHtmlRuntime|customHtmlValidation|emptyBlock|richTextImages|sectionNavigation|visibility)\.ts$|runtime[\\/](?:draftPreview|query)\.ts$)/,
+              priority: -25,
+              includeDependenciesRecursively: false,
+            },
+            {
+              name: 'user-page-editor',
+              test: /[\\/]src[\\/]apps[\\/]manage[\\/]pages[\\/]user-page-builder[\\/](?:(?:constants|editorHelpers|previewThemeContext|userPageBlockTree|userPageImageUpload)\.ts$|components[\\/](?:editors[\\/]PropsGrid\.vue|block-props-editors[\\/]useBlockPropsEditor\.ts$))/,
+              priority: -25,
+              includeDependenciesRecursively: false,
+            },
+            {
+              name: 'user-page-editor-api',
+              test: /[\\/]src[\\/]api[\\/]generated[\\/](?:check-in|file|forum|live-request|point|song-list|user|user-pages|video-collect)[\\/]/,
+              entriesAware: true,
+              entriesAwareMergeThreshold: 48 * 1024,
+              priority: -25,
+              includeDependenciesRecursively: false,
             },
           ],
         },

@@ -1,10 +1,5 @@
 <script setup lang="ts">
-import Add24Filled from '@vicons/fluent/es/Add24Filled'
-import Delete24Filled from '@vicons/fluent/es/Delete24Filled'
-import Pause24Filled from '@vicons/fluent/es/Pause24Filled'
-import Play24Filled from '@vicons/fluent/es/Play24Filled'
-import Sparkle24Filled from '@vicons/fluent/es/Sparkle24Filled'
-import Target24Filled from '@vicons/fluent/es/Target24Filled'
+import { Pause, Play, Plus, Sparkles, Target, Trash2 } from 'lucide-vue-next'
 
 import type { LotteryOption } from '@/apps/open-live/components/lottery/lotteryTypes'
 import { Button } from '@/shared/ui/button'
@@ -40,7 +35,7 @@ const lotteryTypeDescriptions: Record<LotteryOption['lotteryType'], string> = {
   <div class="my-4">
     <div class="flex-between mb-4 px-1">
       <div class="flex items-center gap-2">
-        <Sparkle24Filled class="size-5 text-amber-500" />
+        <Sparkles class="size-5 text-amber-500" />
         <span class="font-bold text-base text-foreground">抽奖设置</span>
       </div>
       <Button
@@ -60,7 +55,7 @@ const lotteryTypeDescriptions: Record<LotteryOption['lotteryType'], string> = {
           <div
             class="text-sm font-bold mb-4 flex items-center gap-2 text-foreground border-b border-dashed border-border pb-2.5"
           >
-            <Target24Filled class="size-4" />
+            <Target class="size-4" />
             参与规则
           </div>
 
@@ -207,7 +202,7 @@ const lotteryTypeDescriptions: Record<LotteryOption['lotteryType'], string> = {
           <div
             class="text-sm font-bold mb-4 flex items-center gap-2 text-foreground border-b border-dashed border-border pb-2.5"
           >
-            <Sparkle24Filled class="size-4" />
+            <Sparkles class="size-4" />
             玩法设置
           </div>
 
@@ -249,27 +244,27 @@ const lotteryTypeDescriptions: Record<LotteryOption['lotteryType'], string> = {
                   "
                 >
                   <div class="text-muted-foreground group-hover:text-[var(--brand)]">
-                    <Delete24Filled
+                    <Trash2
                       v-if="key === 'single'"
                       class="size-5"
                     />
-                    <Pause24Filled
+                    <Pause
                       v-else-if="key === 'half'"
                       class="size-5 rotate-90"
                     />
-                    <Sparkle24Filled
+                    <Sparkles
                       v-else-if="key === 'flip'"
                       class="size-5"
                     />
-                    <Target24Filled
+                    <Target
                       v-else-if="key === 'wheel'"
                       class="size-5"
                     />
-                    <Add24Filled
+                    <Plus
                       v-else-if="key === 'cards'"
                       class="size-5"
                     />
-                    <Play24Filled
+                    <Play
                       v-else-if="key === 'elimination'"
                       class="size-5"
                     />

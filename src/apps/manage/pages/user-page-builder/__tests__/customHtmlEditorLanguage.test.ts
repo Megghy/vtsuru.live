@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { detectSfcRegion, hoverMarkdown } from '../components/customHtmlEditorLanguage'
+import { detectSfcRegion, hoverMarkdown } from '../components/custom-html/customHtmlEditorLanguage'
 
 const source = `<script setup>
 const n = 1

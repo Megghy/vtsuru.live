@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
 
-import type { UserPagesSettings } from '@/apps/user-page/types'
+import type { UserPagesSettings } from '@/domains/user-page/types'
 
 import { useUserPageEditorCore } from '../useUserPageEditorCore'
 

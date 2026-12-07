@@ -7,7 +7,7 @@ import { getApiLotteryLiveGetUsers } from '@/api/generated/lottery/lottery'
 import type { LiveLotteryUserInfo, UpdateLiveLotteryUsersModel } from '@/api/generated/model'
 import { LiveLotteryTypes } from '@/api/generated/model'
 import ObsLotteryRenderer from '@/apps/obs/components/lottery/ObsLotteryRenderer.vue'
-import { useObsRealtimeSync } from '@/apps/obs/composables/useObsRealtimeSync'
+import { useObsRealtimeSync } from '@/domains/obs/useObsRealtimeSync'
 import type {
   ObsLayoutVariant,
   ObsLotteryContentConfig,

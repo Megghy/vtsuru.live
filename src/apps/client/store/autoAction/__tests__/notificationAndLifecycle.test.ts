@@ -48,13 +48,13 @@ vi.mock('vue-sonner', () => ({
   },
 }))
 
-vi.mock('@/store/useOBSNotification', () => ({
+vi.mock('@/domains/danmaku/useOBSNotification', () => ({
   useOBSNotification: () => ({
     publish: obsPublishMock,
   }),
 }))
 
-vi.mock('@/store/useSpeechService', () => ({
+vi.mock('@/domains/danmaku/useSpeechService', () => ({
   useSpeechService: () => ({
     speakText: speakTextMock,
   }),

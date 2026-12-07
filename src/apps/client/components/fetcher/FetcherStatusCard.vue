@@ -24,8 +24,8 @@ import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Separator } from '@/shared/ui/separator'
-import { useFetcherRpcServer } from '@/store/useFetcherRpcServer'
-import { useWebFetcher } from '@/store/useWebFetcher'
+import { useFetcherRpcServer } from '@/apps/client/store/useFetcherRpcServer'
+import { useWebFetcher } from '@/domains/danmaku/useWebFetcher'
 
 const webfetcher = useWebFetcher()
 const rpcServer = useFetcherRpcServer()

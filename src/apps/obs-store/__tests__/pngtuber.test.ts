@@ -2,9 +2,9 @@ import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { OBS_STORE_API_URL } from '@/shared/config/endpoints'
-import { normalizePngtuberState } from '@/shared/pngtuber/normalize'
-import { motionIntensity, playbackSource, selectExpression, selectImage } from '@/shared/pngtuber/renderer'
-import { createExpression, DEFAULT_PNGTUBER_STATE } from '@/shared/pngtuber/types'
+import { normalizePngtuberState } from '@/domains/pngtuber/normalize'
+import { motionIntensity, playbackSource, selectExpression, selectImage } from '@/domains/pngtuber/renderer'
+import { createExpression, DEFAULT_PNGTUBER_STATE } from '@/domains/pngtuber/types'
 
 import PngtuberDisplay from '../components/pngtuber/PngtuberDisplay.vue'
 

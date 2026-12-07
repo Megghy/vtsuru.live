@@ -1,4 +1,4 @@
-import Sparkle24Regular from '@vicons/fluent/es/Sparkle24Regular'
+import { Sparkles as Sparkle24Regular } from 'lucide-vue-next'
 
 import type { ObsComponentDefinition } from '../types'
 

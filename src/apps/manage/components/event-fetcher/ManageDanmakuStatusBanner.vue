@@ -8,7 +8,7 @@ import { BiliAuthCodeStatusType } from '@/api/generated/model'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
 import { Tag } from '@/shared/ui/tag'
-import { useDanmakuClient } from '@/store/useDanmakuClient'
+import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 
 const accountInfo = useAccount()
 const router = useRouter()

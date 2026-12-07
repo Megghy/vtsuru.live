@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import ArrowReset24Regular from '@vicons/fluent/es/ArrowReset24Regular'
-import Save24Regular from '@vicons/fluent/es/Save24Regular'
+import { RotateCcw, Save } from 'lucide-vue-next'
 
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
@@ -45,7 +44,7 @@ const emit = defineEmits<{
         :disabled="isSaving"
         @click="emit('reset')"
       >
-        <ArrowReset24Regular class="size-3.5 mr-1" />
+        <RotateCcw class="size-3.5 mr-1" />
         还原更改
       </Button>
       <Button
@@ -53,7 +52,7 @@ const emit = defineEmits<{
         :disabled="!canEdit"
         @click="emit('save')"
       >
-        <Save24Regular class="size-3.5 mr-1" />
+        <Save class="size-3.5 mr-1" />
         保存设置
       </Button>
     </div>

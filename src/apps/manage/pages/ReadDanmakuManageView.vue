@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import CloudArrowDown20Filled from '@vicons/fluent/es/CloudArrowDown20Filled'
-import DocumentText24Regular from '@vicons/fluent/es/DocumentText24Regular'
-import Mic24Filled from '@vicons/fluent/es/Mic24Filled'
-import MicOff24Filled from '@vicons/fluent/es/MicOff24Filled'
-import Next20Filled from '@vicons/fluent/es/Next20Filled'
-import Pause20Filled from '@vicons/fluent/es/Pause20Filled'
-import Play20Filled from '@vicons/fluent/es/Play20Filled'
-import ShieldCheckmark24Regular from '@vicons/fluent/es/ShieldCheckmark24Regular'
-import Speaker224Regular from '@vicons/fluent/es/Speaker224Regular'
-import SpeakerSettings24Regular from '@vicons/fluent/es/SpeakerSettings24Regular'
+import {
+  CloudDownload as CloudArrowDown20Filled,
+  FileText as DocumentText24Regular,
+  Mic as Mic24Filled,
+  MicOff as MicOff24Filled,
+  Pause as Pause20Filled,
+  Play as Play20Filled,
+  ShieldCheck as ShieldCheckmark24Regular,
+  SkipForward as Next20Filled,
+  Speaker as SpeakerSettings24Regular,
+  Volume2 as Speaker224Regular,
+} from 'lucide-vue-next'
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from 'vue'
 
 import { useAccount } from '@/api/account'
@@ -35,8 +37,8 @@ import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
-import { useDanmakuClient } from '@/store/useDanmakuClient'
-import { useSpeechService } from '@/store/useSpeechService'
+import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
+import { useSpeechService } from '@/domains/danmaku/useSpeechService'
 
 const props = withDefaults(
   defineProps<{

@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import ArrowCounterclockwise24Regular from '@vicons/fluent/es/ArrowCounterclockwise24Regular'
-import Delete24Filled from '@vicons/fluent/es/Delete24Filled'
+import { RotateCcw, Trash2 } from 'lucide-vue-next'
 import { format } from 'date-fns'
 import { computed, onMounted, ref, watch } from 'vue'
 
 import { QueueFrom, QueueStatus } from '@/api/generated/model'
-import { getQueueSourceText, STATUS_MAP, useQueue } from '@/composables/useQueue'
+import { getQueueSourceText, STATUS_MAP, useQueue } from '@/domains/queue/useQueue'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
@@ -297,7 +296,7 @@ function getFromBadgeVariant(from: QueueFrom) {
               class="border-destructive/40 text-destructive hover:bg-destructive/10"
               :disabled="store.isLoading"
             >
-              <Delete24Filled class="size-3.5 mr-1" />
+              <Trash2 class="size-3.5 mr-1" />
               删除选中 ({{ selectedRowIds.length }})
             </Button>
           </template>
@@ -391,7 +390,7 @@ function getFromBadgeVariant(from: QueueFrom) {
                           aria-label="放回等待队列"
                           @click="store.updateStatus(item, QueueStatus.Waiting)"
                         >
-                          <ArrowCounterclockwise24Regular class="size-3.5" />
+                          <RotateCcw class="size-3.5" />
                         </Button>
                       </TooltipTrigger>
                       <TooltipContent>重新放回等待队列</TooltipContent>
@@ -412,7 +411,7 @@ function getFromBadgeVariant(from: QueueFrom) {
                                 :disabled="store.isLoading"
                                 aria-label="删除历史记录"
                               >
-                                <Delete24Filled class="size-3.5" />
+                                <Trash2 class="size-3.5" />
                               </Button>
                             </template>
                             确定删除此条历史排队记录？

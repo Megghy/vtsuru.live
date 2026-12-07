@@ -5,9 +5,9 @@ import JSZip from 'jszip'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { uploadPngtuberAsset } from '@/api/pngtuber-assets'
-import { exportPngtuberPackage, importPngtuberPackage } from '@/shared/pngtuber/modelPackage'
-import { inspectPackageZip, PACKAGE_LIMITS } from '@/shared/pngtuber/packageZip'
-import { DEFAULT_PNGTUBER_STATE } from '@/shared/pngtuber/types'
+import { exportPngtuberPackage, importPngtuberPackage } from '@/domains/pngtuber/modelPackage'
+import { inspectPackageZip, PACKAGE_LIMITS } from '@/domains/pngtuber/packageZip'
+import { DEFAULT_PNGTUBER_STATE } from '@/domains/pngtuber/types'
 
 vi.mock('@/api/pngtuber-assets', () => ({ uploadPngtuberAsset: vi.fn() }))
 const png = new Uint8Array(

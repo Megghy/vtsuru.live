@@ -3,7 +3,7 @@ import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 
-import PropsGrid from '../PropsGrid.vue'
+import PropsGrid from '../editors/PropsGrid.vue'
 import { getNavigationTargetType, setNavigationTargetType } from './navigationTargets'
 
 defineProps<{

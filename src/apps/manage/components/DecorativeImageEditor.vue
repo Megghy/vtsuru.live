@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import ArrowDown20Filled from '@vicons/fluent/es/ArrowDown20Filled'
-import ArrowUp20Filled from '@vicons/fluent/es/ArrowUp20Filled'
-import Delete20Filled from '@vicons/fluent/es/Delete20Filled'
+import { ArrowDown, ArrowUp, Trash2 } from 'lucide-vue-next'
 import { ref, watch } from 'vue'
 
 import type { DecorativeImageProperties } from '@/shared/types/VTsuruConfigTypes'
@@ -141,7 +139,7 @@ function moveImage(id: number, offset: -1 | 1) {
                     :disabled="disabled"
                     @click.stop="moveImage(image.id, -1)"
                   >
-                    <ArrowDown20Filled class="size-3.5" />
+                    <ArrowDown class="size-3.5" />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>下移一层</TooltipContent>
@@ -157,7 +155,7 @@ function moveImage(id: number, offset: -1 | 1) {
                     :disabled="disabled"
                     @click.stop="moveImage(image.id, 1)"
                   >
-                    <ArrowUp20Filled class="size-3.5" />
+                    <ArrowUp class="size-3.5" />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>上移一层</TooltipContent>
@@ -173,7 +171,7 @@ function moveImage(id: number, offset: -1 | 1) {
                     :disabled="disabled"
                     @click.stop="removeImage(image.id)"
                   >
-                    <Delete20Filled class="size-3.5" />
+                    <Trash2 class="size-3.5" />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>删除</TooltipContent>

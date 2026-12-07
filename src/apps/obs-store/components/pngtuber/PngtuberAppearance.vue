@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PngtuberState } from '@/shared/pngtuber/types'
+import type { PngtuberState } from '@/domains/pngtuber/types'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { ColorPicker } from '@/shared/ui/color-picker'
 import { FormField } from '@/shared/ui/form-field'

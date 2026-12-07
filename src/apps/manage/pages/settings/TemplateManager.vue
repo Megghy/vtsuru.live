@@ -1,24 +1,26 @@
 <script setup lang="ts">
-import ChevronDown20Regular from '@vicons/fluent/es/ChevronDown20Regular'
-import PanelLeftContract20Filled from '@vicons/fluent/es/PanelLeftContract20Filled'
-import PanelLeftExpand20Filled from '@vicons/fluent/es/PanelLeftExpand20Filled'
+import {
+  ChevronDown as ChevronDown20Regular,
+  PanelLeftClose as PanelLeftContract20Filled,
+  PanelLeftOpen as PanelLeftExpand20Filled,
+} from 'lucide-vue-next'
 import { useElementBounding, useWindowSize } from '@vueuse/core'
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 
 import { downloadConfigDirect, SaveTemplateSettings, useAccount } from '@/api/account'
 import DynamicForm from '@/apps/manage/components/DynamicForm.vue'
-import { fetchUserPagesSettingsByUserId } from '@/apps/user-page/api'
-import { getUserPageThemeCssVars } from '@/apps/user-page/background'
-import { resolvePageThemeIsDark } from '@/apps/user-page/theme'
-import { getUserPageAppearanceOverrides } from '@/apps/user-page/themeConfig'
-import type { UserPagesSettings } from '@/apps/user-page/types'
+import { fetchUserPagesSettingsByUserId } from '@/domains/user-page/api'
+import { getUserPageThemeCssVars } from '@/domains/user-page/background'
+import { resolvePageThemeIsDark } from '@/domains/user-page/theme'
+import { getUserPageAppearanceOverrides } from '@/domains/user-page/themeConfig'
+import type { UserPagesSettings } from '@/domains/user-page/types'
 import nana7miPlaceholder from '@/assets/images/schedule/nana7mi-placeholder.webp'
-import { useRouteQueryParam } from '@/composables/useRouteQueryParam'
+import { useRouteQueryParam } from '@/shared/composables/useRouteQueryParam'
 import { FETCH_API } from '@/shared/config'
-import type { TemplateCapability } from '@/shared/config/templateCapabilities'
-import { CapabilityCategories, groupCapabilities } from '@/shared/config/templateCapabilities'
-import type { TemplateMapType } from '@/shared/config/templates'
-import { ScheduleTemplateMap, SongListTemplateMap } from '@/shared/config/templates'
+import type { TemplateCapability } from '@/domains/templates/templateCapabilities'
+import { CapabilityCategories, groupCapabilities } from '@/domains/templates/templateCapabilities'
+import type { TemplateMapType } from '@/domains/templates/templates'
+import { ScheduleTemplateMap, SongListTemplateMap } from '@/domains/templates/templates'
 import type { ConfigItemDefinition } from '@/shared/types/VTsuruConfigTypes'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -29,7 +31,7 @@ import { Tag } from '@/shared/ui/tag'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
 import { isDarkMode, useMessage } from '@/shared/utils'
 
-import '@/apps/user/pages/songListTemplate/songListTheme.css'
+import '@/domains/song-list/templates/songListTheme.css'
 import { schedulePreviewData, songListPreviewData } from './templatePreviewData'
 
 const props = defineProps<{

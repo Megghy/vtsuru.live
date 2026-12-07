@@ -5,7 +5,7 @@ import JSZip from 'jszip'
 import { computed, onUnmounted, reactive, ref, watch, watchEffect } from 'vue'
 import ImgCutter from 'vue-img-cutter'
 
-import { useFilePicker } from '@/composables/useFilePicker'
+import { useFilePicker } from '@/shared/composables/useFilePicker'
 import { isTauri } from '@/shared/config'
 import { trackManageToolSuccess } from '@/shared/services/analytics'
 import { Button } from '@/shared/ui/button'

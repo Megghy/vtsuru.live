@@ -3,9 +3,9 @@ import { GripVertical } from 'lucide-vue-next'
 import { computed, watch } from 'vue'
 import { VueDraggable } from 'vue-draggable-plus'
 
-import type { BlockNode } from '@/apps/user-page/block/schema'
-import type { UserFeatureKey } from '@/apps/user-page/featureNavigation'
-import { USER_FEATURE_DEFINITION_MAP, USER_FEATURE_KEYS } from '@/apps/user-page/featureNavigation'
+import type { BlockNode } from '@/domains/user-page/block/schema'
+import type { UserFeatureKey } from '@/domains/user-page/featureNavigation'
+import { USER_FEATURE_DEFINITION_MAP, USER_FEATURE_KEYS } from '@/domains/user-page/featureNavigation'
 import { FormField } from '@/shared/ui/form-field'
 import { Switch } from '@/shared/ui/switch'
 

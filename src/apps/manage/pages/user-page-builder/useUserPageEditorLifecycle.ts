@@ -8,7 +8,7 @@ type MessageApiInjection = {
 import type { ComputedRef } from 'vue'
 import { computed, ref, watch } from 'vue'
 
-import type { UserPagesSettings } from '@/apps/user-page/types'
+import type { UserPagesSettings } from '@/domains/user-page/types'
 
 import { deepCloneJson, estimateUtf8Bytes, stableStringify } from './editorHelpers'
 import { collectFileRefsFromSettings, normalizeRichTextImagesFile } from './editorResources'

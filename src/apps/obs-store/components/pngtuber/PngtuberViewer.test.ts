@@ -2,7 +2,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
 
-import { DEFAULT_PNGTUBER_RUNTIME, DEFAULT_PNGTUBER_STATE } from '@/shared/pngtuber/types'
+import { DEFAULT_PNGTUBER_RUNTIME, DEFAULT_PNGTUBER_STATE } from '@/domains/pngtuber/types'
 
 import PngtuberObsPage from './PngtuberObsPage.vue'
 import PngtuberViewer from './PngtuberViewer.vue'
@@ -25,8 +25,8 @@ vi.mock('@/apps/obs-store/sync', async () => ({
     return mocks.bridge
   },
 }))
-vi.mock('@/shared/pngtuber/usePngtuberRuntime', () => ({ usePngtuberRuntime: () => mocks.live }))
-vi.mock('@/shared/pngtuber/modelPackage', () => ({
+vi.mock('@/domains/pngtuber/usePngtuberRuntime', () => ({ usePngtuberRuntime: () => mocks.live }))
+vi.mock('@/domains/pngtuber/modelPackage', () => ({
   exportPngtuberPackage: vi.fn(),
   importPngtuberPackage: () => mocks.imported,
 }))

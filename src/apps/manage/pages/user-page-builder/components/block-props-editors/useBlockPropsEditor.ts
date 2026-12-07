@@ -5,10 +5,10 @@ import {
   getBlockPropertyNumberRange,
   getBlockPropertyValues,
   isBlockPropertyAvailable,
-} from '@/apps/user-page/block/propertyCapabilities'
-import type { BlockNode } from '@/apps/user-page/block/schema'
+} from '@/domains/user-page/block/propertyCapabilities'
+import type { BlockNode } from '@/domains/user-page/block/schema'
 
-import { UserPageEditorKey } from '../../context'
+import { UserPageEditorKey } from '../../constants'
 
 export function useBlockPropsEditor(blockSource: MaybeRefOrGetter<BlockNode>) {
   const editor = inject(UserPageEditorKey)

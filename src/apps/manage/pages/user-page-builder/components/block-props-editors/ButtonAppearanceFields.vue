@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { BlockNode } from '@/apps/user-page/block/schema'
+import type { BlockNode } from '@/domains/user-page/block/schema'
 import ColorPicker from '@/shared/ui/color-picker/ColorPicker.vue'
 import { FormField } from '@/shared/ui/form-field'
 import { NumberField } from '@/shared/ui/number-field'

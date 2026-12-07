@@ -1,10 +1,10 @@
 import type { ComputedRef, Ref } from 'vue'
 import { nextTick, ref } from 'vue'
 
-import type { BlockNode, BlockPageProject } from '@/apps/user-page/block/schema'
-import { validateBlockPageProject } from '@/apps/user-page/block/schema'
-import { createDraftPreview } from '@/apps/user-page/runtime/draftPreview'
-import type { UserPageConfig, UserPagesSettings } from '@/apps/user-page/types'
+import type { BlockNode, BlockPageProject } from '@/domains/user-page/block/schema'
+import { validateBlockPageProject } from '@/domains/user-page/block/schema'
+import { createDraftPreview } from '@/domains/user-page/runtime/draftPreview'
+import type { UserPageConfig, UserPagesSettings } from '@/domains/user-page/types'
 
 import { deepCloneJson, estimateUtf8Bytes } from './editorHelpers'
 import type { UserPageValidationIssue } from './validateUserPagesSettings'

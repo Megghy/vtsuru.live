@@ -2,8 +2,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref } from 'vue'
 
-import { parseObsSyncChannel, resolveObsSyncChannel } from '../sync/channel'
-import { useObsBridge } from '../sync/useObsBridge'
+import { parseObsSyncChannel, resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
 const mocks = vi.hoisted(() => ({ get: vi.fn(), update: vi.fn() }))
 const account = ref({ id: 1 })
 const route = { query: {} as Record<string, unknown> }

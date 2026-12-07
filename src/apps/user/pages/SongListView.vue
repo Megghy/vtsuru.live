@@ -10,9 +10,9 @@ import { getApiLiveRequestGetActiveAndSettings } from '@/api/generated/live-requ
 import type { PublicSongRequestSetting, ResponseSongModel, ResponseUserInfo } from '@/api/generated/model'
 import { getApiSongListGet } from '@/api/generated/song-list/song-list'
 import DynamicForm from '@/apps/manage/components/DynamicForm.vue'
-import { useObsRealtimeSync } from '@/apps/obs/composables/useObsRealtimeSync'
-import type { BiliProfile } from '@/apps/user-page/types'
-import { SongListTemplateMap } from '@/shared/config/templates'
+import { useObsRealtimeSync } from '@/domains/obs/useObsRealtimeSync'
+import type { BiliProfile } from '@/domains/user-page/types'
+import { SongListTemplateMap } from '@/domains/templates/templates'
 import { transformImageUrl } from '@/shared/services/imageTransform'
 import type { ConfigItemDefinition } from '@/shared/types/VTsuruConfigTypes'
 import { Badge } from '@/shared/ui/badge'
@@ -23,20 +23,20 @@ import { TooltipProvider } from '@/shared/ui/tooltip'
 import { useMessage } from '@/shared/utils'
 import { isSafeHttpUrl } from '@/shared/utils/songMedia'
 
-import SongFloatingPlayer from './songListTemplate/components/SongFloatingPlayer.vue'
-import SongQueueDrawer from './songListTemplate/components/SongQueueDrawer.vue'
-import SongRequestConfirmDialog from './songListTemplate/components/SongRequestConfirmDialog.vue'
-import SongScrollTopButton from './songListTemplate/components/SongScrollTopButton.vue'
+import SongFloatingPlayer from '../../../domains/song-list/templates/components/SongFloatingPlayer.vue'
+import SongQueueDrawer from '../../../domains/song-list/templates/components/SongQueueDrawer.vue'
+import SongRequestConfirmDialog from '../../../domains/song-list/templates/components/SongRequestConfirmDialog.vue'
+import SongScrollTopButton from '../../../domains/song-list/templates/components/SongScrollTopButton.vue'
 import {
   Config as SharedSongListConfigSchema,
   DefaultConfig as SharedSongListDefaultConfig,
   SONG_LIST_BG_HOSTED_KEY,
   type TraditionalConfigType,
-} from './songListTemplate/traditionalSongListConfig'
-import { provideSongPreviewPlayer } from './songListTemplate/utils/useSongPreviewPlayer'
-import { useSongRequestFlow } from './songListTemplate/utils/useSongRequestFlow'
+} from '../../../domains/song-list/templates/traditionalSongListConfig'
+import { provideSongPreviewPlayer } from '../../../domains/song-list/templates/utils/useSongPreviewPlayer'
+import { useSongRequestFlow } from '../../../domains/song-list/templates/utils/useSongRequestFlow'
 
-import './songListTemplate/songListTheme.css'
+import '../../../domains/song-list/templates/songListTheme.css'
 
 const SHARED_CONFIG_NAME = 'Template.SongList.Traditional'
 

@@ -1,8 +1,8 @@
 import type { ComputedRef, Ref } from 'vue'
 import { computed, ref, watch } from 'vue'
 
-import { getContribPageImporter, listContribPageRefs } from '@/apps/user-page/contrib/registry'
-import type { ContribPageRef, UserPageConfig } from '@/apps/user-page/types'
+import { getContribPageImporter, listContribPageRefs } from '@/domains/user-page/contrib/registry'
+import type { ContribPageRef, UserPageConfig } from '@/domains/user-page/types'
 import type { ConfigItemDefinition } from '@/shared/types/VTsuruConfigTypes'
 
 import { deepCloneJson } from './editorHelpers'

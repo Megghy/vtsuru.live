@@ -1,19 +1,19 @@
 import type { Ref } from 'vue'
 import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, toValue, watch } from 'vue'
 
-import { getPageBackgroundCssVars, getUserPageThemeCssVars, resolvePageBackground } from '@/apps/user-page/background'
-import type { CustomHtmlTheme } from '@/apps/user-page/block/customHtmlRuntime'
-import { inspectCustomCss } from '@/apps/user-page/block/customHtmlRuntime'
-import type { BlockPageProject } from '@/apps/user-page/block/schema'
-import { usePageCanvasColor } from '@/apps/user-page/canvasColor'
-import { useGoogleFont } from '@/apps/user-page/googleFonts'
+import { getPageBackgroundCssVars, getUserPageThemeCssVars, resolvePageBackground } from '@/domains/user-page/background'
+import type { CustomHtmlTheme } from '@/domains/user-page/block/customHtmlRuntime'
+import { inspectCustomCss } from '@/domains/user-page/block/customHtmlRuntime'
+import type { BlockPageProject } from '@/domains/user-page/block/schema'
+import { usePageCanvasColor } from '@/domains/user-page/canvasColor'
+import { useGoogleFont } from '@/shared/fonts/googleFonts'
 import {
   getSiteTemplate,
   mergeThemeWithSiteTemplate,
   resolveSiteTemplateId,
-} from '@/apps/user-page/site-templates/registry'
-import { resolvePageThemeIsDark, resolveUserPageReadableAccent } from '@/apps/user-page/theme'
-import type { UserPageConfig, UserPagesSettings } from '@/apps/user-page/types'
+} from '@/domains/user-page/site-templates/registry'
+import { resolvePageThemeIsDark, resolveUserPageReadableAccent } from '@/domains/user-page/theme'
+import type { UserPageConfig, UserPagesSettings } from '@/domains/user-page/types'
 import { buildSiteTokens } from '@/shared/config/theme/tokens'
 import { isDarkMode } from '@/shared/utils'
 

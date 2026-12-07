@@ -1,7 +1,7 @@
 import { AddBiliBlackList, DelBiliBlackList, isInBiliBlackList } from '@/api/account'
 import type { APIRoot } from '@/api/client-types'
-import { useTranslate } from '@/composables/useTranslate'
-import { useSpeechService } from '@/store/useSpeechService'
+import { useTranslate } from '@/shared/composables/useTranslate'
+import { useSpeechService } from '@/domains/danmaku/useSpeechService'
 
 import type { DashboardEvent } from '../core/types'
 import { toEventModel } from '../core/types'

@@ -1,7 +1,7 @@
 import type { DanmujiPreset, DanmujiRenderMode } from '@/shared/danmujiStyle'
 import { getObsComponentById } from '@/apps/obs-store/registry'
 import type { ObsComponentResolution } from '@/apps/obs-store/registry/types'
-import type { GamepadType } from '@/types/gamepad'
+import type { GamepadType } from '@/shared/types/gamepad'
 
 import type { ObsLayerMaskShape } from './utils/maskShapes'
 import { normalizeMaskShape } from './utils/maskShapes'

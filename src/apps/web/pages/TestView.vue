@@ -5,7 +5,7 @@ import { useAccount } from '@/api/account'
 import DanmujiOBS from '@/apps/obs/pages/DanmujiOBS.vue'
 import { Input } from '@/shared/ui/input'
 import { Spin } from '@/shared/ui/spin'
-import { useDanmakuClient } from '@/store/useDanmakuClient'
+import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 
 const accountInfo = useAccount()
 const dc = useDanmakuClient()

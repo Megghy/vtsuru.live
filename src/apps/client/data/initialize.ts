@@ -25,9 +25,9 @@ import {
   isTauri,
   REQUIRED_CLIENT_VERSION,
 } from '@/shared/config'
-import { useFetcherRpcServer } from '@/store/useFetcherRpcServer'
-import { useLiveEmoji } from '@/store/useLiveEmoji'
-import { useWebFetcher } from '@/store/useWebFetcher'
+import { useFetcherRpcServer } from '@/apps/client/store/useFetcherRpcServer'
+import { useLiveEmoji } from '@/domains/danmaku/useLiveEmoji'
+import { useWebFetcher } from '@/domains/danmaku/useWebFetcher'
 
 import { useAutoAction } from '../store/useAutoAction'
 import { useBiliAccountManager } from '../store/useBiliAccountManager'

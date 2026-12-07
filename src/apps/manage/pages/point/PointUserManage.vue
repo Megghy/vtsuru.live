@@ -1,17 +1,19 @@
 <script setup lang="ts">
-import AddSquare24Regular from '@vicons/fluent/es/AddSquare24Regular'
-import ArrowDownload24Regular from '@vicons/fluent/es/ArrowDownload24Regular'
-import ArrowSortDownLines24Regular from '@vicons/fluent/es/ArrowSortDownLines24Regular'
-import ArrowSync24Regular from '@vicons/fluent/es/ArrowSync24Regular'
-import Delete24Regular from '@vicons/fluent/es/Delete24Regular'
-import Info24Filled from '@vicons/fluent/es/Info24Filled'
-import Search24Regular from '@vicons/fluent/es/Search24Regular'
-import Settings24Regular from '@vicons/fluent/es/Settings24Regular'
-import Warning24Regular from '@vicons/fluent/es/Warning24Regular'
+import {
+  Download,
+  Info,
+  ListFilter,
+  RefreshCw,
+  Search,
+  Settings,
+  SquarePlus,
+  Trash2,
+  TriangleAlert,
+  UserRoundSearch,
+} from 'lucide-vue-next'
 import { useDebounceFn } from '@vueuse/core'
 import { format } from 'date-fns'
 import { saveAs } from 'file-saver'
-import { UserRoundSearch } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
@@ -28,7 +30,7 @@ import {
 } from '@/api/generated/point/point'
 import { formatNumber, formatTime } from '@/apps/manage/composables/formatters'
 import { useApiAction } from '@/apps/manage/composables/useApiAction'
-import BiliUserSelector from '@/components/common/BiliUserSelector.vue'
+import BiliUserSelector from '@/shared/components/BiliUserSelector.vue'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { Alert } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
@@ -542,7 +544,7 @@ onMounted(() => {
           class="gap-1"
           @click="emit('openSourceSettings')"
         >
-          <Settings24Regular class="size-3.5" />
+          <Settings class="size-3.5" />
           <span>来源设置</span>
         </Button>
       </div>
@@ -552,7 +554,7 @@ onMounted(() => {
     <div class="flex-between gap-2.5 flex-wrap bg-card p-3 rounded-lg border border-border">
       <div class="flex items-center gap-2.5 flex-wrap">
         <div class="relative w-56">
-          <Search24Regular class="absolute left-2.5 top-2 size-3.5 text-muted-foreground" />
+          <Search class="absolute left-2.5 top-2 size-3.5 text-muted-foreground" />
           <Input
             v-model="searchKeyword"
             placeholder="搜索用户名 / UID / OpenId"
@@ -565,7 +567,7 @@ onMounted(() => {
           @update:model-value="settings.sortBy = $event as UserSortKey"
         >
           <SelectTrigger class="w-36">
-            <ArrowSortDownLines24Regular class="size-3.5 mr-1 text-muted-foreground shrink-0" />
+            <ListFilter class="size-3.5 mr-1 text-muted-foreground shrink-0" />
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -587,7 +589,7 @@ onMounted(() => {
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger as-child>
-              <Info24Filled class="size-3.5 text-muted-foreground/70 cursor-help" />
+              <Info class="size-3.5 text-muted-foreground/70 cursor-help" />
             </TooltipTrigger>
             <TooltipContent class="max-w-xs space-y-1">
               <p>1. 若 EventFetcher 使用开放平台连接，未认证用户无 UID（仅 OpenId）。</p>
@@ -603,7 +605,7 @@ onMounted(() => {
           class="gap-1"
           @click="refresh"
         >
-          <ArrowSync24Regular class="size-3.5" />
+          <RefreshCw class="size-3.5" />
           <span class="hidden sm:inline">刷新</span>
         </Button>
         <Button
@@ -611,7 +613,7 @@ onMounted(() => {
           class="gap-1"
           @click="openGivePointForUser(null)"
         >
-          <AddSquare24Regular class="size-3.5" />
+          <SquarePlus class="size-3.5" />
           <span>积分调整</span>
         </Button>
         <Button
@@ -619,7 +621,7 @@ onMounted(() => {
           class="gap-1"
           @click="exportData"
         >
-          <ArrowDownload24Regular class="size-3.5" />
+          <Download class="size-3.5" />
           <span class="hidden sm:inline">导出 CSV</span>
         </Button>
         <Button
@@ -634,7 +636,7 @@ onMounted(() => {
           class="gap-1"
           @click="showResetAllPointsModal = true"
         >
-          <Delete24Regular class="size-3.5" />
+          <Trash2 class="size-3.5" />
           <span class="hidden sm:inline">重置全部</span>
         </Button>
       </div>
@@ -1064,7 +1066,7 @@ onMounted(() => {
       <DialogContent class="sm:max-w-md">
         <DialogHeader>
           <DialogTitle class="text-sm text-destructive flex items-center gap-2">
-            <Warning24Regular class="size-5" />
+            <TriangleAlert class="size-5" />
             重置所有用户积分
           </DialogTitle>
           <DialogDescription class="text-xs text-destructive">

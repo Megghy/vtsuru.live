@@ -6,10 +6,10 @@ import {
   publishMyUserPagesSettings,
   rollbackMyUserPagesPublished,
   saveMyUserPagesDraft,
-} from '@/apps/user-page/api'
-import type { BlockPageProject } from '@/apps/user-page/block/schema'
-import { reportUserPageError } from '@/apps/user-page/runtime/observability'
-import type { UserPagesSettings } from '@/apps/user-page/types'
+} from '@/domains/user-page/api'
+import type { BlockPageProject } from '@/domains/user-page/block/schema'
+import { reportUserPageError } from '@/domains/user-page/runtime/observability'
+import type { UserPagesSettings } from '@/domains/user-page/types'
 
 import { deepCloneJson, estimateUtf8Bytes, pruneHiddenEmptyBlocks, stableStringify } from './editorHelpers'
 import type { UserPagesLocalDraftSnapshot } from './useUserPagesLocalDraftStorage'

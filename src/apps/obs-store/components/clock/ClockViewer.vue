@@ -1,10 +1,5 @@
 <script setup lang="ts">
-import ArrowCounterclockwise24Regular from '@vicons/fluent/es/ArrowCounterclockwise24Regular'
-import Checkmark24Regular from '@vicons/fluent/es/Checkmark24Regular'
-import Copy24Regular from '@vicons/fluent/es/Copy24Regular'
-import Open24Regular from '@vicons/fluent/es/Open24Regular'
-import Pause24Regular from '@vicons/fluent/es/Pause24Regular'
-import Play24Regular from '@vicons/fluent/es/Play24Regular'
+import { Check, Copy, ExternalLink, Pause, Play, RotateCcw } from 'lucide-vue-next'
 import { useClipboard } from '@vueuse/core'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -227,7 +222,7 @@ const modeOptions: { label: string; value: ClockMode }[] = [
                     class="gap-1.5"
                     @click="openPopoutWindow"
                   >
-                    <Open24Regular class="size-4" />
+                    <ExternalLink class="size-4" />
                     独立小窗
                   </Button>
                 </TooltipTrigger>
@@ -239,11 +234,11 @@ const modeOptions: { label: string; value: ClockMode }[] = [
               class="gap-1.5"
               @click="copyObsUrl"
             >
-              <Checkmark24Regular
+              <Check
                 v-if="copied"
                 class="size-4"
               />
-              <Copy24Regular
+              <Copy
                 v-else
                 class="size-4"
               />
@@ -319,11 +314,11 @@ const modeOptions: { label: string; value: ClockMode }[] = [
                   class="h-10 font-semibold gap-1.5 flex-1"
                   @click="toggleTimer"
                 >
-                  <Pause24Regular
+                  <Pause
                     v-if="state.timerRunning"
                     class="size-4"
                   />
-                  <Play24Regular
+                  <Play
                     v-else
                     class="size-4"
                   />
@@ -336,7 +331,7 @@ const modeOptions: { label: string; value: ClockMode }[] = [
                   class="h-10 font-semibold gap-1.5 flex-1"
                   @click="resetTimer"
                 >
-                  <ArrowCounterclockwise24Regular class="size-4" />
+                  <RotateCcw class="size-4" />
                   <span>重置归零</span>
                 </Button>
               </div>

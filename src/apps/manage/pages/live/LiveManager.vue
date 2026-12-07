@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import ArrowSync24Filled from '@vicons/fluent/es/ArrowSync24Filled'
-import Chat24Regular from '@vicons/fluent/es/Chat24Regular'
-import Clock24Regular from '@vicons/fluent/es/Clock24Regular'
-import DataTrending24Regular from '@vicons/fluent/es/DataTrending24Regular'
-import Money24Regular from '@vicons/fluent/es/Money24Regular'
-import Search24Filled from '@vicons/fluent/es/Search24Filled'
-import Video24Regular from '@vicons/fluent/es/Video24Regular'
+import {
+  Banknote as Money24Regular,
+  ChartLine as DataTrending24Regular,
+  Clock as Clock24Regular,
+  MessageCircle as Chat24Regular,
+  RefreshCw as ArrowSync24Filled,
+  Search as Search24Filled,
+  Video as Video24Regular,
+} from 'lucide-vue-next'
 import { useSessionStorage } from '@vueuse/core'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 
-import { createDefaultCustomPageProps } from '@/apps/user-page/block/customHtmlContract'
-import type { UserPagesSettings } from '@/apps/user-page/types'
+import { createDefaultCustomPageProps } from '@/domains/user-page/block/customHtmlContract'
+import type { UserPagesSettings } from '@/domains/user-page/types'
 
 import { useUserPagePersistence } from '../useUserPagePersistence'
 import type { UserPageValidationIssue } from '../validateUserPagesSettings'
@@ -12,7 +12,7 @@ const { publishMyUserPagesSettings, saveMyUserPagesDraft } = vi.hoisted(() => ({
   saveMyUserPagesDraft: vi.fn(),
 }))
 
-vi.mock('@/apps/user-page/api', () => ({
+vi.mock('@/domains/user-page/api', () => ({
   clearMyUserPagesDraft: vi.fn(),
   publishMyUserPagesSettings,
   rollbackMyUserPagesPublished: vi.fn(),

@@ -9,7 +9,7 @@ import { GoodsStatus } from '@/api/generated/model'
 import type { ResponseBasePointGoodsModel, ResponseUserCheckInModel } from '@/api/generated/model'
 import { getApiPointGetGoods } from '@/api/generated/point/point'
 import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
-import { resolveFontFamilyCss, useGoogleFont } from '@/apps/user-page/googleFonts'
+import { resolveFontFamilyCss, useGoogleFont } from '@/shared/fonts/googleFonts'
 import { resolveFileUrl } from '@/shared/config'
 
 import { DEFAULT_POINT_SHOWCASE_STATE, SAMPLE_CHECKIN_RANKING, SAMPLE_POINT_GOODS } from './types'

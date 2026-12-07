@@ -1,7 +1,7 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { clearInterval, setInterval } from 'worker-timers'
 
-import { useMusicRequestProvider } from '@/store/useMusicRequest'
+import { useMusicRequestProvider } from '@/domains/music/useMusicRequest'
 
 export function useActiveMusicCooldowns() {
   const musicRequestStore = useMusicRequestProvider()

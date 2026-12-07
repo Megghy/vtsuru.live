@@ -42,8 +42,8 @@ import {
   getFanList,
   toggleFanStar,
 } from '@/api/fanProfile'
-import AssistantTriggerButton from '@/apps/assistant/components/AssistantTriggerButton.vue'
-import { onAssistantProposalExecuted } from '@/apps/assistant/events/assistantEvents'
+import AssistantTriggerButton from '@/domains/assistant/components/AssistantTriggerButton.vue'
+import { onAssistantProposalExecuted } from '@/domains/assistant/events/assistantEvents'
 import ManagePageHeader from '@/apps/manage/components/ManagePageHeader.vue'
 import { useFanPrivacy } from '@/shared/composables/useFanPrivacy'
 import { useFanProfileAiJobs } from '@/shared/composables/useFanProfileAiJobs'

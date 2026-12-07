@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import ArrowDownload24Regular from '@vicons/fluent/es/ArrowDownload24Regular'
-import ArrowSync24Filled from '@vicons/fluent/es/ArrowSync24Filled'
-import Delete24Regular from '@vicons/fluent/es/Delete24Regular'
-import Grid28Filled from '@vicons/fluent/es/Grid28Filled'
-import List16Filled from '@vicons/fluent/es/List16Filled'
+import {
+  ArrowRightLeft,
+  Download as ArrowDownload24Regular,
+  LayoutGrid as Grid28Filled,
+  List as List16Filled,
+  RefreshCw as ArrowSync24Filled,
+  Trash2 as Delete24Regular,
+} from 'lucide-vue-next'
 import { format } from 'date-fns'
 import { saveAs } from 'file-saver'
 import { List } from 'linqts'
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
-import { ArrowRightLeft } from 'lucide-vue-next'
 
 import { useAccount } from '@/api/account'
 import { getApiEventGet, postApiEventGuardDelete, postApiEventGuardManual } from '@/api/generated/event/event'

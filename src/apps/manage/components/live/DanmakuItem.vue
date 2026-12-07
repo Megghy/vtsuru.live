@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import Box24Regular from '@vicons/fluent/es/Box24Regular'
-import Money24Regular from '@vicons/fluent/es/Money24Regular'
-import VehicleShip24Filled from '@vicons/fluent/es/VehicleShip24Filled'
+import { Banknote, Box, Ship } from 'lucide-vue-next'
 import { format } from 'date-fns'
 import { computed } from 'vue'
 
@@ -15,7 +13,7 @@ import { Tag } from '@/shared/ui/tag'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
 import { normalizeEmojiUrl, splitEmojiSegments, withEmojiSizeSuffix } from '@/shared/utils/danmakuEmoji'
 import { getDanmakuGiftDisplayMeta } from '@/shared/utils/danmakuGiftDisplay'
-import { useLiveEmoji } from '@/store/useLiveEmoji'
+import { useLiveEmoji } from '@/domains/danmaku/useLiveEmoji'
 
 const {
   danmaku,
@@ -242,7 +240,7 @@ const messageSegments = computed(() => {
             <span
               class="mystery-box-badge inline-flex items-center gap-1 bg-amber-500/10 text-amber-600 dark:text-amber-400 px-1 rounded text-[11px]"
             >
-              <Box24Regular class="size-3" />
+              <Box class="size-3" />
               <span v-if="giftDisplay.mysteryBoxPriceText">{{ giftDisplay.mysteryBoxPriceText }}</span>
             </span>
           </TooltipTrigger>
@@ -282,7 +280,7 @@ const messageSegments = computed(() => {
         v-if="giftDisplay.giftPriceText"
         class="inline-flex items-center gap-0.5 text-rose-500 font-medium text-[11px]"
       >
-        <Money24Regular class="size-3" /> {{ giftDisplay.giftPriceText }}
+        <Banknote class="size-3" /> {{ giftDisplay.giftPriceText }}
       </span>
       <Separator
         orientation="vertical"
@@ -307,7 +305,7 @@ const messageSegments = computed(() => {
         class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-semibold text-[11px]"
         :style="`color: ${GetGuardColor(danmaku.price ?? 0)}`"
       >
-        <VehicleShip24Filled class="size-3.5" /> {{ danmaku.price }}
+        <Ship class="size-3.5" /> {{ danmaku.price }}
       </span>
       <Separator
         orientation="vertical"

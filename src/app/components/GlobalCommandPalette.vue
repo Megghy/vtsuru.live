@@ -27,7 +27,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useAccount } from '@/api/account'
-import { useAssistantStore } from '@/apps/assistant/store/useAssistantStore'
+import { useAssistantStore } from '@/domains/assistant/store/useAssistantStore'
 import { ALL_DOCS, getDocCategory } from '@/apps/docs/registry'
 import { obsComponentList } from '@/apps/obs-store/registry'
 import { type CommandItem, useCommandPalette } from '@/shared/composables/useCommandPalette'

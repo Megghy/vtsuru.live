@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import ArrowSync24Regular from '@vicons/fluent/es/ArrowSync24Regular'
-import Search24Regular from '@vicons/fluent/es/Search24Regular'
+import { RefreshCw, Search } from 'lucide-vue-next'
 import { useDebounceFn } from '@vueuse/core'
 import { format } from 'date-fns'
 import { computed, onMounted, ref, watch } from 'vue'
@@ -185,7 +184,7 @@ onMounted(() => {
     <div class="p-3 rounded-lg border border-border/80 bg-card flex-between flex-wrap gap-2.5 text-xs">
       <div class="flex items-center gap-2 flex-wrap">
         <div class="relative w-52 max-w-full">
-          <Search24Regular class="absolute left-2.5 top-2 size-3.5 text-muted-foreground" />
+          <Search class="absolute left-2.5 top-2 size-3.5 text-muted-foreground" />
           <Input
             v-model="searchKeyword"
             placeholder="搜索用户名或备注"
@@ -238,7 +237,7 @@ onMounted(() => {
         :loading="isLoading"
         @click="loadHistories"
       >
-        <ArrowSync24Regular class="size-3.5 mr-1" />
+        <RefreshCw class="size-3.5 mr-1" />
         刷新
       </Button>
     </div>

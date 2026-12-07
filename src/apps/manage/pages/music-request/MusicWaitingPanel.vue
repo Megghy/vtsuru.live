@@ -28,7 +28,7 @@ import { Input } from '@/shared/ui/input'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import { Separator } from '@/shared/ui/separator'
 import { useMessage } from '@/shared/utils'
-import { useMusicRequestProvider, type WaitMusicInfo } from '@/store/useMusicRequest'
+import { useMusicRequestProvider, type WaitMusicInfo } from '@/domains/music/useMusicRequest'
 
 import { useActiveMusicCooldowns } from './useActiveMusicCooldowns'
 

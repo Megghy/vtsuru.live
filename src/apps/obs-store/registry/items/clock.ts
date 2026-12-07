@@ -1,4 +1,4 @@
-import TimerOutline from '@vicons/ionicons5/es/TimerOutline'
+import { Timer as TimerOutline } from 'lucide-vue-next'
 
 import type { ObsComponentDefinition } from '../types'
 

@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader } from '@/shared/ui/card'
 import { Empty } from '@/shared/ui/empty'
 import { ImagePreview } from '@/shared/ui/image-preview'
 import { Skeleton } from '@/shared/ui/skeleton'
-import { useQuestionBox } from '@/store/useQuestionBox'
+import { useQuestionBox } from '@/domains/question-box/useQuestionBox'
 
 import QuestionBoxFollowUpComposer from './QuestionBoxFollowUpComposer.vue'
 

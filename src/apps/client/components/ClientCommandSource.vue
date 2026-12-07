@@ -31,7 +31,7 @@ import { useTranscription } from '@/apps/client/store/useTranscription'
 import { useVtsStore } from '@/apps/client/store/useVtsStore'
 import { type CommandItem, useCommandPalette } from '@/shared/composables/useCommandPalette'
 import { isTauri } from '@/shared/config'
-import { useWebFetcher } from '@/store/useWebFetcher'
+import { useWebFetcher } from '@/domains/danmaku/useWebFetcher'
 
 const TRIGGER_LABELS: Partial<Record<TriggerType, string>> = {
   [TriggerType.DANMAKU]: '自动回复',

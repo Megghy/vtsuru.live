@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import DesktopOutline from '@vicons/ionicons5/es/DesktopOutline'
-import Moon from '@vicons/ionicons5/es/Moon'
-import Sunny from '@vicons/ionicons5/es/Sunny'
+import { Monitor as DesktopOutline, Moon, Sun as Sunny } from 'lucide-vue-next'
 import { computed } from 'vue'
 
 import { ThemeType } from '@/api/client-types'

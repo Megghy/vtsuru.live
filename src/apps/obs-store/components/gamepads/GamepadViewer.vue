@@ -17,8 +17,8 @@ import { NumberField } from '@/shared/ui/number-field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Separator } from '@/shared/ui/separator'
 import { Slider } from '@/shared/ui/slider'
-import { useGamepadStore } from '@/store/useGamepadStore'
-import type { GamepadType } from '@/types/gamepad'
+import { useGamepadStore } from '@/apps/obs-store/store/useGamepadStore'
+import type { GamepadType } from '@/shared/types/gamepad'
 
 const GamepadDisplay = defineAsyncComponent(() => import('./GamepadDisplay.vue'))
 

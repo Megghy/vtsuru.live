@@ -4,7 +4,7 @@ import { onBeforeUnmount, ref } from 'vue'
 
 import type { ResponseQAInfo } from '@/api/generated/model'
 import { postApiQaSend } from '@/api/generated/qa/qa'
-import CaptchaWidget from '@/apps/user/components/CaptchaWidget.vue'
+import CaptchaWidget from '@/domains/auth/CaptchaWidget.vue'
 import { refreshCaptcha, requestWithCaptchaRetry, type CaptchaHandle } from '@/shared/captcha'
 import { Button } from '@/shared/ui/button'
 import { Textarea } from '@/shared/ui/textarea'

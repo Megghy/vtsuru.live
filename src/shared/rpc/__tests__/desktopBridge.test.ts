@@ -20,12 +20,9 @@ vi.mock('@tauri-apps/plugin-http', () => ({
   fetch: mockState.tauriFetch,
 }))
 
-vi.mock('@/shared/config/api', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/shared/config/api')>()
-  return {
-    ...actual,
-    isTauri: () => mockState.isTauri,
-  }
+vi.mock('@/shared/platform', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/shared/platform')>()
+  return { ...actual, isTauri: () => mockState.isTauri }
 })
 
 vi.mock('@/shared/rpc/client', async (importOriginal) => {
@@ -55,10 +52,12 @@ import {
   disconnectDesktopBridge,
   isDesktopBridgeAvailable,
   refreshDesktopBridgeAvailability,
+  setDesktopHostRegistryLoader,
 } from '@/shared/rpc/desktopBridge'
 
 describe('internalActionRegistry & desktopBridge', () => {
   beforeEach(() => {
+    setDesktopHostRegistryLoader(() => import('@/apps/client/rpc/internalActionRegistry'))
     mockState.isTauri = false
     mockState.invoke.mockReset()
     mockState.tauriFetch.mockReset()
@@ -212,5 +211,16 @@ describe('internalActionRegistry & desktopBridge', () => {
 
     expect(await desktopFsGetDirs('music')).toEqual(['D:\\Music'])
     expect(await desktopInvokeInternal('bili.getJson', { url: 'https://api.bilibili.com/x/test' })).toEqual({ live: 1 })
+  })
+
+  it('executes local actions before and after refreshing desktop capabilities', async () => {
+    mockState.isTauri = true
+    clientVersion.value = '0.1.15'
+    registerClientInternalAction('custom.echo', (payload) => payload)
+
+    await expect(desktopInvokeInternal('custom.echo', { value: 1 })).resolves.toEqual({ value: 1 })
+    await expect(refreshDesktopBridgeAvailability()).resolves.toBe(true)
+    await expect(desktopInvokeInternal('custom.echo', { value: 2 })).resolves.toEqual({ value: 2 })
+    expect(mockState.probeLocalFetcher).not.toHaveBeenCalled()
   })
 })

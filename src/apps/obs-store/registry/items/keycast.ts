@@ -1,4 +1,4 @@
-import KeypadOutline from '@vicons/ionicons5/es/KeypadOutline'
+import { Grid3x3 as KeypadOutline } from 'lucide-vue-next'
 
 import type { ObsComponentDefinition } from '../types'
 

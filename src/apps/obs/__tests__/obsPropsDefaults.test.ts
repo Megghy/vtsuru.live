@@ -13,13 +13,13 @@ vi.mock('@/api/account', () => ({
   useAccount: () => ref({ id: 42 }),
 }))
 
-vi.mock('@/store/useOBSNotification', () => ({
+vi.mock('@/domains/danmaku/useOBSNotification', () => ({
   useOBSNotification: () => ({
     init: vi.fn().mockResolvedValue(undefined),
   }),
 }))
 
-vi.mock('@/apps/obs/composables/useObsRealtimeSync', () => ({
+vi.mock('@/domains/obs/useObsRealtimeSync', () => ({
   useObsRealtimeSync: (options: {
     topic: () => string
     active?: () => boolean

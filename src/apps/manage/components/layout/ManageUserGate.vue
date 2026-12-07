@@ -13,7 +13,7 @@ import { Input } from '@/shared/ui/input'
 import { Spin } from '@/shared/ui/spin'
 import { useMessage } from '@/shared/utils'
 import { buildBiliAuthRoute } from '@/shared/utils/authRedirect'
-import { useBiliAuth } from '@/store/useBiliAuth'
+import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 const auth = useBiliAuth()
 const accountInfo = useAccount()

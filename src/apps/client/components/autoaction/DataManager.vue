@@ -3,7 +3,7 @@ import { Copy, Database, Download, Eye, RotateCw, Search, Trash2, Upload, Zap } 
 import { computed, onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
 
-import { useFilePicker } from '@/composables/useFilePicker'
+import { useFilePicker } from '@/shared/composables/useFilePicker'
 import {
   AUTO_ACTION_USER_DATA_PREFIX,
   persistedEntries,

@@ -2,7 +2,7 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, onScopeDispose, ref } from 'vue'
 
-import { DEFAULT_PNGTUBER_STATE } from '@/shared/pngtuber/types'
+import { DEFAULT_PNGTUBER_STATE } from '@/domains/pngtuber/types'
 
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
@@ -53,7 +53,7 @@ vi.mock('../useOBSStore', () => ({
     },
   }),
 }))
-vi.mock('@/shared/pngtuber/usePngtuberRuntime', () => ({
+vi.mock('@/domains/pngtuber/usePngtuberRuntime', () => ({
   usePngtuberRuntime: () => {
     onScopeDispose(mocks.disposed)
     return {
@@ -66,7 +66,7 @@ vi.mock('@/shared/pngtuber/usePngtuberRuntime', () => ({
     }
   },
 }))
-vi.mock('@/shared/pngtuber/useAudioReactive', () => ({
+vi.mock('@/domains/pngtuber/useAudioReactive', () => ({
   useAudioReactive: () => {
     onScopeDispose(mocks.stopAudio)
     return {

@@ -10,7 +10,6 @@ import { keycastComponent } from './items/keycast'
 import { liveHudComponent } from './items/liveHud'
 import { mysteryBoxComponent } from './items/mysteryBox'
 import { nowPlayingComponent } from './items/nowPlaying'
-import { plannedComponents } from './items/planned'
 import { pngtuberComponent } from './items/pngtuber'
 import { pointShowcaseComponent } from './items/pointShowcase'
 import { scheduleComponent } from './items/schedule'
@@ -51,7 +50,6 @@ export const obsComponentList: ObsComponentDefinition[] = [
   wheelComponent,
   subtitleComponent,
   pngtuberComponent,
-  ...plannedComponents,
 ]
 
 /**

@@ -20,7 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/shared/ui/skeleton'
 import { toast } from '@/shared/utils'
 import { formatVideoDuration, normalizeBiliCoverUrl, normalizeTimestamp } from '@/shared/utils/videoCollect'
-import { useBiliAuth } from '@/store/useBiliAuth'
+import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 const router = useRouter()
 const auth = useBiliAuth()

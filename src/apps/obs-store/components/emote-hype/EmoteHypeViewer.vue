@@ -20,7 +20,7 @@ import { NumberField } from '@/shared/ui/number-field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { useDanmakuClient } from '@/store/useDanmakuClient'
+import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 
 import EmoteHypeDisplay from './EmoteHypeDisplay.vue'
 import { DEFAULT_EMOTE_HYPE_STATE, parseCustomEmoteUrls, parseHotWords } from './types'

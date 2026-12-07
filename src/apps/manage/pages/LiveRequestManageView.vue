@@ -1,17 +1,20 @@
 <script setup lang="ts">
-import CheckmarkCircle24Regular from '@vicons/fluent/es/CheckmarkCircle24Regular'
-import Desktop24Regular from '@vicons/fluent/es/Desktop24Regular'
-import History24Regular from '@vicons/fluent/es/History24Regular'
-import Settings24Regular from '@vicons/fluent/es/Settings24Regular'
-import Video24Regular from '@vicons/fluent/es/Video24Regular'
+import {
+  CircleCheck as CheckmarkCircle24Regular,
+  Copy,
+  ExternalLink,
+  History as History24Regular,
+  Monitor as Desktop24Regular,
+  Settings as Settings24Regular,
+  Video as Video24Regular,
+} from 'lucide-vue-next'
 import { format, isSameDay } from 'date-fns'
-import { Copy, ExternalLink } from 'lucide-vue-next'
 import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue'
 
 import { useAccount } from '@/api/account'
 import type { AppStartData } from '@/api/generated/model'
 import { FunctionTypes, SongRequestStatus } from '@/api/generated/model'
-import { useObsRealtimeSync } from '@/apps/obs/composables/useObsRealtimeSync'
+import { useObsRealtimeSync } from '@/domains/obs/useObsRealtimeSync'
 import LiveRequestLyricOBS from '@/apps/obs/pages/request/LiveRequestLyricOBS.vue'
 import LiveRequestOBS from '@/apps/obs/pages/request/LiveRequestOBS.vue'
 import LiveRequestProcessedOBS from '@/apps/obs/pages/request/LiveRequestProcessedOBS.vue'
@@ -27,10 +30,10 @@ import LiveConsolePageShell, {
 } from '@/apps/open-live/components/shared/LiveConsolePageShell.vue'
 import LiveDashboardEntryCard from '@/apps/open-live/components/shared/LiveDashboardEntryCard.vue'
 import LiveSideCard from '@/apps/open-live/components/shared/LiveSideCard.vue'
-import KaraokeWorkbenchPanel from '@/shared/components/karaoke/KaraokeWorkbenchPanel.vue'
-import { useLiveRequest } from '@/composables/useLiveRequest'
+import KaraokeWorkbenchPanel from '@/domains/music/KaraokeWorkbenchPanel.vue'
+import { useLiveRequest } from '@/domains/live-request/useLiveRequest'
 import { CURRENT_HOST } from '@/shared/config'
-import { useKaraokePlayer } from '@/shared/music/useKaraokePlayer'
+import { useKaraokePlayer } from '@/domains/music/useKaraokePlayer'
 import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -38,7 +41,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { copyToClipboard } from '@/shared/utils'
 import { normalizeTimestampMs } from '@/shared/utils/queue'
-import { useDanmakuClient } from '@/store/useDanmakuClient'
+import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 
 defineProps<{
   roomInfo?: AppStartData

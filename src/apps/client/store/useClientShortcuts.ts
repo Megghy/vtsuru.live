@@ -5,7 +5,7 @@ import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
 import { checkClientFeature } from '@/shared/config/clientVersion'
-import { createOwnedShortcuts } from '@/shared/helpers/ownedShortcuts'
+import { createOwnedShortcuts } from '@/apps/client/helpers/ownedShortcuts'
 
 import { useDanmakuWindow } from './useDanmakuWindow'
 import { useGiftWindow } from './useGiftWindow'
@@ -200,20 +200,20 @@ export const useClientShortcuts = defineStore('clientShortcuts', () => {
         return
       }
       case 'tts_skip_current': {
-        const { useSpeechService } = await import('@/store/useSpeechService')
+        const { useSpeechService } = await import('@/domains/danmaku/useSpeechService')
         useSpeechService().skipCurrent()
         toast.info('已跳过当前弹幕朗读')
         return
       }
       case 'tts_toggle_pause': {
-        const { useSpeechService } = await import('@/store/useSpeechService')
+        const { useSpeechService } = await import('@/domains/danmaku/useSpeechService')
         const speech = useSpeechService()
         speech.togglePause()
         toast.info(speech.isPaused.value ? '已暂停读弹幕' : '已恢复读弹幕')
         return
       }
       case 'song_request_finish_and_next': {
-        const { useLiveRequest } = await import('@/composables/useLiveRequest')
+        const { useLiveRequest } = await import('@/domains/live-request/useLiveRequest')
         const liveRequest = useLiveRequest()
         await liveRequest.updateActive()
         await liveRequest.finishAndStartNext()
@@ -221,7 +221,7 @@ export const useClientShortcuts = defineStore('clientShortcuts', () => {
       }
       case 'song_request_start_next': {
         const { SongRequestStatus } = await import('@/api/generated/model')
-        const { useLiveRequest } = await import('@/composables/useLiveRequest')
+        const { useLiveRequest } = await import('@/domains/live-request/useLiveRequest')
         const liveRequest = useLiveRequest()
         await liveRequest.updateActive()
         const firstWaiting = liveRequest.unfilteredActiveSongs.find((s) => s.status === SongRequestStatus.Waiting)
@@ -233,26 +233,26 @@ export const useClientShortcuts = defineStore('clientShortcuts', () => {
         return
       }
       case 'music_request_toggle_play': {
-        const { useMusicRequestProvider } = await import('@/store/useMusicRequest')
+        const { useMusicRequestProvider } = await import('@/domains/music/useMusicRequest')
         const store = useMusicRequestProvider()
         store.togglePlay()
         toast.info(store.isPlaying ? '点歌机已继续播放' : '点歌机已暂停')
         return
       }
       case 'music_request_next': {
-        const { useMusicRequestProvider } = await import('@/store/useMusicRequest')
+        const { useMusicRequestProvider } = await import('@/domains/music/useMusicRequest')
         useMusicRequestProvider().nextMusic()
         return
       }
       case 'queue_finish_and_next_batch': {
-        const { useQueue } = await import('@/composables/useQueue')
+        const { useQueue } = await import('@/domains/queue/useQueue')
         const queue = useQueue()
         await queue.updateActive()
         await queue.finishAndNextBatch()
         return
       }
       case 'queue_next_batch': {
-        const { useQueue } = await import('@/composables/useQueue')
+        const { useQueue } = await import('@/domains/queue/useQueue')
         const queue = useQueue()
         await queue.updateActive()
         await queue.nextBatch()

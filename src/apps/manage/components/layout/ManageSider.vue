@@ -1,7 +1,15 @@
 <script setup lang="ts">
-import Info24Filled from '@vicons/fluent/es/Info24Filled'
+import {
+  Bookmark,
+  Clapperboard,
+  Download,
+  Info as Info24Filled,
+  LayoutDashboard,
+  Monitor,
+  Palette,
+  SlidersHorizontal,
+} from 'lucide-vue-next'
 import { createReusableTemplate } from '@vueuse/core'
-import { Bookmark, Clapperboard, Download, LayoutDashboard, Monitor, Palette, SlidersHorizontal } from 'lucide-vue-next'
 import { computed, toRef, watch, watchEffect } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
@@ -27,7 +35,7 @@ import {
 import { Sheet, SheetContent } from '@/shared/ui/sheet'
 import { SimpleTooltip, Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip'
 import { useMessage } from '@/shared/utils'
-import { useBiliAuth } from '@/store/useBiliAuth'
+import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 const props = defineProps<{
   accountInfo: ResponseAccountInfo

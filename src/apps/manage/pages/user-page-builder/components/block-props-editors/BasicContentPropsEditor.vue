@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import PersonCircleOutline from '@vicons/ionicons5/es/PersonCircleOutline'
+import { CircleUser } from 'lucide-vue-next'
 import { defineAsyncComponent } from 'vue'
 
-import type { BlockNode } from '@/apps/user-page/block/schema'
+import type { BlockNode } from '@/domains/user-page/block/schema'
 import { Button } from '@/shared/ui/button'
 import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
@@ -12,11 +12,11 @@ import { SettingRow } from '@/shared/ui/setting-row'
 import { Switch } from '@/shared/ui/switch'
 import { Textarea } from '@/shared/ui/textarea'
 
-import PropsGrid from '../PropsGrid.vue'
+import PropsGrid from '../editors/PropsGrid.vue'
 import TextAppearanceFields from './TextAppearanceFields.vue'
 import { useBlockPropsEditor } from './useBlockPropsEditor'
 
-const RichTextEditor = defineAsyncComponent(() => import('@/apps/user-page/editor/RichTextEditor.vue'))
+const RichTextEditor = defineAsyncComponent(() => import('@/domains/user-page/editor/RichTextEditor.vue'))
 
 const props = defineProps<{ block: BlockNode }>()
 const { editor, blockProps } = useBlockPropsEditor(() => props.block)
@@ -45,7 +45,7 @@ const { editor, blockProps } = useBlockPropsEditor(() => props.block)
             :disabled="editor.isUploading.value"
             @click="editor.triggerUpload(props.block, 'avatarFile')"
           >
-            <PersonCircleOutline class="size-4" />
+            <CircleUser class="size-4" />
             上传头像
           </Button>
           <Button

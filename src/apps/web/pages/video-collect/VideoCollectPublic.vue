@@ -22,7 +22,7 @@ import {
   resolveVideoCollectVideo,
   withdrawMyVideoCollectSubmission,
 } from '@/api/video-collect-extra'
-import CaptchaWidget from '@/apps/user/components/CaptchaWidget.vue'
+import CaptchaWidget from '@/domains/auth/CaptchaWidget.vue'
 import { refreshCaptcha, requestWithCaptchaRetry } from '@/shared/captcha'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -45,7 +45,7 @@ import {
   normalizeBiliCoverUrl,
   normalizeTimestamp,
 } from '@/shared/utils/videoCollect'
-import { useBiliAuth } from '@/store/useBiliAuth'
+import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 import VideoCollectPageShell from './VideoCollectPageShell.vue'
 

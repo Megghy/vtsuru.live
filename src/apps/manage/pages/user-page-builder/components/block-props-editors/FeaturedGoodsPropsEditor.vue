@@ -3,8 +3,8 @@ import { computed, ref, watch } from 'vue'
 
 import type { ResponsePointGoodModel } from '@/api/client-types'
 import { GoodsStatus } from '@/api/generated/model'
-import { fetchPublicPointGoods } from '@/apps/user-page/api'
-import type { BlockNode } from '@/apps/user-page/block/schema'
+import { fetchPublicPointGoods } from '@/domains/user-page/api'
+import type { BlockNode } from '@/domains/user-page/block/schema'
 import { Button } from '@/shared/ui/button'
 import { Checkbox } from '@/shared/ui/checkbox'
 import { FormField } from '@/shared/ui/form-field'
@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { SettingRow } from '@/shared/ui/setting-row'
 import { Switch } from '@/shared/ui/switch'
 
-import PropsGrid from '../PropsGrid.vue'
+import PropsGrid from '../editors/PropsGrid.vue'
 import { useBlockPropsEditor } from './useBlockPropsEditor'
 
 const props = defineProps<{ block: BlockNode }>()

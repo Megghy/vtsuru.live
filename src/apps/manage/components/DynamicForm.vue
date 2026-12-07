@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Info24Filled from '@vicons/fluent/es/Info24Filled'
+import { Info } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import { UploadConfig } from '@/api/account'
@@ -575,7 +575,7 @@ onBeforeUnmount(() => {
             <TooltipProvider v-if="item.description">
               <Tooltip>
                 <TooltipTrigger as-child>
-                  <Info24Filled class="size-3.5 text-muted-foreground/70 cursor-help" />
+                  <Info class="size-3.5 text-muted-foreground/70 cursor-help" />
                 </TooltipTrigger>
                 <TooltipContent>
                   <p class="text-xs">{{ item.description }}</p>

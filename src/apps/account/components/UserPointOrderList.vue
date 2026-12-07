@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import ArrowDownload24Regular from '@vicons/fluent/es/ArrowDownload24Regular'
-import ArrowSync24Regular from '@vicons/fluent/es/ArrowSync24Regular'
-import CheckmarkCircle24Regular from '@vicons/fluent/es/CheckmarkCircle24Regular'
-import DismissCircle24Regular from '@vicons/fluent/es/DismissCircle24Regular'
-import Open24Regular from '@vicons/fluent/es/Open24Regular'
-import Prohibited24Regular from '@vicons/fluent/es/Prohibited24Regular'
-import Timer24Regular from '@vicons/fluent/es/Timer24Regular'
-import VehicleTruck24Regular from '@vicons/fluent/es/VehicleTruck24Regular'
+import {
+  Ban as Prohibited24Regular,
+  CircleCheck as CheckmarkCircle24Regular,
+  CircleX as DismissCircle24Regular,
+  Download as ArrowDownload24Regular,
+  ExternalLink as Open24Regular,
+  RefreshCw as ArrowSync24Regular,
+  Timer as Timer24Regular,
+  Truck as VehicleTruck24Regular,
+} from 'lucide-vue-next'
 import type { Component } from 'vue'
 import { computed, ref, watch } from 'vue'
 
@@ -14,9 +16,9 @@ import type { ResponsePointOrder2UserModel } from '@/api/generated/model'
 import { GoodsTypes, PointOrderStatus } from '@/api/generated/model'
 import { getApiPointUserOrderAttachment } from '@/api/generated/point/point'
 import { toast } from '@/shared/utils'
-import AddressDisplay from '@/shared/components/points/AddressDisplay.vue'
-import PointGoodsItem from '@/shared/components/points/PointGoodsItem.vue'
-import ServiceOrderPanel from '@/shared/components/points/ServiceOrderPanel.vue'
+import AddressDisplay from '@/domains/points/AddressDisplay.vue'
+import PointGoodsItem from '@/domains/points/PointGoodsItem.vue'
+import ServiceOrderPanel from '@/domains/points/ServiceOrderPanel.vue'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { Empty } from '@/shared/ui/empty'

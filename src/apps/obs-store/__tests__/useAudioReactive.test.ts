@@ -2,9 +2,9 @@ import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
 
-import { createAudioGate } from '@/shared/pngtuber/audioGate'
-import { useAudioReactive } from '@/shared/pngtuber/useAudioReactive'
-import type { UseAudioReactiveOptions } from '@/shared/pngtuber/useAudioReactive'
+import { createAudioGate } from '@/domains/pngtuber/audioGate'
+import { useAudioReactive } from '@/domains/pngtuber/useAudioReactive'
+import type { UseAudioReactiveOptions } from '@/domains/pngtuber/useAudioReactive'
 
 vi.mock('worker-timers', () => ({
   setInterval: (callback: () => void, delay: number) => window.setInterval(callback, delay),

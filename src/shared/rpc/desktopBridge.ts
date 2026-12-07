@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 
-import { isTauri } from '@/shared/config/api'
+import { isTauri } from '@/shared/platform'
 import type { RpcClient, RpcHealth } from '@/shared/rpc/client'
 import { connectLocalFetcher, probeLocalFetcher } from '@/shared/rpc/client'
 import type {
@@ -47,8 +47,27 @@ function clearRpcConnection(errorMessage?: string | null) {
   desktopBridgeError.value = errorMessage ?? null
 }
 
-async function getRegistry() {
-  return import('@/apps/client/rpc/internalActionRegistry')
+interface DesktopHostActions {
+  executeHostCapabilities(): Promise<RpcCapabilitiesResult>
+  executeHostHttpRequest(req: RpcHttpRequest): Promise<RpcHttpResponse>
+  executeHostStreamProxy(req: RpcStreamProxyRequest): Promise<RpcStreamProxyResult>
+  executeClientInternalAction<T>(action: string, payload: unknown, context: { origin: string; writeAllowed: boolean }): Promise<T>
+  executeHostFsGetDirs(scope: string): Promise<string[]>
+  executeHostFsPickAndAuthorizeDir(scope: string): Promise<string | null>
+  executeHostFsRemoveAuthorizedDir(dir: string, scope: string): Promise<string[]>
+  executeHostFsScan(scope: string, extensions?: string[]): Promise<RpcLocalFileEntry[]>
+  executeHostFsResolveUrl(query: RpcFsResolveQuery): Promise<string | null>
+}
+
+let loadHostActions: (() => Promise<DesktopHostActions>) | undefined
+
+export function setDesktopHostRegistryLoader(loader: () => Promise<DesktopHostActions>) {
+  loadHostActions = loader
+}
+
+async function getRegistry(): Promise<DesktopHostActions> {
+  if (!loadHostActions) throw new Error('Desktop host actions are not registered')
+  return loadHostActions()
 }
 
 export async function refreshDesktopBridgeAvailability(force = false): Promise<boolean> {

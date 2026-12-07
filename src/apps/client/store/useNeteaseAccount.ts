@@ -6,8 +6,8 @@ import type { CookieCloudConfig } from '@/apps/client/utils/cookieCloud'
 import { fetchNeteaseCookieFromCloud } from '@/apps/client/utils/cookieCloud'
 import { isTauri } from '@/shared/config/api'
 import { clientCapabilities, initClientVersion } from '@/shared/config/clientVersion'
-import type { NeteaseAccountStatus } from '@/shared/music/localMusicBridge'
-import { getDesktopNeteaseStatus, invalidateDesktopNeteaseStatusCache } from '@/shared/music/localMusicBridge'
+import type { NeteaseAccountStatus } from '@/domains/music/localMusicBridge'
+import { getDesktopNeteaseStatus, invalidateDesktopNeteaseStatusCache } from '@/domains/music/localMusicBridge'
 
 export interface NeteaseQrCreateResult {
   unikey: string

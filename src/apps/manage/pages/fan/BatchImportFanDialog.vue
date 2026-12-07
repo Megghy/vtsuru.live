@@ -10,7 +10,7 @@ import {
   batchImportFanProfiles,
   FAN_RELATION_STAGES,
 } from '@/api/fanProfile'
-import { useFilePicker } from '@/composables/useFilePicker'
+import { useFilePicker } from '@/shared/composables/useFilePicker'
 import { broadcastFanProfileSync } from '@/shared/composables/useFanProfileSync'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { Alert, AlertDescription } from '@/shared/ui/alert'

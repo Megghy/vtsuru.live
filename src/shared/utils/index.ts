@@ -1,4 +1,4 @@
-import SquareArrowForward24Filled from '@vicons/fluent/es/SquareArrowForward24Filled'
+import { SquareArrowOutUpRight as SquareArrowForward24Filled } from 'lucide-vue-next'
 import { usePreferredDark } from '@vueuse/core'
 import type { Component, VNode } from 'vue'
 import { computed, h, reactive, ref } from 'vue'
@@ -13,8 +13,8 @@ import { SongPlatform } from '@/api/generated/model'
 import { getVtsuruApiUrl } from '@/shared/config'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { Button } from '@/shared/ui/button'
-import FiveSingIcon from '@/svgs/fivesing.svg'
-import NeteaseIcon from '@/svgs/netease.svg'
+import FiveSingIcon from '@/assets/svgs/fivesing.svg'
+import NeteaseIcon from '@/assets/svgs/netease.svg'
 
 const isPreferredDark = usePreferredDark()
 export const themeType = usePersistedStorage('Settings.Theme', ThemeType.Auto)

@@ -3,7 +3,7 @@ import { Image, Upload, X } from 'lucide-vue-next'
 
 import type { LiveControl } from '@/apps/client/composables/useLiveControl'
 import { roomInfo } from '@/apps/client/data/info'
-import { useFilePicker } from '@/composables/useFilePicker'
+import { useFilePicker } from '@/shared/composables/useFilePicker'
 import { Button } from '@/shared/ui/button'
 import { ImagePreview } from '@/shared/ui/image-preview'
 

@@ -5,7 +5,7 @@ import { Badge } from '@/shared/ui/badge'
 import { FormField } from '@/shared/ui/form-field'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { Slider } from '@/shared/ui/slider'
-import { useSpeechService } from '@/store/useSpeechService'
+import { useSpeechService } from '@/domains/danmaku/useSpeechService'
 
 defineProps<{
   audioOutputDevices: Array<{ label: string; value: string }>

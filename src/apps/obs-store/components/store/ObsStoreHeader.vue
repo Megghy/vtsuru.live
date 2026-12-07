@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Search24Regular from '@vicons/fluent/es/Search24Regular'
+import { Search } from 'lucide-vue-next'
 import { computed } from 'vue'
 
 import { OBS_CATEGORIES, getCategoryCounts, obsComponentList } from '@/apps/obs-store/registry'
@@ -50,7 +50,7 @@ const statusOptions: { label: string; value: ObsComponentStatus | 'all' }[] = [
       </div>
 
       <div class="relative w-[260px] shrink-0 max-md:w-full">
-        <Search24Regular
+        <Search
           class="size-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
         />
         <Input
@@ -78,6 +78,7 @@ const statusOptions: { label: string; value: ObsComponentStatus | 'all' }[] = [
           <component
             :is="cat.icon"
             v-if="cat.icon"
+            class="size-3.5"
           />
           <span>{{ cat.name }}</span>
           <span

@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import Add20Filled from '@vicons/fluent/es/Add20Filled'
-import Delete20Filled from '@vicons/fluent/es/Delete20Filled'
+import { Plus, Trash2 } from 'lucide-vue-next'
 import { ref } from 'vue'
 
 import { Badge } from '@/shared/ui/badge'
@@ -12,7 +11,7 @@ import { NumberField } from '@/shared/ui/number-field'
 import { Separator } from '@/shared/ui/separator'
 import { Switch } from '@/shared/ui/switch'
 import { Tag } from '@/shared/ui/tag'
-import { useSpeechService } from '@/store/useSpeechService'
+import { useSpeechService } from '@/domains/danmaku/useSpeechService'
 
 const { settings } = useSpeechService()
 
@@ -206,7 +205,7 @@ function removeReplacement(index: number) {
             class="w-7 p-0 text-destructive hover:bg-destructive/10 shrink-0"
             @click="removeReplacement(i)"
           >
-            <Delete20Filled class="size-3.5" />
+            <Trash2 class="size-3.5" />
           </Button>
         </div>
       </div>
@@ -215,7 +214,7 @@ function removeReplacement(index: number) {
         class="gap-1 w-fit"
         @click="addReplacement"
       >
-        <Add20Filled class="size-3.5" />
+        <Plus class="size-3.5" />
         添加规则
       </Button>
     </FormField>

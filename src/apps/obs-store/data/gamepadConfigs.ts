@@ -1,7 +1,7 @@
 import type { Component } from 'vue'
 import { defineAsyncComponent, markRaw } from 'vue'
 
-import type { AllGamepadConfigs, GamepadType } from '@/types/gamepad'
+import type { AllGamepadConfigs, GamepadType } from '@/shared/types/gamepad'
 
 const asyncSvg = (loader: () => Promise<{ default: Component }> | Promise<Component>) =>
   markRaw(defineAsyncComponent(loader as () => Promise<Component>))

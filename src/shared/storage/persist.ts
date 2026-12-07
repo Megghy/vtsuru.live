@@ -1,3 +1,5 @@
+import { createTauriLazyStore, isTauri } from '@/shared/platform'
+
 import type { RemovableRef, StorageLikeAsync, UseStorageAsyncOptions } from '@vueuse/core'
 import { useStorageAsync } from '@vueuse/core'
 import { createStore, del, entries as idbEntries, get, set } from 'idb-keyval'
@@ -31,7 +33,7 @@ let tauriStorePromise: Promise<TauriStoreAdapter> | null = null
 interface TauriStoreAdapter {
   get: <T>(key: string) => Promise<T | undefined>
   set: (key: string, value: unknown) => Promise<void>
-  delete: (key: string) => Promise<void>
+  delete: (key: string) => Promise<boolean>
   keys: () => Promise<string[]>
   entries: () => Promise<[string, unknown][]>
   clear: () => Promise<void>
@@ -42,13 +44,6 @@ export function canonicalizePersistKey(key: string): string {
   const raw = key.trim()
   if (!raw) throw new Error('[persist] key 不能为空')
   return LEGACY_TO_CANONICAL.get(raw) ?? raw
-}
-
-function isTauriRuntime(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    ('__TAURI__' in window || '__TAURI_INTERNAL__' in window || '__TAURI_INTERNALS__' in window)
-  )
 }
 
 function decodeStoredValue(value: unknown): unknown {
@@ -72,13 +67,7 @@ function encodeForVueUse(value: unknown): string {
 
 async function getTauriStore(): Promise<TauriStoreAdapter> {
   if (!tauriStorePromise) {
-    tauriStorePromise = (async () => {
-      const { LazyStore } = await import('@tauri-apps/plugin-store')
-      return new LazyStore('vtsuru.data.json', {
-        autoSave: true,
-        defaults: {},
-      }) as unknown as TauriStoreAdapter
-    })()
+    tauriStorePromise = createTauriLazyStore('vtsuru.data.json', { autoSave: true, defaults: {} })
   }
   return tauriStorePromise
 }
@@ -90,7 +79,7 @@ async function resolvePersistBackend(): Promise<PersistBackend> {
       if (typeof window === 'undefined') {
         throw new TypeError('[persist] window 未定义，无法使用持久化存储')
       }
-      if (isTauriRuntime()) return 'tauri'
+      if (isTauri()) return 'tauri'
       if (typeof indexedDB === 'undefined') return 'local'
 
       try {

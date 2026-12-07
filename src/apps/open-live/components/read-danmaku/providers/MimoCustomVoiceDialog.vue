@@ -7,7 +7,7 @@ import { postApiTtsMimoVoicesCustom } from '@/api/generated/tts/tts'
 import { GetHeaders } from '@/api/query'
 import { createMimoClient, synthesizeMimoTts, type MimoTtsRequest } from '@/apps/open-live/voice-providers/ai-client'
 import { normalizeMimoAudioMime, saveVoiceAudio } from '@/apps/open-live/voice-providers/mimo-voice-store'
-import { useFilePicker } from '@/composables/useFilePicker'
+import { useFilePicker } from '@/shared/composables/useFilePicker'
 import { getTtsApiUrl } from '@/shared/config'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
@@ -16,7 +16,7 @@ import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { Textarea } from '@/shared/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { useSpeechService } from '@/store/useSpeechService'
+import { useSpeechService } from '@/domains/danmaku/useSpeechService'
 
 interface EditVoice {
   id: number
