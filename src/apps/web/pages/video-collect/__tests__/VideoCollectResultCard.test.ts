@@ -9,6 +9,8 @@ describe('VideoCollectResultCard.vue', () => {
     info: {
       bvid: 'BV1xx411c7mD',
       status: VideoStatus.Accepted,
+      watched: false,
+      page: 1,
       senders: [
         {
           sendAt: 1700000000000,

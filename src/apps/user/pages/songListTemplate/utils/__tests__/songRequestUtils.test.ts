@@ -78,6 +78,7 @@ function createSong(
     url: '',
     tags: [],
     aliases: [],
+    lyricOffsetMs: 0,
     createTime: 0,
     updateTime: 0,
     options: options

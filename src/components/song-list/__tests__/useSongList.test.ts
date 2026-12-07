@@ -71,6 +71,7 @@ function makeSong(key: string, name: string, sortOrder = 0, extra?: Partial<Resp
     url: '',
     tags: [],
     aliases: [],
+    lyricOffsetMs: 0,
     createTime: 0,
     updateTime: 0,
     sortOrder,

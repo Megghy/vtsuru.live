@@ -255,6 +255,7 @@ export function parsedRowsToSongsInfo(rows: ParsedSongCsvRow[]): ResponseSongMod
     proficiency: r.proficiency,
     keyShift: r.keyShift,
     instrumentalUrl: r.instrumentalUrl,
+    lyricOffsetMs: 0,
     createTime: now,
     updateTime: now,
   }))

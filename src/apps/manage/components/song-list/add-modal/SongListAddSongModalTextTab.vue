@@ -117,6 +117,7 @@ function parseLines() {
         tags,
         aliases: [],
         description,
+        lyricOffsetMs: 0,
         createTime: now,
         updateTime: now,
       },

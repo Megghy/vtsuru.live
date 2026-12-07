@@ -90,6 +90,8 @@ export function createSampleVideoCollectItems(nowMs = Date.now()): ReponseVideoC
       info: {
         bvid: 'BV1Sample0001',
         status: VideoStatus.Accepted,
+        watched: false,
+        page: 1,
         senders: [
           {
             sendAt: nowMs - 3600_000,
@@ -121,6 +123,8 @@ export function createSampleVideoCollectItems(nowMs = Date.now()): ReponseVideoC
       info: {
         bvid: 'BV1Sample0002',
         status: VideoStatus.Accepted,
+        watched: false,
+        page: 1,
         senders: [
           {
             sendAt: nowMs - 1800_000,
@@ -152,6 +156,8 @@ export function createSampleVideoCollectItems(nowMs = Date.now()): ReponseVideoC
       info: {
         bvid: 'BV1Sample0003',
         status: VideoStatus.Accepted,
+        watched: false,
+        page: 1,
         senders: [
           {
             sendAt: nowMs - 900_000,
