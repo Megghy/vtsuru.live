@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, toRaw, watch } from 'vue'
 
-import { ACCOUNT } from '@/api/account'
+import { ACCOUNT, logoutAccount } from '@/api/account'
 import { cookie } from '@/api/auth'
 import {
   getApiBiliAuthInfo,
@@ -10,7 +10,7 @@ import {
 } from '@/api/generated/bili-auth-v2/bili-auth-v2'
 import type { ResponseBiliAuthModel } from '@/api/generated/model'
 import { getApiPointGetGoods, getApiPointUserGetPoint } from '@/api/generated/point/point'
-import { usePersistedStorage } from '@/shared/storage/persist'
+import { persistedFlush, persistedSetJson, usePersistedStorage } from '@/shared/storage/persist'
 
 export const useBiliAuth = defineStore('BiliAuth', () => {
   const sessionAuth = ref<ResponseBiliAuthModel>({} as ResponseBiliAuthModel)
@@ -208,7 +208,7 @@ export const useBiliAuth = defineStore('BiliAuth', () => {
     return []
   }
 
-  function logout() {
+  async function logout() {
     sessionAuth.value = {} as ResponseBiliAuthModel
     biliTokens.value = biliTokens.value.filter((t) => t.token != currentToken.value)
     currentToken.value = ''
@@ -216,6 +216,19 @@ export const useBiliAuth = defineStore('BiliAuth', () => {
     replacementToken.value = null
     isInvalid.value = false
     console.log('[bili-auth] 已登出 Bilibili 认证')
+    await nextTick()
+    await Promise.all([
+      persistedSetJson('Bili.Auth.Tokens', toRaw(biliTokens.value)),
+      persistedSetJson('Bili.Auth.Selected', ''),
+    ])
+    await persistedFlush()
+  }
+
+  async function signOut(options?: { redirectTo?: string }) {
+    if (!usesAccountIdentity.value) {
+      await logout()
+    }
+    await logoutAccount(options)
   }
 
   return {
@@ -241,5 +254,6 @@ export const useBiliAuth = defineStore('BiliAuth', () => {
     finishLegacyMigration,
     rotateSession,
     logout,
+    signOut,
   }
 })

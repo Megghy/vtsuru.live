@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import * as accountModule from '@/api/account'
 import { ACCOUNT } from '@/api/account'
 import { cookie } from '@/api/auth'
 import * as queryModule from '@/api/query'
@@ -12,7 +13,10 @@ vi.mock('@/api/query', () => ({
   QueryPostAPI: vi.fn(),
   QueryPostAPIWithParams: vi.fn(),
 }))
-vi.mock('@/api/account', async () => ({ ACCOUNT: (await import('vue')).ref({}) }))
+vi.mock('@/api/account', async () => ({
+  ACCOUNT: (await import('vue')).ref({}),
+  logoutAccount: vi.fn(),
+}))
 vi.mock('@/api/auth', async () => ({ cookie: (await import('vue')).ref(undefined) }))
 
 describe('useBiliAuth Store 测试', () => {
@@ -206,5 +210,24 @@ describe('useBiliAuth Store 测试', () => {
     expect(await oldRequest).toBe(false)
     expect(store.biliAuth.id).toBe(2)
     expect(store.biliTokens.some((item) => item.id === 919191)).toBe(false)
+  })
+
+  it('站内身份登出时不清除已保存的独立快捷账号，独立身份登出时清理当前凭据', async () => {
+    const store = useBiliAuth()
+    store.currentToken = 'standalone-token'
+    store.biliTokens = [{ id: 1, uId: 2, name: '快捷账号', token: 'standalone-token' }]
+    cookie.value = { cookie: 'site-cookie', refreshDate: Date.now() }
+
+    await store.signOut({ redirectTo: '/bili-auth' })
+    expect(store.biliTokens).toHaveLength(1)
+    expect(store.currentToken).toBe('standalone-token')
+    expect(accountModule.logoutAccount).toHaveBeenCalledWith({ redirectTo: '/bili-auth' })
+
+    vi.mocked(accountModule.logoutAccount).mockClear()
+    cookie.value = undefined
+    await store.signOut()
+    expect(store.biliTokens).toEqual([])
+    expect(store.currentToken).toBe('')
+    expect(accountModule.logoutAccount).toHaveBeenCalledWith(undefined)
   })
 })

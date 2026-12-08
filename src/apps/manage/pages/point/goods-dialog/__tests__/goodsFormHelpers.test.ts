@@ -49,10 +49,12 @@ function makeResponseGoods(overrides?: Partial<ResponsePointGoodModel>): Respons
     hasGuardFreePrivilege: false,
     allowGuardLevel: GuardLevel.Jianzhang,
     grantOnly: false,
+    showGrantOnlyInShop: false,
     setting: {
       allowGuardLevel: GuardLevel.Jianzhang,
       allowGuardFreeMinLevel: GuardLevel.None,
       grantOnly: false,
+      showGrantOnlyInShop: false,
     },
     virtualKeys: [],
     keySelectionMode: VirtualKeySelectionMode.None,
@@ -198,7 +200,7 @@ describe('goodsFormHelpers', () => {
     expect(base.privateAttachments).toHaveLength(1)
   })
 
-  it('仅限定向发放模式下跳过商城自助兑换校验，且预览卡片不展示舰长免费与折扣状态', () => {
+  it('仅限定向发放模式下跳过商城自助兑换校验，支持公开展示开关且预览卡片不可兑换', async () => {
     const draft = initGoodsDraft(
       makeResponseGoods({
         price: 520902,
@@ -207,6 +209,7 @@ describe('goodsFormHelpers', () => {
         maxBuyCount: 0,
         setting: {
           grantOnly: true,
+          showGrantOnlyInShop: true,
           guardFreeMonths: [
             { year: 2026, month: 12 },
             { year: 2026, month: 12 },
@@ -223,9 +226,22 @@ describe('goodsFormHelpers', () => {
 
     const preview = buildPreviewGoods(draft.model)
     expect(preview.grantOnly).toBe(true)
+    expect(preview.showGrantOnlyInShop).toBe(true)
     expect(preview.canFreeBuy).toBe(false)
     expect(preview.hasGuardFreePrivilege).toBe(false)
     expect(preview.allowGuardLevel).toBe(GuardLevel.None)
     expect(preview.isOnDiscount).toBe(false)
+    expect(preview.canPurchase).toBe(false)
+
+    // 关闭 grantOnly 后提交载荷应归一清理 showGrantOnlyInShop
+    draft.model.goods.setting.grantOnly = false
+    const payload = await buildGoodsSubmitPayload({
+      model: draft.model,
+      subItemCoverFiles: {},
+      privateAttachments: [],
+      shouldWatermarkCover: false,
+    })
+    expect(payload.setting.grantOnly).toBe(false)
+    expect(payload.setting.showGrantOnlyInShop).toBe(false)
   })
 })

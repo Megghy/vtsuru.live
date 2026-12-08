@@ -3,6 +3,7 @@ import {
   Ban as Prohibited24Regular,
   CircleCheck as CheckmarkCircle24Regular,
   CircleX as DismissCircle24Regular,
+  Copy,
   Download as ArrowDownload24Regular,
   ExternalLink as Open24Regular,
   RefreshCw as ArrowSync24Regular,
@@ -15,7 +16,8 @@ import { computed, ref, watch } from 'vue'
 import type { ResponsePointOrder2UserModel } from '@/api/generated/model'
 import { GoodsTypes, PointOrderStatus } from '@/api/generated/model'
 import { getApiPointUserOrderAttachment } from '@/api/generated/point/point'
-import { toast } from '@/shared/utils'
+import { useBiliAuth } from '@/domains/auth/useBiliAuth'
+import { copyToClipboard, toast } from '@/shared/utils'
 import AddressDisplay from '@/domains/points/AddressDisplay.vue'
 import PointGoodsItem from '@/domains/points/PointGoodsItem.vue'
 import ServiceOrderPanel from '@/domains/points/ServiceOrderPanel.vue'
@@ -33,6 +35,7 @@ const props = defineProps<{
   orders: ResponsePointOrder2UserModel[]
 }>()
 
+const auth = useBiliAuth()
 const detail = ref<ResponsePointOrder2UserModel>()
 const showDetail = ref(false)
 const serviceDetail = ref<ResponsePointOrder2UserModel>()
@@ -69,6 +72,12 @@ function openDetail(order: ResponsePointOrder2UserModel) {
   showDetail.value = true
 }
 
+function openOrder(order: ResponsePointOrder2UserModel) {
+  openDetail(order)
+}
+
+defineExpose({ openOrder })
+
 function statusLabel(order: ResponsePointOrder2UserModel) {
   return order.type === GoodsTypes.Service && order.status === PointOrderStatus.Pending
     ? '待接单'
@@ -91,7 +100,10 @@ const downloadingAttachmentId = ref<number | null>(null)
 async function downloadPrivateAttachment(orderId: number, fileId: number) {
   downloadingAttachmentId.value = fileId
   try {
-    const res = await getApiPointUserOrderAttachment({ orderId, fileId })
+    const res = await getApiPointUserOrderAttachment(
+      { orderId, fileId },
+      { headers: Object.fromEntries(await auth.getBiliAuthHeaders()) },
+    )
     if (res.code === 200 && res.data) {
       window.open(res.data, '_blank', 'noopener,noreferrer')
     } else {
@@ -246,7 +258,7 @@ const safeCollectUrl = computed(() => resolveSafeCollectUrl(detail.value?.goods?
             {{ statusLabel(order) }}
           </Tag>
         </span>
-        <strong class="text-sm block">{{ order.goods.name }}</strong>
+        <strong class="text-sm block">{{ order.type === GoodsTypes.Service ? '服务 · ' : '' }}{{ order.goods.name }}</strong>
         <span
           v-if="order.selectedSubItems?.length"
           class="text-xs text-muted-foreground block mt-0.5 truncate"
@@ -410,7 +422,7 @@ const safeCollectUrl = computed(() => resolveSafeCollectUrl(detail.value?.goods?
                 <AddressDisplay :address="detail.address" />
                 <div
                   v-if="detail.trackingNumber"
-                  class="flex items-center gap-2 pt-2"
+                  class="flex items-center gap-2 pt-2 flex-wrap"
                 >
                   <Tag
                     size="small"
@@ -419,6 +431,15 @@ const safeCollectUrl = computed(() => resolveSafeCollectUrl(detail.value?.goods?
                     {{ detail.expressCompany || '物流单号' }}
                   </Tag>
                   <span class="font-mono text-foreground">{{ detail.trackingNumber }}</span>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    class="gap-1"
+                    @click="copyToClipboard(detail.trackingNumber, '已复制物流单号')"
+                  >
+                    <Copy class="size-3" />
+                    复制单号
+                  </Button>
                 </div>
                 <span
                   v-else

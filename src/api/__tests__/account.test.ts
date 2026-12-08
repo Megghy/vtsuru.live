@@ -41,6 +41,7 @@ vi.mock('@/api/generated/config/config', () => ({
 vi.mock('@/shared/storage/persist', () => {
   const { ref } = require('vue')
   return {
+    persistedFlush: vi.fn(),
     persistedRemoveItem: vi.fn(),
     usePersistedStorage: (_key: string, initial: unknown) => ref(initial),
   }
@@ -52,7 +53,15 @@ vi.mock('@/shared/utils', () => ({
 
 import { FunctionTypes } from '@/api/generated/model'
 
-import { ACCOUNT, GetSelfAccount, PatchSetting, SaveTemplateSettings, Self, SetFunctionEnabled } from '../account'
+import {
+  ACCOUNT,
+  GetSelfAccount,
+  logoutAccount,
+  PatchSetting,
+  SaveTemplateSettings,
+  Self,
+  SetFunctionEnabled,
+} from '../account'
 import { cookie } from '../auth'
 
 describe('account Self, GetSelfAccount, and granular settings sync', () => {
@@ -155,5 +164,39 @@ describe('account Self, GetSelfAccount, and granular settings sync', () => {
     const ok = await SetFunctionEnabled(FunctionTypes.Point, true)
     expect(ok).toBe(true)
     expect(ACCOUNT.value.settings.enableFunctions).toEqual([FunctionTypes.SongList, FunctionTypes.Point])
+  })
+
+  it('logoutAccount 后在途的 GetSelfAccount 与 refreshCookie 不会写回登录态，且仅允许同源重定向', async () => {
+    const assign = vi.fn()
+    const reload = vi.fn()
+    vi.stubGlobal('window', {
+      location: { origin: 'https://vtsuru.live', assign, reload },
+    })
+
+    let resolveSelf!: (value: unknown) => void
+    mocks.postApiAccountSelf.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveSelf = resolve
+        }),
+    )
+
+    cookie.value = { cookie: 'old-cookie', refreshDate: Date.now() }
+    const pendingSelf = GetSelfAccount()
+    await vi.waitFor(() => expect(resolveSelf).toBeDefined())
+
+    await logoutAccount({ redirectTo: '//evil.example/phish' })
+    expect(assign).not.toHaveBeenCalled()
+    expect(reload).toHaveBeenCalledTimes(1)
+
+    resolveSelf({ code: 200, message: 'ok', data: { id: 901, name: 'Stale', settings: {} } })
+    expect(await pendingSelf).toBeUndefined()
+    expect(ACCOUNT.value.id).toBeUndefined()
+    expect(cookie.value).toBeUndefined()
+
+    await logoutAccount({ redirectTo: '/bili-auth?redirect=%2Fmanage%2Fuser%2Fsettings' })
+    expect(assign).toHaveBeenCalledWith('/bili-auth?redirect=%2Fmanage%2Fuser%2Fsettings')
+
+    vi.unstubAllGlobals()
   })
 })

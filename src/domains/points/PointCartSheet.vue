@@ -44,9 +44,14 @@ function simpleMax(good: ResponsePointGoodModel) {
   return Math.min((good.maxBuyCount ?? 100000) - (good.purchasedCount ?? 0), good.count ?? 100000)
 }
 
+function isGrantOnlyGood(good: ResponsePointGoodModel | undefined): boolean {
+  return Boolean(good?.grantOnly || good?.setting?.grantOnly)
+}
+
 /** 礼物信息可能在加入后变化,结算前逐项按最新数据校验 */
 function lineError(item: PointCartItem, good: ResponsePointGoodModel | undefined) {
   if (!good) return '礼物已下架或不存在'
+  if (isGrantOnlyGood(good)) return '仅限定向发放，不可积分兑换'
   if (!good.canPurchase) return good.cannotPurchaseReason || '当前无法兑换'
   if (!item.selectedSubItems?.length) return item.count > simpleMax(good) ? '超出库存或限购' : ''
   const subMap = new Map((good.subItems ?? []).map((s) => [Number(s.id), s]))
@@ -66,8 +71,9 @@ const lines = computed(() =>
     return {
       item,
       good,
+      isGrantOnly: isGrantOnlyGood(good),
       error: lineError(item, good),
-      ...(good ? evaluateSelection(good, item) : { cost: 0, needAddress: false }),
+      ...(good && !isGrantOnlyGood(good) ? evaluateSelection(good, item) : { cost: 0, needAddress: false }),
       subText: item.selectedSubItems
         ?.map((s) => `${subNames.get(Number(s.subItemId)) ?? '未知款式'}×${s.quantity}`)
         .join('、'),
@@ -91,6 +97,7 @@ function updateCount(item: PointCartItem, count: number | null) {
 }
 
 async function checkout() {
+  if (checkoutError.value || isLoading.value) return
   isLoading.value = true
   try {
     const data = await postApiPointBuyBatch(
@@ -161,7 +168,12 @@ async function checkout() {
             <div class="flex-1 min-w-0 flex flex-col gap-1">
               <div class="flex-between gap-2">
                 <strong class="font-medium text-foreground truncate">{{ line.good?.name ?? '未知礼物' }}</strong>
-                <span class="font-mono text-primary shrink-0">{{ line.cost }} 分</span>
+                <span
+                  v-if="!line.isGrantOnly"
+                  class="font-mono text-primary shrink-0"
+                >
+                  {{ line.cost }} 分
+                </span>
               </div>
               <p
                 v-if="line.subText"
@@ -184,7 +196,7 @@ async function checkout() {
 
               <div class="flex items-center justify-end gap-1.5 mt-auto">
                 <NumberField
-                  v-if="line.good && !line.item.selectedSubItems?.length"
+                  v-if="line.good && !line.isGrantOnly && !line.item.selectedSubItems?.length"
                   :model-value="line.item.count"
                   :min="1"
                   :max="Math.max(simpleMax(line.good), 1)"
@@ -192,7 +204,7 @@ async function checkout() {
                   @update:model-value="updateCount(line.item, $event)"
                 />
                 <Button
-                  v-if="line.good"
+                  v-if="line.good && !line.isGrantOnly"
                   variant="ghost"
                   size="xs"
                   class="size-7"

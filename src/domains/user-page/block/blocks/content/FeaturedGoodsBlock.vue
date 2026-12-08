@@ -44,7 +44,16 @@ function isSoldOut(item: ResponsePointGoodModel) {
   return item.subItems?.length ? item.subItems.every((subItem) => subItem.count === 0) : item.count === 0
 }
 
+function isGrantOnly(item: ResponsePointGoodModel) {
+  return Boolean(item.grantOnly || item.setting?.grantOnly)
+}
+
+function isShowGrantOnlyInShop(item: ResponsePointGoodModel) {
+  return Boolean(item.showGrantOnlyInShop || item.setting?.showGrantOnlyInShop)
+}
+
 function price(item: ResponsePointGoodModel) {
+  if (isGrantOnly(item)) return '仅限发放'
   const prices = item.subItems?.length ? item.subItems.map((subItem) => subItem.price) : [item.price]
   const min = Math.min(...prices)
   const max = Math.max(...prices)
@@ -53,7 +62,9 @@ function price(item: ResponsePointGoodModel) {
 }
 
 const goods = computed(() => {
-  const available = (query.data.value ?? []).filter((item) => item.status === GoodsStatus.Normal)
+  const available = (query.data.value ?? []).filter(
+    (item) => item.status === GoodsStatus.Normal && (!isGrantOnly(item) || isShowGrantOnlyInShop(item)),
+  )
   if (selectedGoodsIds.value.length) {
     const byId = new Map(available.map((item) => [item.id, item]))
     return selectedGoodsIds.value.flatMap((id) => {
@@ -208,7 +219,7 @@ watch(
               size="xs"
               class="stock-tag absolute right-1.5 bottom-1.5"
             >
-              已售罄
+              {{ isGrantOnly(item) ? '已发完' : '已售罄' }}
             </Badge>
           </div>
           <div class="goods-copy p-2.5 grid gap-1">
@@ -222,7 +233,7 @@ watch(
             <div class="goods-meta flex-between text-xs mt-1">
               <span class="price font-bold text-primary">{{ price(item) }}</span>
               <span
-                v-if="showStock && !isSoldOut(item)"
+                v-if="showStock && !isSoldOut(item) && (!isGrantOnly(item) || (item.count != null && !item.subItems?.length))"
                 class="stock text-[10px] text-muted-foreground"
               >
                 {{ item.count == null || item.subItems?.length ? '有库存' : `剩余 ${item.count}` }}

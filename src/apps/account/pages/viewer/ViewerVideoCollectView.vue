@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { format } from 'date-fns'
-import { ExternalLink, Play, RefreshCw, Undo2 } from 'lucide-vue-next'
-import { onMounted, ref, watch } from 'vue'
+import { ExternalLink, Play, RefreshCw, Search, Undo2 } from 'lucide-vue-next'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { VideoStatus } from '@/api/generated/model'
@@ -14,6 +14,7 @@ import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
 import { Empty } from '@/shared/ui/empty'
+import { Input } from '@/shared/ui/input'
 import { Pagination } from '@/shared/ui/pagination'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
@@ -30,8 +31,22 @@ const items = ref<MyVideoSubmissionItem[]>([])
 const total = ref(0)
 const page = ref(1)
 const pageSize = 20
+const keyword = ref('')
 const statusFilter = ref<string>('all')
 const withdrawingKey = ref<string | null>(null)
+
+const filteredItems = computed(() => {
+  const kw = keyword.value.trim().toLowerCase()
+  if (!kw) return items.value
+  return items.value.filter(
+    (item) =>
+      item.video.video.title?.toLowerCase().includes(kw) ||
+      item.video.info.bvid?.toLowerCase().includes(kw) ||
+      item.owner.name?.toLowerCase().includes(kw) ||
+      item.video.video.ownerName?.toLowerCase().includes(kw) ||
+      item.tableName?.toLowerCase().includes(kw),
+  )
+})
 
 const previewOpen = ref(false)
 const previewItem = ref<MyVideoSubmissionItem | null>(null)
@@ -127,20 +142,30 @@ onMounted(() => {
       </template>
     </AccountPageHeader>
 
-    <Card class="p-3 flex-between flex-wrap gap-2">
-      <span class="text-xs text-muted-foreground">共 {{ total }} 条投稿记录</span>
-      <div class="w-40">
-        <Select v-model="statusFilter">
-          <SelectTrigger class="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部状态</SelectItem>
-            <SelectItem :value="String(VideoStatus.Pending)">待审核</SelectItem>
-            <SelectItem :value="String(VideoStatus.Accepted)">已通过</SelectItem>
-            <SelectItem :value="String(VideoStatus.Rejected)">已拒绝</SelectItem>
-          </SelectContent>
-        </Select>
+    <Card class="p-3 flex flex-col sm:flex-row sm:items-center gap-2.5">
+      <div class="relative flex-1 min-w-0">
+        <Search class="size-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+        <Input
+          v-model="keyword"
+          placeholder="筛选当前页：视频标题、BV 号、UP 主或主播..."
+          class="pl-8"
+        />
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="text-xs text-muted-foreground tabular-nums">共 {{ total }} 条</span>
+        <div class="w-36">
+          <Select v-model="statusFilter">
+            <SelectTrigger class="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">全部状态</SelectItem>
+              <SelectItem :value="String(VideoStatus.Pending)">待审核</SelectItem>
+              <SelectItem :value="String(VideoStatus.Accepted)">已通过</SelectItem>
+              <SelectItem :value="String(VideoStatus.Rejected)">已拒绝</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
     </Card>
 
@@ -155,18 +180,19 @@ onMounted(() => {
       />
     </div>
 
-    <Empty
-      v-else-if="items.length === 0"
-      description="暂无视频投稿记录"
-      class="py-12 rounded-lg border border-dashed border-border"
-    />
+    <template v-else>
+      <Empty
+        v-if="filteredItems.length === 0"
+        :description="items.length === 0 ? '暂无视频投稿记录' : '当前页没有匹配的投稿记录'"
+        class="py-12 rounded-lg border border-dashed border-border"
+      />
 
-    <div
-      v-else
-      class="space-y-3"
-    >
+      <div
+        v-else
+        class="space-y-3"
+      >
       <Card
-        v-for="item in items"
+        v-for="item in filteredItems"
         :key="`${item.tableId}-${item.video.info.bvid}`"
         class="p-3.5 flex flex-col sm:flex-row gap-3.5"
       >
@@ -308,6 +334,7 @@ onMounted(() => {
           </div>
         </div>
       </Card>
+      </div>
 
       <div
         v-if="total > pageSize"
@@ -320,7 +347,7 @@ onMounted(() => {
           @update:page="loadSubmissions"
         />
       </div>
-    </div>
+    </template>
 
     <BiliVideoPreviewDialog
       v-model:open="previewOpen"

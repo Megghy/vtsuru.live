@@ -66,7 +66,9 @@ async function loadSummary(notify = false) {
       getApiCheckinRanking({ vId: account.value.id, count: 10 }),
     ])
     if (goodsRes.status === 'fulfilled' && goodsRes.value.code === 200 && Array.isArray(goodsRes.value.data)) {
-      goodsCount.value = goodsRes.value.data.filter((item) => item.status === GoodsStatus.Normal).length
+      goodsCount.value = goodsRes.value.data.filter(
+        (item) => item.status === GoodsStatus.Normal && (!item.grantOnly || item.showGrantOnlyInShop),
+      ).length
     } else {
       goodsCount.value = 0
     }

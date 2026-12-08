@@ -84,6 +84,8 @@ async function loadOverview() {
     } else {
       toast.error(res.message || '加载我的粉丝名片失败')
     }
+  } catch (err) {
+    toast.error(`加载我的粉丝名片失败：${err instanceof Error ? err.message : String(err)}`)
   } finally {
     loading.value = false
   }
@@ -141,12 +143,16 @@ function openSubmitSuggested(st: ViewerSuggestedStreamer) {
 }
 
 async function handleWithdraw(streamerId: number) {
-  const res = await withdrawViewerFanCard(streamerId)
-  if (res.code === 200) {
-    toast.success('已撤回在该主播处的名片')
-    void loadOverview()
-  } else {
-    toast.error(res.message || '撤回失败')
+  try {
+    const res = await withdrawViewerFanCard(streamerId)
+    if (res.code === 200) {
+      toast.success('已撤回在该主播处的名片')
+      void loadOverview()
+    } else {
+      toast.error(res.message || '撤回失败')
+    }
+  } catch (err) {
+    toast.error(`撤回失败：${err instanceof Error ? err.message : String(err)}`)
   }
 }
 
@@ -376,14 +382,17 @@ onMounted(() => {
                   </Button>
                   <Popconfirm
                     title="确定撤回向该主播递交的名片吗？"
+                    positive-text="确认撤回"
+                    negative-text="取消"
                     @confirm="handleWithdraw(sub.streamerId)"
                   >
                     <Button
-                      size="xs"
+                      size="icon-xs"
                       variant="ghost"
                       class="text-muted-foreground hover:text-destructive"
+                      aria-label="撤回名片"
                     >
-                      <Trash2 class="size-3" />
+                      <Trash2 class="size-3.5" />
                     </Button>
                   </Popconfirm>
                 </div>

@@ -72,6 +72,7 @@ export function createDefaultGoodsModel(): GoodsModel {
         allowGuardLevel: GuardLevel.None,
         allowGuardFreeMinLevel: GuardLevel.None,
         grantOnly: false,
+        showGrantOnlyInShop: false,
       },
     },
     cover: [],
@@ -123,7 +124,11 @@ export function initGoodsDraft(item?: ResponsePointGoodModel, duplicateMode = fa
       allowGuardLevel: GuardLevel.None,
       allowGuardFreeMinLevel: GuardLevel.None,
       grantOnly: false,
+      showGrantOnlyInShop: false,
     }
+  } else {
+    copied.setting.grantOnly = Boolean(copied.setting.grantOnly)
+    copied.setting.showGrantOnlyInShop = Boolean(copied.setting.showGrantOnlyInShop)
   }
   copied.tags ??= []
   copied.virtualKeys ??= []
@@ -367,6 +372,8 @@ export async function buildGoodsSubmitPayload(params: {
   }
 
   if (g.setting) {
+    g.setting.grantOnly = Boolean(g.setting.grantOnly)
+    g.setting.showGrantOnlyInShop = Boolean(g.setting.grantOnly && g.setting.showGrantOnlyInShop)
     g.setting.privateFileIds =
       g.type === GoodsTypes.Virtual && privateAttachments.length > 0 ? privateAttachments.map((f) => f.id) : []
   }
@@ -413,6 +420,7 @@ export function buildPreviewGoods(model: GoodsModel): ResponsePointGoodModel {
 
   const coverUrl = model.cover[0]?.url || g.cover?.path
   const isGrantOnly = Boolean(g.setting?.grantOnly)
+  const isShowGrantOnlyInShop = isGrantOnly && Boolean(g.setting?.showGrantOnlyInShop)
   const hasGuardFree = !isGrantOnly && g.setting?.guardFreeMonths != null
   const previewGuardLevel = isGrantOnly ? GuardLevel.None : (g.setting?.allowGuardLevel ?? GuardLevel.None)
   const previewDiscountActive = !isGrantOnly && isDiscountActive
@@ -420,6 +428,7 @@ export function buildPreviewGoods(model: GoodsModel): ResponsePointGoodModel {
     allowGuardLevel: GuardLevel.None,
     allowGuardFreeMinLevel: GuardLevel.None,
     grantOnly: false,
+    showGrantOnlyInShop: false,
   }
   const previewSubItems: ResponseSubPointGoodsModel[] = (g.subItems ?? []).map((sub, idx) => {
     const subOriginal = sub.price ?? 0
@@ -469,13 +478,15 @@ export function buildPreviewGoods(model: GoodsModel): ResponsePointGoodModel {
     hasGuardFreePrivilege: hasGuardFree,
     allowGuardLevel: previewGuardLevel,
     grantOnly: isGrantOnly,
+    showGrantOnlyInShop: isShowGrantOnlyInShop,
     cover: coverUrl
       ? { id: g.cover?.id ?? 0, name: g.name || 'cover', path: coverUrl, size: 0, store: 'preview' }
       : undefined,
     purchasedCount: 0,
     soldCount: 0,
     hasPurchased: false,
-    canPurchase: true,
+    canPurchase: !isGrantOnly,
+    cannotPurchaseReason: isGrantOnly ? '仅限定向发放，不可积分兑换' : null,
     subItems: previewSubItems.length > 0 ? previewSubItems : null,
     collectUrl: g.collectUrl ?? undefined,
     virtualKeys: g.virtualKeys ?? [],

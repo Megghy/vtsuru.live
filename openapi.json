@@ -38101,6 +38101,7 @@
           "hasGuardFreePrivilege",
           "allowGuardLevel",
           "grantOnly",
+          "showGrantOnlyInShop",
           "purchasedCount",
           "soldCount",
           "hasPurchased",
@@ -38216,6 +38217,9 @@
             "$ref": "#/components/schemas/GuardLevel"
           },
           "grantOnly": {
+            "type": "boolean"
+          },
+          "showGrantOnlyInShop": {
             "type": "boolean"
           },
           "cover": {
@@ -40485,6 +40489,7 @@
           "hasGuardFreePrivilege",
           "allowGuardLevel",
           "grantOnly",
+          "showGrantOnlyInShop",
           "purchasedCount",
           "soldCount",
           "hasPurchased",
@@ -40634,6 +40639,9 @@
             "$ref": "#/components/schemas/GuardLevel"
           },
           "grantOnly": {
+            "type": "boolean"
+          },
+          "showGrantOnlyInShop": {
             "type": "boolean"
           },
           "cover": {
@@ -50770,7 +50778,8 @@
       },
       "TempRequestGoodsSetting": {
         "required": [
-          "grantOnly"
+          "grantOnly",
+          "showGrantOnlyInShop"
         ],
         "type": "object",
         "properties": {
@@ -50806,6 +50815,9 @@
             "nullable": true
           },
           "grantOnly": {
+            "type": "boolean"
+          },
+          "showGrantOnlyInShop": {
             "type": "boolean"
           }
         },

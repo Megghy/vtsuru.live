@@ -353,16 +353,34 @@ onMounted(() => {
           <!-- 顶部：主播信息 + 来源 + 状态 -->
           <div class="flex-between gap-2 text-xs">
             <div class="flex items-center gap-2 min-w-0">
-              <img
-                v-if="item.owner?.faceUrl"
-                :src="item.owner.faceUrl"
-                :alt="item.owner.name"
-                referrerpolicy="no-referrer"
-                class="size-5 rounded-full object-cover shrink-0 border border-border/60"
-              />
-              <span class="font-medium text-foreground truncate">
-                {{ item.owner?.name || '主播' }}
-              </span>
+              <RouterLink
+                v-if="item.owner?.name"
+                :to="{ name: 'user-index', params: { id: item.owner.name } }"
+                class="flex items-center gap-2 min-w-0 hover:text-primary transition-colors"
+              >
+                <img
+                  v-if="item.owner.faceUrl"
+                  :src="item.owner.faceUrl"
+                  :alt="item.owner.name"
+                  referrerpolicy="no-referrer"
+                  class="size-5 rounded-full object-cover shrink-0 border border-border/60"
+                />
+                <span class="font-medium text-foreground truncate hover:text-primary">
+                  {{ item.owner.name }}
+                </span>
+              </RouterLink>
+              <template v-else>
+                <img
+                  v-if="item.owner?.faceUrl"
+                  :src="item.owner.faceUrl"
+                  alt="主播"
+                  referrerpolicy="no-referrer"
+                  class="size-5 rounded-full object-cover shrink-0 border border-border/60"
+                />
+                <span class="font-medium text-foreground truncate">
+                  主播
+                </span>
+              </template>
               <Badge
                 variant="outline"
                 size="xs"
@@ -462,7 +480,7 @@ onMounted(() => {
                 v-else-if="item.status === RewardGrantStatus.Claimed"
                 variant="outline"
                 size="xs"
-                @click="router.push({ name: 'bili-user-orders' })"
+                @click="router.push({ name: 'bili-user-orders', query: item.orderId ? { orderId: String(item.orderId) } : undefined })"
               >
                 查看订单 #{{ item.orderId }}
               </Button>
@@ -792,7 +810,7 @@ onMounted(() => {
           >
             留在此页
           </Button>
-          <Button @click="(showResultDialog = false), router.push({ name: 'bili-user-orders' })">
+          <Button @click="(showResultDialog = false), router.push({ name: 'bili-user-orders', query: claimedOrder?.id ? { orderId: String(claimedOrder.id) } : undefined })">
             前往我的订单
           </Button>
         </DialogFooter>

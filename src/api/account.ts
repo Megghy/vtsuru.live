@@ -48,7 +48,7 @@ import type { ResponseAccountInfo } from '@/api/generated/model/responseAccountI
 import type { TempResponseAloginModel } from '@/api/generated/model/tempResponseAloginModel'
 import { getApiBaseUrl } from '@/shared/config'
 import { identifyAnalyticsUser, resetAnalyticsUser } from '@/shared/services/analytics'
-import { persistedRemoveItem } from '@/shared/storage/persist'
+import { persistedFlush, persistedRemoveItem } from '@/shared/storage/persist'
 import { message } from '@/shared/utils'
 
 import { broadcastAuthSync, cookie, onAuthSync } from './auth'
@@ -65,13 +65,33 @@ function suppressDevAutoLogin() {
   if (import.meta.env.DEV) sessionStorage.setItem(DEV_AUTO_LOGIN_SUPPRESSED_KEY, '1')
 }
 
-export function logoutAccount() {
+export async function logoutAccount(options?: { redirectTo?: string } | Event) {
+  authSessionEpoch += 1
+  inFlightGetSelf.clear()
+  inFlightRefreshCookie = undefined
   suppressDevAutoLogin()
   stopUpdateAccountLoop()
   resetAnalyticsUser()
   cookie.value = undefined
   ACCOUNT.value = {} as ResponseAccountInfo
   broadcastAuthSync({ type: 'logout' })
+  await persistedRemoveItem('Cookie')
+  await persistedFlush()
+  const redirectTo =
+    options && typeof options === 'object' && 'redirectTo' in options && typeof options.redirectTo === 'string'
+      ? options.redirectTo
+      : undefined
+  if (redirectTo) {
+    try {
+      const target = new URL(redirectTo, window.location.origin)
+      if (target.origin === window.location.origin && !redirectTo.startsWith('//') && !redirectTo.startsWith('/\\')) {
+        window.location.assign(`${target.pathname}${target.search}${target.hash}`)
+        return
+      }
+    } catch {
+      // 忽略无效跳转路径，回退当前页刷新
+    }
+  }
   window.location.reload()
 }
 
@@ -81,6 +101,7 @@ export const isLoggedIn = computed<boolean>(() => {
   return ACCOUNT.value.id > 0
 })
 
+let authSessionEpoch = 0
 const inFlightGetSelf = new Map<string, Promise<ResponseAccountInfo | undefined>>()
 let inFlightRefreshCookie: Promise<void> | undefined
 let isHandlingUnauthorized = false
@@ -90,9 +111,11 @@ export async function GetSelfAccount(token?: string): Promise<ResponseAccountInf
   const existing = inFlightGetSelf.get(flightKey)
   if (existing) return existing
 
+  const requestEpoch = authSessionEpoch
   const task = (async () => {
     if (cookie.value?.cookie || token) {
       const result = await Self(token)
+      if (requestEpoch !== authSessionEpoch) return undefined
       if (result.code == 200) {
         ACCOUNT.value = result.data
         isLoadingAccount.value = false
@@ -102,7 +125,10 @@ export async function GetSelfAccount(token?: string): Promise<ResponseAccountInf
         return result.data
       } else if (result.code == 401) {
         await persistedRemoveItem('JWT_Token')
+        if (requestEpoch !== authSessionEpoch) return undefined
         if (!token && !isHandlingUnauthorized) {
+          authSessionEpoch += 1
+          inFlightRefreshCookie = undefined
           isHandlingUnauthorized = true
           stopUpdateAccountLoop()
           cookie.value = undefined
@@ -122,7 +148,9 @@ export async function GetSelfAccount(token?: string): Promise<ResponseAccountInf
     isLoadingAccount.value = false
     return undefined
   })().finally(() => {
-    inFlightGetSelf.delete(flightKey)
+    if (inFlightGetSelf.get(flightKey) === task) {
+      inFlightGetSelf.delete(flightKey)
+    }
   })
 
   inFlightGetSelf.set(flightKey, task)
@@ -156,10 +184,12 @@ export function UpdateAccountLoop() {
 
 function refreshCookie(token?: string) {
   if (inFlightRefreshCookie) return inFlightRefreshCookie
-  inFlightRefreshCookie = postApiAccountRefreshToken(
+  const requestEpoch = authSessionEpoch
+  const task = postApiAccountRefreshToken(
     token ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
   )
     .then((data) => {
+      if (requestEpoch !== authSessionEpoch) return
       if (data.code == 200) {
         const nextCookie = {
           cookie: data.data,
@@ -174,13 +204,19 @@ function refreshCookie(token?: string) {
       console.warn('[vtsuru] 刷新Cookie失败', err)
     })
     .finally(() => {
-      inFlightRefreshCookie = undefined
+      if (inFlightRefreshCookie === task) {
+        inFlightRefreshCookie = undefined
+      }
     })
-  return inFlightRefreshCookie
+  inFlightRefreshCookie = task
+  return task
 }
 
 const stopAuthSync = onAuthSync((event) => {
   if (event.type === 'logout') {
+    authSessionEpoch += 1
+    inFlightGetSelf.clear()
+    inFlightRefreshCookie = undefined
     stopUpdateAccountLoop()
     cookie.value = undefined
     ACCOUNT.value = {} as ResponseAccountInfo
@@ -406,6 +442,9 @@ export async function Register(name: string, email: string, password: string, to
 export type AccountSession = TempResponseAloginModel
 
 export function applyAccountSession(session: AccountSession) {
+  authSessionEpoch += 1
+  inFlightGetSelf.clear()
+  inFlightRefreshCookie = undefined
   isHandlingUnauthorized = false
   ACCOUNT.value = session.account
   identifyAnalyticsUser(session.account)

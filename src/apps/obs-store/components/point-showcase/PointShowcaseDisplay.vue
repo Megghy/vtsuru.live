@@ -107,7 +107,7 @@ function isGoodSoldOut(item: ResponseBasePointGoodsModel) {
 const displayGoods = computed(() => {
   const list = state.value.useSampleData ? SAMPLE_POINT_GOODS : rawGoods.value
   return list
-    .filter((item) => item.status === GoodsStatus.Normal)
+    .filter((item) => item.status === GoodsStatus.Normal && (!item.grantOnly || item.showGrantOnlyInShop))
     .toSorted((a, b) => Number(b.isPinned) - Number(a.isPinned) || Number(isGoodSoldOut(a)) - Number(isGoodSoldOut(b)))
     .slice(0, maxItems.value)
 })
@@ -190,6 +190,7 @@ function getEffectivePrice(item: ResponseBasePointGoodsModel) {
 }
 
 function hasDiscount(item: ResponseBasePointGoodsModel) {
+  if (item.grantOnly) return false
   const effective = getEffectivePrice(item)
   return item.isOnDiscount && item.originalPrice > effective
 }
@@ -199,9 +200,9 @@ function formatPriceLabel(price: number) {
 }
 
 function getStockLabel(item: ResponseBasePointGoodsModel) {
-  if (isGoodSoldOut(item)) return '已兑完'
+  if (isGoodSoldOut(item)) return item.grantOnly ? '已发完' : '已兑完'
   if (item.count != null && !item.subItems?.length) return `剩余 ${item.count}`
-  return '可兑换'
+  return item.grantOnly ? '定向发放' : '可兑换'
 }
 </script>
 
@@ -290,16 +291,25 @@ function getStockLabel(item: ResponseBasePointGoodsModel) {
                   </p>
 
                   <div class="goods-price-row">
-                    <span class="price-current">
-                      <Coins class="price-icon" />
-                      {{ formatPriceLabel(getEffectivePrice(currentGood)) }}
-                    </span>
                     <span
-                      v-if="hasDiscount(currentGood)"
-                      class="price-original"
+                      v-if="currentGood.grantOnly"
+                      class="price-current"
                     >
-                      {{ currentGood.originalPrice }}
+                      <Gift class="price-icon" />
+                      仅限定向发放
                     </span>
+                    <template v-else>
+                      <span class="price-current">
+                        <Coins class="price-icon" />
+                        {{ formatPriceLabel(getEffectivePrice(currentGood)) }}
+                      </span>
+                      <span
+                        v-if="hasDiscount(currentGood)"
+                        class="price-original"
+                      >
+                        {{ currentGood.originalPrice }}
+                      </span>
+                    </template>
                   </div>
 
                   <div class="goods-tags">
@@ -310,7 +320,7 @@ function getStockLabel(item: ResponseBasePointGoodsModel) {
                       {{ getStockLabel(currentGood) }}
                     </span>
                     <span
-                      v-if="currentGood.maxBuyCount > 0"
+                      v-if="!currentGood.grantOnly && currentGood.maxBuyCount > 0"
                       class="meta-chip"
                     >
                       限兑 {{ currentGood.maxBuyCount }}

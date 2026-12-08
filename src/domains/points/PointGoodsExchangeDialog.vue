@@ -57,6 +57,7 @@ const emptyCover = `${IMGUR_URL}None.png?128w_128h_1c`
 // --- 基础派生 ---
 const hasSubItems = computed(() => (goods.value?.subItems?.length ?? 0) > 0)
 const isService = computed(() => goods.value?.type === GoodsTypes.Service)
+const isGrantOnly = computed(() => Boolean(goods.value?.grantOnly || goods.value?.setting?.grantOnly))
 const serviceConfig = computed(() => (isService.value ? goods.value?.serviceConfig : undefined))
 const inCart = computed(() => !!goods.value && !!cart.find(goods.value.id))
 
@@ -99,9 +100,9 @@ const stockText = computed(() => {
     return goods.value.count === 0 ? '缺货' : goods.value.count ? `余 ${goods.value.count}` : '库存不限'
   }
   if (!availableSubs.value.length) return '缺货'
-  const limited = availableSubs.value.filter((s) => s.count != null)
-  if (!limited.length) return '库存不限'
-  return `余 ${limited.reduce((acc, s) => acc + (s.count ?? 0), 0)}`
+  if (availableSubs.value.every((s) => s.count == null)) return '库存不限'
+  if (availableSubs.value.some((s) => s.count == null)) return '有库存'
+  return `余 ${availableSubs.value.reduce((acc, s) => acc + (s.count ?? 0), 0)}`
 })
 
 /** 当前选择,加入购物车与直接兑换共用 */
@@ -125,6 +126,7 @@ const needAddress = computed(() => evaluated.value.needAddress)
 const selectionError = computed(() => {
   const good = goods.value
   if (!good) return ''
+  if (isGrantOnly.value) return '仅限定向发放，不可积分兑换'
   if (!good.canPurchase) return good.cannotPurchaseReason || '当前无法兑换'
 
   if (hasSubItems.value) {
@@ -162,7 +164,7 @@ const buyError = computed(
 
 /** 已售 / 已购合并为一行摘要 */
 const statusSummary = computed(() => {
-  if (!goods.value) return []
+  if (!goods.value || isGrantOnly.value) return []
   const list: string[] = []
   if (goods.value.soldCount) list.push(`已售 ${goods.value.soldCount} 次`)
   if (goods.value.hasPurchased) {
@@ -301,6 +303,14 @@ const requestClose = () => {
             </DialogTitle>
             <div class="flex items-center gap-1.5 flex-wrap text-xs">
               <Badge
+                v-if="isGrantOnly"
+                variant="secondary"
+                size="xs"
+              >
+                仅限定向发放
+              </Badge>
+              <Badge
+                v-else
                 variant="default"
                 size="xs"
               >
@@ -328,9 +338,16 @@ const requestClose = () => {
       <ScrollArea class="flex-1 min-h-0 pr-4">
         <div class="space-y-3.5 text-xs">
           <Alert
+            v-if="isGrantOnly"
+            size="sm"
+            class="bg-muted/40 border-border/80"
+          >
+            <AlertDescription>该礼物仅限主播定向发放或上舰自动发放，不支持使用积分自助兑换。</AlertDescription>
+          </Alert>
+          <Alert
             size="sm"
             variant="warning"
-            v-if="rebuyWarning"
+            v-else-if="rebuyWarning"
           >
             <AlertDescription>{{ rebuyWarning }}</AlertDescription>
           </Alert>
@@ -352,6 +369,7 @@ const requestClose = () => {
             </Alert>
             <Alert
               size="sm"
+              v-if="!isGrantOnly"
               class="bg-muted/30 border-border/60"
             >
               <AlertDescription class="text-muted-foreground">
@@ -364,7 +382,7 @@ const requestClose = () => {
 
           <!-- 服务字段表单 -->
           <div
-            v-if="serviceConfig?.fields?.length"
+            v-if="!isGrantOnly && serviceConfig?.fields?.length"
             class="space-y-3 p-3 rounded-lg bg-muted/20 border border-border/60"
           >
             <FormField
@@ -442,8 +460,11 @@ const requestClose = () => {
             class="space-y-2"
           >
             <div class="flex-between">
-              <span class="font-medium text-foreground text-xs">选择款式 *</span>
-              <span class="text-[11px] text-muted-foreground">
+              <span class="font-medium text-foreground text-xs">{{ isGrantOnly ? '包含款式' : '选择款式 *' }}</span>
+              <span
+                v-if="!isGrantOnly"
+                class="text-[11px] text-muted-foreground"
+              >
                 可多选，价格累计
                 <template v-if="goods.maxSubItemSelections"> （最多选 {{ goods.maxSubItemSelections }} 种） </template>
               </span>
@@ -453,18 +474,21 @@ const requestClose = () => {
               <div
                 v-for="sub in goods.subItems ?? []"
                 :key="sub.id"
-                class="p-2.5 rounded-lg border flex flex-col gap-2 transition cursor-pointer select-none"
+                class="p-2.5 rounded-lg border flex flex-col gap-2 transition select-none"
                 :class="
-                  isSubItemChecked(sub.id)
-                    ? 'border-primary bg-primary/5 shadow-2xs'
-                    : isSubItemDisabled(sub.id)
-                      ? 'border-border/40 opacity-50 cursor-not-allowed bg-muted/20'
-                      : 'border-border/80 hover:bg-muted/30 bg-background'
+                  isGrantOnly
+                    ? 'border-border/80 bg-background'
+                    : isSubItemChecked(sub.id)
+                      ? 'border-primary bg-primary/5 shadow-2xs cursor-pointer'
+                      : isSubItemDisabled(sub.id)
+                        ? 'border-border/40 opacity-50 cursor-not-allowed bg-muted/20'
+                        : 'border-border/80 hover:bg-muted/30 bg-background cursor-pointer'
                 "
-                @click="toggleSubItem(sub.id, !isSubItemChecked(sub.id))"
+                @click="!isGrantOnly && toggleSubItem(sub.id, !isSubItemChecked(sub.id))"
               >
                 <div class="flex items-center gap-2 min-w-0">
                   <Checkbox
+                    v-if="!isGrantOnly"
                     :checked="isSubItemChecked(sub.id)"
                     :disabled="isSubItemDisabled(sub.id)"
                     @click.stop
@@ -506,6 +530,7 @@ const requestClose = () => {
                     <div class="flex items-center gap-1.5">
                       <strong class="font-medium text-foreground text-xs truncate">{{ sub.name }}</strong>
                       <Badge
+                        v-if="!isGrantOnly"
                         variant="secondary"
                         size="xs"
                         class="font-mono"
@@ -527,7 +552,7 @@ const requestClose = () => {
                 </p>
 
                 <div
-                  v-if="isSubItemChecked(sub.id) && !isService"
+                  v-if="!isGrantOnly && isSubItemChecked(sub.id) && !isService"
                   class="flex-between gap-2 pt-2 border-t border-primary/15 cursor-default"
                   @click.stop
                 >
@@ -546,7 +571,7 @@ const requestClose = () => {
 
           <!-- 单商品数量 -->
           <div
-            v-else-if="!isService"
+            v-else-if="!isService && !isGrantOnly"
             class="space-y-1.5"
           >
             <div class="flex-between">
@@ -568,12 +593,15 @@ const requestClose = () => {
           </div>
 
           <ShippingAddressPicker
-            v-if="needAddress"
+            v-if="!isGrantOnly && needAddress"
             v-model="selectedAddress"
           />
 
           <!-- 留言 -->
-          <FormField label="备注留言 (可选)">
+          <FormField
+            v-if="!isGrantOnly"
+            label="备注留言 (可选)"
+          >
             <Textarea
               v-model="remark"
               rows="2"
@@ -586,46 +614,57 @@ const requestClose = () => {
       </ScrollArea>
 
       <DialogFooter class="pt-2 border-t border-border/60 flex-between sm:justify-between">
-        <div class="flex items-baseline gap-1 text-xs">
-          <span class="text-muted-foreground">总计</span>
-          <strong class="text-primary font-mono text-base font-semibold">{{ cost }}</strong>
-          <span class="text-muted-foreground">积分 · 持有 {{ currentPoint >= 0 ? currentPoint : '--' }}</span>
-        </div>
-
-        <div class="flex items-center gap-2">
+        <template v-if="isGrantOnly">
+          <span class="text-xs text-muted-foreground">仅限定向发放 · 不可积分兑换</span>
           <Button
             variant="outline"
-            :disabled="isLoading"
             @click="requestClose"
           >
-            取消
+            关闭
           </Button>
-          <Button
-            v-if="!isService"
-            variant="secondary"
-            :disabled="!!selectionError || isLoading"
-            @click="addToCart"
-          >
-            {{ inCart ? '更新购物车' : '加入购物车' }}
-          </Button>
+        </template>
+        <template v-else>
+          <div class="flex items-baseline gap-1 text-xs">
+            <span class="text-muted-foreground">总计</span>
+            <strong class="text-primary font-mono text-base font-semibold">{{ cost }}</strong>
+            <span class="text-muted-foreground">积分 · 持有 {{ currentPoint >= 0 ? currentPoint : '--' }}</span>
+          </div>
 
-          <Popconfirm
-            title="确认兑换"
-            positive-text="确认"
-            negative-text="取消"
-            :disabled="!!buyError || isLoading"
-            @positive-click="buyGoods"
-          >
-            <template #trigger>
-              <Button :disabled="!!buyError || isLoading"> 确认兑换 </Button>
-            </template>
-            确定要花费 {{ cost }} 积分兑换 "{{ goods.name }}" 吗？
-          </Popconfirm>
-        </div>
+          <div class="flex items-center gap-2">
+            <Button
+              variant="outline"
+              :disabled="isLoading"
+              @click="requestClose"
+            >
+              取消
+            </Button>
+            <Button
+              v-if="!isService"
+              variant="secondary"
+              :disabled="!!selectionError || isLoading"
+              @click="addToCart"
+            >
+              {{ inCart ? '更新购物车' : '加入购物车' }}
+            </Button>
+
+            <Popconfirm
+              title="确认兑换"
+              positive-text="确认"
+              negative-text="取消"
+              :disabled="!!buyError || isLoading"
+              @positive-click="buyGoods"
+            >
+              <template #trigger>
+                <Button :disabled="!!buyError || isLoading"> 确认兑换 </Button>
+              </template>
+              确定要花费 {{ cost }} 积分兑换 "{{ goods.name }}" 吗？
+            </Popconfirm>
+          </div>
+        </template>
       </DialogFooter>
 
       <p
-        v-if="buyError"
+        v-if="!isGrantOnly && buyError"
         class="text-destructive text-xs text-right -mt-1 m-0"
       >
         {{ buyError }}

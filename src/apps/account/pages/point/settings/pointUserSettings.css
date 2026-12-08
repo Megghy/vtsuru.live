@@ -101,28 +101,14 @@
   font-size: 19px;
 }
 
-.point-settings__identity {
-  margin-top: 14px;
-}
-
-.point-settings__identity-hint {
-  margin-top: 4px;
-  color: var(--muted-foreground);
-  font-size: 12px;
-}
-
 .point-settings__empty {
   padding: 30px 16px;
 }
 
-.point-settings__address-grid,
-.point-settings__accounts {
+.point-settings__address-grid {
   display: grid;
   gap: 10px;
   padding: 14px;
-}
-
-.point-settings__address-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
@@ -150,86 +136,6 @@
   gap: 4px;
   padding-top: 10px;
   border-top: 1px solid var(--border);
-}
-
-.point-settings__accounts {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.point-settings__account {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--background);
-}
-
-.point-settings__account.is-current {
-  border-color: color-mix(in srgb, var(--primary) 48%, var(--border));
-  background: var(--brand-tint);
-}
-
-.point-settings__account-copy {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-}
-
-.point-settings__account-copy strong,
-.point-settings__account-copy span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.point-settings__account-copy strong {
-  color: var(--foreground);
-  font-size: 14px;
-}
-
-.point-settings__account-copy span {
-  color: var(--muted-foreground);
-  font-size: 12px;
-}
-
-.point-settings__credential {
-  margin: 0 14px 14px;
-  padding: 13px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--muted);
-}
-
-.point-settings__credential-heading {
-  margin-bottom: 10px;
-}
-
-.point-settings__credential-heading strong {
-  flex: 1;
-  color: var(--foreground);
-  font-size: 14px;
-}
-
-.point-settings__credential-row {
-  gap: 10px;
-}
-
-.point-settings__credential-row code {
-  overflow: hidden;
-  min-width: 0;
-  flex: 1;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  color: var(--muted-foreground);
-  background: var(--background);
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .point-settings__address-modal,
@@ -275,8 +181,7 @@
 }
 
 @media (max-width: 900px) {
-  .point-settings__address-grid,
-  .point-settings__accounts {
+  .point-settings__address-grid {
     grid-template-columns: 1fr;
   }
 }
@@ -303,22 +208,8 @@
     padding: 10px 12px;
   }
 
-  .point-settings__address-grid,
-  .point-settings__accounts {
+  .point-settings__address-grid {
     padding: 10px;
-  }
-
-  .point-settings__credential {
-    margin: 0 10px 10px;
-  }
-
-  .point-settings__credential-row {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .point-settings__credential-row code {
-    width: auto;
   }
 
   .point-settings__area-fields,

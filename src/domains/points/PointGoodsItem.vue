@@ -50,6 +50,9 @@ const isSoldOut = computed(() => {
 const salePhase = computed(() => props.goods?.salePhase ?? GoodsSalePhase.Active)
 
 const isGrantOnly = computed(() => Boolean(props.goods?.grantOnly || props.goods?.setting?.grantOnly))
+const isShowGrantOnlyInShop = computed(
+  () => isGrantOnly.value && Boolean(props.goods?.showGrantOnlyInShop || props.goods?.setting?.showGrantOnlyInShop),
+)
 
 const isOnDiscount = computed(() => {
   const g = props.goods
@@ -234,7 +237,7 @@ const scheduleBadgeText = computed(() => {
         <span
           class="sold-out-text text-white font-semibold text-xs px-2.5 py-1 rounded-md bg-black/75 border border-white/20"
         >
-          已售完
+          {{ isGrantOnly ? '已发完' : '已售完' }}
         </span>
       </div>
       <div
@@ -259,10 +262,17 @@ const scheduleBadgeText = computed(() => {
         </span>
 
         <span
-          v-if="isManage && isGrantOnly"
+          v-if="isGrantOnly"
           class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-brand text-primary-foreground text-[10px] font-medium shadow-2xs"
         >
           仅限发放
+        </span>
+
+        <span
+          v-if="isManage && isShowGrantOnlyInShop"
+          class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-background/90 backdrop-blur-xs text-foreground text-[10px] font-medium border border-border/70 shadow-2xs"
+        >
+          公开展示
         </span>
 
         <span
@@ -316,8 +326,10 @@ const scheduleBadgeText = computed(() => {
           class="stock-badge text-[10px] font-mono px-1.5 py-0.5 rounded-md shrink-0 font-medium"
           :class="isSoldOut ? 'bg-destructive/10 text-destructive' : 'bg-muted text-muted-foreground'"
         >
-          <template v-if="isSoldOut">缺货</template>
-          <template v-else-if="hasSubItems">{{ availableSubItemCount }} 选</template>
+          <template v-if="isSoldOut">{{ isGrantOnly ? '已发完' : '缺货' }}</template>
+          <template v-else-if="hasSubItems">
+            {{ isGrantOnly ? `${subItems.length} 款` : `${availableSubItemCount} 选` }}
+          </template>
           <template v-else-if="goods.count && goods.count > 0">余 {{ goods.count }}</template>
           <template v-else>无限</template>
         </span>
@@ -329,7 +341,13 @@ const scheduleBadgeText = computed(() => {
           v-if="isGrantOnly"
           class="text-xs font-medium text-brand"
         >
-          仅定向发放 · 不在公开商城展示
+          {{
+            isManage
+              ? isShowGrantOnlyInShop
+                ? '仅定向发放 · 公开展示中'
+                : '仅定向发放 · 不在公开商城展示'
+              : '仅限定向发放 · 不可积分兑换'
+          }}
         </div>
         <div
           v-else

@@ -52,6 +52,7 @@ export interface ResponseBasePointGoodsModel {
   hasGuardFreePrivilege: boolean
   allowGuardLevel: GuardLevel
   grantOnly: boolean
+  showGrantOnlyInShop: boolean
   cover?: APIFileModel
   purchasedCount: number
   soldCount: number

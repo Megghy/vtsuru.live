@@ -1,17 +1,21 @@
 <script setup lang="ts">
 import { format } from 'date-fns'
-import { ArrowRight, CalendarCheck, ChevronDown, ChevronUp, Flame, Gift, RefreshCw, Wallet } from 'lucide-vue-next'
+import { ArrowRight, CalendarCheck, ChevronDown, ChevronUp, Flame, Gift, RefreshCw, Search, Wallet } from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import type { ResponseAllPointsModel } from '@/api/generated/model'
 import { getApiPointUserGetAllPoint } from '@/api/generated/point/point'
+import { fetchUserUnclaimedGrantCount, userUnclaimedGrantCount } from '@/api/point-grants'
 import AccountPageHeader from '@/apps/account/components/AccountPageHeader.vue'
+import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Empty } from '@/shared/ui/empty'
+import { Input } from '@/shared/ui/input'
 import { Spin } from '@/shared/ui/spin'
+import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { toast } from '@/shared/utils'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
@@ -20,6 +24,18 @@ const router = useRouter()
 const isLoading = ref(false)
 const points = ref<ResponseAllPointsModel[]>([])
 const expandedOwnerId = ref<number | null>(null)
+const keyword = ref('')
+const sortBy = ref<'points' | 'streak'>('points')
+
+const filteredPoints = computed(() => {
+  const kw = keyword.value.trim().toLowerCase()
+  const list = kw ? points.value.filter((item) => item.owner.name.toLowerCase().includes(kw)) : points.value
+  return list.toSorted((a, b) =>
+    sortBy.value === 'streak'
+      ? (b.consecutiveCheckInDays ?? 0) - (a.consecutiveCheckInDays ?? 0) || b.points - a.points
+      : b.points - a.points,
+  )
+})
 
 const totalPoints = computed(() => points.value.reduce((total, item) => total + item.points, 0))
 const maxStreak = computed(() =>
@@ -47,16 +63,25 @@ function toggleCheckInHistory(ownerId: number) {
 
 async function loadPoints() {
   isLoading.value = true
+  const requestIdentity = `${auth.usesAccountIdentity}:${auth.biliAuth.id ?? ''}:${auth.biliToken ?? ''}`
+  const isSameIdentity = () =>
+    `${auth.usesAccountIdentity}:${auth.biliAuth.id ?? ''}:${auth.biliToken ?? ''}` === requestIdentity
   try {
-    const response = await getApiPointUserGetAllPoint({
-      headers: Object.fromEntries(await auth.getBiliAuthHeaders()),
-    })
+    const headers = Object.fromEntries(await auth.getBiliAuthHeaders())
+    if (!isSameIdentity()) return
+    void fetchUserUnclaimedGrantCount(headers, { shouldCommit: isSameIdentity }).catch(() => {})
+    const response = await getApiPointUserGetAllPoint({ headers })
+    if (!isSameIdentity()) return
     if (response.code !== 200) throw new Error(response.message)
     points.value = response.data
   } catch (error) {
-    toast.error(`获取积分失败：${error instanceof Error ? error.message : String(error)}`)
+    if (isSameIdentity()) {
+      toast.error(`获取积分失败：${error instanceof Error ? error.message : String(error)}`)
+    }
   } finally {
-    isLoading.value = false
+    if (isSameIdentity()) {
+      isLoading.value = false
+    }
   }
 }
 
@@ -84,6 +109,25 @@ onMounted(loadPoints)
         </Button>
       </template>
     </AccountPageHeader>
+
+    <Alert
+      v-if="userUnclaimedGrantCount > 0"
+      class="flex-between gap-3 py-2.5 px-3.5 border-brand/40 bg-brand-soft/40"
+    >
+      <div class="flex items-center gap-2 min-w-0">
+        <Gift class="size-4 text-brand shrink-0" />
+        <AlertDescription class="text-xs text-foreground">
+          你有 <strong class="tabular-nums">{{ userUnclaimedGrantCount }}</strong> 份来自主播的待领取礼物，无需消耗积分即可直接领取。
+        </AlertDescription>
+      </div>
+      <Button
+        size="xs"
+        class="shrink-0"
+        @click="router.push({ name: 'bili-user-grants' })"
+      >
+        前往领取
+      </Button>
+    </Alert>
 
     <div class="summary-grid grid grid-cols-1 sm:grid-cols-3 gap-3">
       <div
@@ -117,20 +161,45 @@ onMounted(loadPoints)
           <Flame class="size-5" />
         </span>
         <div class="summary-content flex flex-col min-w-0">
-          <span class="summary-label text-xs text-muted-foreground">
-            累计签到 {{ totalCheckIns }} 天
-          </span>
-          <strong class="summary-value text-xl font-bold font-mono tabular-nums tracking-tight">
-            最高连签 {{ maxStreak }} 天
-          </strong>
+          <span class="summary-label text-xs text-muted-foreground">最高连签</span>
+          <div class="flex items-baseline gap-2 flex-wrap">
+            <strong class="summary-value text-xl font-bold font-mono tabular-nums tracking-tight">
+              {{ maxStreak }} 天
+            </strong>
+            <span class="text-[11px] text-muted-foreground tabular-nums">累计 {{ totalCheckIns }} 天</span>
+          </div>
         </div>
       </div>
     </div>
 
     <section class="balance-panel rounded-lg border border-border bg-card p-4 space-y-4">
-      <div class="balance-panel__heading pb-2 border-b border-border/60">
-        <h2 class="text-sm font-semibold text-foreground">频道积分与打卡</h2>
-        <p class="text-xs text-muted-foreground mt-0.5">进入各主播频道即可签到打卡或兑换礼物与特权。</p>
+      <div class="balance-panel__heading pb-3 border-b border-border/60 flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <h2 class="text-sm font-semibold text-foreground">频道积分与打卡</h2>
+          <p class="text-xs text-muted-foreground mt-0.5">进入各主播频道即可签到打卡或兑换礼物与特权。</p>
+        </div>
+
+        <div
+          v-if="points.length > 1 || Boolean(keyword)"
+          class="flex items-center gap-2 flex-wrap"
+        >
+          <div class="relative w-44">
+            <Search class="size-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+            <Input
+              v-model="keyword"
+              placeholder="搜索主播频道..."
+              class="pl-8"
+            />
+          </div>
+          <ToggleGroup
+            :model-value="sortBy"
+            type="single"
+            @update:model-value="(val) => { if (val === 'points' || val === 'streak') sortBy = val }"
+          >
+            <ToggleGroupItem value="points">按积分降序</ToggleGroupItem>
+            <ToggleGroupItem value="streak">按连签天数</ToggleGroupItem>
+          </ToggleGroup>
+        </div>
       </div>
 
       <div
@@ -152,24 +221,40 @@ onMounted(loadPoints)
         </template>
       </Empty>
 
+      <Empty
+        v-else-if="filteredPoints.length === 0"
+        description="没有匹配的主播频道"
+        class="py-10"
+      />
+
       <div
         v-else
         class="balance-list divide-y divide-border/60"
       >
         <article
-          v-for="item in points"
+          v-for="item in filteredPoints"
           :key="item.owner.id"
           class="py-3 first:pt-0 last:pb-0 space-y-2.5"
         >
           <div class="flex items-center justify-between flex-wrap gap-3">
             <div class="flex items-center gap-3 flex-1 min-w-0">
-              <Avatar class="size-10 shrink-0">
-                <AvatarImage :src="item.owner.faceUrl" />
-                <AvatarFallback>{{ item.owner.name.slice(0, 1) }}</AvatarFallback>
-              </Avatar>
+              <RouterLink
+                :to="{ name: 'user-index', params: { id: item.owner.name } }"
+                class="shrink-0 rounded-full hover:opacity-85 transition-opacity"
+              >
+                <Avatar class="size-10">
+                  <AvatarImage :src="item.owner.faceUrl" />
+                  <AvatarFallback>{{ item.owner.name.slice(0, 1) }}</AvatarFallback>
+                </Avatar>
+              </RouterLink>
               <div class="min-w-0 flex-1 space-y-0.5">
                 <div class="flex items-center gap-1.5 flex-wrap">
-                  <strong class="text-sm font-medium truncate">{{ item.owner.name }}</strong>
+                  <RouterLink
+                    :to="{ name: 'user-index', params: { id: item.owner.name } }"
+                    class="text-sm font-medium truncate text-foreground hover:text-primary transition-colors"
+                  >
+                    {{ item.owner.name }}
+                  </RouterLink>
                   <Badge
                     v-if="(item.consecutiveCheckInDays ?? 0) > 0"
                     variant="secondary"

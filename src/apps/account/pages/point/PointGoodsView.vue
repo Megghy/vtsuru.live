@@ -132,11 +132,15 @@ watch(selectedCategory, (val) => {
   void router.replace({ query: nextQuery })
 })
 
+const publicGoods = computed(() =>
+  goods.value.filter((item) => !isGrantOnly(item) || Boolean(item.showGrantOnlyInShop || item.setting?.showGrantOnlyInShop)),
+)
+
 // --- 分类树与统计 ---
 const categoryTree = computed(() => buildGoodsCategoryTree(categories.value))
 const categoryMap = computed(() => buildGoodsCategoryMap(categories.value))
 const hasCategories = computed(() => categoryTree.value.length > 0)
-const categoryCounts = computed(() => computeCategoryCounts(goods.value, categoryTree.value))
+const categoryCounts = computed(() => computeCategoryCounts(publicGoods.value, categoryTree.value))
 
 function getGoodsCategoryLabel(categoryId: number | null | undefined): string {
   return getCategoryPathLabel(categoryId, categoryMap.value)
@@ -194,11 +198,11 @@ const currentRoomGuardLabel = computed(() => {
 
 // 仅统计当前分类范围内的商品（便于标签筛选跟随分类收敛）
 const categoryScopedGoods = computed(() =>
-  goods.value.filter((item) => matchesGoodsCategoryFilter(item.categoryId, selectedCategory.value, categoryTree.value)),
+  publicGoods.value.filter((item) => matchesGoodsCategoryFilter(item.categoryId, selectedCategory.value, categoryTree.value)),
 )
 
 const availableTypes = computed(() => {
-  const set = new Set(goods.value.map((g) => g.type))
+  const set = new Set(publicGoods.value.map((g) => g.type))
   return [
     { value: String(GoodsTypes.Physical), label: '实物', visible: set.has(GoodsTypes.Physical) },
     { value: String(GoodsTypes.Virtual), label: '虚拟', visible: set.has(GoodsTypes.Virtual) },
@@ -207,7 +211,7 @@ const availableTypes = computed(() => {
 })
 
 const tags = computed(() => {
-  const source = hasCategories.value ? categoryScopedGoods.value : goods.value
+  const source = hasCategories.value ? categoryScopedGoods.value : publicGoods.value
   return Array.from(new Set(source.flatMap((g) => g.tags ?? []).filter(Boolean)))
 })
 
@@ -236,8 +240,8 @@ const selectedItems = computed(() => {
     .filter((item) => selectedType.value === 'all' || String(item.type) === selectedType.value)
     .filter((item) => !selectedTag.value || (item.tags ?? []).includes(selectedTag.value))
     .filter((item) => !onlyCanBuy.value || getTooltip(item) === '开始兑换')
-    .filter((item) => !onlyGuardFree.value || item.hasGuardFreePrivilege || item.canFreeBuy)
-    .filter((item) => !ignoreGuard.value || (item.allowGuardLevel ?? item.setting?.allowGuardLevel ?? 0) <= 0)
+    .filter((item) => !onlyGuardFree.value || (!isGrantOnly(item) && (item.hasGuardFreePrivilege || item.canFreeBuy)))
+    .filter((item) => !ignoreGuard.value || isGrantOnly(item) || (item.allowGuardLevel ?? item.setting?.allowGuardLevel ?? 0) <= 0)
     .filter((item) => {
       if (!kw) return true
       return (
@@ -251,9 +255,19 @@ const selectedItems = computed(() => {
   const compare = (() => {
     switch (sortOrder.value) {
       case 'price_asc':
-        return (a: ResponsePointGoodModel, b: ResponsePointGoodModel) => a.price - b.price
+        return (a: ResponsePointGoodModel, b: ResponsePointGoodModel) => {
+          const ga = isGrantOnly(a)
+          const gb = isGrantOnly(b)
+          if (ga !== gb) return ga ? 1 : -1
+          return ga ? 0 : a.price - b.price
+        }
       case 'price_desc':
-        return (a: ResponsePointGoodModel, b: ResponsePointGoodModel) => b.price - a.price
+        return (a: ResponsePointGoodModel, b: ResponsePointGoodModel) => {
+          const ga = isGrantOnly(a)
+          const gb = isGrantOnly(b)
+          if (ga !== gb) return ga ? 1 : -1
+          return ga ? 0 : b.price - a.price
+        }
       case 'name_asc':
         return (a: ResponsePointGoodModel, b: ResponsePointGoodModel) => a.name.localeCompare(b.name)
       case 'recent':
@@ -411,7 +425,14 @@ function getCardCategoryBadge(item: ResponsePointGoodModel, section: GoodsDispla
   return selectedCategory.value === CATEGORY_FILTER_ALL ? getGoodsCategoryLabel(item.categoryId) : ''
 }
 
+function isGrantOnly(item: ResponsePointGoodModel): boolean {
+  return Boolean(item.grantOnly || item.setting?.grantOnly)
+}
+
 function getTooltip(item: ResponsePointGoodModel): string {
+  if (isGrantOnly(item)) {
+    return '仅限定向发放，不可积分兑换'
+  }
   if (!item.canPurchase && item.cannotPurchaseReason) {
     return item.cannotPurchaseReason
   }
@@ -840,11 +861,11 @@ onMounted(async () => {
 
         <Empty
           v-else-if="selectedItems.length === 0"
-          :description="goods.length === 0 ? '当前没有可兑换的礼物' : '没有找到符合筛选条件的礼物'"
+          :description="publicGoods.length === 0 ? '当前没有可展示的礼物' : '没有找到符合筛选条件的礼物'"
           class="py-12"
         >
           <Button
-            v-if="goods.length > 0 && hasActiveFilters"
+            v-if="publicGoods.length > 0 && hasActiveFilters"
             variant="outline"
             size="xs"
             class="mt-3"
@@ -902,12 +923,12 @@ onMounted(async () => {
                   :goods="item"
                   :category-label="getCardCategoryBadge(item, section)"
                   class="goods-item-card h-full flex flex-col justify-between"
-                  :class="{ 'opacity-75': useAuth.isAuthed && getTooltip(item) !== '开始兑换' }"
+                  :class="{ 'opacity-75': !isGrantOnly(item) && useAuth.isAuthed && getTooltip(item) !== '开始兑换' }"
                 >
                   <template #footer>
                     <div class="space-y-2 pt-2">
                       <div
-                        v-if="item.hasPurchased || !item.canPurchase"
+                        v-if="item.hasPurchased || (!isGrantOnly(item) && !item.canPurchase)"
                         class="flex items-center gap-1 flex-wrap"
                       >
                         <Badge
@@ -918,7 +939,7 @@ onMounted(async () => {
                           {{ item.isAllowRebuy ? `已兑换 ${item.purchasedCount} 次` : '已兑换' }}
                         </Badge>
                         <Badge
-                          v-if="!item.canPurchase && item.cannotPurchaseReason"
+                          v-if="!isGrantOnly(item) && !item.canPurchase && item.cannotPurchaseReason"
                           variant="destructive"
                           size="xs"
                         >
@@ -928,10 +949,18 @@ onMounted(async () => {
 
                       <Button
                         class="w-full"
-                        :variant="item.isPinned ? 'default' : 'secondary'"
+                        :variant="isGrantOnly(item) ? 'outline' : item.isPinned ? 'default' : 'secondary'"
                         @click="onBuyClick(item)"
                       >
-                        {{ getTooltip(item) === '开始兑换' ? (item.isPinned ? '立即兑换' : '兑换') : '查看详情' }}
+                        {{
+                          isGrantOnly(item)
+                            ? '查看详情'
+                            : getTooltip(item) === '开始兑换'
+                              ? item.isPinned
+                                ? '立即兑换'
+                                : '兑换'
+                              : '查看详情'
+                        }}
                       </Button>
                     </div>
                   </template>
@@ -956,7 +985,7 @@ onMounted(async () => {
       v-model:show="showCart"
       :v-id="props.userInfo.id"
       :current-point="currentPoint"
-      :goods="goods"
+      :goods="publicGoods"
       @edit="((showCart = false), onBuyClick($event))"
       @success="onExchangeSuccess"
     />

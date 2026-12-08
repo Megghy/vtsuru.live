@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { format } from 'date-fns'
 import { MessageCircle, RefreshCw, Search } from 'lucide-vue-next'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import AccountPageHeader from '@/apps/account/components/AccountPageHeader.vue'
@@ -13,13 +14,15 @@ import { ImagePreview } from '@/shared/ui/image-preview'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Skeleton } from '@/shared/ui/skeleton'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { useQuestionBox } from '@/domains/question-box/useQuestionBox'
 
 const router = useRouter()
 const useQB = useQuestionBox()
 
 const keyword = ref('')
-const replyFilter = ref<'all' | 'replied' | 'pending'>('all')
+const targetFilter = ref<string>('all')
+const replyFilter = ref<'all' | 'replied' | 'pending' | 'followup'>('all')
 const composingId = ref<number>()
 
 const totalCount = computed(() => useQB.sendThreads.length)
@@ -28,12 +31,29 @@ const repliedCount = computed(
 )
 const pendingCount = computed(() => totalCount.value - repliedCount.value)
 
+const targetOptions = computed(() => {
+  const names = new Set<string>()
+  for (const thread of useQB.sendThreads) {
+    const name = thread.root.target?.name
+    if (name) names.add(name)
+  }
+  return [...names].toSorted((a, b) => a.localeCompare(b, 'zh-CN'))
+})
+
+watch(targetOptions, (options) => {
+  if (targetFilter.value !== 'all' && !options.includes(targetFilter.value)) {
+    targetFilter.value = 'all'
+  }
+})
+
 const filteredThreads = computed(() => {
   const kw = keyword.value.trim().toLowerCase()
   return useQB.sendThreads.filter((thread) => {
+    if (targetFilter.value !== 'all' && thread.root.target?.name !== targetFilter.value) return false
     const hasReply = Boolean(thread.root.answer) || thread.followUps.some((f) => Boolean(f.answer))
     if (replyFilter.value === 'replied' && !hasReply) return false
     if (replyFilter.value === 'pending' && hasReply) return false
+    if (replyFilter.value === 'followup' && !thread.root.canFollowUp) return false
     if (!kw) return true
     const targetMatch = thread.root.target?.name?.toLowerCase().includes(kw)
     const contentMatch = [thread.root, ...thread.followUps].some(
@@ -63,6 +83,12 @@ function formatRelativeTime(timestamp?: number) {
   if (diffSec < 3600) return `${Math.floor(diffSec / 60)} 分钟前`
   if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} 小时前`
   return `${Math.floor(diffSec / 86400)} 天前`
+}
+
+function formatFullTime(timestamp?: number) {
+  if (!timestamp) return ''
+  const ts = timestamp < 1e12 ? timestamp * 1000 : timestamp
+  return format(ts, 'yyyy-MM-dd HH:mm')
 }
 
 onMounted(() => {
@@ -120,7 +146,27 @@ onMounted(() => {
           class="pl-8"
         />
       </div>
-      <div class="w-full sm:w-40 shrink-0">
+      <div
+        v-if="targetOptions.length > 1 || targetFilter !== 'all'"
+        class="w-full sm:w-40 shrink-0"
+      >
+        <Select v-model="targetFilter">
+          <SelectTrigger class="w-full">
+            <SelectValue placeholder="全部主播" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">全部主播</SelectItem>
+            <SelectItem
+              v-for="name in targetOptions"
+              :key="name"
+              :value="name"
+            >
+              {{ name }}
+            </SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      <div class="w-full sm:w-36 shrink-0">
         <Select v-model="replyFilter">
           <SelectTrigger class="w-full">
             <SelectValue />
@@ -129,6 +175,7 @@ onMounted(() => {
             <SelectItem value="all">全部状态</SelectItem>
             <SelectItem value="replied">已回复</SelectItem>
             <SelectItem value="pending">待回复</SelectItem>
+            <SelectItem value="followup">可追问</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -198,9 +245,11 @@ onMounted(() => {
               </Badge>
             </div>
 
-            <span class="text-muted-foreground font-mono tabular-nums shrink-0">
-              {{ formatRelativeTime(thread.root.sendAt) }}
-            </span>
+            <SimpleTooltip :content="formatFullTime(thread.root.sendAt)">
+              <span class="text-muted-foreground font-mono tabular-nums shrink-0 cursor-help">
+                {{ formatRelativeTime(thread.root.sendAt) }}
+              </span>
+            </SimpleTooltip>
           </div>
         </CardHeader>
 
@@ -216,7 +265,9 @@ onMounted(() => {
               class="flex-between text-[11px] text-muted-foreground"
             >
               <span class="font-medium">追问 {{ index }}</span>
-              <span class="font-mono tabular-nums">{{ formatRelativeTime(entry.sendAt) }}</span>
+              <SimpleTooltip :content="formatFullTime(entry.sendAt)">
+                <span class="font-mono tabular-nums cursor-help">{{ formatRelativeTime(entry.sendAt) }}</span>
+              </SimpleTooltip>
             </div>
 
             <p class="text-sm text-foreground leading-relaxed m-0 whitespace-pre-wrap break-words">
@@ -253,12 +304,14 @@ onMounted(() => {
                     (已编辑)
                   </span>
                 </span>
-                <span
+                <SimpleTooltip
                   v-if="entry.answer.createdAt"
-                  class="font-mono text-[11px] tabular-nums"
+                  :content="formatFullTime(entry.answer.createdAt)"
                 >
-                  {{ formatRelativeTime(entry.answer.createdAt) }}
-                </span>
+                  <span class="font-mono text-[11px] tabular-nums cursor-help">
+                    {{ formatRelativeTime(entry.answer.createdAt) }}
+                  </span>
+                </SimpleTooltip>
               </div>
               <p class="text-xs text-foreground leading-relaxed m-0 whitespace-pre-wrap break-words">
                 {{ entry.answer.message }}

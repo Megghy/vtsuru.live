@@ -273,12 +273,20 @@ export async function fetchActiveGuardMembers(activeOnly = true): Promise<Active
   )
 }
 
-export async function fetchUserUnclaimedGrantCount(headers: HeadersInit): Promise<number> {
+let latestGrantCountRequestId = 0
+
+export async function fetchUserUnclaimedGrantCount(
+  headers: HeadersInit,
+  options?: { shouldCommit?: () => boolean },
+): Promise<number> {
+  const requestId = ++latestGrantCountRequestId
   const count = unwrapOk(
     await vtsuruMutator<APIRoot<number>>('/api/point/user/grants/count', { headers }),
     '获取待领取数量失败',
   )
-  userUnclaimedGrantCount.value = count
+  if (requestId === latestGrantCountRequestId && (options?.shouldCommit?.() ?? true)) {
+    userUnclaimedGrantCount.value = count
+  }
   return count
 }
 

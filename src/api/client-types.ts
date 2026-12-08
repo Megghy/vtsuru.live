@@ -62,10 +62,12 @@ export type ResponsePointHisrotyModel = Omit<ResponsePointHistoryModel, 'extra'>
 
 export type ExtendedGoodsSetting = TempRequestGoodsSetting & {
   grantOnly?: boolean
+  showGrantOnlyInShop?: boolean
 }
 
-export type ResponsePointGoodModel = ResponseBasePointGoodsModel & {
+export type ResponsePointGoodModel = Omit<ResponseBasePointGoodsModel, 'grantOnly' | 'showGrantOnlyInShop'> & {
   grantOnly?: boolean
+  showGrantOnlyInShop?: boolean
   categoryId?: number | null
 } & Partial<
     Pick<

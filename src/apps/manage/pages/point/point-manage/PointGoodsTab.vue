@@ -401,7 +401,14 @@ type GoodsViewMode = (typeof goodsViewMode)['value']
                       />
                       <span class="font-medium text-foreground truncate">{{ item.name }}</span>
                       <Badge
-                        v-if="item.isOnDiscount"
+                        v-if="item.grantOnly || item.setting?.grantOnly"
+                        variant="secondary"
+                        size="xs"
+                      >
+                        {{ item.showGrantOnlyInShop || item.setting?.showGrantOnlyInShop ? '仅限发放 · 公开展示' : '仅限发放' }}
+                      </Badge>
+                      <Badge
+                        v-else-if="item.isOnDiscount"
                         variant="destructive"
                         size="xs"
                       >
@@ -459,7 +466,7 @@ type GoodsViewMode = (typeof goodsViewMode)['value']
                 </Badge>
               </TableCell>
               <TableCell class="font-mono font-semibold text-primary">
-                {{ formatGoodsPriceText(item) }}
+                {{ item.grantOnly || item.setting?.grantOnly ? '仅限发放' : formatGoodsPriceText(item) }}
               </TableCell>
               <TableCell class="font-mono text-muted-foreground">
                 {{ getGoodsStockText(item) }}

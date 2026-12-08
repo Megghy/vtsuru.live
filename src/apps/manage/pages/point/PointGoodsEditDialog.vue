@@ -75,10 +75,18 @@ const allGrantRules = ref<GrantRuleModel[]>([])
 const loadingGrantRules = ref(false)
 const loadedGrantRules = ref(false)
 const initialGrantOnly = ref(false)
+const initialShowGrantOnlyInShop = ref(false)
 
 const isEditMode = computed(() => Boolean(currentGoodsModel.value.goods.id))
 const isGrantOnly = computed(() => Boolean(currentGoodsModel.value.goods.setting?.grantOnly))
-const isGrantOnlyDirty = computed(() => isEditMode.value && isGrantOnly.value !== initialGrantOnly.value)
+const isShowGrantOnlyInShop = computed(
+  () => isGrantOnly.value && Boolean(currentGoodsModel.value.goods.setting?.showGrantOnlyInShop),
+)
+const isGrantOnlyDirty = computed(
+  () =>
+    isEditMode.value &&
+    (isGrantOnly.value !== initialGrantOnly.value || isShowGrantOnlyInShop.value !== initialShowGrantOnlyInShop.value),
+)
 const relatedGrantRules = computed(() => {
   const goodsId = currentGoodsModel.value.goods.id
   if (!goodsId) return []
@@ -123,6 +131,8 @@ watch(
     tagInput.value = ''
     highlightedFieldId.value = null
     initialGrantOnly.value = Boolean(initialized.model.goods.setting?.grantOnly)
+    initialShowGrantOnlyInShop.value =
+      initialGrantOnly.value && Boolean(initialized.model.goods.setting?.showGrantOnlyInShop)
     allGrantRules.value = []
     loadedGrantRules.value = false
   },
@@ -614,7 +624,9 @@ async function handleGoToGrants(action: 'create-rule' | 'manage') {
             <p class="text-[11px] text-muted-foreground leading-relaxed m-0">
               {{
                 isGrantOnly
-                  ? '已开启「仅限定向发放」，此礼物不会出现在公开积分商城，仅对主播后台可见；请前往顶部「定向发放」标签页配置自动或手动发放。'
+                  ? isShowGrantOnlyInShop
+                    ? '已开启「仅限定向发放」并允许公开展示：观众可在公开页查看外观与说明，但无法自助兑换；请前往顶部「定向发放」配置发放规则。'
+                    : '已开启「仅限定向发放」：此礼物默认仅对主播后台可见，不会出现在公开页；若需向观众陈列，可开启「在公开展示页展示」。'
                   : '实际展示将根据观众认证状态、在舰等级与已兑换次数动态计算是否免费或限购。'
               }}
             </p>

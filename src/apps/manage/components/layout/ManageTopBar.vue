@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { BookOpen, Bot, ChevronLeft, ChevronRight, ExternalLink, House, LogOut, Menu, Radio, Search, UserRound } from 'lucide-vue-next'
+import { BookOpen, Bot, ChevronLeft, ChevronRight, ExternalLink, House, LogOut, Menu, Radio, Search, Settings, UserRound } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { logoutAccount, useAccount } from '@/api/account'
+import { useAccount } from '@/api/account'
 import { useAssistantStore } from '@/domains/assistant/store/useAssistantStore'
+import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 import NotificationsPopover from '@/apps/manage/components/NotificationsPopover.vue'
 import { useManageShell } from '@/apps/manage/composables/useManageShell'
 import { WORKSPACE_LABELS, useManageWorkspace } from '@/apps/manage/composables/useManageWorkspace'
@@ -20,6 +21,7 @@ const props = defineProps<{
 }>()
 
 const account = useAccount()
+const biliAuth = useBiliAuth()
 const displayName = computed(() => props.accountName || account.value.name || '账户')
 const router = useRouter()
 const route = useRoute()
@@ -49,6 +51,10 @@ function openAssistant() {
     title: (route.meta?.title as string) ?? route.name?.toString() ?? '管理后台',
     path: route.path,
   })
+}
+
+function handleLogout() {
+  void biliAuth.signOut()
 }
 
 </script>
@@ -151,6 +157,7 @@ function openAssistant() {
         <DropdownMenuContent align="end">
           <DropdownMenuItem @select="router.push({ name: 'manage-index' })"><House />控制台首页</DropdownMenuItem>
           <DropdownMenuItem @select="router.push({ name: 'bili-user-points' })"><UserRound />个人中心 / 积分</DropdownMenuItem>
+          <DropdownMenuItem @select="router.push({ name: 'bili-user-settings' })"><Settings />账户设置</DropdownMenuItem>
           <DropdownMenuItem @select="router.push({ name: 'live-dashboard' })"><Radio />实时中控台</DropdownMenuItem>
           <DropdownMenuItem
             :disabled="!account.name"
@@ -159,7 +166,7 @@ function openAssistant() {
             <ExternalLink />回到展示页
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem class="text-destructive" @select="logoutAccount"><LogOut />退出登录</DropdownMenuItem>
+          <DropdownMenuItem class="text-destructive" @select="handleLogout"><LogOut />退出登录</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

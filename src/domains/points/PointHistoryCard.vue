@@ -21,7 +21,7 @@ import { Pagination } from '@/shared/ui/pagination'
 import { Separator } from '@/shared/ui/separator'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { Textarea } from '@/shared/ui/textarea'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { formatDanmakuPrice, getDanmakuGiftDisplayMeta } from '@/shared/utils/danmakuGiftDisplay'
 
 import PointGoodsItem from './PointGoodsItem.vue'
@@ -124,11 +124,10 @@ function formatFullTime(time: number) {
 </script>
 
 <template>
-  <TooltipProvider>
-    <div
-      v-if="histories.length === 0"
-      class="history-empty-state rounded-lg border border-dashed border-border p-12 text-center"
-    >
+  <div
+    v-if="histories.length === 0"
+    class="history-empty-state rounded-lg border border-dashed border-border p-12 text-center"
+  >
       <Empty
         description="暂无积分明细记录"
         class="py-6"
@@ -163,16 +162,11 @@ function formatFullTime(time: number) {
               class="hover:bg-muted/30"
             >
               <TableCell class="py-2.5 text-muted-foreground whitespace-nowrap">
-                <Tooltip>
-                  <TooltipTrigger as-child>
-                    <span class="cursor-help hover:text-foreground">
-                      {{ formatRelativeTime(row.createAt) }}
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    {{ formatFullTime(row.createAt) }}
-                  </TooltipContent>
-                </Tooltip>
+                <SimpleTooltip :content="formatFullTime(row.createAt)">
+                  <span class="cursor-help hover:text-foreground">
+                    {{ formatRelativeTime(row.createAt) }}
+                  </span>
+                </SimpleTooltip>
               </TableCell>
 
               <TableCell class="py-2.5 whitespace-nowrap font-mono font-bold">
@@ -276,7 +270,9 @@ function formatFullTime(time: number) {
               {{ item.extra.user.name }}
             </a>
             <span v-else />
-            <span>{{ formatRelativeTime(item.createAt) }}</span>
+            <SimpleTooltip :content="formatFullTime(item.createAt)">
+              <span>{{ formatRelativeTime(item.createAt) }}</span>
+            </SimpleTooltip>
           </div>
 
           <Button
@@ -296,10 +292,9 @@ function formatFullTime(time: number) {
         class="flex justify-center pt-2"
       >
         <Pagination
+          v-model:page="page"
           :total="histories.length"
-          :items-per-page="pageSize"
-          :page="page"
-          @update:page="page = $event"
+          :page-size="pageSize"
         />
       </div>
     </div>
@@ -369,5 +364,4 @@ function formatFullTime(time: number) {
         </div>
       </DialogContent>
     </Dialog>
-  </TooltipProvider>
 </template>

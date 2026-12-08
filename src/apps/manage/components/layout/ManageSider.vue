@@ -1,16 +1,22 @@
 <script setup lang="ts">
 import {
+  ArrowLeftRight,
   Bookmark,
+  Check,
+  ChevronsUpDown,
   Clapperboard,
   Download,
   Info as Info24Filled,
   LayoutDashboard,
+  LogOut,
   Monitor,
   Palette,
+  Settings,
   SlidersHorizontal,
+  UserPlus,
 } from 'lucide-vue-next'
 import { createReusableTemplate } from '@vueuse/core'
-import { computed, toRef, watch, watchEffect } from 'vue'
+import { computed, ref, toRef, watch, watchEffect } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import type { ResponseAccountInfo } from '@/api/generated/model'
@@ -24,11 +30,23 @@ import {
 import { useManageShell } from '@/apps/manage/composables/useManageShell'
 import { useManageWorkspace } from '@/apps/manage/composables/useManageWorkspace'
 import { usePersistedStorage } from '@/shared/storage/persist'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/shared/ui/alert-dialog'
+import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar'
 import { Button } from '@/shared/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu'
@@ -80,25 +98,33 @@ const expandedGroups = usePersistedStorage<string[]>('Settings.ManageSiderExpand
   'group-danmaku',
 ])
 
-const biliAccountOptions = computed(() => [
-  ...biliAuth.biliTokens.map((account) => ({
-    key: String(account.id),
-    label: account.name || `UID ${account.uId}`,
-    disabled: account.id === biliAuth.biliAuth.id,
-  })),
-  { type: 'divider' as const, key: 'divider' },
-  { key: 'add', label: '认证其他账号' },
-])
+const switchConfirmOpen = ref(false)
+const userDisplayName = computed(
+  () => biliAuth.biliAuth.name || props.accountInfo.biliUserAuthInfo?.name || props.accountInfo.name || '账户',
+)
+const userAvatar = computed(() => biliAuth.biliAuth.avatar || '')
 
 async function switchBiliAccount(key: string) {
   if (key === 'add') {
-    await router.push({ name: 'bili-auth' })
+    mobileSiderOpen.value = false
+    await router.push({ name: 'bili-auth', query: { redirect: route.fullPath } })
     return
   }
   const account = biliAuth.biliTokens.find((item) => String(item.id) === key)
   if (!account) return
   await biliAuth.setCurrentAuth(account.token)
   message.success(`已切换至 ${account.name || `UID ${account.uId}`}`)
+}
+
+function handleSwitchSiteAccount() {
+  switchConfirmOpen.value = false
+  void biliAuth.signOut({
+    redirectTo: `/bili-auth?redirect=${encodeURIComponent(route.fullPath)}`,
+  })
+}
+
+function handleSiderLogout() {
+  void biliAuth.signOut()
 }
 
 const activeKey = computed(() => (route.meta.parent as string) ?? route.name?.toString() ?? '')
@@ -120,7 +146,9 @@ watch(
     if (currentWorkspace !== 'user' || !authId) return
     try {
       const headers = Object.fromEntries(await biliAuth.getBiliAuthHeaders())
-      await fetchUserUnclaimedGrantCount(headers)
+      await fetchUserUnclaimedGrantCount(headers, {
+        shouldCommit: () => workspace.value === 'user' && biliAuth.biliAuth.id === authId,
+      })
     } catch {
       // 忽略静默徽章轮询错误
     }
@@ -279,60 +307,100 @@ function openLiveDashboard() {
         :collapsed="collapsed"
       />
 
-      <DropdownMenu v-if="workspace === 'user' && biliAuth.biliAuth.id && !biliAuth.usesAccountIdentity">
+      <DropdownMenu v-if="workspace === 'user' && (biliAuth.biliAuth.id || props.accountInfo.id)">
         <DropdownMenuTrigger as-child>
           <Button
             variant="secondary"
-            class="h-[34px] w-full flex items-center justify-start gap-2 px-2"
-            :class="{ 'justify-center p-0 w-8.5': collapsed }"
+            class="h-[34px] w-full flex items-center gap-2"
+            :class="collapsed ? 'justify-center p-0 w-8.5' : 'justify-between px-2'"
           >
-            <img
-              v-if="biliAuth.biliAuth.avatar"
-              :src="biliAuth.biliAuth.avatar"
-              class="size-5 rounded-full object-cover shrink-0"
-              alt="avatar"
-            />
-            <span
+            <span class="flex items-center gap-2 min-w-0">
+              <Avatar class="size-5 shrink-0">
+                <AvatarImage :src="userAvatar" />
+                <AvatarFallback class="bg-brand-soft text-brand text-[11px] font-semibold">
+                  {{ Array.from(userDisplayName)[0] }}
+                </AvatarFallback>
+              </Avatar>
+              <span
+                v-if="!collapsed"
+                class="truncate text-xs font-normal"
+                >{{ userDisplayName }}</span
+              >
+            </span>
+            <ChevronsUpDown
               v-if="!collapsed"
-              class="truncate text-xs font-normal"
-              >{{ biliAuth.biliAuth.name }}</span
-            >
+              class="size-3.5 text-muted-foreground shrink-0"
+            />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="start"
-          class="w-48"
+          class="w-52"
         >
-          <DropdownMenuItem
-            v-for="account in biliAuth.biliTokens"
-            :key="account.id"
-            :disabled="account.id === biliAuth.biliAuth.id"
-            @click="switchBiliAccount(String(account.id))"
-          >
-            {{ account.name || `UID ${account.uId}` }}
+          <template v-if="!biliAuth.usesAccountIdentity">
+            <DropdownMenuLabel class="text-[11px] text-muted-foreground font-normal">
+              切换认证账号
+            </DropdownMenuLabel>
+            <DropdownMenuItem
+              v-for="account in biliAuth.biliTokens"
+              :key="account.id"
+              :disabled="account.id === biliAuth.biliAuth.id"
+              class="justify-between gap-2"
+              @select="switchBiliAccount(String(account.id))"
+            >
+              <span class="truncate">{{ account.name || `UID ${account.uId}` }}</span>
+              <Check
+                v-if="account.id === biliAuth.biliAuth.id"
+                class="size-3.5 text-brand shrink-0"
+              />
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem @select="switchBiliAccount('add')">
+              <UserPlus />
+              添加 / 认证其他账号
+            </DropdownMenuItem>
+          </template>
+          <template v-else>
+            <DropdownMenuLabel class="flex flex-col gap-0.5 py-1.5">
+              <span class="text-xs font-medium text-foreground truncate">{{ userDisplayName }}</span>
+              <span class="text-[11px] font-normal text-muted-foreground">
+                {{
+                  props.accountInfo.biliUserAuthInfo
+                    ? `UID ${props.accountInfo.biliUserAuthInfo.userId}`
+                    : '未绑定 Bilibili 身份'
+                }}
+              </span>
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              v-if="props.accountInfo.biliUserAuthInfo"
+              @select="switchConfirmOpen = true"
+            >
+              <ArrowLeftRight />
+              切换 / 添加认证账号
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              v-else
+              @select="switchBiliAccount('add')"
+            >
+              <UserPlus />
+              绑定 Bilibili 账号
+            </DropdownMenuItem>
+          </template>
+          <DropdownMenuItem @select="go('bili-user-settings')">
+            <Settings />
+            账户设置
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem @click="switchBiliAccount('add')"> 认证其他账号 </DropdownMenuItem>
+          <DropdownMenuItem
+            class="text-destructive"
+            @select="handleSiderLogout"
+          >
+            <LogOut />
+            退出登录
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <Button
-        v-else-if="workspace === 'user' && biliAuth.biliAuth.id"
-        variant="secondary"
-        class="h-[34px] w-full flex items-center justify-start gap-2 px-2"
-        :class="{ 'justify-center p-0 w-8.5': collapsed }"
-      >
-        <img
-          v-if="biliAuth.biliAuth.avatar"
-          :src="biliAuth.biliAuth.avatar"
-          class="size-5 rounded-full object-cover shrink-0"
-          alt="avatar"
-        />
-        <span
-          v-if="!collapsed"
-          class="truncate text-xs font-normal"
-          >{{ biliAuth.biliAuth.name }}</span
-        >
-      </Button>
 
       <div
         v-if="workspace === 'streamer'"
@@ -602,4 +670,19 @@ function openLiveDashboard() {
   >
     <ReuseSiderBody />
   </aside>
+
+  <AlertDialog v-model:open="switchConfirmOpen">
+    <AlertDialogContent>
+      <AlertDialogHeader>
+        <AlertDialogTitle>切换或添加其他 B 站账号？</AlertDialogTitle>
+        <AlertDialogDescription>
+          当前使用站内账号登录，切换其他 B 站账号会先退出当前登录，再前往弹幕认证页。
+        </AlertDialogDescription>
+      </AlertDialogHeader>
+      <AlertDialogFooter>
+        <AlertDialogCancel>取消</AlertDialogCancel>
+        <AlertDialogAction @click="handleSwitchSiteAccount">继续切换</AlertDialogAction>
+      </AlertDialogFooter>
+    </AlertDialogContent>
+  </AlertDialog>
 </template>

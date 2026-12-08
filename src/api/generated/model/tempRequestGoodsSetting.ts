@@ -19,4 +19,5 @@ export interface TempRequestGoodsSetting {
   /** @nullable */
   privateFileIds?: number[] | null
   grantOnly: boolean
+  showGrantOnlyInShop: boolean
 }

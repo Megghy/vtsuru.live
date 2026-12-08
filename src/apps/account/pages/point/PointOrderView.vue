@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Gift, RefreshCw as ArrowSync24Regular, Search as Search24Regular } from 'lucide-vue-next'
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import type { ResponsePointOrder2UserModel } from '@/api/generated/model'
 import { PointOrderStatus } from '@/api/generated/model'
@@ -20,7 +20,9 @@ import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 const emit = defineEmits<{ dataLoaded: [] }>()
 const auth = useBiliAuth()
+const route = useRoute()
 const router = useRouter()
+const orderListRef = ref<InstanceType<typeof UserPointOrderList>>()
 const orders = ref<ResponsePointOrder2UserModel[]>([])
 const loading = ref(false)
 const loaded = ref(false)
@@ -119,11 +121,37 @@ defineExpose({ getOrders: loadOrders, reset })
 
 onMounted(() => {
   void loadOrders()
+  const grantIdentity = `${auth.usesAccountIdentity}:${auth.biliAuth.id ?? ''}:${auth.biliToken ?? ''}`
   void auth
     .getBiliAuthHeaders()
-    .then((h) => fetchUserUnclaimedGrantCount(Object.fromEntries(h)))
+    .then((h) =>
+      fetchUserUnclaimedGrantCount(Object.fromEntries(h), {
+        shouldCommit: () => `${auth.usesAccountIdentity}:${auth.biliAuth.id ?? ''}:${auth.biliToken ?? ''}` === grantIdentity,
+      }),
+    )
     .catch(() => {})
 })
+
+async function tryOpenQueryOrder() {
+  const rawId = Number(route.query.orderId)
+  if (!Number.isFinite(rawId) || rawId <= 0 || !loaded.value || loading.value) return
+  const matched = orders.value.find((item) => item.id === rawId)
+  if (!matched) return
+  await nextTick()
+  if (!orderListRef.value) return
+  orderListRef.value.openOrder(matched)
+  const query = { ...route.query }
+  delete query.orderId
+  void router.replace({ query })
+}
+
+watch(
+  [() => route.query.orderId, loaded, loading, orderListRef, orders],
+  () => {
+    void tryOpenQueryOrder()
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -219,7 +247,10 @@ onMounted(() => {
         </template>
       </AccountDataPanel>
 
-      <UserPointOrderList :orders="filteredOrders" />
+      <UserPointOrderList
+        ref="orderListRef"
+        :orders="filteredOrders"
+      />
     </template>
   </div>
 </template>

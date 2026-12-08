@@ -50,8 +50,19 @@ const queueItems = ref<MyQueueRecordItem[]>([])
 const queueTotal = ref(0)
 const queuePage = ref(1)
 const queuePageSize = 20
+const queueKeyword = ref('')
 const queueStatus = ref<string>('all')
 const cancellingQueueId = ref<number | null>(null)
+
+const filteredQueueItems = computed(() => {
+  const kw = queueKeyword.value.trim().toLowerCase()
+  if (!kw) return queueItems.value
+  return queueItems.value.filter(
+    (item) =>
+      item.owner.name?.toLowerCase().includes(kw) ||
+      item.content?.toLowerCase().includes(kw),
+  )
+})
 
 const isCurrentLoading = computed(() => (activeTab.value === 'song' ? songLoading.value : queueLoading.value))
 
@@ -472,9 +483,18 @@ onMounted(() => {
         value="queue"
         class="space-y-3 mt-3"
       >
-        <Card class="p-3 flex-between flex-wrap gap-2">
-          <span class="text-xs text-muted-foreground">按状态筛选排队记录</span>
-          <div class="w-40">
+        <Card class="p-3 flex flex-col sm:flex-row gap-2.5">
+          <div class="relative flex-1 min-w-0">
+            <Search
+              class="size-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
+            />
+            <Input
+              v-model="queueKeyword"
+              placeholder="筛选当前页：主播名称或排队备注..."
+              class="pl-8"
+            />
+          </div>
+          <div class="w-full sm:w-40 shrink-0">
             <Select v-model="queueStatus">
               <SelectTrigger class="w-full">
                 <SelectValue />
@@ -501,18 +521,19 @@ onMounted(() => {
           />
         </div>
 
-        <Empty
-          v-else-if="queueItems.length === 0"
-          description="暂无排队记录"
-          class="py-12 rounded-lg border border-dashed border-border"
-        />
+        <template v-else>
+          <Empty
+            v-if="filteredQueueItems.length === 0"
+            :description="queueItems.length === 0 ? '暂无排队记录' : '当前页没有匹配的排队记录'"
+            class="py-12 rounded-lg border border-dashed border-border"
+          />
 
-        <div
-          v-else
-          class="space-y-2.5"
-        >
+          <div
+            v-else
+            class="space-y-2.5"
+          >
           <Card
-            v-for="item in queueItems"
+            v-for="item in filteredQueueItems"
             :key="item.id"
             class="p-3.5 flex flex-col sm:flex-row sm:items-center gap-3"
           >
@@ -616,6 +637,7 @@ onMounted(() => {
               </Button>
             </div>
           </Card>
+          </div>
 
           <div
             v-if="queueTotal > queuePageSize"
@@ -628,7 +650,7 @@ onMounted(() => {
               @update:page="loadQueues"
             />
           </div>
-        </div>
+        </template>
       </TabsContent>
     </Tabs>
   </div>

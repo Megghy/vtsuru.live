@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { KeyRound, Mail } from 'lucide-vue-next'
+import { KeyRound, LogOut, Mail } from 'lucide-vue-next'
 import { computed, onUnmounted, ref } from 'vue'
 
-import { GetSelfAccount, logoutAccount, useAccount } from '@/api/account'
+import { GetSelfAccount, useAccount } from '@/api/account'
 import { cookie } from '@/api/auth'
 import {
   postApiAccountChangePassword,
@@ -13,8 +13,16 @@ import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { Input } from '@/shared/ui/input'
+import { Popconfirm } from '@/shared/ui/popconfirm'
 import { useMessage } from '@/shared/utils'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
+
+withDefaults(
+  defineProps<{
+    hideLogout?: boolean
+  }>(),
+  { hideLogout: false },
+)
 
 const account = useAccount()
 const biliAuth = useBiliAuth()
@@ -141,8 +149,7 @@ function reset() {
 }
 
 function logout() {
-  biliAuth.logout()
-  logoutAccount()
+  void biliAuth.signOut()
 }
 
 defineExpose({ reset })
@@ -155,14 +162,25 @@ defineExpose({ reset })
         <h2 class="text-sm font-semibold tracking-tight text-foreground">站内账号安全</h2>
         <span class="text-xs text-muted-foreground">管理用于登录和找回账号的凭据</span>
       </div>
-      <Button
-        size="xs"
-        variant="ghost"
-        class="text-muted-foreground hover:text-destructive"
-        @click="logout"
+      <Popconfirm
+        v-if="!hideLogout"
+        title="确定退出当前登录？"
+        positive-text="退出登录"
+        negative-text="取消"
+        align="end"
+        @positive-click="logout"
       >
-        退出登录
-      </Button>
+        <template #trigger>
+          <Button
+            size="xs"
+            variant="outline"
+            class="gap-1.5 text-destructive border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
+          >
+            <LogOut class="size-3.5" />
+            退出登录
+          </Button>
+        </template>
+      </Popconfirm>
     </header>
 
     <div class="grid gap-2">
