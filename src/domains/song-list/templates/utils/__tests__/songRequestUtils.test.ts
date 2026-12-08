@@ -60,6 +60,7 @@ const streamer: ResponseUserInfo = {
   createAt: 0,
   isBiliVerified: true,
   canRequestSong: true,
+  hasForum: false,
   isBiliAuthed: true,
   streamerInfo: {} as ResponseUserInfo['streamerInfo'],
   extra: {} as ResponseUserInfo['extra'],
