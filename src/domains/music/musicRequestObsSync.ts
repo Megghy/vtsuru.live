@@ -1,12 +1,16 @@
 import type { Ref } from 'vue'
 
 import { postApiLiveRequestPlaybackState } from '@/api/generated/live-request/live-request'
-import { type DanmakuUserInfo, type ResponseSongModel } from '@/api/generated/model'
+import { type DanmakuUserInfo, type PlaybackSyncState, type ResponseSongModel } from '@/api/generated/model'
 import { postApiMusicRequestUpdateWaiting } from '@/api/generated/music-request/music-request'
 
 import { type Music } from './musicRequestHelpers'
 import type { MusicRequestSettings, WaitMusicInfo } from './useMusicRequest'
+
+const PLAYBACK_SYNC_CHANNEL = 'vtsuru:playback-sync'
+
 export function createMusicRequestObsSync({
+  accountId,
   isLoggedIn,
   waitingMusics,
   settings,
@@ -16,7 +20,9 @@ export function createMusicRequestObsSync({
   currentTime,
   duration,
   isPlaying,
+  lyricOffsetMs,
 }: {
+  accountId: Ref<number>
   isLoggedIn: Ref<boolean>
   waitingMusics: Ref<WaitMusicInfo[]>
   settings: Ref<MusicRequestSettings>
@@ -26,35 +32,70 @@ export function createMusicRequestObsSync({
   currentTime: Ref<number>
   duration: Ref<number>
   isPlaying: Ref<boolean>
+  lyricOffsetMs: Ref<number>
 }) {
   let snapshotTimer: ReturnType<typeof setTimeout> | null = null
   let playbackSyncTimer: ReturnType<typeof setTimeout> | null = null
   let snapshotSeq = 0
-  /** 推送点歌机播放进度到 OBS NowPlayingDisplay */
-  function syncMusicPlaybackState(immediate = false) {
+  let syncChannel: BroadcastChannel | null = null
+
+  function ensureSyncChannel(): BroadcastChannel | null {
+    if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return null
+    if (!syncChannel) {
+      syncChannel = new BroadcastChannel(PLAYBACK_SYNC_CHANNEL)
+    }
+    return syncChannel
+  }
+
+  /** 推送点歌机播放进度到 OBS 歌词源与 NowPlayingDisplay */
+  function syncMusicPlaybackState(immediate = false, forceClear = false) {
     if (!isLoggedIn.value) return
+
     const activeSong =
       currentOriginMusic.value?.music ?? (settings.value.showIdlePlaybackInObs ? currentLibrarySong.value : undefined)
-    if (!activeSong && !currentMusic.value.title) return
+    const shouldClear = forceClear || !activeSong
+    if (!forceClear && !activeSong && !currentMusic.value.title) return
+
+    const payload: PlaybackSyncState = shouldClear
+      ? {
+          source: 'music_request',
+          songId: '',
+          title: '',
+          artist: null,
+          cover: null,
+          platform: undefined,
+          positionMs: 0,
+          durationMs: 0,
+          isPlaying: false,
+          lyricOffsetMs: 0,
+          keyShiftSemitones: 0,
+          syncedAtUnixMs: Date.now(),
+        }
+      : {
+          source: 'music_request',
+          songId: activeSong.sourceId ?? (activeSong.id ? String(activeSong.id) : activeSong.name),
+          title: activeSong.name,
+          artist: activeSong.author?.join(' / ') ?? currentMusic.value.artist ?? null,
+          cover: activeSong.cover ?? currentMusic.value.pic ?? null,
+          platform: activeSong.from ?? currentMusic.value.from,
+          positionMs: Math.max(0, Math.round(currentTime.value * 1000)),
+          durationMs: Math.max(
+            0,
+            Math.round((duration.value || (activeSong.durationMs ? activeSong.durationMs / 1000 : 0)) * 1000),
+          ),
+          isPlaying: isPlaying.value,
+          lyricOffsetMs: lyricOffsetMs.value,
+          keyShiftSemitones: 0,
+          syncedAtUnixMs: Date.now(),
+        }
+
+    ensureSyncChannel()?.postMessage({
+      ...payload,
+      ownerUserId: accountId.value,
+    })
 
     const send = () => {
-      void postApiLiveRequestPlaybackState({
-        source: 'music_request',
-        songId: activeSong?.sourceId ?? (activeSong?.id ? String(activeSong.id) : currentMusic.value.title),
-        title: activeSong?.name ?? currentMusic.value.title,
-        artist: activeSong?.author?.join(' / ') ?? currentMusic.value.artist ?? null,
-        cover: activeSong?.cover ?? currentMusic.value.pic ?? null,
-        platform: activeSong?.from ?? currentMusic.value.from,
-        positionMs: Math.max(0, Math.round(currentTime.value * 1000)),
-        durationMs: Math.max(
-          0,
-          Math.round((duration.value || (activeSong?.durationMs ? activeSong.durationMs / 1000 : 0)) * 1000),
-        ),
-        isPlaying: isPlaying.value,
-        lyricOffsetMs: activeSong?.lyricOffsetMs ?? 0,
-        keyShiftSemitones: 0,
-        syncedAtUnixMs: Date.now(),
-      }).catch(() => {})
+      void postApiLiveRequestPlaybackState(payload).catch(() => {})
     }
 
     if (playbackSyncTimer) {
@@ -119,6 +160,8 @@ export function createMusicRequestObsSync({
       clearTimeout(playbackSyncTimer)
       playbackSyncTimer = null
     }
+    syncChannel?.close()
+    syncChannel = null
   }
 
   return { syncMusicPlaybackState, scheduleSnapshotSync, disposeSync }

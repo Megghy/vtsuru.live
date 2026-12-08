@@ -6,6 +6,9 @@ import {
   LayoutDashboard,
   Lock,
   MessageSquare,
+  Music2,
+  Pause,
+  Play,
   Plug,
   ThumbsUp,
   Unlock,
@@ -25,11 +28,13 @@ import { Empty } from '@/shared/ui/empty'
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover'
 import { SimpleTooltip, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
 import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
+import { useMusicRequestProvider } from '@/domains/music/useMusicRequest'
 import { useFetcherRpcServer } from '@/apps/client/store/useFetcherRpcServer'
 import { useWebFetcher } from '@/domains/danmaku/useWebFetcher'
 
 const router = useRouter()
 const danmakuClient = useDanmakuClient()
+const musicRequestStore = useMusicRequestProvider()
 const danmakuWindow = useDanmakuWindow()
 const giftWindow = useGiftWindow()
 const obsStore = useOBSStore()
@@ -95,6 +100,52 @@ function goToFetcher() {
 
 function goToDiagnostics() {
   router.push({ name: 'client-settings', query: { tab: 'diagnostics' } })
+}
+
+function goToMusicRequest() {
+  router.push({ name: 'client-music-request' })
+}
+
+const showMusicStatus = computed(
+  () =>
+    musicRequestStore.isPlaying ||
+    Boolean(musicRequestStore.currentMusic.title) ||
+    musicRequestStore.clientHostEnabled,
+)
+
+const isMusicActivelyListening = computed(
+  () => musicRequestStore.settings.enabled && musicRequestStore.isDanmakuListening && isDanmakuConnected.value,
+)
+
+const musicStatusLabel = computed(() => {
+  if (musicRequestStore.currentMusic.title) {
+    return musicRequestStore.currentMusic.title
+  }
+  return isMusicActivelyListening.value ? '点歌机监听中' : '点歌机待机'
+})
+
+const musicStatusTooltip = computed(() => {
+  if (musicRequestStore.isPlaying) {
+    const requester = musicRequestStore.currentOriginMusic?.from?.name
+    const title = musicRequestStore.currentMusic.title || '未知曲目'
+    return requester
+      ? `点歌机正在播放《${title}》（点歌：${requester}）· 点击前往点歌机`
+      : `点歌机正在播放《${title}》· 点击前往点歌机`
+  }
+  if (musicRequestStore.currentMusic.title) {
+    return `点歌机已暂停《${musicRequestStore.currentMusic.title}》· 点击前往点歌机`
+  }
+  return isMusicActivelyListening.value
+    ? '客户端点歌机已启用并监听弹幕 · 点击前往点歌机'
+    : '客户端点歌机已启用（当前未监听弹幕）· 点击前往点歌机'
+})
+
+function handleToggleMusicPlay() {
+  if (musicRequestStore.isPlaying) {
+    musicRequestStore.pauseMusic()
+  } else {
+    musicRequestStore.togglePlay()
+  }
 }
 
 function toggleDanmakuWindow() {
@@ -336,8 +387,59 @@ function toggleGiftWindow() {
       </div>
     </div>
 
-    <!-- 右侧：浮窗快捷状态与一键开关 -->
+    <!-- 右侧：点歌机播放态与浮窗快捷开关 -->
     <div class="flex items-center gap-1.5 whitespace-nowrap shrink-0">
+      <div
+        v-if="showMusicStatus"
+        class="inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] transition-colors"
+        :class="
+          musicRequestStore.isPlaying
+            ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+            : 'border-border bg-muted/40 text-muted-foreground'
+        "
+      >
+        <SimpleTooltip :content="musicStatusTooltip">
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-inherit cursor-pointer max-w-[148px]"
+            @click="goToMusicRequest"
+          >
+            <span
+              v-if="musicRequestStore.isPlaying"
+              class="relative flex size-1.5 shrink-0"
+            >
+              <span class="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
+              <span class="relative inline-flex size-1.5 rounded-full bg-emerald-500" />
+            </span>
+            <Music2 class="size-3 shrink-0" />
+            <span class="truncate font-medium">{{ musicStatusLabel }}</span>
+          </button>
+        </SimpleTooltip>
+
+        <SimpleTooltip
+          v-if="musicRequestStore.isPlaying || Boolean(musicRequestStore.currentMusic.src)"
+          :content="musicRequestStore.isPlaying ? '暂停点歌机' : '继续播放'"
+        >
+          <Button
+            type="button"
+            size="none"
+            variant="ghost"
+            class="p-0.5 text-inherit hover:bg-background/60"
+            :aria-label="musicRequestStore.isPlaying ? '暂停点歌机' : '继续播放点歌机'"
+            @click="handleToggleMusicPlay"
+          >
+            <Pause
+              v-if="musicRequestStore.isPlaying"
+              class="size-3"
+            />
+            <Play
+              v-else
+              class="size-3"
+            />
+          </Button>
+        </SimpleTooltip>
+      </div>
+
       <TooltipProvider>
         <Tooltip>
           <TooltipTrigger as-child>

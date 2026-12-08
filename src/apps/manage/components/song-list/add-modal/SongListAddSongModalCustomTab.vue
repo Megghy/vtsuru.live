@@ -4,8 +4,6 @@ import { computed, ref } from 'vue'
 
 import type { ResponseSongModel, SongRequestOption } from '@/api/generated/model'
 import { SongPlatform } from '@/api/generated/model'
-import { getApiSongListSearchNetease } from '@/api/generated/song-list/song-list'
-import { getApiSongListSearchNeteaseList } from '@/api/songRequestExtras'
 import { searchMusicWithLocalFirst } from '@/domains/music/localMusicBridge'
 import { addSongsToSongList } from '@/domains/song-list/useSongListAddSongs'
 import SongTagChipInput from '@/domains/song-list/SongTagChipInput.vue'
@@ -108,47 +106,20 @@ async function handleMatchNetease() {
   isMatchingNetease.value = true
   neteaseCandidates.value = []
   try {
-    try {
-      const localFirst = await searchMusicWithLocalFirst({
-        platform: SongPlatform.Netease,
-        keyword,
-        limit: 8,
-      })
-      if (localFirst.source === 'local' && localFirst.data.length) {
-        if (localFirst.data.length === 1) {
-          applyNeteaseCandidate(localFirst.data[0])
-        } else {
-          neteaseCandidates.value = localFirst.data
-        }
-        return
-      }
-    } catch {
-      // 回退后端接口
-    }
-    try {
-      const listRes = await getApiSongListSearchNeteaseList({ keyword, limit: 8 })
-      if (listRes.code === 200 && listRes.data?.length) {
-        if (listRes.data.length === 1) {
-          applyNeteaseCandidate(listRes.data[0])
-        } else {
-          neteaseCandidates.value = listRes.data
-        }
-        return
-      }
-    } catch {
-      // 兼容旧后端
-    }
-    const res = await getApiSongListSearchNetease({ keyword })
-    if (res.code !== 200) {
-      message.error(res.message || '匹配失败')
-      return
-    }
-    const matched = res.data
-    if (!matched) {
+    const searchResult = await searchMusicWithLocalFirst({
+      platform: SongPlatform.Netease,
+      keyword,
+      limit: 8,
+    })
+    if (!searchResult.data.length) {
       message.info('未在网易云匹配到同名曲目')
       return
     }
-    applyNeteaseCandidate(matched)
+    if (searchResult.data.length === 1) {
+      applyNeteaseCandidate(searchResult.data[0])
+    } else {
+      neteaseCandidates.value = searchResult.data
+    }
   } catch (err) {
     message.error(`匹配失败: ${err instanceof Error ? err.message : String(err)}`)
   } finally {

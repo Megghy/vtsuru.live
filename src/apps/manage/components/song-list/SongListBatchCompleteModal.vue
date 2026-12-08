@@ -4,7 +4,7 @@ import { computed, ref } from 'vue'
 
 import type { ResponseSongModel } from '@/api/generated/model'
 import { SongPlatform } from '@/api/generated/model'
-import { getApiSongListSearchNetease, postApiSongListUpdateBatch } from '@/api/generated/song-list/song-list'
+import { postApiSongListUpdateBatch } from '@/api/generated/song-list/song-list'
 import { searchMusicWithLocalFirst } from '@/domains/music/localMusicBridge'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -69,31 +69,21 @@ async function startScan() {
   processedCount.value = 0
   matchedDrafts.value = []
 
-  for (const song of queue) {
+  for (let i = 0; i < queue.length; i++) {
+    const song = queue[i]
     if (abortFlag.value) break
+    let searchSource: 'local' | 'server' = 'server'
     try {
       const kw = [song.name, song.author?.[0] && song.author[0] !== '未知' ? song.author[0] : '']
         .filter(Boolean)
         .join(' ')
-      let matched: ResponseSongModel | null = null
-      try {
-        const localFirst = await searchMusicWithLocalFirst({
-          platform: SongPlatform.Netease,
-          keyword: kw,
-          limit: 1,
-        })
-        if (localFirst.source === 'local' && localFirst.data[0]) {
-          matched = localFirst.data[0]
-        }
-      } catch {
-        // 回退后端
-      }
-      if (!matched) {
-        const res = await getApiSongListSearchNetease({ keyword: kw })
-        if (res.code === 200 && res.data) {
-          matched = res.data
-        }
-      }
+      const searchResult = await searchMusicWithLocalFirst({
+        platform: SongPlatform.Netease,
+        keyword: kw,
+        limit: 5,
+      })
+      searchSource = searchResult.source
+      const matched = searchResult.data[0] ?? null
       if (matched) {
         const next: ResponseSongModel = { ...song }
         const fields: string[] = []
@@ -130,6 +120,10 @@ async function startScan() {
       // 单首失败跳过继续
     } finally {
       processedCount.value++
+    }
+    if (!abortFlag.value && i < queue.length - 1) {
+      // 控制批量请求节奏，避免打满网关与上游搜歌限流
+      await new Promise((resolve) => setTimeout(resolve, searchSource === 'local' ? 80 : 180))
     }
   }
 

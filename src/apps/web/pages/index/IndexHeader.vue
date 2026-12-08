@@ -105,22 +105,14 @@ function scrollToTop() {
           class="hidden sm:inline-flex gap-1.5 text-muted-foreground hover:text-foreground"
           @click="router.push({ name: 'live-directory' })"
         >
-          <Radio
-            class="size-3.5"
-            :class="liveCount > 0 ? 'text-emerald-500' : ''"
-          />
+          <Radio class="size-3.5" />
           <span>直播与关注</span>
-          <span
-            v-if="liveCount > 0"
-            class="rounded-full bg-emerald-500/15 px-1.5 py-0.2 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums"
-          >
-            {{ liveCount }}
-          </span>
         </Button>
 
         <ThemeToggleButton variant="ghost" />
 
         <Button
+          :variant="isScrolled ? 'default' : 'outline'"
           class="gap-1"
           @click="router.push({ name: 'manage-index' })"
         >

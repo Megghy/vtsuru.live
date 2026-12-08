@@ -6,10 +6,8 @@ import {
   MessageSquareText,
   Mic,
   Music2,
-  Radio,
   Sparkles,
   Star,
-  Wand2,
 } from 'lucide-vue-next'
 import type { Component } from 'vue'
 import { computed } from 'vue'
@@ -164,38 +162,6 @@ const glyphs: readonly FloatingGlyph[] = [
     floatDuration: '8.5s',
     floatDelay: '-1.7s',
   },
-  {
-    id: 'radio-center-top',
-    icon: Radio,
-    left: '47%',
-    top: '9%',
-    sizeClass: 'size-6',
-    rotate: 8,
-    spinRate: 3.2,
-    swayX: 12,
-    waveY: 40,
-    phase: 3.8,
-    tone: 'brand',
-    far: true,
-    floatDuration: '10.2s',
-    floatDelay: '-3.5s',
-  },
-  {
-    id: 'wand-center-low',
-    icon: Wand2,
-    left: '51%',
-    top: '76%',
-    sizeClass: 'size-6',
-    rotate: -16,
-    spinRate: -4.6,
-    swayX: -14,
-    waveY: 46,
-    phase: 1.9,
-    tone: 'amber',
-    far: true,
-    floatDuration: '9.0s',
-    floatDelay: '-0.5s',
-  },
 ]
 
 // 四团柔和氛围光晕随整页 scrollProgress 做弧线流转与缩放
@@ -304,7 +270,7 @@ const toneClasses: Record<FloatingGlyph['tone'], string> = {
 
     <!-- 2. 右上角超大尺度同心虚线轨道（随滚动双向公转） -->
     <svg
-      class="hidden lg:block absolute -top-44 -right-44 size-[780px] text-foreground/[0.12] dark:text-foreground/[0.15] will-change-transform"
+      class="hidden lg:block absolute -top-44 -right-44 size-[780px] text-foreground/[0.06] dark:text-foreground/[0.07] will-change-transform"
       :style="outerOrbitStyle"
       viewBox="0 0 760 760"
       fill="none"
@@ -390,11 +356,11 @@ const toneClasses: Record<FloatingGlyph['tone'], string> = {
       />
     </svg>
 
-    <!-- 4. 轻二次元创作者矢量轮廓漂浮层（随滚动波浪轨迹 + 角旋转） -->
+    <!-- 4. 轻二次元创作者矢量轮廓漂浮层（仅在超宽屏外缘留白处展示，避免与 1320px 主内容区重叠） -->
     <div
       v-for="item in glyphs"
       :key="item.id"
-      class="absolute hidden sm:block will-change-transform"
+      class="absolute hidden min-[1680px]:block will-change-transform"
       :style="{
         left: item.left,
         top: item.top,

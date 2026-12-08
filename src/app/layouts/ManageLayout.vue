@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { isLoadingAccount, useAccount } from '@/api/account'
@@ -19,6 +19,7 @@ import { provideThemeScope } from '@/shared/config/theme/scope'
 import { isDarkMode, toast } from '@/shared/utils'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 import { useMusicRequestProvider } from '@/domains/music/useMusicRequest'
+import { isDesktopBridgeAvailable, refreshDesktopMusicHostStatus } from '@/shared/rpc/desktopBridge'
 
 const manageTokens = computed(() => buildManageTokens(isDarkMode.value))
 const manageCssVars = computed(() => getThemeCssVars(manageTokens.value))
@@ -30,6 +31,41 @@ const router = useRouter()
 const biliAuth = useBiliAuth()
 const musicRequestStore = useMusicRequestProvider()
 const { workspace } = useManageWorkspace()
+const playerFooterHeight = ref(0)
+
+musicRequestStore.setHostContext('manage')
+
+watch(
+  () => musicRequestStore.delegatedToClient,
+  (delegated) => {
+    if (delegated) {
+      playerFooterHeight.value = 0
+    }
+  },
+)
+
+let musicHostProbeSeq = 0
+
+async function syncManageMusicHost() {
+  const seq = ++musicHostProbeSeq
+  if (accountInfo.value.id <= 0) {
+    musicRequestStore.stopDanmakuListener()
+    return
+  }
+  await refreshDesktopMusicHostStatus(false)
+  if (seq !== musicHostProbeSeq || accountInfo.value.id <= 0) return
+  if (musicRequestStore.canListenDanmaku) {
+    musicRequestStore.startDanmakuListener()
+  } else {
+    musicRequestStore.stopDanmakuListener()
+  }
+}
+
+function handleWindowFocusOrVisible() {
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+  if (accountInfo.value.id <= 0 || isDesktopBridgeAvailable.value) return
+  void refreshDesktopMusicHostStatus(false)
+}
 
 const showShell = computed(() => {
   if (isLoadingAccount.value) return false
@@ -42,10 +78,12 @@ watch(
   () => accountInfo.value.id,
   (accountId, previousId) => {
     if (accountId > 0) {
-      musicRequestStore.startDanmakuListener()
+      void syncManageMusicHost()
       if (musicRequestStore.originMusics.length === 0) {
         void musicRequestStore.loadLibrary()
       }
+    } else {
+      musicRequestStore.stopDanmakuListener()
     }
     if (
       accountId > 0 &&
@@ -62,6 +100,9 @@ watch(
 )
 
 onMounted(() => {
+  window.addEventListener('focus', handleWindowFocusOrVisible)
+  document.addEventListener('visibilitychange', handleWindowFocusOrVisible)
+
   if (currentAPIKey.value !== 'main') {
     toast.warning('你当前使用的是备用API节点, 可能会速度比较慢')
   }
@@ -71,6 +112,16 @@ onMounted(() => {
       toast.error('你的身份码已失效, 请及时更新')
     }
   }, 500)
+})
+
+onUnmounted(() => {
+  musicHostProbeSeq++
+  window.removeEventListener('focus', handleWindowFocusOrVisible)
+  document.removeEventListener('visibilitychange', handleWindowFocusOrVisible)
+  if (musicRequestStore.hostContext === 'manage') {
+    musicRequestStore.stopDanmakuListener()
+    musicRequestStore.setHostContext('none')
+  }
 })
 </script>
 
@@ -86,11 +137,12 @@ onMounted(() => {
       <div class="manage-shell__body flex-1 min-h-0 flex overflow-hidden">
         <ManageSider :account-info="accountInfo" />
 
-        <div class="manage-shell__main flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+        <div class="manage-shell__main relative flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
           <ManageTopBar :account-name="workspace === 'user' ? biliAuth.biliAuth.name : accountInfo?.name" />
           <div class="manage-shell__scroll flex-1 min-h-0 overflow-y-auto flex flex-col">
             <div
               class="manage-shell__content flex-1 w-full min-w-[370px] max-[600px]:min-w-0 flex flex-col p-0 box-border"
+              :style="playerFooterHeight > 0 ? { paddingBottom: `${playerFooterHeight + 8}px` } : undefined"
             >
               <ManageUserGate v-if="workspace === 'user'" />
               <ManageContentGate
@@ -100,7 +152,10 @@ onMounted(() => {
             </div>
           </div>
 
-          <ManageMusicPlayer />
+          <ManageMusicPlayer
+            v-if="!musicRequestStore.delegatedToClient"
+            @height-change="playerFooterHeight = $event"
+          />
         </div>
       </div>
     </div>

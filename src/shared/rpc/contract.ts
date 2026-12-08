@@ -345,6 +345,14 @@ export interface RpcFsResolveQuery {
   fileName?: string
 }
 
+export interface RpcMusicHostStatus {
+  enabled: boolean
+  listening: boolean
+  isPlaying: boolean
+  currentTitle?: string
+  accountId?: number
+}
+
 /**
  * ClientFunctions —— 由外部网页实现, 供 Tauri 客户端 (server) 反向调用 / 推送。
  * 这些是 fire-and-forget 事件 (见 EVENT_NAMES), 不等待返回。
@@ -358,6 +366,8 @@ export interface ClientFunctions {
   onObsStatusChanged?: (status: RpcObsStatus) => void
   /** VTS 连接/模型/预设列表变化推送 */
   onVtsStatusChanged?: (status: RpcVtsStatus) => void
+  /** 桌面客户端点歌机宿主状态变化推送 */
+  onMusicHostChanged?: (status: RpcMusicHostStatus) => void
 }
 
 /** birpc eventNames: 声明为单向事件的方法 (调用即发, 不等 round-trip) */
@@ -366,6 +376,7 @@ export const CLIENT_EVENT_NAMES = [
   'onObsSceneChanged',
   'onObsStatusChanged',
   'onVtsStatusChanged',
+  'onMusicHostChanged',
 ] as const
 
 /** 本地 RPC 服务监听端口 (须与 Rust rpc_server.rs 的 RPC_PORT 保持一致) */

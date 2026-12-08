@@ -45,6 +45,7 @@ export function createModuleDefaultConfig(
 ): ObsWidgetConfig<any> {
   switch (moduleId) {
     case 'live-request-lyric':
+    case 'music-request-lyric':
       return createDefaultObsLyricConfig(defaultPresetId)
     case 'live-lottery':
       return createDefaultObsLotteryConfig(defaultPresetId)
@@ -60,6 +61,7 @@ export function mergeModuleConfig(
 ): ObsWidgetConfig<any> {
   switch (moduleId) {
     case 'live-request-lyric':
+    case 'music-request-lyric':
       return mergeObsLyricConfig(raw, fallbackPresetId)
     case 'live-lottery':
       return mergeObsLotteryConfig(raw, fallbackPresetId)

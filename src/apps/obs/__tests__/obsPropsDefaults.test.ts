@@ -78,6 +78,7 @@ import LiveLotteryOBS from '../pages/LiveLotteryOBS.vue'
 import QueueOBS from '../pages/QueueOBS.vue'
 import LiveRequestOBS from '../pages/request/LiveRequestOBS.vue'
 import LiveRequestProcessedOBS from '../pages/request/LiveRequestProcessedOBS.vue'
+import MusicRequestLyricOBS from '../pages/request/MusicRequestLyricOBS.vue'
 import MusicRequestOBS from '../pages/request/MusicRequestOBS.vue'
 
 describe('OBS 组件内嵌默认激活状态', () => {
@@ -91,6 +92,7 @@ describe('OBS 组件内嵌默认激活状态', () => {
     { name: 'LiveRequestOBS', component: LiveRequestOBS, spy: mockGetLiveRequest },
     { name: 'LiveRequestProcessedOBS', component: LiveRequestProcessedOBS, spy: mockGetToday },
     { name: 'MusicRequestOBS', component: MusicRequestOBS, spy: mockGetMusicWaiting },
+    { name: 'MusicRequestLyricOBS', component: MusicRequestLyricOBS, spy: mockGetMusicWaiting },
     { name: 'QueueOBS', component: QueueOBS, spy: mockGetQueue },
     { name: 'LiveLotteryOBS', component: LiveLotteryOBS, spy: mockGetLotteryUsers },
     { name: 'DanmakuVoteOBS', component: DanmakuVoteOBS, spy: mockGetVoteHash },

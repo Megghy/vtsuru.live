@@ -445,6 +445,21 @@ function formatPlainBadge(badge: ObsDisplayBadge): string {
           </div>
         </div>
 
+        <!-- 当前播放实时歌词（单行） -->
+        <div
+          v-if="current.active && content.showCurrentLyric && current.lyric"
+          class="mt-1.5 text-[0.82em] text-[var(--obs-accent)] truncate"
+          :class="
+            appearance.layout.align === 'center'
+              ? 'text-center'
+              : appearance.layout.align === 'right'
+                ? 'text-right'
+                : 'text-left'
+          "
+        >
+          {{ current.lyric }}
+        </div>
+
         <!-- 当前播放进度条 -->
         <div
           v-if="current.active && content.showCurrentProgress && current.progress && current.progress.durationMs > 0"

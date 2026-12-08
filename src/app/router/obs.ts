@@ -60,6 +60,15 @@ export default {
       },
     },
     {
+      path: 'music-request-lyric',
+      name: 'obs-music-request-lyric',
+      component: async () => import('@/apps/obs/pages/request/MusicRequestLyricOBS.vue'),
+      meta: {
+        title: '点歌机-同步歌词',
+        forceReload: true,
+      },
+    },
+    {
       path: 'question-display',
       name: 'obs-question-display',
       component: async () => import('@/apps/obs/pages/QuestionDisplayOBS.vue'),

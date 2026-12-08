@@ -5,17 +5,28 @@ import type { PlaybackSyncState } from '@/api/generated/model'
 import type { ObsDisplayProgress } from '@/apps/obs/components/shared/obsDisplay'
 import { parsePositiveId } from '@/shared/obs/obsUrl'
 
+type BroadcastPlaybackSyncState = PlaybackSyncState & { ownerUserId?: number }
+
 export function useObsPlaybackProgress(
   userId: MaybeRefOrGetter<string | number | null | undefined>,
   source: 'karaoke' | 'music_request',
 ) {
   const playbackState = ref<PlaybackSyncState | null>(null)
   const receivedAtMs = ref(0)
+  let lastSyncedAtUnixMs = 0
 
-  function applyPlaybackState(payload?: PlaybackSyncState | null) {
+  function applyPlaybackState(payload?: PlaybackSyncState | null, allowOlder = false) {
     if (!payload || payload.source !== source) return
+    const incomingTs = Number(payload.syncedAtUnixMs ?? 0)
+    if (!allowOlder && incomingTs > 0 && lastSyncedAtUnixMs > 0 && incomingTs < lastSyncedAtUnixMs) {
+      return
+    }
+    if (incomingTs > 0) {
+      lastSyncedAtUnixMs = incomingTs
+    }
     if (!payload.title && payload.durationMs <= 0 && !payload.isPlaying) {
       playbackState.value = null
+      receivedAtMs.value = Date.now()
       return
     }
     playbackState.value = payload
@@ -38,10 +49,18 @@ export function useObsPlaybackProgress(
   let channel: BroadcastChannel | null = null
   if (typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined') {
     channel = new BroadcastChannel('vtsuru:playback-sync')
-    channel.onmessage = (evt: MessageEvent<PlaybackSyncState>) => {
-      if (evt.data?.source === source) {
-        applyPlaybackState(evt.data)
+    channel.onmessage = (evt: MessageEvent<BroadcastPlaybackSyncState>) => {
+      if (evt.data?.source !== source) return
+      const targetUid = Number(parsePositiveId(toValue(userId)) || 0)
+      if (
+        typeof evt.data.ownerUserId === 'number' &&
+        evt.data.ownerUserId > 0 &&
+        targetUid > 0 &&
+        evt.data.ownerUserId !== targetUid
+      ) {
+        return
       }
+      applyPlaybackState(evt.data)
     }
   }
 

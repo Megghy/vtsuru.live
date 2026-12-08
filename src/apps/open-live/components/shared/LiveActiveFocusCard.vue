@@ -43,5 +43,11 @@ defineProps<{
         <slot name="actions" />
       </div>
     </CardContent>
+    <div
+      v-if="$slots.footer"
+      class="px-3.5 pb-3.5 pt-0"
+    >
+      <slot name="footer" />
+    </div>
   </Card>
 </template>

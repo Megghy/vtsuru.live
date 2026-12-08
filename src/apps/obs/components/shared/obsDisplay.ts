@@ -29,6 +29,7 @@ export interface ObsDisplayCurrent {
   badges?: ObsDisplayBadge[]
   members?: ObsDisplayMember[]
   progress?: ObsDisplayProgress
+  lyric?: string
 }
 
 export interface ObsDisplayItem {

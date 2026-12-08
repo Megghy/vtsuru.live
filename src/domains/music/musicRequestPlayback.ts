@@ -1,6 +1,7 @@
 import type { Ref } from 'vue'
 
 import { type ResponseSongModel, SongPlatform } from '@/api/generated/model'
+import { notifyMusicRequestPlayStarted } from '@/domains/music/audioCoordinator'
 import { resolvePlayableAudio } from '@/domains/music/resolvePlayableAudio'
 import { message } from '@/shared/utils'
 
@@ -23,6 +24,7 @@ export function createMusicRequestPlayback({
   syncMusicPlaybackState,
   pushHistory,
   createEmptyMusic,
+  lyricOffsetMs,
 }: {
   waitingMusics: Ref<WaitMusicInfo[]>
   settings: Ref<MusicRequestSettings>
@@ -37,9 +39,10 @@ export function createMusicRequestPlayback({
   currentTime: Ref<number>
   duration: Ref<number>
   isPlayerDismissed: Ref<boolean>
-  syncMusicPlaybackState: (immediate?: boolean) => void
+  syncMusicPlaybackState: (immediate?: boolean, forceClear?: boolean) => void
   pushHistory: (info: WaitMusicInfo, status: MusicHistoryEntry['status']) => void
   createEmptyMusic: () => Music
+  lyricOffsetMs: Ref<number>
 }) {
   let playResolveSeq = 0
   let consecutiveErrorCount = 0
@@ -90,6 +93,7 @@ export function createMusicRequestPlayback({
     isPlayerDismissed.value = false
     const converted = songToMusic(music)
     currentMusic.value = converted
+    lyricOffsetMs.value = music.lyricOffsetMs ?? 0
     currentTime.value = 0
     duration.value = 0
 
@@ -172,6 +176,17 @@ export function createMusicRequestPlayback({
     isPlaying.value = false
   }
 
+  /** 仅中止本机音频播放与在途流地址解析（不向云端覆盖 OBS 播放状态） */
+  function stopLocalPlayback() {
+    playResolveSeq++
+    pendingPlayOnReady = false
+    isBuffering.value = false
+    if (audioEl.value && !audioEl.value.paused) {
+      audioEl.value.pause()
+    }
+    isPlaying.value = false
+  }
+
   /** 停止当前播放并关闭底部播放器（保留曲库与待播队列） */
   function closePlayer() {
     playResolveSeq++
@@ -184,6 +199,7 @@ export function createMusicRequestPlayback({
     currentOriginMusic.value = undefined
     currentLibrarySong.value = undefined
     currentMusic.value = createEmptyMusic()
+    lyricOffsetMs.value = 0
     currentTime.value = 0
     duration.value = 0
     isPlayerDismissed.value = true
@@ -194,7 +210,7 @@ export function createMusicRequestPlayback({
       audioEl.value.removeAttribute('src')
       audioEl.value.load()
     }
-    syncMusicPlaybackState(true)
+    syncMusicPlaybackState(true, true)
   }
 
   function togglePlay() {
@@ -270,23 +286,31 @@ export function createMusicRequestPlayback({
     currentOriginMusic.value = undefined
     pendingHistoryTrack = null
     if (originMusics.value.length === 0) {
+      currentLibrarySong.value = undefined
       pauseMusic()
       currentMusic.value = createEmptyMusic()
+      syncMusicPlaybackState(true, true)
       return
     }
 
     if (!forceBackgroundAdvance && !settings.value.playMusicWhenFree) {
       message.info('根据配置，点歌播完后已暂停背景播放')
+      currentLibrarySong.value = undefined
       pauseMusic()
       currentMusic.value = createEmptyMusic()
+      syncMusicPlaybackState(true, true)
       return
     }
 
     const nextBg = pickNextBackgroundSong(forceBackgroundAdvance || wasOrderTrack)
     if (nextBg) {
+      currentLibrarySong.value = nextBg
       playMusic(nextBg)
     } else {
+      currentLibrarySong.value = undefined
       pauseMusic()
+      currentMusic.value = createEmptyMusic()
+      syncMusicPlaybackState(true, true)
     }
   }
 
@@ -318,6 +342,7 @@ export function createMusicRequestPlayback({
     consecutiveErrorCount = 0
     isPlaying.value = true
     isBuffering.value = false
+    notifyMusicRequestPlayStarted()
     if (pendingHistoryTrack && currentOriginMusic.value === pendingHistoryTrack) {
       pushHistory(pendingHistoryTrack, 'played')
       pendingHistoryTrack = null
@@ -368,6 +393,7 @@ export function createMusicRequestPlayback({
     playLibrarySong,
     startPlayback,
     pauseMusic,
+    stopLocalPlayback,
     closePlayer,
     togglePlay,
     seekTo,

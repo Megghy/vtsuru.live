@@ -235,13 +235,22 @@ export const useClientShortcuts = defineStore('clientShortcuts', () => {
       case 'music_request_toggle_play': {
         const { useMusicRequestProvider } = await import('@/domains/music/useMusicRequest')
         const store = useMusicRequestProvider()
+        if (store.hostContext === 'client' && !store.clientHostEnabled && !store.isPlaying) {
+          toast.info('客户端点歌机未启用，请先在点歌机页面启用')
+          return
+        }
         store.togglePlay()
         toast.info(store.isPlaying ? '点歌机已继续播放' : '点歌机已暂停')
         return
       }
       case 'music_request_next': {
         const { useMusicRequestProvider } = await import('@/domains/music/useMusicRequest')
-        useMusicRequestProvider().nextMusic()
+        const store = useMusicRequestProvider()
+        if (store.hostContext === 'client' && !store.clientHostEnabled && !store.isPlaying) {
+          toast.info('客户端点歌机未启用，请先在点歌机页面启用')
+          return
+        }
+        store.nextMusic()
         return
       }
       case 'queue_finish_and_next_batch': {

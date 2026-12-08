@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Ban, Disc3, Play, Plus, Search, SkipForward, Timer, X } from 'lucide-vue-next'
+import { Ban, ChevronDown, ChevronUp, Disc3, FileText, Play, Plus, Search, SkipForward, Timer, X } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 
 import { useAccount } from '@/api/account'
@@ -9,6 +9,10 @@ import MusicRequestItem from '@/apps/open-live/components/request/MusicRequestIt
 import LiveActiveFocusCard from '@/apps/open-live/components/shared/LiveActiveFocusCard.vue'
 import LiveConsoleCockpit from '@/apps/open-live/components/shared/LiveConsoleCockpit.vue'
 import LiveSideCard from '@/apps/open-live/components/shared/LiveSideCard.vue'
+import MusicLyricList from '@/domains/music/MusicLyricList.vue'
+import { getSongPlatformLabel } from '@/domains/music/resolvePlayableAudio'
+import { useMusicRequestProvider, type WaitMusicInfo } from '@/domains/music/useMusicRequest'
+import { usePersistedStorage } from '@/shared/storage/persist'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,15 +30,34 @@ import { Card, CardContent } from '@/shared/ui/card'
 import { Empty } from '@/shared/ui/empty'
 import { Input } from '@/shared/ui/input'
 import { ScrollArea } from '@/shared/ui/scroll-area'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Separator } from '@/shared/ui/separator'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { useMessage } from '@/shared/utils'
-import { useMusicRequestProvider, type WaitMusicInfo } from '@/domains/music/useMusicRequest'
 
 import { useActiveMusicCooldowns } from './useActiveMusicCooldowns'
 
 const message = useMessage()
 const accountInfo = useAccount()
 const musicRequestStore = useMusicRequestProvider()
+
+const isLyricExpanded = usePersistedStorage('vtsuru:music-request:lyric-panel-expanded', true)
+const showLyricTranslation = usePersistedStorage('vtsuru:music-request:lyric-show-translation', true)
+const showLyricRomaji = usePersistedStorage('vtsuru:music-request:lyric-show-romaji', false)
+
+const hasActivePlayback = computed(() => Boolean(musicRequestStore.currentMusic.title))
+const isOrderPlayback = computed(
+  () => Boolean(musicRequestStore.currentOriginMusic && musicRequestStore.isPlayingOrderMusic),
+)
+const activeFocusTitle = computed(
+  () => musicRequestStore.currentOriginMusic?.music.name || musicRequestStore.currentMusic.title,
+)
+const activeFocusArtist = computed(
+  () =>
+    musicRequestStore.currentOriginMusic?.music.author?.join('/') ||
+    musicRequestStore.currentMusic.artist ||
+    undefined,
+)
 
 const waitingFilter = ref('')
 const isFiltered = computed(() => waitingFilter.value.trim().length > 0)
@@ -100,11 +123,6 @@ const quickPlatform = ref<'netease' | 'kugou' | 'bilibili' | 'fivesing'>(musicRe
 const quickCandidates = ref<ResponseSongModel[]>([])
 const hasSearchedQuick = ref(false)
 
-function cycleQuickPlatform() {
-  const idx = PLATFORM_OPTIONS.findIndex((p) => p.value === quickPlatform.value)
-  quickPlatform.value = PLATFORM_OPTIONS[(idx + 1) % PLATFORM_OPTIONS.length].value
-}
-
 function getQuickPlatformLabel(p: string) {
   return PLATFORM_OPTIONS.find((item) => item.value === p)?.label ?? '网易云'
 }
@@ -164,23 +182,48 @@ function enqueueQuickSong(song: ResponseSongModel, playNow: boolean) {
   <LiveConsoleCockpit>
     <template #main>
       <LiveActiveFocusCard
-        v-if="musicRequestStore.currentOriginMusic && musicRequestStore.isPlayingOrderMusic"
-        badge-label="正在播放点歌"
+        v-if="hasActivePlayback"
+        :badge-label="isOrderPlayback ? '正在播放点歌' : '正在播放曲库'"
         :badge-icon="Disc3"
-        :title="musicRequestStore.currentOriginMusic.music.name"
-        :subtitle="musicRequestStore.currentOriginMusic.music.author?.join('/')"
+        :title="activeFocusTitle"
+        :subtitle="activeFocusArtist"
       >
         <template #meta>
           <Badge
+            v-if="isOrderPlayback"
             variant="brand"
             size="xs"
           >
-            点歌人: {{ musicRequestStore.currentOriginMusic.from?.name || '观众' }}
+            点歌人: {{ musicRequestStore.currentOriginMusic?.from?.name || '观众' }}
+          </Badge>
+          <Badge
+            v-else
+            variant="secondary"
+            size="xs"
+          >
+            背景轮播
           </Badge>
         </template>
 
         <template #actions>
           <div class="flex items-center gap-1.5">
+            <Button
+              size="xs"
+              variant="ghost"
+              class="gap-1"
+              @click="isLyricExpanded = !isLyricExpanded"
+            >
+              <FileText class="size-3.5" />
+              <span>歌词</span>
+              <ChevronUp
+                v-if="isLyricExpanded"
+                class="size-3"
+              />
+              <ChevronDown
+                v-else
+                class="size-3"
+              />
+            </Button>
             <Button
               size="xs"
               variant="ghost"
@@ -199,6 +242,128 @@ function enqueueQuickSong(song: ResponseSongModel, playNow: boolean) {
               切下一首
             </Button>
           </div>
+        </template>
+
+        <template #footer>
+          <div
+            v-if="isLyricExpanded"
+            class="rounded-md border border-border bg-inset overflow-hidden"
+          >
+            <div class="flex-between gap-2 flex-wrap px-2.5 py-1.5 border-b border-border/70 bg-card/60">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <FileText class="size-3.5 text-muted-foreground shrink-0" />
+                <span class="text-xs font-semibold text-foreground">实时歌词</span>
+                <Badge
+                  v-if="musicRequestStore.lyricSource"
+                  variant="secondary"
+                  size="xs"
+                >
+                  {{ musicRequestStore.lyricSource }}
+                </Badge>
+              </div>
+
+              <div class="flex items-center gap-1 shrink-0 flex-wrap">
+                <Button
+                  v-if="musicRequestStore.hasTranslationLyrics"
+                  size="xs"
+                  :variant="showLyricTranslation ? 'secondary' : 'ghost'"
+                  class="px-1.5"
+                  @click="showLyricTranslation = !showLyricTranslation"
+                >
+                  译文
+                </Button>
+                <SimpleTooltip
+                  :content="
+                    musicRequestStore.hasRomajiLyrics
+                      ? showLyricRomaji
+                        ? '隐藏日语罗马音注音'
+                        : '显示日语罗马音注音'
+                      : '当前曲目无日语罗马音'
+                  "
+                >
+                  <Button
+                    size="xs"
+                    :variant="showLyricRomaji ? 'secondary' : 'ghost'"
+                    class="px-1.5"
+                    :class="showLyricRomaji && musicRequestStore.hasRomajiLyrics ? 'text-brand' : ''"
+                    @click="showLyricRomaji = !showLyricRomaji"
+                  >
+                    罗马音
+                  </Button>
+                </SimpleTooltip>
+
+                <div class="flex items-center gap-0.5 pl-1 border-l border-border/70">
+                  <SimpleTooltip content="歌词提前 0.5 秒">
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      class="px-1.5 tabular-nums"
+                      @click="musicRequestStore.adjustLyricOffset(500)"
+                    >
+                      -0.5s
+                    </Button>
+                  </SimpleTooltip>
+                  <SimpleTooltip content="点击归零歌词时间偏移">
+                    <button
+                      type="button"
+                      class="text-[11px] font-mono tabular-nums text-muted-foreground hover:text-foreground px-1 transition-colors"
+                      @click="musicRequestStore.resetLyricOffset()"
+                    >
+                      {{ musicRequestStore.lyricOffsetMs >= 0 ? '+' : ''
+                      }}{{ (musicRequestStore.lyricOffsetMs / 1000).toFixed(1) }}s
+                    </button>
+                  </SimpleTooltip>
+                  <SimpleTooltip content="歌词延后 0.5 秒">
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      class="px-1.5 tabular-nums"
+                      @click="musicRequestStore.adjustLyricOffset(-500)"
+                    >
+                      +0.5s
+                    </Button>
+                  </SimpleTooltip>
+                </div>
+              </div>
+            </div>
+
+            <MusicLyricList
+              :lines="musicRequestStore.lyricLines"
+              :active-index="musicRequestStore.activeLyricIndex"
+              :is-loading="musicRequestStore.isLoadingLyrics"
+              :show-translation="showLyricTranslation"
+              :show-romaji="showLyricRomaji"
+              :lyric-offset-ms="musicRequestStore.lyricOffsetMs"
+              :active="isLyricExpanded"
+              height-class="h-44"
+              @seek="musicRequestStore.seekTo"
+            />
+          </div>
+
+          <button
+            v-else
+            type="button"
+            class="w-full rounded-md border border-border/70 bg-inset/80 hover:bg-inset px-2.5 py-1.5 flex-between gap-2 text-left transition-colors"
+            @click="isLyricExpanded = true"
+          >
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+              <FileText class="size-3.5 text-muted-foreground shrink-0" />
+              <span class="text-xs text-foreground truncate">
+                <template v-if="musicRequestStore.isLoadingLyrics">正在匹配同步歌词...</template>
+                <template v-else-if="musicRequestStore.currentLyricLine">
+                  {{ musicRequestStore.currentLyricLine.text }}
+                  <span
+                    v-if="showLyricTranslation && musicRequestStore.currentLyricLine.translation"
+                    class="text-muted-foreground ml-1.5"
+                  >
+                    {{ musicRequestStore.currentLyricLine.translation }}
+                  </span>
+                </template>
+                <template v-else>暂未匹配到同步歌词</template>
+              </span>
+            </div>
+            <span class="text-[11px] text-muted-foreground shrink-0">展开歌词</span>
+          </button>
         </template>
       </LiveActiveFocusCard>
 
@@ -346,13 +511,24 @@ function enqueueQuickSong(song: ResponseSongModel, playNow: boolean) {
     <template #aside>
       <LiveSideCard title="在线搜歌快捷切播">
         <template #header-action>
-          <Button
-            size="xs"
-            variant="outline"
-            @click="cycleQuickPlatform"
-          >
-            {{ getQuickPlatformLabel(quickPlatform) }}
-          </Button>
+          <Select v-model="quickPlatform">
+            <SelectTrigger
+              size="xs"
+              class="w-24"
+              aria-label="选择搜歌平台"
+            >
+              <SelectValue placeholder="平台" />
+            </SelectTrigger>
+            <SelectContent align="end">
+              <SelectItem
+                v-for="opt in PLATFORM_OPTIONS"
+                :key="opt.value"
+                :value="opt.value"
+              >
+                {{ opt.label }}
+              </SelectItem>
+            </SelectContent>
+          </Select>
         </template>
 
         <div class="space-y-2.5">
@@ -401,7 +577,7 @@ function enqueueQuickSong(song: ResponseSongModel, playNow: boolean) {
                       size="xs"
                       class="shrink-0"
                     >
-                      {{ song.from === SongPlatform.Netease ? '网易云' : '酷狗' }}
+                      {{ getSongPlatformLabel(song.from) }}
                     </Badge>
                     <span
                       class="font-medium text-foreground truncate"

@@ -1021,6 +1021,43 @@ export function ensureBuiltinActionsRegistered(): void {
     handler: (payload) => getBilibiliPagesLocal(payload?.bvid ?? ''),
   })
 
+  registerClientInternalAction('music.host.status', {
+    readOnly: true,
+    handler: async () => {
+      const [{ useMusicRequestProvider }, { ACCOUNT }] = await Promise.all([
+        import('@/domains/music/useMusicRequest'),
+        import('@/api/account'),
+      ])
+      const store = useMusicRequestProvider()
+      const accountId = ACCOUNT.value?.id && ACCOUNT.value.id > 0 ? ACCOUNT.value.id : undefined
+      return {
+        enabled: Boolean(accountId && store.clientHostEnabled),
+        listening: store.isDanmakuListening,
+        isPlaying: store.isPlaying,
+        currentTitle: store.currentMusic.title || undefined,
+        accountId,
+      }
+    },
+  })
+
+  registerClientInternalAction<{ accountId?: number; settings?: Record<string, unknown> }>('music.settings.sync', {
+    handler: async (payload) => {
+      const [{ useMusicRequestProvider }, { ACCOUNT }] = await Promise.all([
+        import('@/domains/music/useMusicRequest'),
+        import('@/api/account'),
+      ])
+      const selfId = ACCOUNT.value?.id
+      if (!selfId || selfId <= 0) return { synced: false }
+      if (payload?.accountId && payload.accountId !== selfId) return { synced: false }
+      if (payload?.settings) {
+        const store = useMusicRequestProvider()
+        store.applyRemoteSyncedSettings(payload.settings)
+        return { synced: true }
+      }
+      return { synced: false }
+    },
+  })
+
   registerClientInternalAction<{ command: string; args?: Record<string, unknown> }>('tauri.invoke', {
     handler: async (payload) => {
       if (!isTauri()) throw new Error('tauri.invoke 仅可在桌面端执行')

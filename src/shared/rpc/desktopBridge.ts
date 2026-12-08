@@ -9,6 +9,7 @@ import type {
   RpcHttpRequest,
   RpcHttpResponse,
   RpcLocalFileEntry,
+  RpcMusicHostStatus,
   RpcStreamProxyRequest,
   RpcStreamProxyResult,
 } from '@/shared/rpc/contract'
@@ -18,6 +19,7 @@ const PROBE_NEGATIVE_TTL_MS = 5000
 const rpcClientRef = ref<RpcClient | null>(null)
 export const desktopBridgeHealth = ref<RpcHealth | null>(null)
 export const desktopCapabilities = ref<RpcCapabilitiesResult | null>(null)
+export const desktopMusicHostStatus = ref<RpcMusicHostStatus | null>(null)
 export const desktopBridgeError = ref<string | null>(null)
 export const desktopBridgeProbing = ref(false)
 
@@ -44,6 +46,7 @@ function clearRpcConnection(errorMessage?: string | null) {
   }
   desktopBridgeHealth.value = null
   desktopCapabilities.value = null
+  desktopMusicHostStatus.value = null
   desktopBridgeError.value = errorMessage ?? null
 }
 
@@ -116,11 +119,19 @@ export async function refreshDesktopBridgeAvailability(force = false): Promise<b
         return false
       }
 
-      const client = await connectLocalFetcher({}, () => {
-        rpcClientRef.value = null
-        desktopBridgeHealth.value = null
-        desktopCapabilities.value = null
-      })
+      const client = await connectLocalFetcher(
+        {
+          onMusicHostChanged: (status) => {
+            desktopMusicHostStatus.value = status
+          },
+        },
+        () => {
+          rpcClientRef.value = null
+          desktopBridgeHealth.value = null
+          desktopCapabilities.value = null
+          desktopMusicHostStatus.value = null
+        },
+      )
       rpcClientRef.value = client
       desktopBridgeHealth.value = health
       desktopBridgeError.value = null
@@ -136,6 +147,13 @@ export async function refreshDesktopBridgeAvailability(force = false): Promise<b
           arch: 'unknown',
           features: health.features ?? [],
           internalActions: [],
+        }
+      }
+      if (desktopCapabilities.value.internalActions.includes('music.host.status')) {
+        try {
+          desktopMusicHostStatus.value = await client.rpc.invokeInternal<RpcMusicHostStatus>('music.host.status')
+        } catch {
+          // 忽略旧版或未初始化状态拉取失败
         }
       }
       return true
@@ -240,6 +258,25 @@ export async function desktopFsResolveUrl(query: RpcFsResolveQuery): Promise<str
   const ok = await refreshDesktopBridgeAvailability(false)
   if (!ok || !rpcClientRef.value) return null
   return rpcClientRef.value.rpc.fsResolveFileUrl(query)
+}
+
+export async function refreshDesktopMusicHostStatus(force = false): Promise<RpcMusicHostStatus | null> {
+  if (isTauri()) return null
+  const ok = await refreshDesktopBridgeAvailability(force)
+  if (!ok || !rpcClientRef.value) {
+    desktopMusicHostStatus.value = null
+    return null
+  }
+  if (!desktopCapabilities.value?.internalActions.includes('music.host.status')) {
+    return desktopMusicHostStatus.value
+  }
+  try {
+    const status = await rpcClientRef.value.rpc.invokeInternal<RpcMusicHostStatus>('music.host.status')
+    desktopMusicHostStatus.value = status
+    return status
+  } catch {
+    return desktopMusicHostStatus.value
+  }
 }
 
 export function disconnectDesktopBridge(): void {

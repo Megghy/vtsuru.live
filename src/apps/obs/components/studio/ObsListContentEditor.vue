@@ -84,6 +84,13 @@ const indexStyles = [
           variant="none"
           title="显示当前播放进度条"
         />
+        <SettingRow
+          v-if="props.moduleId === 'music-request'"
+          v-model="content.showCurrentLyric"
+          type="switch"
+          variant="none"
+          title="显示当前播放歌词"
+        />
       </div>
 
       <SettingRow

@@ -30,6 +30,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Empty } from '@/shared/ui/empty'
 import { Input } from '@/shared/ui/input'
 import { ScrollArea } from '@/shared/ui/scroll-area'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { useMessage } from '@/shared/utils'
 import { useMusicRequestProvider } from '@/domains/music/useMusicRequest'
@@ -66,15 +67,6 @@ const LIBRARY_PLATFORMS: Array<{ value: 'netease' | 'kugou' | 'bilibili' | 'five
 // 搜索多候选加入闲置曲库
 const quickLibraryKeyword = ref('')
 const librarySearchPlatform = ref<'netease' | 'kugou' | 'bilibili' | 'fivesing'>(musicRequestStore.settings.platform || 'netease')
-
-function cycleLibrarySearchPlatform() {
-  const idx = LIBRARY_PLATFORMS.findIndex((p) => p.value === librarySearchPlatform.value)
-  librarySearchPlatform.value = LIBRARY_PLATFORMS[(idx + 1) % LIBRARY_PLATFORMS.length].value
-}
-
-function getLibraryPlatformLabel(p: string) {
-  return LIBRARY_PLATFORMS.find((item) => item.value === p)?.label ?? '网易云'
-}
 const libraryCandidates = ref<ResponseSongModel[]>([])
 const isSearchingLibrary = ref(false)
 const addingSongKey = ref<string | null>(null)
@@ -334,13 +326,23 @@ async function confirmImportNetease() {
 
         <div class="space-y-2 pt-2 border-t border-border/60">
           <div class="flex items-center gap-2">
-            <Button
-              variant="outline"
-              class="shrink-0"
-              @click="cycleLibrarySearchPlatform"
-            >
-              {{ getLibraryPlatformLabel(librarySearchPlatform) }}
-            </Button>
+            <Select v-model="librarySearchPlatform">
+              <SelectTrigger
+                class="w-24 shrink-0"
+                aria-label="选择搜歌平台"
+              >
+                <SelectValue placeholder="平台" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem
+                  v-for="opt in LIBRARY_PLATFORMS"
+                  :key="opt.value"
+                  :value="opt.value"
+                >
+                  {{ opt.label }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
             <Input
               v-model="quickLibraryKeyword"
               placeholder="输入歌名或歌手搜索候选并收录到闲置曲库..."

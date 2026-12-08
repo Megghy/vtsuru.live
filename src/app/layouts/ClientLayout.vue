@@ -80,15 +80,33 @@ const webfetcher = useWebFetcher()
 const rpcServer = useFetcherRpcServer()
 const musicRequestStore = useMusicRequestProvider()
 const { openPalette } = useCommandPalette()
+const playerFooterHeight = ref(0)
+
+musicRequestStore.setHostContext('client')
+
+const showClientMusicPlayer = computed(
+  () =>
+    musicRequestStore.clientHostEnabled ||
+    musicRequestStore.isPlaying ||
+    Boolean(musicRequestStore.currentMusic.src),
+)
+
+watch(showClientMusicPlayer, (visible) => {
+  if (!visible) {
+    playerFooterHeight.value = 0
+  }
+})
 
 watch(
-  isLoggedIn,
-  (loggedIn) => {
-    if (loggedIn) {
+  [isLoggedIn, () => musicRequestStore.clientHostEnabled],
+  ([loggedIn, hostEnabled]) => {
+    if (loggedIn && hostEnabled) {
       musicRequestStore.startDanmakuListener()
       if (musicRequestStore.originMusics.length === 0) {
         void musicRequestStore.loadLibrary()
       }
+    } else {
+      musicRequestStore.stopDanmakuListener()
     }
   },
   { immediate: true },
@@ -122,6 +140,10 @@ emitter.on('client:sidebar-auto-collapse', handleSidebarAutoCollapse)
 
 onUnmounted(() => {
   emitter.off('client:sidebar-auto-collapse', handleSidebarAutoCollapse)
+  if (musicRequestStore.hostContext === 'client') {
+    musicRequestStore.stopDanmakuListener()
+    musicRequestStore.setHostContext('none')
+  }
 })
 
 const cookieStatusType = computed(() => {
@@ -657,7 +679,7 @@ onMounted(() => {
       </aside>
 
       <!-- 右侧主内容 -->
-      <main class="main-layout-content flex-1 min-w-0 flex flex-col overflow-hidden bg-background">
+      <main class="main-layout-content relative flex-1 min-w-0 flex flex-col overflow-hidden bg-background">
         <!-- 客户端壳版本过旧常驻提示条 -->
         <div
           v-if="isClientVersionOutdated"
@@ -695,6 +717,7 @@ onMounted(() => {
                 ? 'client-page--viewport'
                 : 'overflow-y-auto'
           "
+          :style="playerFooterHeight > 0 ? { paddingBottom: `${playerFooterHeight + 8}px` } : undefined"
         >
           <RouterView v-slot="{ Component, route: viewRoute }">
             <div
@@ -720,7 +743,10 @@ onMounted(() => {
           </RouterView>
         </div>
 
-        <ManageMusicPlayer />
+        <ManageMusicPlayer
+          v-if="showClientMusicPlayer"
+          @height-change="playerFooterHeight = $event"
+        />
       </main>
 
       <SpeechMiniController />

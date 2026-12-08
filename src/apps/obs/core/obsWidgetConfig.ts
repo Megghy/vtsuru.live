@@ -2,6 +2,7 @@ export type ObsWidgetModuleId =
   | 'live-request'
   | 'live-request-today'
   | 'music-request'
+  | 'music-request-lyric'
   | 'queue'
   | 'live-request-lyric'
   | 'live-lottery'
@@ -86,6 +87,7 @@ export interface ObsListContentConfig {
   showCurrent: boolean
   showCurrentAvatar: boolean
   showCurrentProgress: boolean
+  showCurrentLyric: boolean
   indexStyle: 'badge' | 'hash' | 'number' | 'none'
   showSecondary: boolean
   showBadges: boolean
@@ -504,6 +506,7 @@ export function createDefaultListContentConfig(moduleId?: ObsWidgetModuleId): Ob
     showCurrent: true,
     showCurrentAvatar: true,
     showCurrentProgress: moduleId === 'music-request' || moduleId === 'live-request',
+    showCurrentLyric: moduleId === 'music-request',
     indexStyle: 'badge',
     showSecondary: true,
     showBadges: true,

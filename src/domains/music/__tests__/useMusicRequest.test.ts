@@ -5,6 +5,8 @@ import { ref } from 'vue'
 import type { EventModel } from '@/api/client-types'
 import { SongPlatform } from '@/api/generated/model'
 
+import { desktopMusicHostStatus } from '@/shared/rpc/desktopBridge'
+
 import { useMusicRequestProvider, type WaitMusicInfo } from '../useMusicRequest'
 
 const {
@@ -13,6 +15,7 @@ const {
   mockObsPublish,
   mockMusicSearch,
   mockMusicResolve,
+  mockMusicLyric,
   mockPlaybackState,
   mockGetLibrary,
   mockUpdateWaiting,
@@ -20,12 +23,14 @@ const {
   mockOffEvent,
   mockMessage,
   mockShowUndoToast,
+  mockRefreshDesktopMusicHostStatus,
 } = vi.hoisted(() => ({
   mockAddBiliBlackList: vi.fn(async (_ouid: string, _name?: string) => ({ code: 200, data: true })),
   mockSaveSetting: vi.fn(async (_type: any, _data: any) => true),
   mockObsPublish: vi.fn(async () => {}),
   mockMusicSearch: vi.fn(),
   mockMusicResolve: vi.fn(async (_params?: unknown) => ({ code: 200, data: null as any })),
+  mockMusicLyric: vi.fn(async (_params?: unknown) => ({ code: 200, data: null as any })),
   mockPlaybackState: vi.fn(async (_body?: unknown) => ({ code: 200, data: true })),
   mockGetLibrary: vi.fn(async () => ({ code: 200, data: [] })),
   mockUpdateWaiting: vi.fn(async (_body?: unknown) => ({ code: 200, data: true })),
@@ -38,9 +43,19 @@ const {
     error: vi.fn(),
   },
   mockShowUndoToast: vi.fn((_msg: string, _undo: () => void) => {}),
+  mockRefreshDesktopMusicHostStatus: vi.fn(async (_force?: boolean) => null),
 }))
 
 const mockAccount = ref<any>({ id: 1, name: 'Streamer', biliId: 1000, biliBlackList: {}, settings: {} })
+
+vi.mock('@/shared/rpc/desktopBridge', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/shared/rpc/desktopBridge')>()
+  return {
+    ...actual,
+    refreshDesktopBridgeAvailability: vi.fn(async () => false),
+    refreshDesktopMusicHostStatus: (force?: boolean) => mockRefreshDesktopMusicHostStatus(force),
+  }
+})
 
 vi.mock('@/api/account', () => ({
   useAccount: () => mockAccount,
@@ -67,6 +82,7 @@ vi.mock('@/api/generated/music/music', () => ({
   getApiMusicSearch: (params?: { platform?: SongPlatform; keyword?: string; limit?: number }) =>
     mockMusicSearch(params),
   getApiMusicResolve: (params?: unknown) => mockMusicResolve(params),
+  getApiMusicLyric: (params?: unknown) => mockMusicLyric(params),
 }))
 
 vi.mock('@/api/generated/live-request/live-request', () => ({
@@ -95,6 +111,8 @@ function createMockAudio(paused = true) {
     duration: 180,
     play: vi.fn(async () => {}),
     pause: vi.fn(),
+    removeAttribute: vi.fn(),
+    load: vi.fn(),
   } as unknown as HTMLAudioElement
 }
 
@@ -146,6 +164,7 @@ describe('useMusicRequestProvider', () => {
     vi.useFakeTimers()
     setActivePinia(createPinia())
     mockAccount.value = { id: 1, name: 'Streamer', biliId: 1000, biliBlackList: {}, settings: {} }
+    desktopMusicHostStatus.value = null
     vi.clearAllMocks()
   })
 
@@ -242,6 +261,7 @@ describe('useMusicRequestProvider', () => {
 
   it('handleDanmaku 校验前缀、黑名单、粉丝牌门槛、单人上限与平台自动回退', async () => {
     const store = useMusicRequestProvider()
+    store.settings.enabled = true
     store.settings.orderPrefix = '点歌'
     store.settings.orderCooldown = 60
     store.settings.blacklist = ['违禁曲']
@@ -307,6 +327,7 @@ describe('useMusicRequestProvider', () => {
 
   it('handleDanmaku 支持大航海免冷却自动置顶、取消点歌与切歌指令', async () => {
     const store = useMusicRequestProvider()
+    store.settings.enabled = true
     store.attachAudioElement(createMockAudio(false))
     store.settings.guardIgnoreCooldown = true
     store.settings.guardAutoPin = true
@@ -348,6 +369,7 @@ describe('useMusicRequestProvider', () => {
 
   it('handleDanmaku 二次复核解析后的真实歌名与歌手，防止别名搜索绕过黑名单', async () => {
     const store = useMusicRequestProvider()
+    store.settings.enabled = true
     store.settings.blacklist = ['某违禁歌手']
     mockMusicSearch.mockResolvedValue({
       code: 200,
@@ -468,5 +490,174 @@ describe('useMusicRequestProvider', () => {
     store.cancelWaiting(b)
     expect(store.waitingMusics).toHaveLength(1)
     expect(store.waitingMusics[0]).toStrictEqual(a)
+  })
+
+  it('播放歌曲时自动拉取同步歌词，并根据进度与偏移切换当前句', async () => {
+    mockMusicLyric.mockResolvedValueOnce({
+      code: 200,
+      data: {
+        lrc: '[00:00.00]第一句\n[00:10.00]第二句\n[00:20.00]第三句',
+        tlyric: '[00:00.00]Line 1\n[00:10.00]Line 2',
+        source: 'netease',
+      },
+    })
+
+    const store = useMusicRequestProvider()
+    store.attachAudioElement(createMockAudio(false))
+    store.playLibrarySong(createWaitItem(99, '歌词测试曲').music)
+
+    for (let i = 0; i < 10; i++) {
+      await Promise.resolve()
+    }
+
+    expect(store.lyricLines).toHaveLength(3)
+    expect(store.lyricSource).toBe('netease')
+    expect(store.activeLyricIndex).toBe(0)
+    expect(store.currentLyricText).toBe('第一句')
+
+    store.onTimeUpdate(12, 180)
+    expect(store.activeLyricIndex).toBe(1)
+    expect(store.currentLyricText).toBe('第二句')
+    expect(store.currentLyricLine?.translation).toBe('Line 2')
+
+    store.adjustLyricOffset(9000)
+    expect(store.lyricOffsetMs).toBe(9000)
+    expect(store.activeLyricIndex).toBe(2)
+    expect(store.currentLyricText).toBe('第三句')
+
+    store.resetLyricOffset()
+    expect(store.lyricOffsetMs).toBe(0)
+    expect(store.activeLyricIndex).toBe(1)
+  })
+
+  it('默认关闭弹幕接单；客户端模式下未启用本机开关时禁止监听与消费弹幕', async () => {
+    const store = useMusicRequestProvider()
+    const audio = createMockAudio(false)
+    store.attachAudioElement(audio)
+
+    expect(store.settings.enabled).toBe(false)
+    expect(store.clientHostEnabled).toBe(false)
+
+    // 1. 默认关闭接单时不触发搜歌
+    await store.handleDanmaku(createDanmaku('点歌 晴天', { uid: 7001 }))
+    expect(mockMusicSearch).not.toHaveBeenCalled()
+
+    // 2. 模拟存量用户云端 enabled 仍为 true，但客户端本机开关默认关闭
+    store.settings.enabled = true
+    store.setHostContext('client')
+    expect(store.canListenDanmaku).toBe(false)
+
+    store.startDanmakuListener()
+    expect(store.isDanmakuListening).toBe(false)
+    expect(mockOnEvent).not.toHaveBeenCalled()
+
+    await store.handleDanmaku(createDanmaku('点歌 晴天', { uid: 7002 }))
+    expect(mockMusicSearch).not.toHaveBeenCalled()
+
+    // 3. 启用本机开关后正常挂载监听，关闭后停止监听并关闭播放器
+    store.setClientHostEnabled(true)
+    expect(store.canListenDanmaku).toBe(true)
+    expect(store.isDanmakuListening).toBe(true)
+    expect(mockOnEvent).toHaveBeenCalledWith('danmaku', expect.any(Function))
+    const boundHandler = mockOnEvent.mock.calls[0][1]
+
+    store.playLibrarySong(createWaitItem(88, '测试背景曲').music)
+    store.setClientHostEnabled(false)
+    expect(store.isDanmakuListening).toBe(false)
+    expect(mockOffEvent).toHaveBeenCalledWith('danmaku', boundHandler)
+    expect(audio.pause).toHaveBeenCalled()
+    expect(store.currentMusic.src).toBe('')
+  })
+
+  it('网页端检测到桌面客户端启用点歌机时自动停止监听并静音避让，停用后恢复', async () => {
+    const store = useMusicRequestProvider()
+    const audio = createMockAudio(false)
+    store.attachAudioElement(audio)
+    store.settings.enabled = true
+    store.setHostContext('manage')
+    store.startDanmakuListener()
+    expect(store.isDanmakuListening).toBe(true)
+
+    // 客户端为其他账号或未登录（无 accountId）时不误避让
+    desktopMusicHostStatus.value = { enabled: true, listening: true, isPlaying: false, accountId: 999 }
+    await Promise.resolve()
+    expect(store.delegatedToClient).toBe(false)
+    expect(store.isDanmakuListening).toBe(true)
+
+    desktopMusicHostStatus.value = { enabled: true, listening: false, isPlaying: false }
+    await Promise.resolve()
+    expect(store.delegatedToClient).toBe(false)
+    expect(store.isDanmakuListening).toBe(true)
+
+    // 切换到同账号客户端启用点歌机：网页端立即避让并暂停播放
+    store.isPlaying = true
+    desktopMusicHostStatus.value = {
+      enabled: true,
+      listening: true,
+      isPlaying: true,
+      accountId: 1,
+      currentTitle: '夜曲',
+    }
+    await Promise.resolve()
+    expect(store.delegatedToClient).toBe(true)
+    expect(store.canListenDanmaku).toBe(false)
+    expect(store.isDanmakuListening).toBe(false)
+    expect(audio.pause).toHaveBeenCalled()
+
+    // 客户端停用点歌机后，网页端恢复监听能力
+    desktopMusicHostStatus.value = { enabled: false, listening: false, isPlaying: false, accountId: 1 }
+    await Promise.resolve()
+    expect(store.delegatedToClient).toBe(false)
+    expect(store.isDanmakuListening).toBe(true)
+  })
+
+  it('异步搜歌返回前若客户端开关被关闭，则中止入队且不触发播放；待机停用不推空 OBS 状态', async () => {
+    const store = useMusicRequestProvider()
+    const audio = createMockAudio(true)
+    store.attachAudioElement(audio)
+    store.settings.enabled = true
+    store.setHostContext('client')
+    store.setClientHostEnabled(true)
+
+    let resolveSearch!: (val: unknown) => void
+    let markSearchStarted!: () => void
+    const searchStarted = new Promise<void>((resolve) => {
+      markSearchStarted = resolve
+    })
+    mockMusicSearch.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveSearch = resolve
+          markSearchStarted()
+        }),
+    )
+
+    const pendingDanmaku = store.handleDanmaku(createDanmaku('点歌 迟到曲', { uid: 8001 }))
+    await searchStarted
+
+    // 搜歌仍在途中时停用客户端点歌机（当前待机无曲目，不应推送空 OBS 播放态）
+    mockPlaybackState.mockClear()
+    store.setClientHostEnabled(false)
+    expect(mockPlaybackState).not.toHaveBeenCalled()
+
+    resolveSearch({
+      code: 200,
+      data: [
+        {
+          id: 808,
+          key: '808',
+          name: '迟到曲',
+          author: ['歌手'],
+          from: SongPlatform.Netease,
+          url: 'https://example.com/808.mp3',
+          tags: [],
+        },
+      ],
+    })
+    await pendingDanmaku
+
+    expect(store.waitingMusics).toHaveLength(0)
+    expect(store.currentOriginMusic).toBeUndefined()
+    expect(store.currentMusic.src).toBe('')
   })
 })

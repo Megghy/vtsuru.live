@@ -53,6 +53,8 @@ const slots = useSlots()
       </template>
     </ManagePageHeader>
 
+    <slot name="notice" />
+
     <Tabs
       v-model="activeTab"
       class="w-full"

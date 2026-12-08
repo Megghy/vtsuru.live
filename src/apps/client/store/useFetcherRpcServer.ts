@@ -25,6 +25,7 @@ import { useVtsStore } from '@/apps/client/store/useVtsStore'
 import { getTauriAppVersion, invokeTauri, tauriLog } from '@/shared/platform'
 import type {
   DanmakuEventName,
+  RpcMusicHostStatus,
   RpcObsStatus,
   RpcVtsSceneActionParams,
   RpcVtsStatus,
@@ -33,6 +34,7 @@ import type {
 import { DANMAKU_EVENT_NAMES } from '@/shared/rpc/contract'
 import type { RpcConnection } from '@/apps/client/rpc/server'
 import { startRpcServer } from '@/apps/client/rpc/server'
+import { useMusicRequestProvider } from '@/domains/music/useMusicRequest'
 
 import { useDanmakuClient } from '../../../domains/danmaku/useDanmakuClient'
 
@@ -84,6 +86,31 @@ export const useFetcherRpcServer = defineStore('FetcherRpcServer', () => {
   const danmakuClient = useDanmakuClient()
   const obsStore = useOBSStore()
   const vtsStore = useVtsStore()
+  const musicRequestStore = useMusicRequestProvider()
+  const account = useAccount()
+
+  function buildMusicHostStatus(): RpcMusicHostStatus {
+    const accountId = account.value?.id && account.value.id > 0 ? account.value.id : undefined
+    return {
+      enabled: Boolean(accountId && musicRequestStore.clientHostEnabled),
+      listening: musicRequestStore.isDanmakuListening,
+      isPlaying: musicRequestStore.isPlaying,
+      currentTitle: musicRequestStore.currentMusic.title || undefined,
+      accountId,
+    }
+  }
+
+  function pushMusicHostStatusChanged() {
+    if (conns.size === 0) return
+    const status = buildMusicHostStatus()
+    for (const [connId, conn] of conns) {
+      try {
+        conn.rpc.onMusicHostChanged?.(status)
+      } catch (error) {
+        console.error(`[FetcherRpcServer] 推送点歌机宿主状态失败 (${connId}):`, error)
+      }
+    }
+  }
 
   function buildVtsStatus(): RpcVtsStatus {
     return {
@@ -201,6 +228,19 @@ export const useFetcherRpcServer = defineStore('FetcherRpcServer', () => {
     },
   )
 
+  watch(
+    [
+      () => musicRequestStore.clientHostEnabled,
+      () => musicRequestStore.isDanmakuListening,
+      () => musicRequestStore.isPlaying,
+      () => musicRequestStore.currentMusic.title,
+      () => account.value?.id,
+    ],
+    () => {
+      pushMusicHostStatusChanged()
+    },
+  )
+
   // 统一的弹幕事件分发: 推给所有订阅了该事件的连接
   function dispatch(eventName: DanmakuEventName, data: EventModel) {
     for (const [connId, events] of subscriptions) {
@@ -219,7 +259,6 @@ export const useFetcherRpcServer = defineStore('FetcherRpcServer', () => {
   }
 
   function buildFunctions(conn: { connId: string; origin: string }): ServerFunctions {
-    const account = useAccount()
     const biliFunc = useBiliFunction()
 
     const requireWrite = () => {
@@ -439,6 +478,11 @@ export const useFetcherRpcServer = defineStore('FetcherRpcServer', () => {
           connectedAt: Date.now(),
           subscribed: false,
         })
+        try {
+          conn.rpc.onMusicHostChanged?.(buildMusicHostStatus())
+        } catch {
+          // 忽略旧版网页未实现该事件
+        }
         void tauriLog('info', `[RPC] 外部连接接入: ${conn.connId} (${conn.origin})`)
       },
       onClose: (connId) => {

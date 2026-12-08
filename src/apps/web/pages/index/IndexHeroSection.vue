@@ -4,14 +4,12 @@ import {
   Clapperboard,
   Coins,
   ExternalLink,
-  Heart,
   Layers,
   LayoutGrid,
   Mic,
   Music2,
   Sparkles,
   Tv,
-  Users,
 } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -31,25 +29,15 @@ const props = defineProps<{
   isReduced: boolean
 }>()
 
-// 随滚动离开首屏时的多层景深变换与双行巨型字标双向错位滑移
+// 随滚动离开首屏时的多层景深变换与顶置字标微位移
 const heroWatermarkTopStyle = computed(() => {
   if (props.isReduced) return undefined
   const p = props.exitProgress
-  const x = -p * (props.isDesktop ? 130 : 48)
-  const y = p * (props.isDesktop ? 42 : 18)
-  const scale = 1 + p * 0.06
+  const x = -p * (props.isDesktop ? 96 : 36)
+  const y = p * (props.isDesktop ? 32 : 14)
+  const scale = 1 + p * 0.04
   return {
     transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`,
-  }
-})
-
-const heroWatermarkBottomStyle = computed(() => {
-  if (props.isReduced) return undefined
-  const p = props.exitProgress
-  const x = p * (props.isDesktop ? 145 : 54)
-  const y = p * (props.isDesktop ? 24 : 10)
-  return {
-    transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`,
   }
 })
 
@@ -67,38 +55,14 @@ const heroCopyStyle = computed(() => {
 const heroStageStyle = computed(() => {
   if (props.isReduced) return undefined
   const p = props.exitProgress
-  const scale = 1 - p * (props.isDesktop ? 0.075 : 0.035)
-  const y = p * (props.isDesktop ? 56 : 24)
-  const scrollTiltX = props.isDesktop ? p * 11 : 0
-  const scrollTiltY = props.isDesktop ? -p * 6 : 0
+  const scale = 1 - p * (props.isDesktop ? 0.065 : 0.03)
+  const y = p * (props.isDesktop ? 48 : 20)
+  const scrollTiltX = props.isDesktop ? p * 9 : 0
+  const scrollTiltY = props.isDesktop ? -p * 5 : 0
   const rx = tiltX.value + scrollTiltX
   const ry = tiltY.value + scrollTiltY
   return {
     transform: `perspective(1200px) translate3d(0, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)}) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`,
-  }
-})
-
-const topBadgeStyle = computed(() => {
-  if (props.isReduced) return undefined
-  const p = props.exitProgress
-  const x = p * (props.isDesktop ? 28 : 10)
-  const y = -p * (props.isDesktop ? 64 : 28)
-  const rot = p * 3.5
-  return {
-    transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${rot.toFixed(2)}deg)`,
-    opacity: (1 - p * 0.45).toFixed(3),
-  }
-})
-
-const bottomBadgeStyle = computed(() => {
-  if (props.isReduced) return undefined
-  const p = props.exitProgress
-  const x = -p * (props.isDesktop ? 26 : 10)
-  const y = -p * (props.isDesktop ? 36 : 16)
-  const rot = -p * 2.8
-  return {
-    transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${rot.toFixed(2)}deg)`,
-    opacity: (1 - p * 0.45).toFixed(3),
   }
 })
 
@@ -215,35 +179,29 @@ const formattedElapsed = computed(() => {
 </script>
 
 <template>
-  <section class="relative overflow-x-clip pt-10 pb-20 sm:pt-14 sm:pb-24 lg:pt-20 lg:pb-32">
-    <!-- 背景全幅超大比例双行字标（随滚动做双向错位横移与纵深缩放） -->
+  <section class="relative overflow-x-clip pt-10 pb-20 sm:pt-14 sm:pb-24 lg:pt-18 lg:pb-28">
+    <!-- 顶部克制的单行品牌水印（带底边渐隐，不穿透下方正文与按钮区） -->
     <div
-      class="pointer-events-none absolute inset-x-0 top-2 sm:top-4 mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8 select-none overflow-hidden"
+      class="pointer-events-none absolute inset-x-0 top-0 mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8 select-none overflow-hidden"
       aria-hidden="true"
     >
-      <div class="hero-watermark-wrap space-y-2">
+      <div class="hero-watermark-wrap">
         <div
-          class="hero-watermark font-black tracking-[-0.055em] leading-[0.82] text-foreground/[0.042] dark:text-foreground/[0.055] will-change-transform"
+          class="hero-watermark font-black tracking-[0.03em] leading-[0.88] text-foreground/[0.032] dark:text-foreground/[0.042] will-change-transform"
           :style="heroWatermarkTopStyle"
         >
           VTSURU
-        </div>
-        <div
-          class="hero-watermark-sub font-black tracking-[-0.03em] leading-[0.9] will-change-transform"
-          :style="heroWatermarkBottomStyle"
-        >
-          LIVE · OBS · STUDIO
         </div>
       </div>
     </div>
 
     <div class="relative z-10 mx-auto grid w-full max-w-[1320px] grid-cols-1 items-center gap-12 px-4 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
-      <!-- 左侧核心叙事与双角色入口 -->
+      <!-- 左侧核心叙事与主次明确的双角色入口 -->
       <div
         class="lg:col-span-6 flex flex-col items-start will-change-transform"
         :style="heroCopyStyle"
       >
-        <div class="inline-flex flex-wrap items-center gap-2.5 rounded-full border border-border/80 bg-card/85 px-3.5 py-1.5 text-xs text-muted-foreground backdrop-blur-md">
+        <div class="inline-flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <span class="relative flex size-2">
             <span
               class="absolute inline-flex size-full rounded-full bg-pink-400 opacity-75"
@@ -259,36 +217,34 @@ const formattedElapsed = computed(() => {
           </span>
         </div>
 
-        <h1 class="mt-6 text-[2.5rem] font-black tracking-[-0.035em] text-foreground leading-[1.08] sm:text-5xl lg:text-[56px] xl:text-[64px]">
+        <h1 class="mt-5 text-[2.5rem] font-black tracking-[-0.035em] text-foreground leading-[1.08] sm:text-5xl lg:text-[54px] xl:text-[60px]">
           直播互动、OBS 场景<br />
           与个人主页工作台
         </h1>
 
-        <p class="mt-5 max-w-[50ch] text-sm leading-relaxed text-muted-foreground sm:text-base sm:leading-[1.75]">
+        <p class="mt-5 max-w-[54ch] text-sm leading-relaxed text-muted-foreground sm:text-base sm:leading-[1.75]">
           面向 B 站主播与虚拟主播的直播辅助平台：整合弹幕互动、单源 OBS 场景编排、积木式个人主页与桌面客户端，打开浏览器即可使用。
         </p>
 
-        <!-- 双角色分流入口（原生语义按钮，图标比例完全自由不被 Button 基座压缩） -->
-        <div class="mt-8 grid w-full max-w-[540px] grid-cols-1 gap-3 sm:grid-cols-2">
+        <!-- 主次分明的双角色入口：主播为首屏唯一高对比主操作，观众退为次级描边操作 -->
+        <div class="mt-8 flex w-full max-w-[520px] flex-col gap-3 sm:flex-row sm:items-stretch">
           <Tooltip>
             <TooltipTrigger as-child>
               <button
                 type="button"
-                class="group relative flex items-center gap-3.5 rounded-2xl border border-brand/45 bg-gradient-to-br from-brand/14 via-card/95 to-card p-4 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-brand hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                class="group relative flex flex-1 items-center justify-between gap-3 rounded-xl bg-brand px-5 py-3.5 text-left text-brand-foreground shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:opacity-95 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
                 @click="router.push({ name: 'manage-index' })"
               >
-                <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand text-brand-foreground shadow-sm">
-                  <Sparkles class="size-5" />
-                </span>
-                <span class="min-w-0 flex-1">
-                  <span class="flex items-center gap-1.5 text-sm font-bold text-foreground">
-                    我是主播
-                    <ArrowRight class="size-3.5 text-brand transition-transform duration-200 group-hover:translate-x-0.5" />
-                  </span>
-                  <span class="mt-0.5 block text-xs text-muted-foreground">
-                    {{ isLoggedIn ? '继续管理直播与主页' : '进入主播后台开始配置' }}
+                <span class="flex items-center gap-3 min-w-0">
+                  <Sparkles class="size-4.5 shrink-0" />
+                  <span class="min-w-0">
+                    <span class="block text-sm font-bold leading-tight">我是主播</span>
+                    <span class="mt-0.5 block text-[11px] opacity-80 truncate">
+                      {{ isLoggedIn ? '进入工作台管理直播与主页' : '进入主播后台开始配置' }}
+                    </span>
                   </span>
                 </span>
+                <ArrowRight class="size-4 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
               </button>
             </TooltipTrigger>
             <TooltipContent side="bottom">进入主播后台，管理直播互动、OBS 场景与个人主页</TooltipContent>
@@ -298,70 +254,61 @@ const formattedElapsed = computed(() => {
             <TooltipTrigger as-child>
               <button
                 type="button"
-                class="group relative flex items-center gap-3.5 rounded-2xl border border-border/90 bg-card/92 p-4 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-pink-400/70 hover:bg-card hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                class="group relative flex items-center justify-between gap-3 rounded-xl border border-border/90 bg-card/75 px-4 py-3.5 text-left backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-foreground/25 hover:bg-card focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:min-w-[196px] cursor-pointer"
                 @click="emit('openAudience')"
               >
-                <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-pink-500/12 text-pink-600 dark:text-pink-400 ring-1 ring-pink-500/25">
-                  <Coins class="size-5" />
-                </span>
-                <span class="min-w-0 flex-1">
-                  <span class="flex items-center gap-1.5 text-sm font-bold text-foreground">
-                    我是观众
-                    <ArrowRight class="size-3.5 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-pink-500" />
+                <span class="flex items-center gap-2.5 min-w-0">
+                  <Coins class="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
+                  <span class="min-w-0">
+                    <span class="block text-sm font-semibold text-foreground leading-tight">我是观众</span>
+                    <span class="mt-0.5 block text-[11px] text-muted-foreground truncate">B 站认证查积分</span>
                   </span>
-                  <span class="mt-0.5 block text-xs text-muted-foreground">B 站认证免注册查积分</span>
                 </span>
+                <ArrowRight class="size-3.5 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-foreground" />
               </button>
             </TooltipTrigger>
             <TooltipContent side="bottom">使用 Bilibili 认证查看积分余额与兑换订单，无需注册</TooltipContent>
           </Tooltip>
         </div>
 
-        <!-- 次级快捷操作（轻量化排布，减少首屏噪音） -->
-        <div class="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
+        <!-- 克制的次级快捷入口 -->
+        <div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
           <button
             type="button"
-            class="inline-flex items-center gap-1.5 font-medium text-foreground/85 transition-colors hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+            class="inline-flex items-center gap-1.5 transition-colors hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded cursor-pointer"
             @click="router.push('/@Megghy')"
           >
-            <LayoutGrid class="size-3.5 text-brand" />
+            <LayoutGrid class="size-3.5 opacity-75" />
             示范主页
           </button>
           <a
             :href="EXTERNAL_LINKS.huanxing"
             target="_blank"
             rel="noreferrer"
-            class="inline-flex items-center gap-1.5 font-medium text-foreground/85 transition-colors hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+            class="inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
           >
-            <Tv class="size-3.5 text-pink-500" />
+            <Tv class="size-3.5 opacity-75" />
             幻星平台
-            <ExternalLink class="size-3 opacity-60" />
+            <ExternalLink class="size-3 opacity-55" />
           </a>
-          <button
-            type="button"
-            class="font-medium text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
-            @click="router.push({ name: 'about' })"
-          >
-            关于本站
-          </button>
         </div>
 
-        <!-- 大比例能力数字标牌 -->
-        <dl class="mt-9 grid w-full max-w-[540px] grid-cols-3 gap-6 border-t border-border/80 pt-6">
+        <!-- 能力规模托底指标（收低字重与体量，不与标题抢焦） -->
+        <dl class="mt-9 grid w-full max-w-[480px] grid-cols-3 gap-6 border-t border-border/70 pt-5">
           <div>
-            <dd class="text-2xl font-black tracking-tight text-foreground sm:text-[32px] leading-none tabular-nums">
+            <dd class="text-xl font-bold tracking-tight text-foreground sm:text-2xl leading-none tabular-nums">
               44
             </dd>
             <dt class="mt-1.5 text-xs text-muted-foreground">种主页积木</dt>
           </div>
           <div>
-            <dd class="text-2xl font-black tracking-tight text-foreground sm:text-[32px] leading-none tabular-nums">
-              08
+            <dd class="text-xl font-bold tracking-tight text-foreground sm:text-2xl leading-none tabular-nums">
+              8
             </dd>
             <dt class="mt-1.5 text-xs text-muted-foreground">类 OBS 挂件</dt>
           </div>
           <div>
-            <dd class="text-2xl font-black tracking-tight text-foreground sm:text-[32px] leading-none tabular-nums">
+            <dd class="text-xl font-bold tracking-tight text-foreground sm:text-2xl leading-none tabular-nums">
               16
             </dd>
             <dt class="mt-1.5 text-xs text-muted-foreground">套日程与歌单模板</dt>
@@ -369,38 +316,30 @@ const formattedElapsed = computed(() => {
         </dl>
       </div>
 
-      <!-- 右侧：带 3 层视差与真实场景切换的 Live Studio 创作者舞台 -->
+      <!-- 右侧：干净的单体 Live Studio 场景预览舞台 -->
       <div
         class="lg:col-span-6 relative mx-auto w-full max-w-[580px] lg:max-w-none"
         @pointermove="handleStageMove"
         @pointerleave="resetStageTilt"
       >
-        <!-- 前景浮动胶囊 1（右上角，随滚动向右上方飞离旋转） -->
         <div
-          class="pointer-events-none hidden sm:flex items-center gap-2 rounded-full border border-border/80 bg-card/92 px-3 py-1.5 text-xs shadow-lg backdrop-blur-md absolute -top-4 right-4 z-20 will-change-transform"
-          :style="topBadgeStyle"
-        >
-          <span class="size-2 rounded-full bg-rose-500" />
-          <span class="font-semibold text-foreground">ON AIR</span>
-          <span class="font-mono text-[11px] text-muted-foreground tabular-nums">{{ formattedElapsed }}</span>
-        </div>
-
-        <!-- 主舞台卡（融合鼠标 3D 倾角与滚动后仰景深） -->
-        <div
-          class="relative z-10 overflow-hidden rounded-2xl border border-border bg-card/95 shadow-xl backdrop-blur-md transition-transform duration-150 ease-out will-change-transform"
+          class="relative z-10 overflow-hidden rounded-2xl border border-border/90 bg-card/95 shadow-xl backdrop-blur-md transition-transform duration-150 ease-out will-change-transform"
           :style="heroStageStyle"
         >
-          <!-- 窗口顶栏：场景切换器 -->
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-muted/55 px-4 py-2.5">
-            <div class="flex items-center gap-2">
-              <span class="size-2.5 rounded-full bg-rose-400/80" />
-              <span class="size-2.5 rounded-full bg-amber-400/80" />
-              <span class="size-2.5 rounded-full bg-emerald-400/80" />
-              <span class="ml-1 text-[11px] font-medium text-muted-foreground">{{ activeScene.badge }}</span>
+          <!-- 导播台顶栏：内置 ON AIR 直播态 + 场景切换器 -->
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-muted/45 px-4 py-2.5">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="inline-flex items-center gap-1.5 rounded-full bg-rose-500/12 px-2 py-0.5 text-[10px] font-semibold text-rose-500 ring-1 ring-rose-500/20">
+                <span class="size-1.5 rounded-full bg-rose-500" />
+                ON AIR
+              </span>
+              <span class="font-mono text-[11px] text-muted-foreground tabular-nums">{{ formattedElapsed }}</span>
+              <span class="hidden sm:inline text-border">/</span>
+              <span class="hidden sm:inline text-[11px] font-medium text-muted-foreground truncate">{{ activeScene.badge }}</span>
             </div>
 
             <div
-              class="inline-flex items-center gap-1 rounded-lg bg-background/80 p-0.5 ring-1 ring-border/70"
+              class="inline-flex items-center gap-0.5 rounded-lg bg-background/80 p-0.5 ring-1 ring-border/70"
               role="tablist"
               aria-label="预览直播场景"
             >
@@ -410,7 +349,7 @@ const formattedElapsed = computed(() => {
                 type="button"
                 role="tab"
                 :aria-selected="activeSceneId === scene.id"
-                class="rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors duration-150"
+                class="rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors duration-150 cursor-pointer"
                 :class="
                   activeSceneId === scene.id
                     ? 'bg-brand text-brand-foreground shadow-xs font-semibold'
@@ -424,26 +363,19 @@ const formattedElapsed = computed(() => {
           </div>
 
           <!-- 舞台内部画布 -->
-          <div class="relative p-4 sm:p-5">
-            <!-- 轻二次元取景角标装饰 -->
-            <div
-              class="pointer-events-none absolute inset-3 rounded-xl border border-dashed border-brand/20"
-              aria-hidden="true"
-            />
-
-            <div class="relative grid grid-cols-1 gap-4 sm:grid-cols-12">
-              <!-- 吉祥物形象卡 + 实时状态 -->
-              <div class="sm:col-span-5 flex flex-col justify-between rounded-xl border border-border/75 bg-gradient-to-b from-brand/12 via-pink-400/8 to-inset/75 p-3.5">
-                <div class="flex items-center justify-between">
+          <div class="p-4 sm:p-5">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-12">
+              <!-- 吉祥物形象卡 + 动态挂件条 -->
+              <div class="sm:col-span-5 flex flex-col justify-between rounded-xl border border-border/75 bg-gradient-to-b from-brand/10 via-card/60 to-inset/75 p-3.5">
+                <div class="flex items-center">
                   <span class="inline-flex items-center gap-1 rounded-full bg-background/85 px-2 py-0.5 text-[10px] font-medium text-brand ring-1 ring-brand/25">
                     <Clapperboard class="size-3" />
                     单源同步中
                   </span>
-                  <Heart class="size-3.5 text-pink-400" />
                 </div>
 
-                <div class="my-3 flex flex-col items-center">
-                  <div class="relative flex size-24 items-center justify-center rounded-2xl bg-background/80 p-3 shadow-sm ring-1 ring-brand/20">
+                <div class="my-4 flex flex-col items-center">
+                  <div class="relative flex size-24 items-center justify-center rounded-2xl bg-background/85 p-3 shadow-xs ring-1 ring-border/70">
                     <vtb
                       class="size-full"
                       :class="{ 'hero-mascot-float': !isReduced }"
@@ -465,16 +397,16 @@ const formattedElapsed = computed(() => {
                   </div>
                   <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
                     <div
-                      class="h-full rounded-full bg-gradient-to-r from-brand to-pink-400 transition-all duration-300"
+                      class="h-full rounded-full bg-brand transition-all duration-300"
                       :style="{ width: `${activeScene.widgetProgress}%` }"
                     />
                   </div>
                 </div>
               </div>
 
-              <!-- 右侧实时弹幕与模块胶囊 -->
+              <!-- 右侧实时弹幕与模块能力条 -->
               <div class="sm:col-span-7 flex flex-col justify-between gap-3">
-                <div class="rounded-xl border border-border/70 bg-inset/70 p-3">
+                <div class="rounded-xl border border-border/70 bg-inset/65 p-3">
                   <div class="mb-2.5 flex items-center justify-between">
                     <span class="text-[11px] font-semibold text-foreground">实时互动流</span>
                     <span class="text-[10px] text-muted-foreground">OBS 弹幕机 · 中控台同步</span>
@@ -487,10 +419,10 @@ const formattedElapsed = computed(() => {
                       class="rounded-lg border px-2.5 py-2 text-xs transition-colors"
                       :class="
                         item.role === 'sc'
-                          ? 'border-amber-400/40 bg-amber-500/10'
+                          ? 'border-amber-400/35 bg-amber-500/[0.06]'
                           : item.role === 'guard'
-                            ? 'border-brand/30 bg-brand/8'
-                            : 'border-border/75 bg-card/90'
+                            ? 'border-brand/25 bg-brand/[0.05]'
+                            : 'border-border/70 bg-card/85'
                       "
                     >
                       <div class="flex items-center gap-1.5">
@@ -514,7 +446,7 @@ const formattedElapsed = computed(() => {
                         </span>
                         <span
                           v-else-if="item.role === 'sc'"
-                          class="rounded bg-amber-500/20 px-1 py-0.2 text-[10px] font-medium text-amber-700 dark:text-amber-300"
+                          class="rounded bg-amber-500/18 px-1 py-0.2 text-[10px] font-medium text-amber-700 dark:text-amber-300"
                         >
                           SC
                         </span>
@@ -526,37 +458,23 @@ const formattedElapsed = computed(() => {
                   </div>
                 </div>
 
-                <!-- 底部快捷模块指示条 -->
+                <!-- 底部模块指示条（收敛为统一中性样式） -->
                 <div class="flex flex-wrap items-center gap-1.5">
-                  <div class="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-card/85 px-2.5 py-1.5 text-[11px] text-foreground whitespace-nowrap">
-                    <Layers class="size-3.5 text-brand shrink-0" />
+                  <div class="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-card/75 px-2.5 py-1.5 text-[11px] text-muted-foreground whitespace-nowrap">
+                    <Layers class="size-3.5 shrink-0" />
                     <span>图层编排</span>
                   </div>
-                  <div class="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-card/85 px-2.5 py-1.5 text-[11px] text-foreground whitespace-nowrap">
-                    <Mic class="size-3.5 text-pink-500 shrink-0" />
+                  <div class="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-card/75 px-2.5 py-1.5 text-[11px] text-muted-foreground whitespace-nowrap">
+                    <Mic class="size-3.5 shrink-0" />
                     <span>MiMo TTS</span>
                   </div>
-                  <div class="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-card/85 px-2.5 py-1.5 text-[11px] text-foreground whitespace-nowrap">
-                    <Music2 class="size-3.5 text-amber-500 shrink-0" />
+                  <div class="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-card/75 px-2.5 py-1.5 text-[11px] text-muted-foreground whitespace-nowrap">
+                    <Music2 class="size-3.5 shrink-0" />
                     <span>歌单点歌</span>
                   </div>
                 </div>
               </div>
             </div>
-          </div>
-        </div>
-
-        <!-- 前景浮动胶囊 2（左下角，随滚动向左下方分离错位） -->
-        <div
-          class="pointer-events-none hidden sm:flex items-center gap-2.5 rounded-xl border border-border/80 bg-card/94 px-3.5 py-2 text-xs shadow-lg backdrop-blur-md absolute -bottom-11 left-4 z-20 will-change-transform"
-          :style="bottomBadgeStyle"
-        >
-          <span class="flex size-7 items-center justify-center rounded-lg bg-pink-500/12 text-pink-500">
-            <Users class="size-3.5" />
-          </span>
-          <div>
-            <div class="text-[11px] font-semibold text-foreground">主页装修 · 实时联动</div>
-            <div class="text-[10px] text-muted-foreground">开播态切换 · OC 设定 · 约稿表</div>
           </div>
         </div>
       </div>
@@ -568,22 +486,13 @@ const formattedElapsed = computed(() => {
 .hero-watermark-wrap {
   container-type: inline-size;
   width: 100%;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.85) 0%, transparent 90%);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.85) 0%, transparent 90%);
 }
 
 .hero-watermark {
-  font-size: calc(100cqi / 4.35);
+  font-size: calc(100cqi / 4.85);
   white-space: nowrap;
-}
-
-.hero-watermark-sub {
-  font-size: calc(100cqi / 10.8);
-  white-space: nowrap;
-  color: transparent;
-  -webkit-text-stroke: 1px color-mix(in srgb, var(--foreground) 7%, transparent);
-}
-
-html.dark .hero-watermark-sub {
-  -webkit-text-stroke: 1px color-mix(in srgb, var(--foreground) 9%, transparent);
 }
 
 @keyframes hero-mascot-bob {

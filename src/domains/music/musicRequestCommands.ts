@@ -36,6 +36,8 @@ export function createMusicRequestCommands({
   isPlayingOrderMusic,
   searchInFlightCount,
   isLoggedIn,
+  canListenDanmaku,
+  beforeConsumeDanmaku,
   pushHistory,
   nextMusic,
   addWaitingMusic,
@@ -51,6 +53,8 @@ export function createMusicRequestCommands({
   isPlayingOrderMusic: Ref<boolean>
   searchInFlightCount: Ref<number>
   isLoggedIn: Ref<boolean>
+  canListenDanmaku: Ref<boolean>
+  beforeConsumeDanmaku?: () => Promise<void> | void
   pushHistory: (info: WaitMusicInfo, status: MusicHistoryEntry['status']) => void
   nextMusic: () => void
   addWaitingMusic: (info: WaitMusicInfo, options?: { queueOnly?: boolean; pin?: boolean }) => void
@@ -217,9 +221,24 @@ export function createMusicRequestCommands({
 
   /** 处理直播间弹幕触发的点歌/切歌/取消请求 */
   async function handleDanmaku(danmaku: EventModel) {
-    if (!settings.value.enabled) return
+    if (!canListenDanmaku.value || !settings.value.enabled) return
     const trimmedMsg = danmaku.msg?.trim() ?? ''
     if (!trimmedMsg) return
+
+    const lowerMsg = trimmedMsg.toLowerCase()
+    const cancelPrefix = (settings.value.cancelPrefix || '取消点歌').trim().toLowerCase()
+    const skipPrefix = (settings.value.skipPrefix || '切歌').trim().toLowerCase()
+    const orderPrefix = (settings.value.orderPrefix || '点歌').trim().toLowerCase()
+    const matchesAnyCommand =
+      (settings.value.allowCancelCommand && Boolean(cancelPrefix) && lowerMsg === cancelPrefix) ||
+      (settings.value.allowSkipCommand && Boolean(skipPrefix) && lowerMsg === skipPrefix) ||
+      (Boolean(orderPrefix) && lowerMsg.startsWith(orderPrefix) && trimmedMsg.slice(orderPrefix.length).trim().length > 0)
+    if (!matchesAnyCommand) return
+
+    if (beforeConsumeDanmaku) {
+      await beforeConsumeDanmaku()
+      if (!canListenDanmaku.value || !settings.value.enabled) return
+    }
 
     const userKey = getDanmakuUserKey(danmaku)
 
@@ -316,6 +335,8 @@ export function createMusicRequestCommands({
         return
       }
       const matched = libraryMatch ?? (await searchOnlineSong(songKeyword))
+      // 异步搜歌期间宿主可能已停用、切为客户端接管或暂停接单，需二次复核
+      if (!canListenDanmaku.value || !settings.value.enabled) return
       if (!matched || !isSongPlayable(matched)) {
         message.warning(`[点歌机] 未找到可播放歌曲: ${songKeyword}`)
         await publishResult(false, danmaku.uname, `未找到可播放曲目「${songKeyword}」`)

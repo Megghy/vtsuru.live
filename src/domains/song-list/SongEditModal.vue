@@ -4,8 +4,6 @@ import { ref } from 'vue'
 
 import type { ResponseSongModel, SongRequestOption } from '@/api/generated/model'
 import { SongPlatform } from '@/api/generated/model'
-import { getApiSongListSearchNetease } from '@/api/generated/song-list/song-list'
-import { getApiSongListSearchNeteaseList } from '@/api/songRequestExtras'
 import { searchMusicWithLocalFirst } from '@/domains/music/localMusicBridge'
 import SongTagChipInput from '@/domains/song-list/SongTagChipInput.vue'
 import {
@@ -124,46 +122,20 @@ async function handleMatchNetease() {
   isMatchingNetease.value = true
   neteaseCandidates.value = []
   try {
-    try {
-      const localFirst = await searchMusicWithLocalFirst({
-        platform: SongPlatform.Netease,
-        keyword,
-        limit: 8,
-      })
-      if (localFirst.source === 'local' && localFirst.data.length) {
-        if (localFirst.data.length === 1) {
-          applyNeteaseCandidate(localFirst.data[0])
-        } else {
-          neteaseCandidates.value = localFirst.data
-        }
-        return
-      }
-    } catch {
-      // 回退到服务端歌单搜索接口
-    }
-    try {
-      const listRes = await getApiSongListSearchNeteaseList({ keyword, limit: 8 })
-      if (listRes.code === 200 && listRes.data?.length) {
-        if (listRes.data.length === 1) {
-          applyNeteaseCandidate(listRes.data[0])
-        } else {
-          neteaseCandidates.value = listRes.data
-        }
-        return
-      }
-    } catch {
-      // 兼容旧后端：降级到单条搜索接口
-    }
-    const res = await getApiSongListSearchNetease({ keyword })
-    if (res.code !== 200) {
-      toast.error(res.message || '匹配失败')
-      return
-    }
-    if (!res.data) {
+    const searchResult = await searchMusicWithLocalFirst({
+      platform: SongPlatform.Netease,
+      keyword,
+      limit: 8,
+    })
+    if (!searchResult.data.length) {
       toast.info('未在网易云匹配到同名曲目')
       return
     }
-    applyNeteaseCandidate(res.data)
+    if (searchResult.data.length === 1) {
+      applyNeteaseCandidate(searchResult.data[0])
+    } else {
+      neteaseCandidates.value = searchResult.data
+    }
   } catch (err) {
     toast.error(`匹配失败: ${err instanceof Error ? err.message : String(err)}`)
   } finally {

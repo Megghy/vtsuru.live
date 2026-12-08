@@ -116,6 +116,7 @@ export function getObsListDemoData(moduleId: ObsWidgetModuleId): ObsListDemoData
           subtitle: '小橘子',
           emptyText: '暂无点歌',
           badges: [{ text: 'YOASOBI', tone: 'muted' }],
+          lyric: '無敵の笑顔で荒らすメディア',
           progress: {
             currentMs: 68000,
             durationMs: 213000,

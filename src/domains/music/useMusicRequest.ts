@@ -6,7 +6,15 @@ import { type DanmakuUserInfo, type ResponseSongModel, type SettingMusicRequest 
 import { getApiMusicRequestGet } from '@/api/generated/music-request/music-request'
 import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 import { useOBSNotification } from '@/domains/danmaku/useOBSNotification'
-import { onKaraokePlayStarted } from '@/domains/music/audioCoordinator'
+import { onKaraokePlayStarted, onOtherMusicRequestPlayStarted } from '@/domains/music/audioCoordinator'
+import { fetchUnifiedSyncedLyric, type SyncedLyricLine } from '@/domains/music/lyric'
+import {
+  desktopCapabilities,
+  desktopInvokeInternal,
+  desktopMusicHostStatus,
+  isDesktopBridgeAvailable,
+  refreshDesktopMusicHostStatus,
+} from '@/shared/rpc/desktopBridge'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { GuidUtils, message, showUndoToast } from '@/shared/utils'
 
@@ -34,6 +42,7 @@ export interface MusicHistoryEntry {
 }
 
 export type MusicSearchPlatform = 'netease' | 'kugou' | 'bilibili' | 'fivesing'
+export type MusicRequestHostContext = 'client' | 'manage' | 'none'
 
 export function normalizeMusicSearchPlatform(
   raw?: string | null,
@@ -56,7 +65,7 @@ export type MusicRequestSettings = Omit<SettingMusicRequest, 'platform' | 'repea
 
 export function createDefaultMusicRequestSettings(): MusicRequestSettings {
   return {
-    enabled: true,
+    enabled: false,
     playMusicWhenFree: true,
     repeat: 'repeat-all',
     listMaxHeight: '300',
@@ -127,15 +136,68 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
   const duration = ref(0)
   const isDanmakuListening = ref(false)
   const isPlayerDismissed = usePersistedStorage('Settings.MusicPlayer.Dismissed', false)
+  const hostContext = ref<MusicRequestHostContext>('none')
+  // 桌面客户端本机启用开关：默认关闭，避免存量主播升级后在不知情的情况下由客户端后台出声
+  const clientHostEnabled = usePersistedStorage('vtsuru:client:music-request:host-enabled', false)
+
+  const desktopClientMusicStatus = computed(() => (hostContext.value === 'manage' ? desktopMusicHostStatus.value : null))
+  const delegatedToClient = computed(() => {
+    if (hostContext.value !== 'manage') return false
+    const status = desktopMusicHostStatus.value
+    const selfAccountId = accountInfo.value?.id
+    if (!status?.enabled || !status.accountId || !selfAccountId) return false
+    return status.accountId === selfAccountId
+  })
+  const canListenDanmaku = computed(() => {
+    if (hostContext.value === 'client') return clientHostEnabled.value
+    if (hostContext.value === 'manage') return !delegatedToClient.value
+    return true
+  })
+
+  // 当前播放曲目的同步歌词状态（管理页与底部播放器共享，避免重复检索）
+  const lyricLines = ref<SyncedLyricLine[]>([])
+  const lyricSource = ref<string | null>(null)
+  const isLoadingLyrics = ref(false)
+  const lyricOffsetMs = ref(0)
+  let lyricLoadSeq = 0
+
+  const activeLyricIndex = computed(() => {
+    const lines = lyricLines.value
+    if (lines.length === 0) return -1
+    const effectiveMs = Math.max(0, currentTime.value * 1000 + lyricOffsetMs.value)
+    let idx = 0
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i].timeMs <= effectiveMs) idx = i
+      else break
+    }
+    return idx
+  })
+
+  const currentLyricLine = computed<SyncedLyricLine | null>(() => {
+    const idx = activeLyricIndex.value
+    if (idx < 0) return null
+    return lyricLines.value[idx] ?? null
+  })
+
+  const currentLyricText = computed(() => currentLyricLine.value?.text ?? '')
+  const hasRomajiLyrics = computed(() => lyricLines.value.some((line) => Boolean(line.romaji)))
+  const hasTranslationLyrics = computed(() => lyricLines.value.some((line) => Boolean(line.translation)))
 
   const searchInFlightCount = ref(0)
   const isSearchingSong = computed(() => searchInFlightCount.value > 0)
-  const isLoggedIn = computed(() => Boolean(accountInfo.value?.id && accountInfo.value.id > 0))
+  const accountId = computed(() => accountInfo.value?.id ?? 0)
+  const isLoggedIn = computed(() => accountId.value > 0)
 
   let playerSaveTimer: ReturnType<typeof setTimeout> | null = null
   let waitRequestSeq = 0
 
   const stopCoordinatorWatch = onKaraokePlayStarted(() => {
+    if (isPlaying.value || (audioEl.value && !audioEl.value.paused)) {
+      pauseMusic()
+    }
+  })
+
+  const stopOtherTabMusicWatch = onOtherMusicRequestPlayStarted(() => {
     if (isPlaying.value || (audioEl.value && !audioEl.value.paused)) {
       pauseMusic()
     }
@@ -275,7 +337,22 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
     try {
       const payload = buildSettingPayload(merged)
       await SaveSetting('MusicRequest', payload)
+      if (
+        hostContext.value === 'manage' &&
+        isDesktopBridgeAvailable.value &&
+        desktopCapabilities.value?.internalActions.includes('music.settings.sync')
+      ) {
+        void desktopInvokeInternal('music.settings.sync', {
+          accountId: accountInfo.value?.id,
+          settings: payload,
+        }).catch(() => {
+          // 客户端未就绪或旧版不支持实时同步时静默忽略
+        })
+      }
       scheduleSnapshotSync()
+      if (prevSettings.showIdlePlaybackInObs !== merged.showIdlePlaybackInObs) {
+        syncMusicPlaybackState(true, !merged.showIdlePlaybackInObs && !currentOriginMusic.value)
+      }
       if (!options?.silent) message.success('点歌机设置已保存并同步到云端')
       return true
     } catch (err) {
@@ -315,6 +392,7 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
   }
 
   const { syncMusicPlaybackState, scheduleSnapshotSync, disposeSync } = createMusicRequestObsSync({
+    accountId,
     isLoggedIn,
     waitingMusics,
     settings,
@@ -324,7 +402,60 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
     currentTime,
     duration,
     isPlaying,
+    lyricOffsetMs,
   })
+
+  function adjustLyricOffset(deltaMs: number) {
+    lyricOffsetMs.value = Math.max(-15000, Math.min(15000, lyricOffsetMs.value + deltaMs))
+    syncMusicPlaybackState(true)
+  }
+
+  function resetLyricOffset() {
+    if (lyricOffsetMs.value === 0) return
+    lyricOffsetMs.value = 0
+    syncMusicPlaybackState(true)
+  }
+
+  watch(
+    [
+      () => currentMusic.value.from,
+      () => currentMusic.value.sourceId,
+      () => currentMusic.value.id,
+      () => currentMusic.value.title,
+      () => currentMusic.value.artist,
+    ],
+    async ([from, sourceId, id, title, artist]) => {
+      const seq = ++lyricLoadSeq
+      if (!title) {
+        lyricLines.value = []
+        lyricSource.value = null
+        isLoadingLyrics.value = false
+        return
+      }
+      isLoadingLyrics.value = true
+      lyricLines.value = []
+      lyricSource.value = null
+      try {
+        const res = await fetchUnifiedSyncedLyric({
+          platform: from,
+          sourceId: sourceId ?? null,
+          id,
+          name: title,
+          artist,
+          durationMs: currentMusic.value.durationMs ?? null,
+        })
+        if (seq === lyricLoadSeq) {
+          lyricLines.value = res.lines
+          lyricSource.value = res.source ?? null
+        }
+      } finally {
+        if (seq === lyricLoadSeq) {
+          isLoadingLyrics.value = false
+        }
+      }
+    },
+    { immediate: true },
+  )
 
   const {
     attachAudioElement,
@@ -332,6 +463,7 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
     playLibrarySong,
     startPlayback,
     pauseMusic,
+    stopLocalPlayback,
     closePlayer,
     togglePlay,
     seekTo,
@@ -362,6 +494,7 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
     syncMusicPlaybackState,
     pushHistory,
     createEmptyMusic,
+    lyricOffsetMs,
   })
 
   const { clearCooldown, clearAllCooldowns, searchOnlineCandidates, searchOnlineSong, handleDanmaku } =
@@ -377,12 +510,57 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
       isPlayingOrderMusic,
       searchInFlightCount,
       isLoggedIn,
+      canListenDanmaku,
+      beforeConsumeDanmaku: async () => {
+        if (hostContext.value === 'manage' && !isDesktopBridgeAvailable.value) {
+          await refreshDesktopMusicHostStatus(false)
+        }
+      },
       pushHistory,
       nextMusic,
       addWaitingMusic,
     })
 
+  function setHostContext(ctx: MusicRequestHostContext) {
+    hostContext.value = ctx
+    if (!canListenDanmaku.value) {
+      stopDanmakuListener()
+    }
+  }
+
+  function applyRemoteSyncedSettings(remote: Partial<SettingMusicRequest>) {
+    settings.value = normalizeSettings(remote)
+  }
+
+  function setClientHostEnabled(enabled: boolean) {
+    clientHostEnabled.value = enabled
+    if (!enabled) {
+      stopDanmakuListener()
+      const hasLocalTrack =
+        isPlaying.value ||
+        Boolean(currentMusic.value.src) ||
+        Boolean(currentOriginMusic.value) ||
+        Boolean(currentLibrarySong.value)
+      if (hasLocalTrack) {
+        closePlayer()
+      } else {
+        stopLocalPlayback()
+      }
+      return
+    }
+    if (isLoggedIn.value) {
+      startDanmakuListener()
+      if (originMusics.value.length === 0) {
+        void loadLibrary()
+      }
+    }
+  }
+
   function startDanmakuListener() {
+    if (!canListenDanmaku.value) {
+      stopDanmakuListener()
+      return
+    }
     if (isDanmakuListening.value) return
     danmakuClient.onEvent('danmaku', handleDanmaku)
     isDanmakuListening.value = true
@@ -394,13 +572,29 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
     isDanmakuListening.value = false
   }
 
+  watch(delegatedToClient, (delegated) => {
+    if (delegated) {
+      stopDanmakuListener()
+      const wasAudible = isPlaying.value || Boolean(audioEl.value && !audioEl.value.paused)
+      stopLocalPlayback()
+      if (wasAudible) {
+        message.info('桌面客户端已接管点歌机，网页端已自动暂停播放')
+      }
+      return
+    }
+    if (hostContext.value === 'manage' && isLoggedIn.value) {
+      startDanmakuListener()
+    }
+  })
+
   onScopeDispose(() => {
     stopCoordinatorWatch()
+    stopOtherTabMusicWatch()
     if (playerSaveTimer) {
       clearTimeout(playerSaveTimer)
       playerSaveTimer = null
-      disposeSync()
     }
+    disposeSync()
     stopDanmakuListener()
   })
 
@@ -647,10 +841,29 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
     isLoadingLibrary,
     currentMusic,
     currentOriginMusic,
+    currentLibrarySong,
     isPlayingOrderMusic,
     isSearchingSong,
     isDanmakuListening,
+    hostContext,
+    clientHostEnabled,
+    delegatedToClient,
+    desktopClientMusicStatus,
+    canListenDanmaku,
     settings,
+
+    // 同步歌词状态
+    lyricLines,
+    lyricSource,
+    isLoadingLyrics,
+    lyricOffsetMs,
+    activeLyricIndex,
+    currentLyricLine,
+    currentLyricText,
+    hasRomajiLyrics,
+    hasTranslationLyrics,
+    adjustLyricOffset,
+    resetLyricOffset,
 
     // 原生音频状态与控制
     audioEl,
@@ -661,11 +874,14 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
     isPlayerDismissed,
     attachAudioElement,
     updatePlaybackPreference,
+    setHostContext,
+    setClientHostEnabled,
     startDanmakuListener,
     stopDanmakuListener,
 
     loadLibrary,
     saveSettings,
+    applyRemoteSyncedSettings,
     setSinkId,
     playWaitingMusic,
     playWaitingItemNow,
