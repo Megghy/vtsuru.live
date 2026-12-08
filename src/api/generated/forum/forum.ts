@@ -27,10 +27,13 @@ import type {
   PostApiForumManageDeleteMemberParams,
   PostApiForumManageDeleteReplyParams,
   PostApiForumManageDeleteTopicParams,
+  PostApiForumManageRejectApplyParams,
   PostApiForumManageRestoreCommentParams,
   PostApiForumManageRestoreTopicParams,
   PostApiForumManageSetTopicTopParams,
   PostApiForumManageUnbanParams,
+  PostApiForumManageUpdateSettingParams,
+  PostApiForumUpdateParams,
   RequestCreateForum,
   RequestPostComment,
   RequestPostReply,
@@ -461,6 +464,32 @@ export const postApiForumManageDeleteTopic = async (
   })
 }
 
+export const getPostApiForumManageRejectApplyUrl = (params?: PostApiForumManageRejectApplyParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/forum/manage/reject-apply?${stringifiedParams}`
+    : `/api/forum/manage/reject-apply`
+}
+
+export const postApiForumManageRejectApply = async (
+  params?: PostApiForumManageRejectApplyParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResult> => {
+  return vtsuruMutator<ResponseResult>(getPostApiForumManageRejectApplyUrl(params), {
+    ...options,
+    method: 'POST',
+  })
+}
+
 export const getPostApiForumManageRestoreCommentUrl = (params?: PostApiForumManageRestoreCommentParams) => {
   const normalizedParams = new URLSearchParams()
 
@@ -563,12 +592,25 @@ export const postApiForumManageUnban = async (
   })
 }
 
-export const getPostApiForumManageUpdateSettingUrl = () => {
-  return `/api/forum/manage/update-setting`
+export const getPostApiForumManageUpdateSettingUrl = (params?: PostApiForumManageUpdateSettingParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/forum/manage/update-setting?${stringifiedParams}`
+    : `/api/forum/manage/update-setting`
 }
 
 export const postApiForumManageUpdateSetting = async (
   forumSetting?: ForumSetting,
+  params?: PostApiForumManageUpdateSettingParams,
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResult> => {
   const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
@@ -585,7 +627,7 @@ export const postApiForumManageUpdateSetting = async (
     }
     return headers
   }
-  return vtsuruMutator<ResponseResult>(getPostApiForumManageUpdateSettingUrl(), {
+  return vtsuruMutator<ResponseResult>(getPostApiForumManageUpdateSettingUrl(params), {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
@@ -707,12 +749,23 @@ export const postApiForumPostTopic = async (
   })
 }
 
-export const getPostApiForumUpdateUrl = () => {
-  return `/api/forum/update`
+export const getPostApiForumUpdateUrl = (params?: PostApiForumUpdateParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0 ? `/api/forum/update?${stringifiedParams}` : `/api/forum/update`
 }
 
 export const postApiForumUpdate = async (
   requestCreateForum?: RequestCreateForum,
+  params?: PostApiForumUpdateParams,
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResult> => {
   const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
@@ -729,7 +782,7 @@ export const postApiForumUpdate = async (
     }
     return headers
   }
-  return vtsuruMutator<ResponseResult>(getPostApiForumUpdateUrl(), {
+  return vtsuruMutator<ResponseResult>(getPostApiForumUpdateUrl(params), {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },

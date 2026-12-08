@@ -7691,6 +7691,57 @@
         ]
       }
     },
+    "/api/forum/manage/reject-apply": {
+      "post": {
+        "tags": [
+          "Forum"
+        ],
+        "operationId": "postApiForumManageRejectApply",
+        "parameters": [
+          {
+            "name": "forum",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
     "/api/forum/manage/restore-comment": {
       "post": {
         "tags": [
@@ -7884,6 +7935,16 @@
           "Forum"
         ],
         "operationId": "postApiForumManageUpdateSetting",
+        "parameters": [
+          {
+            "name": "forum",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -8157,6 +8218,16 @@
           "Forum"
         ],
         "operationId": "postApiForumUpdate",
+        "parameters": [
+          {
+            "name": "forum",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -37784,6 +37855,7 @@
           "createAt",
           "isBiliVerified",
           "canRequestSong",
+          "hasForum",
           "streamerInfo",
           "name",
           "id",
@@ -37880,6 +37952,9 @@
             "nullable": true
           },
           "canRequestSong": {
+            "type": "boolean"
+          },
+          "hasForum": {
             "type": "boolean"
           },
           "liveReserve": {
@@ -47803,6 +47878,7 @@
           "createAt",
           "isBiliVerified",
           "canRequestSong",
+          "hasForum",
           "streamerInfo",
           "name",
           "id",
@@ -47832,6 +47908,9 @@
             "nullable": true
           },
           "canRequestSong": {
+            "type": "boolean"
+          },
+          "hasForum": {
             "type": "boolean"
           },
           "streamerInfo": {

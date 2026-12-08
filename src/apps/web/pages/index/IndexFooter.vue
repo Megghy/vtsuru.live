@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ArrowUpRight, Coins, ExternalLink, Sparkles } from 'lucide-vue-next'
+import { ArrowUp, ArrowUpRight, Coins, ExternalLink, Sparkles } from 'lucide-vue-next'
 import { computed, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { isLoggedIn } from '@/api/account'
 import { Button } from '@/shared/ui/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip'
 import vtb from '@/assets/svgs/ic_vtuber.svg'
 
 import { EXTERNAL_LINKS } from './indexData'
@@ -20,25 +21,42 @@ const emit = defineEmits<{
 
 const router = useRouter()
 const ctaCardEl = useTemplateRef<HTMLElement>('ctaCardEl')
+const wordmarkEl = useTemplateRef<HTMLElement>('wordmarkEl')
 const ctaScroll = useElementScrollProgress(ctaCardEl, {
   enterStartRatio: 1.0,
   enterEndRatio: 0.62,
 })
+const wordmarkScroll = useElementScrollProgress(wordmarkEl, {
+  enterStartRatio: 1.02,
+  enterEndRatio: 0.72,
+})
 
-// 收尾 CTA 卡片随滚入 3D 微微撑正展开
+// 收尾宣言带随滚入微微撑正展开
 const ctaCardStyle = computed(() => {
   if (props.isReduced) return undefined
   const t = ctaScroll.easedEnter
   const scale = lerp(0.93, 1, t)
-  const y = lerp(28, 0, t)
+  const y = lerp(34, 0, t)
   const rx = lerp(7, 0, t)
   return {
     transform: `perspective(1200px) translate3d(0, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)}) rotateX(${rx.toFixed(2)}deg)`,
-    opacity: lerp(0.25, 1, t).toFixed(3),
+    opacity: lerp(0.24, 1, t).toFixed(3),
   }
 })
 
-// 内部柔和斜光带随滚动从左向右横扫
+// 全幅巨型 Wordmark 随滚入从底边遮罩升起并微幅展开
+const wordmarkStyle = computed(() => {
+  if (props.isReduced) return undefined
+  const t = wordmarkScroll.easedEnter
+  const yPct = lerp(42, 0, t)
+  const scale = lerp(0.96, 1, t)
+  return {
+    transform: `translate3d(0, ${yPct.toFixed(1)}%, 0) scale(${scale.toFixed(3)})`,
+    opacity: lerp(0.15, 1, t).toFixed(3),
+  }
+})
+
+// 内部柔和暖光带随滚动横扫
 const sheenStyle = computed(() => {
   if (props.isReduced) return undefined
   const x = lerp(-45, 55, ctaScroll.pass)
@@ -46,34 +64,42 @@ const sheenStyle = computed(() => {
     transform: `translate3d(${x.toFixed(1)}%, 0, 0) skewX(-18deg)`,
   }
 })
+
+function scrollToTop() {
+  window.scrollTo({ top: 0, behavior: props.isReduced ? 'auto' : 'smooth' })
+}
 </script>
 
 <template>
-  <footer class="border-t border-border/75 bg-background/85 backdrop-blur-md">
-    <!-- 轻量收尾行动带（随滚动 3D 撑正 + 光带横扫） -->
-    <div class="mx-auto w-full max-w-[1320px] px-4 pt-14 pb-10 sm:px-6 lg:px-8">
+  <footer class="border-t border-border/75 bg-background/88 backdrop-blur-md">
+    <div class="mx-auto w-full max-w-[1320px] px-4 pt-16 pb-10 sm:px-6 lg:px-8">
+      <!-- 温暖宽幅收尾宣言块 -->
       <div
         ref="ctaCardEl"
-        class="relative overflow-hidden rounded-2xl border border-border bg-gradient-to-r from-brand/14 via-card/95 to-pink-500/12 p-6 sm:p-8 will-change-transform"
+        class="relative overflow-hidden rounded-3xl border border-border/85 bg-gradient-to-br from-brand/12 via-card/95 to-pink-500/12 p-7 sm:p-10 lg:p-12 will-change-transform"
         :style="ctaCardStyle"
       >
         <div
-          class="pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-brand/12 to-transparent will-change-transform"
+          class="pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-brand/10 to-transparent will-change-transform"
           :style="sheenStyle"
           aria-hidden="true"
         />
 
-        <div class="relative z-10 flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-          <div class="max-w-xl">
-            <h2 class="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+        <div class="relative z-10 flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+          <div class="max-w-2xl">
+            <div class="flex items-center gap-3 text-xs font-semibold text-muted-foreground">
+              <span class="inline-block w-8 h-px bg-foreground/40" />
+              <span>Ready to Stream</span>
+            </div>
+            <h2 class="mt-4 text-2xl font-black tracking-[-0.03em] text-foreground leading-[1.14] sm:text-4xl">
               开始配置你的直播间与个人主页
             </h2>
-            <p class="mt-2 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+            <p class="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
               可以只接入单个 OBS 挂件与直播日程，也可以完整搭建包含 OC 设定、约稿价目与歌单的个人主页。
             </p>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div class="flex flex-wrap items-center gap-3 shrink-0">
             <Button
               size="lg"
               class="gap-1.5"
@@ -89,7 +115,7 @@ const sheenStyle = computed(() => {
               class="gap-1.5"
               @click="emit('openAudience')"
             >
-              <Coins class="size-4 text-amber-500" />
+              <Coins class="size-4 text-pink-500" />
               观众查积分
             </Button>
           </div>
@@ -97,9 +123,9 @@ const sheenStyle = computed(() => {
       </div>
 
       <!-- 结构化链接栏 -->
-      <div class="mt-10 flex flex-col gap-6 border-t border-border/70 pt-8 md:flex-row md:items-center md:justify-between">
+      <div class="mt-12 flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
         <div class="flex items-center gap-3">
-          <span class="flex size-8 items-center justify-center rounded-lg bg-brand/12 ring-1 ring-brand/25">
+          <span class="flex size-9 items-center justify-center rounded-xl bg-brand/12 ring-1 ring-brand/25">
             <vtb class="size-5" />
           </span>
           <div>
@@ -120,7 +146,7 @@ const sheenStyle = computed(() => {
 
         <nav
           aria-label="页脚链接"
-          class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground"
+          class="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium text-muted-foreground"
         >
           <button
             type="button"
@@ -177,6 +203,52 @@ const sheenStyle = computed(() => {
           </button>
         </nav>
       </div>
+
+      <!-- 全幅巨型 Wordmark 收尾 + 温暖脚注与回顶按钮 -->
+      <div class="mt-10 border-t border-foreground/15 pt-8">
+        <div
+          ref="wordmarkEl"
+          class="footer-wordmark-wrap select-none overflow-hidden"
+          aria-hidden="true"
+        >
+          <div
+            class="footer-wordmark font-black tracking-[-0.048em] leading-[0.88] text-foreground origin-bottom will-change-transform"
+            :style="wordmarkStyle"
+          >
+            VTSURU.LIVE
+          </div>
+        </div>
+
+        <div class="mt-6 flex flex-wrap items-center justify-between gap-4 text-xs text-muted-foreground">
+          <span>面向 B 站主播与虚拟主播的直播工具与主页平台</span>
+
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <button
+                type="button"
+                aria-label="回到顶部"
+                class="inline-flex size-10 items-center justify-center rounded-xl bg-pink-500 text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-brand hover:text-brand-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                @click="scrollToTop"
+              >
+                <ArrowUp class="size-4" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>回到顶部</TooltipContent>
+          </Tooltip>
+        </div>
+      </div>
     </div>
   </footer>
 </template>
+
+<style scoped>
+.footer-wordmark-wrap {
+  container-type: inline-size;
+  width: 100%;
+}
+
+.footer-wordmark {
+  font-size: calc(100cqi / 5.98);
+  white-space: nowrap;
+}
+</style>

@@ -1,58 +1,130 @@
 .editor-content-view {
-  border-radius: 5px;
+  border-radius: var(--radius);
   overflow-x: auto;
+  color: var(--foreground);
+  line-height: 1.7;
 }
 
-.editor-content-view p,
+.editor-content-view > :first-child {
+  margin-top: 0;
+}
+
+.editor-content-view > :last-child {
+  margin-bottom: 0;
+}
+
+.editor-content-view p {
+  margin: 0.5em 0;
+  white-space: pre-wrap;
+}
+
 .editor-content-view li {
   white-space: pre-wrap;
-  /* 保留空格 */
+}
+
+.editor-content-view h1,
+.editor-content-view h2,
+.editor-content-view h3,
+.editor-content-view h4 {
+  font-weight: 600;
+  color: var(--foreground);
+  line-height: 1.35;
+  margin: 0.8em 0 0.4em;
+}
+
+.editor-content-view h1 {
+  font-size: 1.35em;
+}
+
+.editor-content-view h2 {
+  font-size: 1.2em;
+}
+
+.editor-content-view h3 {
+  font-size: 1.08em;
 }
 
 .editor-content-view blockquote {
-  border-left: 8px solid #d0e5f2;
-  padding: 10px 10px;
-  margin: 10px 0;
-  background-color: #f1f1f1;
+  border-left: 3px solid var(--border);
+  padding: 0.5rem 0.75rem;
+  margin: 0.65rem 0;
+  background-color: color-mix(in oklch, var(--muted) 55%, transparent);
+  color: var(--muted-foreground);
+  border-radius: 0 var(--radius) var(--radius) 0;
 }
 
 .editor-content-view code {
-  font-family: monospace;
-  background-color: #b6b6b679;
-  padding: 3px;
-  border-radius: 3px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.88em;
+  background-color: color-mix(in oklch, var(--muted) 85%, transparent);
+  color: var(--foreground);
+  padding: 0.15em 0.35em;
+  border-radius: 0.25rem;
+}
+
+.editor-content-view pre {
+  background-color: color-mix(in oklch, var(--muted) 75%, transparent);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.75rem;
+  margin: 0.65rem 0;
+  overflow-x: auto;
 }
 
 .editor-content-view pre > code {
   display: block;
-  padding: 10px;
+  background-color: transparent;
+  padding: 0;
+}
+
+.editor-content-view hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 0.9rem 0;
+}
+
+.editor-content-view a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .editor-content-view table {
   border-collapse: collapse;
+  width: 100%;
+  margin: 0.65rem 0;
 }
 
 .editor-content-view td,
 .editor-content-view th {
-  border: 1px solid #ccc;
+  border: 1px solid var(--border);
   min-width: 50px;
-  height: 20px;
+  padding: 0.4rem 0.6rem;
+  text-align: left;
 }
 
 .editor-content-view th {
-  background-color: #f1f1f1;
+  background-color: color-mix(in oklch, var(--muted) 70%, transparent);
+  font-weight: 600;
 }
 
-.editor-content-view ul,
+.editor-content-view ul {
+  list-style: disc;
+  padding-left: 1.4em;
+  margin: 0.5em 0;
+}
+
 .editor-content-view ol {
-  padding-left: 20px;
-}
-
-.editor-content-view input[type='checkbox'] {
-  margin-right: 5px;
+  list-style: decimal;
+  padding-left: 1.4em;
+  margin: 0.5em 0;
 }
 
 .editor-content-view img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+  margin: 0.5rem 0;
   cursor: zoom-in;
 }
 

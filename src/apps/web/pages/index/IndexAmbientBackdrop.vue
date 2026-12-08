@@ -198,43 +198,69 @@ const glyphs: readonly FloatingGlyph[] = [
   },
 ]
 
-const gridOffset = computed(() => (props.isReduced ? 0 : Math.min(props.scrollY * 0.06, 220)))
-
-// 四团星云光晕随整页 scrollProgress 做弧线流转 + 呼吸缩放，让不同章节拥有连贯流变的氛围色
+// 四团柔和氛围光晕随整页 scrollProgress 做弧线流转与缩放
 const cyanOrbStyle = computed(() => {
   if (props.isReduced) return undefined
   const p = props.scrollProgress
-  const x = Math.sin(p * Math.PI * 1.4) * 140
-  const y = p * 260
-  const scale = 1 + Math.sin(p * Math.PI) * 0.14
+  const x = Math.sin(p * Math.PI * 1.4) * 170
+  const y = p * 300
+  const scale = 1 + Math.sin(p * Math.PI) * 0.16
   return { transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)})` }
 })
 
 const sakuraOrbStyle = computed(() => {
   if (props.isReduced) return undefined
   const p = props.scrollProgress
-  const x = -Math.sin(p * Math.PI * 1.2) * 160
-  const y = -p * 180 + Math.cos(p * Math.PI * 2) * 45
-  const scale = 0.96 + Math.sin(p * Math.PI * 1.5) * 0.16
+  const x = -Math.sin(p * Math.PI * 1.2) * 190
+  const y = -p * 210 + Math.cos(p * Math.PI * 2) * 55
+  const scale = 0.95 + Math.sin(p * Math.PI * 1.5) * 0.18
   return { transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)})` }
 })
 
 const amberOrbStyle = computed(() => {
   if (props.isReduced) return undefined
   const p = props.scrollProgress
-  const x = Math.sin(p * Math.PI * 1.8) * 180
-  const y = -p * 200
-  const scale = 0.92 + Math.cos(p * Math.PI) * 0.12
+  const x = Math.sin(p * Math.PI * 1.8) * 200
+  const y = -p * 220
+  const scale = 0.92 + Math.cos(p * Math.PI) * 0.14
   return { transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)})` }
 })
 
 const lowCyanOrbStyle = computed(() => {
   if (props.isReduced) return undefined
   const p = props.scrollProgress
-  const x = -Math.cos(p * Math.PI * 1.3) * 130
-  const y = (1 - p) * 140 - 70
-  const scale = 0.94 + p * 0.18
+  const x = -Math.cos(p * Math.PI * 1.3) * 150
+  const y = (1 - p) * 160 - 80
+  const scale = 0.94 + p * 0.2
   return { transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)})` }
+})
+
+// 外层大轨道随滚动顺时针旋转并上移，内层星点轨道反向公转
+const outerOrbitStyle = computed(() => {
+  if (props.isReduced) return undefined
+  const deg = props.scrollProgress * 160
+  const y = Math.min(props.scrollY * 0.06, 220)
+  return {
+    transform: `translate3d(0, ${(-y).toFixed(1)}px, 0) rotate(${deg.toFixed(2)}deg)`,
+  }
+})
+
+const innerOrbitStyle = computed(() => {
+  if (props.isReduced) return undefined
+  const deg = -props.scrollProgress * 220
+  return {
+    transform: `rotate(${deg.toFixed(2)}deg)`,
+    transformOrigin: '380px 380px',
+  }
+})
+
+const lowerArcStyle = computed(() => {
+  if (props.isReduced) return undefined
+  const deg = -props.scrollProgress * 120
+  const y = (1 - props.scrollProgress) * 90
+  return {
+    transform: `translate3d(0, ${y.toFixed(1)}px, 0) rotate(${deg.toFixed(2)}deg)`,
+  }
 })
 
 function getGlyphTransform(item: FloatingGlyph) {
@@ -258,31 +284,113 @@ const toneClasses: Record<FloatingGlyph['tone'], string> = {
     class="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
     aria-hidden="true"
   >
-    <!-- 1. 全屏微细点阵网格（随滚动慢速上移） -->
+    <!-- 1. 随滚动流转的三色暖调氛围光晕（天青 / 樱粉 / 暖灯琥珀） -->
     <div
-      class="ambient-dot-grid absolute -inset-y-56 inset-x-0"
-      :style="{ transform: `translate3d(0, ${-gridOffset}px, 0)` }"
-    />
-
-    <!-- 2. 随滚动弧线流转的星云光晕层（明暗双主题清晰通透） -->
-    <div
-      class="ambient-orb ambient-orb--cyan absolute -top-28 -left-24 h-[520px] w-[620px] rounded-full"
+      class="ambient-orb ambient-orb--cyan absolute -top-36 -left-28 h-[600px] w-[700px] rounded-full"
       :style="cyanOrbStyle"
     />
     <div
-      class="ambient-orb ambient-orb--sakura absolute top-[14%] -right-24 h-[480px] w-[560px] rounded-full"
+      class="ambient-orb ambient-orb--sakura absolute top-[10%] -right-28 h-[560px] w-[640px] rounded-full"
       :style="sakuraOrbStyle"
     />
     <div
-      class="ambient-orb ambient-orb--amber absolute top-[54%] left-[8%] h-[440px] w-[500px] rounded-full"
+      class="ambient-orb ambient-orb--amber absolute top-[48%] left-[4%] h-[520px] w-[580px] rounded-full"
       :style="amberOrbStyle"
     />
     <div
-      class="ambient-orb ambient-orb--cyan-low absolute -bottom-32 right-[10%] h-[500px] w-[580px] rounded-full"
+      class="ambient-orb ambient-orb--cyan-low absolute -bottom-36 right-[8%] h-[560px] w-[640px] rounded-full"
       :style="lowCyanOrbStyle"
     />
 
-    <!-- 3. 轻二次元创作者矢量轮廓漂浮层（随滚动波浪轨迹 + 角旋转） -->
+    <!-- 2. 右上角超大尺度同心虚线轨道（随滚动双向公转） -->
+    <svg
+      class="hidden lg:block absolute -top-44 -right-44 size-[780px] text-foreground/[0.12] dark:text-foreground/[0.15] will-change-transform"
+      :style="outerOrbitStyle"
+      viewBox="0 0 760 760"
+      fill="none"
+    >
+      <circle
+        cx="380"
+        cy="380"
+        r="350"
+        stroke="currentColor"
+        stroke-width="1"
+        stroke-dasharray="3 9"
+      />
+      <circle
+        cx="380"
+        cy="380"
+        r="260"
+        stroke="currentColor"
+        stroke-width="1"
+        stroke-dasharray="2 8"
+      />
+      <circle
+        cx="380"
+        cy="380"
+        r="170"
+        stroke="currentColor"
+        stroke-width="1"
+        stroke-dasharray="2 7"
+      />
+      <g :style="innerOrbitStyle">
+        <ellipse
+          cx="380"
+          cy="380"
+          rx="320"
+          ry="118"
+          transform="rotate(-24 380 380)"
+          stroke="currentColor"
+          stroke-width="1.2"
+          opacity="0.85"
+        />
+        <circle
+          cx="96"
+          cy="506"
+          r="6"
+          class="fill-brand/75"
+        />
+        <circle
+          cx="634"
+          cy="266"
+          r="5"
+          class="fill-pink-400/80"
+        />
+      </g>
+    </svg>
+
+    <!-- 3. 左下角呼应弧线（随滚动反向慢转） -->
+    <svg
+      class="hidden lg:block absolute -bottom-56 -left-52 size-[620px] text-foreground/[0.09] dark:text-foreground/[0.12] will-change-transform"
+      :style="lowerArcStyle"
+      viewBox="0 0 620 620"
+      fill="none"
+    >
+      <circle
+        cx="310"
+        cy="310"
+        r="280"
+        stroke="currentColor"
+        stroke-width="1"
+        stroke-dasharray="4 10"
+      />
+      <circle
+        cx="310"
+        cy="310"
+        r="195"
+        stroke="currentColor"
+        stroke-width="1"
+        stroke-dasharray="2 8"
+      />
+      <circle
+        cx="590"
+        cy="310"
+        r="5"
+        class="fill-amber-400/75"
+      />
+    </svg>
+
+    <!-- 4. 轻二次元创作者矢量轮廓漂浮层（随滚动波浪轨迹 + 角旋转） -->
     <div
       v-for="item in glyphs"
       :key="item.id"
@@ -317,56 +425,45 @@ const toneClasses: Record<FloatingGlyph['tone'], string> = {
 </template>
 
 <style scoped>
-.ambient-dot-grid {
-  background-image: radial-gradient(color-mix(in srgb, var(--foreground) 13%, transparent) 1px, transparent 1px);
-  background-size: 28px 28px;
-  opacity: 0.72;
-}
-
-html.dark .ambient-dot-grid {
-  background-image: radial-gradient(color-mix(in srgb, var(--foreground) 18%, transparent) 1px, transparent 1px);
-  opacity: 0.68;
-}
-
 .ambient-orb {
-  filter: blur(110px);
+  filter: blur(128px);
   will-change: transform;
 }
 
 html.dark .ambient-orb {
-  filter: blur(100px);
+  filter: blur(118px);
 }
 
 .ambient-orb--cyan {
-  background: radial-gradient(circle, rgba(35, 173, 229, 0.26) 0%, rgba(35, 173, 229, 0) 70%);
+  background: radial-gradient(circle, rgba(35, 173, 229, 0.22) 0%, rgba(35, 173, 229, 0) 72%);
 }
 
 .ambient-orb--sakura {
-  background: radial-gradient(circle, rgba(244, 114, 182, 0.22) 0%, rgba(244, 114, 182, 0) 70%);
+  background: radial-gradient(circle, rgba(244, 114, 182, 0.21) 0%, rgba(244, 114, 182, 0) 72%);
 }
 
 .ambient-orb--amber {
-  background: radial-gradient(circle, rgba(245, 158, 11, 0.16) 0%, rgba(245, 158, 11, 0) 70%);
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.16) 0%, rgba(251, 191, 36, 0) 72%);
 }
 
 .ambient-orb--cyan-low {
-  background: radial-gradient(circle, rgba(56, 189, 248, 0.2) 0%, rgba(56, 189, 248, 0) 70%);
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.18) 0%, rgba(56, 189, 248, 0) 72%);
 }
 
 html.dark .ambient-orb--cyan {
-  background: radial-gradient(circle, rgba(56, 189, 248, 0.3) 0%, rgba(56, 189, 248, 0) 70%);
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.26) 0%, rgba(56, 189, 248, 0) 72%);
 }
 
 html.dark .ambient-orb--sakura {
-  background: radial-gradient(circle, rgba(244, 114, 182, 0.25) 0%, rgba(244, 114, 182, 0) 70%);
+  background: radial-gradient(circle, rgba(244, 114, 182, 0.24) 0%, rgba(244, 114, 182, 0) 72%);
 }
 
 html.dark .ambient-orb--amber {
-  background: radial-gradient(circle, rgba(251, 191, 36, 0.19) 0%, rgba(251, 191, 36, 0) 70%);
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.18) 0%, rgba(251, 191, 36, 0) 72%);
 }
 
 html.dark .ambient-orb--cyan-low {
-  background: radial-gradient(circle, rgba(56, 189, 248, 0.25) 0%, rgba(56, 189, 248, 0) 70%);
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.22) 0%, rgba(56, 189, 248, 0) 72%);
 }
 
 @keyframes glyph-float {

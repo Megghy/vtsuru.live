@@ -173,8 +173,8 @@ export default defineConfig({
               priority: -20,
             },
             {
-              name: 'wangeditor-vendor',
-              test: /[\\/]node_modules[\\/]@wangeditor[\\/]/,
+              name: 'tiptap-vendor',
+              test: /[\\/]node_modules[\\/](@tiptap|prosemirror-\w+)[\\/]/,
               priority: -20,
             },
             {

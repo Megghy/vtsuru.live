@@ -1,25 +1,31 @@
 <script setup lang="ts">
+import { format, formatDistanceToNow } from 'date-fns'
+import { zhCN } from 'date-fns/locale'
 import {
   CircleArrowLeft as ArrowCircleLeft12Regular,
   Eye as Eye24Regular,
   Heart,
   MessageSquare as Comment24Regular,
+  Pin,
+  PinOff,
 } from 'lucide-vue-next'
-import { format, formatDistanceToNow } from 'date-fns'
-import { zhCN } from 'date-fns/locale'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { useAccount } from '@/api/account'
-import type { ForumCommentModel, PaginationResponse } from '@/api/client-types'
-import type { ResponseForumTopicModel, ResponseUserInfo } from '@/api/generated/model'
+import type {
+  PaginationResponseOfListOfResponseForumCommentBaseModel,
+  ResponseForumTopicModel,
+  ResponseUserInfo,
+} from '@/api/generated/model'
 import { ForumCommentSortTypes } from '@/api/generated/model'
-import type { PaginationResponseOfListOfResponseForumCommentBaseModel } from '@/api/generated/model'
 import router from '@/app/router'
-import { sanitizeForumHtml } from '@/domains/user-page/block/richTextSanitizer'
 import CaptchaWidget from '@/domains/auth/CaptchaWidget.vue'
-import VEditor from '@/apps/user/components/VEditor.vue'
+import { useForumStore } from '@/domains/forum/useForumStore'
+import { sanitizeForumHtml } from '@/domains/user-page/block/richTextSanitizer'
 import { refreshCaptcha } from '@/shared/captcha'
+import RichTextEditor from '@/shared/components/RichTextEditor.vue'
+import { FileStore, uploadFiles } from '@/shared/services/fileUpload'
 import { transformHtmlImages } from '@/shared/services/imageTransform'
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar'
 import { Badge } from '@/shared/ui/badge'
@@ -30,10 +36,10 @@ import { Empty } from '@/shared/ui/empty'
 import { ImageLightbox, useHtmlImagePreview } from '@/shared/ui/image-preview'
 import { Pagination } from '@/shared/ui/pagination'
 import { Separator } from '@/shared/ui/separator'
+import { Tabs, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { Textarea } from '@/shared/ui/textarea'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { getUserAvatarUrl, toast } from '@/shared/utils'
-import { useForumStore } from '@/domains/forum/useForumStore'
 
 import ForumActionBar from './ForumActionBar.vue'
 import ForumCommentItem from './ForumCommentItem.vue'
@@ -65,33 +71,39 @@ const commentToken = ref('')
 const replyToken = ref('')
 const commentCaptcha = ref()
 const replyCaptcha = ref()
-const editorRef = ref()
+const editorRef = ref<InstanceType<typeof RichTextEditor> | null>(null)
+const isUploadingImage = ref(false)
 
 const showCommentModal = ref(false)
-const currentCommentContent = ref<PostCommentModel>({} as PostCommentModel)
-const currentReplyContent = ref<PostReplyModel>({} as PostReplyModel)
+const currentCommentContent = ref<PostCommentModel>({ content: '', topic: -1 })
+const currentReplyContent = ref<PostReplyModel>({ content: '', comment: -1 })
 
 const comments = ref<PaginationResponseOfListOfResponseForumCommentBaseModel>()
 const topic = ref<ResponseForumTopicModel>({} as ResponseForumTopicModel)
 
 const sort = ref<ForumCommentSortTypes>(ForumCommentSortTypes.Time)
-const isAsc = ref(false)
+const sortTab = ref<'time' | 'like'>('time')
 const pn = ref(1)
 const ps = ref(10)
 
-const commentTotal = computed(() => {
-  return comments.value?.total ?? 0
-})
+const commentTotal = computed(() => comments.value?.total ?? 0)
 
-const canOprate = computed(() => {
-  return !topic.value.isLocked && accountInfo.value.id > 0
-})
+const canOperate = computed(() => !topic.value.isLocked && accountInfo.value.id > 0)
 
 const safeTopicHtml = computed(() => transformHtmlImages(sanitizeForumHtml(topic.value?.content)))
 const topicImagePreview = useHtmlImagePreview()
 
+async function uploadForumImage(file: File) {
+  const [result] = await uploadFiles(file, FileStore.Forum)
+  if (!result?.path) throw new Error('图片上传结果缺少地址')
+  return {
+    src: result.path,
+    alt: result.name || file.name,
+  }
+}
+
 async function refreshComments() {
-  if (topicId.value === -1) return
+  if (topicId.value <= 0) return
   comments.value = await useForum.GetComments(topicId.value, pn.value, ps.value, sort.value)
 }
 
@@ -100,18 +112,30 @@ async function postComment() {
     toast.error('请先完成人机验证')
     return
   }
+  const plainText = editorRef.value?.getText().trim() ?? ''
+  const hasImg = editorRef.value?.hasImage() ?? false
+  if (!plainText && !hasImg) {
+    toast.warning('请输入评论内容')
+    return
+  }
+  if (isUploadingImage.value) {
+    toast.info('请等待图片上传完成')
+    return
+  }
 
   currentCommentContent.value.topic = topicId.value
-  useForum.PostComment(currentCommentContent.value, commentToken.value).then((success) => {
-    if (success) {
-      showCommentModal.value = false
-      currentCommentContent.value = {} as PostCommentModel
-      commentToken.value = ''
-      refreshComments()
-    } else {
-      refreshCaptcha(commentCaptcha.value)
-    }
-  })
+  const result = await useForum.PostComment(currentCommentContent.value, commentToken.value, () =>
+    refreshCaptcha(commentCaptcha.value),
+  )
+  if (result) {
+    showCommentModal.value = false
+    currentCommentContent.value = { content: '', topic: topicId.value }
+    commentToken.value = ''
+    topic.value.commentCount = (topic.value.commentCount ?? 0) + 1
+    await refreshComments()
+  } else {
+    refreshCaptcha(commentCaptcha.value)
+  }
 }
 
 async function postReply() {
@@ -119,45 +143,61 @@ async function postReply() {
     toast.error('请先完成人机验证')
     return
   }
+  if (!currentReplyContent.value.content?.trim()) {
+    toast.warning('请输入回复内容')
+    return
+  }
 
   currentReplyContent.value.comment = useForum.replyingComment!.id
   currentReplyContent.value.replyTo = useForum.replyingReply?.id
-  useForum.PostReply(currentReplyContent.value, replyToken.value).then((success) => {
-    if (success) {
-      useForum.showReplyModal = false
-      currentReplyContent.value = {} as PostReplyModel
-      replyToken.value = ''
-      refreshComments()
-    } else {
-      refreshCaptcha(replyCaptcha.value)
-    }
-  })
+  const result = await useForum.PostReply(currentReplyContent.value, replyToken.value, () =>
+    refreshCaptcha(replyCaptcha.value),
+  )
+  if (result) {
+    useForum.showReplyModal = false
+    currentReplyContent.value = { content: '', comment: -1 }
+    replyToken.value = ''
+    await refreshComments()
+  } else {
+    refreshCaptcha(replyCaptcha.value)
+  }
+}
+
+function handleCommentSortChange(val: string | number) {
+  const next = val === 'like' ? 'like' : 'time'
+  sortTab.value = next
+  sort.value = next === 'like' ? ForumCommentSortTypes.Like : ForumCommentSortTypes.Time
+  pn.value = 1
+  void refreshComments()
 }
 
 function onDeleteComment(id: number) {
   if (comments.value?.data) {
     comments.value.data = comments.value.data.filter((c) => c.id !== id)
+    topic.value.commentCount = Math.max(0, (topic.value.commentCount ?? 1) - 1)
+  }
+}
+
+async function toggleTopicPin() {
+  const next = !topic.value.isPinned
+  const ok = await useForum.SetTopicTop(topic.value.id, next)
+  if (ok) {
+    topic.value.isPinned = next
   }
 }
 
 async function delTopic(id: number) {
-  useForum.DelTopic(id).then((success) => {
-    if (success) {
-      setTimeout(() => {
-        router.push({ name: 'user-forum', params: { id: userInfo?.name } })
-      })
-    }
-  })
+  const success = await useForum.DelTopic(id)
+  if (success) {
+    await router.push({ name: 'user-forum', params: { id: route.params.id ?? userInfo?.name } })
+  }
 }
 
 async function restoreTopic(id: number) {
-  useForum.RestoreTopic(id).then((success) => {
-    if (success) {
-      setTimeout(() => {
-        topic.value.isDeleted = false
-      })
-    }
-  })
+  const success = await useForum.RestoreTopic(id)
+  if (success) {
+    topic.value.isDeleted = false
+  }
 }
 
 function formatRelativeTime(time: number) {
@@ -178,167 +218,186 @@ function formatFullTime(time: number) {
 
 onMounted(async () => {
   if (route.params.topicId) {
-    topicId.value = route.params.topicId as unknown as number
+    topicId.value = Number(route.params.topicId)
     topic.value = (await useForum.GetTopicDetail(topicId.value)) ?? ({ id: -1 } as ResponseForumTopicModel)
-    refreshComments()
+    await refreshComments()
   }
 })
 </script>
 
 <template>
-  <TooltipProvider>
-    <div
-      v-if="topic.id"
-      class="forum-topic-detail max-w-4xl mx-auto space-y-4 py-4 px-2"
-    >
-      <Card class="shadow-xs">
-        <CardHeader class="p-3">
-          <div class="flex items-center gap-2 text-xs flex-wrap">
-            <Button
-              variant="ghost"
-              class="flex items-center gap-1 text-muted-foreground"
-              @click="$router.push({ name: 'user-forum', params: { id: userInfo?.name } })"
-            >
-              <component
-                :is="ArrowCircleLeft12Regular"
-                class="size-4"
-              />
-              返回讨论区
-            </Button>
-            <Separator
-              orientation="vertical"
-              class="h-4"
+  <div
+    v-if="topic.id > 0"
+    class="forum-topic-detail max-w-4xl mx-auto min-w-0 space-y-4 py-4 px-2"
+  >
+    <Card class="shadow-xs">
+      <CardHeader class="p-3">
+        <div class="flex items-center gap-2 text-xs flex-wrap min-w-0">
+          <Button
+            variant="ghost"
+            class="flex items-center gap-1 text-muted-foreground"
+            @click="$router.push({ name: 'user-forum', params: { id: route.params.id ?? userInfo?.name } })"
+          >
+            <ArrowCircleLeft12Regular class="size-4" />
+            返回讨论区
+          </Button>
+          <Separator
+            orientation="vertical"
+            class="h-4"
+          />
+          <Badge
+            v-if="topic.isPinned"
+            variant="secondary"
+            size="xs"
+            class="gap-1 shrink-0"
+          >
+            <Pin class="size-3" />
+            置顶
+          </Badge>
+          <Badge
+            v-if="topic.isDeleted"
+            variant="destructive"
+            size="xs"
+            class="shrink-0"
+          >
+            已删除
+          </Badge>
+          <h1 class="m-0 text-sm font-semibold text-foreground truncate min-w-0 flex-1">
+            {{ topic.title }}
+          </h1>
+        </div>
+      </CardHeader>
+    </Card>
+
+    <Card class="shadow-xs">
+      <CardHeader class="p-4 border-b border-border/60 flex flex-row items-center justify-between space-y-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <Avatar class="size-8 shrink-0">
+            <AvatarImage
+              :src="getUserAvatarUrl(topic?.user?.id)"
+              referrerpolicy="no-referrer"
             />
+            <AvatarFallback>{{ topic.user?.name?.charAt(0) }}</AvatarFallback>
+          </Avatar>
+          <div class="flex items-center gap-1.5 min-w-0">
+            <strong class="text-xs font-medium text-foreground truncate">{{ topic.user?.name }}</strong>
             <Badge
-              v-if="topic.isDeleted"
-              variant="destructive"
+              v-if="topic.user?.isAdmin"
+              variant="secondary"
               size="xs"
             >
-              已删除
+              管理员
             </Badge>
-            <h1 class="text-sm font-semibold text-foreground truncate max-w-xl">
-              {{ topic.title }}
-            </h1>
           </div>
-        </CardHeader>
-      </Card>
+        </div>
+        <SimpleTooltip :content="formatFullTime(topic.createAt)">
+          <span class="text-[11px] text-muted-foreground cursor-help shrink-0 tabular-nums">
+            {{ formatRelativeTime(topic.createAt) }}
+          </span>
+        </SimpleTooltip>
+      </CardHeader>
 
-      <Card class="shadow-xs">
-        <CardHeader class="p-4 border-b border-border/60 flex flex-row items-center justify-between space-y-0">
-          <div class="flex items-center gap-2.5">
-            <Avatar class="size-8">
-              <AvatarImage
-                :src="getUserAvatarUrl(topic?.user?.id)"
-                referrerpolicy="no-referrer"
-              />
-              <AvatarFallback>{{ topic.user?.name?.charAt(0) }}</AvatarFallback>
-            </Avatar>
-            <strong class="text-xs font-medium text-foreground">{{ topic.user?.name }}</strong>
-          </div>
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <span class="text-[11px] text-muted-foreground cursor-help">
-                {{ formatRelativeTime(topic.createAt) }}
-              </span>
-            </TooltipTrigger>
-            <TooltipContent>
-              {{ formatFullTime(topic.createAt) }}
-            </TooltipContent>
-          </Tooltip>
-        </CardHeader>
+      <CardContent class="p-4 pt-3 space-y-4 text-sm">
+        <div
+          class="editor-content-view leading-relaxed text-foreground break-words min-h-24"
+          v-html="safeTopicHtml"
+          @click="topicImagePreview.handleHtmlClick"
+        />
+        <ImageLightbox
+          v-model:open="topicImagePreview.open.value"
+          :imgs="topicImagePreview.imgs.value"
+          :index="topicImagePreview.index.value"
+        />
 
-        <CardContent class="p-4 pt-3 space-y-4 text-xs">
-          <div
-            class="editor-content-view leading-relaxed text-foreground break-words min-h-24"
-            v-html="safeTopicHtml"
-            @click="topicImagePreview.handleHtmlClick"
-          />
-          <ImageLightbox
-            v-model:open="topicImagePreview.open.value"
-            :imgs="topicImagePreview.imgs.value"
-            :index="topicImagePreview.index.value"
-          />
-
-          <div
-            v-if="topic.sampleLikedBy?.length"
-            class="flex items-center -space-x-1.5 pt-2"
+        <div
+          v-if="topic.sampleLikedBy?.length"
+          class="flex items-center -space-x-1.5 pt-2"
+        >
+          <Avatar
+            v-for="uid in topic.sampleLikedBy.slice(0, 8)"
+            :key="uid"
+            class="size-6 border border-background ring-1 ring-border"
           >
-            <Avatar
-              v-for="uid in topic.sampleLikedBy.slice(0, 8)"
-              :key="uid"
-              class="size-6 border border-background ring-1 ring-border"
+            <AvatarImage
+              :src="getUserAvatarUrl(uid)"
+              referrerpolicy="no-referrer"
+            />
+            <AvatarFallback class="text-[9px]">U</AvatarFallback>
+          </Avatar>
+        </div>
+      </CardContent>
+
+      <CardFooter class="p-3 pt-2 border-t border-border/50 flex-between flex-wrap gap-3 text-xs">
+        <div class="flex items-center gap-2">
+          <SimpleTooltip content="浏览量">
+            <div class="inline-flex items-center gap-1 text-muted-foreground px-2 py-1 text-xs tabular-nums">
+              <Eye24Regular class="size-3.5" />
+              <span>{{ topic.viewCount }}</span>
+            </div>
+          </SimpleTooltip>
+
+          <SimpleTooltip content="点赞">
+            <Button
+              variant="outline"
+              class="flex items-center gap-1 tabular-nums"
+              :class="{ 'text-destructive border-destructive/30': topic.isLiked }"
+              :disabled="!canOperate || useForum.isLikeLoading"
+              @click="
+                useForum.LikeTopic(topic.id, !topic.isLiked).then((success) => {
+                  if (success) {
+                    topic.isLiked = !topic.isLiked
+                    topic.likeCount += topic.isLiked ? 1 : -1
+                  }
+                })
+              "
             >
-              <AvatarImage
-                :src="getUserAvatarUrl(uid)"
-                referrerpolicy="no-referrer"
+              <Heart
+                class="size-3.5"
+                :class="{ 'fill-current': topic.isLiked }"
               />
-              <AvatarFallback class="text-[9px]">U</AvatarFallback>
-            </Avatar>
-          </div>
-        </CardContent>
+              <span>{{ topic.likeCount }}</span>
+            </Button>
+          </SimpleTooltip>
 
-        <CardFooter class="p-3 pt-2 border-t border-border/50 flex-between gap-3 text-xs">
-          <div class="flex items-center gap-2">
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <div class="inline-flex items-center gap-1 text-muted-foreground px-2 py-1 text-xs">
-                  <component
-                    :is="Eye24Regular"
-                    class="size-3.5"
-                  />
-                  <span>{{ topic.viewCount }}</span>
-                </div>
-              </TooltipTrigger>
-              <TooltipContent>浏览量</TooltipContent>
-            </Tooltip>
+          <SimpleTooltip content="评论">
+            <Button
+              variant="outline"
+              class="flex items-center gap-1 tabular-nums"
+              :disabled="!canOperate"
+              @click="showCommentModal = true"
+            >
+              <Comment24Regular class="size-3.5" />
+              <span>{{ topic.commentCount }}</span>
+            </Button>
+          </SimpleTooltip>
+        </div>
 
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <Button
-                  variant="outline"
-                  class="flex items-center gap-1"
-                  :class="{ 'text-destructive border-destructive/30': topic.isLiked }"
-                  :disabled="!canOprate || useForum.isLikeLoading"
-                  @click="
-                    useForum.LikeTopic(topic.id, !topic.isLiked).then((success) => {
-                      if (success) {
-                        topic.isLiked = !topic.isLiked
-                        topic.likeCount += topic.isLiked ? 1 : -1
-                      }
-                    })
-                  "
-                >
-                  <Heart
-                    class="size-3.5"
-                    :class="{ 'fill-current': topic.isLiked }"
-                  />
-                  <span>{{ topic.likeCount }}</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>点赞</TooltipContent>
-            </Tooltip>
-
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <Button
-                  variant="outline"
-                  class="flex items-center gap-1"
-                  :disabled="!canOprate"
-                  @click="showCommentModal = true"
-                >
-                  <component
-                    :is="Comment24Regular"
-                    class="size-3.5"
-                  />
-                  <span>{{ topic.commentCount }}</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>评论</TooltipContent>
-            </Tooltip>
-          </div>
+        <div class="flex items-center gap-1.5">
+          <SimpleTooltip
+            v-if="topic.isAdmin && !topic.isDeleted"
+            :content="topic.isPinned ? '取消置顶' : '置顶话题'"
+          >
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              :disabled="useForum.isLoading"
+              :aria-label="topic.isPinned ? '取消置顶' : '置顶话题'"
+              @click="toggleTopicPin"
+            >
+              <PinOff
+                v-if="topic.isPinned"
+                class="size-3.5 text-primary"
+              />
+              <Pin
+                v-else
+                class="size-3.5"
+              />
+            </Button>
+          </SimpleTooltip>
 
           <ForumActionBar
-            :can-operate="canOprate"
+            :can-operate="canOperate"
             :can-manage="topic?.user?.id === accountInfo.id || topic.isAdmin"
             :is-deleted="topic.isDeleted"
             :is-admin="topic.isAdmin"
@@ -348,143 +407,160 @@ onMounted(async () => {
             @delete="delTopic(topic.id)"
             @restore="restoreTopic(topic.id)"
           />
-        </CardFooter>
-      </Card>
+        </div>
+      </CardFooter>
+    </Card>
 
-      <Card class="shadow-xs">
-        <CardHeader class="p-3 border-b border-border/60 flex flex-row items-center justify-between space-y-0">
-          <strong class="text-xs font-semibold">评论</strong>
-          <Button
-            :disabled="!canOprate"
-            @click="showCommentModal = true"
+    <Card class="shadow-xs">
+      <CardHeader class="p-3 border-b border-border/60 flex flex-row items-center justify-between gap-2 space-y-0">
+        <div class="flex items-center gap-3">
+          <strong class="text-xs font-semibold tabular-nums">评论 ({{ commentTotal }})</strong>
+          <Tabs
+            :model-value="sortTab"
+            @update:model-value="handleCommentSortChange"
           >
-            发送评论
-          </Button>
-        </CardHeader>
+            <TabsList>
+              <TabsTrigger value="time">最新</TabsTrigger>
+              <TabsTrigger value="like">最热</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
+        <Button
+          :disabled="!canOperate"
+          @click="showCommentModal = true"
+        >
+          发送评论
+        </Button>
+      </CardHeader>
 
-        <CardContent class="p-4 space-y-3 text-xs">
+      <CardContent class="p-4 space-y-3 text-xs">
+        <div
+          v-if="commentTotal > ps"
+          class="flex justify-center pb-2"
+        >
+          <Pagination
+            :total="commentTotal"
+            :items-per-page="ps"
+            :page="pn"
+            @update:page="((pn = $event), refreshComments())"
+          />
+        </div>
+
+        <Empty
+          v-if="!comments || !comments.data || comments.data.length === 0"
+          description="暂无评论"
+          class="py-10"
+        />
+
+        <div
+          v-else
+          class="space-y-1"
+        >
+          <ForumCommentItem
+            v-for="item in comments.data"
+            :key="item.id"
+            :item="item as any"
+            :topic="topic"
+            @delete="onDeleteComment"
+          />
+        </div>
+
+        <div
+          v-if="commentTotal > ps"
+          class="flex justify-center pt-3"
+        >
+          <Pagination
+            :total="commentTotal"
+            :items-per-page="ps"
+            :page="pn"
+            @update:page="((pn = $event), refreshComments())"
+          />
+        </div>
+      </CardContent>
+    </Card>
+
+    <Dialog v-model:open="showCommentModal">
+      <DialogContent class="sm:max-w-3xl max-h-[90vh] flex flex-col p-4 gap-3">
+        <DialogHeader>
+          <DialogTitle class="text-sm">发送评论</DialogTitle>
+        </DialogHeader>
+
+        <div class="flex-1 min-h-0 overflow-y-auto scrollbar-thin space-y-3">
+          <RichTextEditor
+            ref="editorRef"
+            v-model="currentCommentContent.content"
+            profile="forum"
+            placeholder="写下你的评论..."
+            :max-length="1111"
+            min-height="180px"
+            max-height="360px"
+            aria-label="评论正文"
+            multiple-images
+            :upload-image="uploadForumImage"
+            @uploading-change="(v) => (isUploadingImage = v)"
+          />
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+            <CaptchaWidget
+              v-if="showCommentModal"
+              ref="commentCaptcha"
+              v-model="commentToken"
+              class="forum-captcha"
+            />
+            <Button
+              :disabled="!commentToken || useForum.isLoading || isUploadingImage"
+              @click="postComment"
+            >
+              发布
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+
+    <Dialog v-model:open="useForum.showReplyModal">
+      <DialogContent class="sm:max-w-xl flex flex-col p-4 gap-3">
+        <DialogHeader>
+          <DialogTitle class="text-sm">发送回复</DialogTitle>
+        </DialogHeader>
+
+        <div class="space-y-3 text-xs">
           <div
-            v-if="commentTotal > ps"
-            class="flex justify-center pb-2"
+            v-if="useForum.replyingReply && useForum.replyingComment"
+            class="p-2.5 rounded-lg border border-border/80 bg-muted/30"
           >
-            <Pagination
-              :total="commentTotal"
-              :items-per-page="ps"
-              :page="pn"
-              @update:page="((pn = $event), refreshComments())"
+            <small class="text-[10px] text-muted-foreground block mb-1">正在回复:</small>
+            <ForumReplyItem
+              :item="useForum.replyingReply"
+              :comment="useForum.replyingComment"
+              :topic="topic"
+              :show-reply-button="false"
             />
           </div>
 
-          <Empty
-            v-if="!comments || !comments.data || comments.data.length === 0"
-            description="暂无评论"
-            class="py-10"
+          <Textarea
+            v-model="currentReplyContent.content"
+            placeholder="回复内容..."
+            maxlength="233"
+            rows="3"
+            class="resize-none"
           />
 
-          <div
-            v-else
-            class="space-y-1"
-          >
-            <ForumCommentItem
-              v-for="item in comments.data"
-              :key="item.id"
-              :item="item as any"
-              :topic="topic"
-              @delete="onDeleteComment"
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+            <CaptchaWidget
+              v-if="useForum.showReplyModal"
+              ref="replyCaptcha"
+              v-model="replyToken"
+              class="forum-captcha"
             />
-          </div>
-
-          <div
-            v-if="commentTotal > ps"
-            class="flex justify-center pt-3"
-          >
-            <Pagination
-              :total="commentTotal"
-              :items-per-page="ps"
-              :page="pn"
-              @update:page="((pn = $event), refreshComments())"
-            />
-          </div>
-        </CardContent>
-      </Card>
-
-      <!-- 评论弹窗 -->
-      <Dialog v-model:open="showCommentModal">
-        <DialogContent class="sm:max-w-3xl max-h-[90vh] flex flex-col p-4 gap-3">
-          <DialogHeader>
-            <DialogTitle class="text-sm">发送评论</DialogTitle>
-          </DialogHeader>
-
-          <div class="flex-1 min-h-0 overflow-y-auto space-y-3">
-            <VEditor
-              ref="editorRef"
-              v-model:value="currentCommentContent.content"
-              :max-length="1111"
-            />
-            <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
-              <CaptchaWidget
-                v-if="showCommentModal"
-                ref="commentCaptcha"
-                v-model="commentToken"
-                class="forum-captcha"
-              />
-              <Button
-                :disabled="!commentToken || useForum.isLoading"
-                @click="postComment"
-              >
-                发布
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <!-- 回复弹窗 -->
-      <Dialog v-model:open="useForum.showReplyModal">
-        <DialogContent class="sm:max-w-xl flex flex-col p-4 gap-3">
-          <DialogHeader>
-            <DialogTitle class="text-sm">发送回复</DialogTitle>
-          </DialogHeader>
-
-          <div class="space-y-3 text-xs">
-            <div
-              v-if="useForum.replyingReply && useForum.replyingComment"
-              class="p-2.5 rounded-lg border border-border/80 bg-muted/30"
+            <Button
+              :disabled="!replyToken || useForum.isLoading"
+              @click="postReply"
             >
-              <small class="text-[10px] text-muted-foreground block mb-1">正在回复:</small>
-              <ForumReplyItem
-                :item="useForum.replyingReply"
-                :comment="useForum.replyingComment"
-                :topic="topic"
-                :show-reply-button="false"
-              />
-            </div>
-
-            <Textarea
-              v-model="currentReplyContent.content"
-              placeholder="回复内容..."
-              maxlength="233"
-              rows="3"
-              class="resize-none"
-            />
-
-            <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
-              <CaptchaWidget
-                v-if="useForum.showReplyModal"
-                ref="replyCaptcha"
-                v-model="replyToken"
-                class="forum-captcha"
-              />
-              <Button
-                :disabled="!replyToken || useForum.isLoading"
-                @click="postReply"
-              >
-                发布
-              </Button>
-            </div>
+              发布
+            </Button>
           </div>
-        </DialogContent>
-      </Dialog>
-    </div>
-  </TooltipProvider>
+        </div>
+      </DialogContent>
+    </Dialog>
+  </div>
 </template>

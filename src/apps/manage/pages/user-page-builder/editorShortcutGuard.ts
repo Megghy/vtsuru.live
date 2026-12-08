@@ -1,5 +1,5 @@
 export const EDITABLE_OR_EDITOR_SELECTOR =
-  'input, textarea, select, [contenteditable="true"], [contenteditable]:not([contenteditable="false"]), [role="textbox"], .monaco-editor, .code-editor, .w-e-text-container'
+  'input, textarea, select, [contenteditable="true"], [contenteditable]:not([contenteditable="false"]), [role="textbox"], .monaco-editor, .code-editor, .tiptap, .ProseMirror'
 
 const MODAL_CONTAINER_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]'
 const ACTIVE_MODAL_SELECTOR =

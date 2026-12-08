@@ -19,10 +19,10 @@ defineProps<{
 const router = useRouter()
 
 const navAnchors = [
+  { id: 'streamers', href: '#streamers', label: '正在开播' },
   { id: 'flagship', href: '#flagship', label: '核心能力' },
   { id: 'obs-widgets', href: '#obs-widgets', label: 'OBS 挂件' },
   { id: 'features', href: '#features', label: '全站功能' },
-  { id: 'streamers', href: '#streamers', label: '主播广场' },
 ] as const
 
 function scrollToTop() {

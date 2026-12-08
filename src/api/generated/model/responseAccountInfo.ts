@@ -48,6 +48,7 @@ export interface ResponseAccountInfo {
   /** @nullable */
   biliRoomId?: number | null
   canRequestSong: boolean
+  hasForum: boolean
   liveReserve?: LiveReserveInfo
   name: string
   id: number

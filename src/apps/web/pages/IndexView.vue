@@ -79,6 +79,16 @@ onMounted(() => {
         @open-audience="openAudience"
       />
 
+      <IndexStreamerShowcase
+        :streamers="streamers"
+        :is-loading="isLoadingData"
+        :is-refreshing="isRefreshingRooms"
+        :has-error="hasLoadError"
+        :is-desktop="parallax.isDesktop.value"
+        :is-reduced="parallax.isReduced.value"
+        @refresh="loadIndexData"
+      />
+
       <IndexFlagshipShowcase
         :is-desktop="parallax.isDesktop.value"
         :is-reduced="parallax.isReduced.value"
@@ -93,16 +103,6 @@ onMounted(() => {
       <IndexFeatureBento
         :is-desktop="parallax.isDesktop.value"
         :is-reduced="parallax.isReduced.value"
-      />
-
-      <IndexStreamerShowcase
-        :streamers="streamers"
-        :is-loading="isLoadingData"
-        :is-refreshing="isRefreshingRooms"
-        :has-error="hasLoadError"
-        :is-desktop="parallax.isDesktop.value"
-        :is-reduced="parallax.isReduced.value"
-        @refresh="loadIndexData"
       />
     </main>
 

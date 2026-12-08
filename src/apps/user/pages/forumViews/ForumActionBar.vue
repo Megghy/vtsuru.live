@@ -4,7 +4,7 @@ import { computed } from 'vue'
 
 import { Button } from '@/shared/ui/button'
 import { Popconfirm } from '@/shared/ui/popconfirm'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 
 const props = withDefaults(
   defineProps<{
@@ -34,62 +34,58 @@ const hardDelete = computed(() => props.isDeleted || props.isAdmin)
 </script>
 
 <template>
-  <TooltipProvider>
-    <div class="flex items-center gap-1">
-      <Tooltip v-if="canManage">
-        <TooltipTrigger as-child>
-          <Popconfirm
-            :title="hardDelete ? hardDeleteConfirm : deleteConfirm"
-            positive-text="确认删除"
-            negative-text="取消"
-            @positive-click="emit('delete')"
-          >
-            <template #trigger>
-              <Button
-                variant="ghost"
-                size="xs"
-                class="size-7 rounded-full text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                :class="{ 'text-destructive': hardDelete }"
-                :disabled="!canOperate"
-              >
-                <component
-                  :is="Delete24Filled"
-                  class="size-3.5"
-                />
-              </Button>
-            </template>
-            {{ hardDelete ? hardDeleteConfirm : deleteConfirm }}
-          </Popconfirm>
-        </TooltipTrigger>
-        <TooltipContent>{{ hardDelete ? '完全' : '' }}删除</TooltipContent>
-      </Tooltip>
+  <div class="flex items-center gap-1">
+    <Popconfirm
+      v-if="canManage"
+      :title="hardDelete ? hardDeleteConfirm : deleteConfirm"
+      positive-text="确认删除"
+      negative-text="取消"
+      @positive-click="emit('delete')"
+    >
+      <template #trigger>
+        <span class="inline-flex">
+          <SimpleTooltip :content="`${hardDelete ? '完全' : ''}删除`">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              class="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+              :class="{ 'text-destructive': hardDelete }"
+              :disabled="!canOperate"
+              :aria-label="`${hardDelete ? '完全' : ''}删除`"
+            >
+              <Delete24Filled class="size-3.5" />
+            </Button>
+          </SimpleTooltip>
+        </span>
+      </template>
+      {{ hardDelete ? hardDeleteConfirm : deleteConfirm }}
+    </Popconfirm>
 
-      <Tooltip v-if="isDeleted && isAdmin">
-        <TooltipTrigger as-child>
-          <Popconfirm
-            :title="restoreConfirm"
-            positive-text="确认恢复"
-            negative-text="取消"
-            @positive-click="emit('restore')"
-          >
-            <template #trigger>
-              <Button
-                variant="ghost"
-                size="xs"
-                class="size-7 rounded-full text-muted-foreground"
-                :disabled="!canOperate"
-              >
-                <component
-                  :is="SyncCircleSharp"
-                  class="size-3.5"
-                />
-              </Button>
-            </template>
-            {{ restoreConfirm }}
-          </Popconfirm>
-        </TooltipTrigger>
-        <TooltipContent>恢复</TooltipContent>
-      </Tooltip>
-    </div>
-  </TooltipProvider>
+    <Popconfirm
+      v-if="isDeleted && isAdmin"
+      :title="restoreConfirm"
+      positive-text="确认恢复"
+      negative-text="取消"
+      @positive-click="emit('restore')"
+    >
+      <template #trigger>
+        <span class="inline-flex">
+          <SimpleTooltip content="恢复">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              class="text-muted-foreground"
+              :disabled="!canOperate"
+              aria-label="恢复"
+            >
+              <SyncCircleSharp class="size-3.5" />
+            </Button>
+          </SimpleTooltip>
+        </span>
+      </template>
+      {{ restoreConfirm }}
+    </Popconfirm>
+  </div>
 </template>

@@ -15,6 +15,7 @@ import {
   postApiForumManageDeleteComment,
   postApiForumManageDeleteReply,
   postApiForumManageDeleteTopic,
+  postApiForumManageRejectApply,
   postApiForumManageRestoreComment,
   postApiForumManageRestoreTopic,
   postApiForumManageSetTopicTop,
@@ -152,21 +153,21 @@ export const useForumStore = defineStore('forum', () => {
       isLoading.value = false
     }
   }
-  async function ApplyToForum(owner: number) {
+  async function ApplyToForum(owner: number, requireApply = true) {
     try {
       isLoading.value = true
       const data = await postApiForumApply({ owner })
       if (data.code == 200) {
-        message?.success('已提交申请, 等待管理员审核')
+        message?.success(requireApply ? '已提交申请，等待管理员审核' : '已加入讨论区')
         return true
       } else {
-        message?.error(`无法获取数据: ${data.message}`)
-        console.error(`无法获取数据: ${data.message}`)
+        message?.error(`操作失败: ${data.message}`)
+        console.error(`操作失败: ${data.message}`)
         return false
       }
     } catch (err) {
-      message?.error(`无法获取数据: ${err}`)
-      console.error(`无法获取数据: ${err}`)
+      message?.error(`操作失败: ${err}`)
+      console.error(`操作失败: ${err}`)
       return false
     } finally {
       isLoading.value = false
@@ -238,8 +239,8 @@ export const useForumStore = defineStore('forum', () => {
         }),
       token,
       refresh,
-      '评论成功',
-      '评论失败',
+      '回复成功',
+      '回复失败',
     )
   }
   async function LikeTopic(topic: number, like: boolean) {
@@ -437,6 +438,26 @@ export const useForumStore = defineStore('forum', () => {
       isLoading.value = false
     }
   }
+  async function RejectApply(owner: number, id: number) {
+    try {
+      isLoading.value = true
+      const data = await postApiForumManageRejectApply({ forum: owner, id })
+      if (data.code == 200) {
+        message?.success('已拒绝申请')
+        return true
+      } else {
+        message?.error(`操作失败: ${data.message}`)
+        console.error(`操作失败: ${data.message}`)
+        return false
+      }
+    } catch (err) {
+      message?.error(`操作失败: ${err}`)
+      console.error(`操作失败: ${err}`)
+      return false
+    } finally {
+      isLoading.value = false
+    }
+  }
 
   return {
     GetForumInfo,
@@ -456,6 +477,7 @@ export const useForumStore = defineStore('forum', () => {
     DelComment,
     DelReply,
     ConfirmApply,
+    RejectApply,
     RestoreComment,
     RestoreTopic,
     isLoading,

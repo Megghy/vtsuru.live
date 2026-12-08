@@ -52,12 +52,12 @@ function addScrollSubscriber(cb: ScrollSubscriber) {
   }
 }
 
-export type IndexSectionId = '' | 'flagship' | 'obs-widgets' | 'features' | 'streamers'
+export type IndexSectionId = '' | 'streamers' | 'flagship' | 'obs-widgets' | 'features'
 const TRACKED_SECTIONS: readonly Exclude<IndexSectionId, ''>[] = [
+  'streamers',
   'flagship',
   'obs-widgets',
   'features',
-  'streamers',
 ]
 
 /**

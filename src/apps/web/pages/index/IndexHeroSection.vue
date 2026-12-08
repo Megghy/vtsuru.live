@@ -17,7 +17,6 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { isLoggedIn } from '@/api/account'
-import { Button } from '@/shared/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip'
 import vtb from '@/assets/svgs/ic_vtuber.svg'
 
@@ -32,12 +31,33 @@ const props = defineProps<{
   isReduced: boolean
 }>()
 
-// 随滚动离开首屏时的多层景深变换
+// 随滚动离开首屏时的多层景深变换与双行巨型字标双向错位滑移
+const heroWatermarkTopStyle = computed(() => {
+  if (props.isReduced) return undefined
+  const p = props.exitProgress
+  const x = -p * (props.isDesktop ? 130 : 48)
+  const y = p * (props.isDesktop ? 42 : 18)
+  const scale = 1 + p * 0.06
+  return {
+    transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`,
+  }
+})
+
+const heroWatermarkBottomStyle = computed(() => {
+  if (props.isReduced) return undefined
+  const p = props.exitProgress
+  const x = p * (props.isDesktop ? 145 : 54)
+  const y = p * (props.isDesktop ? 24 : 10)
+  return {
+    transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`,
+  }
+})
+
 const heroCopyStyle = computed(() => {
   if (props.isReduced) return undefined
   const p = props.exitProgress
-  const y = -p * (props.isDesktop ? 28 : 14)
-  const opacity = 1 - p * 0.35
+  const y = -p * (props.isDesktop ? 52 : 22)
+  const opacity = 1 - p * 0.42
   return {
     transform: `translate3d(0, ${y.toFixed(1)}px, 0)`,
     opacity: opacity.toFixed(3),
@@ -47,10 +67,10 @@ const heroCopyStyle = computed(() => {
 const heroStageStyle = computed(() => {
   if (props.isReduced) return undefined
   const p = props.exitProgress
-  const scale = 1 - p * (props.isDesktop ? 0.055 : 0.025)
-  const y = p * (props.isDesktop ? 36 : 16)
-  const scrollTiltX = props.isDesktop ? p * 8 : 0
-  const scrollTiltY = props.isDesktop ? -p * 4 : 0
+  const scale = 1 - p * (props.isDesktop ? 0.075 : 0.035)
+  const y = p * (props.isDesktop ? 56 : 24)
+  const scrollTiltX = props.isDesktop ? p * 11 : 0
+  const scrollTiltY = props.isDesktop ? -p * 6 : 0
   const rx = tiltX.value + scrollTiltX
   const ry = tiltY.value + scrollTiltY
   return {
@@ -127,7 +147,7 @@ const heroScenes: readonly HeroScenePreset[] = [
     widgetProgress: 54,
     danmaku: [
       { user: '风铃草', role: 'guard', text: '点歌 富士山下，终于抢到麦位了！' },
-      { user: '柠檬气泡', text: 'OBS 歌词和歌单卡片联动好丝滑' },
+      { user: '柠檬气泡', text: 'OBS 歌词和歌单卡片同步好方便' },
       { user: '白昼梦', role: 'sc', text: 'SC ￥50：这首高音太稳了，再来一首！' },
     ],
   },
@@ -195,35 +215,57 @@ const formattedElapsed = computed(() => {
 </script>
 
 <template>
-  <section class="relative overflow-x-clip pt-8 pb-16 sm:pt-12 sm:pb-24 lg:pt-16 lg:pb-28">
-    <div class="mx-auto grid w-full max-w-[1320px] grid-cols-1 items-center gap-12 px-4 sm:px-6 lg:grid-cols-12 lg:gap-10 lg:px-8">
+  <section class="relative overflow-x-clip pt-10 pb-20 sm:pt-14 sm:pb-24 lg:pt-20 lg:pb-32">
+    <!-- 背景全幅超大比例双行字标（随滚动做双向错位横移与纵深缩放） -->
+    <div
+      class="pointer-events-none absolute inset-x-0 top-2 sm:top-4 mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8 select-none overflow-hidden"
+      aria-hidden="true"
+    >
+      <div class="hero-watermark-wrap space-y-2">
+        <div
+          class="hero-watermark font-black tracking-[-0.055em] leading-[0.82] text-foreground/[0.042] dark:text-foreground/[0.055] will-change-transform"
+          :style="heroWatermarkTopStyle"
+        >
+          VTSURU
+        </div>
+        <div
+          class="hero-watermark-sub font-black tracking-[-0.03em] leading-[0.9] will-change-transform"
+          :style="heroWatermarkBottomStyle"
+        >
+          LIVE · OBS · STUDIO
+        </div>
+      </div>
+    </div>
+
+    <div class="relative z-10 mx-auto grid w-full max-w-[1320px] grid-cols-1 items-center gap-12 px-4 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
       <!-- 左侧核心叙事与双角色入口 -->
       <div
         class="lg:col-span-6 flex flex-col items-start will-change-transform"
         :style="heroCopyStyle"
       >
-        <div class="inline-flex flex-wrap items-center gap-2 rounded-full border border-border bg-card/90 px-3 py-1 text-xs text-muted-foreground backdrop-blur-sm">
+        <div class="inline-flex flex-wrap items-center gap-2.5 rounded-full border border-border/80 bg-card/85 px-3.5 py-1.5 text-xs text-muted-foreground backdrop-blur-md">
           <span class="relative flex size-2">
             <span
-              class="absolute inline-flex size-full rounded-full bg-emerald-400 opacity-75"
+              class="absolute inline-flex size-full rounded-full bg-pink-400 opacity-75"
               :class="{ 'animate-ping': !isReduced }"
             />
-            <span class="relative inline-flex size-2 rounded-full bg-emerald-500" />
+            <span class="relative inline-flex size-2 rounded-full bg-pink-500" />
           </span>
           <span class="tabular-nums">
             <template v-if="liveCount > 0">
-              当前 <strong class="font-semibold text-foreground">{{ liveCount }}</strong> 位主播正在开播 ·
+              当前 <strong class="font-semibold text-foreground">{{ liveCount }}</strong> 位主播开播中 ·
             </template>
             已服务 <strong class="font-semibold text-foreground">{{ animatedUsers.toLocaleString() }}</strong> 位创作者
           </span>
         </div>
 
-        <h1 class="mt-6 text-4xl font-extrabold tracking-tight text-foreground sm:text-5xl lg:text-[48px] xl:text-[52px] lg:leading-[1.15]">
-          B 站直播互动、<span class="inline-block">OBS 编排</span>与个人主页工作台
+        <h1 class="mt-6 text-[2.5rem] font-black tracking-[-0.035em] text-foreground leading-[1.08] sm:text-5xl lg:text-[56px] xl:text-[64px]">
+          直播互动、OBS 场景<br />
+          与个人主页工作台
         </h1>
 
-        <p class="mt-5 max-w-[54ch] text-sm leading-relaxed text-muted-foreground sm:text-base">
-          面向 B 站主播与虚拟主播的直播辅助平台：整合弹幕互动、单源 OBS 场景编排、积木式个人主页与桌面客户端，打开浏览器即可配置使用。
+        <p class="mt-5 max-w-[50ch] text-sm leading-relaxed text-muted-foreground sm:text-base sm:leading-[1.75]">
+          面向 B 站主播与虚拟主播的直播辅助平台：整合弹幕互动、单源 OBS 场景编排、积木式个人主页与桌面客户端，打开浏览器即可使用。
         </p>
 
         <!-- 双角色分流入口（原生语义按钮，图标比例完全自由不被 Button 基座压缩） -->
@@ -232,10 +274,10 @@ const formattedElapsed = computed(() => {
             <TooltipTrigger as-child>
               <button
                 type="button"
-                class="group relative flex items-center gap-3.5 rounded-xl border border-brand/45 bg-gradient-to-br from-brand/14 via-card to-card p-4 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-brand hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                class="group relative flex items-center gap-3.5 rounded-2xl border border-brand/45 bg-gradient-to-br from-brand/14 via-card/95 to-card p-4 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-brand hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 @click="router.push({ name: 'manage-index' })"
               >
-                <span class="flex size-11 shrink-0 items-center justify-center rounded-lg bg-brand text-brand-foreground shadow-sm">
+                <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand text-brand-foreground shadow-sm">
                   <Sparkles class="size-5" />
                 </span>
                 <span class="min-w-0 flex-1">
@@ -256,16 +298,16 @@ const formattedElapsed = computed(() => {
             <TooltipTrigger as-child>
               <button
                 type="button"
-                class="group relative flex items-center gap-3.5 rounded-xl border border-border bg-card/95 p-4 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400/70 hover:bg-card hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                class="group relative flex items-center gap-3.5 rounded-2xl border border-border/90 bg-card/92 p-4 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-pink-400/70 hover:bg-card hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 @click="emit('openAudience')"
               >
-                <span class="flex size-11 shrink-0 items-center justify-center rounded-lg bg-amber-500/14 text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/25">
+                <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-pink-500/12 text-pink-600 dark:text-pink-400 ring-1 ring-pink-500/25">
                   <Coins class="size-5" />
                 </span>
                 <span class="min-w-0 flex-1">
                   <span class="flex items-center gap-1.5 text-sm font-bold text-foreground">
                     我是观众
-                    <ArrowRight class="size-3.5 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-amber-500" />
+                    <ArrowRight class="size-3.5 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-pink-500" />
                   </span>
                   <span class="mt-0.5 block text-xs text-muted-foreground">B 站认证免注册查积分</span>
                 </span>
@@ -275,53 +317,54 @@ const formattedElapsed = computed(() => {
           </Tooltip>
         </div>
 
-        <!-- 次级快捷操作（保留幻星平台） -->
-        <div class="mt-5 flex flex-wrap items-center gap-2">
-          <Button
-            variant="secondary"
-            class="gap-1.5"
+        <!-- 次级快捷操作（轻量化排布，减少首屏噪音） -->
+        <div class="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 font-medium text-foreground/85 transition-colors hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
             @click="router.push('/@Megghy')"
           >
-            <LayoutGrid class="size-3.5" />
+            <LayoutGrid class="size-3.5 text-brand" />
             示范主页
-          </Button>
-          <Button
-            variant="outline"
-            class="gap-1.5"
-            as-child
+          </button>
+          <a
+            :href="EXTERNAL_LINKS.huanxing"
+            target="_blank"
+            rel="noreferrer"
+            class="inline-flex items-center gap-1.5 font-medium text-foreground/85 transition-colors hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
           >
-            <a
-              :href="EXTERNAL_LINKS.huanxing"
-              target="_blank"
-              rel="noreferrer"
-            >
-              <Tv class="size-3.5 text-brand" />
-              幻星平台
-              <ExternalLink class="size-3 opacity-60" />
-            </a>
-          </Button>
-          <Button
-            variant="ghost"
-            class="text-muted-foreground hover:text-foreground"
+            <Tv class="size-3.5 text-pink-500" />
+            幻星平台
+            <ExternalLink class="size-3 opacity-60" />
+          </a>
+          <button
+            type="button"
+            class="font-medium text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
             @click="router.push({ name: 'about' })"
           >
             关于本站
-          </Button>
+          </button>
         </div>
 
-        <!-- 紧凑能力数字条 -->
-        <dl class="mt-8 grid w-full max-w-[540px] grid-cols-3 gap-4 border-t border-border/70 pt-5">
+        <!-- 大比例能力数字标牌 -->
+        <dl class="mt-9 grid w-full max-w-[540px] grid-cols-3 gap-6 border-t border-border/80 pt-6">
           <div>
-            <dt class="text-[11px] text-muted-foreground">主页积木区块</dt>
-            <dd class="mt-0.5 text-lg font-bold text-foreground tabular-nums">44 种</dd>
+            <dd class="text-2xl font-black tracking-tight text-foreground sm:text-[32px] leading-none tabular-nums">
+              44
+            </dd>
+            <dt class="mt-1.5 text-xs text-muted-foreground">种主页积木</dt>
           </div>
           <div>
-            <dt class="text-[11px] text-muted-foreground">OBS 独立挂件</dt>
-            <dd class="mt-0.5 text-lg font-bold text-foreground tabular-nums">8 大类</dd>
+            <dd class="text-2xl font-black tracking-tight text-foreground sm:text-[32px] leading-none tabular-nums">
+              08
+            </dd>
+            <dt class="mt-1.5 text-xs text-muted-foreground">类 OBS 挂件</dt>
           </div>
           <div>
-            <dt class="text-[11px] text-muted-foreground">日程与歌单模板</dt>
-            <dd class="mt-0.5 text-lg font-bold text-foreground tabular-nums">16 套</dd>
+            <dd class="text-2xl font-black tracking-tight text-foreground sm:text-[32px] leading-none tabular-nums">
+              16
+            </dd>
+            <dt class="mt-1.5 text-xs text-muted-foreground">套日程与歌单模板</dt>
           </div>
         </dl>
       </div>
@@ -522,6 +565,27 @@ const formattedElapsed = computed(() => {
 </template>
 
 <style scoped>
+.hero-watermark-wrap {
+  container-type: inline-size;
+  width: 100%;
+}
+
+.hero-watermark {
+  font-size: calc(100cqi / 4.35);
+  white-space: nowrap;
+}
+
+.hero-watermark-sub {
+  font-size: calc(100cqi / 10.8);
+  white-space: nowrap;
+  color: transparent;
+  -webkit-text-stroke: 1px color-mix(in srgb, var(--foreground) 7%, transparent);
+}
+
+html.dark .hero-watermark-sub {
+  -webkit-text-stroke: 1px color-mix(in srgb, var(--foreground) 9%, transparent);
+}
+
 @keyframes hero-mascot-bob {
   0%,
   100% {

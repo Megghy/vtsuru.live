@@ -19,6 +19,7 @@ export interface ResponseUserInfo {
   /** @nullable */
   biliRoomId?: number | null
   canRequestSong: boolean
+  hasForum: boolean
   streamerInfo: StreamerBaseModel
   liveReserve?: LiveReserveInfo
   extra?: ResponseUserInfoExtra

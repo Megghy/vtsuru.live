@@ -14,7 +14,7 @@ import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
 import { ImageLightbox, useHtmlImagePreview } from '@/shared/ui/image-preview'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { getUserAvatarUrl } from '@/shared/utils'
 import { useForumStore } from '@/domains/forum/useForumStore'
 
@@ -79,128 +79,122 @@ function formatFullTime(time: number) {
 </script>
 
 <template>
-  <TooltipProvider>
-    <div class="flex items-start gap-3 py-3 border-b border-border/50 text-xs">
-      <Avatar class="size-8">
-        <AvatarImage
-          :src="getUserAvatarUrl(item.user.id)"
-          referrerpolicy="no-referrer"
-        />
-        <AvatarFallback>{{ item.user.name.charAt(0) }}</AvatarFallback>
-      </Avatar>
+  <div class="flex items-start gap-3 py-3 border-b border-border/50 text-xs">
+    <Avatar class="size-8 shrink-0">
+      <AvatarImage
+        :src="getUserAvatarUrl(item.user.id)"
+        referrerpolicy="no-referrer"
+      />
+      <AvatarFallback>{{ item.user.name.charAt(0) }}</AvatarFallback>
+    </Avatar>
 
-      <div class="flex-1 min-w-0 space-y-2">
-        <div class="flex items-center gap-2">
-          <Badge
-            v-if="item.isDeleted"
-            variant="destructive"
-            size="xs"
-          >
-            已删除
-          </Badge>
-          <strong class="font-medium text-foreground">{{ item.user.name }}</strong>
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <span class="text-[11px] text-muted-foreground cursor-help">
-                {{ formatRelativeTime(item.sendAt) }}
-              </span>
-            </TooltipTrigger>
-            <TooltipContent>
-              {{ formatFullTime(item.sendAt) }}
-            </TooltipContent>
-          </Tooltip>
-        </div>
-
-        <div
-          class="editor-content-view text-xs leading-relaxed text-foreground break-words"
-          v-html="safeCommentHtml"
-          @click="commentImagePreview.handleHtmlClick"
-        />
-        <ImageLightbox
-          v-model:open="commentImagePreview.open.value"
-          :imgs="commentImagePreview.imgs.value"
-          :index="commentImagePreview.index.value"
-        />
-
-        <Card
-          v-if="item.replies.length > 0"
-          class="bg-muted/30 border-border/60 shadow-none my-2"
+    <div class="flex-1 min-w-0 space-y-2">
+      <div class="flex items-center gap-2 flex-wrap">
+        <Badge
+          v-if="item.isDeleted"
+          variant="destructive"
+          size="xs"
         >
-          <CardContent class="p-2.5 space-y-1.5 divide-y divide-border/30">
-            <ForumReplyItem
-              v-for="reply in item.replies"
-              :key="reply.id"
-              :item="reply"
-              :comment="item"
-              :topic="topic"
-              show-reply-button
-              :reply-to="reply.replyTo ? item.replies.find((r) => r.id === reply.replyTo) : undefined"
-              :reply-to-id="reply.replyTo"
-              @delete="delReply"
+          已删除
+        </Badge>
+        <strong class="font-medium text-foreground">{{ item.user.name }}</strong>
+        <Badge
+          v-if="item.user.isAdmin"
+          variant="secondary"
+          size="xs"
+        >
+          管理员
+        </Badge>
+        <SimpleTooltip :content="formatFullTime(item.sendAt)">
+          <span class="text-[11px] text-muted-foreground cursor-help tabular-nums">
+            {{ formatRelativeTime(item.sendAt) }}
+          </span>
+        </SimpleTooltip>
+      </div>
+
+      <div
+        class="editor-content-view text-xs leading-relaxed text-foreground break-words"
+        v-html="safeCommentHtml"
+        @click="commentImagePreview.handleHtmlClick"
+      />
+      <ImageLightbox
+        v-model:open="commentImagePreview.open.value"
+        :imgs="commentImagePreview.imgs.value"
+        :index="commentImagePreview.index.value"
+      />
+
+      <Card
+        v-if="item.replies.length > 0"
+        class="bg-muted/30 border-border/60 shadow-none my-2"
+      >
+        <CardContent class="p-2.5 space-y-1.5 divide-y divide-border/30">
+          <ForumReplyItem
+            v-for="reply in item.replies"
+            :key="reply.id"
+            :item="reply"
+            :comment="item"
+            :topic="topic"
+            show-reply-button
+            :reply-to="reply.replyTo ? item.replies.find((r) => r.id === reply.replyTo) : undefined"
+            :reply-to-id="reply.replyTo"
+            @delete="delReply"
+          />
+        </CardContent>
+      </Card>
+
+      <div class="flex items-center gap-3 pt-1">
+        <SimpleTooltip content="点赞">
+          <Button
+            variant="ghost"
+            class="flex items-center gap-1 px-2 text-muted-foreground tabular-nums"
+            :class="{ 'text-destructive': item.isLiked }"
+            :disabled="!canOprate || useForum.isLikeLoading"
+            @click="
+              useForum.LikeComment(item.id, !item.isLiked).then((success) => {
+                if (success) {
+                  item.isLiked = !item.isLiked
+                  item.likeCount += item.isLiked ? 1 : -1
+                }
+              })
+            "
+          >
+            <Heart
+              class="size-3.5"
+              :class="{ 'fill-current': item.isLiked }"
             />
-          </CardContent>
-        </Card>
+            <span>{{ item.likeCount }}</span>
+          </Button>
+        </SimpleTooltip>
 
-        <div class="flex items-center gap-3 pt-1">
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <Button
-                variant="ghost"
-                class="flex items-center gap-1 px-2 text-muted-foreground"
-                :class="{ 'text-destructive': item.isLiked }"
-                :disabled="!canOprate || useForum.isLikeLoading"
-                @click="
-                  useForum.LikeComment(item.id, !item.isLiked).then((success) => {
-                    if (success) {
-                      item.isLiked = !item.isLiked
-                      item.likeCount += item.isLiked ? 1 : -1
-                    }
-                  })
-                "
-              >
-                <Heart
-                  class="size-3.5"
-                  :class="{ 'fill-current': item.isLiked }"
-                />
-                <span>{{ item.likeCount }}</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>点赞</TooltipContent>
-          </Tooltip>
-
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <Button
-                variant="ghost"
-                class="flex items-center gap-1 px-2 text-muted-foreground"
-                :disabled="!canOprate"
-                @click="useForum.SetReplyingComment(item)"
-              >
-                <component
-                  :is="ArrowReply16Filled"
-                  class="size-3.5"
-                />
-                <span>{{ item.replies.length }}</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>回复</TooltipContent>
-          </Tooltip>
-
-          <div class="ml-auto">
-            <ForumActionBar
-              :can-operate="canOprate"
-              :can-manage="item.user.id === accountInfo.id || topic.isAdmin"
-              :is-deleted="item.isDeleted"
-              :is-admin="topic.isAdmin"
-              delete-confirm="确定删除这条评论吗"
-              hard-delete-confirm="确定完全删除这条评论吗? 这将无法恢复"
-              restore-confirm="要恢复这条评论吗?"
-              @delete="delComment(item.id)"
-              @restore="restoreComment(item.id)"
+        <SimpleTooltip content="回复">
+          <Button
+            variant="ghost"
+            class="flex items-center gap-1 px-2 text-muted-foreground tabular-nums"
+            :disabled="!canOprate"
+            @click="useForum.SetReplyingComment(item)"
+          >
+            <component
+              :is="ArrowReply16Filled"
+              class="size-3.5"
             />
-          </div>
+            <span>{{ item.replies.length }}</span>
+          </Button>
+        </SimpleTooltip>
+
+        <div class="ml-auto">
+          <ForumActionBar
+            :can-operate="canOprate"
+            :can-manage="item.user.id === accountInfo.id || topic.isAdmin"
+            :is-deleted="item.isDeleted"
+            :is-admin="topic.isAdmin"
+            delete-confirm="确定删除这条评论吗"
+            hard-delete-confirm="确定完全删除这条评论吗? 这将无法恢复"
+            restore-confirm="要恢复这条评论吗?"
+            @delete="delComment(item.id)"
+            @restore="restoreComment(item.id)"
+          />
         </div>
       </div>
     </div>
-  </TooltipProvider>
+  </div>
 </template>

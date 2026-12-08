@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { format } from 'date-fns'
+import { ExternalLink } from 'lucide-vue-next'
 import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 
 import { useAccount } from '@/api/account'
 import {
@@ -8,8 +10,10 @@ import {
   postApiForumManageAddAdmin,
   postApiForumManageBan,
   postApiForumManageDeleteAdmin,
+  postApiForumManageDeleteMember,
   postApiForumManageUnban,
   postApiForumManageUpdateSetting,
+  postApiForumUpdate,
 } from '@/api/generated/forum/forum'
 import type { ResponseForumModel, ResponseUserBasicInfo } from '@/api/generated/model'
 import { ForumUserLevels } from '@/api/generated/model'
@@ -18,6 +22,7 @@ import UserBasicInfoCard from '@/apps/manage/components/UserBasicInfoCard.vue'
 import { useApiAction } from '@/apps/manage/composables/useApiAction'
 // @ts-ignore
 import Agreement from '@/content/agreements/EnableForumAgreement.md'
+import { useForumStore } from '@/domains/forum/useForumStore'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -26,14 +31,15 @@ import { Checkbox } from '@/shared/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
+import { NumberField } from '@/shared/ui/number-field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { Textarea } from '@/shared/ui/textarea'
 import { useMessage } from '@/shared/utils'
-import { useForumStore } from '@/domains/forum/useForumStore'
 
+const router = useRouter()
 const useForum = useForumStore()
 const accountInfo = useAccount()
 const message = useMessage()
@@ -52,6 +58,8 @@ const readedAgreement = ref(false)
 const showAgreement = ref(false)
 const create_Name = ref('')
 const create_Description = ref('')
+const editName = ref('')
+const editDescription = ref('')
 
 const showAddAdminModal = ref(false)
 const addAdminName = ref('')
@@ -89,18 +97,26 @@ async function createForum() {
     message.warning('请先阅读并同意服务协议')
     return
   }
-  if (!create_Name.value) {
+  const name = create_Name.value.trim()
+  if (!name) {
     message.warning('请输入名称')
     return
   }
-  const data = await run<ResponseForumModel>(() => postApiForumCreate({ name: create_Name.value }), {
+  const description = create_Description.value.trim() || undefined
+  const data = await run<ResponseForumModel>(() => postApiForumCreate({ name, description }), {
     success: '创建成功',
     fail: '创建失败',
   })
   if (data) {
     currentForum.value = data
+    syncEditForm(data)
     await refreshForumInfo()
   }
+}
+
+function syncEditForm(forum?: ResponseForumModel) {
+  editName.value = forum?.name ?? ''
+  editDescription.value = forum?.description ?? ''
 }
 
 async function SwitchForum(owner: number | string) {
@@ -108,6 +124,7 @@ async function SwitchForum(owner: number | string) {
   selectedForum.value = String(numOwner)
   managedForums.value = (await useForum.GetManagedForums()) ?? []
   currentForum.value = forumByOwner(numOwner) ?? ({} as ResponseForumModel)
+  syncEditForm(currentForum.value)
 }
 
 async function refreshForumInfo() {
@@ -158,12 +175,48 @@ async function unbanUser(id: number) {
   }
 }
 
+async function removeMember(id: number) {
+  if (
+    await run(() => postApiForumManageDeleteMember({ forum: currentForum.value.owner.id, id }), {
+      success: '已移除成员',
+    })
+  ) {
+    await refreshForumInfo()
+  }
+}
+
+async function updateForumInfo() {
+  const name = editName.value.trim()
+  if (!name) {
+    message.warning('讨论区名称不能为空')
+    return
+  }
+  if (
+    await run(
+      () =>
+        postApiForumUpdate(
+          { name, description: editDescription.value.trim() || null },
+          { forum: currentForum.value.owner.id },
+        ),
+      {
+        success: '已保存基本信息',
+        fail: '保存失败',
+      },
+    )
+  ) {
+    await refreshForumInfo()
+  }
+}
+
 async function updateForumSettings() {
   if (
-    await run(() => postApiForumManageUpdateSetting(currentForum.value.settings as any), {
-      success: '修改成功',
-      fail: '修改失败',
-    })
+    await run(
+      () => postApiForumManageUpdateSetting(currentForum.value.settings, { forum: currentForum.value.owner.id }),
+      {
+        success: '修改成功',
+        fail: '修改失败',
+      },
+    )
   ) {
     await refreshForumInfo()
   }
@@ -172,17 +225,25 @@ async function updateForumSettings() {
 async function confirmApplyUser(rowId: number) {
   const success = await useForum.ConfirmApply(currentForum.value.owner.id, rowId)
   if (success) {
-    message.success('操作成功')
+    currentForum.value.applying = currentForum.value.applying.filter((u) => u.id !== rowId)
+    await refreshForumInfo()
+  }
+}
+
+async function rejectApplyUser(rowId: number) {
+  const success = await useForum.RejectApply(currentForum.value.owner.id, rowId)
+  if (success) {
     currentForum.value.applying = currentForum.value.applying.filter((u) => u.id !== rowId)
   }
 }
 
 onMounted(async () => {
   managedForums.value = (await useForum.GetManagedForums()) ?? []
-  const initial = forumByOwner(accountInfo.value.id)
+  const initial = forumByOwner(accountInfo.value.id) ?? managedForums.value[0]
   if (initial) {
     currentForum.value = initial
     selectedForum.value = String(initial.owner.id)
+    syncEditForm(initial)
   }
 })
 </script>
@@ -194,14 +255,25 @@ onMounted(async () => {
       subtitle="创建与管理讨论区成员、权限与公告"
     >
       <template #action>
-        <Button
-          size="xs"
-          variant="outline"
-          :loading="useForum.isLoading"
-          @click="refreshForumInfo"
-        >
-          刷新
-        </Button>
+        <div class="flex items-center gap-2">
+          <Button
+            v-if="currentForum.name && currentForum.owner?.name"
+            size="xs"
+            variant="outline"
+            @click="router.push({ name: 'user-forum', params: { id: currentForum.owner.name } })"
+          >
+            <ExternalLink class="size-3.5" />
+            访问讨论区
+          </Button>
+          <Button
+            size="xs"
+            variant="outline"
+            :loading="useForum.isLoading"
+            @click="refreshForumInfo"
+          >
+            刷新
+          </Button>
+        </div>
       </template>
     </ManagePageHeader>
 
@@ -355,6 +427,36 @@ onMounted(async () => {
             </div>
           </Card>
 
+          <!-- 基本信息编辑 -->
+          <Card class="p-4 space-y-3">
+            <h4 class="text-xs font-semibold text-muted-foreground uppercase tracking-wider">讨论区名称与公告</h4>
+            <div class="grid grid-cols-1 gap-3">
+              <FormField label="讨论区名称">
+                <Input
+                  v-model="editName"
+                  maxlength="20"
+                  placeholder="讨论区名称"
+                />
+              </FormField>
+              <FormField label="公告 / 简介">
+                <Textarea
+                  v-model="editDescription"
+                  rows="3"
+                  maxlength="200"
+                  placeholder="简要介绍讨论区主题或入区规则"
+                />
+              </FormField>
+            </div>
+            <div class="flex justify-end">
+              <Button
+                size="xs"
+                @click="updateForumInfo"
+              >
+                保存基本信息
+              </Button>
+            </div>
+          </Card>
+
           <!-- 规则与权限开关 -->
           <Card class="p-4 space-y-4">
             <h4 class="text-xs font-semibold text-muted-foreground uppercase tracking-wider">入区与发帖策略</h4>
@@ -377,10 +479,9 @@ onMounted(async () => {
               </SettingRow>
 
               <SettingRow
-                v-if="currentForum.settings.requireApply"
                 variant="compact"
-                title="仅允许已绑定 Bilibili 的用户申请"
-                description="过滤纯游客账号，提升粉丝群体真实度"
+                title="仅允许已绑定 Bilibili 的用户加入"
+                description="过滤未绑定 B 站的账号，加入或申请讨论区前需完成绑定"
               >
                 <Checkbox
                   :checked="currentForum.settings.requireAuthedToJoin"
@@ -409,6 +510,28 @@ onMounted(async () => {
                 />
               </SettingRow>
 
+              <SettingRow
+                variant="compact"
+                title="发帖冷却（分钟）"
+                description="限制普通成员连续发帖的间隔时间，0 表示不限制"
+              >
+                <div class="flex items-center gap-2">
+                  <NumberField
+                    v-model="currentForum.settings.sendTopicDelay"
+                    :min="0"
+                    :max="1440"
+                    class="w-28"
+                  />
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    @click="updateForumSettings"
+                  >
+                    保存
+                  </Button>
+                </div>
+              </SettingRow>
+
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
                 <FormField
                   label="允许谁查看讨论区"
@@ -423,7 +546,7 @@ onMounted(async () => {
                       }
                     "
                   >
-                    <SelectTrigger>
+                    <SelectTrigger class="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -451,7 +574,7 @@ onMounted(async () => {
                       }
                     "
                   >
-                    <SelectTrigger>
+                    <SelectTrigger class="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -511,7 +634,15 @@ onMounted(async () => {
                         {{ user.isBiliAuthed ? '已绑定' : '未绑定' }}
                       </Badge>
                     </TableCell>
-                    <TableCell class="text-right">
+                    <TableCell class="text-right space-x-2">
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        class="text-destructive hover:bg-destructive/10"
+                        @click="rejectApplyUser(user.id)"
+                      >
+                        拒绝
+                      </Button>
                       <Button
                         size="xs"
                         variant="brand"
@@ -561,6 +692,14 @@ onMounted(async () => {
                       </Badge>
                     </TableCell>
                     <TableCell class="text-right space-x-2">
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        class="text-muted-foreground hover:text-foreground"
+                        @click="removeMember(user.id)"
+                      >
+                        移除
+                      </Button>
                       <Button
                         size="xs"
                         variant="ghost"
