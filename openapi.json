@@ -2998,6 +2998,37 @@
         }
       }
     },
+    "/api/bili/image-proxy": {
+      "get": {
+        "tags": [
+          "Bili"
+        ],
+        "operationId": "getApiBiliImageProxy",
+        "parameters": [
+          {
+            "name": "url",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "认证凭据缺失或无效"
+          },
+          "403": {
+            "description": "无访问权限"
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
     "/api/bili/parse-collection": {
       "post": {
         "tags": [
@@ -10242,6 +10273,114 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResponseResultOfListOfResponseLiveReplayMatchCandidate"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/live/thank-you-summary": {
+      "get": {
+        "tags": [
+          "Live"
+        ],
+        "operationId": "getApiLiveThankYouSummary",
+        "parameters": [
+          {
+            "name": "liveId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "includeFreeGifts",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          },
+          {
+            "name": "includeGuard",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          },
+          {
+            "name": "includeSc",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          },
+          {
+            "name": "blindBoxMode",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "opened"
+            }
+          },
+          {
+            "name": "sortBy",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "value"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfSummary"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfSummary"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfSummary"
                 }
               }
             }
@@ -32882,6 +33021,40 @@
         },
         "additionalProperties": false
       },
+      "Item": {
+        "required": [
+          "name",
+          "kind",
+          "count",
+          "totalPrice",
+          "isFree"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalPrice": {
+            "type": "number",
+            "format": "double"
+          },
+          "isFree": {
+            "type": "boolean"
+          },
+          "iconUrl": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "KeyInfo": {
         "required": [
           "id",
@@ -46612,6 +46785,28 @@
         "additionalProperties": false,
         "description": "统一响应信封：code / message / data"
       },
+      "ResponseResultOfSummary": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Summary"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
       "ResponseResultOfSupportTicketMessageModel": {
         "required": [
           "code",
@@ -50389,6 +50584,64 @@
         },
         "additionalProperties": false
       },
+      "Summary": {
+        "required": [
+          "mode",
+          "startAt",
+          "endAt",
+          "sessionCount",
+          "totalUserCount",
+          "totalItemCount",
+          "allItemCount",
+          "users"
+        ],
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string"
+          },
+          "liveId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "liveTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "startAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "endAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sessionCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalUserCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalItemCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "allItemCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "users": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/User"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "SupportTicketAuthorType": {
         "enum": [
           0,
@@ -51800,6 +52053,49 @@
           "likes": {
             "type": "integer",
             "format": "int64"
+          }
+        },
+        "additionalProperties": false
+      },
+      "User": {
+        "required": [
+          "ouId",
+          "uName",
+          "totalCount",
+          "totalPrice",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "ouId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "uid": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "uName": {
+            "type": "string"
+          },
+          "uFace": {
+            "type": "string",
+            "nullable": true
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalPrice": {
+            "type": "number",
+            "format": "double"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            }
           }
         },
         "additionalProperties": false

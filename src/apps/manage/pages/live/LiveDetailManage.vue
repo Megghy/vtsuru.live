@@ -7,6 +7,7 @@ import {
   Loader2,
   MessageCircle as Chat24Regular,
   Mic as Mic24Regular,
+  ReceiptText,
   Sparkles,
   UserRoundSearch,
 } from 'lucide-vue-next'
@@ -30,6 +31,7 @@ import LiveReplayPanel from '@/apps/manage/components/live/LiveReplayPanel.vue'
 import LiveTranscriptPanel from '@/apps/manage/components/live/LiveTranscriptPanel.vue'
 import ManagePageHeader from '@/apps/manage/components/ManagePageHeader.vue'
 import AssistantTriggerButton from '@/domains/assistant/components/AssistantTriggerButton.vue'
+import ThankYouGeneratorDialog from '@/domains/thank-you/ThankYouGeneratorDialog.vue'
 import { useFanProfileAiJobs } from '@/shared/composables/useFanProfileAiJobs'
 import { useRealtimeTopic } from '@/shared/realtime'
 import { Badge } from '@/shared/ui/badge'
@@ -65,6 +67,7 @@ const danmakuContainerRef = ref<InstanceType<typeof DanmakuContainer> | null>(nu
 const transcriptPanelRef = ref<InstanceType<typeof LiveTranscriptPanel> | null>(null)
 
 const activeTab = ref<'overview' | 'danmaku' | 'transcript' | 'replay'>('overview')
+const thankYouDialogOpen = ref(false)
 
 const isLiveFinished = computed(() => liveInfo.value?.live?.isFinish === true)
 
@@ -231,6 +234,16 @@ onMounted(async () => {
             :prompt="`帮我复盘这场直播「${liveInfo.live.title || ''}」（liveId=${liveInfo.live.liveId}），结合统计数据与语音转写总结话题并整理录播时间轴章节`"
             display-mode="dock"
           />
+
+          <Button
+            v-if="liveInfo"
+            size="xs"
+            variant="outline"
+            @click="thankYouDialogOpen = true"
+          >
+            <ReceiptText class="size-3.5 mr-1" />
+            生成感谢单
+          </Button>
 
           <Button
             v-if="liveInfo && isLiveFinished && liveInfo.live.danmakusCount > 0"
@@ -413,7 +426,7 @@ onMounted(async () => {
               </span>
             </div>
             <p class="text-[11px] text-muted-foreground leading-relaxed">
-              通常需要 20 秒 – 2 分钟（遇到模型节点切换时会略久）。可点击下方「后台运行」先处理其他事项，完成后会自动保存并提醒。
+              通常需要 20 秒 – 2 分钟。可点击下方「后台运行」先处理其他事项，完成后会自动保存并提醒。
             </p>
           </div>
           <div class="flex justify-end">
@@ -509,5 +522,13 @@ onMounted(async () => {
         </div>
       </DialogContent>
     </Dialog>
+
+    <ThankYouGeneratorDialog
+      v-if="liveInfo"
+      v-model:open="thankYouDialogOpen"
+      mode="live"
+      :live-id="liveInfo.live.liveId"
+      :live-title="liveInfo.live.title"
+    />
   </div>
 </template>

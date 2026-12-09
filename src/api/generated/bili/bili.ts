@@ -8,6 +8,7 @@ import { vtsuruMutator } from '../../orval-mutator'
  */
 import type {
   GetApiBiliGiftConfigParams,
+  GetApiBiliImageProxyParams,
   GetApiBiliRoomEmoticonsParams,
   GetApiBiliRoomStatsParams,
   GetApiBiliSpaceDynamicsParams,
@@ -43,6 +44,30 @@ export const getApiBiliGiftConfig = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfIReadOnlyListOfBiliGiftConfigItem> => {
   return vtsuruMutator<ResponseResultOfIReadOnlyListOfBiliGiftConfigItem>(getGetApiBiliGiftConfigUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getGetApiBiliImageProxyUrl = (params?: GetApiBiliImageProxyParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0 ? `/api/bili/image-proxy?${stringifiedParams}` : `/api/bili/image-proxy`
+}
+
+export const getApiBiliImageProxy = async (
+  params?: GetApiBiliImageProxyParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<void> => {
+  return vtsuruMutator<void>(getGetApiBiliImageProxyUrl(params), {
     ...options,
     method: 'GET',
   })

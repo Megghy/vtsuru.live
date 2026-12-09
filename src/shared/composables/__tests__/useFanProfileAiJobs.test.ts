@@ -65,7 +65,7 @@ function makeJob(overrides: Partial<FanProfileAiJobStatus> = {}): FanProfileAiJo
     targetKey: 'live-1',
     targetLabel: '测试直播',
     status: 'running',
-    phaseMessage: 'AI 正在分析（节点 1/4：yxkl-ds）…',
+    phaseMessage: 'AI 正在分析中…',
     attempt: 1,
     totalAttempts: 4,
     startedAt: new Date(Date.now() - 5000).toISOString(),

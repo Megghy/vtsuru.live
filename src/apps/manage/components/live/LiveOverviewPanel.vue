@@ -7,6 +7,7 @@ import {
   Copy as Copy24Regular,
   Hand as HandRight24Regular,
   MessageCircle as Chat24Regular,
+  ReceiptText,
   Trophy as Trophy24Filled,
   User as Person24Regular,
 } from 'lucide-vue-next'
@@ -19,6 +20,7 @@ import type { DanmakuModel } from '@/api/client-types'
 import { getApiLiveRanking } from '@/api/generated/live/live'
 import type { ResponseLiveInfoModel, ResponseLiveRankingEntryModel } from '@/api/generated/model'
 import { EventDataTypes } from '@/api/generated/model'
+import ThankYouGeneratorDialog from '@/domains/thank-you/ThankYouGeneratorDialog.vue'
 import type { LiveHighlightMarker } from '@/apps/live-dashboard/core/db'
 import { dashboardDB } from '@/apps/live-dashboard/core/db'
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar'
@@ -46,6 +48,7 @@ const props = defineProps<{
 
 const rankingList = ref<ResponseLiveRankingEntryModel[]>([])
 const isRankingLoading = ref(false)
+const thankYouDialogOpen = ref(false)
 
 // 基础时长
 const durationMinutes = computed(() => {
@@ -633,15 +636,26 @@ function downloadHighlightSrt() {
 
     <!-- 底部：本场打赏贡献榜 Top 10 -->
     <Card class="p-3.5">
-      <div class="flex-between pb-2 mb-3 border-b border-border">
-        <span class="text-sm font-semibold">本场打赏贡献榜 (Top 10)</span>
-        <span class="text-xs text-muted-foreground flex items-center gap-1">
-          <component
-            :is="Trophy24Filled"
-            class="size-3.5 text-amber-500"
-          />
-          基于观众打赏总额排行
-        </span>
+      <div class="flex-between gap-2 flex-wrap pb-2 mb-3 border-b border-border">
+        <div class="flex items-center gap-2">
+          <span class="text-sm font-semibold">本场打赏贡献榜 (Top 10)</span>
+          <span class="text-xs text-muted-foreground hidden sm:inline-flex items-center gap-1">
+            <component
+              :is="Trophy24Filled"
+              class="size-3.5 text-amber-500"
+            />
+            基于观众打赏总额排行
+          </span>
+        </div>
+        <Button
+          size="xs"
+          variant="outline"
+          class="gap-1.5"
+          @click="thankYouDialogOpen = true"
+        >
+          <ReceiptText class="size-3.5" />
+          生成心意感谢单
+        </Button>
       </div>
 
       <div
@@ -701,5 +715,12 @@ function downloadHighlightSrt() {
         <Empty description="本场直播暂无观众打赏记录" />
       </div>
     </Card>
+
+    <ThankYouGeneratorDialog
+      v-model:open="thankYouDialogOpen"
+      mode="live"
+      :live-id="live.liveId"
+      :live-title="live.title"
+    />
   </div>
 </template>

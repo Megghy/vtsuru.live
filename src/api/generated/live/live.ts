@@ -14,6 +14,7 @@ import type {
   GetApiLiveReplayChaptersParams,
   GetApiLiveReplayMatchParams,
   GetApiLiveReplayParams,
+  GetApiLiveThankYouSummaryParams,
   RequestSaveLiveReplay,
   ResponseResultOfListOfResponseLiveInfoModel,
   ResponseResultOfListOfResponseLiveRankingEntryModel,
@@ -24,6 +25,7 @@ import type {
   ResponseResultOfResponseLiveReplayInfo,
   ResponseResultOfResponseLiveTimelineChapters,
   ResponseResultOfResponseLiveTranscriptSegmentPage,
+  ResponseResultOfSummary,
 } from '../model'
 
 export const getGetApiLiveCurrentUrl = () => {
@@ -255,6 +257,32 @@ export const getApiLiveReplayMatch = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfListOfResponseLiveReplayMatchCandidate> => {
   return vtsuruMutator<ResponseResultOfListOfResponseLiveReplayMatchCandidate>(getGetApiLiveReplayMatchUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getGetApiLiveThankYouSummaryUrl = (params?: GetApiLiveThankYouSummaryParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/live/thank-you-summary?${stringifiedParams}`
+    : `/api/live/thank-you-summary`
+}
+
+export const getApiLiveThankYouSummary = async (
+  params?: GetApiLiveThankYouSummaryParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfSummary> => {
+  return vtsuruMutator<ResponseResultOfSummary>(getGetApiLiveThankYouSummaryUrl(params), {
     ...options,
     method: 'GET',
   })

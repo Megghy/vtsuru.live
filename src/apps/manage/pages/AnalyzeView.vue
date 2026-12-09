@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { RotateCw as ArrowClockwise24Regular } from 'lucide-vue-next'
+import { ReceiptText, RotateCw as ArrowClockwise24Regular } from 'lucide-vue-next'
 import { addDays, endOfDay, format, startOfDay } from 'date-fns'
 import { storeToRefs } from 'pinia'
 import { computed, onMounted, ref } from 'vue'
@@ -12,6 +12,7 @@ import type { ChartDayPoint, UnifiedSummary } from '@/apps/manage/components/ana
 import EventFetcherStatusCard from '@/apps/manage/components/event-fetcher/EventFetcherStatusCard.vue'
 import ManagePageHeader from '@/apps/manage/components/ManagePageHeader.vue'
 import AssistantTriggerButton from '@/domains/assistant/components/AssistantTriggerButton.vue'
+import ThankYouGeneratorDialog from '@/domains/thank-you/ThankYouGeneratorDialog.vue'
 import {
   computeAreaStatsFromSessions,
   computeDayOfWeekStats,
@@ -37,6 +38,7 @@ import { toast } from '@/shared/utils'
 
 const analyzeStore = useAnalyzeStore()
 const { analyzeData, loading, refreshing, hasData } = storeToRefs(analyzeStore)
+const thankYouDialogOpen = ref(false)
 
 type RangePreset = '7d' | '30d' | '60d' | 'all' | 'custom'
 const PRESET_DAYS: Record<'7d' | '30d' | '60d', number> = {
@@ -113,6 +115,16 @@ const filteredChartData = computed<ChartDayPoint[]>(() => {
     ...p,
     date: formatDate(p.timestamp),
   }))
+})
+
+const thankYouDateRange = computed<[number, number]>(() => {
+  if (dateRange.value) return dateRange.value
+  const points = allChartPoints.value
+  const nowEnd = endOfDay(new Date()).getTime()
+  if (points.length > 0) {
+    return [startOfDay(points[0].timestamp).getTime(), nowEnd]
+  }
+  return [startOfDay(addDays(new Date(), -59)).getTime(), nowEnd]
 })
 
 const filteredOfflineEvents = computed<AnalyzeOfflineEventItem[]>(() => {
@@ -271,6 +283,14 @@ onMounted(() => {
             @update:end="handleCustomDateApply"
           />
 
+          <Button
+            variant="outline"
+            @click="thankYouDialogOpen = true"
+          >
+            <ReceiptText class="size-3.5 mr-1" />
+            生成感谢单
+          </Button>
+
           <AssistantTriggerButton
             label="AI 解读数据"
             tooltip="让 AI 助手分析当前周期的收益、弹幕、互动与粉丝波动原因"
@@ -355,5 +375,11 @@ onMounted(() => {
         :title-prefix="currentSummary.titlePrefix"
       />
     </div>
+
+    <ThankYouGeneratorDialog
+      v-model:open="thankYouDialogOpen"
+      mode="range"
+      :initial-range="thankYouDateRange"
+    />
   </div>
 </template>
