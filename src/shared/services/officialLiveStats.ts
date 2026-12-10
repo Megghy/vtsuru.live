@@ -1,7 +1,112 @@
+import md5 from 'md5'
 import { ref } from 'vue'
 
 import { getApiBiliRoomStats } from '@/api/generated/bili/bili'
 import { isTauri, tauriFetch } from '@/shared/platform'
+
+const BILI_CHROME_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36'
+
+const WBI_MIXIN_KEY_ENC_TAB = [
+  46, 47, 18, 2, 53, 8, 23, 32, 15, 50, 10, 31, 58, 3, 45, 35, 27, 43, 5, 49, 33, 9, 42, 19, 29, 28, 14, 39, 12, 38,
+  41, 13, 37, 48, 7, 16, 24, 55, 40, 61, 26, 17, 0, 1, 60, 51, 30, 4, 22, 25, 54, 21, 56, 59, 6, 63, 57, 62, 11, 36,
+  20, 34, 44, 52,
+]
+
+const WBI_KEY_TTL_MS = 60 * 60 * 1000
+
+interface WbiKeyPair {
+  imgKey: string
+  subKey: string
+  fetchedAt: number
+}
+
+let cachedWbiKeys: WbiKeyPair | null = null
+let pendingWbiKeys: Promise<WbiKeyPair> | null = null
+
+function createBiliHeaders(context: 'live' | 'main'): Record<string, string> {
+  const origin = context === 'live' ? 'https://live.bilibili.com' : 'https://www.bilibili.com'
+  return {
+    'User-Agent': BILI_CHROME_UA,
+    Accept: 'application/json, text/plain, */*',
+    'Accept-Language': 'zh-CN,zh;q=0.9',
+    'Sec-Ch-Ua': '"Chromium";v="136", "Google Chrome";v="136", "Not.A/Brand";v="99"',
+    'Sec-Ch-Ua-Mobile': '?0',
+    'Sec-Ch-Ua-Platform': '"Windows"',
+    'Sec-Fetch-Dest': 'empty',
+    'Sec-Fetch-Mode': 'cors',
+    'Sec-Fetch-Site': 'same-site',
+    Origin: origin,
+    Referer: `${origin}/`,
+  }
+}
+
+async function getAnonymousWbiKeys(): Promise<WbiKeyPair> {
+  const now = Date.now()
+  if (cachedWbiKeys && now - cachedWbiKeys.fetchedAt < WBI_KEY_TTL_MS) {
+    return cachedWbiKeys
+  }
+  if (pendingWbiKeys) {
+    return pendingWbiKeys
+  }
+
+  pendingWbiKeys = (async () => {
+    const resp = await tauriFetch('https://api.bilibili.com/x/web-interface/nav', {
+      method: 'GET',
+      headers: createBiliHeaders('main'),
+    })
+    if (!resp.ok) {
+      throw new Error(`nav HTTP ${resp.status}`)
+    }
+    const json = (await resp.json()) as {
+      data?: { wbi_img?: { img_url?: string; sub_url?: string } }
+    }
+    const imgUrl = json.data?.wbi_img?.img_url
+    const subUrl = json.data?.wbi_img?.sub_url
+    if (!imgUrl || !subUrl) {
+      throw new Error('nav 缺少 wbi_img')
+    }
+    const extractKey = (url: string) => url.slice(url.lastIndexOf('/') + 1, url.lastIndexOf('.'))
+    const pair: WbiKeyPair = {
+      imgKey: extractKey(imgUrl),
+      subKey: extractKey(subUrl),
+      fetchedAt: Date.now(),
+    }
+    cachedWbiKeys = pair
+    return pair
+  })()
+
+  try {
+    return await pendingWbiKeys
+  } finally {
+    pendingWbiKeys = null
+  }
+}
+
+async function signWbiQuery(params: Record<string, string | number>): Promise<string> {
+  const { imgKey, subKey } = await getAnonymousWbiKeys()
+  const orig = imgKey + subKey
+  const mixinKey = WBI_MIXIN_KEY_ENC_TAB.map((i) => orig[i]).join('').slice(0, 32)
+  const signedParams: Record<string, string> = {
+    ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])),
+    wts: String(Math.floor(Date.now() / 1000)),
+  }
+  const chrFilter = /[!'()*]/g
+  const query = Object.keys(signedParams)
+    .toSorted()
+    .map((key) => {
+      const value = signedParams[key].replace(chrFilter, '')
+      return `${encodeURIComponent(key)}=${encodeURIComponent(value)}`
+    })
+    .join('&')
+  const wRid = md5(query + mixinKey)
+  return `${query}&w_rid=${wRid}`
+}
+
+export function resetOfficialLiveStatsWbiCacheForTests() {
+  cachedWbiKeys = null
+  pendingWbiKeys = null
+}
 
 export interface OfficialLiveStats {
   /** 官方在线人数 (高能用户数/真实在线观众) */
@@ -53,16 +158,125 @@ export function updateOfficialStats(partial: Partial<OfficialLiveStats>) {
 
 let isFetching = false
 
+async function fetchOfficialLiveStatsLocally(roomId: number, uid?: number): Promise<void> {
+  const liveHeaders = createBiliHeaders('live')
+  let targetUid = uid && uid > 0 ? uid : 0
+
+  if (targetUid <= 0) {
+    try {
+      const initResp = await tauriFetch(
+        `https://api.live.bilibili.com/room/v1/Room/room_init?id=${roomId}`,
+        { method: 'GET', headers: liveHeaders },
+      )
+      const initJson = (await initResp.json()) as { code: number; data?: { uid?: number } }
+      if (initJson.code === 0 && initJson.data?.uid) {
+        targetUid = initJson.data.uid
+      }
+    } catch (e) {
+      console.warn('[OfficialLiveStats] 客户端直连 room_init 失败', e)
+    }
+  }
+
+  const partial: Partial<OfficialLiveStats> = {}
+  const promises: Promise<void>[] = []
+
+  if (targetUid > 0) {
+    promises.push(
+      (async () => {
+        try {
+          const r = await tauriFetch(
+            `https://api.live.bilibili.com/xlive/general-interface/v1/rank/getOnlineGoldRank?ruid=${targetUid}&roomId=${roomId}&page=1&pageSize=1`,
+            { method: 'GET', headers: liveHeaders },
+          )
+          const json = (await r.json()) as {
+            code: number
+            data?: { onlineNum?: number; onlineNumText?: string }
+          }
+          if (json.code === 0 && json.data) {
+            if (typeof json.data.onlineNum === 'number') partial.onlineRank = json.data.onlineNum
+            if (typeof json.data.onlineNumText === 'string') partial.onlineRankText = json.data.onlineNumText
+          }
+        } catch (e) {
+          console.warn('[OfficialLiveStats] 客户端直连 getOnlineGoldRank 失败', e)
+        }
+      })(),
+    )
+  }
+
+  promises.push(
+    (async () => {
+      let infoOk = false
+      try {
+        const signed = await signWbiQuery({ room_id: roomId })
+        const r = await tauriFetch(
+          `https://api.live.bilibili.com/xlive/web-room/v1/index/getInfoByRoom?${signed}`,
+          { method: 'GET', headers: liveHeaders },
+        )
+        const json = (await r.json()) as {
+          code: number
+          data?: {
+            like_info_v3?: { total_likes?: number }
+            watched_show?: { num?: number; text_large?: string; text_small?: string }
+            room_info?: { online?: number }
+          }
+        }
+        if (json.code === 0 && json.data) {
+          infoOk = true
+          if (typeof json.data.like_info_v3?.total_likes === 'number') {
+            partial.totalLikes = json.data.like_info_v3.total_likes
+          }
+          if (typeof json.data.watched_show?.num === 'number') {
+            partial.watchedCount = json.data.watched_show.num
+          }
+          const watchedText = json.data.watched_show?.text_large ?? json.data.watched_show?.text_small
+          if (typeof watchedText === 'string') {
+            partial.watchedText = watchedText
+          }
+          if (typeof json.data.room_info?.online === 'number') {
+            partial.popularity = json.data.room_info.online
+          }
+        } else if (json.code === -352) {
+          cachedWbiKeys = null
+        }
+      } catch (e) {
+        console.warn('[OfficialLiveStats] 客户端直连 getInfoByRoom 失败', e)
+      }
+
+      if (!infoOk) {
+        try {
+          const r = await tauriFetch(
+            `https://api.live.bilibili.com/room/v1/Room/get_info?room_id=${roomId}`,
+            { method: 'GET', headers: liveHeaders },
+          )
+          const json = (await r.json()) as { code: number; data?: { online?: number } }
+          if (json.code === 0 && typeof json.data?.online === 'number') {
+            partial.popularity = json.data.online
+          }
+        } catch (e) {
+          console.warn('[OfficialLiveStats] 客户端直连 get_info 失败', e)
+        }
+      }
+    })(),
+  )
+
+  await Promise.allSettled(promises)
+  updateOfficialStats(partial)
+}
+
 /**
  * 获取官方直播间实时统计数据
- * 优先走后端统一代理接口（规避跨域与风控），客户端环境下若接口失败则走客户端无跨域直连兜底
+ * Tauri 桌面端直接在本机匿名调用 B 站接口（不经服务端）；网页端/OBS 受 CORS 限制走后端聚合接口
  */
 export async function fetchOfficialLiveStats(roomId: number, uid?: number): Promise<OfficialLiveStats> {
   if (!roomId || isFetching) return officialLiveStats.value
   isFetching = true
 
   try {
-    // 1. 优先调用后端统一接口
+    if (isTauri()) {
+      await fetchOfficialLiveStatsLocally(roomId, uid)
+      return officialLiveStats.value
+    }
+
     const res = await getApiBiliRoomStats({
       roomId,
       uid: uid || 0,
@@ -77,65 +291,11 @@ export async function fetchOfficialLiveStats(roomId: number, uid?: number): Prom
         watchedCount: res.data.watchedCount ?? null,
         watchedText: res.data.watchedText ?? null,
       })
-      return officialLiveStats.value
     }
   } catch (err) {
-    console.warn('[OfficialLiveStats] 后端 room-stats 请求异常，尝试客户端兜底', err)
+    console.warn('[OfficialLiveStats] 后端 room-stats 请求异常', err)
   } finally {
     isFetching = false
-  }
-
-  // 2. 客户端原生兜底（仅在 Tauri 桌面端环境下）
-  if (isTauri()) {
-    try {
-      const promises: Promise<void>[] = []
-
-      // 高能榜人数
-      if (uid && uid > 0) {
-        promises.push(
-          (async () => {
-            try {
-              const r = await tauriFetch(
-                `https://api.live.bilibili.com/xlive/general-interface/v1/rank/getOnlineGoldRank?ruid=${uid}&roomId=${roomId}&page=1&pageSize=1`,
-                { method: 'GET' },
-              )
-              const json = (await r.json()) as { code: number; data?: { onlineNum?: number; onlineNumText?: string } }
-              if (json.code === 0 && json.data) {
-                updateOfficialStats({
-                  onlineRank: json.data.onlineNum ?? null,
-                  onlineRankText: json.data.onlineNumText ?? null,
-                })
-              }
-            } catch (e) {
-              console.warn('[OfficialLiveStats] 客户端直连 getOnlineGoldRank 失败', e)
-            }
-          })(),
-        )
-      }
-
-      // 房间基本信息（人气）
-      promises.push(
-        (async () => {
-          try {
-            const r = await tauriFetch(`https://api.live.bilibili.com/room/v1/Room/get_info?room_id=${roomId}`, {
-              method: 'GET',
-            })
-            const json = (await r.json()) as { code: number; data?: { online?: number } }
-            if (json.code === 0 && json.data?.online !== undefined) {
-              updateOfficialStats({
-                popularity: json.data.online,
-              })
-            }
-          } catch (e) {
-            console.warn('[OfficialLiveStats] 客户端直连 get_info 失败', e)
-          }
-        })(),
-      )
-
-      await Promise.allSettled(promises)
-    } catch (e) {
-      console.warn('[OfficialLiveStats] 客户端直连兜底失败', e)
-    }
   }
 
   return officialLiveStats.value
