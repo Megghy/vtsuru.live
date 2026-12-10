@@ -1,241 +1,515 @@
-import type { Component } from 'vue'
-import { defineAsyncComponent, markRaw } from 'vue'
+import type {
+  AllGamepadConfigs,
+  GamepadBodyOption,
+  GamepadColorPalette,
+  GamepadGlyphSpec,
+  GamepadModelId,
+  GamepadRenderStyle,
+  GamepadStickIndicatorMode,
+  GamepadType,
+  LogicalButton,
+} from '@/shared/types/gamepad'
 
-import type { AllGamepadConfigs, GamepadType } from '@/shared/types/gamepad'
-
-const asyncSvg = (loader: () => Promise<{ default: Component }> | Promise<Component>) =>
-  markRaw(defineAsyncComponent(loader as () => Promise<Component>))
-
-// 按需懒加载手柄底壳 SVG，避免将 1.9MB 全部底壳静态打入初始 store chunk
-const PS5BodyWhiteComp = asyncSvg(() => import('@/assets/controller/Body/DS/DualSense VSCView SVG.svg?component'))
-const PS5BodyRedComp = asyncSvg(() => import('@/assets/controller/Body/DS/DualSense VSCView SVG Cosmic Red.svg?component'))
-const PS5BodyPurpleComp = asyncSvg(
-  () => import('@/assets/controller/Body/DS/DualSense VSCView SVG Galactic Purple.svg?component'),
-)
-const PS5BodyBlackComp = asyncSvg(
-  () => import('@/assets/controller/Body/DS/DualSense VSCView SVG Midnight Black.svg?component'),
-)
-const PS5BodyPinkComp = asyncSvg(() => import('@/assets/controller/Body/DS/DualSense VSCView SVG Nova Pink.svg?component'))
-const PS4V2BodyWhiteComp = asyncSvg(() => import('@/assets/controller/Body/DS4/DS4 V2 VSC SVG - Glacier White.svg?component'))
-const PS4V2BodyGoldComp = asyncSvg(() => import('@/assets/controller/Body/DS4/DS4 V2 VSC SVG - Gold.svg?component'))
-const PS4V2BodyRedComp = asyncSvg(() => import('@/assets/controller/Body/DS4/DS4 V2 VSC SVG - Magma Red.svg?component'))
-const PS4V2BodyBlueComp = asyncSvg(() => import('@/assets/controller/Body/DS4/DS4 V2 VSC SVG - Midnight Blue.svg?component'))
-const PS4V2BodyBlackComp = asyncSvg(() => import('@/assets/controller/Body/DS4/DS4 V2 VSC SVG.svg?component'))
-const PS4BodyFrontComp = asyncSvg(() => import('@/assets/controller/Body/DS4/DS4 VSC Front SVG.svg?component'))
-const PS4BodyBlackComp = asyncSvg(() => import('@/assets/controller/Body/DS4/DS4 VSC SVG.svg?component'))
-const SwitchProBodyComp = asyncSvg(
-  () => import('@/assets/controller/Body/SwitchPro/Switch Pro Controller VSCView.svg?component'),
-)
-const XboxBodyBlackComp = asyncSvg(
-  () => import('@/assets/controller/Body/Xbox/XboxOneColor/Xbox One Controller VSCView Black.svg?component'),
-)
-const XboxBodyWhiteComp = asyncSvg(
-  () => import('@/assets/controller/Body/Xbox/XboxOneColor/Xbox One Controller VSCView White.svg?component'),
-)
-const XboxBodyBlueComp = asyncSvg(
-  () => import('@/assets/controller/Body/Xbox/XboxOneColor/Xbox One S Controller VSCView Blue.svg?component'),
-)
-const XboxBodyRedComp = asyncSvg(
-  () => import('@/assets/controller/Body/Xbox/XboxOneColor/Xbox One S Controller VSCView Red.svg?component'),
-)
-const XboxSXBlackComp = asyncSvg(
-  () => import('@/assets/controller/Body/Xbox/XboxSeriesXColor/Xbox Series X Controller VSCView Black.svg?component'),
-)
-const XboxSXBlueComp = asyncSvg(
-  () => import('@/assets/controller/Body/Xbox/XboxSeriesXColor/Xbox Series X Controller VSCView Blue.svg?component'),
-)
-const XboxSXRedComp = asyncSvg(
-  () => import('@/assets/controller/Body/Xbox/XboxSeriesXColor/Xbox Series X Controller VSCView Red.svg?component'),
-)
-const XboxSXWhiteComp = asyncSvg(
-  () => import('@/assets/controller/Body/Xbox/XboxSeriesXColor/Xbox Series X Controller VSCView White.svg?component'),
-)
-
-export interface BodyOptionConfig {
-  id: string
-  name: string
-  body: Component
-  defaultViewBox: string
-  aspectRatio: string
+// 4 款轻量拆件 3D GLB 模型（合计 ~680 KB），按需异步加载
+const MODEL_LOADERS: Record<GamepadModelId, () => Promise<{ default: string }>> = {
+  xbox: () => import('@/assets/gamepad-models/xbox.glb?url'),
+  dualsense: () => import('@/assets/gamepad-models/dualsense.glb?url'),
+  dualshock4: () => import('@/assets/gamepad-models/dualshock4.glb?url'),
+  'switch-pro': () => import('@/assets/gamepad-models/switch-pro.glb?url'),
 }
 
-// --- 手柄底壳选项列表 ---
+export async function loadGamepadModelUrl(modelId: GamepadModelId): Promise<string> {
+  const mod = await MODEL_LOADERS[modelId]()
+  return mod.default
+}
 
-export const controllerBodies: Record<GamepadType, BodyOptionConfig[]> = {
+export const GAMEPAD_RENDER_STYLE_OPTIONS: {
+  value: GamepadRenderStyle
+  label: string
+  description: string
+}[] = [
+  { value: 'flat', label: '极简平面', description: '纯平色块 + 锐利外描边，摇杆保留立体旋转' },
+  { value: 'matte', label: '哑光 3D', description: '无油光漫反射立体质感，层次柔和' },
+  { value: 'cel', label: '2.5D 赛璐璐', description: '两阶明暗插画光影 + 矢量结构描边' },
+  { value: 'wireframe', label: '半透明线框', description: '通透轮廓线框，极低画面遮挡' },
+]
+
+export const GAMEPAD_STICK_INDICATOR_OPTIONS: {
+  value: GamepadStickIndicatorMode
+  label: string
+}[] = [
+  { value: 'both', label: '光弧 + 变色' },
+  { value: 'tint', label: '强度变色' },
+  { value: 'arc', label: '外圈光弧' },
+  { value: 'none', label: '仅立体旋转' },
+]
+
+// --- 各体系按键丝印配置 ---
+
+const XBOX_GLYPHS_DARK: Partial<Record<LogicalButton, GamepadGlyphSpec>> = {
+  ACTION_DOWN: { symbol: 'A', color: '#4ade80', activeColor: '#ffffff' },
+  ACTION_RIGHT: { symbol: 'B', color: '#f87171', activeColor: '#ffffff' },
+  ACTION_LEFT: { symbol: 'X', color: '#60a5fa', activeColor: '#ffffff' },
+  ACTION_UP: { symbol: 'Y', color: '#facc15', activeColor: '#ffffff' },
+  SELECT: { symbol: 'view', color: '#94a3b8', activeColor: '#ffffff' },
+  START: { symbol: 'menu', color: '#94a3b8', activeColor: '#ffffff' },
+  HOME: { symbol: 'xbox', color: '#e2e8f0', activeColor: '#ffffff' },
+}
+
+const XBOX_GLYPHS_LIGHT: Partial<Record<LogicalButton, GamepadGlyphSpec>> = {
+  ACTION_DOWN: { symbol: 'A', color: '#16a34a', activeColor: '#ffffff' },
+  ACTION_RIGHT: { symbol: 'B', color: '#dc2626', activeColor: '#ffffff' },
+  ACTION_LEFT: { symbol: 'X', color: '#2563eb', activeColor: '#ffffff' },
+  ACTION_UP: { symbol: 'Y', color: '#ca8a04', activeColor: '#ffffff' },
+  SELECT: { symbol: 'view', color: '#475569', activeColor: '#ffffff' },
+  START: { symbol: 'menu', color: '#475569', activeColor: '#ffffff' },
+  HOME: { symbol: 'xbox', color: '#334155', activeColor: '#ffffff' },
+}
+
+const PS_GLYPHS_LIGHT: Partial<Record<LogicalButton, GamepadGlyphSpec>> = {
+  ACTION_DOWN: { symbol: 'cross', color: '#475569', activeColor: '#ffffff' },
+  ACTION_RIGHT: { symbol: 'circle', color: '#475569', activeColor: '#ffffff' },
+  ACTION_LEFT: { symbol: 'square', color: '#475569', activeColor: '#ffffff' },
+  ACTION_UP: { symbol: 'triangle', color: '#475569', activeColor: '#ffffff' },
+  HOME: { symbol: 'ps', color: '#94a3b8', activeColor: '#ffffff' },
+}
+
+const PS_GLYPHS_COLORED: Partial<Record<LogicalButton, GamepadGlyphSpec>> = {
+  ACTION_DOWN: { symbol: 'cross', color: '#60a5fa', activeColor: '#ffffff' },
+  ACTION_RIGHT: { symbol: 'circle', color: '#fb7185', activeColor: '#ffffff' },
+  ACTION_LEFT: { symbol: 'square', color: '#e879f9', activeColor: '#ffffff' },
+  ACTION_UP: { symbol: 'triangle', color: '#34d399', activeColor: '#ffffff' },
+  HOME: { symbol: 'ps', color: '#cbd5e1', activeColor: '#ffffff' },
+}
+
+const SWITCH_GLYPHS_DARK: Partial<Record<LogicalButton, GamepadGlyphSpec>> = {
+  ACTION_DOWN: { symbol: 'B', color: '#e2e8f0', activeColor: '#ffffff' },
+  ACTION_RIGHT: { symbol: 'A', color: '#e2e8f0', activeColor: '#ffffff' },
+  ACTION_LEFT: { symbol: 'Y', color: '#e2e8f0', activeColor: '#ffffff' },
+  ACTION_UP: { symbol: 'X', color: '#e2e8f0', activeColor: '#ffffff' },
+  SELECT: { symbol: 'minus', color: '#cbd5e1', activeColor: '#ffffff' },
+  START: { symbol: 'plus', color: '#cbd5e1', activeColor: '#ffffff' },
+  HOME: { symbol: 'home', color: '#cbd5e1', activeColor: '#ffffff' },
+}
+
+const SWITCH_GLYPHS_LIGHT: Partial<Record<LogicalButton, GamepadGlyphSpec>> = {
+  ACTION_DOWN: { symbol: 'B', color: '#334155', activeColor: '#ffffff' },
+  ACTION_RIGHT: { symbol: 'A', color: '#334155', activeColor: '#ffffff' },
+  ACTION_LEFT: { symbol: 'Y', color: '#334155', activeColor: '#ffffff' },
+  ACTION_UP: { symbol: 'X', color: '#334155', activeColor: '#ffffff' },
+  SELECT: { symbol: 'minus', color: '#475569', activeColor: '#ffffff' },
+  START: { symbol: 'plus', color: '#475569', activeColor: '#ffffff' },
+  HOME: { symbol: 'home', color: '#475569', activeColor: '#ffffff' },
+}
+
+function createPalette(base: GamepadColorPalette): GamepadColorPalette {
+  return base
+}
+
+export const controllerBodies: Record<GamepadType, GamepadBodyOption[]> = {
   xbox: [
     {
       id: 'xsx-black',
-      name: 'Xbox Series X 经典黑',
-      body: XboxSXBlackComp,
-      defaultViewBox: '0 0 1534.73 954.01',
-      aspectRatio: '1534.73 / 954.01',
+      name: 'Xbox 经典碳黑',
+      modelId: 'xbox',
+      aspectRatio: '16 / 10',
+      palette: createPalette({
+        topShell: '#1e222a',
+        bottomShell: '#12151b',
+        extra: '#161a21',
+        touchpad: '#1e222a',
+        button: '#141820',
+        dpad: '#272d38',
+        stick: '#2b3240',
+        ring: '#3b4456',
+        cap: '#1b2029',
+        bumper: '#2b3240',
+        trigger: '#202632',
+        outline: '#4b5568',
+        buttonOutline: '#4b5568',
+        crease: '#3e4758',
+        defaultAccent: '#38bdf8',
+        triggerAccent: '#f43f5e',
+        glyphs: XBOX_GLYPHS_DARK,
+      }),
     },
     {
       id: 'xsx-white',
-      name: 'Xbox Series X 冰雪白',
-      body: XboxSXWhiteComp,
-      defaultViewBox: '0 0 1534.73 954.01',
-      aspectRatio: '1534.73 / 954.01',
+      name: 'Xbox 冰雪白',
+      modelId: 'xbox',
+      aspectRatio: '16 / 10',
+      palette: createPalette({
+        topShell: '#f4f6f9',
+        bottomShell: '#242933',
+        extra: '#d8dee8',
+        touchpad: '#f4f6f9',
+        button: '#e8edf4',
+        dpad: '#252a34',
+        stick: '#2b313e',
+        ring: '#3f4859',
+        cap: '#1d222b',
+        bumper: '#252a34',
+        trigger: '#1d222b',
+        outline: '#1e2430',
+        buttonOutline: '#64748b',
+        crease: '#94a3b8',
+        defaultAccent: '#0284c7',
+        triggerAccent: '#e11d48',
+        glyphs: XBOX_GLYPHS_LIGHT,
+      }),
     },
     {
       id: 'xsx-blue',
-      name: 'Xbox Series X 极光蓝',
-      body: XboxSXBlueComp,
-      defaultViewBox: '0 0 1534.73 954.01',
-      aspectRatio: '1534.73 / 954.01',
+      name: 'Xbox 极光蓝',
+      modelId: 'xbox',
+      aspectRatio: '16 / 10',
+      palette: createPalette({
+        topShell: '#1d5bbf',
+        bottomShell: '#f1f5f9',
+        extra: '#154494',
+        touchpad: '#1d5bbf',
+        button: '#141923',
+        dpad: '#162033',
+        stick: '#1c2a44',
+        ring: '#2a3d61',
+        cap: '#152035',
+        bumper: '#183772',
+        trigger: '#13264c',
+        outline: '#0f2247',
+        buttonOutline: '#60a5fa',
+        crease: '#3b82f6',
+        defaultAccent: '#38bdf8',
+        triggerAccent: '#fb7185',
+        glyphs: XBOX_GLYPHS_DARK,
+      }),
     },
     {
       id: 'xsx-red',
-      name: 'Xbox Series X 脉冲红',
-      body: XboxSXRedComp,
-      defaultViewBox: '0 0 1534.73 954.01',
-      aspectRatio: '1534.73 / 954.01',
-    },
-    {
-      id: 'xb1-black',
-      name: 'Xbox One 黑色',
-      body: XboxBodyBlackComp,
-      defaultViewBox: '0 0 1543.24 956.31',
-      aspectRatio: '1543.24 / 956.31',
-    },
-    {
-      id: 'xb1-white',
-      name: 'Xbox One 白色',
-      body: XboxBodyWhiteComp,
-      defaultViewBox: '0 0 1543.24 956.31',
-      aspectRatio: '1543.24 / 956.31',
-    },
-    {
-      id: 'xb1s-blue',
-      name: 'Xbox One S 蓝色',
-      body: XboxBodyBlueComp,
-      defaultViewBox: '0 0 1543.24 956.31',
-      aspectRatio: '1543.24 / 956.31',
-    },
-    {
-      id: 'xb1s-red',
-      name: 'Xbox One S 红色',
-      body: XboxBodyRedComp,
-      defaultViewBox: '0 0 1543.24 956.31',
-      aspectRatio: '1543.24 / 956.31',
+      name: 'Xbox 脉冲红',
+      modelId: 'xbox',
+      aspectRatio: '16 / 10',
+      palette: createPalette({
+        topShell: '#c82838',
+        bottomShell: '#f1f5f9',
+        extra: '#991b29',
+        touchpad: '#c82838',
+        button: '#191920',
+        dpad: '#221c22',
+        stick: '#2b242a',
+        ring: '#40343e',
+        cap: '#1b171b',
+        bumper: '#261f25',
+        trigger: '#1b161b',
+        outline: '#4c1119',
+        buttonOutline: '#fda4af',
+        crease: '#f43f5e',
+        defaultAccent: '#38bdf8',
+        triggerAccent: '#facc15',
+        glyphs: XBOX_GLYPHS_DARK,
+      }),
     },
   ],
   ps: [
     {
       id: 'ps5-white',
       name: 'PS5 DualSense 经典白',
-      body: PS5BodyWhiteComp,
-      defaultViewBox: '0 0 544.707 302.911',
-      aspectRatio: '544.707 / 302.911',
+      modelId: 'dualsense',
+      aspectRatio: '16 / 10',
+      palette: createPalette({
+        topShell: '#f4f6f9',
+        bottomShell: '#1e222b',
+        extra: '#151820',
+        touchpad: '#ffffff',
+        button: '#eef2f7',
+        dpad: '#e7ecf3',
+        stick: '#2c3240',
+        ring: '#3c4557',
+        cap: '#1c2029',
+        bumper: '#252a36',
+        trigger: '#1c2029',
+        outline: '#14171f',
+        buttonOutline: '#64748b',
+        crease: '#94a3b8',
+        defaultAccent: '#38bdf8',
+        triggerAccent: '#f43f5e',
+        glyphs: PS_GLYPHS_LIGHT,
+      }),
     },
     {
       id: 'ps5-black',
       name: 'PS5 DualSense 午夜黑',
-      body: PS5BodyBlackComp,
-      defaultViewBox: '0 0 544.707 302.911',
-      aspectRatio: '544.707 / 302.911',
+      modelId: 'dualsense',
+      aspectRatio: '16 / 10',
+      palette: createPalette({
+        topShell: '#1e222a',
+        bottomShell: '#12151b',
+        extra: '#161a21',
+        touchpad: '#252a34',
+        button: '#161a22',
+        dpad: '#252b37',
+        stick: '#2c3342',
+        ring: '#3e475b',
+        cap: '#1a1f28',
+        bumper: '#2b3240',
+        trigger: '#202632',
+        outline: '#4b5568',
+        buttonOutline: '#525e75',
+        crease: '#475569',
+        defaultAccent: '#38bdf8',
+        triggerAccent: '#f43f5e',
+        glyphs: PS_GLYPHS_COLORED,
+      }),
     },
     {
       id: 'ps5-red',
       name: 'PS5 DualSense 星云红',
-      body: PS5BodyRedComp,
-      defaultViewBox: '0 0 544.707 302.911',
-      aspectRatio: '544.707 / 302.911',
+      modelId: 'dualsense',
+      aspectRatio: '16 / 10',
+      palette: createPalette({
+        topShell: '#b9244a',
+        bottomShell: '#191b22',
+        extra: '#13151b',
+        touchpad: '#c82b53',
+        button: '#991b3c',
+        dpad: '#a51e42',
+        stick: '#29222b',
+        ring: '#3e3341',
+        cap: '#1b161d',
+        bumper: '#262029',
+        trigger: '#1d1820',
+        outline: '#4a0d1f',
+        buttonOutline: '#fda4af',
+        crease: '#f472b6',
+        defaultAccent: '#38bdf8',
+        triggerAccent: '#facc15',
+        glyphs: PS_GLYPHS_COLORED,
+      }),
     },
     {
       id: 'ps5-purple',
       name: 'PS5 DualSense 星河紫',
-      body: PS5BodyPurpleComp,
-      defaultViewBox: '0 0 544.707 302.911',
-      aspectRatio: '544.707 / 302.911',
+      modelId: 'dualsense',
+      aspectRatio: '16 / 10',
+      palette: createPalette({
+        topShell: '#6847b8',
+        bottomShell: '#1b1a26',
+        extra: '#14131e',
+        touchpad: '#7553c7',
+        button: '#55389c',
+        dpad: '#5d3ea8',
+        stick: '#282538',
+        ring: '#3d3954',
+        cap: '#1c1a29',
+        bumper: '#29253b',
+        trigger: '#1e1b2d',
+        outline: '#2b1b54',
+        buttonOutline: '#c4b5fd',
+        crease: '#a78bfa',
+        defaultAccent: '#38bdf8',
+        triggerAccent: '#f43f5e',
+        glyphs: PS_GLYPHS_COLORED,
+      }),
     },
     {
       id: 'ps5-pink',
       name: 'PS5 DualSense 新星粉',
-      body: PS5BodyPinkComp,
-      defaultViewBox: '0 0 544.707 302.911',
-      aspectRatio: '544.707 / 302.911',
-    },
-    {
-      id: 'ps4-black',
-      name: 'PS4 黑色',
-      body: PS4BodyBlackComp,
-      defaultViewBox: '0 0 544.707 302.911',
-      aspectRatio: '544.707 / 302.911',
-    },
-    {
-      id: 'ps4-front',
-      name: 'PS4 正面视图',
-      body: PS4BodyFrontComp,
-      defaultViewBox: '0 0 544.707 302.911',
-      aspectRatio: '544.707 / 302.911',
+      modelId: 'dualsense',
+      aspectRatio: '16 / 10',
+      palette: createPalette({
+        topShell: '#e0588d',
+        bottomShell: '#1e1a24',
+        extra: '#16131b',
+        touchpad: '#ec669a',
+        button: '#c8487a',
+        dpad: '#d24d81',
+        stick: '#2c242e',
+        ring: '#423645',
+        cap: '#1e1820',
+        bumper: '#2a222d',
+        trigger: '#1f1922',
+        outline: '#5e1a38',
+        buttonOutline: '#fbcfe8',
+        crease: '#f9a8d4',
+        defaultAccent: '#38bdf8',
+        triggerAccent: '#facc15',
+        glyphs: PS_GLYPHS_COLORED,
+      }),
     },
     {
       id: 'ps4-v2-black',
-      name: 'PS4 V2 黑色',
-      body: PS4V2BodyBlackComp,
-      defaultViewBox: '0 0 544.707 302.911',
-      aspectRatio: '544.707 / 302.911',
+      name: 'PS4 DualShock 4 经典黑',
+      modelId: 'dualshock4',
+      aspectRatio: '16 / 10',
+      palette: createPalette({
+        topShell: '#20242d',
+        bottomShell: '#13161d',
+        extra: '#171b22',
+        touchpad: '#2a303c',
+        button: '#171b23',
+        dpad: '#242a35',
+        stick: '#2c3342',
+        ring: '#3f485c',
+        cap: '#1a1f28',
+        bumper: '#2a3140',
+        trigger: '#202632',
+        outline: '#4b5568',
+        buttonOutline: '#525e75',
+        crease: '#475569',
+        defaultAccent: '#38bdf8',
+        triggerAccent: '#f43f5e',
+        glyphs: PS_GLYPHS_COLORED,
+      }),
     },
     {
       id: 'ps4-v2-white',
-      name: 'PS4 V2 冰川白',
-      body: PS4V2BodyWhiteComp,
-      defaultViewBox: '0 0 544.707 302.911',
-      aspectRatio: '544.707 / 302.911',
+      name: 'PS4 DualShock 4 冰川白',
+      modelId: 'dualshock4',
+      aspectRatio: '16 / 10',
+      palette: createPalette({
+        topShell: '#f4f6f9',
+        bottomShell: '#242934',
+        extra: '#dce2ec',
+        touchpad: '#e8edf5',
+        button: '#222631',
+        dpad: '#222631',
+        stick: '#2c3240',
+        ring: '#3e475a',
+        cap: '#1c2029',
+        bumper: '#252a36',
+        trigger: '#1c2029',
+        outline: '#14171f',
+        buttonOutline: '#64748b',
+        crease: '#94a3b8',
+        defaultAccent: '#38bdf8',
+        triggerAccent: '#f43f5e',
+        glyphs: PS_GLYPHS_COLORED,
+      }),
     },
     {
       id: 'ps4-v2-red',
-      name: 'PS4 V2 熔岩红',
-      body: PS4V2BodyRedComp,
-      defaultViewBox: '0 0 544.707 302.911',
-      aspectRatio: '544.707 / 302.911',
-    },
-    {
-      id: 'ps4-v2-blue',
-      name: 'PS4 V2 午夜蓝',
-      body: PS4V2BodyBlueComp,
-      defaultViewBox: '0 0 544.707 302.911',
-      aspectRatio: '544.707 / 302.911',
-    },
-    {
-      id: 'ps4-v2-gold',
-      name: 'PS4 V2 金色',
-      body: PS4V2BodyGoldComp,
-      defaultViewBox: '0 0 544.707 302.911',
-      aspectRatio: '544.707 / 302.911',
+      name: 'PS4 DualShock 4 熔岩红',
+      modelId: 'dualshock4',
+      aspectRatio: '16 / 10',
+      palette: createPalette({
+        topShell: '#c42434',
+        bottomShell: '#181920',
+        extra: '#14151b',
+        touchpad: '#26242b',
+        button: '#1b181f',
+        dpad: '#241e26',
+        stick: '#2c252e',
+        ring: '#423645',
+        cap: '#1b171d',
+        bumper: '#29222b',
+        trigger: '#1f1a22',
+        outline: '#4f0f1a',
+        buttonOutline: '#fda4af',
+        crease: '#f43f5e',
+        defaultAccent: '#38bdf8',
+        triggerAccent: '#facc15',
+        glyphs: PS_GLYPHS_COLORED,
+      }),
     },
   ],
   nintendo: [
     {
       id: 'switch-pro',
-      name: 'Switch Pro 经典黑',
-      body: SwitchProBodyComp,
-      defaultViewBox: '0 0 1200 780',
-      aspectRatio: '1200 / 780',
+      name: 'Switch Pro 石墨黑',
+      modelId: 'switch-pro',
+      aspectRatio: '16 / 10',
+      palette: createPalette({
+        topShell: '#2a303c',
+        bottomShell: '#191d25',
+        extra: '#1d222b',
+        touchpad: '#2a303c',
+        button: '#1c202a',
+        dpad: '#242a36',
+        stick: '#343c4d',
+        ring: '#475268',
+        cap: '#202530',
+        bumper: '#343c4b',
+        trigger: '#222733',
+        outline: '#525e75',
+        buttonOutline: '#525e75',
+        crease: '#475569',
+        defaultAccent: '#38bdf8',
+        triggerAccent: '#f43f5e',
+        glyphs: SWITCH_GLYPHS_DARK,
+      }),
+    },
+    {
+      id: 'switch-pro-white',
+      name: 'Switch Pro 霜雪白',
+      modelId: 'switch-pro',
+      aspectRatio: '16 / 10',
+      palette: createPalette({
+        topShell: '#f3f5f8',
+        bottomShell: '#252a35',
+        extra: '#dce2ec',
+        touchpad: '#f3f5f8',
+        button: '#e4eaf2',
+        dpad: '#252b36',
+        stick: '#2d3442',
+        ring: '#40495c',
+        cap: '#1d222c',
+        bumper: '#29303d',
+        trigger: '#1f2430',
+        outline: '#1e2430',
+        buttonOutline: '#64748b',
+        crease: '#94a3b8',
+        defaultAccent: '#0284c7',
+        triggerAccent: '#e11d48',
+        glyphs: SWITCH_GLYPHS_LIGHT,
+      }),
     },
   ],
 }
 
-// --- 手柄类型默认配置 ---
+// 兼容历史旧版 bodyId（确保已保存在 OBS URL 或场景里的旧链接正常回退到最匹配外观）
+const LEGACY_BODY_ALIASES: Record<string, string> = {
+  'xb1-black': 'xsx-black',
+  'xb1-white': 'xsx-white',
+  'xb1s-blue': 'xsx-blue',
+  'xb1s-red': 'xsx-red',
+  'ps4-black': 'ps4-v2-black',
+  'ps4-front': 'ps4-v2-black',
+  'ps4-v2-blue': 'ps4-v2-black',
+  'ps4-v2-gold': 'ps4-v2-white',
+}
+
+export function resolveGamepadBody(type: GamepadType, bodyId?: string | null): GamepadBodyOption {
+  const list = controllerBodies[type] || controllerBodies.xbox
+  if (bodyId) {
+    const mapped = LEGACY_BODY_ALIASES[bodyId] ?? bodyId
+    const match = list.find((item) => item.id === mapped || item.name === bodyId)
+    if (match) return match
+  }
+  return list[0]
+}
 
 export const gamepadConfigs: AllGamepadConfigs = {
   xbox: {
     name: 'Xbox Wireless Controller',
-    bodySvg: XboxSXBlackComp,
-    aspectRatio: '1534.73 / 954.01',
-    defaultViewBox: '0 0 1534.73 954.01',
+    defaultModelId: 'xbox',
+    defaultBodyId: 'xsx-black',
+    aspectRatio: '16 / 10',
+    triggerLabels: ['LT', 'RT'],
+    bumperLabels: ['LB', 'RB'],
   },
   ps: {
     name: 'PlayStation DualSense / DualShock',
-    bodySvg: PS5BodyWhiteComp,
-    aspectRatio: '544.707 / 302.911',
-    defaultViewBox: '0 0 544.707 302.911',
+    defaultModelId: 'dualsense',
+    defaultBodyId: 'ps5-white',
+    aspectRatio: '16 / 10',
+    triggerLabels: ['L2', 'R2'],
+    bumperLabels: ['L1', 'R1'],
   },
   nintendo: {
     name: 'Nintendo Switch Pro Controller',
-    bodySvg: SwitchProBodyComp,
-    aspectRatio: '1200 / 780',
-    defaultViewBox: '0 0 1200 780',
+    defaultModelId: 'switch-pro',
+    defaultBodyId: 'switch-pro',
+    aspectRatio: '16 / 10',
+    triggerLabels: ['ZL', 'ZR'],
+    bumperLabels: ['L', 'R'],
   },
 }

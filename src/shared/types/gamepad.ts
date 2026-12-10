@@ -1,5 +1,3 @@
-import type { Component } from 'vue'
-
 // 统一标准手柄逻辑按键定义
 export const LogicalButtonsList = [
   'ACTION_DOWN', // Xbox A / PS Cross / Nintendo B
@@ -10,7 +8,7 @@ export const LogicalButtonsList = [
   'RIGHT_SHOULDER_1', // RB / R1 / R
   'LEFT_SHOULDER_2', // LT / L2 / ZL (线性触发器)
   'RIGHT_SHOULDER_2', // RT / R2 / ZR (线性触发器)
-  'SELECT', // Xbox View / PS Share/Create / Nintendo -
+  'SELECT', // Xbox View / PS Create/Share / Nintendo -
   'START', // Xbox Menu / PS Options / Nintendo +
   'LEFT_STICK_PRESS', // L3
   'RIGHT_STICK_PRESS', // R3
@@ -18,23 +16,86 @@ export const LogicalButtonsList = [
   'DPAD_DOWN', // 十字键 下
   'DPAD_LEFT', // 十字键 左
   'DPAD_RIGHT', // 十字键 右
-  'HOME', // Guide / Home / PS
+  'HOME', // Guide / PS / Home
   'PS_TOUCHPAD', // PS 触摸板点击
-  'NINTENDO_CAPTURE', // 任天堂截图键
+  'NINTENDO_CAPTURE', // Switch 截图 / DualSense Mute
 ] as const
 
 export type LogicalButton = (typeof LogicalButtonsList)[number]
 
 export type LogicalStickName = 'LEFT_STICK' | 'RIGHT_STICK'
 
-export interface GamepadConfig {
-  name: string
-  bodySvg: Component
-  aspectRatio: string // 宽高比，例如 '1543.24 / 956.31'
-  defaultViewBox: string
+export type GamepadType = 'xbox' | 'ps' | 'nintendo'
+
+export type GamepadModelId = 'xbox' | 'dualsense' | 'dualshock4' | 'switch-pro'
+
+export const GamepadRenderStyles = ['flat', 'matte', 'cel', 'wireframe'] as const
+
+export type GamepadRenderStyle = (typeof GamepadRenderStyles)[number]
+
+export const GamepadStickIndicatorModes = ['both', 'tint', 'arc', 'none'] as const
+
+export type GamepadStickIndicatorMode = (typeof GamepadStickIndicatorModes)[number]
+
+export type GamepadGlyphKind =
+  | 'A'
+  | 'B'
+  | 'X'
+  | 'Y'
+  | 'cross'
+  | 'circle'
+  | 'square'
+  | 'triangle'
+  | 'view'
+  | 'menu'
+  | 'minus'
+  | 'plus'
+  | 'ps'
+  | 'xbox'
+  | 'home'
+
+export interface GamepadGlyphSpec {
+  symbol: GamepadGlyphKind
+  color: string
+  activeColor?: string
 }
 
-export type GamepadType = 'xbox' | 'ps' | 'nintendo'
+export interface GamepadColorPalette {
+  topShell: string
+  bottomShell: string
+  extra: string
+  touchpad: string
+  button: string
+  dpad: string
+  stick: string
+  ring: string
+  cap: string
+  bumper: string
+  trigger: string
+  outline: string
+  buttonOutline: string
+  crease: string
+  defaultAccent: string
+  triggerAccent: string
+  glyphs: Partial<Record<LogicalButton, GamepadGlyphSpec>>
+}
+
+export interface GamepadBodyOption {
+  id: string
+  name: string
+  modelId: GamepadModelId
+  palette: GamepadColorPalette
+  aspectRatio: string
+}
+
+export interface GamepadConfig {
+  name: string
+  defaultModelId: GamepadModelId
+  defaultBodyId: string
+  aspectRatio: string
+  triggerLabels: [string, string]
+  bumperLabels: [string, string]
+}
 
 export type AllGamepadConfigs = Record<GamepadType, GamepadConfig>
 
@@ -66,4 +127,5 @@ export interface GamepadConnectionInfo {
   id: string
   mapping: string
   index: number
+  detectedType: GamepadType
 }

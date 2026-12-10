@@ -11,7 +11,7 @@
     "budget:user-page": "bun scripts/check-user-page-budget.mjs",
     "visual:user-page": "node scripts/capture-user-page-regression.mjs",
     "visual:user-page-theme": "node scripts/capture-user-page-theme-isolation.mjs",
-    "typecheck": "vue-tsc --noEmit",
+    "typecheck": "bun ./node_modules/typescript-v7/bin/tsc -p tsconfig.typecheck.json --runExternalCode --noEmit",
     "api:gen": "bun scripts/gen-api.mjs",
     "api:check": "bun scripts/check-api-gen.mjs",
     "prepare": "bun -e \"import { existsSync } from 'node:fs'; import { spawnSync } from 'node:child_process'; if (existsSync('.git')) spawnSync('git', ['config', 'core.hooksPath', '.githooks'], { stdio: 'ignore' });\"",
@@ -134,6 +134,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@chatium/vue-ts-mapper-rs": "0.2.7",
     "@playwright/test": "^1.64.1",
     "@types/bun": "^1.4.3",
     "@types/css-tree": "^3.2.0",
@@ -161,9 +162,9 @@
     "stylus": "^0.64.0",
     "tailwind-merge": "^3.7.0",
     "typescript": "6.0.3",
+    "typescript-v7": "npm:typescript@7.1.1-rc",
     "unocss": "^66.11.0",
-    "vitest": "^5.0.5",
-    "vue-tsc": "^3.3.13"
+    "vitest": "^5.0.5"
   },
   "overrides": {
     "@vueuse/core": "15.0.0"

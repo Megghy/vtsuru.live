@@ -21,12 +21,16 @@ import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
 
 import { uploadObsSceneAsset } from '@/api/obs-scene'
-import { controllerBodies } from '@/apps/obs-store/data/gamepadConfigs'
+import {
+  controllerBodies,
+  GAMEPAD_RENDER_STYLE_OPTIONS,
+  GAMEPAD_STICK_INDICATOR_OPTIONS,
+} from '@/apps/obs-store/data/gamepadConfigs'
 import { getObsComponentById } from '@/apps/obs-store/registry'
 import GoogleFontPicker from '@/shared/components/GoogleFontPicker.vue'
 import { SYSTEM_CHINESE_FONT_OPTIONS } from '@/shared/questionDisplayPresets'
 import type { RpcObsFilterCapabilities, RpcObsSceneItemRef, RpcVtsStatus } from '@/shared/rpc/contract'
-import type { GamepadType } from '@/shared/types/gamepad'
+import type { GamepadRenderStyle, GamepadStickIndicatorMode, GamepadType } from '@/shared/types/gamepad'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/shared/ui/accordion'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -591,21 +595,54 @@ function updateSceneTransition(val: unknown) {
                   </SelectContent>
                 </Select>
               </FormField>
+              <FormField label="渲染风格">
+                <Select
+                  :model-value="layer.widget.gamepadParams.renderStyle ?? 'flat'"
+                  @update:model-value="(v) => { if (layer?.type === 'vtsuru-widget' && layer.widget.gamepadParams && (v === 'flat' || v === 'matte' || v === 'cel' || v === 'wireframe')) { layer.widget.gamepadParams.renderStyle = v as GamepadRenderStyle; store.pushHistory() } }"
+                >
+                  <SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem v-for="opt in GAMEPAD_RENDER_STYLE_OPTIONS" :key="opt.value" :value="opt.value">
+                      {{ opt.label }}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </FormField>
               <FormField label="按键高亮色">
                 <ColorPicker
                   :model-value="layer.widget.gamepadParams.pressedColor"
                   @update:model-value="(v) => { if (layer?.type === 'vtsuru-widget' && layer.widget.gamepadParams) { layer.widget.gamepadParams.pressedColor = v; store.pushHistory() } }"
                 />
               </FormField>
-              <FormField label="摇杆推杆幅度" :extra="layer.widget.gamepadParams.stickSensitivity">
+              <FormField label="摇杆旋转幅度" :extra="layer.widget.gamepadParams.stickSensitivity">
                 <Slider
                   :model-value="[layer.widget.gamepadParams.stickSensitivity]"
-                  :min="5"
-                  :max="50"
+                  :min="8"
+                  :max="40"
                   :step="1"
                   @update:model-value="(v) => { if (v?.[0] !== undefined && layer?.type === 'vtsuru-widget' && layer.widget.gamepadParams) layer.widget.gamepadParams.stickSensitivity = v[0] }"
                   @value-commit="store.pushHistory()"
                 />
+              </FormField>
+              <SettingRow
+                title="压感扳机进度条"
+                type="switch"
+                variant="compact"
+                :model-value="layer.widget.gamepadParams.showTriggerHud ?? true"
+                @update:model-value="(v: boolean) => { if (layer?.type === 'vtsuru-widget' && layer.widget.gamepadParams) { layer.widget.gamepadParams.showTriggerHud = v; store.pushHistory() } }"
+              />
+              <FormField label="摇杆方向指示">
+                <Select
+                  :model-value="layer.widget.gamepadParams.stickIndicator ?? (layer.widget.gamepadParams.showStickArc === false ? 'none' : 'both')"
+                  @update:model-value="(v) => { if (layer?.type === 'vtsuru-widget' && layer.widget.gamepadParams && (v === 'both' || v === 'tint' || v === 'arc' || v === 'none')) { layer.widget.gamepadParams.stickIndicator = v as GamepadStickIndicatorMode; layer.widget.gamepadParams.showStickArc = v === 'both' || v === 'arc'; store.pushHistory() } }"
+                >
+                  <SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem v-for="opt in GAMEPAD_STICK_INDICATOR_OPTIONS" :key="opt.value" :value="opt.value">
+                      {{ opt.label }}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
               </FormField>
             </div>
           </template>

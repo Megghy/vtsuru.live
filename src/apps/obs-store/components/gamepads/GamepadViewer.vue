@@ -1,34 +1,59 @@
 <script setup lang="ts">
 import { useClipboard } from '@vueuse/core'
-import { computed, defineAsyncComponent, ref } from 'vue'
+import { Copy, ExternalLink, Gamepad2, Play, RotateCcw, Square } from 'lucide-vue-next'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
-import { controllerBodies, gamepadConfigs } from '@/apps/obs-store/data/gamepadConfigs'
+import {
+  controllerBodies,
+  GAMEPAD_RENDER_STYLE_OPTIONS,
+  GAMEPAD_STICK_INDICATOR_OPTIONS,
+  gamepadConfigs,
+  resolveGamepadBody,
+} from '@/apps/obs-store/data/gamepadConfigs'
+import { DEFAULT_AXIS_DEADZONE, useGamepadStore } from '@/apps/obs-store/store/useGamepadStore'
 import { usePersistedStorage } from '@/shared/storage/persist'
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/shared/ui/accordion'
+import type { GamepadRenderStyle, GamepadStickIndicatorMode, GamepadType } from '@/shared/types/gamepad'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
-import { Checkbox } from '@/shared/ui/checkbox'
 import { ColorPicker } from '@/shared/ui/color-picker'
+import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { NumberField } from '@/shared/ui/number-field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Separator } from '@/shared/ui/separator'
+import { SettingRow } from '@/shared/ui/setting-row'
 import { Slider } from '@/shared/ui/slider'
-import { useGamepadStore } from '@/apps/obs-store/store/useGamepadStore'
-import type { GamepadType } from '@/shared/types/gamepad'
+import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 
 const GamepadDisplay = defineAsyncComponent(() => import('./GamepadDisplay.vue'))
 
 const { copy, isSupported: isCopySupported } = useClipboard()
+const gamepadStore = useGamepadStore()
 
-// --- 手柄与基础设置 ---
+// --- 手柄型号、外观与渲染风格 ---
 const selectedType = usePersistedStorage<GamepadType>('Setting.Gamepad.SelectedType', 'xbox')
+const renderStyle = usePersistedStorage<GamepadRenderStyle>('Setting.Gamepad.RenderStyle', 'flat')
+const showTriggerHud = usePersistedStorage<boolean>('Setting.Gamepad.ShowTriggerHud', true)
+const stickIndicator = usePersistedStorage<GamepadStickIndicatorMode>('Setting.Gamepad.StickIndicator', 'both')
+const triggerPopup = usePersistedStorage<boolean>('Setting.Gamepad.TriggerPopup', true)
+const cameraTilt = usePersistedStorage<number>('Setting.Gamepad.CameraTilt', 10)
+const autoDetect = usePersistedStorage<boolean>('Setting.Gamepad.AutoDetect', false)
+const persistedDeadzone = usePersistedStorage<number>('Setting.Gamepad.Deadzone', DEFAULT_AXIS_DEADZONE)
+
+watch(
+  persistedDeadzone,
+  (val) => {
+    gamepadStore.deadzone = val
+  },
+  { immediate: true },
+)
+
 const gamepadTypeOptions: { label: string; value: GamepadType }[] = [
   { label: 'Xbox Series / One', value: 'xbox' },
-  { label: 'PlayStation (PS5/PS4)', value: 'ps' },
+  { label: 'PlayStation (PS5 / PS4)', value: 'ps' },
   { label: 'Nintendo Switch Pro', value: 'nintendo' },
 ]
 
@@ -36,52 +61,68 @@ const config = computed(() => gamepadConfigs[selectedType.value])
 const bodies = computed(() => controllerBodies[selectedType.value] || [])
 const bodyOptions = computed(() => bodies.value.map((b) => ({ label: b.name, value: b.id })))
 
-// --- 底壳与外观 ---
 const bodyKey = computed(() => `gamepad-body-${selectedType.value}`)
 const selectedBodyId = usePersistedStorage<string>(bodyKey, '')
-
-// 确保选中的 body 有效
-const validBodyId = computed(() => {
-  if (bodies.value.length === 0) return ''
-  if (bodies.value.some((b) => b.id === selectedBodyId.value || b.name === selectedBodyId.value)) {
-    return selectedBodyId.value
-  }
-  return bodies.value[0].id
+const resolvedBody = computed(() => resolveGamepadBody(selectedType.value, selectedBodyId.value))
+const validBodyId = computed({
+  get: () => resolvedBody.value.id,
+  set: (v: string) => {
+    selectedBodyId.value = v
+  },
 })
 
-// --- 高亮效果与灵敏度 ---
 const pressedColorKey = computed(() => `gamepad-pressed-color-${selectedType.value}`)
 const customPressedColor = usePersistedStorage<string | null>(pressedColorKey, null)
 const enableCustomColor = computed({
   get: () =>
     customPressedColor.value !== null && customPressedColor.value !== 'null' && customPressedColor.value !== '',
-  set: (v) => {
-    customPressedColor.value = v ? '#38bdf8' : null
+  set: (v: boolean) => {
+    customPressedColor.value = v ? resolvedBody.value.palette.defaultAccent : null
   },
 })
 
 const sensitivityKey = computed(() => `gamepad-stick-sensitivity-${selectedType.value}`)
-const stickSensitivity = usePersistedStorage<number>(sensitivityKey, 15)
+const stickSensitivity = usePersistedStorage<number>(sensitivityKey, 20)
 
-const viewBoxKey = computed(() => `gamepad-viewBox-${selectedType.value}`)
-const customViewBox = usePersistedStorage<string>(viewBoxKey, '')
+// --- 多手柄设备选择 ---
+const selectedGamepadIndexValue = computed({
+  get: () => (gamepadStore.preferredGamepadIndex === null ? 'auto' : String(gamepadStore.preferredGamepadIndex)),
+  set: (v: string) => {
+    if (v === 'auto') {
+      gamepadStore.selectGamepad(null)
+      return
+    }
+    const n = Number(v)
+    if (Number.isInteger(n) && n >= 0) {
+      gamepadStore.selectGamepad(n)
+    }
+  },
+})
 
-// --- 预览背景 ---
-const previewBg = ref<'checker' | 'dark' | 'transparent'>('checker')
+// --- 预览舞台背景 ---
+const previewBg = ref<'checker' | 'dark' | 'light' | 'transparent'>('checker')
 
-// --- 手柄 Store ---
-const gamepadStore = useGamepadStore()
-
-// 独立 OBS 浏览器源 URL
+// --- 生成完整 OBS 浏览器源 URL ---
 const displayRelativeUrl = computed(() => {
   const p = new URLSearchParams()
   p.set('type', selectedType.value)
   if (validBodyId.value) p.set('bodyId', validBodyId.value)
+  if (renderStyle.value !== 'flat') p.set('style', renderStyle.value)
   if (enableCustomColor.value && customPressedColor.value) {
     p.set('pressedColor', customPressedColor.value)
   }
-  if (customViewBox.value) p.set('viewBox', customViewBox.value)
-  if (stickSensitivity.value !== 15) p.set('stickSensitivity', String(stickSensitivity.value))
+  if (stickSensitivity.value !== 20) p.set('stickSensitivity', String(stickSensitivity.value))
+  if (Math.abs(persistedDeadzone.value - DEFAULT_AXIS_DEADZONE) > 0.001) {
+    p.set('deadzone', persistedDeadzone.value.toFixed(2))
+  }
+  if (!showTriggerHud.value) p.set('triggerHud', '0')
+  if (stickIndicator.value !== 'both') p.set('stickIndicator', stickIndicator.value)
+  if (!triggerPopup.value) p.set('triggerPopup', '0')
+  if (cameraTilt.value !== 10) p.set('cameraTilt', String(cameraTilt.value))
+  if (autoDetect.value) p.set('autoDetect', '1')
+  if (gamepadStore.preferredGamepadIndex !== null) {
+    p.set('gamepadIndex', String(gamepadStore.preferredGamepadIndex))
+  }
   return `/obs-store/gamepad?${p.toString()}`
 })
 
@@ -92,6 +133,32 @@ const displayAbsoluteUrl = computed(() => {
   return displayRelativeUrl.value
 })
 
+function onStyleUpdate(val: unknown) {
+  if (val === 'flat' || val === 'matte' || val === 'cel' || val === 'wireframe') {
+    renderStyle.value = val
+  }
+}
+
+function onStickIndicatorUpdate(val: unknown) {
+  if (val === 'both' || val === 'tint' || val === 'arc' || val === 'none') {
+    stickIndicator.value = val
+  }
+}
+
+function onPreviewBgUpdate(val: unknown) {
+  if (val === 'checker' || val === 'dark' || val === 'light' || val === 'transparent') {
+    previewBg.value = val
+  }
+}
+
+function resetMotionTuning() {
+  stickSensitivity.value = 20
+  persistedDeadzone.value = DEFAULT_AXIS_DEADZONE
+  cameraTilt.value = 10
+  triggerPopup.value = true
+  stickIndicator.value = 'both'
+}
+
 async function copyObsUrl() {
   if (!isCopySupported.value) {
     toast.warning('当前环境不支持直接写入剪贴板，请手动复制')
@@ -99,7 +166,7 @@ async function copyObsUrl() {
   }
   try {
     await copy(displayAbsoluteUrl.value)
-    toast.success('OBS 浏览器源链接已复制到剪贴板！')
+    toast.success('OBS 浏览器源链接已复制')
   } catch {
     toast.error('复制失败，请手动复制')
   }
@@ -107,22 +174,37 @@ async function copyObsUrl() {
 </script>
 
 <template>
-  <div class="gp-viewer-page">
+  <div class="p-4">
     <Card
       v-if="config"
-      class="gp-viewer-card p-4"
+      class="max-w-[860px] mx-auto p-4"
     >
-      <CardContent class="p-0 space-y-3">
-        <!-- 顶部标题与 OBS 快捷操作 -->
+      <CardContent class="p-0 space-y-4">
+        <!-- 顶部栏 -->
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div class="gp-title">游戏手柄 OBS 渲染组件</div>
-            <div class="text-xs text-muted-foreground mt-0.5">
-              将玩家实时手柄操作（按键、双摇杆、线性扳机）以高帧率投射到 OBS 画面中
-            </div>
+          <div class="flex items-center gap-2">
+            <Gamepad2 class="size-4 text-primary" />
+            <h2 class="text-base font-semibold text-foreground">游戏手柄 OBS 投屏</h2>
           </div>
           <div class="flex items-center gap-2">
-            <Button @click="copyObsUrl"> 复制 OBS 链接 </Button>
+            <Button
+              variant="outline"
+              @click="gamepadStore.isSimulating ? gamepadStore.stopSimulation() : gamepadStore.startSimulation()"
+            >
+              <Square
+                v-if="gamepadStore.isSimulating"
+                class="size-3.5"
+              />
+              <Play
+                v-else
+                class="size-3.5"
+              />
+              <span>{{ gamepadStore.isSimulating ? '停止演示' : '演示动画' }}</span>
+            </Button>
+            <Button @click="copyObsUrl">
+              <Copy class="size-3.5" />
+              <span>复制 OBS 链接</span>
+            </Button>
             <Button
               variant="outline"
               as-child
@@ -131,129 +213,131 @@ async function copyObsUrl() {
                 :href="displayRelativeUrl"
                 target="_blank"
               >
-                新窗口打开
+                <ExternalLink class="size-3.5" />
+                <span>独立窗口</span>
               </a>
             </Button>
           </div>
         </div>
 
-        <Separator class="my-2.5" />
-
-        <!-- 手柄连接状态与仿真开关 -->
+        <!-- 设备状态 -->
         <Alert
-          size="sm"
-          variant="info"
           v-if="gamepadStore.isSimulating"
+          variant="info"
         >
-          <div class="flex-between gap-2">
-            <div class="flex items-center gap-2 text-xs">
-              <span class="font-bold">SIM</span>
-              <AlertDescription class="text-current m-0">
-                正在运行仿真测试演示动画（自动模拟摇杆画圆与按键交替触发）
-              </AlertDescription>
-            </div>
-            <Button
-              size="xs"
-              variant="outline"
-              class="border-amber-500/40 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10"
-              @click="gamepadStore.stopSimulation"
-            >
-              退出测试
-            </Button>
-          </div>
-        </Alert>
-        <Alert
-          size="sm"
-          variant="warning"
-          v-else-if="!gamepadStore.isGamepadConnected"
-        >
-          <div class="flex-between gap-2">
-            <AlertDescription class="text-current m-0">
-              未检测到游戏手柄连接。按下手柄任意按键唤醒，或开启动态仿真测试：
+          <div class="flex items-center justify-between gap-2">
+            <AlertDescription class="m-0">
+              正在演示实时动画（双摇杆全向倾转、压感扳机渐变、肩键与四面键交替触发）
             </AlertDescription>
-            <Button
-              size="xs"
-              variant="outline"
-              class="border-blue-500/40 text-blue-600 dark:text-blue-400 hover:bg-blue-500/10"
-              @click="gamepadStore.startSimulation"
-            >
-              开启仿真测试
-            </Button>
+            <Badge variant="outline">演示中</Badge>
           </div>
         </Alert>
         <Alert
-          size="sm"
+          v-else-if="gamepadStore.connectedGamepadInfo"
           variant="success"
-          v-else
         >
-          <div class="flex-between gap-2">
-            <AlertDescription class="text-current m-0">
-              已连接设备: {{ gamepadStore.connectedGamepadInfo?.id || '标准 Gamepad' }}
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <AlertDescription class="m-0 truncate">
+              已连接: {{ gamepadStore.connectedGamepadInfo.id }}
             </AlertDescription>
-            <Badge
-              variant="outline"
-              size="xs"
-              class="border-emerald-500/30 text-emerald-600 dark:text-emerald-400 h-5"
-            >
-              活跃
-            </Badge>
+            <div class="flex items-center gap-2">
+              <Select
+                v-if="gamepadStore.connectedGamepadsList.length > 1"
+                v-model="selectedGamepadIndexValue"
+              >
+                <SelectTrigger class="w-[180px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="auto">自动选择</SelectItem>
+                  <SelectItem
+                    v-for="gp in gamepadStore.connectedGamepadsList"
+                    :key="gp.index"
+                    :value="String(gp.index)"
+                  >
+                    #{{ gp.index + 1 }} {{ gp.id.slice(0, 22) }}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+              <Badge variant="outline">已连接</Badge>
+            </div>
           </div>
+        </Alert>
+        <Alert
+          v-else
+          variant="warning"
+        >
+          <AlertDescription class="m-0">
+            未检测到手柄。按任意键唤醒已连接设备，或直接在下方预览区域拖动摇杆、点击按键进行交互测试。
+          </AlertDescription>
         </Alert>
 
-        <!-- 实时手柄预览舞台 -->
+        <!-- 实时预览舞台 -->
         <div
           class="gp-stage-wrapper"
           :class="`bg-${previewBg}`"
         >
-          <div class="gp-preview-inner">
-            <GamepadDisplay
-              :key="`${selectedType}-${validBodyId}`"
-              :type="selectedType"
-              :body-id="validBodyId"
-              :pressed-color="enableCustomColor ? customPressedColor : null"
-              :view-box="customViewBox || undefined"
-              :inline-mode="true"
-              :stick-sensitivity="stickSensitivity"
-            />
-          </div>
+          <GamepadDisplay
+            :type="selectedType"
+            :body-id="validBodyId"
+            :render-style="renderStyle"
+            :pressed-color="enableCustomColor ? customPressedColor : null"
+            :stick-sensitivity="stickSensitivity"
+            :deadzone="persistedDeadzone"
+            :show-trigger-hud="showTriggerHud"
+            :stick-indicator="stickIndicator"
+            :trigger-popup="triggerPopup"
+            :camera-tilt="cameraTilt"
+            :auto-detect="autoDetect"
+            :gamepad-index="gamepadStore.preferredGamepadIndex"
+            :inline-mode="true"
+            :interactive="true"
+          />
 
-          <div class="gp-stage-overlay-tools">
-            <div class="flex items-center gap-1.5">
-              <Button
-                size="xs"
-                :variant="previewBg === 'checker' ? 'default' : 'outline'"
-                @click="previewBg = 'checker'"
-              >
-                网格底
-              </Button>
-              <Button
-                size="xs"
-                :variant="previewBg === 'dark' ? 'default' : 'outline'"
-                @click="previewBg = 'dark'"
-              >
-                暗黑底
-              </Button>
-              <Button
-                size="xs"
-                :variant="previewBg === 'transparent' ? 'default' : 'outline'"
-                @click="previewBg = 'transparent'"
-              >
-                透明底
-              </Button>
-            </div>
+          <div class="gp-stage-tools">
+            <ToggleGroup
+              type="single"
+              :model-value="previewBg"
+              @update:model-value="onPreviewBgUpdate"
+            >
+              <ToggleGroupItem value="checker">网格</ToggleGroupItem>
+              <ToggleGroupItem value="dark">深色</ToggleGroupItem>
+              <ToggleGroupItem value="light">浅色</ToggleGroupItem>
+              <ToggleGroupItem value="transparent">透明</ToggleGroupItem>
+            </ToggleGroup>
           </div>
         </div>
 
-        <Separator class="my-3.5" />
+        <Separator />
 
-        <!-- 主配置选项 -->
-        <div class="flex flex-col gap-3">
-          <!-- 手柄型号与底壳 -->
-          <div class="flex flex-wrap items-center gap-4">
-            <div class="flex items-center gap-2">
-              <span class="text-xs text-foreground min-w-[60px]">手柄类型:</span>
+        <!-- 外观与渲染风格 -->
+        <div class="space-y-3">
+          <div class="text-xs font-semibold text-foreground">外观与渲染风格</div>
+
+          <FormField label="渲染风格">
+            <ToggleGroup
+              type="single"
+              class="w-full grid grid-cols-4"
+              :model-value="renderStyle"
+              @update:model-value="onStyleUpdate"
+            >
+              <ToggleGroupItem
+                v-for="opt in GAMEPAD_RENDER_STYLE_OPTIONS"
+                :key="opt.value"
+                :value="opt.value"
+              >
+                {{ opt.label }}
+              </ToggleGroupItem>
+            </ToggleGroup>
+          </FormField>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <FormField
+              label="手柄型号"
+              class="min-w-0"
+            >
               <Select v-model="selectedType">
-                <SelectTrigger class="w-[180px]">
+                <SelectTrigger class="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -266,15 +350,14 @@ async function copyObsUrl() {
                   </SelectItem>
                 </SelectContent>
               </Select>
-            </div>
+            </FormField>
 
-            <div
-              v-if="bodyOptions.length > 1"
-              class="flex items-center gap-2"
+            <FormField
+              label="外观配色"
+              class="min-w-0"
             >
-              <span class="text-xs text-foreground min-w-[60px]">手柄外观:</span>
-              <Select v-model="selectedBodyId">
-                <SelectTrigger class="w-[220px]">
+              <Select v-model="validBodyId">
+                <SelectTrigger class="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -287,183 +370,213 @@ async function copyObsUrl() {
                   </SelectItem>
                 </SelectContent>
               </Select>
-            </div>
+            </FormField>
           </div>
 
-          <!-- 按下效果颜色 -->
-          <div class="flex items-center gap-3 mt-1.5">
-            <label class="flex items-center gap-2 cursor-pointer text-xs font-medium">
-              <Checkbox
-                :checked="enableCustomColor"
-                @update:checked="enableCustomColor = $event"
-              />
-              <span>自定义按键激活发光色</span>
-            </label>
-
-            <ColorPicker
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <SettingRow
+              v-model="enableCustomColor"
+              title="自定义激活高亮色"
+              type="switch"
+              variant="card"
+            />
+            <FormField
               v-if="enableCustomColor"
-              :model-value="customPressedColor || '#38bdf8'"
-              @update:model-value="customPressedColor = $event"
-            />
-            <span
+              label="高亮颜色"
+              class="min-w-0"
+            >
+              <ColorPicker
+                :model-value="customPressedColor || resolvedBody.palette.defaultAccent"
+                @update:model-value="customPressedColor = $event"
+              />
+            </FormField>
+            <SettingRow
               v-else
-              class="text-xs text-muted-foreground"
-            >
-              (默认白光高亮)
-            </span>
-          </div>
-
-          <!-- 摇杆灵敏度与死区 -->
-          <div class="flex items-center gap-2 my-2 text-xs font-semibold text-foreground">
-            <span>摇杆参数微调</span>
-            <Separator class="flex-1" />
-          </div>
-
-          <div class="flex flex-wrap items-center gap-3">
-            <span class="text-xs text-foreground w-[70px]">推杆幅度:</span>
-            <Slider
-              :model-value="[stickSensitivity]"
-              :min="5"
-              :max="50"
-              :step="1"
-              class="w-[180px] max-w-[280px]"
-              @update:model-value="
-                (val) => {
-                  if (val?.[0] !== undefined) stickSensitivity = val[0]
-                }
-              "
+              v-model="autoDetect"
+              title="自动识别接入的手柄型号"
+              type="switch"
+              variant="card"
             />
-            <NumberField
-              :model-value="stickSensitivity"
-              :min="5"
-              :max="50"
-              class="w-[80px]"
-              @update:model-value="stickSensitivity = $event || 15"
-            />
+          </div>
+          <SettingRow
+            v-if="enableCustomColor"
+            v-model="autoDetect"
+            title="自动识别接入的手柄型号"
+            type="switch"
+            variant="card"
+          />
+        </div>
+
+        <Separator />
+
+        <!-- 摇杆、肩键与压感扳机调校 -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-foreground">摇杆、扳机与 HUD 调校</span>
             <Button
+              variant="ghost"
               size="xs"
-              variant="outline"
-              @click="stickSensitivity = 15"
+              @click="resetMotionTuning"
             >
-              重置
+              <RotateCcw class="size-3.5" />
+              <span>恢复默认</span>
             </Button>
           </div>
 
-          <div class="flex flex-wrap items-center gap-3">
-            <span class="text-xs text-foreground w-[70px]">中心死区:</span>
-            <Slider
-              :model-value="[gamepadStore.deadzone]"
-              :min="0.01"
-              :max="0.25"
-              :step="0.01"
-              class="w-[180px] max-w-[280px]"
-              @update:model-value="
-                (val) => {
-                  if (val?.[0] !== undefined) gamepadStore.deadzone = val[0]
-                }
-              "
-            />
-            <NumberField
-              :model-value="gamepadStore.deadzone"
-              :min="0"
-              :max="0.3"
-              :step="0.01"
-              class="w-[80px]"
-              @update:model-value="gamepadStore.deadzone = $event || 0.08"
-            />
-            <span class="text-xs text-muted-foreground"> (过滤手柄微小零点漂移，默认 0.08) </span>
-          </div>
-
-          <!-- OBS 使用指南 -->
-          <div class="flex items-center gap-2 my-2 text-xs font-semibold text-foreground">
-            <span>OBS 浏览器源配置指南</span>
-            <Separator class="flex-1" />
-          </div>
-
-          <div class="gp-obs-guide">
-            <div class="gp-guide-step">1. 在 OBS「来源」窗口中点击 <b>+</b>，添加 <b>浏览器 (Browser)</b> 来源。</div>
-            <div class="gp-guide-step">
-              2. 将 URL 设为下方链接，推荐分辨率设为 <b>宽度 800，高度 500</b>（保持手柄比例）。
-            </div>
-            <div class="gp-guide-step">
-              3. 勾选 <b>“关闭源时卸载浏览器”</b> 与 <b>“在 OBS 中控制音频”</b>（如有需要）。
-            </div>
-            <div class="gp-url-box flex items-center gap-2 mt-2">
-              <Input
-                :model-value="displayAbsoluteUrl"
-                readonly
-                class="flex-1"
-              />
-              <Button @click="copyObsUrl"> 复制 </Button>
-            </div>
-          </div>
-
-          <!-- 高级 ViewBox 设置 -->
-          <Accordion
-            type="single"
-            collapsible
-            class="mt-2 border rounded-md px-3 text-xs"
-          >
-            <AccordionItem
-              value="viewbox"
-              class="border-b-0"
+          <FormField label="摇杆方向指示">
+            <ToggleGroup
+              type="single"
+              class="w-full grid grid-cols-4"
+              :model-value="stickIndicator"
+              @update:model-value="onStickIndicatorUpdate"
             >
-              <AccordionTrigger class="py-2 text-muted-foreground hover:text-foreground hover:no-underline">
-                高级布局与 ViewBox 微调
-              </AccordionTrigger>
-              <AccordionContent class="pt-1 pb-3">
-                <div class="flex items-center gap-2">
-                  <span class="text-xs">自定义 ViewBox:</span>
-                  <Input
-                    v-model="customViewBox"
-                    :placeholder="config.defaultViewBox"
-                    class="w-[220px]"
-                  />
-                  <Button
-                    variant="outline"
-                    @click="customViewBox = ''"
-                  >
-                    恢复默认
-                  </Button>
-                </div>
-              </AccordionContent>
-            </AccordionItem>
-          </Accordion>
+              <ToggleGroupItem
+                v-for="opt in GAMEPAD_STICK_INDICATOR_OPTIONS"
+                :key="opt.value"
+                :value="opt.value"
+              >
+                {{ opt.label }}
+              </ToggleGroupItem>
+            </ToggleGroup>
+          </FormField>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <SettingRow
+              v-model="showTriggerHud"
+              title="压感扳机进度条与百分比"
+              type="switch"
+              variant="card"
+            />
+            <SettingRow
+              v-model="triggerPopup"
+              title="肩键与扳机顶部弹出展示"
+              type="switch"
+              variant="card"
+            />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <FormField
+              label="摇杆旋转幅度"
+              :extra="String(stickSensitivity)"
+              class="min-w-0"
+            >
+              <div class="flex items-center gap-2">
+                <Slider
+                  :model-value="[stickSensitivity]"
+                  :min="8"
+                  :max="40"
+                  :step="1"
+                  class="flex-1"
+                  @update:model-value="
+                    (val) => {
+                      if (val?.[0] !== undefined) stickSensitivity = val[0]
+                    }
+                  "
+                />
+                <NumberField
+                  :model-value="stickSensitivity"
+                  :min="8"
+                  :max="40"
+                  :show-buttons="false"
+                  class="w-16"
+                  @update:model-value="stickSensitivity = $event || 20"
+                />
+              </div>
+            </FormField>
+
+            <FormField
+              label="圆形中心死区"
+              :extra="persistedDeadzone.toFixed(2)"
+              class="min-w-0"
+            >
+              <div class="flex items-center gap-2">
+                <Slider
+                  :model-value="[persistedDeadzone]"
+                  :min="0"
+                  :max="0.3"
+                  :step="0.01"
+                  class="flex-1"
+                  @update:model-value="
+                    (val) => {
+                      if (val?.[0] !== undefined) persistedDeadzone = Number(val[0].toFixed(2))
+                    }
+                  "
+                />
+                <NumberField
+                  :model-value="persistedDeadzone"
+                  :min="0"
+                  :max="0.3"
+                  :step="0.01"
+                  :show-buttons="false"
+                  class="w-16"
+                  @update:model-value="persistedDeadzone = Number(($event ?? 0.08).toFixed(2))"
+                />
+              </div>
+            </FormField>
+
+            <FormField
+              label="视角俯仰角"
+              :extra="`${cameraTilt}°`"
+              class="min-w-0"
+            >
+              <div class="flex items-center gap-2">
+                <Slider
+                  :model-value="[cameraTilt]"
+                  :min="0"
+                  :max="30"
+                  :step="1"
+                  class="flex-1"
+                  @update:model-value="
+                    (val) => {
+                      if (val?.[0] !== undefined) cameraTilt = val[0]
+                    }
+                  "
+                />
+                <NumberField
+                  :model-value="cameraTilt"
+                  :min="0"
+                  :max="30"
+                  :show-buttons="false"
+                  class="w-16"
+                  @update:model-value="cameraTilt = $event ?? 10"
+                />
+              </div>
+            </FormField>
+          </div>
+        </div>
+
+        <Separator />
+
+        <!-- OBS 浏览器源链接 -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-foreground">OBS 浏览器源链接</span>
+            <span class="text-[11px] text-muted-foreground tabular-nums">推荐分辨率 800 × 500</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <Input
+              :model-value="displayAbsoluteUrl"
+              readonly
+              class="flex-1 font-mono"
+            />
+            <Button @click="copyObsUrl">
+              <Copy class="size-3.5" />
+              <span>复制</span>
+            </Button>
+          </div>
         </div>
       </CardContent>
-    </Card>
-
-    <Card
-      v-else
-      class="p-6 text-center text-muted-foreground text-sm"
-    >
-      无效的游戏手柄配置
     </Card>
   </div>
 </template>
 
 <style scoped>
-.gp-viewer-page {
-  padding: 16px;
-  box-sizing: border-box;
-}
-
-.gp-viewer-card {
-  max-width: 800px;
-  margin: 0 auto;
-}
-
-.gp-title {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--foreground);
-}
-
 .gp-stage-wrapper {
   position: relative;
   width: 100%;
-  height: 280px;
-  border-radius: 8px;
+  height: 340px;
+  border-radius: 10px;
   border: 1px dashed var(--border);
   overflow: hidden;
   display: flex;
@@ -471,42 +584,25 @@ async function copyObsUrl() {
   justify-content: center;
 }
 
-.gp-preview-inner {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.gp-stage-overlay-tools {
+.gp-stage-tools {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  background: var(--popover);
-  padding: 4px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-}
-
-.gp-obs-guide {
-  background: var(--muted);
-  border: 1px solid var(--border);
+  bottom: 10px;
+  right: 10px;
+  z-index: 2;
+  background: color-mix(in srgb, var(--popover) 88%, transparent);
+  backdrop-filter: blur(8px);
+  padding: 3px;
   border-radius: 8px;
-  padding: 12px;
-  font-size: 12px;
-}
-
-.gp-guide-step {
-  margin-bottom: 4px;
-  color: var(--foreground);
+  border: 1px solid var(--border);
 }
 
 .bg-checker {
-  background-color: #1e1e24;
+  background-color: #161922;
   background-image:
-    linear-gradient(45deg, #2b2b36 25%, transparent 25%), linear-gradient(-45deg, #2b2b36 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #2b2b36 75%), linear-gradient(-45deg, transparent 75%, #2b2b36 75%);
+    linear-gradient(45deg, #212633 25%, transparent 25%),
+    linear-gradient(-45deg, #212633 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #212633 75%),
+    linear-gradient(-45deg, transparent 75%, #212633 75%);
   background-size: 16px 16px;
   background-position:
     0 0,
@@ -516,7 +612,11 @@ async function copyObsUrl() {
 }
 
 .bg-dark {
-  background: #09090b;
+  background: #0b0e14;
+}
+
+.bg-light {
+  background: #e2e8f0;
 }
 
 .bg-transparent {

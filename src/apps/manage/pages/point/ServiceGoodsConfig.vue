@@ -175,15 +175,14 @@ function removeOption(field: ServiceField, optIndex: number) {
         <FormField
           type="number"
           label="预计完成周期"
+          extra="天"
           placeholder="可选，例如 7"
           :min="1"
           :step="1"
           :show-buttons="false"
           :model-value="estimatedDaysInput"
           @change="updateNumber('estimatedDays', String($event))"
-        >
-          <template #suffix>天</template>
-        </FormField>
+        />
         <FormField
           type="number"
           label="最大未完成订单数"

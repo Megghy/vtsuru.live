@@ -1,7 +1,7 @@
 import type { DanmujiPreset, DanmujiRenderMode } from '@/shared/danmujiStyle'
 import { getObsComponentById } from '@/apps/obs-store/registry'
 import type { ObsComponentResolution } from '@/apps/obs-store/registry/types'
-import type { GamepadType } from '@/shared/types/gamepad'
+import type { GamepadRenderStyle, GamepadStickIndicatorMode, GamepadType } from '@/shared/types/gamepad'
 
 import type { ObsLayerMaskShape } from './utils/maskShapes'
 import { normalizeMaskShape } from './utils/maskShapes'
@@ -149,9 +149,16 @@ export interface ObsSceneLayerBase {
 export interface GamepadWidgetParams {
   type: GamepadType
   bodyId: string
+  renderStyle?: GamepadRenderStyle
   pressedColor: string
   viewBox?: string
   stickSensitivity: number
+  deadzone?: number
+  showTriggerHud?: boolean
+  showStickArc?: boolean
+  stickIndicator?: GamepadStickIndicatorMode
+  triggerPopup?: boolean
+  cameraTilt?: number
 }
 
 export interface VtsuruWidgetLayer extends ObsSceneLayerBase {
@@ -530,6 +537,16 @@ function normalizeGamepadType(raw: unknown): GamepadType {
   return 'xbox'
 }
 
+function normalizeGamepadRenderStyle(raw: unknown): GamepadRenderStyle {
+  if (raw === 'matte' || raw === 'cel' || raw === 'wireframe') return raw
+  return 'flat'
+}
+
+function normalizeGamepadStickIndicator(raw: unknown, fallbackArc?: boolean): GamepadStickIndicatorMode {
+  if (raw === 'both' || raw === 'tint' || raw === 'arc' || raw === 'none') return raw
+  return fallbackArc === false ? 'none' : 'both'
+}
+
 export function normalizeGamepadParams(raw?: Partial<GamepadWidgetParams>): GamepadWidgetParams {
   const type = normalizeGamepadType(raw?.type)
   const rawBodyId = typeof raw?.bodyId === 'string' ? raw.bodyId.trim() : ''
@@ -537,13 +554,25 @@ export function normalizeGamepadParams(raw?: Partial<GamepadWidgetParams>): Game
   const rawViewBox = typeof raw?.viewBox === 'string' ? raw.viewBox.trim() : ''
   const viewBox = rawViewBox === '0 0 800 600' ? '' : rawViewBox
   const rawSens = Number(raw?.stickSensitivity)
-  const stickSensitivity = Number.isFinite(rawSens) && rawSens > 1 ? rawSens : 15
+  const stickSensitivity = Number.isFinite(rawSens) && rawSens > 1 ? rawSens : 20
+  const rawDz = Number(raw?.deadzone)
+  const deadzone = Number.isFinite(rawDz) && rawDz >= 0 && rawDz <= 0.35 ? rawDz : 0.08
+  const rawTilt = Number(raw?.cameraTilt)
+  const cameraTilt = Number.isFinite(rawTilt) && rawTilt >= 0 && rawTilt <= 35 ? rawTilt : 10
+  const stickIndicator = normalizeGamepadStickIndicator(raw?.stickIndicator, raw?.showStickArc)
   return {
     type,
     bodyId,
-    pressedColor: typeof raw?.pressedColor === 'string' ? raw.pressedColor : '#10b981',
+    renderStyle: normalizeGamepadRenderStyle(raw?.renderStyle),
+    pressedColor: typeof raw?.pressedColor === 'string' ? raw.pressedColor : '#38bdf8',
     viewBox,
     stickSensitivity,
+    deadzone,
+    showTriggerHud: raw?.showTriggerHud ?? true,
+    showStickArc: stickIndicator === 'arc' || stickIndicator === 'both',
+    stickIndicator,
+    triggerPopup: raw?.triggerPopup ?? true,
+    cameraTilt,
   }
 }
 
@@ -750,9 +779,15 @@ export function createWidgetLayer(componentId: string, canvas: { width: number; 
             gamepadParams: {
               type: 'xbox' as GamepadType,
               bodyId: 'xsx-black',
-              pressedColor: '#10b981',
+              renderStyle: 'flat' as GamepadRenderStyle,
+              pressedColor: '#38bdf8',
               viewBox: '',
-              stickSensitivity: 15,
+              stickSensitivity: 20,
+              deadzone: 0.08,
+              showTriggerHud: true,
+              showStickArc: true,
+              triggerPopup: true,
+              cameraTilt: 10,
             },
           }
         : {}),

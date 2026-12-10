@@ -68,12 +68,7 @@ const scaleStyle = computed(() => {
 })
 
 const widgetRenderKey = computed(() => {
-  const id = props.layer.widget.componentId
-  if (id === 'gamepad') {
-    const gp = props.layer.widget.gamepadParams
-    return `gamepad-${gp?.type ?? 'xbox'}-${gp?.bodyId ?? ''}`
-  }
-  return id
+  return props.layer.widget.componentId
 })
 
 const componentProps = computed(() => {
@@ -82,14 +77,20 @@ const componentProps = computed(() => {
   if (id === 'gamepad') {
     const gp = props.layer.widget.gamepadParams
     const gpType = gp?.type === 'ps' || gp?.type === 'nintendo' ? gp.type : 'xbox'
-    const rawViewBox = gp?.viewBox?.trim()
     return {
       inlineMode: true,
       type: gpType,
       bodyId: gp?.bodyId || undefined,
+      renderStyle: gp?.renderStyle ?? 'flat',
       pressedColor: gp?.pressedColor || null,
-      viewBox: rawViewBox && rawViewBox !== '0 0 800 600' ? rawViewBox : undefined,
-      stickSensitivity: gp?.stickSensitivity && gp.stickSensitivity > 1 ? gp.stickSensitivity : 15,
+      stickSensitivity: gp?.stickSensitivity && gp.stickSensitivity > 1 ? gp.stickSensitivity : 20,
+      deadzone: gp?.deadzone ?? 0.08,
+      showTriggerHud: gp?.showTriggerHud ?? true,
+      stickIndicator: gp?.stickIndicator ?? (gp?.showStickArc === false ? 'none' : 'both'),
+      triggerPopup: gp?.triggerPopup ?? true,
+      cameraTilt: gp?.cameraTilt ?? 10,
+      autoDetect: false,
+      gamepadIndex: null,
     }
   }
   return {

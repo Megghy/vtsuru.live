@@ -4,11 +4,13 @@
   "project": ["src/**/*.{ts,tsx,js,jsx,vue,styl,stylus}", "src/content/**/*.md", "scripts/*.{mjs,ts}"],
   "ignore": ["src/api/generated/**"],
   "ignoreDependencies": [
+    "@chatium/vue-ts-mapper-rs",
     "@playwright/test",
     "@unocss/preset-wind3",
     "playwright",
     "playwright-core",
-    "shadcn-vue"
+    "shadcn-vue",
+    "typescript-v7"
   ],
   "rules": {
     "exports": "off",

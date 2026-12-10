@@ -38,6 +38,14 @@ export const PERSIST_LEGACY_KEY_MAP = {
   'Setting.MusicRequest.History': 'vtsuru:setting:music-request:history',
   'Setting.Gamepad.SelectedType': 'vtsuru:setting:gamepad:selected-type',
   'Setting.Gamepad.UseOverlayButtons': 'vtsuru:setting:gamepad:use-overlay-buttons',
+  'Setting.Gamepad.RenderStyle': 'vtsuru:setting:gamepad:render-style',
+  'Setting.Gamepad.ShowTriggerHud': 'vtsuru:setting:gamepad:show-trigger-hud',
+  'Setting.Gamepad.ShowStickArc': 'vtsuru:setting:gamepad:show-stick-arc',
+  'Setting.Gamepad.StickIndicator': 'vtsuru:setting:gamepad:stick-indicator',
+  'Setting.Gamepad.TriggerPopup': 'vtsuru:setting:gamepad:trigger-popup',
+  'Setting.Gamepad.CameraTilt': 'vtsuru:setting:gamepad:camera-tilt',
+  'Setting.Gamepad.AutoDetect': 'vtsuru:setting:gamepad:auto-detect',
+  'Setting.Gamepad.Deadzone': 'vtsuru:setting:gamepad:deadzone',
 
   'OpenLive.LotteryHistory': 'vtsuru:open-live:lottery-history',
 

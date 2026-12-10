@@ -354,7 +354,7 @@ export async function canvasToBlob(canvas: HTMLCanvasElement, type = 'image/png'
 
 export function downloadImage(imageSrc: string, filename: string) {
   const image = new Image()
-  image.crossOrigin = 'Anonymous'
+  image.crossOrigin = 'anonymous'
   image.onload = () => {
     const canvas = document.createElement('canvas')
     canvas.width = image.width
