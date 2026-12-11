@@ -3,34 +3,60 @@ import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { open } from '@tauri-apps/plugin-dialog'
 import { useClipboard, useDebounceFn } from '@vueuse/core'
-import { Download, FolderOpen, RefreshCw, RotateCcw } from 'lucide-vue-next'
+import {
+  AudioWaveform,
+  Copy,
+  Download,
+  FolderOpen,
+  Mic,
+  MicOff,
+  Play,
+  RefreshCw,
+  RotateCcw,
+  Sparkles,
+  Square,
+  Volume2,
+} from 'lucide-vue-next'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
 import { getApiLiveCurrent } from '@/api/generated/live/live'
+import ClientPageHeader from '@/apps/client/components/ClientPageHeader.vue'
+import { calcPcm16Level } from '@/apps/client/services/transcription/audio'
+import {
+  isMicrophoneSupported,
+  probeMicrophoneDevices,
+  startMicrophoneCapture,
+  type MicrophoneAudioJob,
+  type MicrophoneDevice,
+} from '@/apps/client/services/transcription/microphone'
 import { useTranscription } from '@/apps/client/store/useTranscription'
-import { createTranscriptionProfile, useTranscriptionSettings } from '@/apps/client/store/useTranscriptionSettings'
+import {
+  isTranscriptionProfileConfigured,
+  useTranscriptionSettings,
+} from '@/apps/client/store/useTranscriptionSettings'
+import { useWebFetcher } from '@/domains/danmaku/useWebFetcher'
 import { isTauri } from '@/shared/config'
 import {
   clientSupportsTranscription,
   clientVersion,
   TRANSCRIPTION_MIN_CLIENT_VERSION,
 } from '@/shared/config/clientVersion'
-import type { TranscriptionProfile, TranscriptionProvider } from '@/shared/models/transcription'
+import type { TranscriptionInputSource, TranscriptionProvider } from '@/shared/models/transcription'
 import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
+import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
-import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Progress } from '@/shared/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { Separator } from '@/shared/ui/separator'
 import { SettingRow } from '@/shared/ui/setting-row'
-import { Switch } from '@/shared/ui/switch'
 import { Tag } from '@/shared/ui/tag'
-import { useWebFetcher } from '@/domains/danmaku/useWebFetcher'
+import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 
 interface FfmpegStatus {
   available: boolean
@@ -53,20 +79,179 @@ const settingsStore = useTranscriptionSettings()
 const transcription = useTranscription()
 const account = useAccount()
 const webFetcher = useWebFetcher()
+
+const inTauri = isTauri()
+const micSupported = isMicrophoneSupported()
 const activeProfile = computed(() => settingsStore.activeProfile)
+const activeVtsuruProfile = computed(() =>
+  settingsStore.activeProfile?.provider === 'vtsuru' ? settingsStore.activeProfile : undefined,
+)
 const activeOpenAIProfile = computed(() =>
   settingsStore.activeProfile?.provider === 'openai' ? settingsStore.activeProfile : undefined,
 )
 const activeTencentProfile = computed(() =>
   settingsStore.activeProfile?.provider === 'tencent' ? settingsStore.activeProfile : undefined,
 )
-const isRunning = computed(() => transcription.status.running)
-const isBusy = computed(() =>
-  ['resolving_stream', 'connecting_provider', 'starting_ffmpeg', 'stopping'].includes(transcription.status.phase),
-)
-const isSupported = computed(() => clientSupportsTranscription())
+const serviceMode = computed<'vtsuru' | 'custom'>(() => (activeVtsuruProfile.value ? 'vtsuru' : 'custom'))
+const lastCustomProvider = ref<'tencent' | 'openai'>('tencent')
 
-// FFmpeg 状态与引导安装
+const inputSource = computed<TranscriptionInputSource>({
+  get: () => (settingsStore.settings.inputSource === 'stream' ? 'stream' : 'microphone'),
+  set: (value) => {
+    settingsStore.settings.inputSource = value
+  },
+})
+
+const microphoneDeviceId = computed({
+  get: () => settingsStore.settings.microphoneDeviceId || 'default',
+  set: (value: string) => {
+    settingsStore.settings.microphoneDeviceId = value || 'default'
+  },
+})
+
+const microphoneDevices = ref<MicrophoneDevice[]>([])
+const hasAudioInput = ref<boolean | null>(null)
+const refreshingMics = ref(false)
+const micTesting = ref(false)
+const micTestBusy = ref(false)
+const micTestLevel = ref(0)
+let micTestJob: MicrophoneAudioJob | undefined
+let micTestLastAt = -Infinity
+let micTestDecayTimer: ReturnType<typeof setTimeout> | undefined
+let micTestGen = 0
+
+function resetMicTestLevel() {
+  if (micTestDecayTimer) {
+    clearTimeout(micTestDecayTimer)
+    micTestDecayTimer = undefined
+  }
+  micTestLastAt = -Infinity
+  micTestLevel.value = 0
+}
+
+function updateMicTestLevel(chunk: Uint8Array) {
+  const now = performance.now()
+  if (now - micTestLastAt < 50) return
+  micTestLastAt = now
+  const raw = calcPcm16Level(chunk)
+  const prev = micTestLevel.value
+  micTestLevel.value = raw >= prev ? Math.round(prev + (raw - prev) * 0.7) : Math.round(prev + (raw - prev) * 0.35)
+  if (micTestDecayTimer) clearTimeout(micTestDecayTimer)
+  micTestDecayTimer = setTimeout(() => {
+    micTestLevel.value = 0
+    micTestDecayTimer = undefined
+  }, 500)
+}
+
+async function stopMicTest() {
+  micTestGen++
+  micTesting.value = false
+  micTestBusy.value = false
+  resetMicTestLevel()
+  const current = micTestJob
+  micTestJob = undefined
+  await current?.stop().catch(() => undefined)
+}
+
+async function startMicTest() {
+  if (isRunning.value || micTestBusy.value || !micSupported || inputSource.value !== 'microphone') return
+  const gen = ++micTestGen
+  micTestBusy.value = true
+  try {
+    const job = await startMicrophoneCapture({
+      deviceId: microphoneDeviceId.value,
+      sampleRate: 24_000,
+      onAudio: (chunk) => {
+        if (gen === micTestGen) updateMicTestLevel(chunk)
+      },
+      onError: (err) => {
+        if (gen !== micTestGen) return
+        toast.error(err.message)
+        void stopMicTest()
+      },
+      onFallbackToDefault: () => {
+        settingsStore.settings.microphoneDeviceId = 'default'
+      },
+    })
+    if (gen !== micTestGen || isRunning.value || inputSource.value !== 'microphone') {
+      await job.stop().catch(() => undefined)
+      return
+    }
+    micTestJob = job
+    micTesting.value = true
+    void refreshMicrophoneDevices()
+  } catch (err) {
+    if (gen === micTestGen) {
+      toast.error(err instanceof Error ? err.message : String(err))
+    }
+  } finally {
+    if (gen === micTestGen) micTestBusy.value = false
+  }
+}
+
+async function toggleMicTest() {
+  if (micTesting.value || micTestBusy.value) {
+    await stopMicTest()
+  } else {
+    await startMicTest()
+  }
+}
+
+const microphoneOptions = computed(() => {
+  const options = [{ label: '系统默认麦克风', value: 'default' }]
+  for (const device of microphoneDevices.value) {
+    options.push({ label: device.label, value: device.deviceId })
+  }
+  const selected = microphoneDeviceId.value
+  if (selected !== 'default' && !options.some((opt) => opt.value === selected)) {
+    options.push({ label: '已保存麦克风（当前未连接）', value: selected })
+  }
+  return options
+})
+
+async function refreshMicrophoneDevices() {
+  if (!micSupported) return
+  refreshingMics.value = true
+  try {
+    const result = await probeMicrophoneDevices()
+    microphoneDevices.value = result.devices
+    hasAudioInput.value = result.hasAudioInput
+  } catch (err) {
+    console.warn('[Transcription] 枚举本地麦克风失败:', err)
+  } finally {
+    refreshingMics.value = false
+  }
+}
+
+const isRunning = computed(() => transcription.status.running)
+const levelActive = computed(() => isRunning.value || micTesting.value)
+const displayInputLevel = computed(() => (isRunning.value ? transcription.inputLevel : micTestLevel.value))
+const levelBarClass = computed(() => {
+  if (!levelActive.value) return 'bg-muted-foreground/25'
+  if (displayInputLevel.value >= 80) return 'bg-amber-500'
+  return 'bg-emerald-500'
+})
+const isBusy = computed(() =>
+  ['resolving_stream', 'connecting_provider', 'starting_microphone', 'starting_ffmpeg', 'stopping'].includes(
+    transcription.status.phase,
+  ),
+)
+const isStreamSupported = computed(() => clientSupportsTranscription())
+
+const autoStartOnLive = computed({
+  get: () => settingsStore.settings.autoStartOnLive !== false,
+  set: (value: boolean) => {
+    settingsStore.settings.autoStartOnLive = value
+  },
+})
+
+const syncObsSubtitle = computed({
+  get: () => Boolean(settingsStore.settings.syncObsSubtitle),
+  set: (value: boolean) => {
+    settingsStore.settings.syncObsSubtitle = value
+  },
+})
+
 const ffmpegStatus = ref<FfmpegStatus | null>(null)
 const ffmpegLoading = ref(false)
 const ffmpegDownloading = ref(false)
@@ -87,7 +272,7 @@ const ffmpegSourceLabel = computed(() => {
 })
 
 async function refreshFfmpegStatus() {
-  if (!isTauri()) return
+  if (!inTauri) return
   ffmpegLoading.value = true
   try {
     ffmpegStatus.value = await invoke<FfmpegStatus>('get_ffmpeg_status')
@@ -99,7 +284,7 @@ async function refreshFfmpegStatus() {
 }
 
 async function handleDownloadFfmpeg() {
-  if (!isTauri() || ffmpegDownloading.value) return
+  if (!inTauri || ffmpegDownloading.value) return
   ffmpegDownloading.value = true
   ffmpegProgress.value = { downloaded: 0, total: null, percent: 0 }
   try {
@@ -114,7 +299,7 @@ async function handleDownloadFfmpeg() {
 }
 
 async function handlePickCustomFfmpeg() {
-  if (!isTauri()) return
+  if (!inTauri) return
   const selected = await open({
     title: '选择 FFmpeg 可执行文件',
     directory: false,
@@ -134,7 +319,7 @@ async function handlePickCustomFfmpeg() {
 }
 
 async function handleResetCustomFfmpeg() {
-  if (!isTauri()) return
+  if (!inTauri) return
   try {
     ffmpegStatus.value = await invoke<FfmpegStatus>('set_custom_ffmpeg_path', { path: null })
     settingsStore.settings.customFfmpegPath = undefined
@@ -166,23 +351,21 @@ async function copyObsSubtitleUrl() {
   toast.success('已复制 OBS 字幕条地址')
 }
 
-async function toggleObsSubtitleSync(enabled: boolean) {
-  settingsStore.settings.syncObsSubtitle = enabled
-  await settingsStore.save()
-}
 const transcriptEl = ref<HTMLElement>()
 const liveState = ref<'loading' | 'ready' | 'missing' | 'unknown'>('loading')
 const liveTitle = ref('')
 let liveTimer: ReturnType<typeof setInterval> | undefined
 
-const profileOptions = computed(() =>
-  settingsStore.settings.profiles.map((profile) => ({
-    label: `${profile.name} · ${profile.provider === 'tencent' ? '腾讯云' : 'OpenAI'}`,
-    value: profile.id,
-  })),
-)
+const vtsuruLanguageOptions = [
+  { label: '中文', value: 'zh' },
+  { label: '自动识别', value: 'auto' },
+  { label: '英语', value: 'en' },
+  { label: '日语', value: 'ja' },
+  { label: '粤语', value: 'yue' },
+  { label: '韩语', value: 'ko' },
+]
 
-const languageOptions = [
+const customLanguageOptions = [
   { label: '中文（普通话）', value: 'zh-CN' },
   { label: '中文', value: 'zh' },
   { label: '英语', value: 'en' },
@@ -196,38 +379,63 @@ const tencentModelOptions = [
   { label: '粤语 16k', value: '16k_yue' },
 ]
 
-const credentialsReady = computed(() => profileReady(activeProfile.value))
+const credentialsReady = computed(() => isTranscriptionProfileConfigured(activeProfile.value))
 
-const readiness = computed(() => {
-  const version = clientVersion.value
-  const roomId = account.value.biliRoomId
-  const fetcherReady = webFetcher.state === 'connected'
-  const ffmpegItem: { state: 'ok' | 'bad' | 'pending'; label: string } = !ffmpegStatus.value
-    ? { state: 'pending', label: '正在检测 FFmpeg 环境' }
-    : ffmpegStatus.value.available
-      ? { state: 'ok', label: `FFmpeg 就绪 (${ffmpegSourceLabel.value})` }
-      : { state: 'bad', label: '未检测到 FFmpeg（请在下方一键安装或指定路径）' }
+interface ReadinessItem {
+  state: 'ok' | 'bad' | 'pending'
+  label: string
+}
 
-  return [
-    {
-      state: isSupported.value ? 'ok' : 'bad',
-      label: isSupported.value ? `客户端 ${version}` : `需要客户端 ${TRANSCRIPTION_MIN_CLIENT_VERSION} 或更高版本`,
-    },
-    ffmpegItem,
-    {
-      state: roomId ? 'ok' : 'bad',
-      label: roomId ? `直播间 ${roomId}` : '未绑定 Bilibili 直播间',
-    },
-    {
-      state: fetcherReady ? 'ok' : 'bad',
-      label: fetcherReady ? 'EventFetcher 已连接' : 'EventFetcher 未连接',
-    },
-    liveReadiness(),
-    {
+const readiness = computed<ReadinessItem[]>(() => {
+  const items: ReadinessItem[] = []
+  if (inputSource.value === 'stream') {
+    if (!isStreamSupported.value) {
+      items.push({
+        state: 'bad',
+        label: `直播流模式需要客户端 ${TRANSCRIPTION_MIN_CLIENT_VERSION}+（当前 ${clientVersion.value ?? '未知'}）`,
+      })
+    }
+    if (inTauri) {
+      items.push(
+        !ffmpegStatus.value
+          ? { state: 'pending', label: '检测 FFmpeg' }
+          : ffmpegStatus.value.available
+            ? { state: 'ok', label: 'FFmpeg 就绪' }
+            : { state: 'bad', label: '未安装 FFmpeg' },
+      )
+    }
+    items.push({
+      state: account.value.biliRoomId ? 'ok' : 'bad',
+      label: account.value.biliRoomId ? `直播间 ${account.value.biliRoomId}` : '未绑定直播间',
+    })
+  } else {
+    const streamFallbackReady = isStreamSupported.value && Boolean(account.value.biliRoomId)
+    items.push(
+      !micSupported
+        ? streamFallbackReady
+          ? { state: 'pending', label: '不支持本地麦克风（启动时自动回退直播流）' }
+          : { state: 'bad', label: '当前环境不支持麦克风采集' }
+        : hasAudioInput.value === false
+          ? {
+              state: 'pending',
+              label: streamFallbackReady ? '未检测到本地麦克风（启动时自动回退直播流）' : '未检测到本地麦克风',
+            }
+          : { state: 'ok', label: '本地麦克风就绪' },
+    )
+  }
+
+  items.push({
+    state: webFetcher.state === 'connected' ? 'ok' : 'bad',
+    label: webFetcher.state === 'connected' ? '采集服务已连接' : '采集服务未连接',
+  })
+  items.push(liveReadiness())
+  if (!activeVtsuruProfile.value) {
+    items.push({
       state: credentialsReady.value ? 'ok' : 'bad',
-      label: credentialsReady.value ? '识别服务凭据已填写' : '识别服务凭据未填完',
-    },
-  ] as { state: 'ok' | 'bad' | 'pending'; label: string }[]
+      label: credentialsReady.value ? '凭据已填写' : '凭据未填完',
+    })
+  }
+  return items
 })
 
 const startBlocked = computed(
@@ -237,21 +445,23 @@ const startBlocked = computed(
 const statusMeta = computed(() => {
   switch (transcription.status.phase) {
     case 'resolving_stream':
-      return { class: 'border-amber-500/40 text-amber-600 bg-amber-500/10', text: '正在获取播放流' }
+      return { class: 'border-amber-500/40 text-amber-600 bg-amber-500/10', text: '获取播放流' }
     case 'connecting_provider':
-      return { class: 'border-amber-500/40 text-amber-600 bg-amber-500/10', text: '正在连接识别服务' }
+      return { class: 'border-amber-500/40 text-amber-600 bg-amber-500/10', text: '连接转写服务' }
+    case 'starting_microphone':
+      return { class: 'border-amber-500/40 text-amber-600 bg-amber-500/10', text: '打开麦克风' }
     case 'starting_ffmpeg':
-      return { class: 'border-amber-500/40 text-amber-600 bg-amber-500/10', text: '正在启动 FFmpeg' }
+      return { class: 'border-amber-500/40 text-amber-600 bg-amber-500/10', text: '启动音频提取' }
     case 'running':
       return { class: 'border-emerald-500/40 text-emerald-600 bg-emerald-500/10', text: '转写中' }
     case 'reconnecting':
-      return { class: 'border-amber-500/40 text-amber-600 bg-amber-500/10', text: '正在重连' }
+      return { class: 'border-amber-500/40 text-amber-600 bg-amber-500/10', text: '重连中' }
     case 'stopping':
       return { class: 'border-amber-500/40 text-amber-600 bg-amber-500/10', text: '正在停止' }
     case 'error':
-      return { class: 'border-destructive/40 text-destructive bg-destructive/10', text: '已停止' }
+      return { class: 'border-destructive/40 text-destructive bg-destructive/10', text: '异常停止' }
     default:
-      return { class: 'border-border text-muted-foreground', text: '未运行' }
+      return { class: 'border-border text-muted-foreground', text: '待机' }
   }
 })
 
@@ -273,15 +483,19 @@ const notice = computed(() => {
       text: transcription.uploadError || '归档暂停，转写仍在继续',
     }
   }
-  if (transcription.status.message)
+  if (transcription.status.message) {
     return {
       class: 'border-blue-500/20 bg-blue-500/10 text-blue-600 dark:text-blue-400',
       text: transcription.status.message,
     }
+  }
   return undefined
 })
 
 const sourceLabel = computed(() => {
+  if (transcription.status.inputSource === 'microphone') {
+    return transcription.status.microphoneLabel || '本地麦克风'
+  }
   const { sourceProtocol, sourceFormat } = transcription.status
   if (!sourceProtocol && !sourceFormat) return ''
   return [sourceProtocol, sourceFormat].filter(Boolean).join(' · ')
@@ -289,6 +503,15 @@ const sourceLabel = computed(() => {
 
 const saveSettings = useDebounceFn(() => settingsStore.save(), 300)
 watch(() => settingsStore.settings, saveSettings, { deep: true })
+watch(
+  () => activeProfile.value?.provider,
+  (provider) => {
+    if (provider === 'tencent' || provider === 'openai') {
+      lastCustomProvider.value = provider
+    }
+  },
+  { immediate: true },
+)
 watch(
   () => [transcription.lines.length, transcription.partialText] as const,
   async () => {
@@ -298,13 +521,37 @@ watch(
   },
 )
 
+watch(isRunning, (running) => {
+  if (running && (micTesting.value || micTestBusy.value)) {
+    void stopMicTest()
+  }
+})
+watch(inputSource, (source) => {
+  if (source !== 'microphone' && (micTesting.value || micTestBusy.value)) {
+    void stopMicTest()
+  }
+})
+watch(microphoneDeviceId, () => {
+  if (!micTesting.value || micTestBusy.value) return
+  void stopMicTest().then(() => startMicTest())
+})
+
+const handleDeviceChange = () => {
+  void refreshMicrophoneDevices()
+}
+
 onMounted(async () => {
   await settingsStore.init()
+  void refreshMicrophoneDevices()
   void refreshFfmpegStatus()
   void refreshLive()
   liveTimer = setInterval(() => void refreshLive(), 15_000)
 
-  if (isTauri()) {
+  if (micSupported && typeof navigator.mediaDevices.addEventListener === 'function') {
+    navigator.mediaDevices.addEventListener('devicechange', handleDeviceChange)
+  }
+
+  if (inTauri) {
     unlistenFfmpegProgress = await listen<FfmpegDownloadProgress>('ffmpeg://download-progress', (event) => {
       ffmpegProgress.value = event.payload
     })
@@ -312,21 +559,19 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  void stopMicTest()
   if (liveTimer) clearInterval(liveTimer)
   unlistenFfmpegProgress?.()
+  if (micSupported && typeof navigator.mediaDevices.removeEventListener === 'function') {
+    navigator.mediaDevices.removeEventListener('devicechange', handleDeviceChange)
+  }
 })
 
-function liveReadiness() {
-  if (liveState.value === 'loading') return { state: 'pending' as const, label: '正在确认直播归档' }
-  if (liveState.value === 'ready') return { state: 'ok' as const, label: `正在归档：${liveTitle.value}` }
-  if (liveState.value === 'unknown') return { state: 'pending' as const, label: '暂时无法确认是否有正在归档的直播' }
-  return { state: 'bad' as const, label: '当前没有正在归档的直播' }
-}
-
-function profileReady(profile: TranscriptionProfile | undefined) {
-  if (!profile) return false
-  if (profile.provider === 'tencent') return !!(profile.appId && profile.secretId && profile.secretKey)
-  return !!profile.apiKey
+function liveReadiness(): ReadinessItem {
+  if (liveState.value === 'loading') return { state: 'pending', label: '确认直播状态' }
+  if (liveState.value === 'ready') return { state: 'ok', label: `直播中：${liveTitle.value}` }
+  if (liveState.value === 'unknown') return { state: 'pending', label: '直播状态待确认' }
+  return { state: 'bad', label: '当前未开播' }
 }
 
 async function refreshLive() {
@@ -356,24 +601,38 @@ function formatOffset(ms: number) {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 }
 
-function addProfile(provider: TranscriptionProvider) {
-  settingsStore.addProfile(provider)
+function handleInputSourceChange(val: unknown) {
+  if (isRunning.value) return
+  if (val === 'microphone' || val === 'stream') {
+    inputSource.value = val
+  }
 }
 
-function changeProvider(provider: string) {
-  const current = activeProfile.value
-  if (!current || current.provider === provider) return
-  const replacement = createTranscriptionProfile(provider as TranscriptionProvider)
-  replacement.id = current.id
-  replacement.name = current.name
-  const index = settingsStore.settings.profiles.findIndex((profile) => profile.id === current.id)
-  settingsStore.settings.profiles[index] = replacement
+function handleServiceModeChange(val: unknown) {
+  if (isRunning.value) return
+  if (val === 'vtsuru') {
+    settingsStore.selectProvider('vtsuru')
+  } else if (val === 'custom') {
+    settingsStore.selectProvider(lastCustomProvider.value)
+  }
+}
+
+function handleCustomProviderChange(val: unknown) {
+  if (isRunning.value) return
+  if (val === 'tencent' || val === 'openai') {
+    lastCustomProvider.value = val
+    settingsStore.selectProvider(val as TranscriptionProvider)
+  }
 }
 
 async function start() {
   try {
+    await stopMicTest()
     await settingsStore.save()
     await transcription.start()
+    if (inputSource.value === 'microphone') {
+      void refreshMicrophoneDevices()
+    }
     toast.success('实时转写已启动')
   } catch (error) {
     toast.error(`启动转写失败: ${error}`)
@@ -406,108 +665,77 @@ function removeHotword(index: number) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
-    <section class="flex flex-col gap-3">
-      <div class="flex justify-between items-center">
-        <div>
-          <span class="font-semibold text-sm text-foreground">运行状态</span>
-          <div class="mt-0.5 text-xs text-muted-foreground">
-            最终字幕会归档到当前直播。临时结果只在本机显示。凭据只保存在本机。
-          </div>
-        </div>
-        <Badge
-          variant="outline"
-          :class="statusMeta.class"
-        >
-          {{ statusMeta.text }}
-        </Badge>
-      </div>
-
-      <div
-        v-if="!isRunning"
-        class="flex flex-col gap-1.5"
-      >
-        <div
-          v-for="item in readiness"
-          :key="item.label"
-          class="flex items-center gap-2 text-xs"
-        >
-          <span
-            class="size-1.5 rounded-full shrink-0"
-            :class="item.state === 'ok' ? 'bg-emerald-500' : item.state === 'pending' ? 'bg-amber-500' : 'bg-destructive'"
-          />
-          <span :class="item.state === 'ok' ? 'text-foreground' : 'text-muted-foreground'">
-            {{ item.label }}
-          </span>
-        </div>
-      </div>
-
-      <!-- FFmpeg 环境与引导安装 -->
-      <div
-        v-if="isTauri()"
-        class="p-3 rounded-md border border-border bg-muted/30 space-y-2.5"
-      >
-        <div class="flex-between gap-2 flex-wrap">
-          <div class="space-y-0.5 min-w-0">
-            <div class="flex items-center gap-2 text-xs font-medium text-foreground">
-              <span>音频解码组件 (FFmpeg)</span>
-              <Badge
-                :variant="ffmpegStatus?.available ? 'success' : 'warning'"
-                size="xs"
-              >
-                {{ ffmpegStatus?.available ? `已就绪 · ${ffmpegSourceLabel}` : '未安装' }}
-              </Badge>
-            </div>
-            <div
-              v-if="ffmpegStatus?.path"
-              class="text-[11px] text-muted-foreground font-mono truncate max-w-[460px]"
-              :title="ffmpegStatus.path"
-            >
-              {{ ffmpegStatus.path }}
-            </div>
-            <div
-              v-else
-              class="text-[11px] text-muted-foreground"
-            >
-              实时转写依赖 FFmpeg 抽取直播间 PCM 音频流，支持一键下载内置版本或手动指定本机路径。
-            </div>
-          </div>
-
-          <div class="flex items-center gap-1.5 shrink-0">
-            <Button
-              v-if="ffmpegStatus?.canAutoDownload && (!ffmpegStatus.available || ffmpegStatus.source === 'none')"
-              size="xs"
-              class="gap-1"
-              :disabled="ffmpegDownloading || isRunning"
-              @click="handleDownloadFfmpeg"
-            >
-              <Download class="size-3" />
-              <span>{{ ffmpegDownloading ? '下载中...' : '一键安装 FFmpeg' }}</span>
-            </Button>
-
-            <Button
-              size="xs"
+  <div class="space-y-3">
+    <!-- 顶部标题与启停控制 -->
+    <Card class="p-3">
+      <ClientPageHeader title="语音转写">
+        <template #title>
+          <div class="flex items-center gap-2">
+            <span>语音转写</span>
+            <Badge
               variant="outline"
-              class="gap-1"
-              :disabled="ffmpegDownloading || isRunning"
-              @click="handlePickCustomFfmpeg"
+              :class="statusMeta.class"
             >
-              <FolderOpen class="size-3" />
-              <span>指定本地路径</span>
-            </Button>
+              {{ statusMeta.text }}
+            </Badge>
+          </div>
+        </template>
+        <template #actions>
+          <Button
+            v-if="!isRunning"
+            class="gap-1.5"
+            :disabled="startBlocked || isBusy"
+            @click="start"
+          >
+            <Play class="size-3.5" />
+            <span>{{ isBusy ? '启动中...' : '开始转写' }}</span>
+          </Button>
+          <Button
+            v-else
+            variant="destructive"
+            class="gap-1.5"
+            :disabled="isBusy"
+            @click="stop"
+          >
+            <Square class="size-3.5" />
+            <span>{{ isBusy ? '停止中...' : '停止转写' }}</span>
+          </Button>
+        </template>
+      </ClientPageHeader>
+    </Card>
 
-            <Button
-              v-if="ffmpegStatus?.customPath"
-              size="xs"
-              variant="ghost"
-              class="gap-1"
-              :disabled="ffmpegDownloading || isRunning"
-              @click="handleResetCustomFfmpeg"
-            >
-              <RotateCcw class="size-3" />
-              <span>恢复默认</span>
-            </Button>
-
+    <!-- 直播流模式且 FFmpeg 缺失时的安装引导 -->
+    <Card
+      v-if="inputSource === 'stream' && inTauri && ffmpegStatus && !ffmpegStatus.available"
+      class="p-3 border-amber-500/40 bg-amber-500/5 space-y-2.5"
+    >
+      <div class="flex-between gap-3 flex-wrap">
+        <div class="space-y-0.5 min-w-0">
+          <div class="text-xs font-semibold text-foreground">需要安装音频组件 (FFmpeg)</div>
+          <div class="text-[11px] text-muted-foreground">直播流模式需要 FFmpeg 提取音频，或切换为本地麦克风免安装使用。</div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <Button
+            v-if="ffmpegStatus.canAutoDownload"
+            size="xs"
+            class="gap-1"
+            :disabled="ffmpegDownloading || isRunning"
+            @click="handleDownloadFfmpeg"
+          >
+            <Download class="size-3.5" />
+            <span>{{ ffmpegDownloading ? '下载中...' : '一键安装 FFmpeg' }}</span>
+          </Button>
+          <Button
+            size="xs"
+            variant="outline"
+            class="gap-1"
+            :disabled="ffmpegDownloading || isRunning"
+            @click="handlePickCustomFfmpeg"
+          >
+            <FolderOpen class="size-3.5" />
+            <span>指定本地路径</span>
+          </Button>
+          <SimpleTooltip content="重新检测 FFmpeg">
             <Button
               size="icon-xs"
               variant="ghost"
@@ -516,324 +744,480 @@ function removeHotword(index: number) {
               @click="refreshFfmpegStatus"
             >
               <RefreshCw
-                class="size-3"
+                class="size-3.5"
                 :class="{ 'animate-spin': ffmpegLoading }"
               />
             </Button>
-          </div>
+          </SimpleTooltip>
         </div>
+      </div>
+
+      <div
+        v-if="ffmpegDownloading && ffmpegProgress"
+        class="space-y-1"
+      >
+        <Progress :model-value="ffmpegProgress.percent ?? 0" />
+        <div class="flex-between text-[11px] text-muted-foreground tabular-nums">
+          <span>正在下载并校验 FFmpeg...</span>
+          <span>
+            {{ formatMb(ffmpegProgress.downloaded) }}
+            <template v-if="ffmpegProgress.total"> / {{ formatMb(ffmpegProgress.total) }}</template>
+            <template v-if="ffmpegProgress.percent != null"> ({{ Math.round(ffmpegProgress.percent) }}%)</template>
+          </span>
+        </div>
+      </div>
+    </Card>
+
+    <!-- 运行期告警或提示 -->
+    <Alert
+      v-if="notice"
+      size="sm"
+      :class="notice.class"
+    >
+      <AlertDescription class="m-0">
+        {{ notice.text }}
+      </AlertDescription>
+    </Alert>
+
+    <!-- 主体双栏布局：左侧实时字幕，右侧精简配置 -->
+    <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-3 items-start">
+      <!-- 左侧：实时字幕流 -->
+      <Card class="overflow-hidden">
+        <CardHeader class="p-3 border-b flex flex-row items-center justify-between gap-2 space-y-0">
+          <div class="flex items-center gap-2 min-w-0">
+            <span
+              v-if="isRunning"
+              class="size-2 rounded-full bg-emerald-500 animate-pulse shrink-0"
+            />
+            <CardTitle class="text-xs font-semibold">实时字幕</CardTitle>
+            <div
+              v-if="isRunning"
+              class="flex items-center gap-1.5 pl-1"
+              aria-label="当前输入音量"
+            >
+              <Volume2 class="size-3.5 text-muted-foreground shrink-0" />
+              <div class="w-16 h-1.5 rounded-full bg-muted overflow-hidden">
+                <div
+                  class="h-full w-full rounded-full origin-left transition-transform duration-75"
+                  :class="transcription.inputLevel >= 80 ? 'bg-amber-500' : 'bg-emerald-500'"
+                  :style="{ transform: `scaleX(${transcription.inputLevel / 100})` }"
+                />
+              </div>
+            </div>
+          </div>
+          <div class="text-[11px] text-muted-foreground tabular-nums shrink-0 truncate max-w-[260px]">
+            已归档 {{ transcription.archivedCount }} 条
+            <template v-if="transcription.pendingCount"> · 待上传 {{ transcription.pendingCount }} 条 </template>
+            <template v-if="sourceLabel"> · {{ sourceLabel }} </template>
+          </div>
+        </CardHeader>
 
         <div
-          v-if="ffmpegDownloading && ffmpegProgress"
-          class="space-y-1"
+          v-if="!isRunning"
+          class="px-3 py-2 border-b bg-muted/20 flex flex-wrap items-center gap-x-4 gap-y-1"
         >
-          <Progress :model-value="ffmpegProgress.percent ?? 0" />
-          <div class="flex-between text-[11px] text-muted-foreground tabular-nums">
-            <span>正在下载并校验 FFmpeg...</span>
-            <span>
-              {{ formatMb(ffmpegProgress.downloaded) }}
-              <template v-if="ffmpegProgress.total"> / {{ formatMb(ffmpegProgress.total) }}</template>
-              <template v-if="ffmpegProgress.percent != null"> ({{ Math.round(ffmpegProgress.percent) }}%)</template>
+          <div
+            v-for="item in readiness"
+            :key="item.label"
+            class="flex items-center gap-1.5 text-[11px]"
+          >
+            <span
+              class="size-1.5 rounded-full shrink-0"
+              :class="item.state === 'ok' ? 'bg-emerald-500' : item.state === 'pending' ? 'bg-amber-500' : 'bg-destructive'"
+            />
+            <span :class="item.state === 'ok' ? 'text-muted-foreground' : 'text-foreground font-medium'">
+              {{ item.label }}
             </span>
           </div>
         </div>
-      </div>
 
-      <div class="flex items-center gap-3 flex-wrap">
-        <Button
-          v-if="!isRunning"
-          :disabled="startBlocked || isBusy"
-          @click="start"
-        >
-          {{ isBusy ? '启动中...' : '开始转写' }}
-        </Button>
-        <Button
-          v-else
-          variant="destructive"
-          :disabled="isBusy"
-          @click="stop"
-        >
-          {{ isBusy ? '停止中...' : '停止转写' }}
-        </Button>
-        <span class="text-xs text-muted-foreground">
-          已归档 {{ transcription.archivedCount }} 条
-          <template v-if="transcription.pendingCount"> ，待上传 {{ transcription.pendingCount }} 条 </template>
-          <template v-if="sourceLabel"> · {{ sourceLabel }} </template>
-        </span>
-        <div class="ml-auto flex items-center gap-2 text-xs">
-          <Switch
-            :checked="Boolean(settingsStore.settings.syncObsSubtitle)"
-            @update:checked="(v) => void toggleObsSubtitleSync(Boolean(v))"
-          />
-          <span class="text-muted-foreground">推送 OBS 字幕条</span>
-          <Button
-            v-if="settingsStore.settings.syncObsSubtitle"
-            size="xs"
-            variant="outline"
-            @click="copyObsSubtitleUrl"
+        <CardContent class="p-0">
+          <div
+            ref="transcriptEl"
+            class="h-[420px] overflow-y-auto scrollbar-thin p-3 space-y-1"
           >
-            复制 OBS 地址
-          </Button>
-        </div>
-      </div>
-
-      <Alert
-        v-if="notice"
-        size="sm"
-        :class="notice.class"
-      >
-        <AlertDescription class="m-0">
-          {{ notice.text }}
-        </AlertDescription>
-      </Alert>
-
-      <div
-        ref="transcriptEl"
-        class="max-h-80 overflow-auto scrollbar-thin p-2.5 px-3 border border-border rounded-md bg-muted"
-      >
-        <div
-          v-if="!transcription.lines.length && !transcription.partialText"
-          class="text-muted-foreground text-xs"
-        >
-          开始后在这里显示本场字幕
-        </div>
-        <div
-          v-for="(line, index) in transcription.lines"
-          :key="`${line.startMs}-${index}`"
-          class="flex gap-2.5 py-0.5 text-xs leading-relaxed"
-        >
-          <span class="shrink-0 w-10 text-muted-foreground tabular-nums">{{ formatOffset(line.startMs) }}</span>
-          <span>{{ line.text }}</span>
-        </div>
-        <div
-          v-if="transcription.partialText"
-          class="flex gap-2.5 py-0.5 text-xs leading-relaxed text-muted-foreground"
-        >
-          <span class="shrink-0 w-10 text-muted-foreground tabular-nums">…</span>
-          <span>{{ transcription.partialText }}</span>
-        </div>
-      </div>
-    </section>
-
-    <Separator class="my-1" />
-
-    <section class="flex flex-col gap-3">
-      <div class="flex justify-between items-center">
-        <div>
-          <span class="font-semibold text-sm text-foreground">识别服务</span>
-          <div class="mt-0.5 text-xs text-muted-foreground">可保存多个本地配置，启动时使用当前选中的配置。</div>
-        </div>
-        <div class="flex items-center gap-2">
-          <Button
-            size="xs"
-            variant="outline"
-            :disabled="isRunning"
-            @click="addProfile('tencent')"
-          >
-            新增腾讯云
-          </Button>
-          <Button
-            size="xs"
-            variant="outline"
-            :disabled="isRunning"
-            @click="addProfile('openai')"
-          >
-            新增 OpenAI
-          </Button>
-        </div>
-      </div>
-
-      <div class="flex items-center gap-2">
-        <div class="flex-1 min-w-[260px]">
-          <Select
-            v-model="settingsStore.settings.activeProfileId"
-            :disabled="isRunning"
-          >
-            <SelectTrigger class="w-full">
-              <SelectValue placeholder="选择配置" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem
-                v-for="opt in profileOptions"
-                :key="opt.value"
-                :value="opt.value"
-              >
-                {{ opt.label }}
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        <Popconfirm
-          title="确认删除"
-          :disabled="settingsStore.settings.profiles.length === 1 || isRunning"
-          @positive-click="settingsStore.removeActiveProfile()"
-        >
-          <template #trigger>
-            <Button
-              variant="outline"
-              class="border-destructive/40 text-destructive hover:bg-destructive/10"
-              :disabled="settingsStore.settings.profiles.length === 1 || isRunning"
+            <div
+              v-if="!transcription.lines.length && !transcription.partialText"
+              class="h-full flex-col-center gap-2 text-muted-foreground text-xs"
             >
-              删除
-            </Button>
-          </template>
-          删除后本地保存的该组凭据也会一并移除。
-        </Popconfirm>
-      </div>
+              <AudioWaveform class="size-5 opacity-40" />
+              <span>
+                {{
+                  isRunning
+                    ? inputSource === 'microphone'
+                      ? '正在监听本地麦克风...'
+                      : '正在监听直播音频...'
+                    : autoStartOnLive
+                      ? '开播后自动启动转写，字幕将归档至直播记录'
+                      : '开播后点击右上角开始转写'
+                }}
+              </span>
+            </div>
 
-      <div
-        v-if="activeProfile"
-        class="space-y-1 pt-2 text-xs"
-      >
-        <SettingRow
-          v-model="activeProfile.name"
-          type="text"
-          variant="line"
-          title="配置名称"
-          :disabled="isRunning"
-          placeholder="用于区分本地配置"
-          control-class="w-full flex-1"
-        />
-
-        <SettingRow
-          type="select"
-          variant="line"
-          title="识别服务"
-          :options="[
-            { label: '腾讯云', value: 'tencent' },
-            { label: 'OpenAI', value: 'openai' },
-          ]"
-          :disabled="isRunning"
-          control-class="w-full flex-1"
-          :model-value="activeProfile.provider"
-          @change="changeProvider"
-        />
-
-        <SettingRow
-          v-model="activeProfile.language"
-          type="select"
-          variant="line"
-          title="识别语言"
-          :options="languageOptions"
-          :disabled="isRunning"
-          control-class="w-full flex-1"
-        />
-
-        <template v-if="activeTencentProfile">
-          <SettingRow
-            v-model="activeTencentProfile.engineModelType"
-            type="select"
-            variant="line"
-            title="引擎模型"
-            :options="tencentModelOptions"
-            :disabled="isRunning"
-            control-class="w-full flex-1"
-          />
-
-          <SettingRow
-            v-model="activeTencentProfile.appId"
-            type="text"
-            variant="line"
-            title="App ID"
-            :disabled="isRunning"
-            control-class="w-full flex-1"
-          />
-
-          <SettingRow
-            variant="line"
-            title="Secret ID"
-          >
-            <Input
-              v-model="activeTencentProfile.secretId"
-              type="password"
-              :disabled="isRunning"
-              class="w-48"
-            />
-          </SettingRow>
-
-          <SettingRow
-            variant="line"
-            title="Secret Key"
-          >
-            <Input
-              v-model="activeTencentProfile.secretKey"
-              type="password"
-              :disabled="isRunning"
-              class="w-48"
-            />
-          </SettingRow>
-        </template>
-
-        <template v-else-if="activeOpenAIProfile">
-          <SettingRow
-            v-model="activeOpenAIProfile.model"
-            type="text"
-            variant="line"
-            title="模型"
-            :disabled="isRunning"
-            placeholder="gpt-live-transcribe"
-            control-class="w-full flex-1"
-          />
-
-          <SettingRow
-            v-model="activeOpenAIProfile.baseUrl"
-            type="text"
-            variant="line"
-            title="API 地址"
-            :disabled="isRunning"
-            placeholder="wss://api.openai.com/v1/realtime"
-            control-class="w-full flex-1"
-          />
-
-          <SettingRow
-            variant="line"
-            title="API Key"
-          >
-            <Input
-              v-model="activeOpenAIProfile.apiKey"
-              type="password"
-              :disabled="isRunning"
-              class="w-48"
-            />
-          </SettingRow>
-        </template>
-
-        <div class="flex items-start gap-3">
-          <span class="w-24 text-muted-foreground shrink-0 pt-1.5">热词</span>
-          <div class="flex-1 flex flex-wrap items-center gap-1.5">
-            <Tag
-              v-for="(word, wIdx) in activeProfile.hotwords || []"
-              :key="wIdx"
-              variant="secondary"
-              :closable="!isRunning"
-              :disabled="isRunning"
-              @close="removeHotword(wIdx)"
+            <div
+              v-for="(line, index) in transcription.lines"
+              :key="`${line.startMs}-${index}`"
+              class="flex gap-2.5 py-0.5 text-xs leading-relaxed"
             >
-              {{ word }}
-            </Tag>
-            <div class="flex items-center gap-1">
-              <Input
-                v-model="newHotword"
-                :disabled="isRunning"
-                placeholder="+ 新增热词"
-                size="xs"
-                class="w-24"
-                @keyup.enter="addHotword"
-              />
-              <Button
-                size="xs"
-                variant="ghost"
-                class="px-1.5"
-                :disabled="isRunning || !newHotword.trim()"
-                @click="addHotword"
-              >
-                添加
-              </Button>
+              <span class="shrink-0 w-11 font-mono text-[11px] text-muted-foreground tabular-nums pt-0.5">
+                {{ formatOffset(line.startMs) }}
+              </span>
+              <span class="text-foreground break-words">
+                {{ line.text }}
+                <SimpleTooltip
+                  v-if="line.originalText && line.originalText !== line.text"
+                  :content="`纠错前：${line.originalText}`"
+                >
+                  <Sparkles class="inline-block size-3 ml-1 text-primary/70 align-middle" />
+                </SimpleTooltip>
+              </span>
+            </div>
+
+            <div
+              v-if="transcription.partialText"
+              class="flex gap-2.5 py-1 px-2 -mx-2 rounded-md bg-primary/5 text-xs leading-relaxed text-muted-foreground"
+            >
+              <span class="shrink-0 w-11 font-mono text-[11px] text-primary tabular-nums pt-0.5">识别中</span>
+              <span class="break-words">{{ transcription.partialText }}</span>
             </div>
           </div>
-        </div>
+        </CardContent>
+      </Card>
+
+      <!-- 右侧：精简设置 -->
+      <div class="space-y-3 min-w-0">
+        <!-- 基础开关 -->
+        <Card class="p-3 space-y-2">
+          <SettingRow
+            v-model="autoStartOnLive"
+            type="switch"
+            variant="line"
+            title="开播自动转写"
+            class="pt-0"
+          />
+
+          <SettingRow
+            v-model="syncObsSubtitle"
+            type="switch"
+            variant="none"
+            title="推送 OBS 字幕条"
+            class="pt-0.5"
+          />
+
+          <Button
+            v-if="syncObsSubtitle"
+            size="xs"
+            variant="outline"
+            class="w-full gap-1.5"
+            @click="copyObsSubtitleUrl"
+          >
+            <Copy class="size-3.5" />
+            <span>复制 OBS 字幕条地址</span>
+          </Button>
+        </Card>
+
+        <!-- 音频输入 -->
+        <Card class="p-3 space-y-3">
+          <div class="text-xs font-semibold text-foreground">音频输入</div>
+
+          <ToggleGroup
+            type="single"
+            :model-value="inputSource"
+            :disabled="isRunning"
+            class="w-full grid grid-cols-2"
+            @update:model-value="handleInputSourceChange"
+          >
+            <ToggleGroupItem value="microphone">本地麦克风</ToggleGroupItem>
+            <ToggleGroupItem value="stream">直播间音频流</ToggleGroupItem>
+          </ToggleGroup>
+
+          <FormField
+            v-if="inputSource === 'microphone'"
+            label="麦克风设备"
+          >
+            <div class="flex items-center gap-1.5">
+              <Select
+                v-model="microphoneDeviceId"
+                :disabled="isRunning || !micSupported"
+              >
+                <SelectTrigger class="w-full flex-1 min-w-0">
+                  <SelectValue placeholder="选择麦克风" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem
+                    v-for="opt in microphoneOptions"
+                    :key="opt.value"
+                    :value="opt.value"
+                  >
+                    {{ opt.label }}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+              <SimpleTooltip content="刷新麦克风列表">
+                <Button
+                  size="icon-xs"
+                  variant="outline"
+                  aria-label="刷新麦克风列表"
+                  :disabled="refreshingMics || !micSupported"
+                  @click="refreshMicrophoneDevices"
+                >
+                  <RefreshCw
+                    class="size-3.5"
+                    :class="{ 'animate-spin': refreshingMics }"
+                  />
+                </Button>
+              </SimpleTooltip>
+            </div>
+          </FormField>
+
+          <!-- 直播流模式且 FFmpeg 已就绪时的紧凑状态行 -->
+          <div
+            v-else-if="inTauri && ffmpegStatus?.available"
+            class="flex-between gap-2 pt-0.5 text-xs"
+          >
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="size-1.5 rounded-full bg-emerald-500 shrink-0" />
+              <span class="font-medium text-foreground shrink-0">FFmpeg</span>
+              <SimpleTooltip :content="ffmpegStatus.path || ffmpegSourceLabel">
+                <Badge
+                  variant="secondary"
+                  size="xs"
+                  class="truncate max-w-[110px]"
+                >
+                  {{ ffmpegSourceLabel }}
+                </Badge>
+              </SimpleTooltip>
+            </div>
+            <div class="flex items-center gap-0.5 shrink-0">
+              <SimpleTooltip content="更改 FFmpeg 路径">
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  aria-label="更改 FFmpeg 路径"
+                  :disabled="ffmpegDownloading || isRunning"
+                  @click="handlePickCustomFfmpeg"
+                >
+                  <FolderOpen class="size-3.5" />
+                </Button>
+              </SimpleTooltip>
+              <SimpleTooltip
+                v-if="ffmpegStatus.customPath"
+                content="恢复默认路径"
+              >
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  aria-label="恢复默认 FFmpeg 路径"
+                  :disabled="ffmpegDownloading || isRunning"
+                  @click="handleResetCustomFfmpeg"
+                >
+                  <RotateCcw class="size-3.5" />
+                </Button>
+              </SimpleTooltip>
+              <SimpleTooltip content="重新检测">
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  aria-label="重新检测 FFmpeg"
+                  :disabled="ffmpegLoading || ffmpegDownloading"
+                  @click="refreshFfmpegStatus"
+                >
+                  <RefreshCw
+                    class="size-3.5"
+                    :class="{ 'animate-spin': ffmpegLoading }"
+                  />
+                </Button>
+              </SimpleTooltip>
+            </div>
+          </div>
+          <!-- 输入音量指示（转写中实时反馈，待机时支持麦克风试音） -->
+          <div class="space-y-1.5 pt-0.5">
+            <div class="flex-between gap-2">
+              <div class="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <Volume2 class="size-3.5 shrink-0" />
+                <span>输入音量</span>
+                <span class="tabular-nums font-mono text-foreground/80">
+                  {{ levelActive ? `${displayInputLevel}%` : '--' }}
+                </span>
+              </div>
+              <Button
+                v-if="!isRunning && inputSource === 'microphone' && micSupported"
+                size="xs"
+                :variant="micTesting ? 'secondary' : 'outline'"
+                class="gap-1"
+                :disabled="micTestBusy"
+                @click="toggleMicTest"
+              >
+                <MicOff
+                  v-if="micTesting"
+                  class="size-3"
+                />
+                <Mic
+                  v-else
+                  class="size-3"
+                />
+                <span>{{ micTestBusy ? '打开中...' : micTesting ? '停止测试' : '测试麦克风' }}</span>
+              </Button>
+            </div>
+            <div class="h-2 w-full rounded-full bg-muted overflow-hidden">
+              <div
+                class="h-full w-full rounded-full origin-left transition-transform duration-75"
+                :class="levelBarClass"
+                :style="{ transform: `scaleX(${levelActive ? displayInputLevel / 100 : 0})` }"
+              />
+            </div>
+          </div>
+        </Card>
+
+        <!-- 转写服务 -->
+        <Card class="p-3 space-y-3">
+          <div class="text-xs font-semibold text-foreground">转写服务</div>
+
+          <ToggleGroup
+            type="single"
+            :model-value="serviceMode"
+            :disabled="isRunning"
+            class="w-full grid grid-cols-2"
+            @update:model-value="handleServiceModeChange"
+          >
+            <ToggleGroupItem value="vtsuru">本站提供</ToggleGroupItem>
+            <ToggleGroupItem value="custom">自定义服务</ToggleGroupItem>
+          </ToggleGroup>
+
+          <!-- 本站提供：仅暴露必须的语言选择与纠错热词 -->
+          <template v-if="activeVtsuruProfile">
+            <FormField
+              v-model="activeVtsuruProfile.language"
+              label="识别语言"
+              type="select"
+              :options="vtsuruLanguageOptions"
+              :disabled="isRunning"
+              control-class="w-full"
+            />
+          </template>
+
+          <!-- 自定义服务：腾讯云 / OpenAI -->
+          <template v-else-if="activeProfile">
+            <FormField label="服务商">
+              <ToggleGroup
+                type="single"
+                :model-value="activeProfile.provider"
+                :disabled="isRunning"
+                class="w-full grid grid-cols-2"
+                @update:model-value="handleCustomProviderChange"
+              >
+                <ToggleGroupItem value="tencent">腾讯云</ToggleGroupItem>
+                <ToggleGroupItem value="openai">OpenAI</ToggleGroupItem>
+              </ToggleGroup>
+            </FormField>
+
+            <FormField
+              v-model="activeProfile.language"
+              label="识别语言"
+              type="select"
+              :options="customLanguageOptions"
+              :disabled="isRunning"
+              control-class="w-full"
+            />
+
+            <template v-if="activeTencentProfile">
+              <FormField
+                v-model="activeTencentProfile.engineModelType"
+                label="引擎模型"
+                type="select"
+                :options="tencentModelOptions"
+                :disabled="isRunning"
+                control-class="w-full"
+              />
+              <FormField
+                v-model="activeTencentProfile.appId"
+                label="App ID"
+                type="text"
+                :disabled="isRunning"
+                control-class="w-full"
+              />
+              <FormField
+                v-model="activeTencentProfile.secretId"
+                label="Secret ID"
+                type="password"
+                :disabled="isRunning"
+                control-class="w-full"
+              />
+              <FormField
+                v-model="activeTencentProfile.secretKey"
+                label="Secret Key"
+                type="password"
+                :disabled="isRunning"
+                control-class="w-full"
+              />
+            </template>
+
+            <template v-else-if="activeOpenAIProfile">
+              <FormField
+                v-model="activeOpenAIProfile.model"
+                label="模型"
+                type="text"
+                placeholder="gpt-live-transcribe"
+                :disabled="isRunning"
+                control-class="w-full"
+              />
+              <FormField
+                v-model="activeOpenAIProfile.baseUrl"
+                label="API 地址"
+                type="text"
+                placeholder="wss://api.openai.com/v1/realtime"
+                :disabled="isRunning"
+                control-class="w-full"
+              />
+              <FormField
+                v-model="activeOpenAIProfile.apiKey"
+                label="API Key"
+                type="password"
+                :disabled="isRunning"
+                control-class="w-full"
+              />
+            </template>
+          </template>
+
+          <FormField v-if="activeProfile" label="热词">
+            <div class="space-y-2">
+              <div
+                v-if="activeProfile.hotwords?.length"
+                class="flex flex-wrap gap-1.5"
+              >
+                <Tag
+                  v-for="(word, wIdx) in activeProfile.hotwords"
+                  :key="`${word}-${wIdx}`"
+                  variant="secondary"
+                  :closable="!isRunning"
+                  :disabled="isRunning"
+                  @close="removeHotword(wIdx)"
+                >
+                  {{ word }}
+                </Tag>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <Input
+                  v-model="newHotword"
+                  :disabled="isRunning"
+                  placeholder="新增热词"
+                  size="xs"
+                  class="flex-1 min-w-0"
+                  @keyup.enter="addHotword"
+                />
+                <Button
+                  size="xs"
+                  variant="outline"
+                  :disabled="isRunning || !newHotword.trim()"
+                  @click="addHotword"
+                >
+                  添加
+                </Button>
+              </div>
+            </div>
+          </FormField>
+        </Card>
       </div>
-    </section>
+    </div>
   </div>
 </template>

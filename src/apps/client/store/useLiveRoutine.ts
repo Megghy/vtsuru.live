@@ -78,7 +78,7 @@ const DEFAULT_ROUTINE_CONFIG: LiveRoutineConfig = {
     vtsPostProcessingPreset: '',
     openDanmakuWindow: true,
     openGiftWindow: false,
-    startTranscription: false,
+    startTranscription: true,
   },
   stop: {
     switchObsStopScene: true,

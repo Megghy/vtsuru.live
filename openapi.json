@@ -39786,7 +39786,11 @@
           "provider",
           "model",
           "language",
-          "startedAt"
+          "startedAt",
+          "connectedDurationMs",
+          "audioDurationMs",
+          "speechDurationMs",
+          "utteranceCount"
         ],
         "type": "object",
         "properties": {
@@ -39815,6 +39819,22 @@
             "type": "integer",
             "format": "int64",
             "nullable": true
+          },
+          "connectedDurationMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "audioDurationMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "speechDurationMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "utteranceCount": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false

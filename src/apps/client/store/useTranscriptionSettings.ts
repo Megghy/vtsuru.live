@@ -4,17 +4,30 @@ import { acceptHMRUpdate, defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
 import { isTauri } from '@/shared/config'
-import type {
-  OpenAITranscriptionProfile,
-  TencentTranscriptionProfile,
-  TranscriptionProfile,
-  TranscriptionProvider,
-  TranscriptionSettings,
+import {
+  resolveVtsuruModelForLanguage,
+  type OpenAITranscriptionProfile,
+  type TencentTranscriptionProfile,
+  type TranscriptionProfile,
+  type TranscriptionProvider,
+  type TranscriptionSettings,
+  type VtsuruTranscriptionProfile,
 } from '@/shared/models/transcription'
 
 import { useTauriStore } from './useTauriStore'
 
 const STORE_KEY = 'transcription.settings'
+
+function createVtsuruProfile(): VtsuruTranscriptionProfile {
+  return {
+    id: nanoid(),
+    name: '本站提供',
+    provider: 'vtsuru',
+    language: 'zh',
+    hotwords: [],
+    model: 'dual',
+  }
+}
 
 function createTencentProfile(): TencentTranscriptionProfile {
   return {
@@ -44,15 +57,32 @@ function createOpenAIProfile(): OpenAITranscriptionProfile {
 }
 
 export function createTranscriptionProfile(provider: TranscriptionProvider): TranscriptionProfile {
+  if (provider === 'vtsuru') return createVtsuruProfile()
   return provider === 'tencent' ? createTencentProfile() : createOpenAIProfile()
+}
+
+export function isTranscriptionProfileConfigured(profile: TranscriptionProfile | undefined): boolean {
+  if (!profile) return false
+  if (profile.provider === 'vtsuru') return true
+  if (profile.provider === 'tencent') return Boolean(profile.appId && profile.secretId && profile.secretKey)
+  return Boolean(profile.apiKey)
+}
+
+function hasAnyCustomCredential(profile: TranscriptionProfile): boolean {
+  if (profile.provider === 'vtsuru') return true
+  if (profile.provider === 'tencent') return Boolean(profile.appId || profile.secretId || profile.secretKey)
+  return Boolean(profile.apiKey)
 }
 
 export const useTranscriptionSettings = defineStore('transcription-settings', () => {
   const target = useTauriStore().getTarget<TranscriptionSettings>(STORE_KEY)
-  const firstProfile = createTencentProfile()
+  const firstProfile = createVtsuruProfile()
   const settings = ref<TranscriptionSettings>({
     activeProfileId: firstProfile.id,
     profiles: [firstProfile],
+    inputSource: 'microphone',
+    microphoneDeviceId: 'default',
+    autoStartOnLive: true,
     syncObsSubtitle: false,
     obsSubtitleChannel: 'default',
   })
@@ -62,14 +92,56 @@ export const useTranscriptionSettings = defineStore('transcription-settings', ()
     settings.value.profiles.find((profile) => profile.id === settings.value.activeProfileId),
   )
 
+  function ensureProviderProfile(provider: TranscriptionProvider): TranscriptionProfile {
+    const existing = settings.value.profiles.find((profile) => profile.provider === provider)
+    if (existing) return existing
+    const created = createTranscriptionProfile(provider)
+    if (provider === 'vtsuru') {
+      settings.value.profiles.unshift(created)
+    } else {
+      settings.value.profiles.push(created)
+    }
+    return created
+  }
+
+  function selectProvider(provider: TranscriptionProvider) {
+    const profile = ensureProviderProfile(provider)
+    settings.value.activeProfileId = profile.id
+    return profile
+  }
+
+  function normalizeSettings(raw: TranscriptionSettings): TranscriptionSettings {
+    const profiles = Array.isArray(raw.profiles) ? [...raw.profiles] : []
+    let vtsuruProfile = profiles.find((p): p is VtsuruTranscriptionProfile => p.provider === 'vtsuru')
+    if (!vtsuruProfile) {
+      vtsuruProfile = createVtsuruProfile()
+      profiles.unshift(vtsuruProfile)
+    }
+    vtsuruProfile.model = resolveVtsuruModelForLanguage(vtsuruProfile.language)
+
+    let active = profiles.find((p) => p.id === raw.activeProfileId)
+    // 未填写自定义服务凭据的旧配置自动切回默认的本站转写服务
+    if (!active || (active.provider !== 'vtsuru' && !hasAnyCustomCredential(active))) {
+      active = vtsuruProfile
+    }
+
+    return {
+      ...raw,
+      profiles,
+      activeProfileId: active.id,
+      inputSource: raw.inputSource === 'stream' ? 'stream' : 'microphone',
+      microphoneDeviceId: raw.microphoneDeviceId || 'default',
+      autoStartOnLive: raw.autoStartOnLive ?? true,
+      syncObsSubtitle: raw.syncObsSubtitle ?? false,
+      obsSubtitleChannel: raw.obsSubtitleChannel || 'default',
+    }
+  }
+
   async function init() {
     if (initialized.value) return
     const saved = await target.get()
-    if (saved?.profiles.length) {
-      settings.value = saved
-      if (!saved.profiles.some((profile) => profile.id === saved.activeProfileId)) {
-        settings.value.activeProfileId = saved.profiles[0].id
-      }
+    if (saved) {
+      settings.value = normalizeSettings(saved)
     }
     if (isTauri() && settings.value.customFfmpegPath) {
       await invoke('set_custom_ffmpeg_path', { path: settings.value.customFfmpegPath }).catch((err) => {
@@ -80,21 +152,11 @@ export const useTranscriptionSettings = defineStore('transcription-settings', ()
   }
 
   async function save() {
+    const current = activeProfile.value
+    if (current?.provider === 'vtsuru') {
+      current.model = resolveVtsuruModelForLanguage(current.language)
+    }
     await target.set(settings.value)
-  }
-
-  function addProfile(provider: TranscriptionProvider) {
-    const profile = createTranscriptionProfile(provider)
-    settings.value.profiles.push(profile)
-    settings.value.activeProfileId = profile.id
-    return profile
-  }
-
-  function removeActiveProfile() {
-    if (settings.value.profiles.length === 1) return
-    const index = settings.value.profiles.findIndex((profile) => profile.id === settings.value.activeProfileId)
-    settings.value.profiles.splice(index, 1)
-    settings.value.activeProfileId = settings.value.profiles[Math.max(0, index - 1)].id
   }
 
   return {
@@ -103,8 +165,7 @@ export const useTranscriptionSettings = defineStore('transcription-settings', ()
     activeProfile,
     init,
     save,
-    addProfile,
-    removeActiveProfile,
+    selectProvider,
   }
 })
 

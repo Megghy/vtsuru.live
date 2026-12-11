@@ -136,6 +136,7 @@ async function loadSegments(id: string) {
 }
 
 function providerName(provider: string) {
+  if (provider === 'vtsuru') return '本站提供'
   return provider === 'tencent' ? '腾讯云' : 'OpenAI'
 }
 

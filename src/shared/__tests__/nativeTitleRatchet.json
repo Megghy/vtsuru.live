@@ -8,7 +8,6 @@
   "apps/client/components/live-manage/ObsSceneQuickPanel.vue": 2,
   "apps/client/components/live-manage/ObsSourceLayerPanel.vue": 5,
   "apps/client/components/settings/ClientDiagnosticsPanel.vue": 1,
-  "apps/client/components/settings/ClientTranscriptionPanel.vue": 1,
   "apps/client/components/tools/GlobalShortcutsPanel.vue": 1,
   "apps/client/components/tools/StartLiveConfirmDialog.vue": 6,
   "apps/client/components/tools/ToolOverviewPanel.vue": 2,

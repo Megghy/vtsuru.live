@@ -15,4 +15,8 @@ export interface ResponseLiveTranscriptSessionModel {
   startedAt: number
   /** @nullable */
   endedAt?: number | null
+  connectedDurationMs: number
+  audioDurationMs: number
+  speechDurationMs: number
+  utteranceCount: number
 }

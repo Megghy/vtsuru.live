@@ -52,6 +52,7 @@ import {
 import { useBiliCookie } from '@/apps/client/store/useBiliCookie'
 import { useDanmakuWindow } from '@/apps/client/store/useDanmakuWindow'
 import { useGiftWindow } from '@/apps/client/store/useGiftWindow'
+import { useTranscription } from '@/apps/client/store/useTranscription'
 import ThemeToggleButton from '@/shared/components/ThemeToggleButton.vue'
 import { useCommandPalette } from '@/shared/composables/useCommandPalette'
 import { clientVersion, CN_HOST, CURRENT_HOST, isDev, REQUIRED_CLIENT_VERSION } from '@/shared/config'
@@ -118,6 +119,7 @@ provideThemeScope(manageCssVars)
 
 const danmakuWindow = useDanmakuWindow()
 const giftWindow = useGiftWindow()
+const transcriptionStore = useTranscription()
 const biliCookie = useBiliCookie()
 
 const token = ref('')
@@ -293,7 +295,13 @@ const menuGroups: ClientMenuGroup[] = [
       { key: 'vts', name: 'client-vts', label: 'VTS 控制', icon: Smile },
       { key: 'pngtuber', name: 'client-pngtuber', label: 'PNGtuber', icon: Sparkles },
       { key: 'read-danmaku', name: 'client-read-danmaku', label: '读弹幕', icon: Mic },
-      { key: 'transcription', name: 'client-transcription', label: '语音转写', icon: AudioWaveform },
+      {
+        key: 'transcription',
+        name: 'client-transcription',
+        label: '语音转写',
+        icon: AudioWaveform,
+        hasIndicator: () => transcriptionStore.status.running,
+      },
     ],
   },
   {

@@ -1,23 +1,38 @@
+import { invoke } from '@tauri-apps/api/core'
 import { acceptHMRUpdate, defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 
 import { useAccount } from '@/api/account'
+import { getApiLiveCurrent } from '@/api/generated/live/live'
 import { getObsSyncState, ObsSyncConflict, updateObsSyncState } from '@/api/obs-store'
+import { isLiveStreaming, roomInfo } from '@/apps/client/data/info'
 import { DEFAULT_SUBTITLE_STATE, type SubtitleState } from '@/apps/obs-store/components/subtitle/types'
-import { AudioFrameBuffer, pcmFrameSize } from '@/apps/client/services/transcription/audio'
+import { AudioFrameBuffer, calcPcm16Level, pcmFrameSize } from '@/apps/client/services/transcription/audio'
 import { resolveBilibiliStream } from '@/apps/client/services/transcription/bilibili'
 import {
   startAudioExtraction,
   stopStaleTranscriptionJobs,
   type FfmpegAudioJob,
 } from '@/apps/client/services/transcription/ffmpeg'
+import {
+  isMicrophoneSupported,
+  startMicrophoneCapture,
+  type MicrophoneAudioJob,
+} from '@/apps/client/services/transcription/microphone'
 import { createProvider } from '@/apps/client/services/transcription/providers'
 import type { ProviderTranscript, TranscriptionProviderClient } from '@/apps/client/services/transcription/types'
+import { isTauri } from '@/shared/config'
 import { clientSupportsTranscription, TRANSCRIPTION_MIN_CLIENT_VERSION } from '@/shared/config/clientVersion'
-import type { TranscriptSegment, TranscriptionProfile, TranscriptionStatus } from '@/shared/models/transcription'
+import {
+  resolveVtsuruModelForLanguage,
+  type TranscriptSegment,
+  type TranscriptionInputSource,
+  type TranscriptionProfile,
+  type TranscriptionStatus,
+} from '@/shared/models/transcription'
 import { useWebFetcher } from '@/domains/danmaku/useWebFetcher'
 
-import { useTranscriptionSettings } from './useTranscriptionSettings'
+import { isTranscriptionProfileConfigured, useTranscriptionSettings } from './useTranscriptionSettings'
 
 const UPLOAD_INTERVAL_MS = 2_000
 const UPLOAD_BATCH_SIZE = 100
@@ -25,6 +40,10 @@ const MAX_PENDING_SEGMENTS = 10_000
 const MAX_VISIBLE_LINES = 200
 const MAX_RECONNECTS = 3
 const RECONNECT_DELAY_MS = 2_000
+const AUTO_START_RETRY_FAST_DELAY_MS = 5_000
+const AUTO_START_RETRY_SLOW_DELAY_MS = 15_000
+const AUTO_START_FAST_ATTEMPTS = 6
+const AUTO_START_MAX_ATTEMPTS = 16
 
 interface HubResult {
   Success: boolean
@@ -35,12 +54,35 @@ interface StartSessionResult extends HubResult {
   SessionId: string
 }
 
+interface IssueBuiltinTokenResult extends HubResult {
+  WsUrl: string
+  Token: string
+  ExpiresAt: number
+}
+
+interface TranscriptCorrectionItem {
+  Sequence?: number
+  Text?: string
+  sequence?: number
+  text?: string
+}
+
+interface TranscriptSegmentsCorrectedPayload {
+  SessionId?: string
+  Segments?: TranscriptCorrectionItem[]
+  sessionId?: string
+  segments?: TranscriptCorrectionItem[]
+}
+
 export interface TranscriptLine {
+  sequence?: number
   text: string
+  originalText?: string
   startMs: number
 }
 
 function profileModel(profile: TranscriptionProfile) {
+  if (profile.provider === 'vtsuru') return resolveVtsuruModelForLanguage(profile.language)
   return profile.provider === 'tencent' ? profile.engineModelType : profile.model
 }
 
@@ -63,15 +105,18 @@ export const useTranscription = defineStore('transcription', () => {
   const runtimeError = ref<string>()
   const stderrLine = ref('')
   const archivePaused = ref(false)
+  const inputLevel = ref(0)
   const pendingSegments: TranscriptSegment[] = []
   const finalizedIds = new Set<string>()
   let initialized = false
   let provider: TranscriptionProviderClient | undefined
   let ffmpegJob: FfmpegAudioJob | undefined
+  let micJob: MicrophoneAudioJob | undefined
   let frameBuffer: AudioFrameBuffer | undefined
   let uploadTimer: ReturnType<typeof setInterval> | undefined
   let flushTask: Promise<void> | undefined
   let finishTask: Promise<void> | undefined
+  let startTask: Promise<void> | undefined
   let stopTask: Promise<void> | undefined
   let reconnectTask: Promise<void> | undefined
   let obsPushTimer: ReturnType<typeof setTimeout> | undefined
@@ -79,10 +124,14 @@ export const useTranscription = defineStore('transcription', () => {
   let obsCachedBase: SubtitleState | undefined
   let obsPushing = false
   let obsDirty = false
+  let levelDecayTimer: ReturnType<typeof setTimeout> | undefined
+  let lastLevelAt = -Infinity
   let stopping = false
   let pipelineClosing = false
   let pipelineEpoch = 0
   let reconnects = 0
+  let sessionForcedStream = false
+  let sessionFallbackMessage: string | undefined
 
   async function flushObsSubtitle() {
     if (!settingsStore.settings.syncObsSubtitle || !account.value.id) return
@@ -143,6 +192,211 @@ export const useTranscription = defineStore('transcription', () => {
   let pipelineFault: unknown
   let sequence = 0
   let lastEndMs = 0
+  let stopAutoLifecycleWatch: (() => void) | undefined
+  let stopCorrectionHubWatch: (() => void) | undefined
+  let boundCorrectionClient: { on?: (m: string, h: (...args: any[]) => void) => void; off?: (m: string, h: (...args: any[]) => void) => void } | undefined
+  let activeCorrectionSessionId: string | undefined
+  let autoStartRetryTimer: ReturnType<typeof setTimeout> | undefined
+  let autoStartAttempt = 0
+  let autoStartGeneration = 0
+  let autoStarting = false
+  let manuallyStoppedCurrentLive = false
+
+  function clearAutoStartRetry() {
+    if (autoStartRetryTimer) {
+      clearTimeout(autoStartRetryTimer)
+      autoStartRetryTimer = undefined
+    }
+  }
+
+  function isAutoStartEnabled() {
+    return settingsStore.settings.autoStartOnLive !== false
+  }
+
+  function currentInputSource(): TranscriptionInputSource {
+    return settingsStore.settings.inputSource === 'stream' ? 'stream' : 'microphone'
+  }
+
+  function scheduleAutoStartRetry(gen: number) {
+    if (
+      gen !== autoStartGeneration ||
+      autoStartAttempt >= AUTO_START_MAX_ATTEMPTS ||
+      !isLiveStreaming.value ||
+      manuallyStoppedCurrentLive ||
+      !isAutoStartEnabled()
+    ) {
+      return
+    }
+    const retryDelay = autoStartAttempt < AUTO_START_FAST_ATTEMPTS ? AUTO_START_RETRY_FAST_DELAY_MS : AUTO_START_RETRY_SLOW_DELAY_MS
+    autoStartAttempt++
+    autoStartRetryTimer = setTimeout(() => void tryAutoStart(), retryDelay)
+  }
+
+  async function tryAutoStart() {
+    const sourceMode = currentInputSource()
+    if (
+      autoStarting ||
+      startTask ||
+      manuallyStoppedCurrentLive ||
+      status.value.running ||
+      !isAutoStartEnabled() ||
+      !isTauri() ||
+      !isLiveStreaming.value ||
+      webFetcher.state !== 'connected' ||
+      !isTranscriptionProfileConfigured(settingsStore.activeProfile)
+    ) {
+      return
+    }
+    if (sourceMode === 'stream' && (!clientSupportsTranscription() || !account.value.biliRoomId)) {
+      return
+    }
+    const needImmediateStreamFallback = sourceMode === 'microphone' && !isMicrophoneSupported()
+    if (needImmediateStreamFallback && !canFallbackToStream()) {
+      return
+    }
+
+    const gen = autoStartGeneration
+    autoStarting = true
+    clearAutoStartRetry()
+    try {
+      if (sourceMode === 'stream' || needImmediateStreamFallback) {
+        const ffmpeg = await invoke<{ available: boolean }>('get_ffmpeg_status').catch(() => null)
+        if (!ffmpeg?.available || gen !== autoStartGeneration) return
+      }
+
+      const current = await getApiLiveCurrent().catch(() => null)
+      if (gen !== autoStartGeneration) return
+      const live = current?.code === 200 ? current.data?.live : undefined
+      if (!live || live.isFinish) {
+        scheduleAutoStartRetry(gen)
+        return
+      }
+
+      if (
+        gen !== autoStartGeneration ||
+        startTask ||
+        manuallyStoppedCurrentLive ||
+        status.value.running ||
+        !isAutoStartEnabled() ||
+        !isLiveStreaming.value
+      ) {
+        return
+      }
+      await start({ auto: true })
+      autoStartAttempt = 0
+    } catch (error) {
+      console.warn('[Transcription] 开播自动启动语音转写失败:', error)
+      const message = String(error)
+      // 权限拒绝或无设备属确定性失败，不再自动重试
+      if (!message.includes('麦克风访问权限') && !message.includes('未检测到可用的本地麦克风')) {
+        scheduleAutoStartRetry(gen)
+      }
+    } finally {
+      autoStarting = false
+    }
+  }
+
+  function setupAutoLifecycle() {
+    stopAutoLifecycleWatch?.()
+    if (!isTauri()) return
+
+    stopAutoLifecycleWatch = watch(
+      () =>
+        [
+          isAutoStartEnabled(),
+          Boolean(roomInfo.value),
+          isLiveStreaming.value,
+          webFetcher.state === 'connected',
+          settingsStore.activeProfile?.id,
+          currentInputSource(),
+        ] as const,
+      ([autoEnabled, hasRoomInfo, live, fetcherConnected], prev) => {
+        const wasLive = prev?.[2] ?? false
+        if (!live) {
+          // 仅在房间信息有效时确认已下播，避免短暂信息未就绪/重置误停正在运行的转写
+          if (!hasRoomInfo) return
+          manuallyStoppedCurrentLive = false
+          autoStartAttempt = 0
+          autoStartGeneration++
+          clearAutoStartRetry()
+          if (wasLive && status.value.running) {
+            void stop({ manual: false }).catch((error) => console.warn('[Transcription] 下播自动停止转写失败:', error))
+          }
+          return
+        }
+        if (autoEnabled && fetcherConnected && !status.value.running && !startTask && !manuallyStoppedCurrentLive) {
+          void tryAutoStart()
+        }
+      },
+      { immediate: true },
+    )
+  }
+
+  function handleTranscriptSegmentsCorrected(payload: TranscriptSegmentsCorrectedPayload | undefined) {
+    if (!payload) return
+    const targetSessionId = payload.SessionId ?? payload.sessionId
+    const expectedSessionId = sessionId.value ?? activeCorrectionSessionId
+    if (!targetSessionId || !expectedSessionId || targetSessionId.toLowerCase() !== expectedSessionId.toLowerCase()) {
+      return
+    }
+    const items = payload.Segments ?? payload.segments
+    if (!Array.isArray(items) || !items.length) return
+
+    const updates = new Map<number, string>()
+    for (const item of items) {
+      const seq = item.Sequence ?? item.sequence
+      const text = (item.Text ?? item.text ?? '').trim()
+      if (typeof seq === 'number' && text) {
+        updates.set(seq, text)
+      }
+    }
+    if (!updates.size) return
+
+    let changed = false
+    let obsWindowChanged = false
+    const total = lines.value.length
+    const obsStartIdx = Math.max(0, total - 6)
+    for (let i = 0; i < total; i++) {
+      const line = lines.value[i]
+      if (line.sequence === undefined) continue
+      const nextText = updates.get(line.sequence)
+      if (!nextText || nextText === line.text) continue
+      if (!line.originalText) line.originalText = line.text
+      line.text = nextText
+      changed = true
+      if (i >= obsStartIdx) obsWindowChanged = true
+      if (i === total - 1) lastFinalText.value = nextText
+    }
+    if (changed && obsWindowChanged) {
+      scheduleObsSubtitlePush(50)
+    }
+  }
+
+  function setupCorrectionSubscription() {
+    if (stopCorrectionHubWatch) return
+    stopCorrectionHubWatch = watch(
+      () => webFetcher.signalRClient,
+      (nextClient) => {
+        if (boundCorrectionClient && typeof boundCorrectionClient.off === 'function') {
+          boundCorrectionClient.off('TranscriptSegmentsCorrected', handleTranscriptSegmentsCorrected)
+        }
+        boundCorrectionClient = nextClient as typeof boundCorrectionClient
+        if (boundCorrectionClient && typeof boundCorrectionClient.on === 'function') {
+          boundCorrectionClient.on('TranscriptSegmentsCorrected', handleTranscriptSegmentsCorrected)
+        }
+      },
+      { immediate: true },
+    )
+  }
+
+  function teardownCorrectionSubscription() {
+    if (boundCorrectionClient && typeof boundCorrectionClient.off === 'function') {
+      boundCorrectionClient.off('TranscriptSegmentsCorrected', handleTranscriptSegmentsCorrected)
+    }
+    boundCorrectionClient = undefined
+    stopCorrectionHubWatch?.()
+    stopCorrectionHubWatch = undefined
+  }
 
   async function init() {
     if (initialized) return
@@ -151,15 +405,26 @@ export const useTranscription = defineStore('transcription', () => {
     if (clientSupportsTranscription()) {
       await stopStaleTranscriptionJobs().catch((error) => console.warn(`清理遗留 FFmpeg 任务失败: ${error}`))
     }
+    setupCorrectionSubscription()
+    setupAutoLifecycle()
+  }
+
+  function canFallbackToStream() {
+    return clientSupportsTranscription() && Boolean(account.value.biliRoomId)
   }
 
   function assertStartReady() {
-    if (!clientSupportsTranscription()) {
-      throw new Error(`当前 Client 不支持直播转写，请升级到 ${TRANSCRIPTION_MIN_CLIENT_VERSION} 或更高版本`)
+    const sourceMode = currentInputSource()
+    if (sourceMode === 'stream') {
+      if (!clientSupportsTranscription()) {
+        throw new Error(`当前 Client 不支持直播流音频转写，请升级到 ${TRANSCRIPTION_MIN_CLIENT_VERSION} 或更高版本`)
+      }
+      if (!account.value.biliRoomId) throw new Error('当前账户未绑定 Bilibili 直播间')
+    } else if (!isMicrophoneSupported() && !canFallbackToStream()) {
+      throw new Error('当前环境不支持本地麦克风采集')
     }
     const profile = settingsStore.activeProfile
     if (!profile) throw new Error('请选择转写配置')
-    if (!account.value.biliRoomId) throw new Error('当前账户未绑定 Bilibili 直播间')
     if (webFetcher.state !== 'connected' || !webFetcher.signalRClient) {
       throw new Error('EventFetcher 未连接，无法创建本站归档会话')
     }
@@ -170,23 +435,41 @@ export const useTranscription = defineStore('transcription', () => {
     return profile
   }
 
-  async function start() {
+  async function start(options?: { auto?: boolean }) {
+    if (startTask) return startTask
     if (status.value.running) return
     const profile = assertStartReady()
+    if (!options?.auto) {
+      manuallyStoppedCurrentLive = false
+      autoStartGeneration++
+      clearAutoStartRetry()
+    }
+    const task = runStart(profile).finally(() => {
+      startTask = undefined
+    })
+    startTask = task
+    return task
+  }
+
+  async function runStart(profile: TranscriptionProfile) {
     if (sessionId.value) await finishSession()
     resetRuntime(profile)
     const epoch = ++pipelineEpoch
 
     try {
+      setupCorrectionSubscription()
       const connection = webFetcher.signalRClient
+      if (!connection) throw new Error('EventFetcher 未连接，无法创建本站归档会话')
       const startResult = await connection.invoke<StartSessionResult>(
         'StartTranscriptSession',
         profile.provider,
         profileModel(profile),
         profile.language,
+        profile.hotwords ?? [],
       )
       if (!startResult.Success) throw new Error(startResult.Message)
       sessionId.value = startResult.SessionId
+      activeCorrectionSessionId = startResult.SessionId
       await openPipeline(profile, epoch)
       startUploadTimer()
     } catch (error) {
@@ -201,11 +484,38 @@ export const useTranscription = defineStore('transcription', () => {
     }
   }
 
+  function resetInputLevel() {
+    if (levelDecayTimer) {
+      clearTimeout(levelDecayTimer)
+      levelDecayTimer = undefined
+    }
+    lastLevelAt = -Infinity
+    inputLevel.value = 0
+  }
+
+  function updateInputLevel(chunk: Uint8Array) {
+    const now = performance.now()
+    if (now - lastLevelAt < 50) return
+    lastLevelAt = now
+    const raw = calcPcm16Level(chunk)
+    // 快速起音、平滑回落，便于肉眼确认是否拾音
+    const prev = inputLevel.value
+    inputLevel.value = raw >= prev ? Math.round(prev + (raw - prev) * 0.7) : Math.round(prev + (raw - prev) * 0.35)
+    if (levelDecayTimer) clearTimeout(levelDecayTimer)
+    levelDecayTimer = setTimeout(() => {
+      inputLevel.value = 0
+      levelDecayTimer = undefined
+    }, 500)
+  }
+
   function resetRuntime(profile: TranscriptionProfile) {
+    const sourceMode = currentInputSource()
     stopping = false
     reconnects = 0
     sequence = 0
     lastEndMs = 0
+    sessionForcedStream = false
+    sessionFallbackMessage = undefined
     archivedCount.value = 0
     pendingSegments.length = 0
     pendingCount.value = 0
@@ -217,80 +527,216 @@ export const useTranscription = defineStore('transcription', () => {
     runtimeError.value = undefined
     stderrLine.value = ''
     archivePaused.value = false
+    resetInputLevel()
     status.value = {
       running: true,
-      phase: 'resolving_stream',
+      phase: sourceMode === 'microphone' ? 'starting_microphone' : 'resolving_stream',
       provider: profile.provider,
-      roomId: Number(account.value.biliRoomId),
+      inputSource: sourceMode,
+      roomId: account.value.biliRoomId ? Number(account.value.biliRoomId) : undefined,
       message: '正在创建转写归档会话',
     }
   }
 
   async function openPipeline(profile: TranscriptionProfile, epoch: number) {
     pipelineFault = undefined
-    status.value = { ...status.value, phase: 'resolving_stream', message: '正在获取 Bilibili 播放流' }
-    const source = await resolveBilibiliStream(Number(account.value.biliRoomId))
-    if (stale(epoch)) return
+    let effectiveSource: TranscriptionInputSource = sessionForcedStream ? 'stream' : currentInputSource()
+    const next = createProvider(
+      profile,
+      {
+        onPartial: (result) => {
+          if (epoch === pipelineEpoch) {
+            partialText.value = result.text
+            scheduleObsSubtitlePush(260)
+          }
+        },
+        onFinal: (result) => {
+          if (epoch === pipelineEpoch) enqueueFinal(result)
+        },
+        onError: (error) => pipelineLost(epoch, error),
+      },
+      {
+        resolveBuiltinConnection:
+          profile.provider === 'vtsuru'
+            ? async () => {
+                // 短暂断网同时断开 SignalR 与转写 WS 时，等待 EventFetcher 完成自动重连（最长 15s）
+                const deadline = Date.now() + 15_000
+                while ((webFetcher.state !== 'connected' || !webFetcher.signalRClient) && Date.now() < deadline) {
+                  if (stale(epoch)) throw new Error('转写已停止')
+                  await delay(250)
+                }
+                const connection = webFetcher.signalRClient
+                if (webFetcher.state !== 'connected' || !connection || !sessionId.value) {
+                  throw new Error('EventFetcher 未连接或归档会话未就绪，无法签发本站转写令牌')
+                }
+                const issued = await connection.invoke<IssueBuiltinTokenResult>(
+                  'IssueBuiltinTranscriptToken',
+                  sessionId.value,
+                )
+                if (!issued.Success || !issued.WsUrl || !issued.Token) {
+                  throw new Error(issued.Message || '签发本站转写令牌失败')
+                }
+                return {
+                  wsUrl: issued.WsUrl,
+                  token: issued.Token,
+                  model: profileModel(profile),
+                }
+              }
+            : undefined,
+      },
+    )
 
-    status.value = {
-      ...status.value,
-      canonicalRoomId: source.canonicalRoomId,
-      sourceProtocol: source.protocol,
-      sourceFormat: source.format,
-      phase: 'connecting_provider',
-      message: '正在连接识别服务',
-    }
-    const next = createProvider(profile, {
-      onPartial: (result) => {
-        if (epoch === pipelineEpoch) {
-          partialText.value = result.text
-          scheduleObsSubtitlePush(260)
-        }
-      },
-      onFinal: (result) => {
-        if (epoch === pipelineEpoch) enqueueFinal(result)
-      },
-      onError: (error) => pipelineLost(epoch, error),
-    })
     let job: FfmpegAudioJob | undefined
+    let mic: MicrophoneAudioJob | undefined
+    let micStreaming = false
     try {
-      await next.connect()
-      if (stale(epoch)) return
-      provider = next
-
-      status.value = { ...status.value, phase: 'starting_ffmpeg', message: '正在启动 FFmpeg 音频提取' }
-      stderrLine.value = ''
-      frameBuffer = new AudioFrameBuffer(pcmFrameSize(next.sampleRate), (frame) => {
-        if (epoch !== pipelineEpoch) return
-        try {
-          provider?.sendAudio(frame)
-        } catch (error) {
-          pipelineLost(epoch, error)
+      let fellBackThisAttempt = false
+      if (effectiveSource === 'microphone') {
+        if (!isMicrophoneSupported()) {
+          if (canFallbackToStream()) {
+            sessionForcedStream = true
+            sessionFallbackMessage = '当前环境不支持本地麦克风，已自动回退到直播间音频流'
+            fellBackThisAttempt = true
+            effectiveSource = 'stream'
+          } else {
+            throw new Error('当前环境不支持本地麦克风采集')
+          }
+        } else {
+          // 先打开本地麦克风再连转写服务，避免授权等待或无设备时浪费临时令牌
+          status.value = {
+            ...status.value,
+            inputSource: 'microphone',
+            phase: 'starting_microphone',
+            message: '正在打开本地麦克风',
+          }
+          try {
+            mic = await startMicrophoneCapture({
+              deviceId: settingsStore.settings.microphoneDeviceId,
+              sampleRate: next.sampleRate,
+              onAudio: (chunk) => {
+                if (micStreaming && epoch === pipelineEpoch) {
+                  updateInputLevel(chunk)
+                  frameBuffer?.append(chunk)
+                }
+              },
+              onError: (error) => pipelineLost(epoch, error),
+              onFallbackToDefault: () => {
+                settingsStore.settings.microphoneDeviceId = 'default'
+                void settingsStore.save()
+              },
+            })
+          } catch (micError) {
+            if (stale(epoch)) return
+            if (!canFallbackToStream()) throw micError
+            const reason = micError instanceof Error ? micError.message : String(micError)
+            sessionForcedStream = true
+            sessionFallbackMessage = `本地麦克风不可用（${reason}），已自动回退到直播间音频流`
+            fellBackThisAttempt = true
+            effectiveSource = 'stream'
+            console.warn('[Transcription]', sessionFallbackMessage)
+          }
         }
-      })
-      job = await startAudioExtraction(
-        source,
-        next.sampleRate,
-        (chunk) => {
-          if (epoch === pipelineEpoch) frameBuffer?.append(chunk)
-        },
-        (line) => {
-          const text = line.trim()
-          if (text) stderrLine.value = text
-        },
-        () => pipelineLost(epoch, new Error(stderrLine.value || 'FFmpeg 音频提取进程已结束')),
-      )
-      if (!stale(epoch)) {
-        ffmpegJob = job
-        job = undefined
       }
+
+      if (effectiveSource === 'microphone' && mic) {
+        if (stale(epoch)) return
+
+        status.value = {
+          ...status.value,
+          microphoneLabel: mic.deviceLabel,
+          phase: 'connecting_provider',
+          message: '正在连接识别服务',
+        }
+        await next.connect()
+        if (stale(epoch)) return
+        provider = next
+        frameBuffer = new AudioFrameBuffer(pcmFrameSize(next.sampleRate), (frame) => {
+          if (epoch !== pipelineEpoch) return
+          try {
+            provider?.sendAudio(frame)
+          } catch (error) {
+            pipelineLost(epoch, error)
+          }
+        })
+        if (!stale(epoch)) {
+          micJob = mic
+          mic = undefined
+          micStreaming = true
+        }
+      } else {
+        try {
+          status.value = {
+            ...status.value,
+            inputSource: 'stream',
+            microphoneLabel: undefined,
+            phase: 'resolving_stream',
+            message: sessionFallbackMessage || '正在获取 Bilibili 播放流',
+          }
+          const source = await resolveBilibiliStream(Number(account.value.biliRoomId))
+          if (stale(epoch)) return
+
+          status.value = {
+            ...status.value,
+            canonicalRoomId: source.canonicalRoomId,
+            sourceProtocol: source.protocol,
+            sourceFormat: source.format,
+            phase: 'connecting_provider',
+            message: sessionFallbackMessage || '正在连接识别服务',
+          }
+          await next.connect()
+          if (stale(epoch)) return
+          provider = next
+
+          status.value = {
+            ...status.value,
+            phase: 'starting_ffmpeg',
+            message: sessionFallbackMessage || '正在启动 FFmpeg 音频提取',
+          }
+          stderrLine.value = ''
+          frameBuffer = new AudioFrameBuffer(pcmFrameSize(next.sampleRate), (frame) => {
+            if (epoch !== pipelineEpoch) return
+            try {
+              provider?.sendAudio(frame)
+            } catch (error) {
+              pipelineLost(epoch, error)
+            }
+          })
+          job = await startAudioExtraction(
+            source,
+            next.sampleRate,
+            (chunk) => {
+              if (epoch === pipelineEpoch) {
+                updateInputLevel(chunk)
+                frameBuffer?.append(chunk)
+              }
+            },
+            (line) => {
+              const text = line.trim()
+              if (text) stderrLine.value = text
+            },
+            () => pipelineLost(epoch, new Error(stderrLine.value || 'FFmpeg 音频提取进程已结束')),
+          )
+          if (!stale(epoch)) {
+            ffmpegJob = job
+            job = undefined
+          }
+        } catch (streamError) {
+          if (fellBackThisAttempt && sessionFallbackMessage) {
+            const detail = streamError instanceof Error ? streamError.message : String(streamError)
+            throw new Error(`${sessionFallbackMessage}，但直播流启动失败：${detail}`, { cause: streamError })
+          }
+          throw streamError
+        }
+      }
+
       if (pipelineFault) throw pipelineFault
       if (stale(epoch)) return
-      status.value = { ...status.value, phase: 'running', message: undefined }
+      status.value = { ...status.value, phase: 'running', message: sessionFallbackMessage }
       runtimeError.value = undefined
       reconnects = 0
     } finally {
       if (job) await stopJob(job)
+      if (mic) await mic.stop().catch(() => undefined)
       const shouldSkipCleanup = provider === next && !stale(epoch)
       if (!shouldSkipCleanup) {
         if (provider === next) provider = undefined
@@ -299,8 +745,13 @@ export const useTranscription = defineStore('transcription', () => {
           ffmpegJob = undefined
           await stopJob(owned)
         }
+        if (micJob && stale(epoch)) {
+          const ownedMic = micJob
+          micJob = undefined
+          await ownedMic.stop().catch(() => undefined)
+        }
+        await next.finish().catch(() => undefined)
       }
-      await next.finish().catch(() => undefined)
     }
   }
 
@@ -368,17 +819,23 @@ export const useTranscription = defineStore('transcription', () => {
     const startMs = result.startMs ?? lastEndMs
     const endMs = result.endMs ?? startMs
     lastEndMs = endMs
-    lines.value.push({ text, startMs })
+    if (pendingSegments.length >= MAX_PENDING_SEGMENTS) {
+      lines.value.push({ text, startMs })
+      if (lines.value.length > MAX_VISIBLE_LINES) {
+        lines.value.splice(0, lines.value.length - MAX_VISIBLE_LINES)
+      }
+      scheduleObsSubtitlePush(50)
+      pauseArchive('待上传字幕已满，归档暂停，转写仍在继续')
+      return
+    }
+    const segSequence = sequence++
+    lines.value.push({ sequence: segSequence, text, startMs })
     if (lines.value.length > MAX_VISIBLE_LINES) {
       lines.value.splice(0, lines.value.length - MAX_VISIBLE_LINES)
     }
     scheduleObsSubtitlePush(50)
-    if (pendingSegments.length >= MAX_PENDING_SEGMENTS) {
-      pauseArchive('待上传字幕已满，归档暂停，转写仍在继续')
-      return
-    }
     pendingSegments.push({
-      sequence: sequence++,
+      sequence: segSequence,
       startMs,
       endMs,
       text,
@@ -392,7 +849,12 @@ export const useTranscription = defineStore('transcription', () => {
     uploadError.value = message
   }
 
-  async function stop() {
+  async function stop(options?: { manual?: boolean }) {
+    if (options?.manual !== false) {
+      manuallyStoppedCurrentLive = true
+      autoStartGeneration++
+      clearAutoStartRetry()
+    }
     if (stopTask) return stopTask
     if (!status.value.running && !sessionId.value) return
     stopTask = runStop(false)
@@ -444,8 +906,12 @@ export const useTranscription = defineStore('transcription', () => {
   async function closePipeline() {
     pipelineClosing = true
     try {
+      resetInputLevel()
       frameBuffer?.clear()
       frameBuffer = undefined
+      const ownedMic = micJob
+      micJob = undefined
+      if (ownedMic) await ownedMic.stop().catch(() => undefined)
       const job = ffmpegJob
       ffmpegJob = undefined
       if (job) await stopJob(job)
@@ -484,9 +950,16 @@ export const useTranscription = defineStore('transcription', () => {
     }
 
     const batch = pendingSegments.slice(0, UPLOAD_BATCH_SIZE)
+    const hubBatch = batch.map((segment) => ({
+      Sequence: segment.sequence,
+      StartMs: segment.startMs,
+      EndMs: segment.endMs,
+      Text: segment.text,
+      Speaker: segment.speaker ?? null,
+    }))
     let uploaded = false
     flushTask = connection
-      .invoke<HubResult>('UploadTranscriptSegments', sessionId.value, batch)
+      .invoke<HubResult>('UploadTranscriptSegments', sessionId.value, hubBatch)
       .then((result) => {
         if (!result.Success) throw new Error(result.Message)
         pendingSegments.splice(0, batch.length)
@@ -526,9 +999,15 @@ export const useTranscription = defineStore('transcription', () => {
   }
 
   async function dispose() {
+    stopAutoLifecycleWatch?.()
+    stopAutoLifecycleWatch = undefined
+    teardownCorrectionSubscription()
+    activeCorrectionSessionId = undefined
+    autoStartGeneration++
+    clearAutoStartRetry()
     stopUploadTimer()
     if (status.value.running || sessionId.value) {
-      await stop().catch((error) => console.error(`停止转写失败: ${error}`))
+      await stop({ manual: false }).catch((error) => console.error(`停止转写失败: ${error}`))
     }
     initialized = false
   }
@@ -545,6 +1024,7 @@ export const useTranscription = defineStore('transcription', () => {
     runtimeError,
     stderrLine,
     archivePaused,
+    inputLevel,
     init,
     start,
     stop,

@@ -9,6 +9,14 @@ interface ClientSecretResponse {
   value: string
 }
 
+export interface RealtimeConnectionParams {
+  wsUrl: string
+  token: string
+  model: string
+}
+
+export type RealtimeConnectionResolver = () => Promise<RealtimeConnectionParams>
+
 interface RealtimeEvent {
   type: string
   item_id?: string
@@ -19,7 +27,7 @@ interface RealtimeEvent {
   error?: { message?: string }
 }
 
-export class OpenAITranscriptionClient implements TranscriptionProviderClient {
+export class RealtimeTranscriptionClient implements TranscriptionProviderClient {
   readonly sampleRate = 24_000
   private socket?: WebSocket
   private closing = false
@@ -31,18 +39,19 @@ export class OpenAITranscriptionClient implements TranscriptionProviderClient {
   private readonly completed = new Map<string, ProviderTranscript>()
 
   constructor(
-    private readonly profile: OpenAITranscriptionProfile,
+    private readonly resolveConnection: RealtimeConnectionResolver,
     private readonly callbacks: TranscriptionProviderCallbacks,
+    private readonly label = 'OpenAI Realtime',
   ) {}
 
   async connect() {
-    const token = await createClientSecret(this.profile)
-    const realtimeUrl = new URL(this.profile.baseUrl)
-    realtimeUrl.searchParams.set('model', this.profile.model)
+    const { wsUrl, token, model } = await this.resolveConnection()
+    const realtimeUrl = new URL(wsUrl)
+    realtimeUrl.searchParams.set('model', model)
     const socket = new WebSocket(realtimeUrl, ['realtime', `openai-insecure-api-key.${token}`])
     this.socket = socket
     await new Promise<void>((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error('连接 OpenAI Realtime 超时')), 10_000)
+      const timeout = setTimeout(() => reject(new Error(`连接 ${this.label} 超时`)), 10_000)
       socket.addEventListener(
         'open',
         () => {
@@ -55,22 +64,25 @@ export class OpenAITranscriptionClient implements TranscriptionProviderClient {
         'error',
         () => {
           clearTimeout(timeout)
-          reject(new Error('连接 OpenAI Realtime 失败'))
+          reject(new Error(`连接 ${this.label} 失败`))
         },
         { once: true },
       )
     })
     socket.addEventListener('message', (event) => this.handleMessage(JSON.parse(String(event.data))))
     socket.addEventListener('error', () => {
-      if (!this.closing) this.callbacks.onError(new Error('OpenAI Realtime 连接异常'))
+      if (!this.closing) this.callbacks.onError(new Error(`${this.label} 连接异常`))
     })
-    socket.addEventListener('close', () => {
-      if (!this.closing) this.callbacks.onError(new Error('OpenAI Realtime 连接已断开'))
+    socket.addEventListener('close', (event) => {
+      if (!this.closing) {
+        const reason = event.reason ? `（${event.reason}）` : ''
+        this.callbacks.onError(new Error(`${this.label} 连接已断开${reason}`))
+      }
     })
   }
 
   sendAudio(chunk: Uint8Array) {
-    if (this.socket?.readyState !== WebSocket.OPEN) throw new Error('OpenAI Realtime 尚未连接')
+    if (this.socket?.readyState !== WebSocket.OPEN) throw new Error(`${this.label} 尚未连接`)
     this.socket.send(
       JSON.stringify({
         type: 'input_audio_buffer.append',
@@ -98,11 +110,11 @@ export class OpenAITranscriptionClient implements TranscriptionProviderClient {
 
   private handleMessage(event: RealtimeEvent) {
     if (event.type === 'error') {
-      this.callbacks.onError(new Error(event.error?.message || 'OpenAI Realtime 返回错误'))
+      this.callbacks.onError(new Error(event.error?.message || `${this.label} 返回错误`))
       return
     }
     if (event.type === 'conversation.item.input_audio_transcription.failed') {
-      this.callbacks.onError(new Error(event.error?.message || 'OpenAI Realtime 转写失败'))
+      this.callbacks.onError(new Error(event.error?.message || `${this.label} 转写失败`))
       return
     }
     if (event.type === 'input_audio_buffer.speech_started') {
@@ -142,6 +154,26 @@ export class OpenAITranscriptionClient implements TranscriptionProviderClient {
       this.completed.delete(id)
       if (result.text.trim()) this.callbacks.onFinal(result)
     }
+  }
+}
+
+export class OpenAITranscriptionClient extends RealtimeTranscriptionClient {
+  constructor(profile: OpenAITranscriptionProfile, callbacks: TranscriptionProviderCallbacks) {
+    super(
+      async () => ({
+        wsUrl: profile.baseUrl,
+        token: await createClientSecret(profile),
+        model: profile.model,
+      }),
+      callbacks,
+      'OpenAI Realtime',
+    )
+  }
+}
+
+export class VtsuruTranscriptionClient extends RealtimeTranscriptionClient {
+  constructor(resolveConnection: RealtimeConnectionResolver, callbacks: TranscriptionProviderCallbacks) {
+    super(resolveConnection, callbacks, '本站转写服务')
   }
 }
 
