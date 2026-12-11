@@ -261,6 +261,9 @@ describe('transcription model & settings', () => {
     mocks.isTauriMock.mockReturnValue(true)
     mocks.clientSupportsTranscriptionMock.mockReturnValue(true)
     mocks.isMicrophoneSupportedMock.mockReturnValue(true)
+    mocks.invokeMock.mockImplementation(async (cmd: string) =>
+      cmd === 'get_ffmpeg_status' ? { available: true } : undefined,
+    )
     mocks.stopStaleTranscriptionJobsMock.mockResolvedValue(undefined)
     mocks.isLiveStreamingRef.value = false
     mocks.roomInfoRef.value = { room_id: 1294406 }
@@ -367,6 +370,9 @@ describe('useTranscription pipeline', () => {
     mocks.isTauriMock.mockReturnValue(true)
     mocks.clientSupportsTranscriptionMock.mockReturnValue(true)
     mocks.isMicrophoneSupportedMock.mockReturnValue(true)
+    mocks.invokeMock.mockImplementation(async (cmd: string) =>
+      cmd === 'get_ffmpeg_status' ? { available: true } : undefined,
+    )
     mocks.stopStaleTranscriptionJobsMock.mockResolvedValue(undefined)
     mocks.isLiveStreamingRef.value = false
     mocks.roomInfoRef.value = { room_id: 1294406 }
@@ -721,6 +727,126 @@ describe('useTranscription pipeline', () => {
     expect(transcription.status.phase).toBe('running')
     expect(transcription.status.inputSource).toBe('stream')
     expect(transcription.status.message).toContain('已自动回退到直播间音频流')
+
+    await transcription.dispose()
+  })
+
+  it('does not create 0s sessions or loop on 15s roomInfo refreshes when mic and FFmpeg are both unavailable', async () => {
+    mocks.invokeMock.mockImplementation(async (cmd: string) =>
+      cmd === 'get_ffmpeg_status' ? { available: false } : undefined,
+    )
+    mocks.getApiLiveCurrentMock.mockResolvedValue({ code: 200, data: { live: { isFinish: false } } })
+    mocks.startMicrophoneCaptureMock.mockRejectedValue(
+      new Error('未授予本地麦克风访问权限，请在系统或客户端设置中允许麦克风权限'),
+    )
+    const connectMock = vi.fn().mockResolvedValue(undefined)
+    mocks.createProviderMock.mockImplementation(() => ({
+      sampleRate: 24_000,
+      connect: connectMock,
+      sendAudio: vi.fn(),
+      finish: vi.fn().mockResolvedValue(undefined),
+    }))
+    setupDefaultHubMocks()
+
+    const transcription = useTranscription()
+    await transcription.init()
+
+    mocks.isLiveStreamingRef.value = true
+    await vi.waitFor(() => expect(mocks.startMicrophoneCaptureMock).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(transcription.status.phase).toBe('error'))
+
+    // 音频源未就绪前不得建档、不得签发令牌、不得连接识别 WS
+    expect(mocks.hubInvokeMock).not.toHaveBeenCalled()
+    expect(connectMock).not.toHaveBeenCalled()
+    expect(mocks.resolveBilibiliStreamMock).not.toHaveBeenCalled()
+    expect(mocks.startAudioExtractionMock).not.toHaveBeenCalled()
+
+    // 模拟直播期间每 15s 刷新 roomInfo 新对象引用，不应重复触发自动启动
+    for (let i = 1; i <= 5; i++) {
+      mocks.roomInfoRef.value = { room_id: 1294406, online: 100 + i }
+      await nextTick()
+      await Promise.resolve()
+    }
+    expect(mocks.getApiLiveCurrentMock).toHaveBeenCalledTimes(1)
+    expect(mocks.startMicrophoneCaptureMock).toHaveBeenCalledTimes(1)
+    expect(mocks.hubInvokeMock).not.toHaveBeenCalled()
+
+    // 下播后再次开播应解除本场熔断
+    mocks.isLiveStreamingRef.value = false
+    await nextTick()
+    mocks.isLiveStreamingRef.value = true
+    await vi.waitFor(() => expect(mocks.startMicrophoneCaptureMock).toHaveBeenCalledTimes(2))
+    expect(mocks.hubInvokeMock).not.toHaveBeenCalled()
+
+    await transcription.dispose()
+  })
+
+  it('starts FFmpeg before creating archive session or connecting WS, and leaves no empty session on extraction failure', async () => {
+    const callOrder: string[] = []
+    mocks.resolveBilibiliStreamMock.mockResolvedValue({
+      canonicalRoomId: 1294406,
+      protocol: 'http_stream',
+      format: 'flv',
+      url: 'https://example.com/live.flv',
+      headers: {},
+    })
+    mocks.startAudioExtractionMock.mockRejectedValueOnce(new Error('FFmpeg 进程启动失败'))
+    const connectMock = vi.fn().mockImplementation(async () => {
+      callOrder.push('provider.connect')
+    })
+    mocks.createProviderMock.mockImplementation((_profile, _callbacks, options) => ({
+      sampleRate: 24_000,
+      connect: async () => {
+        await options.resolveBuiltinConnection()
+        await connectMock()
+      },
+      sendAudio: vi.fn(),
+      finish: vi.fn().mockResolvedValue(undefined),
+    }))
+    mocks.hubInvokeMock.mockImplementation(async (method: string) => {
+      callOrder.push(`hub.${method}`)
+      if (method === 'StartTranscriptSession') {
+        return { Success: true, Message: 'ok', SessionId: '55555555-5555-5555-5555-555555555555' }
+      }
+      if (method === 'IssueBuiltinTranscriptToken') {
+        return {
+          Success: true,
+          Message: 'ok',
+          WsUrl: 'wss://asr.vtsuru.suki.club/v1/realtime',
+          Token: 'ek_test',
+          ExpiresAt: 1800000000,
+        }
+      }
+      if (method === 'EndTranscriptSession') return { Success: true, Message: 'ok' }
+      throw new Error(`unexpected hub method: ${method}`)
+    })
+
+    const settings = useTranscriptionSettings()
+    await settings.init()
+    settings.settings.inputSource = 'stream'
+
+    const transcription = useTranscription()
+    await expect(transcription.start()).rejects.toThrow('FFmpeg 进程启动失败')
+    expect(mocks.hubInvokeMock).not.toHaveBeenCalled()
+    expect(connectMock).not.toHaveBeenCalled()
+
+    // 成功场景下必须严格遵守：FFmpeg 管道就绪 -> 创建归档会话 -> 签发令牌 -> 连接 WS
+    mocks.startAudioExtractionMock.mockImplementationOnce(async () => {
+      callOrder.push('startAudioExtraction')
+      return {
+        id: 'job-order-1',
+        stdout: { close: vi.fn() },
+        stderr: { close: vi.fn() },
+        stop: vi.fn().mockResolvedValue(undefined),
+      }
+    })
+    await transcription.start()
+    expect(callOrder).toEqual([
+      'startAudioExtraction',
+      'hub.StartTranscriptSession',
+      'hub.IssueBuiltinTranscriptToken',
+      'provider.connect',
+    ])
 
     await transcription.dispose()
   })

@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import { acceptHMRUpdate, defineStore } from 'pinia'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import { useAccount } from '@/api/account'
 import { getApiLiveCurrent } from '@/api/generated/live/live'
@@ -201,6 +201,7 @@ export const useTranscription = defineStore('transcription', () => {
   let autoStartGeneration = 0
   let autoStarting = false
   let manuallyStoppedCurrentLive = false
+  let autoStartBlockedForCurrentLive = false
 
   function clearAutoStartRetry() {
     if (autoStartRetryTimer) {
@@ -217,14 +218,39 @@ export const useTranscription = defineStore('transcription', () => {
     return settingsStore.settings.inputSource === 'stream' ? 'stream' : 'microphone'
   }
 
+  function isDeterministicAutoStartError(error: unknown): boolean {
+    const message = error instanceof Error ? error.message : String(error)
+    return (
+      message.includes('麦克风访问权限') ||
+      message.includes('未检测到可用的本地麦克风') ||
+      message.includes('不支持本地麦克风') ||
+      message.includes('音频上下文未能启动') ||
+      message.includes('未找到 FFmpeg') ||
+      message.includes('不支持直播流音频转写') ||
+      message.includes('未绑定 Bilibili 直播间') ||
+      message.includes('请填写完整的腾讯云凭据') ||
+      message.includes('请填写 OpenAI API Key')
+    )
+  }
+
+  async function isFfmpegAvailable(): Promise<boolean> {
+    if (!isTauri()) return false
+    const ffmpeg = await invoke<{ available?: boolean }>('get_ffmpeg_status').catch(() => undefined)
+    return ffmpeg?.available === true
+  }
+
   function scheduleAutoStartRetry(gen: number) {
     if (
       gen !== autoStartGeneration ||
-      autoStartAttempt >= AUTO_START_MAX_ATTEMPTS ||
       !isLiveStreaming.value ||
       manuallyStoppedCurrentLive ||
+      autoStartBlockedForCurrentLive ||
       !isAutoStartEnabled()
     ) {
+      return
+    }
+    if (autoStartAttempt >= AUTO_START_MAX_ATTEMPTS) {
+      autoStartBlockedForCurrentLive = true
       return
     }
     const retryDelay = autoStartAttempt < AUTO_START_FAST_ATTEMPTS ? AUTO_START_RETRY_FAST_DELAY_MS : AUTO_START_RETRY_SLOW_DELAY_MS
@@ -238,6 +264,7 @@ export const useTranscription = defineStore('transcription', () => {
       autoStarting ||
       startTask ||
       manuallyStoppedCurrentLive ||
+      autoStartBlockedForCurrentLive ||
       status.value.running ||
       !isAutoStartEnabled() ||
       !isTauri() ||
@@ -260,8 +287,13 @@ export const useTranscription = defineStore('transcription', () => {
     clearAutoStartRetry()
     try {
       if (sourceMode === 'stream' || needImmediateStreamFallback) {
-        const ffmpeg = await invoke<{ available: boolean }>('get_ffmpeg_status').catch(() => null)
-        if (!ffmpeg?.available || gen !== autoStartGeneration) return
+        const available = await isFfmpegAvailable()
+        if (!available || gen !== autoStartGeneration) {
+          if (!available && gen === autoStartGeneration) {
+            autoStartBlockedForCurrentLive = true
+          }
+          return
+        }
       }
 
       const current = await getApiLiveCurrent().catch(() => null)
@@ -276,6 +308,7 @@ export const useTranscription = defineStore('transcription', () => {
         gen !== autoStartGeneration ||
         startTask ||
         manuallyStoppedCurrentLive ||
+        autoStartBlockedForCurrentLive ||
         status.value.running ||
         !isAutoStartEnabled() ||
         !isLiveStreaming.value
@@ -284,11 +317,13 @@ export const useTranscription = defineStore('transcription', () => {
       }
       await start({ auto: true })
       autoStartAttempt = 0
+      autoStartBlockedForCurrentLive = false
     } catch (error) {
       console.warn('[Transcription] 开播自动启动语音转写失败:', error)
-      const message = String(error)
-      // 权限拒绝或无设备属确定性失败，不再自动重试
-      if (!message.includes('麦克风访问权限') && !message.includes('未检测到可用的本地麦克风')) {
+      if (isDeterministicAutoStartError(error)) {
+        // 权限拒绝、无设备、未安装 FFmpeg 等属确定性失败，本场次熔断不再自动重试
+        autoStartBlockedForCurrentLive = true
+      } else {
         scheduleAutoStartRetry(gen)
       }
     } finally {
@@ -300,22 +335,30 @@ export const useTranscription = defineStore('transcription', () => {
     stopAutoLifecycleWatch?.()
     if (!isTauri()) return
 
+    // 用 computed 隔绝 roomInfo.value 每 15s 对象引用刷新，仅在布尔值真正翻转时触发
+    const hasRoomInfoRef = computed(() => Boolean(roomInfo.value))
+
     stopAutoLifecycleWatch = watch(
       () =>
         [
           isAutoStartEnabled(),
-          Boolean(roomInfo.value),
+          hasRoomInfoRef.value,
           isLiveStreaming.value,
           webFetcher.state === 'connected',
           settingsStore.activeProfile?.id,
           currentInputSource(),
         ] as const,
-      ([autoEnabled, hasRoomInfo, live, fetcherConnected], prev) => {
+      (next, prev) => {
+        if (prev && next.every((val, idx) => val === prev[idx])) {
+          return
+        }
+        const [autoEnabled, hasRoomInfo, live, fetcherConnected, profileId, inputSource] = next
         const wasLive = prev?.[2] ?? false
         if (!live) {
           // 仅在房间信息有效时确认已下播，避免短暂信息未就绪/重置误停正在运行的转写
           if (!hasRoomInfo) return
           manuallyStoppedCurrentLive = false
+          autoStartBlockedForCurrentLive = false
           autoStartAttempt = 0
           autoStartGeneration++
           clearAutoStartRetry()
@@ -324,7 +367,24 @@ export const useTranscription = defineStore('transcription', () => {
           }
           return
         }
-        if (autoEnabled && fetcherConnected && !status.value.running && !startTask && !manuallyStoppedCurrentLive) {
+
+        // 用户主动切换转写配置、音源或重新打开自动启动开关时，解除本场次失败熔断
+        const settingsChanged = Boolean(
+          prev && (prev[0] !== autoEnabled || prev[4] !== profileId || prev[5] !== inputSource),
+        )
+        if (settingsChanged) {
+          autoStartBlockedForCurrentLive = false
+          autoStartAttempt = 0
+        }
+
+        if (
+          autoEnabled &&
+          fetcherConnected &&
+          !status.value.running &&
+          !startTask &&
+          !manuallyStoppedCurrentLive &&
+          !autoStartBlockedForCurrentLive
+        ) {
           void tryAutoStart()
         }
       },
@@ -441,6 +501,8 @@ export const useTranscription = defineStore('transcription', () => {
     const profile = assertStartReady()
     if (!options?.auto) {
       manuallyStoppedCurrentLive = false
+      autoStartBlockedForCurrentLive = false
+      autoStartAttempt = 0
       autoStartGeneration++
       clearAutoStartRetry()
     }
@@ -451,6 +513,30 @@ export const useTranscription = defineStore('transcription', () => {
     return task
   }
 
+  async function ensureArchiveSession(profile: TranscriptionProfile, epoch: number) {
+    if (stale(epoch)) throw new Error('转写已停止')
+    if (sessionId.value) return
+    const connection = webFetcher.signalRClient
+    if (!connection) throw new Error('EventFetcher 未连接，无法创建本站归档会话')
+    status.value = { ...status.value, message: '正在创建转写归档会话' }
+    const startResult = await connection.invoke<StartSessionResult>(
+      'StartTranscriptSession',
+      profile.provider,
+      profileModel(profile),
+      profile.language,
+      profile.hotwords ?? [],
+    )
+    if (stale(epoch)) {
+      if (startResult.Success && startResult.SessionId) {
+        await connection.invoke('EndTranscriptSession', startResult.SessionId).catch(() => undefined)
+      }
+      throw new Error('转写已停止')
+    }
+    if (!startResult.Success) throw new Error(startResult.Message)
+    sessionId.value = startResult.SessionId
+    activeCorrectionSessionId = startResult.SessionId
+  }
+
   async function runStart(profile: TranscriptionProfile) {
     if (sessionId.value) await finishSession()
     resetRuntime(profile)
@@ -458,18 +544,8 @@ export const useTranscription = defineStore('transcription', () => {
 
     try {
       setupCorrectionSubscription()
-      const connection = webFetcher.signalRClient
-      if (!connection) throw new Error('EventFetcher 未连接，无法创建本站归档会话')
-      const startResult = await connection.invoke<StartSessionResult>(
-        'StartTranscriptSession',
-        profile.provider,
-        profileModel(profile),
-        profile.language,
-        profile.hotwords ?? [],
-      )
-      if (!startResult.Success) throw new Error(startResult.Message)
-      sessionId.value = startResult.SessionId
-      activeCorrectionSessionId = startResult.SessionId
+      if (!webFetcher.signalRClient) throw new Error('EventFetcher 未连接，无法创建本站归档会话')
+      // 先完成音频源就绪，再在 openPipeline 内建档并连接识别服务，避免音频源失败产生 0s 空会话
       await openPipeline(profile, epoch)
       startUploadTimer()
     } catch (error) {
@@ -534,7 +610,7 @@ export const useTranscription = defineStore('transcription', () => {
       provider: profile.provider,
       inputSource: sourceMode,
       roomId: account.value.biliRoomId ? Number(account.value.biliRoomId) : undefined,
-      message: '正在创建转写归档会话',
+      message: sourceMode === 'microphone' ? '正在打开本地麦克风' : '正在准备直播流音频',
     }
   }
 
@@ -588,7 +664,8 @@ export const useTranscription = defineStore('transcription', () => {
 
     let job: FfmpegAudioJob | undefined
     let mic: MicrophoneAudioJob | undefined
-    let micStreaming = false
+    let audioStreaming = false
+    let ffmpegVerified = false
     try {
       let fellBackThisAttempt = false
       if (effectiveSource === 'microphone') {
@@ -602,7 +679,7 @@ export const useTranscription = defineStore('transcription', () => {
             throw new Error('当前环境不支持本地麦克风采集')
           }
         } else {
-          // 先打开本地麦克风再连转写服务，避免授权等待或无设备时浪费临时令牌
+          // 先打开本地麦克风再建档与连转写服务，避免授权等待或无设备时产生 0s 空会话
           status.value = {
             ...status.value,
             inputSource: 'microphone',
@@ -614,7 +691,7 @@ export const useTranscription = defineStore('transcription', () => {
               deviceId: settingsStore.settings.microphoneDeviceId,
               sampleRate: next.sampleRate,
               onAudio: (chunk) => {
-                if (micStreaming && epoch === pipelineEpoch) {
+                if (audioStreaming && epoch === pipelineEpoch) {
                   updateInputLevel(chunk)
                   frameBuffer?.append(chunk)
                 }
@@ -628,6 +705,15 @@ export const useTranscription = defineStore('transcription', () => {
           } catch (micError) {
             if (stale(epoch)) return
             if (!canFallbackToStream()) throw micError
+            const ffmpegReady = await isFfmpegAvailable()
+            if (stale(epoch)) return
+            if (!ffmpegReady) {
+              const reason = micError instanceof Error ? micError.message : String(micError)
+              throw new Error(`本地麦克风不可用（${reason}），且未找到 FFmpeg 无法回退到直播间音频流`, {
+                cause: micError,
+              })
+            }
+            ffmpegVerified = true
             const reason = micError instanceof Error ? micError.message : String(micError)
             sessionForcedStream = true
             sessionFallbackMessage = `本地麦克风不可用（${reason}），已自动回退到直播间音频流`
@@ -639,6 +725,11 @@ export const useTranscription = defineStore('transcription', () => {
       }
 
       if (effectiveSource === 'microphone' && mic) {
+        if (pipelineFault) throw pipelineFault
+        if (stale(epoch)) return
+
+        await ensureArchiveSession(profile, epoch)
+        if (pipelineFault) throw pipelineFault
         if (stale(epoch)) return
 
         status.value = {
@@ -648,6 +739,7 @@ export const useTranscription = defineStore('transcription', () => {
           message: '正在连接识别服务',
         }
         await next.connect()
+        if (pipelineFault) throw pipelineFault
         if (stale(epoch)) return
         provider = next
         frameBuffer = new AudioFrameBuffer(pcmFrameSize(next.sampleRate), (frame) => {
@@ -661,10 +753,19 @@ export const useTranscription = defineStore('transcription', () => {
         if (!stale(epoch)) {
           micJob = mic
           mic = undefined
-          micStreaming = true
+          audioStreaming = true
         }
       } else {
         try {
+          if (isTauri() && !ffmpegVerified) {
+            const ffmpegReady = await isFfmpegAvailable()
+            if (stale(epoch)) return
+            if (!ffmpegReady) {
+              throw new Error('未找到 FFmpeg，请在客户端内下载或指定本地 FFmpeg 路径')
+            }
+            ffmpegVerified = true
+          }
+
           status.value = {
             ...status.value,
             inputSource: 'stream',
@@ -675,37 +776,21 @@ export const useTranscription = defineStore('transcription', () => {
           const source = await resolveBilibiliStream(Number(account.value.biliRoomId))
           if (stale(epoch)) return
 
+          // 先启动并确认 FFmpeg 音频管道正常运行，再建档并连接转写 WS，杜绝 0s 空会话与令牌浪费
           status.value = {
             ...status.value,
             canonicalRoomId: source.canonicalRoomId,
             sourceProtocol: source.protocol,
             sourceFormat: source.format,
-            phase: 'connecting_provider',
-            message: sessionFallbackMessage || '正在连接识别服务',
-          }
-          await next.connect()
-          if (stale(epoch)) return
-          provider = next
-
-          status.value = {
-            ...status.value,
             phase: 'starting_ffmpeg',
             message: sessionFallbackMessage || '正在启动 FFmpeg 音频提取',
           }
           stderrLine.value = ''
-          frameBuffer = new AudioFrameBuffer(pcmFrameSize(next.sampleRate), (frame) => {
-            if (epoch !== pipelineEpoch) return
-            try {
-              provider?.sendAudio(frame)
-            } catch (error) {
-              pipelineLost(epoch, error)
-            }
-          })
           job = await startAudioExtraction(
             source,
             next.sampleRate,
             (chunk) => {
-              if (epoch === pipelineEpoch) {
+              if (audioStreaming && epoch === pipelineEpoch) {
                 updateInputLevel(chunk)
                 frameBuffer?.append(chunk)
               }
@@ -716,9 +801,35 @@ export const useTranscription = defineStore('transcription', () => {
             },
             () => pipelineLost(epoch, new Error(stderrLine.value || 'FFmpeg 音频提取进程已结束')),
           )
+          if (pipelineFault) throw pipelineFault
+          if (stale(epoch)) return
+
+          await ensureArchiveSession(profile, epoch)
+          if (pipelineFault) throw pipelineFault
+          if (stale(epoch)) return
+
+          status.value = {
+            ...status.value,
+            phase: 'connecting_provider',
+            message: sessionFallbackMessage || '正在连接识别服务',
+          }
+          await next.connect()
+          if (pipelineFault) throw pipelineFault
+          if (stale(epoch)) return
+          provider = next
+
+          frameBuffer = new AudioFrameBuffer(pcmFrameSize(next.sampleRate), (frame) => {
+            if (epoch !== pipelineEpoch) return
+            try {
+              provider?.sendAudio(frame)
+            } catch (error) {
+              pipelineLost(epoch, error)
+            }
+          })
           if (!stale(epoch)) {
             ffmpegJob = job
             job = undefined
+            audioStreaming = true
           }
         } catch (streamError) {
           if (fellBackThisAttempt && sessionFallbackMessage) {
@@ -924,8 +1035,8 @@ export const useTranscription = defineStore('transcription', () => {
   }
 
   async function stopJob(job: FfmpegAudioJob) {
-    job.stdout.close()
-    job.stderr.close()
+    job.stdout?.close()
+    job.stderr?.close()
     await job.stop().catch(() => undefined)
   }
 
