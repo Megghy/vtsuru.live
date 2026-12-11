@@ -427,7 +427,7 @@ defineExpose({ load })
             v-model="offlineLanguage"
             :disabled="offlineBusy"
           >
-            <SelectTrigger class="h-8 text-xs">
+            <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

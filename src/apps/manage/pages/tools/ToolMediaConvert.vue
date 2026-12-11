@@ -66,7 +66,7 @@ const {
               :disabled="processing"
               @update:model-value="(val) => setProcessMode(val === 'local' ? 'local' : 'server')"
             >
-              <SelectTrigger class="h-8 text-xs">
+              <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

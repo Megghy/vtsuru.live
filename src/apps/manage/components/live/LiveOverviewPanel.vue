@@ -614,7 +614,6 @@ function downloadHighlightSrt() {
           </template>
         </div>
         <Button
-          size="sm"
           variant="outline"
           :loading="sentimentLoading"
           @click="analyzeDanmakuSentiment"
@@ -698,43 +697,41 @@ function downloadHighlightSrt() {
           v-if="sentimentReport.buckets.length > 0"
           class="flex items-end gap-1.5 h-24 pt-2"
         >
-          <TooltipProvider
+          <Tooltip
             v-for="(b, idx) in sentimentReport.buckets"
             :key="b.startAt"
           >
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <div class="flex-1 flex flex-col items-center h-full justify-end cursor-pointer group">
-                  <div
-                    class="w-full rounded-t transition-all"
-                    :class="
-                      b.count === 0
-                        ? 'bg-muted/40'
-                        : b.avgPolarity >= 0.15
-                          ? 'bg-emerald-500/80 group-hover:bg-emerald-500'
-                          : b.avgPolarity <= -0.15
-                            ? 'bg-rose-500/80 group-hover:bg-rose-500'
-                            : 'bg-slate-400/70 group-hover:bg-slate-500'
-                    "
-                    :style="{ height: `${b.count === 0 ? 4 : Math.max(12, Math.round((b.count / sentimentMaxBucketCount) * 100))}%` }"
-                  />
-                  <span
-                    v-if="idx % Math.ceil(sentimentReport.buckets.length / 6) === 0"
-                    class="text-[10px] text-muted-foreground mt-1 select-none"
-                  >
-                    {{ b.label }}
-                  </span>
-                </div>
-              </TooltipTrigger>
-              <TooltipContent>
-                <div class="text-xs space-y-0.5 font-mono">
-                  <div class="font-medium">{{ b.label }} · {{ b.count }} 条</div>
-                  <div class="text-emerald-500">正 {{ b.positive }} / 中 {{ b.neutral }} / 负 {{ b.negative }}</div>
-                  <div>均分 {{ b.avgPolarity >= 0 ? '+' : '' }}{{ b.avgPolarity.toFixed(2) }}</div>
-                </div>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+            <TooltipTrigger as-child>
+              <div class="flex-1 flex flex-col items-center h-full justify-end cursor-pointer group">
+                <div
+                  class="w-full rounded-t transition-all"
+                  :class="
+                    b.count === 0
+                      ? 'bg-muted/40'
+                      : b.avgPolarity >= 0.15
+                        ? 'bg-emerald-500/80 group-hover:bg-emerald-500'
+                        : b.avgPolarity <= -0.15
+                          ? 'bg-rose-500/80 group-hover:bg-rose-500'
+                          : 'bg-slate-400/70 group-hover:bg-slate-500'
+                  "
+                  :style="{ height: `${b.count === 0 ? 4 : Math.max(12, Math.round((b.count / sentimentMaxBucketCount) * 100))}%` }"
+                />
+                <span
+                  v-if="idx % Math.ceil(sentimentReport.buckets.length / 6) === 0"
+                  class="text-[10px] text-muted-foreground mt-1 select-none"
+                >
+                  {{ b.label }}
+                </span>
+              </div>
+            </TooltipTrigger>
+            <TooltipContent>
+              <div class="text-xs space-y-0.5 font-mono">
+                <div class="font-medium">{{ b.label }} · {{ b.count }} 条</div>
+                <div class="text-emerald-500">正 {{ b.positive }} / 中 {{ b.neutral }} / 负 {{ b.negative }}</div>
+                <div>均分 {{ b.avgPolarity >= 0 ? '+' : '' }}{{ b.avgPolarity.toFixed(2) }}</div>
+              </div>
+            </TooltipContent>
+          </Tooltip>
         </div>
 
         <!-- 正负向典型弹幕 -->

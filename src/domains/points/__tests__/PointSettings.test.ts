@@ -35,7 +35,11 @@ vi.mock('@/shared/utils', () => ({
 }))
 
 vi.mock('@/apps/org/api', () => ({
-  getOrgPointGoodsPaged: vi.fn(async () => ({ code: 200, data: [] })),
+  getOrgPointGoodsAll: vi.fn(async () => ({ code: 200, data: [], total: 0 })),
+  getOrgPointUsers: vi.fn(async () => ({ code: 200, data: [], total: 0 })),
+  postOrgPointGoodsStatus: vi.fn(async () => ({ code: 200, data: true })),
+  postOrgPointGoodsUpsert: vi.fn(async () => ({ code: 200, data: true })),
+  postOrgPointUserAdjust: vi.fn(async () => ({ code: 200, data: true })),
 }))
 
 vi.mock('@/apps/org/composables/useOrgContext', () => ({
@@ -59,6 +63,7 @@ import OrgPointManage from '@/apps/org/components/OrgPointManage.vue'
 import { AlertDialog } from '@/shared/ui/alert-dialog'
 import { FormField } from '@/shared/ui/form-field'
 import { Select } from '@/shared/ui/select'
+import { Tabs } from '@/shared/ui/tabs'
 
 import PointSettings from '../PointSettings.vue'
 
@@ -175,6 +180,9 @@ describe('PointSettings (org mode & concurrency guards)', () => {
 
     const selectStub = wrapper.findComponent(Select)
     selectStub.vm.$emit('update:modelValue', '10')
+    await flushPromises()
+
+    wrapper.findComponent(Tabs).vm.$emit('update:modelValue', 'settings')
     await flushPromises()
 
     const settingsWrapper = wrapper.findComponent(PointSettings)
