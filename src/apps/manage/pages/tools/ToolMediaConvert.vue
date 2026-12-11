@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Cpu, Film, Music, Zap } from 'lucide-vue-next'
+import { Cloud, Cpu, Film, Music, Zap } from 'lucide-vue-next'
 
 import { formatFileSize } from '@/apps/manage/composables/formatters'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
@@ -7,6 +7,7 @@ import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { ImagePreview } from '@/shared/ui/image-preview'
 import { Progress } from '@/shared/ui/progress'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Tag } from '@/shared/ui/tag'
 
 import MediaTrimmer from './MediaTrimmer.vue'
@@ -16,6 +17,8 @@ import { useMediaConversion } from './tool-media-convert/useMediaConversion'
 const {
   items,
   settings,
+  processMode,
+  setProcessMode,
   activePreset,
   loadingCore,
   processing,
@@ -57,20 +60,39 @@ const {
       <CardHeader class="flex flex-row items-center justify-between pb-4">
         <CardTitle class="text-base">音视频转换与压缩</CardTitle>
         <div class="flex items-center gap-2">
+          <div class="w-36">
+            <Select
+              :model-value="processMode"
+              :disabled="processing"
+              @update:model-value="(val) => setProcessMode(val === 'local' ? 'local' : 'server')"
+            >
+              <SelectTrigger class="h-8 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="server">服务端优先</SelectItem>
+                <SelectItem value="local">仅浏览器本地</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
           <Tag
             size="small"
-            :variant="acceleration === 'hardware' ? 'default' : 'secondary'"
+            :variant="processMode === 'server' || acceleration === 'hardware' ? 'default' : 'secondary'"
             class="inline-flex items-center gap-1"
           >
+            <Cloud
+              v-if="processMode === 'server'"
+              class="size-3"
+            />
             <Zap
-              v-if="acceleration !== 'none'"
+              v-else-if="acceleration !== 'none'"
               class="size-3"
             />
             <Cpu
               v-else
               class="size-3"
             />
-            {{ accelerationLabel }}
+            {{ processMode === 'server' ? '服务端加速' : accelerationLabel }}
           </Tag>
         </div>
       </CardHeader>
@@ -79,8 +101,7 @@ const {
         <div class="flex flex-col gap-4">
           <Alert>
             <AlertDescription>
-              支持视频压缩、无损快剪、转 GIF、提取音频、格式互转与片段截取。常规视频/音频转换优先使用浏览器 WebCodecs
-              硬件加速，复杂滤镜与 GIF/MP3 自动回退 FFmpeg 本地处理，不上传文件。
+              支持视频压缩、无损快剪、转 GIF、提取音频、格式互转与片段截取。默认优先调用服务端转码加速（≤100 MB 的标准 MP4/WebM），复杂滤镜、截取或离线时自动回退浏览器本地 WebCodecs / FFmpeg 处理，也可切换为纯本地模式。
             </AlertDescription>
           </Alert>
 

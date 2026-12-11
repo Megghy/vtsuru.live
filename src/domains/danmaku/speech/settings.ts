@@ -1,4 +1,5 @@
 import {
+  DEFAULT_BUILTIN_TTS_VOICE,
   DEFAULT_COSYVOICE_MODEL,
   DEFAULT_COSYVOICE_VOICE,
   DEFAULT_GROK_VOICE,
@@ -42,6 +43,7 @@ export const DEFAULT_SETTINGS: SpeechSettings = {
   queueFullStrategy: 'drop-oldest',
   maxQueueSize: 50,
   providers: {
+    vtsuru: { voice: DEFAULT_BUILTIN_TTS_VOICE },
     azure: { azureVoice: 'zh-CN-XiaoxiaoNeural', azureLanguage: 'zh-CN' },
     api: {
       voiceAPI: 'voice.vtsuru.live/voice/bert-vits2?text={{text}}&id=1&format=mp3&streaming=true',

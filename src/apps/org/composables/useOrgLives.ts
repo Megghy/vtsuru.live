@@ -1,23 +1,29 @@
 import { computed, inject, provide, ref } from 'vue'
 import type { InjectionKey } from 'vue'
 
-import { getApiOrgOrgIdLives } from '@/api/generated/org/org'
 import { unwrapOk } from '@/api/query'
 import { toast } from '@/shared/utils'
 
+import { getOrgLives } from '../api'
 import type { OrgLiveItem } from '../types'
 import type { OrgContext } from './useOrgContext'
 
 export type LiveSortKey = 'startAt' | 'income' | 'interaction' | 'danmaku'
+export type LiveRangePreset = '7d' | '30d' | 'thisMonth' | 'lastMonth' | '60d' | '180d'
 
-export interface StreamerRankItem {
-  id: number
-  name: string
-  faceUrl?: string
-  income: number
-  danmaku: number
-  interaction: number
-  liveCount: number
+function resolveLiveRange(preset: LiveRangePreset): { from: number; to: number } {
+  const now = new Date()
+  if (preset === '7d') return { from: Date.now() - 7 * 86_400_000, to: Date.now() }
+  if (preset === '30d') return { from: Date.now() - 30 * 86_400_000, to: Date.now() }
+  if (preset === '60d') return { from: Date.now() - 60 * 86_400_000, to: Date.now() }
+  if (preset === '180d') return { from: Date.now() - 180 * 86_400_000, to: Date.now() }
+  if (preset === 'thisMonth') {
+    const start = new Date(now.getFullYear(), now.getMonth(), 1).getTime()
+    return { from: start, to: Date.now() }
+  }
+  const start = new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime()
+  const end = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999).getTime()
+  return { from: start, to: end }
 }
 
 export function useOrgLives(ctx: OrgContext) {
@@ -28,18 +34,21 @@ export function useOrgLives(ctx: OrgContext) {
 
   const streamerFilter = ref<number>(0)
   const sortKey = ref<LiveSortKey>('startAt')
-  const rangeDays = ref<number>(60)
+  const rangePreset = ref<LiveRangePreset>('30d')
+  const livingOnly = ref(false)
   const search = ref('')
 
   const view = computed(() => {
     let list = lives.value
+    if (livingOnly.value) list = list.filter((i) => !i.live.isFinish)
     if (streamerFilter.value > 0) list = list.filter((i) => i.streamer.id === streamerFilter.value)
-    if (search.value) {
-      const q = search.value.toLowerCase()
+    if (search.value.trim()) {
+      const q = search.value.trim().toLowerCase()
       list = list.filter((i) => i.live.title.toLowerCase().includes(q) || i.streamer.name.toLowerCase().includes(q))
     }
+    const effectiveSort = sortKey.value === 'income' && !ctx.canViewRevenue.value ? 'startAt' : sortKey.value
     return [...list].toSorted((a, b) => {
-      switch (sortKey.value) {
+      switch (effectiveSort) {
         case 'income':
           return b.live.totalIncomeWithGuard - a.live.totalIncomeWithGuard
         case 'interaction':
@@ -52,50 +61,24 @@ export function useOrgLives(ctx: OrgContext) {
     })
   })
 
-  function computeRanking(days?: number): StreamerRankItem[] {
-    const cutoffMs = days ? Date.now() - days * 86_400_000 : 0
-    const map = new Map<number, StreamerRankItem>()
-    for (const { streamer, live } of lives.value) {
-      const startMs = live.startAt > 1e11 ? live.startAt : live.startAt * 1000
-      if (cutoffMs && startMs < cutoffMs) continue
-      const cur = map.get(streamer.id) ?? {
-        id: streamer.id,
-        name: streamer.name,
-        faceUrl: streamer.faceUrl,
-        income: 0,
-        danmaku: 0,
-        interaction: 0,
-        liveCount: 0,
-      }
-      cur.income += live.totalIncomeWithGuard
-      cur.danmaku += live.danmakusCount
-      cur.interaction += live.interactionCount
-      cur.liveCount += 1
-      map.set(streamer.id, cur)
-    }
-    return [...map.values()]
-  }
-
-  const ranking = computed<StreamerRankItem[]>(() => computeRanking())
-
   function reset() {
     lives.value = []
     loaded.value = false
     error.value = null
     streamerFilter.value = 0
+    livingOnly.value = false
   }
 
-  async function load(force = false, days = rangeDays.value) {
+  async function load(force = false, preset = rangePreset.value) {
     if (!ctx.orgId.value) return
-    if (loaded.value && !force && days === rangeDays.value) return
-    rangeDays.value = days
+    if (loaded.value && !force && preset === rangePreset.value) return
+    rangePreset.value = preset
     loading.value = true
     error.value = null
     try {
-      const nowMs = Date.now()
-      const fromMs = nowMs - days * 86_400_000
+      const { from, to } = resolveLiveRange(preset)
       lives.value = unwrapOk(
-        (await getApiOrgOrgIdLives(ctx.orgId.value, { from: fromMs, to: nowMs })) as any,
+        await getOrgLives(ctx.orgId.value, { from, to }),
         '加载直播记录失败',
       )
       loaded.value = true
@@ -115,11 +98,10 @@ export function useOrgLives(ctx: OrgContext) {
     error,
     streamerFilter,
     sortKey,
-    rangeDays,
+    rangePreset,
+    livingOnly,
     search,
     view,
-    ranking,
-    computeRanking,
     reset,
     load,
   }

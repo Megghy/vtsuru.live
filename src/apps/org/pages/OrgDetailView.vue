@@ -1,20 +1,34 @@
 <script setup lang="ts">
 import {
   ArrowLeft,
+  BarChart3,
   Building2,
+  CalendarDays,
+  Coins,
+  Crown,
+  ExternalLink,
+  FileClock,
+  FileSpreadsheet,
+  FolderTree,
+  Globe,
   LogOut,
+  Package,
   Pencil,
   Radio,
   RefreshCw,
+  Shield,
   Trash2,
+  Tv,
+  UserCheck,
+  Users,
 } from 'lucide-vue-next'
+import type { Component } from 'vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { isLoggedIn } from '@/api/account'
 import { postApiOrgOrgIdDissolve, postApiOrgOrgIdLeave } from '@/api/generated/org/org'
 import { unwrapOk } from '@/api/query'
-import RegisterAndLogin from '@/domains/auth/RegisterAndLogin.vue'
 import PointOrderManage from '@/domains/points/PointOrderManage.vue'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import {
@@ -29,32 +43,47 @@ import {
 } from '@/shared/ui/alert-dialog'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
-import { Card, CardContent } from '@/shared/ui/card'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { Popconfirm } from '@/shared/ui/popconfirm'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { Spin } from '@/shared/ui/spin'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { Textarea } from '@/shared/ui/textarea'
 import { toast } from '@/shared/utils'
-
 
 import { postOrgRenameLegacy, postOrgUpdate } from '../api'
 import OrgAdminGate from '../components/OrgAdminGate.vue'
 import OrgAuditTab from '../components/OrgAuditTab.vue'
 import OrgPointManage from '../components/OrgPointManage.vue'
 import OrgAnalyzeTab from '../components/tabs/OrgAnalyzeTab.vue'
+import OrgGuardsTab from '../components/tabs/OrgGuardsTab.vue'
 import OrgLivesTab from '../components/tabs/OrgLivesTab.vue'
 import OrgMembersTab from '../components/tabs/OrgMembersTab.vue'
+import OrgMonthlyReportTab from '../components/tabs/OrgMonthlyReportTab.vue'
+import OrgScheduleTab from '../components/tabs/OrgScheduleTab.vue'
+import OrgSettingsTab from '../components/tabs/OrgSettingsTab.vue'
 import OrgStreamersTab from '../components/tabs/OrgStreamersTab.vue'
 import { provideOrgContext } from '../composables/useOrgContext'
+import { provideOrgGroups } from '../composables/useOrgGroups'
 import { provideOrgLives } from '../composables/useOrgLives'
 import { provideOrgStreamers } from '../composables/useOrgStreamers'
 import { roleLabel } from '../utils'
 
-const VALID_TABS = ['analyze', 'lives', 'streamers', 'members', 'points', 'shipping', 'audit'] as const
+const VALID_TABS = ['analyze', 'report', 'lives', 'guards', 'streamers', 'members', 'schedule', 'points', 'shipping', 'settings', 'audit'] as const
 type OrgTab = (typeof VALID_TABS)[number]
+
+interface NavItem {
+  value: OrgTab
+  label: string
+  icon: Component
+  badge?: number
+}
+
+interface NavGroup {
+  label: string
+  items: NavItem[]
+}
 
 const route = useRoute()
 const router = useRouter()
@@ -65,7 +94,25 @@ const orgId = computed(() => {
 })
 
 const ctx = provideOrgContext(orgId)
-const { orgInfo, orgName, myRole, isOrgAdmin, loadingOrgInfo, orgError, loadOrgInfo, bumpRefresh } = ctx
+const {
+  orgInfo,
+  orgName,
+  myRole,
+  isOrgOwner,
+  canViewRevenue,
+  canManageOrders,
+  canManagePoints,
+  canViewAudit,
+  canManageOrg,
+  allowedGroupIds,
+  loadingOrgInfo,
+  orgError,
+  refreshTick,
+  loadOrgInfo,
+  bumpRefresh,
+} = ctx
+
+const groupsStore = provideOrgGroups(ctx)
 const streamersStore = provideOrgStreamers(ctx)
 const livesStore = provideOrgLives(ctx)
 
@@ -84,27 +131,54 @@ function resolveInitialTab(): OrgTab {
   return (VALID_TABS as readonly string[]).includes(raw) ? (raw as OrgTab) : 'analyze'
 }
 
-const visibleTabs = computed(() => {
-  const base: { value: OrgTab; label: string }[] = [
-    { value: 'analyze', label: '数据分析' },
-    { value: 'lives', label: '直播记录' },
-    { value: 'streamers', label: '主播管理' },
-    { value: 'members', label: '成员管理' },
+const navGroups = computed<NavGroup[]>(() => {
+  const groups: NavGroup[] = [
+    {
+      label: '运营数据',
+      items: [
+        { value: 'analyze', label: '数据分析', icon: BarChart3 },
+        { value: 'report', label: '月度考核', icon: FileSpreadsheet },
+        {
+          value: 'lives',
+          label: '直播记录',
+          icon: Tv,
+          badge: orgInfo.value?.liveStreamerCount ? orgInfo.value.liveStreamerCount : undefined,
+        },
+        { value: 'guards', label: '大航海', icon: Crown },
+      ],
+    },
+    {
+      label: '团队与主播',
+      items: [
+        { value: 'streamers', label: '主播管理', icon: UserCheck },
+        { value: 'members', label: '成员管理', icon: Users },
+        { value: 'schedule', label: '联合日程', icon: CalendarDays },
+      ],
+    },
   ]
-  if (isOrgAdmin.value) {
-    base.push(
-      { value: 'points', label: '积分管理' },
-      { value: 'shipping', label: '订单管理' },
-      { value: 'audit', label: '操作审计' },
-    )
+
+  const pointItems: NavItem[] = []
+  if (canManagePoints.value) pointItems.push({ value: 'points', label: '积分管理', icon: Coins })
+  if (canManageOrders.value) pointItems.push({ value: 'shipping', label: '订单与发货', icon: Package })
+  if (pointItems.length > 0) {
+    groups.push({ label: '积分与履约', items: pointItems })
   }
-  return base
+
+  const orgItems: NavItem[] = []
+  if (canManageOrg.value) orgItems.push({ value: 'settings', label: '公开页与推送', icon: Globe })
+  if (canViewAudit.value) orgItems.push({ value: 'audit', label: '操作审计', icon: FileClock })
+  if (orgItems.length > 0) {
+    groups.push({ label: '组织治理', items: orgItems })
+  }
+
+  return groups
 })
 
-function onTabChange(val: string) {
-  const next = (VALID_TABS as readonly string[]).includes(val) ? (val as OrgTab) : 'analyze'
-  activeTab.value = next
-  router.replace({ query: { ...route.query, tab: next } })
+const flatNavItems = computed(() => navGroups.value.flatMap((g) => g.items))
+
+function onTabChange(val: OrgTab) {
+  activeTab.value = val
+  router.replace({ query: { ...route.query, tab: val } })
 }
 
 watch(
@@ -119,18 +193,22 @@ async function reload(triggerChildren = false) {
   if (!isLoggedIn.value) return
   const ok = await loadOrgInfo()
   if (!ok) return
-  await streamersStore.load()
+  await Promise.all([groupsStore.load(), streamersStore.load()])
   if (triggerChildren) bumpRefresh()
 }
 
 watch(
   [isLoggedIn, orgId],
   async ([loggedIn], [, prevOrgId]) => {
-    if (prevOrgId && prevOrgId !== orgId.value) {
+    const switchedOrg = Boolean(prevOrgId && prevOrgId !== orgId.value)
+    if (switchedOrg) {
+      ctx.reset()
+      groupsStore.reset()
+      streamersStore.streamers.value = []
       livesStore.reset()
     }
     if (!loggedIn) return
-    await reload(false)
+    await reload(switchedOrg)
   },
   { immediate: true },
 )
@@ -156,7 +234,6 @@ async function saveOrgInfo() {
         '更新失败',
       )
     } catch {
-      // 兼容线上旧后端未上线 /update 时回退 /rename
       unwrapOk(await postOrgRenameLegacy(orgId.value, { name }), '重命名失败')
     }
     toast.success('组织信息已更新')
@@ -169,8 +246,7 @@ async function saveOrgInfo() {
   }
 }
 
-async function leaveOrg() {
-  if (!orgId.value) return
+async function handleLeaveOrg() {
   try {
     unwrapOk(await postApiOrgOrgIdLeave(orgId.value), '退出失败')
     toast.success('已退出组织')
@@ -180,8 +256,11 @@ async function leaveOrg() {
   }
 }
 
-async function dissolveOrg() {
-  if (!orgId.value || dissolveConfirmInput.value.trim() !== orgName.value) return
+async function handleDissolveOrg() {
+  if (dissolveConfirmInput.value.trim() !== orgName.value) {
+    toast.warning('请输入正确的组织名称以确认解散')
+    return
+  }
   dissolving.value = true
   try {
     unwrapOk(await postApiOrgOrgIdDissolve(orgId.value), '解散失败')
@@ -196,7 +275,7 @@ async function dissolveOrg() {
 }
 
 function openEditModal() {
-  editOrgName.value = orgName.value
+  editOrgName.value = orgInfo.value?.name || ''
   editOrgDescription.value = orgInfo.value?.description || ''
   showEditModal.value = true
 }
@@ -208,367 +287,382 @@ function openDissolveDialog() {
 </script>
 
 <template>
-  <div class="org-page max-w-7xl mx-auto p-4 sm:p-6 space-y-4">
-    <Card v-if="!isLoggedIn">
-      <CardContent class="p-4 space-y-3">
-        <Alert
-          size="sm"
-          variant="warning"
-        >
-          <AlertDescription>需要先登录才能查看组织数据。</AlertDescription>
-        </Alert>
-        <RegisterAndLogin />
-      </CardContent>
-    </Card>
-
-    <Card v-else-if="orgError">
-      <CardContent class="p-4 space-y-3">
-        <Alert variant="destructive">
-          <AlertTitle>无法访问该组织</AlertTitle>
-          <AlertDescription>{{ orgError }}</AlertDescription>
-        </Alert>
-        <div class="flex items-center gap-2">
-          <Button
-            variant="outline"
-            class="gap-1.5"
-            @click="router.push({ name: 'org-index' })"
-          >
-            <ArrowLeft class="size-3.5" />
-            返回组织列表
-          </Button>
-          <Button
-            v-if="orgId > 0"
-            variant="outline"
-            class="gap-1.5"
-            @click="reload(false)"
-          >
-            <RefreshCw class="size-3.5" />
-            重试
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
-
+  <div class="w-full max-w-[1380px] mx-auto px-3 sm:px-5 py-4 space-y-4">
     <div
-      v-else-if="loadingOrgInfo && !orgInfo"
+      v-if="loadingOrgInfo && !orgInfo"
       class="py-16 flex-center"
     >
       <Spin />
     </div>
 
+    <Alert
+      v-else-if="orgError"
+      variant="destructive"
+      class="max-w-lg mx-auto"
+    >
+      <AlertTitle>无法访问该组织</AlertTitle>
+      <AlertDescription class="space-y-3 mt-1">
+        <p class="m-0">{{ orgError }}</p>
+        <div class="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="xs"
+            @click="router.push({ name: 'org-index' })"
+          >
+            返回组织列表
+          </Button>
+          <Button
+            variant="outline"
+            size="xs"
+            @click="reload(true)"
+          >
+            重试
+          </Button>
+        </div>
+      </AlertDescription>
+    </Alert>
+
     <template v-else-if="orgInfo">
-      <!-- 页头卡片 -->
-      <Card>
-        <CardContent class="p-4 space-y-3.5">
-          <div class="flex-between gap-3 flex-wrap">
-            <div class="flex items-center gap-3 min-w-0">
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                class="rounded-full text-muted-foreground shrink-0"
-                aria-label="返回组织列表"
-                @click="router.push({ name: 'org-index' })"
-              >
-                <ArrowLeft class="size-4" />
-              </Button>
-
-              <div class="size-10 rounded-lg bg-primary/10 text-primary flex-center shrink-0">
-                <Building2 class="size-5" />
-              </div>
-
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5">
-                  <h1 class="text-base font-semibold text-foreground truncate m-0">
-                    {{ orgName }}
-                  </h1>
-                  <Button
-                    v-if="isOrgAdmin"
-                    variant="ghost"
-                    size="icon-xs"
-                    class="rounded-full text-muted-foreground"
-                    aria-label="编辑组织信息"
-                    @click="openEditModal"
-                  >
-                    <Pencil class="size-3.5" />
-                  </Button>
-                </div>
-                <p
-                  v-if="orgInfo.description"
-                  class="text-xs text-muted-foreground truncate max-w-xl m-0 mt-0.5"
-                >
-                  {{ orgInfo.description }}
-                </p>
-                <span class="text-[11px] text-muted-foreground font-mono">ID: {{ orgId }}</span>
-              </div>
-            </div>
-
-            <div class="flex items-center gap-2 flex-wrap">
-              <Popconfirm
-                v-if="myRole !== null && myRole !== 0"
-                title="确定要退出该组织吗？退出后若你同时是签约主播，授权也将一并解除。"
-                positive-text="确认退出"
-                negative-text="取消"
-                @positive-click="leaveOrg"
-              >
-                <template #trigger>
-                  <Button
-                    variant="outline"
-                    class="text-destructive border-destructive/30 hover:bg-destructive/10 gap-1.5"
-                  >
-                    <LogOut class="size-3.5" />
-                    退出组织
-                  </Button>
-                </template>
-              </Popconfirm>
-
-              <Button
-                v-else-if="myRole === 0"
-                variant="outline"
-                class="text-destructive border-destructive/30 hover:bg-destructive/10 gap-1.5"
-                @click="openDissolveDialog"
-              >
-                <Trash2 class="size-3.5" />
-                解散组织
-              </Button>
-
-              <Button
-                variant="outline"
-                class="gap-1.5"
-                :disabled="loadingOrgInfo || streamersStore.loading.value"
-                @click="reload(true)"
-              >
-                <RefreshCw
-                  class="size-3.5"
-                  :class="{ 'animate-spin': loadingOrgInfo || streamersStore.loading.value }"
-                />
-                刷新
-              </Button>
-            </div>
-          </div>
-
-          <!-- 组织摘要指标行 -->
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-border/60 text-xs">
-            <div class="space-y-0.5">
-              <span class="text-[11px] text-muted-foreground block">我的角色</span>
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <Badge
-                  variant="outline"
-                  size="xs"
-                  class="text-primary border-primary/30"
-                >
-                  {{ roleLabel(orgInfo.role) }}
-                </Badge>
-                <Badge
-                  v-if="orgInfo.role === 2 && orgInfo.canViewRevenue"
-                  variant="secondary"
-                  size="xs"
-                >
-                  营收可见
-                </Badge>
-              </div>
-            </div>
-
-            <div class="space-y-0.5">
-              <span class="text-[11px] text-muted-foreground block">创建者</span>
-              <span class="font-medium text-foreground">
-                {{ orgInfo.ownerName || `UID ${orgInfo.ownerUserId}` }}
-              </span>
-            </div>
-
-            <div class="space-y-0.5">
-              <span class="text-[11px] text-muted-foreground block">签约主播</span>
-              <div class="flex items-center gap-2 font-mono tabular-nums">
-                <span class="font-semibold text-foreground">
-                  {{ orgInfo.streamerCount ?? streamersStore.activeCount.value }}
-                </span>
-                <Badge
-                  v-if="(orgInfo.liveStreamerCount ?? 0) > 0"
-                  variant="outline"
-                  size="xs"
-                  class="gap-1 text-emerald-600 border-emerald-500/30 bg-emerald-500/10"
-                >
-                  <Radio class="size-3" />
-                  {{ orgInfo.liveStreamerCount }} 在播
-                </Badge>
-              </div>
-            </div>
-
-            <div class="space-y-0.5">
-              <span class="text-[11px] text-muted-foreground block">组织成员</span>
-              <span class="font-mono font-semibold text-foreground tabular-nums">
-                {{ orgInfo.memberCount ?? '-' }}
-              </span>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      <!-- 主内容选项卡 -->
-      <Tabs
-        :model-value="activeTab"
-        class="w-full space-y-3.5"
-        @update:model-value="onTabChange(String($event))"
-      >
-        <div class="overflow-x-auto scrollbar-thin pb-0.5">
-          <TabsList class="w-max">
-            <TabsTrigger
-              v-for="tab in visibleTabs"
-              :key="tab.value"
-              :value="tab.value"
+      <!-- 顶部紧凑公会信息栏 -->
+      <header class="rounded-lg border border-border/80 bg-card px-4 py-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div class="flex items-start sm:items-center gap-3 min-w-0">
+          <SimpleTooltip content="返回组织列表">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              class="shrink-0"
+              aria-label="返回组织列表"
+              @click="router.push({ name: 'org-index' })"
             >
-              {{ tab.label }}
-            </TabsTrigger>
-          </TabsList>
+              <ArrowLeft class="size-4" />
+            </Button>
+          </SimpleTooltip>
+
+          <div class="size-9 rounded-lg bg-primary/10 text-primary flex-center shrink-0 border border-primary/20">
+            <Building2 class="size-4" />
+          </div>
+
+          <div class="min-w-0 flex-1 space-y-0.5">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-sm font-semibold text-foreground m-0 truncate max-w-[260px] sm:max-w-md">
+                {{ orgName }}
+              </h1>
+              <Badge
+                variant="secondary"
+                size="xs"
+              >
+                {{ roleLabel(myRole ?? 2) }}
+              </Badge>
+              <Badge
+                v-if="orgInfo.liveStreamerCount && orgInfo.liveStreamerCount > 0"
+                variant="outline"
+                size="xs"
+                class="text-emerald-600 border-emerald-500/40 bg-emerald-500/10 gap-1"
+              >
+                <Radio class="size-3 animate-pulse" />
+                {{ orgInfo.liveStreamerCount }} 人在播
+              </Badge>
+              <Badge
+                v-if="canViewRevenue"
+                variant="outline"
+                size="xs"
+                class="text-muted-foreground gap-1 hidden sm:inline-flex"
+              >
+                <Shield class="size-3" />
+                营收可见
+              </Badge>
+              <Badge
+                v-if="allowedGroupIds.length > 0"
+                variant="outline"
+                size="xs"
+                class="text-amber-600 border-amber-500/30 gap-1"
+              >
+                <FolderTree class="size-3" />
+                分组视角 ({{ allowedGroupIds.map((id) => groupsStore.groupNameById(id) || `#${id}`).join(' / ') }})
+              </Badge>
+            </div>
+            <div class="flex items-center gap-3 flex-wrap text-[11px] text-muted-foreground">
+              <span
+                v-if="orgInfo.description"
+                class="truncate max-w-md"
+              >
+                {{ orgInfo.description }}
+              </span>
+              <span class="font-mono tabular-nums">
+                ID {{ orgInfo.id }} · 主播 {{ orgInfo.streamerCount ?? streamersStore.activeCount.value }} · 成员 {{ orgInfo.memberCount ?? '-' }}
+              </span>
+            </div>
+          </div>
         </div>
 
-        <TabsContent
-          value="analyze"
-          class="mt-0"
-        >
-          <OrgAnalyzeTab />
-        </TabsContent>
+        <div class="flex items-center gap-1.5 flex-wrap pl-10 lg:pl-0 shrink-0">
+          <Button
+            v-if="orgInfo.isPublic"
+            variant="outline"
+            size="xs"
+            class="gap-1.5"
+            as="a"
+            :href="`/o/${orgInfo.slug || orgInfo.id}`"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <ExternalLink class="size-3.5" />
+            公开页
+          </Button>
 
-        <TabsContent
-          value="lives"
-          class="mt-0"
-        >
-          <OrgLivesTab />
-        </TabsContent>
+          <Button
+            v-if="canManageOrg"
+            variant="outline"
+            size="xs"
+            class="gap-1.5"
+            @click="openEditModal"
+          >
+            <Pencil class="size-3.5" />
+            编辑资料
+          </Button>
 
-        <TabsContent
-          value="streamers"
-          class="mt-0"
-        >
-          <OrgStreamersTab />
-        </TabsContent>
+          <Button
+            variant="outline"
+            size="xs"
+            class="gap-1.5"
+            :loading="loadingOrgInfo"
+            @click="reload(true)"
+          >
+            <RefreshCw class="size-3.5" />
+            刷新
+          </Button>
 
-        <TabsContent
-          value="members"
-          class="mt-0"
-        >
-          <OrgMembersTab />
-        </TabsContent>
+          <Popconfirm
+            v-if="!isOrgOwner"
+            title="确定要退出该组织吗？"
+            positive-text="确认退出"
+            negative-text="取消"
+            @positive-click="handleLeaveOrg"
+          >
+            <template #trigger>
+              <Button
+                variant="ghost"
+                size="xs"
+                class="text-destructive hover:bg-destructive/10 gap-1"
+              >
+                <LogOut class="size-3.5" />
+                退出
+              </Button>
+            </template>
+            退出后将无法继续查看组织数据，如果你同时是该组织主播，绑定也会自动解除。
+          </Popconfirm>
 
-        <TabsContent
-          value="points"
-          class="mt-0"
-        >
-          <OrgAdminGate message="需要组织管理员权限才能管理积分">
-            <OrgPointManage />
-          </OrgAdminGate>
-        </TabsContent>
+          <Button
+            v-if="isOrgOwner"
+            variant="ghost"
+            size="xs"
+            class="text-destructive hover:bg-destructive/10 gap-1"
+            @click="openDissolveDialog"
+          >
+            <Trash2 class="size-3.5" />
+            解散
+          </Button>
+        </div>
+      </header>
 
-        <TabsContent
-          value="shipping"
-          class="mt-0"
+      <!-- 移动端横向滚动导航 -->
+      <nav
+        aria-label="组织模块导航"
+        class="lg:hidden flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-thin"
+      >
+        <Button
+          v-for="item in flatNavItems"
+          :key="item.value"
+          :variant="activeTab === item.value ? 'default' : 'outline'"
+          size="xs"
+          class="gap-1.5 shrink-0"
+          @click="onTabChange(item.value)"
         >
-          <OrgAdminGate message="需要组织管理员权限才能管理订单">
-            <PointOrderManage
+          <component
+            :is="item.icon"
+            class="size-3.5"
+          />
+          <span>{{ item.label }}</span>
+          <Badge
+            v-if="item.badge"
+            variant="secondary"
+            size="xs"
+            class="font-mono"
+          >
+            {{ item.badge }}
+          </Badge>
+        </Button>
+      </nav>
+
+      <!-- 主工作台：桌面端左导航 + 右工作区 -->
+      <div class="flex flex-col lg:flex-row items-start gap-4">
+        <aside
+          aria-label="组织模块导航"
+          class="hidden lg:block w-52 shrink-0 rounded-lg border border-border/80 bg-card p-2.5 space-y-4 sticky top-4"
+        >
+          <div
+            v-for="group in navGroups"
+            :key="group.label"
+            class="space-y-1"
+          >
+            <div class="px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
+              {{ group.label }}
+            </div>
+            <button
+              v-for="item in group.items"
+              :key="item.value"
+              type="button"
+              class="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer border-0 text-left"
+              :class="
+                activeTab === item.value
+                  ? 'bg-primary/10 text-primary'
+                  : 'bg-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+              "
+              @click="onTabChange(item.value)"
+            >
+              <component
+                :is="item.icon"
+                class="size-3.5 shrink-0"
+              />
+              <span class="truncate flex-1">{{ item.label }}</span>
+              <Badge
+                v-if="item.badge"
+                variant="outline"
+                size="xs"
+                class="text-emerald-600 border-emerald-500/40 bg-emerald-500/10 font-mono"
+              >
+                {{ item.badge }}
+              </Badge>
+            </button>
+          </div>
+        </aside>
+
+        <main class="flex-1 min-w-0 w-full">
+          <OrgAnalyzeTab v-if="activeTab === 'analyze'" />
+          <OrgMonthlyReportTab v-else-if="activeTab === 'report'" />
+          <OrgLivesTab v-else-if="activeTab === 'lives'" />
+          <OrgGuardsTab v-else-if="activeTab === 'guards'" />
+          <OrgStreamersTab v-else-if="activeTab === 'streamers'" />
+          <OrgMembersTab v-else-if="activeTab === 'members'" />
+          <OrgScheduleTab v-else-if="activeTab === 'schedule'" />
+
+          <template v-else-if="activeTab === 'points'">
+            <OrgPointManage
+              v-if="canManagePoints"
               :org-id="orgId"
+            />
+            <OrgAdminGate
+              v-else
+              feature="积分管理"
+            />
+          </template>
+
+          <template v-else-if="activeTab === 'shipping'">
+            <PointOrderManage
+              v-if="canManageOrders"
+              :org-id="orgId"
+              :org-name="orgName"
+              :refresh-tick="refreshTick"
               :streamer-options="streamersStore.pointManagedOptions.value"
             />
-          </OrgAdminGate>
-        </TabsContent>
+            <OrgAdminGate
+              v-else
+              feature="订单与发货管理"
+            />
+          </template>
 
-        <TabsContent
-          value="audit"
-          class="mt-0"
-        >
-          <OrgAdminGate message="需要组织管理员权限才能查看审计">
-            <OrgAuditTab />
-          </OrgAdminGate>
-        </TabsContent>
-      </Tabs>
+          <template v-else-if="activeTab === 'settings'">
+            <OrgSettingsTab v-if="canManageOrg" />
+            <OrgAdminGate
+              v-else
+              feature="公开页与通知推送"
+            />
+          </template>
 
-      <!-- 编辑组织弹窗 -->
-      <Dialog v-model:open="showEditModal">
-        <DialogContent class="sm:max-w-md p-4 space-y-3">
-          <DialogHeader class="pb-2 border-b border-border/60">
-            <DialogTitle class="text-sm">编辑组织信息</DialogTitle>
-          </DialogHeader>
+          <template v-else-if="activeTab === 'audit'">
+            <OrgAuditTab v-if="canViewAudit" />
+            <OrgAdminGate
+              v-else
+              feature="操作审计"
+            />
+          </template>
+        </main>
+      </div>
+    </template>
 
-          <form
-            class="space-y-3"
-            @submit.prevent="saveOrgInfo"
+    <!-- 编辑组织信息弹窗 -->
+    <Dialog v-model:open="showEditModal">
+      <DialogContent class="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>编辑组织信息</DialogTitle>
+        </DialogHeader>
+        <div class="space-y-3 py-1">
+          <FormField
+            label="组织名称"
+            required
           >
-            <FormField label="组织名称">
-              <Input
-                v-model="editOrgName"
-                placeholder="请输入组织名称"
-                :maxlength="100"
-              />
-            </FormField>
-
-            <FormField
-              label="组织简介"
-              description="选填，最多 500 字"
-            >
-              <Textarea
-                v-model="editOrgDescription"
-                rows="3"
-                placeholder="填写组织说明..."
-                :maxlength="500"
-                class="resize-none"
-              />
-            </FormField>
-
-            <DialogFooter class="pt-2 border-t border-border/60 gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                @click="showEditModal = false"
-              >
-                取消
-              </Button>
-              <Button
-                type="submit"
-                :disabled="savingEdit"
-              >
-                {{ savingEdit ? '保存中...' : '保存' }}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      <!-- 解散组织强确认弹窗 -->
-      <AlertDialog v-model:open="showDissolveDialog">
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>确认解散组织「{{ orgName }}」？</AlertDialogTitle>
-            <AlertDialogDescription>
-              此操作不可恢复，将移除所有成员与主播绑定、撤销全部邀请链接并清空组织记录。请输入组织名称
-              <strong class="text-foreground">{{ orgName }}</strong>
-              以确认解散。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-
-          <FormField label="输入组织名称以确认">
             <Input
-              v-model="dissolveConfirmInput"
-              :placeholder="orgName"
+              v-model="editOrgName"
+              placeholder="请输入组织名称"
+              maxlength="100"
+              @keyup.enter="saveOrgInfo"
             />
           </FormField>
+          <FormField
+            label="组织简介"
+            description="最多 500 字"
+          >
+            <Textarea
+              v-model="editOrgDescription"
+              placeholder="简要介绍组织的定位或协作范围"
+              :rows="3"
+              maxlength="500"
+            />
+          </FormField>
+        </div>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            @click="showEditModal = false"
+          >
+            取消
+          </Button>
+          <Button
+            :loading="savingEdit"
+            @click="saveOrgInfo"
+          >
+            保存更改
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
 
-          <AlertDialogFooter>
-            <AlertDialogCancel :disabled="dissolving">取消</AlertDialogCancel>
-            <AlertDialogAction
-              class="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              :disabled="dissolving || dissolveConfirmInput.trim() !== orgName"
-              @click="dissolveOrg"
-            >
-              {{ dissolving ? '解散中...' : '确认解散' }}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </template>
+    <!-- 解散组织二次确认弹窗 -->
+    <AlertDialog v-model:open="showDissolveDialog">
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>解散组织「{{ orgName }}」</AlertDialogTitle>
+          <AlertDialogDescription>
+            解散后所有成员关系、主播授权、邀请链接、分组和审计日志都会立即清除且无法恢复。请输入组织名称
+            <strong class="text-foreground font-mono">{{ orgName }}</strong> 以确认。
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <Input
+          v-model="dissolveConfirmInput"
+          :placeholder="`请输入 ${orgName}`"
+          class="font-mono"
+        />
+        <AlertDialogFooter>
+          <AlertDialogCancel :disabled="dissolving">取消</AlertDialogCancel>
+          <AlertDialogAction
+            class="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            :disabled="dissolving || dissolveConfirmInput.trim() !== orgName"
+            @click.prevent="handleDissolveOrg"
+          >
+            确认解散
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   </div>
 </template>
-
-<style>
-.org-page {
-  width: 100%;
-  min-width: 0;
-}
-</style>

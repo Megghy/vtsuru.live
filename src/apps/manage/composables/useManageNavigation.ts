@@ -194,6 +194,14 @@ const USER_WORKSPACE_ITEMS: ManageNavItem[] = [
     group: 'user-account',
   },
   {
+    key: 'org-index',
+    label: '组织',
+    description: '多主播协作与组织管理',
+    icon: PeopleQueue24Filled,
+    to: { name: 'org-index' },
+    group: 'user-account',
+  },
+  {
     key: 'bili-user-settings',
     label: '账户设置',
     description: '收货地址、密码与 B 站绑定',

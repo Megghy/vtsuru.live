@@ -6,11 +6,12 @@ import JSZip from 'jszip'
 import { ConversionCanceledError } from 'mediabunny'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 
+import { hasServerAuth, ServerToolError, transcodeVideoServer } from '@/api/ai-tools'
 import { formatDuration } from '@/apps/manage/composables/formatters'
 import { trackManageToolSuccess } from '@/shared/services/analytics'
 import { useMessage } from '@/shared/utils'
 
-import { buildCommands, canStreamCopy, defaultSettings, formatMap, positive, presets } from '../mediaConvert'
+import { buildCommands, canStreamCopy, type ConvertSettings, defaultSettings, formatMap, positive, presets } from '../mediaConvert'
 import {
   type AccelerationCapability,
   type ConvertEngine,
@@ -59,10 +60,25 @@ export function useMediaConversion() {
   const mediaFilePattern = /\.(?:aac|aiff|alac|ape|flac|m4a|m4v|mkv|mov|mp3|mp4|mpeg|oga|ogg|opus|wav|webm|wma)$/i
   const videoFilePattern = /\.(?:m4v|mkv|mov|mp4|mpeg|webm)$/i
 
+  const MAX_SERVER_VIDEO_BYTES = 100 * 1024 * 1024
+  const PROCESS_MODE_KEY = 'media-convert-process-mode'
+  type ProcessMode = 'server' | 'local'
+
+  function loadProcessMode(): ProcessMode {
+    try {
+      const saved = localStorage.getItem(PROCESS_MODE_KEY)
+      if (saved === 'local' || saved === 'server') return saved
+    } catch {
+      // ignore storage errors
+    }
+    return 'server'
+  }
+
   let nextItemId = 0
 
   const items = ref<MediaItem[]>([])
   const settings = reactive(defaultSettings())
+  const processMode = ref<ProcessMode>(loadProcessMode())
   const activePreset = ref<string | null>(null)
   const loadingCore = ref(false)
   const processing = ref(false)
@@ -73,6 +89,55 @@ export function useMediaConversion() {
 
   let canceled = false
   let activeWebCodecsTask: WebCodecsTask | null = null
+  let activeServerAbort: AbortController | null = null
+
+  function setProcessMode(mode: ProcessMode) {
+    processMode.value = mode
+    try {
+      localStorage.setItem(PROCESS_MODE_KEY, mode)
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  function getServerSkipReason(item: MediaItem, s: ConvertSettings): string | null {
+    if (!hasServerAuth()) return '未登录'
+    if (!item.isVideo) return '纯音频本地处理更快'
+    if (s.format !== 'mp4' && s.format !== 'webm') return '该格式由本地处理'
+    if (item.file.size > MAX_SERVER_VIDEO_BYTES) return '超过服务端 100MB 限制'
+    if (s.streamCopy) return '无损流拷贝本地直出'
+    if (item.trimStart != null || item.trimEnd != null) return '片段截取由本地处理'
+    if (s.videoCodec !== 'h264' || s.rateMode !== 'crf') return '高级编码参数由本地处理'
+    if (s.videoMaxWidth === null && (item.width === null || item.width > 3840)) {
+      return '保持超高分辨率由本地处理'
+    }
+    if (s.sampleRate !== null || s.channelMode !== 'keep' || (s.audioBitrate > 0 && s.audioBitrate !== 128)) {
+      return '自定义音频参数由本地处理'
+    }
+    if (s.keepMetadata) return '保留元数据由本地处理'
+    if (
+      s.rotate !== 0 ||
+      s.flipH ||
+      s.flipV ||
+      s.speed !== 1 ||
+      s.brightness !== 0 ||
+      s.contrast !== 1 ||
+      s.saturation !== 1 ||
+      s.sharpen ||
+      s.deinterlace ||
+      s.videoFadeIn > 0 ||
+      s.videoFadeOut > 0 ||
+      s.loudnorm ||
+      s.volume !== 100 ||
+      s.audioFadeIn > 0 ||
+      s.audioFadeOut > 0 ||
+      s.highpass !== null ||
+      s.lowpass !== null
+    ) {
+      return '滤镜与音频处理由本地执行'
+    }
+    return null
+  }
 
   onMounted(() => {
     void detectAccelerationCapability().then((cap) => {
@@ -112,6 +177,9 @@ export function useMediaConversion() {
     if (loadingCore.value) return '正在按需加载 FFmpeg 软解核心，首次使用会稍慢'
     if (processing.value && currentItem.value) return `正在处理：${currentItem.value.file.name}`
     if (isStreamCopyActive.value) return '无损流拷贝模式：不重新编码，秒速出片'
+    if (processMode.value === 'server') {
+      return '优先使用服务端转码加速，不支持的参数或离线时自动回退本地处理'
+    }
     if (webCodecsFallbackReason.value) return `${webCodecsFallbackReason.value}，所有处理均在本地完成`
     if (acceleration.value === 'hardware') return '优先使用浏览器 WebCodecs GPU 硬件加速，不支持时自动回退 FFmpeg'
     return '所有处理都在浏览器本地完成，不会上传文件'
@@ -265,6 +333,8 @@ export function useMediaConversion() {
       currentItem.value.status = 'pending'
       currentItem.value.progress = 0
     }
+    activeServerAbort?.abort()
+    activeServerAbort = null
     const task = activeWebCodecsTask
     activeWebCodecsTask = null
     await task?.cancel().catch(() => undefined)
@@ -327,6 +397,42 @@ export function useMediaConversion() {
     const startedAt = performance.now()
 
     try {
+      if (processMode.value === 'server') {
+        const skipReason = getServerSkipReason(item, settings)
+        if (!skipReason) {
+          lastLog.value = '正在使用服务端转码加速…'
+          item.progress = 20
+          const abort = new AbortController()
+          activeServerAbort = abort
+          try {
+            const blob = await transcodeVideoServer(
+              item.file,
+              {
+                format: settings.format as 'mp4' | 'webm',
+                maxWidth: settings.videoMaxWidth ?? Math.max(128, item.width ?? 1920),
+                maxFps: settings.videoFps ?? 120,
+                crf: settings.videoCrf,
+                stripAudio: settings.audioBitrate <= 0,
+              },
+              abort.signal,
+            )
+            activeServerAbort = null
+            if (canceled) return
+            finalizeItem(item, blob, 'server', startedAt)
+            return
+          } catch (serverErr) {
+            activeServerAbort = null
+            if (canceled || (serverErr instanceof DOMException && serverErr.name === 'AbortError')) return
+            if (serverErr instanceof ServerToolError && serverErr.recoverable) {
+              console.warn('[useMediaConversion] 服务端转码不可用，回退本地处理:', serverErr.message)
+              lastLog.value = '服务端暂不可用，自动回退本地处理…'
+            } else {
+              throw serverErr
+            }
+          }
+        }
+      }
+
       lastLog.value = webCodecsFallbackReason.value ? '使用 FFmpeg 处理中…' : '正在使用 WebCodecs 加速处理…'
       const task = startWebCodecsConvert({
         file: item.file,
@@ -430,6 +536,7 @@ export function useMediaConversion() {
   }
   function engineLabel(engine: ConvertEngine) {
     return {
+      server: '服务端加速',
       'webcodecs-hw': 'GPU 硬件加速',
       'webcodecs-sw': 'WebCodecs 原生',
       'webcodecs-copy': '无损直出',
@@ -443,6 +550,8 @@ export function useMediaConversion() {
 
   onBeforeUnmount(() => {
     canceled = true
+    activeServerAbort?.abort()
+    activeServerAbort = null
     void activeWebCodecsTask?.cancel().catch(() => undefined)
     clearAll()
     if (ffmpeg.loaded) ffmpeg.terminate()
@@ -451,6 +560,8 @@ export function useMediaConversion() {
   return {
     items,
     settings,
+    processMode,
+    setProcessMode,
     activePreset,
     loadingCore,
     processing,

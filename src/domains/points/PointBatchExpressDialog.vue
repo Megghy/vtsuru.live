@@ -4,9 +4,9 @@ import { format } from 'date-fns'
 import { saveAs } from 'file-saver'
 import { computed, ref, watch } from 'vue'
 
-import type { ResponsePointOrder2OwnerModel } from '@/api/generated/model'
+import type { OrgOrderItem } from '@/api/point-orders'
+import { batchUpdateOrdersExpress } from '@/api/point-orders'
 import { GoodsTypes, PointOrderStatus } from '@/api/generated/model'
-import { postApiPointBatchUpdateExpress } from '@/api/generated/point/point'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Checkbox } from '@/shared/ui/checkbox'
@@ -18,7 +18,8 @@ import { objectsToCSV, toast } from '@/shared/utils'
 import { parseExpressCsvRows } from './pointExpressCsv'
 
 const props = defineProps<{
-  orders: ResponsePointOrder2OwnerModel[]
+  orders: OrgOrderItem[]
+  orgId?: number
   defaultExpressCompany?: string
 }>()
 
@@ -73,6 +74,7 @@ function exportPendingTemplate() {
   const csv = objectsToCSV(
     pendingPhysicalOrders.value.map((o) => ({
       订单号: o.id,
+      ...(props.orgId ? { 归属主播: o.streamerName || `ID:${o.vTsuruId}` } : {}),
       用户名: o.customer.name || '',
       礼物: o.goods?.name || '',
       收件人: o.address?.name || '',
@@ -119,17 +121,11 @@ async function submitImport() {
       expressCompany: r.expressCompany,
       trackingNumber: r.trackingNumber,
     }))
-    const res = await postApiPointBatchUpdateExpress({
+    const { updatedCount, updatedOrderIds, errors } = await batchUpdateOrdersExpress(
+      props.orgId ? { kind: 'org', orgId: props.orgId } : { kind: 'owner' },
       items,
-      markShipped: markShipped.value,
-    })
-
-    if (res.code !== 200 || !res.data) {
-      toast.error(res.message || '批量导入单号失败')
-      return
-    }
-
-    const { updatedCount, updatedOrderIds, errors } = res.data
+      markShipped.value,
+    )
     const updates: Record<number, { expressCompany: string; trackingNumber: string }> = {}
     for (const item of items) {
       if (updatedOrderIds.includes(item.orderId)) {

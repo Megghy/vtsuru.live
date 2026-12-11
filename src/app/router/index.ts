@@ -205,6 +205,15 @@ const routes: Array<RouteRecordRaw> = [
   // @ts-expect-error
   client,
   {
+    path: '/o/:slug',
+    name: 'org-public',
+    component: async () => import('@/apps/org/pages/OrgPublicView.vue'),
+    meta: {
+      title: '组织主页',
+      layout: 'none',
+    },
+  },
+  {
     path: '/@:id',
     name: 'user',
     meta: { layout: 'user' },

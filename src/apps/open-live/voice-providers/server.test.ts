@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { GrokVoiceProvider, QwenVoiceProvider } from './server'
+import { BuiltinVoiceProvider, GrokVoiceProvider, QwenVoiceProvider } from './server'
 
 const configState = vi.hoisted(() => ({
   ttsUrl: 'https://backend.example/api/tts/',
@@ -17,6 +17,7 @@ afterEach(() => {
 
 describe('server voice providers', () => {
   it.each([
+    [BuiltinVoiceProvider, 'vtsuru', 'melo', undefined],
     [GrokVoiceProvider, 'grok-tts', 'ara', 'zh'],
     [QwenVoiceProvider, 'qwen-tts', 'longanlufeng', undefined],
   ] as const)('loads voices and synthesizes through the backend for %s', async (Provider, id, voice, language) => {

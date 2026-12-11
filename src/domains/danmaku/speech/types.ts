@@ -90,6 +90,7 @@ export type CosyVoiceProviderSettings = {
 }
 
 export type SpeechProvidersMap = {
+  vtsuru: ServerVoiceProviderSettings
   azure: AzureProviderSettings
   api: CustomApiProviderSettings
   mimo: MimoProviderSettings

@@ -548,6 +548,7 @@ const staticItems = computed<CommandItem[]>(() => {
       kw: ['history', 'chart', '历史', '趋势'],
     },
     { name: 'manage-analyze', label: '直播数据分析', desc: '直播互动与收益分析', kw: ['analyze', '数据分析'] },
+    { name: 'org-index', label: '组织管理', desc: '多主播公会协作、数据分析与积分代管', kw: ['org', '组织', '公会', '社团'] },
     {
       name: 'manage-videoCollect',
       label: '视频征集',

@@ -4,13 +4,13 @@ import { getTtsApiUrl } from '@/shared/config'
 import type { ConfigSource, VoiceOption, VoiceProvider } from './types'
 
 export class ServerVoiceProvider implements VoiceProvider {
-  readonly description = '第三方语音渠道，不保证可用性'
   readonly isAudioProvider = true
 
   constructor(
     readonly id: string,
     readonly name: string,
     private getConfig: ConfigSource,
+    readonly description = '第三方语音渠道，不保证可用性',
   ) {}
 
   async initialize(): Promise<void> {}
@@ -79,5 +79,13 @@ export const DEFAULT_QWEN_VOICE = 'longanlingxin'
 export class QwenVoiceProvider extends ServerVoiceProvider {
   constructor(getConfig: ConfigSource) {
     super('qwen-tts', '千问 TTS', getConfig)
+  }
+}
+
+export const DEFAULT_BUILTIN_TTS_VOICE = 'melo'
+
+export class BuiltinVoiceProvider extends ServerVoiceProvider {
+  constructor(getConfig: ConfigSource) {
+    super('vtsuru', '本站提供', getConfig, '本站自托管免费语音，支持中英混读')
   }
 }

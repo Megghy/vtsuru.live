@@ -25,7 +25,7 @@ import OrgUserAvatar from './OrgUserAvatar.vue'
 const props = defineProps<{ detail: ReturnType<typeof useStreamerDetail> }>()
 const emit = defineEmits<{ (e: 'saved'): void }>()
 
-const { isOrgAdmin, canViewRevenue } = useOrgContext()
+const { canManageStreamers, canViewRevenue } = useOrgContext()
 const d = props.detail
 
 watch([() => d.show.value, () => d.selectedId.value], ([show, id]) => {
@@ -222,7 +222,7 @@ function handleDaysChange(val: string) {
           </Card>
 
           <!-- 主播管理（管理员权限） -->
-          <Card v-if="isOrgAdmin">
+          <Card v-if="canManageStreamers">
             <CardHeader class="p-3 border-b border-border/60">
               <CardTitle class="text-xs font-semibold">主播管理</CardTitle>
             </CardHeader>

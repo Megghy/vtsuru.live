@@ -114,8 +114,9 @@ export function useOrgAnalyzeChart(options: {
     const dates = chartData.map((item) => item.date)
     const themeColors = getThemeColors()
 
-    const showRightAxis = options.selectedMetrics.value.includes('income')
-    const showLeftAxis = options.selectedMetrics.value.some((m) => m !== 'income')
+    const moneyMetrics = new Set(['income', 'incomeWithGuard', 'giftIncome', 'scIncome', 'guardIncome'])
+    const showRightAxis = options.selectedMetrics.value.some((m) => moneyMetrics.has(m))
+    const showLeftAxis = options.selectedMetrics.value.some((m) => !moneyMetrics.has(m))
 
     const series = options.selectedMetrics.value
       .map((metricKey) => {
@@ -127,7 +128,7 @@ export function useOrgAnalyzeChart(options: {
           type: metricConfig.type,
           data: chartData.map((item) => Number(item[metricKey] ?? 0)),
           smooth: true,
-          yAxisIndex: metricKey === 'income' && showLeftAxis ? 1 : 0,
+          yAxisIndex: moneyMetrics.has(metricKey) && showLeftAxis ? 1 : 0,
           itemStyle: { color: metricConfig.color },
           areaStyle: metricConfig.type === 'line' ? { opacity: 0.12, color: metricConfig.color } : undefined,
           barMaxWidth: metricConfig.type === 'bar' ? '24%' : undefined,

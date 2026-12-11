@@ -38,13 +38,13 @@ import {
   type TrimRange,
 } from './mediaConvert'
 
-export type ConvertEngine = 'webcodecs-hw' | 'webcodecs-sw' | 'webcodecs-copy' | 'ffmpeg'
+export type ConvertEngine = 'server' | 'webcodecs-hw' | 'webcodecs-sw' | 'webcodecs-copy' | 'ffmpeg'
 
 export type AccelerationCapability = 'hardware' | 'software' | 'none'
 
 export interface WebCodecsResult {
   blob: Blob
-  engine: Exclude<ConvertEngine, 'ffmpeg'>
+  engine: Exclude<ConvertEngine, 'ffmpeg' | 'server'>
 }
 
 export interface WebCodecsTask {

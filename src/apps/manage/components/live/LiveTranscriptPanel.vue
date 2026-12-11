@@ -5,10 +5,17 @@ import {
   FileText as DocumentText24Regular,
   Mic as Mic24Regular,
   Search as Search24Filled,
+  Upload,
 } from 'lucide-vue-next'
+import { useFileDialog } from '@vueuse/core'
 import { saveAs } from 'file-saver'
-import { computed, ref } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 
+import {
+  getOfflineTranscriptJob,
+  type OfflineTranscriptJobView,
+  submitOfflineTranscriptJob,
+} from '@/api/ai-tools'
 import { getApiLiveGetTranscriptSegments, getApiLiveGetTranscriptSessions } from '@/api/generated/live/live'
 import type { ResponseLiveTranscriptSegmentModel, ResponseLiveTranscriptSessionModel } from '@/api/generated/model'
 import { unwrapOk } from '@/api/query'
@@ -16,6 +23,7 @@ import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
 import { Empty } from '@/shared/ui/empty'
 import { Input } from '@/shared/ui/input'
+import { Progress } from '@/shared/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Spin } from '@/shared/ui/spin'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
@@ -37,6 +45,134 @@ const selectedSessionId = ref<string>()
 // 搜索与说话人过滤
 const searchKeyword = ref('')
 const selectedSpeaker = ref<string>('all')
+
+// 录播离线补转写
+const offlineLanguage = ref('auto')
+const offlineUploading = ref(false)
+const offlineJob = ref<OfflineTranscriptJobView | null>(null)
+const offlinePollFailed = ref(false)
+let offlinePollTimer: number | undefined
+let offlineAbort: AbortController | null = null
+let offlinePollRetries = 0
+const MAX_OFFLINE_POLL_RETRIES = 3
+
+const offlineLanguageOptions = [
+  { label: '自动识别', value: 'auto' },
+  { label: '中文', value: 'zh' },
+  { label: '日语', value: 'ja' },
+  { label: '英语', value: 'en' },
+  { label: '粤语', value: 'yue' },
+  { label: '韩语', value: 'ko' },
+]
+
+const offlineBusy = computed(
+  () =>
+    offlineUploading.value ||
+    (!offlinePollFailed.value &&
+      offlineJob.value !== null &&
+      (offlineJob.value.status === 'queued' || offlineJob.value.status === 'processing')),
+)
+
+const offlineProgressPercent = computed(() => {
+  if (!offlineJob.value) return 0
+  if (offlineJob.value.status === 'completed') return 100
+  return Math.max(5, Math.min(99, Math.round((offlineJob.value.progress || 0) * 100)))
+})
+
+const { open: openOfflineFileDialog, onChange: onOfflineFileSelected } = useFileDialog({
+  accept: 'audio/*,video/*,.mp4,.mkv,.flv,.webm,.mov,.mp3,.m4a,.wav,.flac,.ogg,.opus',
+  multiple: false,
+  reset: true,
+})
+
+onOfflineFileSelected((files) => {
+  const file = files?.[0]
+  if (file) void startOfflineTranscription(file)
+})
+
+function stopOfflinePoll() {
+  if (offlinePollTimer !== undefined) {
+    window.clearTimeout(offlinePollTimer)
+    offlinePollTimer = undefined
+  }
+  offlineAbort?.abort()
+  offlineAbort = null
+}
+
+async function startOfflineTranscription(file: File) {
+  if (file.size > 512 * 1024 * 1024) {
+    message.error('录播文件不能超过 512 MB')
+    return
+  }
+  stopOfflinePoll()
+  offlineUploading.value = true
+  offlinePollFailed.value = false
+  offlinePollRetries = 0
+  offlineJob.value = null
+  const abort = new AbortController()
+  offlineAbort = abort
+  try {
+    const job = await submitOfflineTranscriptJob(props.liveId, file, offlineLanguage.value, abort.signal)
+    offlineJob.value = job
+    message.info('录播文件已提交，后台正在离线转写')
+    scheduleOfflinePoll(job.jobId)
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') return
+    message.error(`提交离线转写失败: ${err instanceof Error ? err.message : String(err)}`)
+  } finally {
+    offlineUploading.value = false
+  }
+}
+
+function scheduleOfflinePoll(jobId: string, delayMs = 2000) {
+  offlinePollTimer = window.setTimeout(() => {
+    void pollOfflineJob(jobId)
+  }, delayMs)
+}
+
+function resumeOfflinePoll() {
+  if (!offlineJob.value?.jobId) return
+  offlinePollFailed.value = false
+  offlinePollRetries = 0
+  void pollOfflineJob(offlineJob.value.jobId)
+}
+
+async function pollOfflineJob(jobId: string) {
+  const abort = new AbortController()
+  offlineAbort = abort
+  try {
+    const status = await getOfflineTranscriptJob(jobId, abort.signal)
+    offlinePollRetries = 0
+    offlinePollFailed.value = false
+    offlineJob.value = status
+    if (status.status === 'completed') {
+      stopOfflinePoll()
+      message.success(`离线转写完成，共识别 ${status.segmentCount} 条字幕`)
+      loaded.value = false
+      await load(status.sessionId ?? undefined)
+      return
+    }
+    if (status.status === 'failed') {
+      stopOfflinePoll()
+      message.error(`离线转写失败: ${status.error || '未知错误'}`)
+      return
+    }
+    scheduleOfflinePoll(jobId)
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') return
+    offlinePollRetries++
+    if (offlinePollRetries <= MAX_OFFLINE_POLL_RETRIES) {
+      scheduleOfflinePoll(jobId, 3000)
+      return
+    }
+    stopOfflinePoll()
+    offlinePollFailed.value = true
+    const errMsg = err instanceof Error ? err.message : String(err)
+    message.error(`查询离线转写进度失败: ${errMsg}`)
+  }
+}
+
+onUnmounted(stopOfflinePoll)
 
 const sessionOptions = computed(() =>
   sessions.value.map((session) => ({
@@ -87,7 +223,7 @@ function copySegment(segment: ResponseLiveTranscriptSegmentModel) {
   })
 }
 
-async function load() {
+async function load(preferSessionId?: string) {
   if (loaded.value || loading.value) return
   loading.value = true
   error.value = undefined
@@ -96,7 +232,10 @@ async function load() {
       liveId: props.liveId,
     })
     sessions.value = unwrapOk(response, '无法获取直播转写会话').toReversed()
-    selectedSessionId.value = sessions.value[0]?.id
+    selectedSessionId.value =
+      preferSessionId && sessions.value.some((s) => s.id === preferSessionId)
+        ? preferSessionId
+        : sessions.value[0]?.id
     if (selectedSessionId.value) await loadSegments(selectedSessionId.value)
     loaded.value = true
   } catch (loadError) {
@@ -136,6 +275,8 @@ async function loadSegments(id: string) {
 }
 
 function providerName(provider: string) {
+  if (provider === 'vtsuru-replay-auto') return '自动回放转写'
+  if (provider === 'vtsuru-offline') return '本站离线转写'
   if (provider === 'vtsuru') return '本站提供'
   return provider === 'tencent' ? '腾讯云' : 'OpenAI'
 }
@@ -205,6 +346,52 @@ defineExpose({ load })
 
 <template>
   <div class="flex flex-col gap-3 w-full">
+    <Card
+      v-if="offlineUploading || offlineJob"
+      class="p-3"
+    >
+      <div class="flex flex-col gap-2">
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <span class="font-medium">
+            <template v-if="offlineUploading">正在上传录播文件…</template>
+            <template v-else-if="offlinePollFailed">
+              进度查询中断 · {{ offlineJob?.fileName }}（后台可能仍在转写）
+            </template>
+            <template v-else-if="offlineJob?.status === 'queued'">离线转写排队中 · {{ offlineJob.fileName }}</template>
+            <template v-else-if="offlineJob?.status === 'processing'">
+              正在离线转写 · {{ offlineJob.fileName }}（已识别 {{ offlineJob.segmentCount }} 段）
+            </template>
+            <template v-else-if="offlineJob?.status === 'completed'">
+              离线转写已完成 · 共 {{ offlineJob.segmentCount }} 段
+            </template>
+            <template v-else>
+              离线转写失败：{{ offlineJob?.error || '未知错误' }}
+            </template>
+          </span>
+          <div class="flex items-center gap-2">
+            <Button
+              v-if="offlinePollFailed && offlineJob?.jobId"
+              size="xs"
+              variant="outline"
+              @click="resumeOfflinePoll"
+            >
+              继续查询
+            </Button>
+            <span
+              v-if="offlineJob && offlineJob.status !== 'failed'"
+              class="font-mono text-muted-foreground"
+            >
+              {{ offlineProgressPercent }}%
+            </span>
+          </div>
+        </div>
+        <Progress
+          v-if="offlineUploading || (offlineJob && offlineJob.status !== 'failed' && !offlinePollFailed)"
+          :model-value="offlineUploading ? 15 : offlineProgressPercent"
+        />
+      </div>
+    </Card>
+
     <div
       v-if="loading"
       class="py-12 flex justify-center"
@@ -219,7 +406,7 @@ defineExpose({ load })
       <Empty :description="`转写获取失败: ${error}`" />
       <Button
         variant="outline"
-        @click="load"
+        @click="load()"
       >
         重试加载
       </Button>
@@ -227,13 +414,41 @@ defineExpose({ load })
 
     <div
       v-else-if="!sessions.length && loaded"
-      class="py-12 flex-col-center gap-2"
+      class="py-12 flex-col-center gap-3"
     >
       <component
         :is="Mic24Regular"
         class="size-10 text-muted-foreground"
       />
       <Empty description="该场直播未开启语音转写或未采集到音频会话" />
+      <div class="flex items-center gap-2 mt-1">
+        <div class="w-28">
+          <Select
+            v-model="offlineLanguage"
+            :disabled="offlineBusy"
+          >
+            <SelectTrigger class="h-8 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem
+                v-for="opt in offlineLanguageOptions"
+                :key="opt.value"
+                :value="opt.value"
+              >
+                {{ opt.label }}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <Button
+          :loading="offlineBusy"
+          @click="openOfflineFileDialog()"
+        >
+          <Upload class="size-3.5 mr-1.5" />
+          上传录播音视频补转写
+        </Button>
+      </div>
     </div>
 
     <div
@@ -273,7 +488,15 @@ defineExpose({ load })
               </div>
             </div>
 
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <Button
+                variant="outline"
+                :loading="offlineBusy"
+                @click="openOfflineFileDialog()"
+              >
+                <Upload class="size-3.5 mr-1" />
+                上传录播补转写
+              </Button>
               <Button
                 variant="outline"
                 :disabled="!segments.length"

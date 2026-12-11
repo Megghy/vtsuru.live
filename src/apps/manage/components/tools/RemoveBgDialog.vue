@@ -15,7 +15,16 @@ const props = defineProps<{ show: boolean; sourceUrl: string | null }>()
 const emit = defineEmits<{ confirm: [blob: Blob]; cancel: [] }>()
 
 const message = useMessage()
-const { options, webgpuSupported, progress, processRemoveBg } = useRemoveBg()
+const { options, webgpuSupported, progress, fallbackNotice, processRemoveBg } = useRemoveBg()
+
+const engineOptions = [
+  { label: '服务端加速（推荐）', value: 'server' },
+  { label: '浏览器本地', value: 'local' },
+]
+const serverModelOptions = [
+  { label: '二次元立绘', value: 'anime' },
+  { label: '通用主体', value: 'general' },
+]
 
 const processing = ref(false)
 const resultUrl = ref<string | null>(null)
@@ -74,6 +83,7 @@ async function process() {
     const result = await processRemoveBg(blob)
     resultBlob.value = result
     resultUrl.value = URL.createObjectURL(result)
+    if (fallbackNotice.value) message.warning(fallbackNotice.value)
   } catch (e: any) {
     message.error(`处理失败: ${e?.message ?? e}`)
   } finally {
@@ -106,6 +116,26 @@ function cancel() {
       <!-- Settings -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 my-2">
         <FormField
+          label="引擎"
+          class="min-w-0"
+        >
+          <Select v-model="options.engine">
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem
+                v-for="opt in engineOptions"
+                :key="opt.value"
+                :value="opt.value"
+              >
+                {{ opt.label }}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </FormField>
+
+        <FormField
           label="模式"
           class="min-w-0"
         >
@@ -126,6 +156,28 @@ function cancel() {
         </FormField>
 
         <FormField
+          v-if="options.engine === 'server'"
+          label="模型"
+          class="min-w-0"
+        >
+          <Select v-model="options.serverModel">
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem
+                v-for="opt in serverModelOptions"
+                :key="opt.value"
+                :value="opt.value"
+              >
+                {{ opt.label }}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </FormField>
+
+        <FormField
+          v-else
           label="模型"
           class="min-w-0"
         >
@@ -146,6 +198,7 @@ function cancel() {
         </FormField>
 
         <FormField
+          v-if="options.engine === 'local'"
           label="设备"
           class="min-w-0"
         >
@@ -167,6 +220,7 @@ function cancel() {
         </FormField>
 
         <FormField
+          v-if="options.engine === 'local'"
           label="Worker 代理"
           class="min-w-0"
         >

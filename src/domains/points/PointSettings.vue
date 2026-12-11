@@ -95,7 +95,7 @@ const {
 } = useSettingDraft<SettingPoint>({
   source: () => (props.orgId ? orgRemoteSetting.value : accountInfo.value?.settings?.point),
   normalize: normalizeSettingPoint,
-  canEdit: () => (props.orgId ? Boolean(props.streamerId) : Boolean(accountInfo.value?.settings)),
+  canEdit: () => (props.orgId ? Boolean(props.streamerId && orgRemoteSetting.value) : Boolean(accountInfo.value?.settings)),
   onSave: (payload) => SaveSetting('Point', payload),
 })
 
@@ -128,6 +128,7 @@ let orgLoadSeq = 0
 
 async function loadOrgSetting() {
   const seq = ++orgLoadSeq
+  orgRemoteSetting.value = null
   if (!props.orgId || !props.streamerId) {
     isInitialLoading.value = false
     return
@@ -145,6 +146,7 @@ async function loadOrgSetting() {
     syncFromSource(detail, true)
   } catch (err) {
     if (seq === orgLoadSeq) {
+      orgRemoteSetting.value = null
       toast.error(err instanceof Error ? err.message : `加载失败: ${err}`)
     }
   } finally {

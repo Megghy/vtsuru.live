@@ -7,10 +7,10 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useAccount } from '@/api/account'
 import AssistantTriggerButton from '@/domains/assistant/components/AssistantTriggerButton.vue'
 import { onAssistantProposalExecuted } from '@/domains/assistant/events/assistantEvents'
-import type { ResponsePointOrder2OwnerModel } from '@/api/generated/model'
+import type { OrgOrderItem } from '@/api/point-orders'
+import { fetchOwnerOrders, updateOrdersStatus } from '@/api/point-orders'
 import { GoodsTypes, PointOrderStatus } from '@/api/generated/model'
 import { postApiPointDeleteOrders } from '@/api/generated/point/point'
-import { fetchOwnerOrders, updateOrdersStatus } from '@/api/point-orders'
 import PointBatchExpressDialog from '@/domains/points/PointBatchExpressDialog.vue'
 import PointOrderCard from '@/domains/points/PointOrderCard.vue'
 import { usePersistedStorage } from '@/shared/storage/persist'
@@ -27,16 +27,21 @@ import { objectsToCSV, toast } from '@/shared/utils'
 
 type OrderQuickView = 'all' | 'pending' | 'inProgress' | 'shipped' | 'needTracking' | 'completed' | 'closed'
 
+type OrderDateRange = 'all' | '7d' | '30d' | 'thisMonth' | 'lastMonth'
+
 interface OrderFilterSettings {
   type?: GoodsTypes
   status?: PointOrderStatus
   customer?: number
   streamerId?: number
+  dateRange?: OrderDateRange
   onlyRequireShippingInfo: boolean
 }
 
 const props = defineProps<{
   orgId?: number
+  orgName?: string
+  refreshTick?: number
   streamerOptions?: { label: string; value: number }[]
 }>()
 
@@ -68,8 +73,25 @@ watch(
   },
 )
 
+watch(
+  () => [props.orgId, props.refreshTick] as const,
+  ([nextOrgId], [prevOrgId]) => {
+    if (nextOrgId !== prevOrgId) {
+      selectedItem.value = []
+    }
+    if (props.orgId) void refresh()
+  },
+)
+
+watch(
+  () => filterSettings.value.dateRange,
+  () => {
+    if (props.orgId) void refresh()
+  },
+)
+
 const accountInfo = useAccount()
-const orders = ref<ResponsePointOrder2OwnerModel[]>([])
+const orders = ref<OrgOrderItem[]>([])
 const isLoading = ref(false)
 const selectedItem = ref<number[]>([])
 const targetStatus = ref<PointOrderStatus>()
@@ -196,6 +218,23 @@ const quickTabs = computed<{ key: OrderQuickView; label: string; count: number; 
   { key: 'closed', label: '已取消/拒绝', count: orderStats.value.closed },
 ])
 
+function resolveDateRange(range?: OrderDateRange): { from?: number; to?: number } {
+  if (!range || range === 'all') return {}
+  const now = new Date()
+  if (range === '7d') return { from: Date.now() - 7 * 86_400_000, to: Date.now() }
+  if (range === '30d') return { from: Date.now() - 30 * 86_400_000, to: Date.now() }
+  if (range === 'thisMonth') {
+    const start = new Date(now.getFullYear(), now.getMonth(), 1).getTime()
+    return { from: start, to: Date.now() }
+  }
+  if (range === 'lastMonth') {
+    const start = new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime()
+    const end = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999).getTime()
+    return { from: start, to: end }
+  }
+  return {}
+}
+
 const hasActiveFilter = computed(
   () =>
     Boolean(searchKeyword.value.trim()) ||
@@ -203,6 +242,7 @@ const hasActiveFilter = computed(
     filterSettings.value.status !== undefined ||
     filterSettings.value.customer !== undefined ||
     filterSettings.value.streamerId !== undefined ||
+    (filterSettings.value.dateRange !== undefined && filterSettings.value.dateRange !== 'all') ||
     filterSettings.value.onlyRequireShippingInfo,
 )
 
@@ -326,6 +366,7 @@ function exportData() {
         const gift = s.goods
         return {
           订单号: s.id,
+          ...(props.orgId ? { 归属主播: s.streamerName || `ID:${s.vTsuruId}` } : {}),
           订单类型: s.type === GoodsTypes.Physical ? '实体' : s.type === GoodsTypes.Service ? '服务' : '虚拟',
           订单状态: statusText[s.status],
           用户名: s.customer.name ?? '未知',
@@ -353,9 +394,10 @@ function exportData() {
     const utf8encoder = new TextEncoder()
     const utf8array = utf8encoder.encode(text)
 
+    const scopeLabel = props.orgId ? (props.orgName || `组织${props.orgId}`) : (accountInfo.value?.name ?? '')
     saveAs(
       new Blob([BOM, utf8array], { type: 'text/csv;charset=utf-8;' }),
-      `积分订单_${format(Date.now(), 'yyyy-MM-dd HH:mm:ss')}_${accountInfo.value?.name ?? ''}_.csv`,
+      `积分订单_${scopeLabel}_${format(Date.now(), 'yyyy-MM-dd_HHmm')}.csv`,
     )
 
     toast.success('导出成功')
@@ -367,6 +409,7 @@ function exportData() {
 async function refresh() {
   isLoading.value = true
   try {
+    const range = resolveDateRange(filterSettings.value.dateRange)
     orders.value = await fetchOwnerOrders(
       props.orgId
         ? {
@@ -374,6 +417,8 @@ async function refresh() {
             orgId: props.orgId,
             streamerId: filterSettings.value.streamerId,
             customer: filterSettings.value.customer,
+            from: range.from,
+            to: range.to,
           }
         : { kind: 'owner' },
     )
@@ -478,6 +523,23 @@ onUnmounted(() => {
             </SelectContent>
           </Select>
 
+          <Select
+            v-if="orgId"
+            :model-value="filterSettings.dateRange ?? 'all'"
+            @update:model-value="filterSettings.dateRange = $event as OrderDateRange"
+          >
+            <SelectTrigger class="w-28">
+              <SelectValue placeholder="时间范围" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">全部时间</SelectItem>
+              <SelectItem value="7d">近 7 天</SelectItem>
+              <SelectItem value="30d">近 30 天</SelectItem>
+              <SelectItem value="thisMonth">本月</SelectItem>
+              <SelectItem value="lastMonth">上月</SelectItem>
+            </SelectContent>
+          </Select>
+
           <Button
             v-if="hasActiveFilter"
             variant="ghost"
@@ -507,7 +569,6 @@ onUnmounted(() => {
             刷新
           </Button>
           <Button
-            v-if="!orgId"
             variant="outline"
             @click="showBatchExpressModal = true"
           >
@@ -607,8 +668,8 @@ onUnmounted(() => {
       </Dialog>
 
       <PointBatchExpressDialog
-        v-if="!orgId"
         v-model:open="showBatchExpressModal"
+        :org-id="orgId"
         :orders="orders"
         @updated="handleBatchExpressUpdated"
       />

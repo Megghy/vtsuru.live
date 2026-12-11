@@ -1,12 +1,18 @@
 import { removeBackground, removeForeground, segmentForeground, preload, type Config } from '@imgly/background-removal'
 import { reactive, ref } from 'vue'
 
+import { hasServerAuth, removeBgServer, ServerToolError } from '@/api/ai-tools'
+
+export type RemoveBgEngine = 'server' | 'local'
+export type ServerModelType = 'anime' | 'general'
 export type ProcessMode = 'remove-bg' | 'remove-fg' | 'mask'
 export type OutputFormat = 'image/png' | 'image/jpeg' | 'image/webp'
 export type DeviceType = 'cpu' | 'gpu'
 export type ModelType = 'isnet' | 'isnet_fp16' | 'isnet_quint8'
 
 export interface RemoveBgOptions {
+  engine: RemoveBgEngine
+  serverModel: ServerModelType
   mode: ProcessMode
   model: ModelType
   device: DeviceType
@@ -19,6 +25,8 @@ const STORAGE_KEY = 'remove-bg-options'
 
 function defaultOptions(): RemoveBgOptions {
   return {
+    engine: 'server',
+    serverModel: 'anime',
     mode: 'remove-bg',
     model: 'isnet_fp16',
     device: 'cpu',
@@ -46,6 +54,8 @@ const options = reactive<RemoveBgOptions>(loadOptions())
 const supported = ref<boolean | null>(null)
 const webgpuSupported = ref<boolean | null>(null)
 const progress = ref<{ key: string; current: number; total: number } | null>(null)
+const lastUsedEngine = ref<RemoveBgEngine | null>(null)
+const fallbackNotice = ref<string | null>(null)
 
 export async function checkSupport(): Promise<boolean> {
   if (supported.value !== null) return supported.value
@@ -94,14 +104,51 @@ async function runWithConfig(input: string | Blob, mode: ProcessMode, config: Co
   }
 }
 
+function toServerFormat(format: OutputFormat): 'png' | 'webp' | 'jpeg' {
+  if (format === 'image/jpeg') return 'jpeg'
+  if (format === 'image/webp') return 'webp'
+  return 'png'
+}
+
 export async function processRemoveBg(input: string | Blob, modeOverride?: ProcessMode): Promise<Blob> {
-  if (!(await checkSupport())) throw new Error('当前浏览器不支持（需要 WebAssembly）')
   saveOptions(options)
-  const config = buildConfig()
+  fallbackNotice.value = null
   const mode = modeOverride ?? options.mode
+
+  if (options.engine === 'server') {
+    if (hasServerAuth()) {
+      try {
+        const blobInput = typeof input === 'string' ? await (await fetch(input)).blob() : input
+        progress.value = { key: '服务端处理中', current: 50, total: 100 }
+        const result = await removeBgServer(blobInput, {
+          model: options.serverModel,
+          mode,
+          format: toServerFormat(options.format),
+          quality: Math.round(options.quality * 100),
+        })
+        progress.value = null
+        lastUsedEngine.value = 'server'
+        return result
+      } catch (e: any) {
+        progress.value = null
+        const canFallback = e instanceof ServerToolError && e.recoverable && (await checkSupport())
+        if (!canFallback) throw e
+        console.warn('[useRemoveBg] 服务端抠图不可用，回退本地处理:', e.message)
+        fallbackNotice.value = '服务端暂不可用，已自动切换为本地处理'
+      }
+    } else if (await checkSupport()) {
+      fallbackNotice.value = '当前未登录，已自动使用本地处理'
+    } else {
+      throw new Error('请先登录后使用服务端抠图，或更换支持 WebAssembly 的浏览器')
+    }
+  }
+
+  if (!(await checkSupport())) throw new Error('当前浏览器不支持（需要 WebAssembly）')
+  const config = buildConfig()
   try {
     const result = await runWithConfig(input, mode, config)
     progress.value = null
+    lastUsedEngine.value = 'local'
     return result
   } catch (e: any) {
     if (options.device === 'gpu' && /backend|webgpu|session/i.test(e?.message ?? '')) {
@@ -111,6 +158,7 @@ export async function processRemoveBg(input: string | Blob, modeOverride?: Proce
       const cpuConfig = buildConfig()
       const result = await runWithConfig(input, mode, cpuConfig)
       progress.value = null
+      lastUsedEngine.value = 'local'
       return result
     }
     throw e
@@ -118,5 +166,15 @@ export async function processRemoveBg(input: string | Blob, modeOverride?: Proce
 }
 
 export function useRemoveBg() {
-  return { options, supported, webgpuSupported, progress, checkSupport, preloadModel, processRemoveBg }
+  return {
+    options,
+    supported,
+    webgpuSupported,
+    progress,
+    lastUsedEngine,
+    fallbackNotice,
+    checkSupport,
+    preloadModel,
+    processRemoveBg,
+  }
 }

@@ -8,14 +8,17 @@ import {
   Hand as HandRight24Regular,
   MessageCircle as Chat24Regular,
   ReceiptText,
+  RefreshCw,
+  Sparkles,
   Trophy as Trophy24Filled,
   User as Person24Regular,
 } from 'lucide-vue-next'
 import { useClipboard } from '@vueuse/core'
 import { saveAs } from 'file-saver'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
+import { getLiveDanmakuSentiment, type LiveDanmakuSentimentReport } from '@/api/ai-tools'
 import type { DanmakuModel } from '@/api/client-types'
 import { getApiLiveRanking } from '@/api/generated/live/live'
 import type { ResponseLiveInfoModel, ResponseLiveRankingEntryModel } from '@/api/generated/model'
@@ -49,6 +52,51 @@ const props = defineProps<{
 const rankingList = ref<ResponseLiveRankingEntryModel[]>([])
 const isRankingLoading = ref(false)
 const thankYouDialogOpen = ref(false)
+
+// 弹幕情绪分析
+const sentimentReport = ref<LiveDanmakuSentimentReport | null>(null)
+const sentimentLoading = ref(false)
+const sentimentError = ref<string | null>(null)
+let sentimentAbort: AbortController | null = null
+
+const sentimentMaxBucketCount = computed(() =>
+  Math.max(1, ...(sentimentReport.value?.buckets.map((b) => b.count) ?? [1])),
+)
+
+async function analyzeDanmakuSentiment() {
+  if (!props.live.liveId) return
+  sentimentAbort?.abort()
+  const abort = new AbortController()
+  sentimentAbort = abort
+  sentimentLoading.value = true
+  sentimentError.value = null
+  try {
+    sentimentReport.value = await getLiveDanmakuSentiment(props.live.liveId, abort.signal)
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') return
+    sentimentError.value = err instanceof Error ? err.message : String(err)
+    toast.error(`弹幕情绪分析失败: ${sentimentError.value}`)
+  } finally {
+    if (sentimentAbort === abort) {
+      sentimentLoading.value = false
+    }
+  }
+}
+
+watch(
+  () => props.live.liveId,
+  () => {
+    sentimentAbort?.abort()
+    sentimentAbort = null
+    sentimentReport.value = null
+    sentimentError.value = null
+    sentimentLoading.value = false
+  },
+)
+
+onUnmounted(() => {
+  sentimentAbort?.abort()
+})
 
 // 基础时长
 const durationMinutes = computed(() => {
@@ -542,6 +590,214 @@ function downloadHighlightSrt() {
         </div>
       </Card>
     </div>
+
+    <!-- 弹幕情绪分析 -->
+    <Card class="p-3.5">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-3 border-b border-border">
+        <div class="flex items-center gap-2">
+          <Sparkles class="size-4 text-primary" />
+          <span class="text-sm font-semibold">弹幕情绪分析</span>
+          <template v-if="sentimentReport && sentimentReport.analyzedCount > 0">
+            <Badge
+              variant="secondary"
+              size="xs"
+            >
+              样本 {{ sentimentReport.analyzedCount }} / {{ sentimentReport.totalDanmaku }}
+            </Badge>
+            <Badge
+              variant="outline"
+              size="xs"
+              class="font-mono"
+            >
+              均分 {{ sentimentReport.summary.avgPolarity >= 0 ? '+' : '' }}{{ sentimentReport.summary.avgPolarity.toFixed(2) }}
+            </Badge>
+          </template>
+        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          :loading="sentimentLoading"
+          @click="analyzeDanmakuSentiment"
+        >
+          <RefreshCw
+            v-if="sentimentReport"
+            class="size-3.5 mr-1"
+          />
+          <Sparkles
+            v-else
+            class="size-3.5 mr-1"
+          />
+          {{ sentimentReport ? '重新分析' : '分析弹幕情绪' }}
+        </Button>
+      </div>
+
+      <div
+        v-if="sentimentLoading && !sentimentReport"
+        class="space-y-2 py-2"
+      >
+        <Skeleton class="h-3 w-full" />
+        <Skeleton class="h-24 w-full" />
+      </div>
+
+      <div
+        v-else-if="sentimentError && !sentimentReport"
+        class="py-4 text-center text-xs text-destructive"
+      >
+        {{ sentimentError }}
+      </div>
+
+      <div
+        v-else-if="!sentimentReport"
+        class="py-4 text-center text-xs text-muted-foreground"
+      >
+        点击右上角按钮分析本场弹幕正负向占比、时段情绪走势与高光弹幕
+      </div>
+
+      <div
+        v-else-if="sentimentReport.analyzedCount === 0"
+        class="py-4 text-center text-xs text-muted-foreground"
+      >
+        本场暂无可分析的文本弹幕
+      </div>
+
+      <div
+        v-else
+        class="flex flex-col gap-3"
+      >
+        <!-- 正/中/负总体占比条 -->
+        <div class="space-y-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+            <span class="text-emerald-600">
+              正向 {{ Math.round(sentimentReport.summary.positiveRatio * 100) }}% ({{ sentimentReport.summary.positive }})
+            </span>
+            <span class="text-muted-foreground">
+              中性 {{ Math.round(sentimentReport.summary.neutralRatio * 100) }}% ({{ sentimentReport.summary.neutral }})
+            </span>
+            <span class="text-rose-500">
+              负向 {{ Math.round(sentimentReport.summary.negativeRatio * 100) }}% ({{ sentimentReport.summary.negative }})
+            </span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-muted overflow-hidden flex">
+            <div
+              class="bg-emerald-500 h-full transition-all"
+              :style="{ width: `${sentimentReport.summary.positiveRatio * 100}%` }"
+            />
+            <div
+              class="bg-slate-400/70 h-full transition-all"
+              :style="{ width: `${sentimentReport.summary.neutralRatio * 100}%` }"
+            />
+            <div
+              class="bg-rose-500 h-full transition-all"
+              :style="{ width: `${sentimentReport.summary.negativeRatio * 100}%` }"
+            />
+          </div>
+        </div>
+
+        <!-- 时段情绪走势柱 -->
+        <div
+          v-if="sentimentReport.buckets.length > 0"
+          class="flex items-end gap-1.5 h-24 pt-2"
+        >
+          <TooltipProvider
+            v-for="(b, idx) in sentimentReport.buckets"
+            :key="b.startAt"
+          >
+            <Tooltip>
+              <TooltipTrigger as-child>
+                <div class="flex-1 flex flex-col items-center h-full justify-end cursor-pointer group">
+                  <div
+                    class="w-full rounded-t transition-all"
+                    :class="
+                      b.count === 0
+                        ? 'bg-muted/40'
+                        : b.avgPolarity >= 0.15
+                          ? 'bg-emerald-500/80 group-hover:bg-emerald-500'
+                          : b.avgPolarity <= -0.15
+                            ? 'bg-rose-500/80 group-hover:bg-rose-500'
+                            : 'bg-slate-400/70 group-hover:bg-slate-500'
+                    "
+                    :style="{ height: `${b.count === 0 ? 4 : Math.max(12, Math.round((b.count / sentimentMaxBucketCount) * 100))}%` }"
+                  />
+                  <span
+                    v-if="idx % Math.ceil(sentimentReport.buckets.length / 6) === 0"
+                    class="text-[10px] text-muted-foreground mt-1 select-none"
+                  >
+                    {{ b.label }}
+                  </span>
+                </div>
+              </TooltipTrigger>
+              <TooltipContent>
+                <div class="text-xs space-y-0.5 font-mono">
+                  <div class="font-medium">{{ b.label }} · {{ b.count }} 条</div>
+                  <div class="text-emerald-500">正 {{ b.positive }} / 中 {{ b.neutral }} / 负 {{ b.negative }}</div>
+                  <div>均分 {{ b.avgPolarity >= 0 ? '+' : '' }}{{ b.avgPolarity.toFixed(2) }}</div>
+                </div>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        </div>
+
+        <!-- 正负向典型弹幕 -->
+        <div
+          v-if="sentimentReport.positiveHighlights.length || sentimentReport.negativeHighlights.length"
+          class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-border/60"
+        >
+          <div class="space-y-1.5">
+            <div class="text-xs font-medium text-emerald-600">正向高光弹幕</div>
+            <div
+              v-if="sentimentReport.positiveHighlights.length"
+              class="space-y-1"
+            >
+              <div
+                v-for="(item, i) in sentimentReport.positiveHighlights"
+                :key="`pos-${i}`"
+                class="text-xs flex items-baseline justify-between gap-2 bg-emerald-500/5 rounded px-2 py-1"
+              >
+                <span class="truncate">
+                  <span class="text-muted-foreground mr-1">{{ formatTimeHHmm(item.timeMs) }}</span>
+                  <span class="font-medium mr-1">{{ item.senderName }}:</span>
+                  {{ item.text }}
+                </span>
+                <span class="font-mono text-[11px] text-emerald-600 shrink-0">+{{ item.polarity.toFixed(2) }}</span>
+              </div>
+            </div>
+            <div
+              v-else
+              class="text-xs text-muted-foreground"
+            >
+              无显著正向样本
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="text-xs font-medium text-rose-500">负向预警弹幕</div>
+            <div
+              v-if="sentimentReport.negativeHighlights.length"
+              class="space-y-1"
+            >
+              <div
+                v-for="(item, i) in sentimentReport.negativeHighlights"
+                :key="`neg-${i}`"
+                class="text-xs flex items-baseline justify-between gap-2 bg-rose-500/5 rounded px-2 py-1"
+              >
+                <span class="truncate">
+                  <span class="text-muted-foreground mr-1">{{ formatTimeHHmm(item.timeMs) }}</span>
+                  <span class="font-medium mr-1">{{ item.senderName }}:</span>
+                  {{ item.text }}
+                </span>
+                <span class="font-mono text-[11px] text-rose-500 shrink-0">{{ item.polarity.toFixed(2) }}</span>
+              </div>
+            </div>
+            <div
+              v-else
+              class="text-xs text-muted-foreground"
+            >
+              无显著负向样本
+            </div>
+          </div>
+        </div>
+      </div>
+    </Card>
 
     <!-- 高光时间轴与切片定位导出 -->
     <Card class="p-3.5">

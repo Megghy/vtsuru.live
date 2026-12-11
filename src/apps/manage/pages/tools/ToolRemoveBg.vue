@@ -20,7 +20,26 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shar
 import { useMessage } from '@/shared/utils'
 
 const message = useMessage()
-const { options, supported, webgpuSupported, progress, checkSupport, preloadModel, processRemoveBg } = useRemoveBg()
+const {
+  options,
+  supported,
+  webgpuSupported,
+  progress,
+  lastUsedEngine,
+  fallbackNotice,
+  checkSupport,
+  preloadModel,
+  processRemoveBg,
+} = useRemoveBg()
+
+const engineOptions = [
+  { label: '服务端加速（推荐）', value: 'server' },
+  { label: '浏览器本地', value: 'local' },
+]
+const serverModelOptions = [
+  { label: '二次元立绘 (ISNet-Anime)', value: 'anime' },
+  { label: '通用主体 (ISNet-General)', value: 'general' },
+]
 
 const originalUrl = ref<string>()
 const resultUrl = ref<string>()
@@ -110,12 +129,17 @@ async function process() {
     revokeUrl(resultUrl)
     resultUrl.value = URL.createObjectURL(result)
     trackManageToolSuccess('RemoveBg', 'process', {
+      engine: lastUsedEngine.value ?? options.engine,
       mode: options.mode,
-      model: options.model,
+      model: options.engine === 'server' ? options.serverModel : options.model,
       device: options.device,
       format: fileExt.value,
     })
-    message.success('处理完成')
+    if (fallbackNotice.value) {
+      message.warning(fallbackNotice.value)
+    } else {
+      message.success(lastUsedEngine.value === 'server' ? '服务端处理完成' : '本地处理完成')
+    }
   } catch (e: any) {
     message.error(`处理失败: ${e?.message ?? e}`)
   } finally {
@@ -146,7 +170,7 @@ function download() {
     <CardHeader class="flex flex-row items-center justify-between pb-4">
       <CardTitle class="text-base">AI 图像分割</CardTitle>
       <div class="flex items-center gap-2">
-        <TooltipProvider>
+        <TooltipProvider v-if="options.engine === 'local'">
           <Tooltip>
             <TooltipTrigger as-child>
               <Button
@@ -172,7 +196,7 @@ function download() {
     <CardContent>
       <div class="flex flex-col gap-4">
         <span
-          v-if="supported === false"
+          v-if="options.engine === 'local' && supported === false"
           class="text-xs text-destructive"
         >
           当前浏览器不支持（需要 WebAssembly）
@@ -180,6 +204,25 @@ function download() {
 
         <!-- Settings row -->
         <div class="settings-grid">
+          <FormField
+            label="处理引擎"
+            class="min-w-0"
+          >
+            <Select v-model="options.engine">
+              <SelectTrigger class="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem
+                  v-for="item in engineOptions"
+                  :key="item.value"
+                  :value="item.value"
+                >
+                  {{ item.label }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </FormField>
           <FormField
             label="处理模式"
             class="min-w-0"
@@ -200,6 +243,27 @@ function download() {
             </Select>
           </FormField>
           <FormField
+            v-if="options.engine === 'server'"
+            label="抠图模型"
+            class="min-w-0"
+          >
+            <Select v-model="options.serverModel">
+              <SelectTrigger class="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem
+                  v-for="item in serverModelOptions"
+                  :key="item.value"
+                  :value="item.value"
+                >
+                  {{ item.label }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </FormField>
+          <FormField
+            v-else
             label="模型精度（首次使用需下载）"
             class="min-w-0"
           >
@@ -219,6 +283,7 @@ function download() {
             </Select>
           </FormField>
           <FormField
+            v-if="options.engine === 'local'"
             label="计算设备"
             class="min-w-0"
           >
@@ -282,6 +347,7 @@ function download() {
             />
           </FormField>
           <SettingRow
+            v-if="options.engine === 'local'"
             title="后台处理 (Web Worker)"
             description="开启后处理不会阻塞页面操作"
             variant="none"
@@ -315,7 +381,7 @@ function download() {
             </Button>
             <Button
               :loading="processing"
-              :disabled="processing || supported === false"
+              :disabled="processing || (options.engine === 'local' && supported === false)"
               @click="process"
             >
               {{ modeOptions.find((m) => m.value === options.mode)?.label ?? '处理' }}

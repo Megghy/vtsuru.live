@@ -72,8 +72,12 @@ const filteredInvites = computed(() => {
 })
 
 function targetName(inv: InviteItem): string {
-  if ('targetUserName' in inv) return inv.targetUserName || (inv.targetUserId ? `ID: ${inv.targetUserId}` : '公开链接')
-  return inv.targetStreamerUserName || (inv.targetStreamerUserId ? `ID: ${inv.targetStreamerUserId}` : '公开链接')
+  if (props.kind === 'member') {
+    const m = inv as OrgInviteMemberListItem
+    return m.targetUserName || (m.targetUserId ? `ID: ${m.targetUserId}` : '公开链接')
+  }
+  const s = inv as OrgInviteStreamerListItem
+  return s.targetStreamerUserName || (s.targetStreamerUserId ? `ID: ${s.targetStreamerUserId}` : '公开链接')
 }
 
 function creatorName(inv: InviteItem): string {
@@ -99,6 +103,8 @@ function submit() {
     maxUses: !targetUserId.value && maxUses.value && maxUses.value > 0 ? maxUses.value : undefined,
     allowPointManage: props.kind === 'streamer' ? allowPointManage.value : undefined,
   })
+  targetUserId.value = null
+  maxUses.value = undefined
 }
 </script>
 
@@ -316,40 +322,41 @@ function submit() {
               </span>
             </div>
 
-            <div class="flex items-center gap-2">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2">
               <Input
-                size="xs"
                 :model-value="inv.joinUrl"
                 readonly
-                class="font-mono flex-1 bg-muted/30"
+                class="font-mono flex-1 min-w-0 bg-muted/30"
               />
-              <Button
-                variant="outline"
-                size="xs"
-                class="gap-1 shrink-0"
-                @click="copyUrl(inv.joinUrl)"
-              >
-                <Copy class="size-3" />
-                复制
-              </Button>
-              <Popconfirm
-                v-if="canRevokeInvite(inv.status, inv.isRevoked)"
-                title="确定撤销该邀请吗？撤销后链接将立即失效。"
-                positive-text="确认撤销"
-                negative-text="取消"
-                @positive-click="emit('revoke', inv.token)"
-              >
-                <template #trigger>
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    class="text-destructive hover:bg-destructive/10 shrink-0 gap-1"
-                  >
-                    <ShieldAlert class="size-3" />
-                    撤销
-                  </Button>
-                </template>
-              </Popconfirm>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <Button
+                  variant="outline"
+                  size="xs"
+                  class="gap-1 shrink-0"
+                  @click="copyUrl(inv.joinUrl)"
+                >
+                  <Copy class="size-3" />
+                  复制
+                </Button>
+                <Popconfirm
+                  v-if="canRevokeInvite(inv.status, inv.isRevoked)"
+                  title="确定撤销该邀请吗？撤销后链接将立即失效。"
+                  positive-text="确认撤销"
+                  negative-text="取消"
+                  @positive-click="emit('revoke', inv.token)"
+                >
+                  <template #trigger>
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      class="text-destructive hover:bg-destructive/10 shrink-0 gap-1"
+                    >
+                      <ShieldAlert class="size-3" />
+                      撤销
+                    </Button>
+                  </template>
+                </Popconfirm>
+              </div>
             </div>
           </div>
         </div>

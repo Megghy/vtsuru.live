@@ -151,9 +151,7 @@ function stepDetailOrder(delta: -1 | 1) {
   const target = props.order[nextIndex]
   if (!target) return
   if (target.type === GoodsTypes.Service) {
-    if (!props.orgId) {
-      showDetail.value = false
-    }
+    showDetail.value = false
     openDetail(target)
     return
   }
@@ -295,6 +293,12 @@ function formatRelativeTime(time: number) {
                 />
               </TableHead>
               <TableHead class="w-20 py-2.5">订单号</TableHead>
+              <TableHead
+                v-if="orgId"
+                class="w-28 py-2.5"
+              >
+                归属主播
+              </TableHead>
               <TableHead class="w-32 py-2.5">用户</TableHead>
               <TableHead class="min-w-44 py-2.5">礼物</TableHead>
               <TableHead class="w-16 py-2.5">数量</TableHead>
@@ -325,6 +329,18 @@ function formatRelativeTime(time: number) {
                 />
               </TableCell>
               <TableCell class="py-2.5 font-mono text-muted-foreground">#{{ row.id }}</TableCell>
+              <TableCell
+                v-if="orgId"
+                class="py-2.5"
+              >
+                <Badge
+                  variant="secondary"
+                  size="xs"
+                  class="max-w-24 truncate font-normal"
+                >
+                  {{ (row as any).streamerName || `ID:${row.vTsuruId}` }}
+                </Badge>
+              </TableCell>
               <TableCell
                 class="py-2.5"
                 @click.stop
@@ -433,6 +449,18 @@ function formatRelativeTime(time: number) {
           </div>
 
           <strong class="block text-foreground text-sm font-semibold">{{ item.goods.name }}</strong>
+          <div
+            v-if="orgId"
+            class="flex items-center gap-1.5"
+          >
+            <Badge
+              variant="secondary"
+              size="xs"
+              class="font-normal"
+            >
+              主播: {{ (item as any).streamerName || `ID:${item.vTsuruId}` }}
+            </Badge>
+          </div>
           <p class="text-xs text-muted-foreground m-0">
             {{ item.customer?.name || '未知用户' }} · {{ item.count }} 件 · {{ Number(item.point.toFixed(1)) }} 积分
           </p>

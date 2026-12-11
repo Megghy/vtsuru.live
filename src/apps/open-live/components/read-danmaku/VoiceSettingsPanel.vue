@@ -26,6 +26,7 @@ const supportsProsody = computed(
 )
 
 const providers = [
+  { id: 'vtsuru', title: '本站提供', desc: '自托管免费语音，支持中英混读', badge: '免费' },
   { id: 'cosyvoice', title: 'CosyVoice3', desc: '阿里云百炼, 支持中英混合' },
   { id: 'mimo', title: 'MiMo TTS', desc: '小米 MiMo 语音, 支持风格标签' },
   { id: 'grok-tts', title: 'Grok TTS', desc: '第三方渠道，不保证可用性' },
@@ -107,7 +108,7 @@ const providers = [
       <CustomApiForm v-else-if="settings.provider === 'api'" />
       <MimoForm v-else-if="settings.provider === 'mimo'" />
       <ServerVoiceForm
-        v-else-if="settings.provider === 'grok-tts' || settings.provider === 'qwen-tts'"
+        v-else-if="settings.provider === 'vtsuru' || settings.provider === 'grok-tts' || settings.provider === 'qwen-tts'"
         :key="settings.provider"
         :provider-id="settings.provider"
       />

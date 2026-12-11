@@ -4,7 +4,14 @@ import { CustomApiVoiceProvider } from './custom-api'
 import { LocalVoiceProvider } from './local'
 import { DEFAULT_MIMO_VOICE, MimoVoiceProvider } from './mimo'
 import { OpenAICompatibleVoiceProvider } from './openai'
-import { DEFAULT_GROK_VOICE, DEFAULT_QWEN_VOICE, GrokVoiceProvider, QwenVoiceProvider } from './server'
+import {
+  BuiltinVoiceProvider,
+  DEFAULT_BUILTIN_TTS_VOICE,
+  DEFAULT_GROK_VOICE,
+  DEFAULT_QWEN_VOICE,
+  GrokVoiceProvider,
+  QwenVoiceProvider,
+} from './server'
 import type { ConfigSource, VoiceProvider } from './types'
 
 type ProviderFactory = (getConfig: ConfigSource) => VoiceProvider
@@ -36,6 +43,7 @@ registerVoiceProvider('azure', (getConfig) => new AzureVoiceProvider(getConfig))
 registerVoiceProvider('cosyvoice', (getConfig) => new CosyVoiceProvider(getConfig))
 registerVoiceProvider('api', (getConfig) => new CustomApiVoiceProvider(getConfig))
 registerVoiceProvider('mimo', (getConfig) => new MimoVoiceProvider(getConfig))
+registerVoiceProvider('vtsuru', (getConfig) => new BuiltinVoiceProvider(getConfig))
 registerVoiceProvider('grok-tts', (getConfig) => new GrokVoiceProvider(getConfig))
 registerVoiceProvider('qwen-tts', (getConfig) => new QwenVoiceProvider(getConfig))
 registerVoiceProvider('openai', (getConfig) => new OpenAICompatibleVoiceProvider(getConfig))
@@ -43,8 +51,10 @@ registerVoiceProvider('openai', (getConfig) => new OpenAICompatibleVoiceProvider
 export * from './types'
 export {
   AzureVoiceProvider,
+  BuiltinVoiceProvider,
   CosyVoiceProvider,
   CustomApiVoiceProvider,
+  DEFAULT_BUILTIN_TTS_VOICE,
   DEFAULT_COSYVOICE_MODEL,
   DEFAULT_COSYVOICE_VOICE,
   DEFAULT_GROK_VOICE,

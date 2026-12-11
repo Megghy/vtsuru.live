@@ -10,7 +10,7 @@ import { unwrapOk } from '@/api/query'
 import { toast } from '@/shared/utils'
 
 import { postOrgMemberPermission } from '../api'
-import type { OrgMemberItem } from '../types'
+import { OrgPermissions, hasOrgPermission, type OrgMemberItem } from '../types'
 import type { OrgContext } from './useOrgContext'
 
 export function useOrgMembers(ctx: OrgContext) {
@@ -41,7 +41,7 @@ export function useOrgMembers(ctx: OrgContext) {
   }
 
   async function remove(userId: number) {
-    if (!ctx.isOrgAdmin.value || userId <= 0) return
+    if (!ctx.canManageMembers.value || userId <= 0) return
     try {
       unwrapOk((await postApiOrgOrgIdMemberRemove(ctx.orgId.value, { targetUserId: userId })) as any, '移除失败')
       toast.success('已移出成员')
@@ -65,14 +65,29 @@ export function useOrgMembers(ctx: OrgContext) {
     }
   }
 
-  async function updateRevenuePermission(userId: number, canViewRevenue: boolean) {
-    if (!ctx.isOrgAdmin.value || userId <= 0) return
+  async function updatePermissions(
+    userId: number,
+    payload: { permissions: number; presetKey?: string; allowedGroupIds: number[] },
+  ) {
+    if (!ctx.canManageMembers.value || userId <= 0) return false
     try {
-      unwrapOk(await postOrgMemberPermission(ctx.orgId.value, { targetUserId: userId, canViewRevenue }), '更新权限失败')
-      toast.success(canViewRevenue ? '已开启营收查看权限' : '已关闭营收查看权限')
+      const canViewRevenue = hasOrgPermission(payload.permissions, OrgPermissions.ViewRevenue)
+      unwrapOk(
+        await postOrgMemberPermission(ctx.orgId.value, {
+          targetUserId: userId,
+          canViewRevenue,
+          permissions: payload.permissions,
+          presetKey: payload.presetKey,
+          allowedGroupIds: payload.allowedGroupIds,
+        }),
+        '更新权限失败',
+      )
+      toast.success('成员权限与分组范围已更新')
       await load()
+      return true
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '更新权限失败')
+      return false
     }
   }
 
@@ -89,5 +104,5 @@ export function useOrgMembers(ctx: OrgContext) {
     }
   }
 
-  return { members, loading, error, search, filtered, load, remove, updateRole, updateRevenuePermission, transferOwner }
+  return { members, loading, error, search, filtered, load, remove, updateRole, updatePermissions, transferOwner }
 }

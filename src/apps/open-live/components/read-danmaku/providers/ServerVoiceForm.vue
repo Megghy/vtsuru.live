@@ -10,7 +10,7 @@ import { useSpeechService } from '@/domains/danmaku/useSpeechService'
 import SectionField from '../SectionField.vue'
 import VoiceSelectWithPreview from '../VoiceSelectWithPreview.vue'
 
-const props = defineProps<{ providerId: 'grok-tts' | 'qwen-tts' }>()
+const props = defineProps<{ providerId: 'vtsuru' | 'grok-tts' | 'qwen-tts' }>()
 const speechService = useSpeechService()
 const { settings } = speechService
 const voices = ref<VoiceOption[]>([])
@@ -40,7 +40,10 @@ onMounted(loadVoices)
 
 <template>
   <div class="flex flex-col gap-3">
-    <span class="text-xs text-muted-foreground">第三方渠道，不保证可用性。</span>
+    <span
+      v-if="providerId !== 'vtsuru'"
+      class="text-xs text-muted-foreground"
+    >第三方渠道，不保证可用性。</span>
 
     <SectionField label="音色">
       <VoiceSelectWithPreview

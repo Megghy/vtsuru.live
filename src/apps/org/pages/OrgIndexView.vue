@@ -162,9 +162,29 @@ async function togglePointManage(item: MyAuthorizedOrgItem, nextVal: boolean) {
   if (updatingPermOrgId.value === item.orgId) return
   updatingPermOrgId.value = item.orgId
   try {
-    unwrapOk(await postUpdateSelfStreamerPermission(item.orgId, nextVal), '更新权限失败')
+    unwrapOk(
+      await postUpdateSelfStreamerPermission(item.orgId, nextVal, item.allowScheduleManage),
+      '更新权限失败',
+    )
     item.allowPointManage = nextVal
     toast.success(nextVal ? '已允许该组织代管积分与订单' : '已关闭该组织的积分与订单代管权限')
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : '更新权限失败')
+  } finally {
+    updatingPermOrgId.value = null
+  }
+}
+
+async function toggleScheduleManage(item: MyAuthorizedOrgItem, nextVal: boolean) {
+  if (updatingPermOrgId.value === item.orgId) return
+  updatingPermOrgId.value = item.orgId
+  try {
+    unwrapOk(
+      await postUpdateSelfStreamerPermission(item.orgId, item.allowPointManage, nextVal),
+      '更新权限失败',
+    )
+    item.allowScheduleManage = nextVal
+    toast.success(nextVal ? '已允许该组织代编辑周日程' : '已关闭该组织的周日程代编辑权限')
   } catch (err) {
     toast.error(err instanceof Error ? err.message : '更新权限失败')
   } finally {
@@ -474,6 +494,18 @@ watch(
                     :checked="item.allowPointManage"
                     :disabled="updatingPermOrgId === item.orgId"
                     @update:checked="(val) => togglePointManage(item, val)"
+                  />
+                </SettingRow>
+
+                <SettingRow
+                  title="日程代编辑"
+                  variant="none"
+                  class="gap-2"
+                >
+                  <Switch
+                    :checked="item.allowScheduleManage === true"
+                    :disabled="updatingPermOrgId === item.orgId"
+                    @update:checked="(val) => toggleScheduleManage(item, val)"
                   />
                 </SettingRow>
 
