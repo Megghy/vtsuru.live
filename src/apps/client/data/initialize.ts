@@ -43,6 +43,7 @@ import { usePngtuberDriver } from '../store/usePngtuberDriver'
 import { useSettings } from '../store/useSettings'
 import { useTranscription } from '../store/useTranscription'
 import { useVtsStore } from '../store/useVtsStore'
+import { stopClientIdleReload } from './clientIdleReload'
 import { initInfo, isLiveStreaming, roomInfo } from './info'
 import { notifyBootMinimized, notifyClientUpdate, onBiliCookieInvalid, onLiveStatusChanged } from './notification'
 import { getBuvid, getDirectDanmakuInfo } from './utils'
@@ -52,6 +53,7 @@ const accountInfo = useAccount()
 export const clientInited = ref(false)
 export const clientInitStage = ref('')
 export const isCheckingUpdate = ref(false)
+export const isInstallingUpdate = ref(false)
 export const isClientVersionOutdated = computed(() => {
   if (!isTauri() || !clientVersion.value) return false
   return compareVersion(clientVersion.value, REQUIRED_CLIENT_VERSION) < 0
@@ -340,6 +342,8 @@ function showUpdateProgress(description: string) {
 }
 
 async function handleUpdateInstall(update: NonNullable<Awaited<ReturnType<typeof check>>>) {
+  if (isInstallingUpdate.value) return
+  isInstallingUpdate.value = true
   try {
     toast.dismiss(UPDATE_TOAST_ID)
     let downloaded = 0
@@ -387,6 +391,8 @@ async function handleUpdateInstall(update: NonNullable<Awaited<ReturnType<typeof
     warn(`[更新] 安装更新失败: ${error}`)
     toast.dismiss(UPDATE_PROGRESS_ID)
     toast.error('更新失败', { description: `更新安装失败: ${error}`, duration: 5000 })
+  } finally {
+    isInstallingUpdate.value = false
   }
 }
 
@@ -606,6 +612,7 @@ export function OnClientUnmounted() {
   if (!isTauri()) return
 
   stopUpdateCheck()
+  stopClientIdleReload()
   for (const unlisten of trayEventUnlistens) unlisten()
   trayEventUnlistens = []
   mainCloseUnlisten?.()

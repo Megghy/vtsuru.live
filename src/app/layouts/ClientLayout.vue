@@ -40,6 +40,7 @@ import ClientStatusBar from '@/apps/client/components/ClientStatusBar.vue'
 import SpeechMiniController from '@/apps/client/components/SpeechMiniController.vue'
 import WindowBar from '@/apps/client/components/WindowBar.vue'
 import ManageMusicPlayer from '@/apps/manage/components/layout/ManageMusicPlayer.vue'
+import { startClientIdleReload, stopClientIdleReload } from '@/apps/client/data/clientIdleReload'
 import {
   checkUpdate,
   clientInited,
@@ -47,6 +48,7 @@ import {
   initAll,
   isCheckingUpdate,
   isClientVersionOutdated,
+  isInstallingUpdate,
   OnClientUnmounted,
 } from '@/apps/client/data/initialize'
 import { useBiliCookie } from '@/apps/client/store/useBiliCookie'
@@ -141,6 +143,8 @@ function handleSidebarAutoCollapse({ active }: { active: boolean }) {
 emitter.on('client:sidebar-auto-collapse', handleSidebarAutoCollapse)
 
 onUnmounted(() => {
+  window.removeEventListener('beforeunload', handleBeforeUnload)
+  stopClientIdleReload()
   emitter.off('client:sidebar-auto-collapse', handleSidebarAutoCollapse)
   if (musicRequestStore.hostContext === 'client') {
     musicRequestStore.stopDanmakuListener()
@@ -315,9 +319,16 @@ const menuGroups: ClientMenuGroup[] = [
   },
 ]
 
+function handleBeforeUnload() {
+  OnClientUnmounted()
+}
+
 onMounted(() => {
-  window.addEventListener('beforeunload', () => {
-    OnClientUnmounted()
+  window.addEventListener('beforeunload', handleBeforeUnload)
+  void startClientIdleReload({
+    isClientInited: () => clientInited.value,
+    isClientBooting: () => isLoadingAccount.value || (isLoggedIn.value && !clientInited.value),
+    isClientUpdating: () => isCheckingUpdate.value || isInstallingUpdate.value,
   })
 })
 </script>

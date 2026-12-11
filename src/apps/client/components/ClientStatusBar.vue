@@ -10,6 +10,7 @@ import {
   Pause,
   Play,
   Plug,
+  RefreshCw,
   ThumbsUp,
   Unlock,
   Users,
@@ -31,6 +32,11 @@ import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 import { useMusicRequestProvider } from '@/domains/music/useMusicRequest'
 import { useFetcherRpcServer } from '@/apps/client/store/useFetcherRpcServer'
 import { useWebFetcher } from '@/domains/danmaku/useWebFetcher'
+import {
+  pendingReloadBlockerReasons,
+  triggerImmediateFrontendReload,
+} from '@/apps/client/data/clientIdleReload'
+import { pendingFrontendUpdate } from '@/shared/services/frontendUpdate'
 
 const router = useRouter()
 const danmakuClient = useDanmakuClient()
@@ -146,6 +152,19 @@ function handleToggleMusicPlay() {
   } else {
     musicRequestStore.togglePlay()
   }
+}
+
+const frontendUpdateTooltip = computed(() => {
+  if (!pendingFrontendUpdate.value) return ''
+  const blockers = pendingReloadBlockerReasons.value
+  if (blockers.length > 0) {
+    return `检测到新版前端（当前：${blockers.join('、')}，空闲后将自动刷新）· 点击立即刷新`
+  }
+  return '检测到新版前端，空闲后将自动刷新 · 点击立即刷新'
+})
+
+function handleImmediateFrontendReload() {
+  void triggerImmediateFrontendReload()
 }
 
 function toggleDanmakuWindow() {
@@ -387,8 +406,25 @@ function toggleGiftWindow() {
       </div>
     </div>
 
-    <!-- 右侧：点歌机播放态与浮窗快捷开关 -->
+    <!-- 右侧：前端更新提示、点歌机播放态与浮窗快捷开关 -->
     <div class="flex items-center gap-1.5 whitespace-nowrap shrink-0">
+      <SimpleTooltip
+        v-if="pendingFrontendUpdate"
+        :content="frontendUpdateTooltip"
+      >
+        <Button
+          type="button"
+          size="xs"
+          variant="outline"
+          class="gap-1 border-sky-500/40 bg-sky-500/10 text-sky-600 dark:text-sky-400 hover:bg-sky-500/20"
+          aria-label="立即刷新至新版前端"
+          @click="handleImmediateFrontendReload"
+        >
+          <RefreshCw class="size-3" />
+          <span>有新版本</span>
+        </Button>
+      </SimpleTooltip>
+
       <div
         v-if="showMusicStatus"
         class="inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] transition-colors"

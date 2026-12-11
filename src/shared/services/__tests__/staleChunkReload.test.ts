@@ -6,6 +6,7 @@ import {
   isStaleChunkMessage,
   onVitePreloadError,
   reloadOnStaleChunk,
+  setStaleChunkReloadGuard,
   shouldReloadForStaleChunk,
 } from '../staleChunkReload'
 
@@ -73,5 +74,24 @@ describe('staleChunkReload', () => {
     ).toBe(true)
     expect(reload).toHaveBeenCalledTimes(1)
     expect(preventDefault).not.toHaveBeenCalled()
+  })
+
+  it('存在自定义刷新守卫且返回 false 时拦截直接刷新', () => {
+    const store: Record<string, string> = {}
+    const storage = {
+      getItem: (key: string) => store[key] ?? null,
+      setItem: (key: string, value: string) => {
+        store[key] = value
+      },
+    }
+    const reload = vi.fn()
+    setStaleChunkReloadGuard(() => false)
+    try {
+      expect(reloadOnStaleChunk(storage, reload, 1000)).toBe(false)
+      expect(reload).not.toHaveBeenCalled()
+      expect(store[CHUNK_RELOAD_KEY]).toBeUndefined()
+    } finally {
+      setStaleChunkReloadGuard(null)
+    }
   })
 })

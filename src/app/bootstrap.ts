@@ -13,7 +13,9 @@ import { cookie } from '@/api/auth'
 import { getApiVtsuruVersion } from '@/api/generated/vtsuru/vtsuru'
 import router from '@/app/router'
 import { isAutomaticAPIFailover, isTauri, markAPIFailover, setSelectedAPIKey } from '@/shared/config'
+import { getTauriWindowLabel, listenTauri } from '@/shared/platform'
 import { identifyAnalyticsUser, initAnalytics } from '@/shared/services/analytics'
+import { FRONTEND_OVERLAY_RELOAD_EVENT, markFrontendUpdatePending } from '@/shared/services/frontendUpdate'
 import { setSentryUser } from '@/shared/services/sentry'
 import { persistedGetItemRaw, persistedSetItemRaw } from '@/shared/storage/persist'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
@@ -29,6 +31,7 @@ function isObsOverlay() {
 
 export function InitVTsuru() {
   showAPIFailoverNotification()
+  void initSecondaryTauriReloadSync()
   void loadVersionAndStart()
 }
 
@@ -40,7 +43,7 @@ async function loadVersionAndStart() {
       const savedVersion = await persistedGetItemRaw('Version')
       await persistedSetItemRaw('Version', currentVersion)
 
-      if (currentVersion && savedVersion && savedVersion !== currentVersion) {
+      if (!isTauri() && currentVersion && savedVersion && savedVersion !== currentVersion) {
         setTimeout(() => {
           location.reload()
         }, 1000)
@@ -189,8 +192,29 @@ async function InitOther() {
   useNotificationStore().init()
 }
 let versionCheckTimer: ReturnType<typeof setInterval> | undefined
+let overlayReloadUnlisten: (() => void) | undefined
+let overlayReloadSetupGeneration = 0
+
+async function initSecondaryTauriReloadSync() {
+  if (!isTauri() || import.meta.env.DEV) return
+  if (overlayReloadUnlisten) return
+  const gen = ++overlayReloadSetupGeneration
+  const label = await getTauriWindowLabel()
+  if (gen !== overlayReloadSetupGeneration || !label || label === 'main') return
+  const unlisten = await listenTauri(FRONTEND_OVERLAY_RELOAD_EVENT, () => {
+    window.location.reload()
+  })
+  if (gen !== overlayReloadSetupGeneration) {
+    unlisten()
+    return
+  }
+  overlayReloadUnlisten = unlisten
+}
 
 export function stopVersionCheck() {
+  overlayReloadSetupGeneration++
+  overlayReloadUnlisten?.()
+  overlayReloadUnlisten = undefined
   if (versionCheckTimer === undefined) return
   clearInterval(versionCheckTimer)
   versionCheckTimer = undefined
@@ -201,7 +225,7 @@ import.meta.hot?.dispose(stopVersionCheck)
 function InitVersionCheck() {
   if (versionCheckTimer !== undefined) return
   versionCheckTimer = setInterval(() => {
-    if (isHaveNewVersion) {
+    if (!isTauri() && isHaveNewVersion) {
       return
     }
     ;(
@@ -211,13 +235,20 @@ function InitVersionCheck() {
       }>
     )
       .then((keepCheckData) => {
-        if (keepCheckData.code == 200 && keepCheckData.data != currentVersion) {
-          isHaveNewVersion = true
+        if (keepCheckData.code == 200 && keepCheckData.data && keepCheckData.data != currentVersion) {
           currentVersion = keepCheckData.data
           void persistedSetItemRaw('Version', currentVersion)
           console.log(`[vtsuru] 发现新版本: ${currentVersion}`)
 
-          if (router.currentRoute.value?.meta?.forceReload || isTauri() || isObsOverlay()) {
+          if (isTauri()) {
+            if (!import.meta.env.DEV) {
+              markFrontendUpdatePending(currentVersion)
+            }
+            return
+          }
+
+          isHaveNewVersion = true
+          if (router.currentRoute.value?.meta?.forceReload || isObsOverlay()) {
             location.reload()
           } else {
             toast.info('发现新的版本更新', {

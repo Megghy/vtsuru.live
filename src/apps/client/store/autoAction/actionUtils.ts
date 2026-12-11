@@ -1,4 +1,4 @@
-import type { Ref } from 'vue'
+import { ref, type Ref } from 'vue'
 import { toast } from 'vue-sonner'
 
 import type { EventModel } from '@/api/client-types'
@@ -157,11 +157,24 @@ function canSendWithRateLimit(): boolean {
   return sendTimestamps.length < RATE_LIMIT_MAX_SENDS
 }
 
-function scheduleWithDelay(delaySeconds: number | undefined, fn: () => void) {
+const pendingDelayedActionCount = ref(0)
+
+export function getPendingDelayedAutoActionCount(): number {
+  return pendingDelayedActionCount.value
+}
+
+function scheduleWithDelay(delaySeconds: number | undefined, fn: () => unknown) {
   if (delaySeconds && delaySeconds > 0) {
-    setTimeout(fn, delaySeconds * 1000)
+    pendingDelayedActionCount.value++
+    setTimeout(() => {
+      void Promise.resolve()
+        .then(() => fn())
+        .finally(() => {
+          pendingDelayedActionCount.value = Math.max(0, pendingDelayedActionCount.value - 1)
+        })
+    }, delaySeconds * 1000)
   } else {
-    fn()
+    void fn()
   }
 }
 
@@ -244,7 +257,7 @@ function runDanmakuAction(
   runtimeState.lastExecutionTime[action.id] = Date.now()
   const sendHandler = handlers.sendLiveDanmaku
   scheduleWithDelay(action.actionConfig.delaySeconds, () => {
-    void sendAndLogDanmaku(sendHandler, action, roomId, message).then((ok) => {
+    return sendAndLogDanmaku(sendHandler, action, roomId, message).then((ok) => {
       if (ok) options?.onSuccess?.(action, context)
     })
   })
@@ -295,7 +308,7 @@ function runPrivateMsgAction(
   const targetUid = event.uid
 
   scheduleWithDelay(action.actionConfig.delaySeconds, () => {
-    void sendPm(targetUid, message)
+    return sendPm(targetUid, message)
       .then((rawResult) => {
         const { ok, error: failureReason } = normalizeSendResult(rawResult)
         const errorMessage = ok ? undefined : failureReason || '发送失败'
@@ -345,7 +358,7 @@ function runAsyncSideEffectAction(
 ) {
   runtimeState.lastExecutionTime[action.id] = Date.now()
   scheduleWithDelay(action.actionConfig.delaySeconds, () => {
-    void (async () => {
+    return (async () => {
       let failure: unknown
       let summary = fallbackTitle
       try {

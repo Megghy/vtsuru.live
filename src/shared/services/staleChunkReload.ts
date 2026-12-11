@@ -14,11 +14,20 @@ export function isStaleChunkMessage(message: string) {
   return STALE_CHUNK_RE.test(message)
 }
 
+export type StaleChunkReloadGuard = () => boolean
+
+let staleChunkReloadGuard: StaleChunkReloadGuard | null = null
+
+export function setStaleChunkReloadGuard(guard: StaleChunkReloadGuard | null) {
+  staleChunkReloadGuard = guard
+}
+
 export function reloadOnStaleChunk(
   storage: Pick<Storage, 'getItem' | 'setItem'> = sessionStorage,
   reload: () => void = () => location.reload(),
   now = Date.now(),
 ) {
+  if (staleChunkReloadGuard && !staleChunkReloadGuard()) return false
   if (!shouldReloadForStaleChunk(now, storage.getItem(CHUNK_RELOAD_KEY))) return false
   storage.setItem(CHUNK_RELOAD_KEY, String(now))
   reload()
