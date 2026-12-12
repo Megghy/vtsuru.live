@@ -8,4 +8,6 @@
 
 export interface UpdateStreamerSelfPermissionModel {
   allowPointManage: boolean
+  /** @nullable */
+  allowScheduleManage?: boolean | null
 }

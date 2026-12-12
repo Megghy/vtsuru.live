@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { ChevronDown } from 'lucide-vue-next'
+import { computed, ref } from 'vue'
 
 import { Badge } from '@/shared/ui/badge'
 import { Empty } from '@/shared/ui/empty'
@@ -10,10 +11,13 @@ import { Textarea } from '@/shared/ui/textarea'
 
 import type { AssistantPreviewItem, EditableField, ProposalEditItem } from '../../api/assistant'
 
+const COLLAPSE_THRESHOLD = 6
+
 const props = defineProps<{ preview: AssistantPreviewItem[]; editable?: boolean }>()
 
 /** 编辑草稿: 按预览下标承载各字段新值, 双向绑定 */
 const draft = defineModel<ProposalEditItem[]>('draft')
+const showAll = ref(false)
 
 const OP_META: Record<string, { label: string; variant: 'default' | 'secondary' | 'outline' | 'destructive' }> = {
   add: { label: '新增', variant: 'default' },
@@ -21,7 +25,15 @@ const OP_META: Record<string, { label: string; variant: 'default' | 'secondary' 
   delete: { label: '删除', variant: 'destructive' },
 }
 
-/** field 带 before(原值)时, 用结构化字段对比展示 (编辑后不过期); 否则回退 before/after 整串 diff */
+const isTruncated = computed(() => !props.editable && !showAll.value && props.preview.length > COLLAPSE_THRESHOLD)
+const visibleItems = computed(() =>
+  (isTruncated.value ? props.preview.slice(0, COLLAPSE_THRESHOLD) : props.preview).map((item, idx) => ({
+    item,
+    index: idx,
+  })),
+)
+const hiddenCount = computed(() => Math.max(0, props.preview.length - COLLAPSE_THRESHOLD))
+
 function hasFieldDiff(item: AssistantPreviewItem) {
   return item.fields?.some((f) => f.before != null) ?? false
 }
@@ -30,7 +42,6 @@ function fieldChanged(f: EditableField) {
   return f.before != null && f.before !== f.value
 }
 
-/** before/after 是 " | " 分隔的同构字段串, 逐段对比, 只标出真正变化的字段 */
 type FieldDiff = { changed: boolean; before: string; after: string }
 
 function splitFields(text: string) {
@@ -57,7 +68,6 @@ const diffs = computed(() =>
   ),
 )
 
-/** 取某预览项在草稿里对应字段的当前值 */
 function fieldValue(index: number, key: string) {
   return draft.value?.find((d) => d.index === index)?.values[key] ?? ''
 }
@@ -84,44 +94,53 @@ function displayValue(f: EditableField) {
       class="flex flex-col gap-1.5"
     >
       <div
-        v-for="(item, i) in preview"
+        v-for="{ item, index: i } in visibleItems"
         :key="i"
-        class="generic-item flex flex-col gap-1 p-2 rounded-md bg-muted/40 border border-border/50 text-xs"
+        class="flex flex-col gap-1 p-2.5 rounded-lg bg-muted/35 border border-border/60 text-xs"
       >
-        <div class="generic-item__head flex items-center gap-1.5">
-          <Badge :variant="OP_META[item.op]?.variant ?? 'secondary'" size="xs">
+        <div class="flex items-center gap-1.5">
+          <Badge
+            :variant="OP_META[item.op]?.variant ?? 'secondary'"
+            size="xs"
+          >
             {{ OP_META[item.op]?.label ?? item.op }}
           </Badge>
-          <span class="generic-item__title font-medium truncate flex-1 min-w-0 text-foreground">{{ item.title }}</span>
+          <span class="font-medium truncate flex-1 min-w-0 text-foreground">{{ item.title }}</span>
           <span
             v-if="item.time"
-            class="generic-item__time text-[11px] text-muted-foreground font-mono"
+            class="text-[11px] text-muted-foreground font-mono tabular-nums"
           >
             {{ item.time }}
           </span>
         </div>
 
-        <!-- 编辑态: 该项有可编辑字段时渲染输入框 -->
+        <!-- 编辑态 -->
         <div
           v-if="editable && item.fields?.length"
-          class="generic-item__edit flex flex-col gap-2 mt-1 pt-1 border-t border-border/40"
+          class="flex flex-col gap-2 mt-1 pt-1.5 border-t border-border/50"
         >
           <FormField
             v-for="f in item.fields"
             :key="f.key"
             :label="f.label"
-            class="edit-field"
           >
             <Select
               v-if="f.type === 'select'"
               :model-value="fieldValue(i, f.key)"
               @update:model-value="setSelectValue(i, f.key, $event)"
             >
-              <SelectTrigger size="xs">
+              <SelectTrigger
+                size="xs"
+                class="w-full"
+              >
                 <SelectValue :placeholder="f.label" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem v-for="opt in f.options" :key="opt.value" :value="String(opt.value)">
+                <SelectItem
+                  v-for="opt in f.options"
+                  :key="opt.value"
+                  :value="String(opt.value)"
+                >
                   {{ opt.label }}
                 </SelectItem>
               </SelectContent>
@@ -135,8 +154,8 @@ function displayValue(f: EditableField) {
               @update:model-value="setFieldValue(i, f.key, $event)"
             />
             <Input
-              size="xs"
               v-else
+              size="xs"
               :model-value="fieldValue(i, f.key)"
               :placeholder="f.type === 'tags' ? '逗号分隔' : f.label"
               @update:model-value="setFieldValue(i, f.key, $event)"
@@ -144,45 +163,45 @@ function displayValue(f: EditableField) {
           </FormField>
         </div>
 
-        <!-- 只读态: 结构化字段对比 (field 带 before, 编辑后不过期) -->
+        <!-- 只读态: 结构化字段对比 -->
         <div
           v-else-if="hasFieldDiff(item)"
-          class="generic-item__struct flex flex-col gap-1 mt-0.5 text-xs"
+          class="flex flex-col gap-1 mt-0.5 text-xs"
         >
           <div
             v-for="f in item.fields"
             :key="f.key"
-            class="struct-field flex items-baseline gap-1.5"
+            class="flex items-baseline gap-1.5"
           >
-            <span class="struct-field__label text-muted-foreground shrink-0 text-[11px] min-w-12">
+            <span class="text-muted-foreground shrink-0 text-[11px] min-w-12">
               {{ f.label }}:
             </span>
             <span
               v-if="fieldChanged(f)"
-              class="struct-field__val struct-field__val--changed inline-flex items-center gap-1 flex-wrap px-1.5 py-0.5 rounded bg-emerald-500/10"
+              class="inline-flex items-center gap-1 flex-wrap px-1.5 py-0.5 rounded bg-emerald-500/10"
             >
               <span class="line-through text-muted-foreground">{{
                 f.before || (f.type === 'tags' ? '无' : '空')
               }}</span>
-              <span class="struct-field__arrow text-muted-foreground">→</span>
-              <span class="struct-field__after text-emerald-600 dark:text-emerald-400 font-medium">{{
+              <span class="text-muted-foreground">→</span>
+              <span class="text-emerald-600 dark:text-emerald-400 font-medium">{{
                 displayValue(f)
               }}</span>
             </span>
             <span
               v-else
-              class="struct-field__val text-muted-foreground"
+              class="text-muted-foreground"
             >
               {{ displayValue(f) }}
             </span>
           </div>
         </div>
 
-        <!-- 只读态: 整串逐字段 diff (无 Fields 原值时回退) -->
+        <!-- 只读态: 整串逐字段 diff -->
         <template v-else>
           <div
             v-if="diffs[i]"
-            class="generic-item__fields flex items-center gap-2 flex-wrap text-xs"
+            class="flex items-center gap-2 flex-wrap text-xs"
           >
             <template
               v-for="(f, fi) in diffs[i]!"
@@ -190,15 +209,15 @@ function displayValue(f: EditableField) {
             >
               <span
                 v-if="f.changed"
-                class="field field--changed inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-medium"
+                class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-medium"
               >
                 <span class="line-through text-muted-foreground font-normal">{{ f.before }}</span>
-                <span class="field__arrow text-muted-foreground font-normal">→</span>
+                <span class="text-muted-foreground font-normal">→</span>
                 <span>{{ f.after }}</span>
               </span>
               <span
                 v-else
-                class="field field--same text-muted-foreground"
+                class="text-muted-foreground"
               >
                 {{ f.after }}
               </span>
@@ -206,7 +225,7 @@ function displayValue(f: EditableField) {
           </div>
           <div
             v-else-if="item.before || item.after"
-            class="generic-item__diff flex items-center gap-1.5 flex-wrap text-xs"
+            class="flex items-center gap-1.5 flex-wrap text-xs"
           >
             <span
               v-if="item.before"
@@ -216,7 +235,7 @@ function displayValue(f: EditableField) {
             </span>
             <span
               v-if="item.before && item.after"
-              class="diff-arrow text-muted-foreground"
+              class="text-muted-foreground"
             >
               →
             </span>
@@ -231,7 +250,7 @@ function displayValue(f: EditableField) {
 
         <p
           v-if="item.note"
-          class="generic-item__note text-muted-foreground text-[11px] mt-0.5"
+          class="text-muted-foreground text-[11px] mt-0.5 break-words"
         >
           {{ item.note }}
         </p>
@@ -240,11 +259,24 @@ function displayValue(f: EditableField) {
           :href="item.url"
           target="_blank"
           rel="noreferrer"
-          class="generic-item__link text-primary hover:underline text-xs self-start"
+          class="text-primary hover:underline text-xs self-start"
         >
-          查看工单
+          查看详情
         </a>
       </div>
+
+      <button
+        v-if="!editable && preview.length > COLLAPSE_THRESHOLD"
+        type="button"
+        class="inline-flex items-center justify-center gap-1 py-1.5 rounded-md border border-dashed border-border/80 text-[11px] text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors cursor-pointer"
+        @click="showAll = !showAll"
+      >
+        <span>{{ showAll ? '收起预览项' : `展开其余 ${hiddenCount} 项（共 ${preview.length} 项）` }}</span>
+        <ChevronDown
+          class="size-3 transition-transform duration-200"
+          :class="{ 'rotate-180': showAll }"
+        />
+      </button>
     </div>
     <Empty
       v-else

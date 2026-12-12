@@ -427,7 +427,6 @@ function confirmManualPaste() {
             :entity-id="editor.currentKey.value"
             :entity-label="`自定义 Vue (${editor.currentKey.value})`"
             :extra="{ scope: workspaceScope }"
-            display-mode="dock"
           />
           <DropdownMenu>
             <DropdownMenuTrigger as-child><Button variant="outline">插入模板 / 片段</Button></DropdownMenuTrigger>

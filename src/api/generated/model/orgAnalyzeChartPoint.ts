@@ -8,6 +8,10 @@
 
 export interface OrgAnalyzeChartPoint {
   income: number
+  incomeWithGuard: number
+  giftIncome: number
+  scIncome: number
+  guardIncome: number
   interactionCount: number
   danmakuCount: number
   payingUsers: number

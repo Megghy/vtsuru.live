@@ -3,6 +3,7 @@ import { computed, reactive, ref } from 'vue'
 
 import { GetSelfAccount } from '@/api/account'
 import { QueryRequestError } from '@/api/query'
+import { toast } from '@/shared/utils'
 
 import type {
   AssistantContext,
@@ -44,9 +45,7 @@ const serverMessageId = (id: string) => {
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null
 }
 
-const DISPLAY_MODE_KEY = 'vtsuru.assistant.displayMode'
-
-export type AssistantDisplayMode = 'dialog' | 'dock'
+const SIDEBAR_COLLAPSED_KEY = 'vtsuru.assistant.sidebarCollapsed'
 
 export interface AssistantOpenOptions {
   /** 预填到输入框的提示词 */
@@ -55,8 +54,6 @@ export interface AssistantOpenOptions {
   autoSend?: boolean
   /** 是否强制新开一段对话 */
   newChat?: boolean
-  /** 指定显示形态 (dialog 居中弹窗 / dock 右侧停靠侧栏) */
-  displayMode?: AssistantDisplayMode
 }
 
 /** 单条操作卡片 (审批卡片), proposal 即服务端提案 */
@@ -90,17 +87,18 @@ export interface AssistantMessage {
   sourceAttachments?: AssistantTextAttachment[]
 }
 
-function readStoredDisplayMode(): AssistantDisplayMode {
+function readStoredSidebarCollapsed(): boolean {
   try {
-    return localStorage.getItem(DISPLAY_MODE_KEY) === 'dock' ? 'dock' : 'dialog'
+    return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1'
   } catch {
-    return 'dialog'
+    return false
   }
 }
 
 export const useAssistantStore = defineStore('assistant', () => {
   const visible = ref(false)
-  const displayMode = ref<AssistantDisplayMode>(readStoredDisplayMode())
+  const hasOpened = ref(false)
+  const sidebarCollapsed = ref(readStoredSidebarCollapsed())
   const context = ref<AssistantContext>({ routeName: '', title: '', path: '' })
   const messages = ref<AssistantMessage[]>([])
   const sending = ref(false)
@@ -111,7 +109,7 @@ export const useAssistantStore = defineStore('assistant', () => {
   const pendingAutoSend = ref(false)
   const pendingPromptNonce = ref(0)
 
-  /** 输入框草稿态（跨 dock/dialog 模式切换持久化，避免切换形态丢失输入与附件） */
+  /** 输入框草稿态（关闭重开期间保留，避免丢失输入与附件） */
   const draftText = ref('')
   const draftImages = ref<string[]>([])
   const draftAttachments = ref<AssistantTextAttachment[]>([])
@@ -136,17 +134,30 @@ export const useAssistantStore = defineStore('assistant', () => {
     return last?.status === 'error' ? last : null
   })
 
-  function setDisplayMode(mode: AssistantDisplayMode) {
-    displayMode.value = mode
+  const hasPersona = computed(() => {
+    const p = persona.value
+    if (!p) return false
+    return Boolean(
+      p.style.trim() ||
+        p.fanTitle.trim() ||
+        p.catchphrases.trim() ||
+        p.taboos.trim() ||
+        p.signature.trim() ||
+        p.customNotes.trim(),
+    )
+  })
+
+  function setSidebarCollapsed(collapsed: boolean) {
+    sidebarCollapsed.value = collapsed
     try {
-      localStorage.setItem(DISPLAY_MODE_KEY, mode)
+      localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? '1' : '0')
     } catch {
       // ignore storage quota errors
     }
   }
 
-  function toggleDisplayMode() {
-    setDisplayMode(displayMode.value === 'dock' ? 'dialog' : 'dock')
+  function toggleSidebar() {
+    setSidebarCollapsed(!sidebarCollapsed.value)
   }
 
   function clearEntityContext() {
@@ -159,9 +170,6 @@ export const useAssistantStore = defineStore('assistant', () => {
 
   function open(ctx: AssistantContext, options?: AssistantOpenOptions) {
     context.value = { ...ctx }
-    if (options?.displayMode) {
-      setDisplayMode(options.displayMode)
-    }
     if (options?.newChat && !sending.value) {
       newConversation()
     }
@@ -170,6 +178,7 @@ export const useAssistantStore = defineStore('assistant', () => {
       pendingAutoSend.value = !!options.autoSend
       pendingPromptNonce.value++
     }
+    hasOpened.value = true
     visible.value = true
     void loadConversations()
     void loadQuota()
@@ -487,10 +496,10 @@ export const useAssistantStore = defineStore('assistant', () => {
           rule.id = `ai_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
           autoActionStore.autoActions.push(rule)
           autoActionStore.syncScheduledTimers?.()
-          window.$message?.success(`已导入本地自动操作规则「${rule.name || '未命名规则'}」`)
+          toast.success(`已导入本地自动操作规则「${rule.name || '未命名规则'}」`)
         } catch (err) {
           console.warn('[assistant] 导入自动操作规则失败', err)
-          window.$message?.error('写入本地自动操作规则失败，可复制规则 JSON 手动导入')
+          toast.error('写入本地自动操作规则失败，可复制规则 JSON 手动导入')
         }
       }
     }
@@ -543,8 +552,8 @@ export const useAssistantStore = defineStore('assistant', () => {
     if (!action) return
     const isClientDraft = action.proposal.kind === 'client.auto_action.draft'
     const ok = await executeProposal(action)
-    if (ok && !isClientDraft) window.$message?.success('操作已执行')
-    else if (!ok) window.$message?.error(action.proposal.error)
+    if (ok && !isClientDraft) toast.success('操作已执行')
+    else if (!ok && action.proposal.error) toast.error(action.proposal.error)
   }
 
   async function confirmAllActions(messageId: string) {
@@ -564,8 +573,8 @@ export const useAssistantStore = defineStore('assistant', () => {
     } finally {
       confirmingMessages.delete(messageId)
     }
-    if (failed === 0) window.$message?.success(`已执行 ${ok} 项`)
-    else window.$message?.warning(`已执行 ${ok} 项，${failed} 项失败`)
+    if (failed === 0) toast.success(`已执行 ${ok} 项`)
+    else toast.warning(`已执行 ${ok} 项，${failed} 项失败`)
   }
 
   async function confirmAllPendingInConversation() {
@@ -583,8 +592,8 @@ export const useAssistantStore = defineStore('assistant', () => {
     } finally {
       confirmingAllPending.value = false
     }
-    if (failed === 0) window.$message?.success(`已执行 ${ok} 项`)
-    else window.$message?.warning(`已执行 ${ok} 项，${failed} 项失败`)
+    if (failed === 0) toast.success(`已执行 ${ok} 项`)
+    else toast.warning(`已执行 ${ok} 项，${failed} 项失败`)
   }
 
   async function rejectActionById(messageId: string, actionId: string) {
@@ -605,11 +614,11 @@ export const useAssistantStore = defineStore('assistant', () => {
       const rolled = await rollbackAction(action.proposal.id)
       action.proposal = rolled
       await handlePostProposalSideEffects(rolled, 'rolled_back')
-      window.$message?.success('已回滚到执行前状态')
+      toast.success('已回滚到执行前状态')
     } catch (e) {
       action.proposal.status = 'completed'
       const msg = e instanceof Error ? e.message : String(e)
-      window.$message?.error(msg)
+      toast.error(msg)
     }
   }
 
@@ -624,10 +633,10 @@ export const useAssistantStore = defineStore('assistant', () => {
     if (!action) return
     try {
       action.proposal = await scheduleAction(action.proposal.id, scheduledTime)
-      window.$message?.success('已设定定时执行')
+      toast.success('已设定定时执行')
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
-      window.$message?.error(msg)
+      toast.error(msg)
     }
   }
 
@@ -636,10 +645,10 @@ export const useAssistantStore = defineStore('assistant', () => {
     if (!action) return
     try {
       action.proposal = await cancelScheduleAction(action.proposal.id)
-      window.$message?.info('已取消定时执行')
+      toast.info('已取消定时执行')
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
-      window.$message?.error(msg)
+      toast.error(msg)
     }
   }
 
@@ -649,7 +658,8 @@ export const useAssistantStore = defineStore('assistant', () => {
 
   return {
     visible,
-    displayMode,
+    hasOpened,
+    sidebarCollapsed,
     context,
     messages,
     sending,
@@ -669,8 +679,9 @@ export const useAssistantStore = defineStore('assistant', () => {
     quota,
     persona,
     personaLoading,
-    setDisplayMode,
-    toggleDisplayMode,
+    hasPersona,
+    setSidebarCollapsed,
+    toggleSidebar,
     clearEntityContext,
     open,
     consumePendingPrompt,

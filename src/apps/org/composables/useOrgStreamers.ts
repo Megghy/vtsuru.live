@@ -209,6 +209,7 @@ export function useStreamerDetail(ctx: OrgContext) {
         (await postApiOrgOrgIdStreamerUpdate(ctx.orgId.value, {
           targetStreamerUserId: selectedId.value,
           note: editNote.value,
+          clearGroup: false,
         })) as any,
         '保存失败',
       )

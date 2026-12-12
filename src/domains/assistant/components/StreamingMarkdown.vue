@@ -2,6 +2,8 @@
 import * as smd from 'streaming-markdown'
 import { onBeforeUnmount, ref, watch } from 'vue'
 
+import { copyToClipboard } from '@/shared/utils'
+
 const props = withDefaults(
   defineProps<{
     content: string
@@ -19,6 +21,7 @@ const srcProtocols = ['http:', 'https:'] as const
 let parser: smd.Parser | null = null
 let rendered = ''
 let ended = false
+const copyTimers = new Set<number>()
 
 function resolveUrl(value: string, protocols: readonly string[]) {
   try {
@@ -74,6 +77,52 @@ function applyAttribute(data: smd.Default_Renderer_Data, type: smd.Attr, value: 
   }
 }
 
+/** 流式结束后给代码块补齐语言标签与一键复制按钮 */
+function enhanceCodeBlocks() {
+  const el = root.value
+  if (!el) return
+  const pres = el.querySelectorAll('pre')
+  for (const pre of pres) {
+    if (pre.parentElement?.classList.contains('smd-code-wrap')) continue
+
+    const code = pre.querySelector('code')
+    const langMatch = code?.className.match(/language-([\w#+.-]+)/)
+    const lang = langMatch?.[1] ?? 'code'
+
+    const wrap = document.createElement('div')
+    wrap.className = 'smd-code-wrap'
+
+    const bar = document.createElement('div')
+    bar.className = 'smd-code-bar'
+
+    const langSpan = document.createElement('span')
+    langSpan.className = 'smd-code-lang'
+    langSpan.textContent = lang
+
+    const copyBtn = document.createElement('button')
+    copyBtn.type = 'button'
+    copyBtn.className = 'smd-code-copy'
+    copyBtn.textContent = '复制'
+    copyBtn.addEventListener('click', () => {
+      const text = code?.textContent ?? pre.textContent ?? ''
+      if (!text) return
+      copyToClipboard(text)
+      copyBtn.textContent = '已复制'
+      copyBtn.dataset.copied = 'true'
+      const timer = window.setTimeout(() => {
+        copyTimers.delete(timer)
+        copyBtn.textContent = '复制'
+        delete copyBtn.dataset.copied
+      }, 1500)
+      copyTimers.add(timer)
+    })
+
+    bar.append(langSpan, copyBtn)
+    pre.parentNode?.insertBefore(wrap, pre)
+    wrap.append(bar, pre)
+  }
+}
+
 function createParser() {
   const el = root.value
   if (!el) return
@@ -90,6 +139,7 @@ function endParser() {
   if (!parser || ended) return
   smd.parser_end(parser)
   ended = true
+  enhanceCodeBlocks()
 }
 
 function syncMarkdown() {
@@ -108,7 +158,11 @@ function syncMarkdown() {
 
 watch(() => [props.content, props.streaming, root.value] as const, syncMarkdown, { immediate: true, flush: 'post' })
 
-onBeforeUnmount(endParser)
+onBeforeUnmount(() => {
+  for (const timer of copyTimers) window.clearTimeout(timer)
+  copyTimers.clear()
+  endParser()
+})
 </script>
 
 <template>
@@ -123,8 +177,8 @@ onBeforeUnmount(endParser)
 .streaming-markdown {
   display: block;
   color: inherit;
-  font-size: 14px;
-  line-height: 1.65;
+  font-size: 13.5px;
+  line-height: 1.7;
   overflow-wrap: anywhere;
   word-break: break-word;
 }
@@ -134,7 +188,7 @@ onBeforeUnmount(endParser)
 }
 
 .streaming-markdown :deep(p) {
-  margin: 0 0 0.55em;
+  margin: 0 0 0.65em;
 }
 
 .streaming-markdown :deep(:last-child) {
@@ -147,35 +201,35 @@ onBeforeUnmount(endParser)
 .streaming-markdown :deep(h4),
 .streaming-markdown :deep(h5),
 .streaming-markdown :deep(h6) {
-  margin: 0.7em 0 0.35em;
+  margin: 0.9em 0 0.4em;
   color: inherit;
   font-weight: 650;
   line-height: 1.35;
 }
 
 .streaming-markdown :deep(h1) {
-  font-size: 18px;
+  font-size: 17px;
 }
 .streaming-markdown :deep(h2) {
-  font-size: 16px;
+  font-size: 15.5px;
 }
 .streaming-markdown :deep(h3) {
-  font-size: 15px;
+  font-size: 14.5px;
 }
 .streaming-markdown :deep(h4),
 .streaming-markdown :deep(h5),
 .streaming-markdown :deep(h6) {
-  font-size: 14px;
+  font-size: 13.5px;
 }
 
 .streaming-markdown :deep(ul),
 .streaming-markdown :deep(ol) {
-  margin: 0.25em 0 0.65em;
-  padding-left: 1.35em;
+  margin: 0.3em 0 0.7em;
+  padding-left: 1.4em;
 }
 
 .streaming-markdown :deep(li) {
-  margin: 0.12em 0;
+  margin: 0.16em 0;
   padding-left: 0.1em;
 }
 
@@ -188,10 +242,10 @@ onBeforeUnmount(endParser)
 }
 
 .streaming-markdown :deep(blockquote) {
-  margin: 0.55em 0;
-  padding: 6px 10px;
-  border-left: 3px solid var(--brand-tint, rgba(35, 173, 229, 0.24));
-  border-radius: 0 6px 6px 0;
+  margin: 0.6em 0;
+  padding: 6px 12px;
+  border-left: 3px solid var(--brand-tint, rgba(35, 173, 229, 0.3));
+  border-radius: 0 8px 8px 0;
   background: var(--muted, rgba(128, 128, 128, 0.08));
   color: var(--muted-foreground, inherit);
 }
@@ -211,24 +265,77 @@ onBeforeUnmount(endParser)
   background: var(--inset, var(--muted, rgba(128, 128, 128, 0.08)));
   color: inherit;
   font-family: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace;
-  font-size: 0.92em;
+  font-size: 0.9em;
 }
 
 .streaming-markdown :deep(:not(pre) > code) {
-  padding: 0.08em 0.32em;
+  padding: 0.1em 0.35em;
+}
+
+.streaming-markdown :deep(.smd-code-wrap) {
+  margin: 0.7em 0;
+  border: 1px solid var(--border, rgba(128, 128, 128, 0.18));
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--inset, var(--muted, rgba(128, 128, 128, 0.08)));
+}
+
+.streaming-markdown :deep(.smd-code-bar) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--border, rgba(128, 128, 128, 0.14));
+  background: var(--muted, rgba(128, 128, 128, 0.06));
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+
+.streaming-markdown :deep(.smd-code-lang) {
+  font-family: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace;
+  text-transform: lowercase;
+}
+
+.streaming-markdown :deep(.smd-code-copy) {
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.streaming-markdown :deep(.smd-code-copy:hover) {
+  color: var(--foreground);
+  background: var(--accent, rgba(128, 128, 128, 0.12));
+}
+
+.streaming-markdown :deep(.smd-code-copy[data-copied='true']) {
+  color: var(--brand, #23ade5);
+}
+
+.streaming-markdown :deep(.smd-code-wrap > pre) {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 .streaming-markdown :deep(pre) {
   max-width: 100%;
-  margin: 0.65em 0;
+  margin: 0.7em 0;
   overflow: auto;
   padding: 10px 12px;
   border: 1px solid var(--border, rgba(128, 128, 128, 0.18));
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--inset, var(--muted, rgba(128, 128, 128, 0.08)));
   color: inherit;
-  font-size: 13px;
-  line-height: 1.55;
+  font-size: 12.5px;
+  line-height: 1.6;
 }
 
 .streaming-markdown :deep(pre code) {
@@ -242,29 +349,29 @@ onBeforeUnmount(endParser)
 .streaming-markdown :deep(table) {
   display: block;
   max-width: 100%;
-  margin: 0.65em 0;
+  margin: 0.7em 0;
   overflow-x: auto;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .streaming-markdown :deep(th),
 .streaming-markdown :deep(td) {
-  padding: 6px 8px;
-  border: 1px solid var(--border, rgba(128, 128, 128, 0.18));
+  padding: 6px 10px;
+  border: 1px solid var(--border, rgba(128, 128, 128, 0.2));
   text-align: left;
 }
 
 .streaming-markdown :deep(th) {
   background: var(--muted, rgba(128, 128, 128, 0.08));
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .streaming-markdown :deep(img) {
   display: block;
   max-width: 100%;
-  max-height: 260px;
-  margin: 0.5em 0;
+  max-height: 280px;
+  margin: 0.55em 0;
   border: 1px solid var(--border, rgba(128, 128, 128, 0.18));
   border-radius: 8px;
   object-fit: contain;
@@ -272,9 +379,9 @@ onBeforeUnmount(endParser)
 
 .streaming-markdown :deep(hr) {
   width: 100%;
-  margin: 0.8em 0;
+  margin: 0.9em 0;
   border: 0;
-  border-top: 1px solid var(--border, rgba(128, 128, 128, 0.18));
+  border-top: 1px solid var(--border, rgba(128, 128, 128, 0.2));
 }
 
 .streaming-markdown :deep(strong) {
@@ -286,13 +393,12 @@ onBeforeUnmount(endParser)
   margin: 0.55em 0;
 }
 
-/* 流式输出时, 在最后一个块级元素尾部追加闪烁光标 */
 .streaming-markdown.is-streaming :deep(> :last-child)::after {
   content: '';
   display: inline-block;
-  width: 0.5em;
+  width: 0.45em;
   height: 1em;
-  margin-left: 1px;
+  margin-left: 2px;
   border-radius: 1px;
   background: var(--brand, #23ade5);
   vertical-align: -0.16em;

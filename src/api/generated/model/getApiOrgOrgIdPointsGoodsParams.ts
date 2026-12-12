@@ -8,6 +8,7 @@
 
 export type GetApiOrgOrgIdPointsGoodsParams = {
   streamerId?: number
+  includeInactive?: boolean
   page?: number
   pageSize?: number
 }

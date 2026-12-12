@@ -79,7 +79,6 @@ watch(
         prompt="请帮我设计并配置一个 OBS 互动组件（大转盘 wheel / 盲盒 mystery-box / 目标进度 goal），我的直播主题是："
         entity-type="obs_store"
         entity-label="OBS 组件商店"
-        display-mode="dock"
       />
     </div>
     <div

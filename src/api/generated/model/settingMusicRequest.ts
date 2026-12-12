@@ -35,4 +35,9 @@ export interface SettingMusicRequest {
   skipPrefix: string
   allowCancelCommand: boolean
   cancelPrefix: string
+  pauseOnLiveRequestKaraoke: boolean
+  pauseOnLiveRequestSinging: boolean
+  liveRequestIdleAction: string
+  liveRequestResumeDelaySec: number
+  liveRequestFadeMs: number
 }

@@ -32,6 +32,9 @@ export interface ResponseLiveInfoModel {
   totalIncome: number
   /** 收益 */
   totalIncomeWithGuard: number
+  totalGiftIncome: number
+  totalSCIncome: number
+  totalGuardIncome: number
   /** 点赞人数 */
   likeCount: number
   paymentCount: number

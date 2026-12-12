@@ -7,6 +7,7 @@ import { vtsuruMutator } from '../../orval-mutator'
  * OpenAPI spec version: v1
  */
 import type {
+  GetApiLiveDanmakuSentimentParams,
   GetApiLiveGetParams,
   GetApiLiveGetTranscriptSegmentsParams,
   GetApiLiveGetTranscriptSessionsParams,
@@ -15,11 +16,16 @@ import type {
   GetApiLiveReplayMatchParams,
   GetApiLiveReplayParams,
   GetApiLiveThankYouSummaryParams,
+  GetApiLiveTranscriptStatusParams,
+  PostApiLiveTranscriptOfflineJobBody,
   RequestSaveLiveReplay,
   ResponseResultOfListOfResponseLiveInfoModel,
   ResponseResultOfListOfResponseLiveRankingEntryModel,
   ResponseResultOfListOfResponseLiveReplayMatchCandidate,
   ResponseResultOfListOfResponseLiveTranscriptSessionModel,
+  ResponseResultOfLiveDanmakuSentimentReport,
+  ResponseResultOfLiveTranscriptTaskStatusView,
+  ResponseResultOfOfflineJobView,
   ResponseResultOfResponseCurrentLiveModel,
   ResponseResultOfResponseLiveDetailModel,
   ResponseResultOfResponseLiveReplayInfo,
@@ -36,6 +42,32 @@ export const getApiLiveCurrent = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfResponseCurrentLiveModel> => {
   return vtsuruMutator<ResponseResultOfResponseCurrentLiveModel>(getGetApiLiveCurrentUrl(), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getGetApiLiveDanmakuSentimentUrl = (params?: GetApiLiveDanmakuSentimentParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/live/danmaku-sentiment?${stringifiedParams}`
+    : `/api/live/danmaku-sentiment`
+}
+
+export const getApiLiveDanmakuSentiment = async (
+  params?: GetApiLiveDanmakuSentimentParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfLiveDanmakuSentimentReport> => {
+  return vtsuruMutator<ResponseResultOfLiveDanmakuSentimentReport>(getGetApiLiveDanmakuSentimentUrl(params), {
     ...options,
     method: 'GET',
   })
@@ -283,6 +315,72 @@ export const getApiLiveThankYouSummary = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfSummary> => {
   return vtsuruMutator<ResponseResultOfSummary>(getGetApiLiveThankYouSummaryUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiLiveTranscriptOfflineJobUrl = () => {
+  return `/api/live/transcript/offline-job`
+}
+
+export const postApiLiveTranscriptOfflineJob = async (
+  postApiLiveTranscriptOfflineJobBody?: PostApiLiveTranscriptOfflineJobBody,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfOfflineJobView> => {
+  const formData = new FormData()
+  if (postApiLiveTranscriptOfflineJobBody?.liveId !== undefined) {
+    formData.append(`liveId`, postApiLiveTranscriptOfflineJobBody.liveId)
+  }
+  if (postApiLiveTranscriptOfflineJobBody?.file !== undefined) {
+    formData.append(`file`, postApiLiveTranscriptOfflineJobBody.file)
+  }
+  if (postApiLiveTranscriptOfflineJobBody?.language !== undefined) {
+    formData.append(`language`, postApiLiveTranscriptOfflineJobBody.language)
+  }
+
+  return vtsuruMutator<ResponseResultOfOfflineJobView>(getPostApiLiveTranscriptOfflineJobUrl(), {
+    ...options,
+    method: 'POST',
+    body: formData,
+  })
+}
+
+export const getGetApiLiveTranscriptOfflineJobJobIdUrl = (jobId: string) => {
+  return `/api/live/transcript/offline-job/${jobId}`
+}
+
+export const getApiLiveTranscriptOfflineJobJobId = async (
+  jobId: string,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfOfflineJobView> => {
+  return vtsuruMutator<ResponseResultOfOfflineJobView>(getGetApiLiveTranscriptOfflineJobJobIdUrl(jobId), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getGetApiLiveTranscriptStatusUrl = (params?: GetApiLiveTranscriptStatusParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/live/transcript/status?${stringifiedParams}`
+    : `/api/live/transcript/status`
+}
+
+export const getApiLiveTranscriptStatus = async (
+  params?: GetApiLiveTranscriptStatusParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfLiveTranscriptTaskStatusView> => {
+  return vtsuruMutator<ResponseResultOfLiveTranscriptTaskStatusView>(getGetApiLiveTranscriptStatusUrl(params), {
     ...options,
     method: 'GET',
   })

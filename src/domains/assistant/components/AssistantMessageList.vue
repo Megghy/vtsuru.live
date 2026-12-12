@@ -1,21 +1,12 @@
 <script setup lang="ts">
-import {
-  BrainCircuit as BrainCircuit20Regular,
-  Check as Checkmark16Regular,
-  ChevronDown as ChevronDown12Regular,
-  Copy as Copy16Regular,
-  FileSpreadsheet,
-  Pencil as Edit16Regular,
-  RotateCw as ArrowClockwise16Regular,
-  X as Dismiss16Regular,
-} from 'lucide-vue-next'
+import { BrainCircuit, Check, ChevronDown, Copy, FileSpreadsheet, Pencil, RotateCw, X } from 'lucide-vue-next'
 import { reactive } from 'vue'
 
 import { Button } from '@/shared/ui/button'
 import { ImagePreview } from '@/shared/ui/image-preview'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Textarea } from '@/shared/ui/textarea'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { copyToClipboard } from '@/shared/utils'
 
 import type { AssistantToolEvent, ProposalEditItem } from '../api/assistant'
@@ -41,30 +32,30 @@ const emit = defineEmits<{
 // 用户手动展开/收起的覆盖状态; 未操作时跟随 reasoningDone (思考中展开, 完成收起)
 const expanded = reactive<Record<string, boolean>>({})
 const editing = reactive<Record<string, string>>({})
+const copiedId = reactive<Record<string, boolean>>({})
+
 function isThinkingOpen(msg: AssistantMessage): boolean {
   return expanded[msg.id] ?? !msg.reasoningDone
 }
+
 function toggleThinking(msg: AssistantMessage) {
   expanded[msg.id] = !isThinkingOpen(msg)
 }
 
-/** 工作过程是否含思考文本 (无思考则不显示折叠头, 工具直接铺在时间轴上) */
 function hasReasoning(msg: AssistantMessage): boolean {
   return msg.process.some((s) => s.kind === 'reasoning')
 }
 
-/** 折叠头标题: 思考中显示进行态; 完成后汇总本轮工具调用数 */
 function thinkLabel(msg: AssistantMessage): string {
   if (!msg.reasoningDone) return '思考中…'
   const n = msg.process.reduce((acc, s) => acc + (s.kind === 'tool' ? 1 : 0), 0)
-  return n ? `已深度思考 · 调用了 ${n} 个工具` : '已深度思考'
+  return n ? `已思考 · 调用 ${n} 个工具` : '已思考'
 }
 
 type ProcessBlock =
   | { type: 'reasoning'; id: number; text: string }
   | { type: 'tools'; id: number; tools: AssistantToolEvent[] }
 
-/** 把有序片段合并成渲染块: 连续工具并为一组, 思考文本各自成块, 保留交错时序 */
 function processBlocks(msg: AssistantMessage): ProcessBlock[] {
   const blocks: ProcessBlock[] = []
   for (const step of msg.process) {
@@ -80,7 +71,12 @@ function processBlocks(msg: AssistantMessage): ProcessBlock[] {
 }
 
 function copyMessage(msg: AssistantMessage) {
-  if (msg.text) copyToClipboard(msg.text)
+  if (!msg.text) return
+  copyToClipboard(msg.text)
+  copiedId[msg.id] = true
+  window.setTimeout(() => {
+    delete copiedId[msg.id]
+  }, 1500)
 }
 
 function isPendingStatus(status: string): boolean {
@@ -135,82 +131,68 @@ function formatTokens(value?: number): string {
   if (n >= 1000) return `${(n / 1000).toFixed(1)}k`
   return `${n}`
 }
+
+function formatUsageTooltip(msg: AssistantMessage): string {
+  const u = msg.usage
+  if (!u) return ''
+  const parts = [`输入 ${formatTokens(u.inputTokens)}`, `输出 ${formatTokens(u.outputTokens)}`]
+  if (u.reasoningTokens) parts.push(`推理 ${formatTokens(u.reasoningTokens)}`)
+  parts.push(`总计 ${formatTokens(u.totalTokens)}`)
+  return parts.join(' · ')
+}
 </script>
 
 <template>
-  <TooltipProvider>
-    <div class="msg-list flex flex-col gap-3 p-1">
-      <div
-        v-for="msg in messages"
-        :key="msg.id"
-        class="msg-row flex"
-        :class="msg.role === 'user' ? 'justify-end' : 'justify-start'"
-      >
+  <div class="flex flex-col gap-5 py-5">
+    <div
+      v-for="msg in messages"
+      :key="msg.id"
+      class="group/msg flex flex-col"
+      :class="msg.role === 'user' ? 'items-end' : 'items-start'"
+    >
+      <!-- 用户消息：紧凑右侧气泡 -->
+      <template v-if="msg.role === 'user'">
         <div
-          class="msg-bubble max-w-[88%] min-w-0 p-3 rounded-xl border flex flex-col gap-1.5 break-words overflow-wrap-anywhere text-xs"
-          :class="
-            msg.role === 'user'
-              ? 'bg-primary/10 border-primary/20 text-foreground'
-              : 'bg-muted/55 border-border text-foreground w-full'
-          "
+          v-if="isEditing(msg)"
+          class="w-full max-w-[min(560px,90%)] rounded-2xl border border-border bg-card p-3 flex flex-col gap-2 shadow-xs"
         >
-          <!-- 答复前的工作过程: 思考与只读工具调用按时序交错, 共享一条时间轴 -->
-          <div
-            v-if="msg.process.length"
-            class="msg-process relative pl-4 mb-0.5"
-            :class="{ 'is-thinking': hasReasoning(msg) && !msg.reasoningDone }"
-          >
-            <!-- 折叠头: 仅当有思考文本时出现, 控制思考片段的展开/收起 -->
-            <div
-              v-if="hasReasoning(msg)"
-              class="msg-think__head flex items-center gap-1.5 cursor-pointer select-none mb-1.5 text-muted-foreground text-xs"
-              @click="toggleThinking(msg)"
+          <Textarea
+            v-model="editing[msg.id]"
+            rows="3"
+            class="resize-none text-[13.5px] leading-relaxed"
+            :disabled="busy"
+            @keydown.esc.stop.prevent="cancelEditing(msg)"
+          />
+          <div class="flex items-center justify-end gap-1.5">
+            <Button
+              size="xs"
+              variant="ghost"
+              class="gap-1"
+              :disabled="busy"
+              @click="cancelEditing(msg)"
             >
-              <component
-                :is="BrainCircuit20Regular"
-                class="size-3.5 shrink-0"
-              />
-              <span class="msg-think__title flex-1 font-medium">{{ thinkLabel(msg) }}</span>
-              <component
-                :is="ChevronDown12Regular"
-                class="size-3 transition-transform duration-200"
-                :class="{ 'rotate-180': isThinkingOpen(msg) }"
-              />
-            </div>
-
-            <div class="msg-process__body flex flex-col gap-1.5">
-              <template
-                v-for="block in processBlocks(msg)"
-                :key="block.id"
-              >
-                <!-- 思考片段: 随折叠头展开/收起 -->
-                <div
-                  v-if="block.type === 'reasoning' && isThinkingOpen(msg)"
-                  class="msg-think__body p-2 rounded-lg bg-inset/70 border border-border text-muted-foreground whitespace-pre-wrap leading-relaxed text-[11px]"
-                >
-                  {{ block.text }}
-                </div>
-                <!-- 工具调用: 始终常驻可见, 不随思考折叠 -->
-                <AssistantToolCallList
-                  v-else-if="block.type === 'tools'"
-                  :tools="block.tools"
-                />
-              </template>
-            </div>
+              <X class="size-3.5" />
+              取消
+            </Button>
+            <Button
+              size="xs"
+              class="gap-1"
+              :disabled="busy || !canSubmitEdit(msg)"
+              @click="submitEditing(msg)"
+            >
+              <Check class="size-3.5" />
+              保存并重发
+            </Button>
           </div>
+        </div>
 
-          <div
-            v-if="msg.role === 'assistant' && msg.status === 'sending' && !msg.text && !msg.process.length"
-            class="msg-typing inline-flex items-center gap-1 h-5 px-0.5"
-          >
-            <span class="msg-typing__dot size-1.5 rounded-full bg-primary" />
-            <span class="msg-typing__dot size-1.5 rounded-full bg-primary" />
-            <span class="msg-typing__dot size-1.5 rounded-full bg-primary" />
-          </div>
-
+        <div
+          v-else
+          class="max-w-[82%] min-w-0 flex flex-col items-end gap-1.5"
+        >
           <div
             v-if="msg.images?.length"
-            class="msg-images flex flex-wrap gap-1.5"
+            class="flex flex-wrap justify-end gap-1.5"
           >
             <ImagePreview
               v-for="(img, i) in msg.images"
@@ -219,188 +201,186 @@ function formatTokens(value?: number): string {
               alt="消息附件"
               :gallery="msg.images"
               :index="i"
-              class="max-w-40 max-h-40 rounded-lg"
+              class="max-w-44 max-h-44 rounded-xl border border-border/60"
             />
           </div>
           <span
             v-else-if="msg.hasImage"
-            class="msg-image-hint text-muted-foreground text-xs"
+            class="text-muted-foreground text-xs"
           >
-            [图片]
+            [图片附件]
           </span>
 
           <div
             v-if="msg.attachmentNames?.length"
-            class="flex flex-wrap gap-1.5"
+            class="flex flex-wrap justify-end gap-1.5"
           >
             <span
               v-for="name in msg.attachmentNames"
               :key="name"
-              class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-background/70 border border-border/80 text-[11px] text-muted-foreground"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-muted/70 border border-border/70 text-xs text-muted-foreground"
             >
-              <FileSpreadsheet class="size-3 text-brand shrink-0" />
+              <FileSpreadsheet class="size-3.5 text-brand shrink-0" />
               {{ name }}
             </span>
           </div>
 
           <div
-            v-if="isEditing(msg)"
-            class="msg-editor flex flex-col gap-1.5 min-w-[min(360px,72vw)]"
+            v-if="msg.text"
+            class="px-3.5 py-2.5 rounded-2xl rounded-tr-sm bg-primary/10 text-foreground text-[13.5px] leading-relaxed whitespace-pre-wrap break-words"
           >
-            <Textarea
-              v-model="editing[msg.id]"
-              rows="2"
-              class="msg-editor__input resize-none"
-              :disabled="busy"
-            />
-            <div class="msg-editor__actions flex items-center justify-end gap-1.5">
-              <Button
-                variant="outline"
-                class="flex items-center gap-1"
-                :disabled="busy || !canSubmitEdit(msg)"
-                @click="submitEditing(msg)"
-              >
-                <component
-                  :is="Checkmark16Regular"
-                  class="size-3.5"
-                />
-                保存
-              </Button>
+            {{ msg.text }}
+          </div>
+
+          <div
+            v-if="msg.text || msg.images?.length || msg.hasImage"
+            class="flex items-center gap-0.5 opacity-0 group-hover/msg:opacity-100 focus-within:opacity-100 transition-opacity"
+          >
+            <SimpleTooltip
+              v-if="msg.text"
+              :content="copiedId[msg.id] ? '已复制' : '复制'"
+            >
               <Button
                 variant="ghost"
-                class="flex items-center gap-1"
-                :disabled="busy"
-                @click="cancelEditing(msg)"
+                size="icon-xs"
+                class="text-muted-foreground hover:text-foreground"
+                aria-label="复制消息"
+                @click="copyMessage(msg)"
               >
-                <component
-                  :is="Dismiss16Regular"
-                  class="size-3.5"
+                <Check
+                  v-if="copiedId[msg.id]"
+                  class="size-3 text-emerald-600 dark:text-emerald-400"
                 />
-                取消
+                <Copy
+                  v-else
+                  class="size-3"
+                />
               </Button>
+            </SimpleTooltip>
+
+            <SimpleTooltip
+              v-if="canEditUser(msg)"
+              content="编辑并重新发送"
+            >
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                class="text-muted-foreground hover:text-foreground"
+                aria-label="编辑消息"
+                :disabled="busy"
+                @click="startEditing(msg)"
+              >
+                <Pencil class="size-3" />
+              </Button>
+            </SimpleTooltip>
+          </div>
+        </div>
+      </template>
+
+      <!-- 助手消息：无边框流式排版，减少卡片嵌套 -->
+      <template v-else>
+        <div class="w-full min-w-0 flex flex-col gap-2">
+          <!-- 工作过程: 思考与只读工具调用按时序交错 -->
+          <div
+            v-if="msg.process.length"
+            class="msg-process relative pl-3.5"
+            :class="{ 'is-thinking': hasReasoning(msg) && !msg.reasoningDone }"
+          >
+            <button
+              v-if="hasReasoning(msg)"
+              type="button"
+              class="inline-flex items-center gap-1.5 mb-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer select-none"
+              @click="toggleThinking(msg)"
+            >
+              <BrainCircuit class="msg-think__icon size-3.5 shrink-0" />
+              <span class="msg-think__title font-medium">{{ thinkLabel(msg) }}</span>
+              <ChevronDown
+                class="size-3 transition-transform duration-200"
+                :class="{ 'rotate-180': isThinkingOpen(msg) }"
+              />
+            </button>
+
+            <div class="flex flex-col gap-1.5">
+              <template
+                v-for="block in processBlocks(msg)"
+                :key="block.id"
+              >
+                <div
+                  v-if="block.type === 'reasoning' && isThinkingOpen(msg)"
+                  class="p-2.5 rounded-lg bg-muted/45 border border-border/60 text-muted-foreground whitespace-pre-wrap break-words leading-relaxed text-xs"
+                >
+                  {{ block.text }}
+                </div>
+                <AssistantToolCallList
+                  v-else-if="block.type === 'tools'"
+                  :tools="block.tools"
+                />
+              </template>
             </div>
           </div>
 
+          <!-- 首字等待态 -->
+          <div
+            v-if="msg.status === 'sending' && !msg.text && !msg.process.length"
+            class="inline-flex items-center gap-1.5 h-6 px-0.5"
+          >
+            <span class="msg-typing__dot size-1.5 rounded-full bg-brand" />
+            <span class="msg-typing__dot size-1.5 rounded-full bg-brand" />
+            <span class="msg-typing__dot size-1.5 rounded-full bg-brand" />
+          </div>
+
+          <!-- 正文 -->
           <StreamingMarkdown
-            v-if="msg.text && msg.role === 'assistant' && !isEditing(msg)"
-            class="msg-text text-sm leading-relaxed"
+            v-if="msg.text"
             :content="msg.text"
             :streaming="msg.status === 'sending'"
           />
-          <p
-            v-else-if="msg.text && !isEditing(msg)"
-            class="msg-text text-xs leading-relaxed m-0"
-          >
-            {{ msg.text }}
-          </p>
 
-          <div
-            v-if="msg.role === 'assistant' && msg.usage"
-            class="msg-usage flex items-center gap-2.5 flex-wrap mt-0.5 pt-1.5 border-t border-dashed border-border/60 text-muted-foreground text-[10px]"
-          >
-            <span>输入 {{ formatTokens(msg.usage.inputTokens) }}</span>
-            <span>输出 {{ formatTokens(msg.usage.outputTokens) }}</span>
-            <span v-if="msg.usage.reasoningTokens">推理 {{ formatTokens(msg.usage.reasoningTokens) }}</span>
-            <span>总计 {{ formatTokens(msg.usage.totalTokens) }}</span>
-          </div>
-
-          <div
-            v-if="(msg.text || msg.images?.length || msg.hasImage) && !isEditing(msg)"
-            class="msg-actions flex items-center gap-0.5 min-h-6 -mt-0.5 opacity-70 hover:opacity-100 transition"
-            :class="{ 'justify-end': msg.role === 'user' }"
-          >
-            <Tooltip v-if="msg.text">
-              <TooltipTrigger as-child>
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  class="msg-action size-6 rounded-full text-muted-foreground"
-                  @click="copyMessage(msg)"
-                >
-                  <component
-                    :is="Copy16Regular"
-                    class="size-3"
-                  />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>复制</TooltipContent>
-            </Tooltip>
-
-            <Tooltip v-if="msg.role === 'user'">
-              <TooltipTrigger as-child>
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  class="msg-action size-6 rounded-full text-muted-foreground"
-                  :disabled="busy || !canEditUser(msg)"
-                  @click="startEditing(msg)"
-                >
-                  <component
-                    :is="Edit16Regular"
-                    class="size-3"
-                  />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>编辑</TooltipContent>
-            </Tooltip>
-
-            <Tooltip v-if="msg.role === 'assistant'">
-              <TooltipTrigger as-child>
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  class="msg-action size-6 rounded-full text-muted-foreground"
-                  :disabled="busy"
-                  @click="emit('rerun', msg.id)"
-                >
-                  <component
-                    :is="ArrowClockwise16Regular"
-                    class="size-3"
-                  />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>重新生成</TooltipContent>
-            </Tooltip>
-          </div>
-
+          <!-- 错误提示 -->
           <div
             v-if="msg.status === 'error'"
-            class="msg-error flex-between gap-2 p-2 rounded-md bg-destructive/10 border border-destructive/20 text-destructive text-xs"
+            class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-xs"
           >
-            <span class="msg-error__text flex-1">{{ msg.error ?? '出错了' }}</span>
+            <span class="flex-1 break-words">{{ msg.error ?? '请求出错，请稍后重试' }}</span>
             <Button
               size="xs"
               variant="outline"
-              class="border-destructive/30 hover:bg-destructive/20"
+              class="border-destructive/30 hover:bg-destructive/15 shrink-0"
               @click="emit('retry', msg.id)"
             >
               重试
             </Button>
           </div>
 
+          <!-- 单条消息内多项待确认操作汇总 -->
           <div
             v-if="batchActions(msg).length >= 2"
-            class="msg-batch mt-1 flex justify-end"
+            class="flex items-center justify-between gap-2 pt-1"
           >
+            <span class="text-xs text-muted-foreground tabular-nums">
+              共 {{ batchActions(msg).length }} 项待确认操作
+            </span>
             <Popconfirm
               v-if="batchHighRisk(msg) && !batchRunning(msg)"
-              title="其中包含高风险操作，确认全部执行？"
+              title="确认全部执行"
+              description="其中包含高风险操作，执行前请核对预览明细。"
               positive-text="确认全部执行"
               negative-text="取消"
               @positive-click="emit('confirm-all', msg.id)"
             >
               <template #trigger>
                 <Button
+                  size="xs"
                   variant="outline"
                   class="border-primary text-primary"
                 >
                   全部执行 {{ batchActions(msg).length }} 项
                 </Button>
               </template>
-              其中包含高风险操作，确认全部执行？
             </Popconfirm>
             <Button
               v-else
+              size="xs"
               variant="outline"
               class="border-primary text-primary"
               :disabled="batchRunning(msg)"
@@ -410,6 +390,7 @@ function formatTokens(value?: number): string {
             </Button>
           </div>
 
+          <!-- 审批卡片 -->
           <AssistantActionCard
             v-for="action in msg.actions"
             :key="action.id"
@@ -421,25 +402,75 @@ function formatTokens(value?: number): string {
             @schedule="(ts) => emit('schedule', msg.id, action.id, ts)"
             @cancel-schedule="emit('cancel-schedule', msg.id, action.id)"
           />
+
+          <!-- 轻量操作栏 + 弱化 Token 提示 -->
+          <div
+            v-if="msg.status !== 'sending' && (msg.text || msg.usage)"
+            class="flex items-center gap-1 pt-0.5 text-muted-foreground opacity-65 group-hover/msg:opacity-100 focus-within:opacity-100 transition-opacity"
+          >
+            <SimpleTooltip
+              v-if="msg.text"
+              :content="copiedId[msg.id] ? '已复制' : '复制回复'"
+            >
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                class="text-muted-foreground hover:text-foreground"
+                aria-label="复制回复"
+                @click="copyMessage(msg)"
+              >
+                <Check
+                  v-if="copiedId[msg.id]"
+                  class="size-3 text-emerald-600 dark:text-emerald-400"
+                />
+                <Copy
+                  v-else
+                  class="size-3"
+                />
+              </Button>
+            </SimpleTooltip>
+
+            <SimpleTooltip content="重新生成">
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                class="text-muted-foreground hover:text-foreground"
+                aria-label="重新生成"
+                :disabled="busy"
+                @click="emit('rerun', msg.id)"
+              >
+                <RotateCw class="size-3" />
+              </Button>
+            </SimpleTooltip>
+
+            <SimpleTooltip
+              v-if="msg.usage"
+              :content="formatUsageTooltip(msg)"
+            >
+              <span class="ml-1 text-[11px] text-muted-foreground/75 tabular-nums select-none cursor-default">
+                {{ formatTokens(msg.usage.totalTokens) }} tokens
+              </span>
+            </SimpleTooltip>
+          </div>
         </div>
-      </div>
+      </template>
     </div>
-  </TooltipProvider>
+  </div>
 </template>
 
 <style scoped>
 .msg-process::before {
   content: '';
   position: absolute;
-  left: 3px;
-  top: 6px;
-  bottom: 6px;
+  left: 2px;
+  top: 4px;
+  bottom: 4px;
   width: 2px;
   border-radius: 1px;
-  background: var(--border, rgba(128, 128, 128, 0.2));
+  background: var(--border, rgba(128, 128, 128, 0.22));
 }
 .msg-process.is-thinking::before {
-  background: linear-gradient(var(--brand, #23ade5), var(--border, rgba(128, 128, 128, 0.2)));
+  background: linear-gradient(var(--brand, #23ade5), var(--border, rgba(128, 128, 128, 0.22)));
 }
 .msg-process.is-thinking .msg-think__icon {
   color: var(--brand, #23ade5);
@@ -452,7 +483,7 @@ function formatTokens(value?: number): string {
   0%,
   100% {
     opacity: 0.5;
-    transform: scale(0.96);
+    transform: scale(0.95);
   }
   50% {
     opacity: 1;

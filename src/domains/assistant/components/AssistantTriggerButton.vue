@@ -5,7 +5,7 @@ import { useRoute } from 'vue-router'
 import { Button } from '@/shared/ui/button'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
 
-import { type AssistantDisplayMode, useAssistantStore } from '../store/useAssistantStore'
+import { useAssistantStore } from '../store/useAssistantStore'
 
 const props = withDefaults(
   defineProps<{
@@ -14,7 +14,6 @@ const props = withDefaults(
     prompt?: string
     autoSend?: boolean
     newChat?: boolean
-    displayMode?: AssistantDisplayMode
     entityType?: string
     entityId?: string
     entityLabel?: string
@@ -55,7 +54,6 @@ function onClick() {
       prompt: props.prompt,
       autoSend: props.autoSend,
       newChat: props.newChat,
-      displayMode: props.displayMode,
     },
   )
 }

@@ -8,4 +8,5 @@
 
 export type GetApiOrgOrgIdStreamersParams = {
   includeAll?: boolean
+  groupId?: number
 }

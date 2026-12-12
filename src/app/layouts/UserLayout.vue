@@ -339,16 +339,22 @@ function scrollToTop() {
     >
       <div class="layout-header__inner">
         <div class="layout-header__left">
-          <img
-            class="layout-header__logo"
-            :src="logoUrl"
-            alt="VTSURU"
-            decoding="async"
-          />
-          <span class="site-title font-bold">VTSURU</span>
+          <RouterLink
+            :to="{ name: 'index' }"
+            class="layout-header__brand"
+            aria-label="返回 VTSURU 首页"
+          >
+            <img
+              class="layout-header__logo"
+              :src="logoUrl"
+              alt="VTSURU"
+              decoding="async"
+            />
+            <span class="site-title font-bold">VTSURU</span>
+          </RouterLink>
           <span
             v-if="headerSubtitle"
-            class="page-title text-muted-foreground text-xs"
+            class="page-title text-muted-foreground text-xs truncate"
           >
             {{ headerSubtitle }}
           </span>
@@ -608,6 +614,27 @@ function scrollToTop() {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+}
+
+.layout-header__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  color: var(--foreground);
+  text-decoration: none;
+  border-radius: 6px;
+  transition: opacity 0.15s ease;
+}
+
+.layout-header__brand:hover {
+  opacity: 0.8;
+}
+
+.layout-header__brand:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 
 .layout-header__logo {

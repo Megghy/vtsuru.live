@@ -17,6 +17,8 @@ export interface ResponsePointOrder2OwnerModel {
   id: number
   point: number
   vTsuruId: number
+  /** @nullable */
+  streamerName?: string | null
   type: GoodsTypes
   customer: ResponseBiliAuthBasicModel
   address?: ShippingAddressInfo

@@ -123,9 +123,7 @@ function saveEdit() {
 function goTargetRoute() {
   const routePath = proposal.value.targetRoute
   if (!routePath) return
-  if (store.displayMode === 'dialog') {
-    store.close()
-  }
+  store.close()
   void router.push(routePath)
 }
 
@@ -141,10 +139,10 @@ const showFooter = computed(
 </script>
 
 <template>
-  <Card class="w-full mt-2 shadow-sm border-border">
-    <CardHeader class="p-3 flex flex-row items-center justify-between space-y-0 border-b border-border/70 bg-muted/30">
+  <Card class="w-full mt-1 shadow-xs border-border/80 overflow-hidden">
+    <CardHeader class="px-3.5 py-2.5 flex flex-row items-center justify-between space-y-0 border-b border-border/60 bg-muted/30">
       <div class="flex items-center gap-2 min-w-0">
-        <strong class="action-card__title text-xs font-semibold truncate">{{ proposal.title }}</strong>
+        <strong class="text-xs font-semibold truncate text-foreground">{{ proposal.title }}</strong>
         <Badge
           :variant="RISK_META[proposal.risk]?.variant || 'secondary'"
           size="xs"
@@ -161,10 +159,10 @@ const showFooter = computed(
       </Badge>
     </CardHeader>
 
-    <CardContent class="p-3 text-xs space-y-2">
+    <CardContent class="p-3.5 text-xs space-y-2.5">
       <p
         v-if="proposal.summary"
-        class="action-card__summary text-muted-foreground text-xs leading-relaxed"
+        class="text-muted-foreground text-xs leading-relaxed"
       >
         {{ proposal.summary }}
       </p>
@@ -172,7 +170,7 @@ const showFooter = computed(
       <div class="relative">
         <div
           v-if="isRunning"
-          class="absolute inset-0 bg-background/50 backdrop-blur-[1px] flex-center z-10"
+          class="absolute inset-0 bg-background/55 backdrop-blur-[1px] flex-center z-10 rounded-md"
         >
           <Spin />
         </div>
@@ -184,38 +182,38 @@ const showFooter = computed(
       </div>
 
       <Alert
-        size="sm"
         v-if="proposal.status === 'failed' && proposal.error"
+        size="sm"
         variant="destructive"
       >
         <AlertDescription>{{ proposal.error }}</AlertDescription>
       </Alert>
       <Alert
-        size="sm"
         v-else-if="isScheduled"
+        size="sm"
         class="border-primary/30 bg-primary/5 text-foreground"
       >
         <AlertDescription>已设定 {{ scheduledText }} 自动执行</AlertDescription>
       </Alert>
       <Alert
+        v-else-if="proposal.status === 'requires_confirmation' && isHighRisk && !editing"
         size="sm"
         variant="warning"
-        v-else-if="proposal.status === 'requires_confirmation' && isHighRisk && !editing"
       >
-        <AlertDescription>高风险操作，请确认后执行</AlertDescription>
+        <AlertDescription>高风险操作，请核对预览后确认执行</AlertDescription>
       </Alert>
     </CardContent>
 
     <CardFooter
       v-if="showFooter"
-      class="p-2.5 flex items-center justify-between gap-1.5"
+      class="px-3.5 py-2 border-t border-border/60 bg-muted/15 flex items-center justify-between gap-2"
     >
       <div>
         <Button
           v-if="hasTargetRoute && !editing"
           variant="ghost"
           size="xs"
-          class="gap-1 text-muted-foreground"
+          class="gap-1 text-muted-foreground hover:text-foreground"
           @click="goTargetRoute"
         >
           <ExternalLink class="size-3.5" />
@@ -226,27 +224,40 @@ const showFooter = computed(
       <div class="flex items-center gap-1.5">
         <template v-if="editing">
           <Button
+            size="xs"
             variant="outline"
             @click="cancelEdit"
           >
             放弃
           </Button>
-          <Button @click="saveEdit"> 保存 </Button>
+          <Button
+            size="xs"
+            @click="saveEdit"
+          >
+            保存修改
+          </Button>
         </template>
 
         <template v-else-if="isScheduled">
           <Button
+            size="xs"
             variant="outline"
             @click="emit('cancel-schedule')"
           >
             取消定时
           </Button>
-          <Button @click="emit('confirm')"> 立即执行 </Button>
+          <Button
+            size="xs"
+            @click="emit('confirm')"
+          >
+            立即执行
+          </Button>
         </template>
 
         <template v-else-if="isCompleted && canRollback">
           <Popconfirm
-            title="确认将本次操作回滚到执行前状态？"
+            title="撤销本次操作"
+            description="将尝试把关联数据回滚到本次执行前的状态。"
             positive-text="确认回滚"
             negative-text="取消"
             @positive-click="emit('rollback')"
@@ -261,19 +272,20 @@ const showFooter = computed(
                 撤销回滚
               </Button>
             </template>
-            确认将本次操作回滚到执行前状态？
           </Popconfirm>
         </template>
 
         <template v-else-if="isPending || proposal.status === 'failed'">
           <Button
             v-if="canEdit"
+            size="xs"
             variant="outline"
             @click="startEdit"
           >
             修改
           </Button>
           <Button
+            size="xs"
             variant="outline"
             @click="emit('reject')"
           >
@@ -287,6 +299,7 @@ const showFooter = computed(
           >
             <PopoverTrigger as-child>
               <Button
+                size="xs"
                 variant="outline"
                 @click="openSchedulePicker"
               >
@@ -296,8 +309,8 @@ const showFooter = computed(
             <PopoverContent class="w-64 space-y-2.5">
               <span class="text-muted-foreground block text-[11px]">选择自动执行时间</span>
               <Input
-                size="xs"
                 v-model="scheduleDateTimeStr"
+                size="xs"
                 type="datetime-local"
                 class="font-mono"
               />
@@ -321,21 +334,25 @@ const showFooter = computed(
 
           <Popconfirm
             v-if="isHighRisk"
-            title="确认执行该高风险操作?"
+            title="执行高风险操作"
+            description="请再次确认上方预览内容无误后再继续。"
             positive-text="确认执行"
             negative-text="取消"
             @positive-click="emit('confirm')"
           >
             <template #trigger>
-              <Button variant="destructive">
+              <Button
+                size="xs"
+                variant="destructive"
+              >
                 {{ confirmLabel }}
               </Button>
             </template>
-            确认执行该高风险操作?
           </Popconfirm>
 
           <Button
             v-else
+            size="xs"
             @click="emit('confirm')"
           >
             {{ confirmLabel }}

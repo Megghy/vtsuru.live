@@ -558,7 +558,6 @@ onUnmounted(() => {
             label="AI 批量履约"
             tooltip="粘贴发货表或上传 CSV，让 AI 批量填快递单号、流转订单或处理服务委托"
             prompt="帮我查看待处理的积分兑换订单，或由我上传发货单表来批量填写快递单号和更新状态"
-            display-mode="dock"
           />
           <Button
             variant="outline"

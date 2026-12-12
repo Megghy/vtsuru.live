@@ -12,4 +12,13 @@ export interface UpdateOrgStreamerModel {
   status?: OrgStreamerStatuses
   /** @nullable */
   note?: string | null
+  /** @nullable */
+  groupId?: number | null
+  clearGroup: boolean
+  /** @nullable */
+  tags?: string | null
+  /** @nullable */
+  monthlyTargetDays?: number | null
+  /** @nullable */
+  monthlyTargetMinutes?: number | null
 }

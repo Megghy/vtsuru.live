@@ -457,7 +457,6 @@ function guardName(level: number) {
                 :entity-label="displayName"
                 :extra="detail.uId ? { uid: String(detail.uId) } : undefined"
                 :prompt="`结合粉丝「${displayName}」(OUId=${detail.canonicalOUId}) 的完整档案、共同梗与忌讳，帮我写一段走心的感谢信/生日祝福，或整理需要跟进的约定待办`"
-                display-mode="dialog"
               />
 
               <SimpleTooltip content="在粉丝档案工作台打开完整视图">

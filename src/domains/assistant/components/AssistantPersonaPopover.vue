@@ -3,9 +3,16 @@ import { UserRoundCog } from 'lucide-vue-next'
 import { reactive, ref, watch } from 'vue'
 
 import { Button } from '@/shared/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/shared/ui/dialog'
 import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
-import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover'
 import { Textarea } from '@/shared/ui/textarea'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { toast } from '@/shared/utils'
@@ -37,19 +44,18 @@ function syncFromStore() {
 }
 
 watch(open, async (val) => {
-  if (val) {
-    if (!store.persona) {
-      await store.loadPersona()
-    }
-    syncFromStore()
+  if (!val) return
+  if (!store.persona) {
+    await store.loadPersona()
   }
+  syncFromStore()
 })
 
 async function onSave() {
   saving.value = true
   try {
     await store.updatePersona({ ...form })
-    toast.success('已保存人设与表达风格偏好')
+    toast.success('已保存主播人设偏好')
     open.value = false
   } catch (e) {
     toast.error(e instanceof Error ? e.message : '保存失败')
@@ -60,34 +66,33 @@ async function onSave() {
 </script>
 
 <template>
-  <Popover v-model:open="open">
-    <PopoverTrigger as-child>
-      <span class="inline-flex">
-        <SimpleTooltip content="主播人设与表达风格偏好">
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            class="text-muted-foreground"
-            aria-label="主播人设偏好"
-          >
-            <UserRoundCog class="size-3.5" />
-          </Button>
-        </SimpleTooltip>
-      </span>
-    </PopoverTrigger>
-    <PopoverContent
-      align="end"
-      class="w-[420px] max-w-[92vw] space-y-3"
+  <SimpleTooltip :content="store.hasPersona ? '主播人设与表达风格（已配置）' : '配置主播人设与表达风格'">
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      class="relative text-muted-foreground hover:text-foreground"
+      aria-label="主播人设偏好"
+      @click="open = true"
     >
-      <div class="space-y-0.5">
-        <div class="text-xs font-semibold text-foreground">主播人设与表达风格</div>
-        <p class="text-[11px] text-muted-foreground leading-relaxed">
-          起草提问箱回复、舰礼感谢信、生日祝福或商品介绍时，助手会自动遵循以下偏好。
-        </p>
-      </div>
+      <UserRoundCog class="size-3.5" />
+      <span
+        v-if="store.hasPersona"
+        class="absolute top-1 right-1 size-1.5 rounded-full bg-brand"
+      />
+    </Button>
+  </SimpleTooltip>
 
-      <div class="space-y-2.5">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+  <Dialog v-model:open="open">
+    <DialogContent class="sm:max-w-[480px] p-5 gap-4">
+      <DialogHeader class="space-y-1">
+        <DialogTitle class="text-sm font-semibold">主播人设与表达风格</DialogTitle>
+        <DialogDescription class="text-xs text-muted-foreground">
+          起草提问箱回复、舰礼感谢信、生日祝福或商品介绍时，助手会遵循以下设定。
+        </DialogDescription>
+      </DialogHeader>
+
+      <div class="space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FormField label="说话风格 / 人设">
             <Input
               v-model="form.style"
@@ -127,13 +132,13 @@ async function onSave() {
         <FormField label="其他写作偏好">
           <Textarea
             v-model="form.customNotes"
-            rows="2"
+            rows="3"
             placeholder="例如：提问箱回复控制在 80 字以内，不要太正式"
           />
         </FormField>
       </div>
 
-      <div class="flex justify-end gap-1.5 pt-1 border-t border-border/70">
+      <DialogFooter class="gap-1.5 pt-2 border-t border-border/70">
         <Button
           size="xs"
           variant="outline"
@@ -143,12 +148,12 @@ async function onSave() {
         </Button>
         <Button
           size="xs"
-          :disabled="saving"
+          :loading="saving"
           @click="onSave"
         >
-          {{ saving ? '保存中…' : '保存偏好' }}
+          保存偏好
         </Button>
-      </div>
-    </PopoverContent>
-  </Popover>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>
 </template>

@@ -196,7 +196,6 @@ async function saveSettings() {
           entity-type="setting"
           entity-id="song_request"
           entity-label="点播规则"
-          display-mode="dock"
         />
       </CardHeader>
       <CardContent class="p-3.5 pt-2 space-y-3">

@@ -18,4 +18,14 @@ export interface ResponseOrgStreamerModel {
   /** @nullable */
   respondedAt?: number | null
   addedByUserId: number
+  /** @nullable */
+  groupId?: number | null
+  allowScheduleManage: boolean
+  /** @nullable */
+  tags?: string | null
+  /** @nullable */
+  monthlyTargetDays?: number | null
+  /** @nullable */
+  monthlyTargetMinutes?: number | null
+  isLiving: boolean
 }

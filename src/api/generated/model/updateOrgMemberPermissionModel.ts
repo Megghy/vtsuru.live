@@ -9,4 +9,10 @@
 export interface UpdateOrgMemberPermissionModel {
   targetUserId: number
   canViewRevenue: boolean
+  /** @nullable */
+  permissions?: number | null
+  /** @nullable */
+  presetKey?: string | null
+  /** @nullable */
+  allowedGroupIds?: number[] | null
 }

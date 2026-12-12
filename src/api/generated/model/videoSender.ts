@@ -16,4 +16,6 @@ export interface VideoSender {
   senderId?: number | null
   /** @nullable */
   description?: string | null
+  /** @nullable */
+  startTime?: number | null
 }

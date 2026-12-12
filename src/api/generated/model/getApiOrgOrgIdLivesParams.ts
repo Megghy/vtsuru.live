@@ -15,4 +15,7 @@ export type GetApiOrgOrgIdLivesParams = {
    * 结束时间(Unix), 不传默认当前
    */
   to?: number
+  streamerId?: number
+  livingOnly?: boolean
+  groupId?: number
 }

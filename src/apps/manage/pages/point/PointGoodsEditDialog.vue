@@ -266,7 +266,6 @@ async function handleGoToGrants(action: 'create-rule' | 'manage') {
           label="AI 口述上架"
           tooltip="直接口述想要的商品、定价与交付方式，让 AI 生成完整上架方案与文案"
           prompt="帮我上架一个新的积分商城礼物，我来告诉你名称、所需积分、类型和说明"
-          display-mode="dock"
           @before-open="open = false"
         />
       </DialogHeader>

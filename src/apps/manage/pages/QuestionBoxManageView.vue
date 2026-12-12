@@ -112,7 +112,6 @@ onUnmounted(() => {
               label="AI 整理/回复"
               tooltip="让 AI 助手批量查看未回复提问、分类打标或起草回复"
               prompt="帮我看看提问箱里还有哪些没回复的提问，按主题归类并给我起草回复建议"
-              display-mode="dock"
             />
             <Button
               size="icon-sm"

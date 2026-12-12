@@ -13,11 +13,17 @@ import type {
   AssistantScheduleRequest,
   AssistantUpdateRequest,
   GetApiAssistantConversationsParams,
+  KnowledgeAdminSearchRequest,
+  KnowledgeSyncRequest,
   PaginationResponseOfListOfAssistantConversationDto,
+  PostApiAssistantKnowledgeReloadParams,
   ResponseResult,
   ResponseResultOfAssistantPersonaDto,
   ResponseResultOfAssistantProposalDto,
   ResponseResultOfAssistantQuotaDto,
+  ResponseResultOfKnowledgeOverviewSnapshot,
+  ResponseResultOfKnowledgeSearchResult,
+  ResponseResultOfKnowledgeSyncResult,
   ResponseResultOfListOfAssistantDigestItem,
   ResponseResultOfListOfAssistantHistoryMessageDto,
 } from '../model'
@@ -271,6 +277,117 @@ export const getApiAssistantDigest = async (
   return vtsuruMutator<ResponseResultOfListOfAssistantDigestItem>(getGetApiAssistantDigestUrl(), {
     ...options,
     method: 'GET',
+  })
+}
+
+export const getGetApiAssistantKnowledgeOverviewUrl = () => {
+  return `/api/assistant/knowledge/overview`
+}
+
+/**
+ * @summary [管理员] 查看混合知识库概览 (向量状态、各 scope 数量、近 7 天未命中统计)。
+ */
+export const getApiAssistantKnowledgeOverview = async (
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfKnowledgeOverviewSnapshot> => {
+  return vtsuruMutator<ResponseResultOfKnowledgeOverviewSnapshot>(getGetApiAssistantKnowledgeOverviewUrl(), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiAssistantKnowledgeReloadUrl = (params?: PostApiAssistantKnowledgeReloadParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/assistant/knowledge/reload?${stringifiedParams}`
+    : `/api/assistant/knowledge/reload`
+}
+
+/**
+ * @summary [管理员] 清除进程内知识库与混合检索缓存。
+ */
+export const postApiAssistantKnowledgeReload = async (
+  params?: PostApiAssistantKnowledgeReloadParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResult> => {
+  return vtsuruMutator<ResponseResult>(getPostApiAssistantKnowledgeReloadUrl(params), {
+    ...options,
+    method: 'POST',
+  })
+}
+
+export const getPostApiAssistantKnowledgeSearchUrl = () => {
+  return `/api/assistant/knowledge/search`
+}
+
+/**
+ * @summary [管理员] 调试混合知识库检索, 返回命中片段、检索模式、最高余弦分与耗时。
+ */
+export const postApiAssistantKnowledgeSearch = async (
+  knowledgeAdminSearchRequest?: KnowledgeAdminSearchRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfKnowledgeSearchResult> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfKnowledgeSearchResult>(getPostApiAssistantKnowledgeSearchUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(knowledgeAdminSearchRequest),
+  })
+}
+
+export const getPostApiAssistantKnowledgeSyncUrl = () => {
+  return `/api/assistant/knowledge/sync`
+}
+
+/**
+ * @summary [管理员] 增量同步知识库片段并自动更新 pgvector 向量索引 (按 ContentHash 增量计算)。
+ */
+export const postApiAssistantKnowledgeSync = async (
+  knowledgeSyncRequest?: KnowledgeSyncRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfKnowledgeSyncResult> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfKnowledgeSyncResult>(getPostApiAssistantKnowledgeSyncUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(knowledgeSyncRequest),
   })
 }
 

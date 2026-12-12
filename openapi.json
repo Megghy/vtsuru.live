@@ -2530,6 +2530,189 @@
         ]
       }
     },
+    "/api/assistant/knowledge/overview": {
+      "get": {
+        "tags": [
+          "Assistant"
+        ],
+        "summary": "[管理员] 查看混合知识库概览 (向量状态、各 scope 数量、近 7 天未命中统计)。",
+        "operationId": "getApiAssistantKnowledgeOverview",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfKnowledgeOverviewSnapshot"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfKnowledgeOverviewSnapshot"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfKnowledgeOverviewSnapshot"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/assistant/knowledge/reload": {
+      "post": {
+        "tags": [
+          "Assistant"
+        ],
+        "summary": "[管理员] 清除进程内知识库与混合检索缓存。",
+        "operationId": "postApiAssistantKnowledgeReload",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/assistant/knowledge/search": {
+      "post": {
+        "tags": [
+          "Assistant"
+        ],
+        "summary": "[管理员] 调试混合知识库检索, 返回命中片段、检索模式、最高余弦分与耗时。",
+        "operationId": "postApiAssistantKnowledgeSearch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeAdminSearchRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeAdminSearchRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeAdminSearchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfKnowledgeSearchResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfKnowledgeSearchResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfKnowledgeSearchResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/assistant/knowledge/sync": {
+      "post": {
+        "tags": [
+          "Assistant"
+        ],
+        "summary": "[管理员] 增量同步知识库片段并自动更新 pgvector 向量索引 (按 ContentHash 增量计算)。",
+        "operationId": "postApiAssistantKnowledgeSync",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeSyncRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeSyncRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeSyncRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfKnowledgeSyncResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfKnowledgeSyncResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfKnowledgeSyncResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
     "/api/assistant/message": {
       "post": {
         "tags": [
@@ -9844,6 +10027,49 @@
         ]
       }
     },
+    "/api/live/danmaku-sentiment": {
+      "get": {
+        "tags": [
+          "Live"
+        ],
+        "operationId": "getApiLiveDanmakuSentiment",
+        "parameters": [
+          {
+            "name": "liveId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfLiveDanmakuSentimentReport"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfLiveDanmakuSentimentReport"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfLiveDanmakuSentimentReport"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
     "/api/live/get-all": {
       "get": {
         "tags": [
@@ -10381,6 +10607,159 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResponseResultOfSummary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/live/transcript/offline-job": {
+      "post": {
+        "tags": [
+          "Live"
+        ],
+        "operationId": "postApiLiveTranscriptOfflineJob",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "liveId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "language": {
+                    "type": "string",
+                    "default": "auto"
+                  }
+                }
+              },
+              "encoding": {
+                "liveId": {
+                  "style": "form"
+                },
+                "file": {
+                  "style": "form"
+                },
+                "language": {
+                  "style": "form"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOfflineJobView"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOfflineJobView"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOfflineJobView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/live/transcript/offline-job/{jobId}": {
+      "get": {
+        "tags": [
+          "Live"
+        ],
+        "operationId": "getApiLiveTranscriptOfflineJobJobId",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOfflineJobView"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOfflineJobView"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOfflineJobView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/live/transcript/status": {
+      "get": {
+        "tags": [
+          "Live"
+        ],
+        "operationId": "getApiLiveTranscriptStatus",
+        "parameters": [
+          {
+            "name": "liveId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfLiveTranscriptTaskStatusView"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfLiveTranscriptTaskStatusView"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfLiveTranscriptTaskStatusView"
                 }
               }
             }
@@ -13703,6 +14082,38 @@
               "format": "int32",
               "default": 60
             }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "groupId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "streamerId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
           }
         ],
         "responses": {
@@ -13795,10 +14206,7 @@
               }
             }
           }
-        },
-        "security": [
-          { }
-        ]
+        }
       }
     },
     "/api/org/{orgId}/dissolve": {
@@ -13835,6 +14243,287 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/org/{orgId}/groups": {
+      "get": {
+        "tags": [
+          "Org"
+        ],
+        "operationId": "getApiOrgOrgIdGroups",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfResponseOrgGroupModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfResponseOrgGroupModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfListOfResponseOrgGroupModel"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Org"
+        ],
+        "operationId": "postApiOrgOrgIdGroups",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertOrgGroupModel"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertOrgGroupModel"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertOrgGroupModel"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseOrgGroupModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseOrgGroupModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseOrgGroupModel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/org/{orgId}/groups/{groupId}/delete": {
+      "post": {
+        "tags": [
+          "Org"
+        ],
+        "operationId": "postApiOrgOrgIdGroupsGroupIdDelete",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/org/{orgId}/groups/{groupId}/update": {
+      "post": {
+        "tags": [
+          "Org"
+        ],
+        "operationId": "postApiOrgOrgIdGroupsGroupIdUpdate",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertOrgGroupModel"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertOrgGroupModel"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertOrgGroupModel"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/org/{orgId}/guards": {
+      "get": {
+        "tags": [
+          "Org"
+        ],
+        "operationId": "getApiOrgOrgIdGuards",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "groupId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "streamerId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseOrgGuardsOverviewModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseOrgGuardsOverviewModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseOrgGuardsOverviewModel"
                 }
               }
             }
@@ -13883,10 +14572,7 @@
               }
             }
           }
-        },
-        "security": [
-          { }
-        ]
+        }
       },
       "post": {
         "tags": [
@@ -13944,10 +14630,7 @@
               }
             }
           }
-        },
-        "security": [
-          { }
-        ]
+        }
       }
     },
     "/api/org/{orgId}/invites/revoke": {
@@ -14047,10 +14730,7 @@
               }
             }
           }
-        },
-        "security": [
-          { }
-        ]
+        }
       },
       "post": {
         "tags": [
@@ -14108,10 +14788,7 @@
               }
             }
           }
-        },
-        "security": [
-          { }
-        ]
+        }
       }
     },
     "/api/org/{orgId}/leave": {
@@ -14191,6 +14868,29 @@
               "type": "integer",
               "format": "int64"
             }
+          },
+          {
+            "name": "streamerId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "livingOnly",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "groupId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
           }
         ],
         "responses": {
@@ -14210,6 +14910,68 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResponseResultOfListOfResponseOrgLiveInfoModel"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/org/{orgId}/lives/{liveId}/detail": {
+      "get": {
+        "tags": [
+          "Org"
+        ],
+        "operationId": "getApiOrgOrgIdLivesLiveIdDetail",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "liveId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "maxEvents",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 300
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseOrgLiveDetailModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseOrgLiveDetailModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseOrgLiveDetailModel"
                 }
               }
             }
@@ -14277,10 +15039,7 @@
               }
             }
           }
-        },
-        "security": [
-          { }
-        ]
+        }
       }
     },
     "/api/org/{orgId}/member/remove": {
@@ -14340,10 +15099,7 @@
               }
             }
           }
-        },
-        "security": [
-          { }
-        ]
+        }
       }
     },
     "/api/org/{orgId}/member/role": {
@@ -14478,6 +15234,14 @@
             }
           },
           {
+            "name": "includeInactive",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
             "name": "page",
             "in": "query",
             "schema": {
@@ -14517,10 +15281,127 @@
               }
             }
           }
+        }
+      }
+    },
+    "/api/org/{orgId}/points/goods/status": {
+      "post": {
+        "tags": [
+          "Org"
+        ],
+        "operationId": "postApiOrgOrgIdPointsGoodsStatus",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOrgPointGoodsStatusModel"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOrgPointGoodsStatusModel"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOrgPointGoodsStatusModel"
+              }
+            }
+          }
         },
-        "security": [
-          { }
-        ]
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfInt32"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfInt32"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfInt32"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/org/{orgId}/points/goods/upsert": {
+      "post": {
+        "tags": [
+          "Org"
+        ],
+        "operationId": "postApiOrgOrgIdPointsGoodsUpsert",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertOrgPointGoodsModel"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertOrgPointGoodsModel"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertOrgPointGoodsModel"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOrgPointGoodsItem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOrgPointGoodsItem"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfOrgPointGoodsItem"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/org/{orgId}/points/orders": {
@@ -14563,6 +15444,22 @@
             }
           },
           {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
             "name": "page",
             "in": "query",
             "schema": {
@@ -14577,7 +15474,7 @@
             "schema": {
               "type": "integer",
               "format": "int32",
-              "default": 20
+              "default": 200
             }
           }
         ],
@@ -14602,10 +15499,67 @@
               }
             }
           }
+        }
+      }
+    },
+    "/api/org/{orgId}/points/orders/batch-express": {
+      "post": {
+        "tags": [
+          "Org"
+        ],
+        "operationId": "postApiOrgOrgIdPointsOrdersBatchExpress",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestBatchUpdateExpressModel"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestBatchUpdateExpressModel"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestBatchUpdateExpressModel"
+              }
+            }
+          }
         },
-        "security": [
-          { }
-        ]
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseBatchUpdateExpressResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseBatchUpdateExpressResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseBatchUpdateExpressResult"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/org/{orgId}/points/orders/express": {
@@ -14665,10 +15619,7 @@
               }
             }
           }
-        },
-        "security": [
-          { }
-        ]
+        }
       }
     },
     "/api/org/{orgId}/points/orders/service-update": {
@@ -14728,10 +15679,7 @@
               }
             }
           }
-        },
-        "security": [
-          { }
-        ]
+        }
       }
     },
     "/api/org/{orgId}/points/orders/status": {
@@ -14791,10 +15739,7 @@
               }
             }
           }
-        },
-        "security": [
-          { }
-        ]
+        }
       }
     },
     "/api/org/{orgId}/points/settings/detail": {
@@ -14843,10 +15788,7 @@
               }
             }
           }
-        },
-        "security": [
-          { }
-        ]
+        }
       }
     },
     "/api/org/{orgId}/points/settings/update": {
@@ -14914,10 +15856,7 @@
               }
             }
           }
-        },
-        "security": [
-          { }
-        ]
+        }
       }
     },
     "/api/org/{orgId}/points/stats": {
@@ -14962,6 +15901,468 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResponseResultOfOrgPointStatsModel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/org/{orgId}/points/users": {
+      "get": {
+        "tags": [
+          "Org"
+        ],
+        "operationId": "getApiOrgOrgIdPointsUsers",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "streamerId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginationResponseOfListOfOrgPointUserItem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginationResponseOfListOfOrgPointUserItem"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginationResponseOfListOfOrgPointUserItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/org/{orgId}/points/users/adjust": {
+      "post": {
+        "tags": [
+          "Org"
+        ],
+        "operationId": "postApiOrgOrgIdPointsUsersAdjust",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdjustOrgUserPointModel"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdjustOrgUserPointModel"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdjustOrgUserPointModel"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfDecimal"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfDecimal"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfDecimal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/org/{orgId}/report/monthly": {
+      "get": {
+        "tags": [
+          "Org"
+        ],
+        "operationId": "getApiOrgOrgIdReportMonthly",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "minEffectiveMinutes",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 120
+            }
+          },
+          {
+            "name": "groupId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseOrgMonthlyReportModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseOrgMonthlyReportModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseOrgMonthlyReportModel"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/org/{orgId}/schedules": {
+      "get": {
+        "tags": [
+          "Org"
+        ],
+        "operationId": "getApiOrgOrgIdSchedules",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "week",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "groupId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseOrgWeekScheduleModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseOrgWeekScheduleModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseOrgWeekScheduleModel"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/org/{orgId}/schedules/update": {
+      "post": {
+        "tags": [
+          "Org"
+        ],
+        "operationId": "postApiOrgOrgIdSchedulesUpdate",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestOrgUpdateScheduleModel"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestOrgUpdateScheduleModel"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestOrgUpdateScheduleModel"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseScheduleModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseScheduleModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseScheduleModel"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/org/{orgId}/settings": {
+      "get": {
+        "tags": [
+          "Org"
+        ],
+        "operationId": "getApiOrgOrgIdSettings",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseOrgSettingsModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseOrgSettingsModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseOrgSettingsModel"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/org/{orgId}/settings/public": {
+      "post": {
+        "tags": [
+          "Org"
+        ],
+        "operationId": "postApiOrgOrgIdSettingsPublic",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestUpdateOrgPublicSettings"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestUpdateOrgPublicSettings"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestUpdateOrgPublicSettings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
                 }
               }
             }
@@ -15029,10 +16430,7 @@
               }
             }
           }
-        },
-        "security": [
-          { }
-        ]
+        }
       }
     },
     "/api/org/{orgId}/streamer/revoke-self": {
@@ -15199,10 +16597,7 @@
               }
             }
           }
-        },
-        "security": [
-          { }
-        ]
+        }
       }
     },
     "/api/org/{orgId}/streamers": {
@@ -15227,6 +16622,14 @@
             "schema": {
               "type": "boolean",
               "default": false
+            }
+          },
+          {
+            "name": "groupId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
             }
           }
         ],
@@ -15469,6 +16872,180 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/org/{orgId}/webhook": {
+      "post": {
+        "tags": [
+          "Org"
+        ],
+        "operationId": "postApiOrgOrgIdWebhook",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestUpdateOrgWebhook"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestUpdateOrgWebhook"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestUpdateOrgWebhook"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/org/{orgId}/webhook/send-summary": {
+      "post": {
+        "tags": [
+          "Org"
+        ],
+        "operationId": "postApiOrgOrgIdWebhookSendSummary",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseOrgWebhookResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseOrgWebhookResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseOrgWebhookResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/org/{orgId}/webhook/test": {
+      "post": {
+        "tags": [
+          "Org"
+        ],
+        "operationId": "postApiOrgOrgIdWebhookTest",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestTestOrgWebhook"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestTestOrgWebhook"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestTestOrgWebhook"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseOrgWebhookResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseOrgWebhookResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseOrgWebhookResult"
                 }
               }
             }
@@ -15814,6 +17391,46 @@
         "security": [
           { }
         ]
+      }
+    },
+    "/api/org/public/{slugOrId}": {
+      "get": {
+        "tags": [
+          "Org"
+        ],
+        "operationId": "getApiOrgPublicSlugOrId",
+        "parameters": [
+          {
+            "name": "slugOrId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseOrgPublicPageModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseOrgPublicPageModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseOrgPublicPageModel"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/point/apply-duplicate-guards-fix": {
@@ -23568,6 +25185,339 @@
         }
       }
     },
+    "/api/tools/media/image-convert": {
+      "post": {
+        "tags": [
+          "AiTools"
+        ],
+        "operationId": "postApiToolsMediaImageConvert",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "format": {
+                    "type": "string",
+                    "default": "webp"
+                  },
+                  "maxWidth": {
+                    "type": "integer",
+                    "format": "int32",
+                    "default": 2048
+                  },
+                  "maxHeight": {
+                    "type": "integer",
+                    "format": "int32",
+                    "default": 2048
+                  },
+                  "quality": {
+                    "type": "integer",
+                    "format": "int32",
+                    "default": 88
+                  },
+                  "lossless": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                }
+              },
+              "encoding": {
+                "file": {
+                  "style": "form"
+                },
+                "format": {
+                  "style": "form"
+                },
+                "maxWidth": {
+                  "style": "form"
+                },
+                "maxHeight": {
+                  "style": "form"
+                },
+                "quality": {
+                  "style": "form"
+                },
+                "lossless": {
+                  "style": "form"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/tools/media/probe": {
+      "post": {
+        "tags": [
+          "AiTools"
+        ],
+        "operationId": "postApiToolsMediaProbe",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              },
+              "encoding": {
+                "file": {
+                  "style": "form"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfMediaProbeResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfMediaProbeResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfMediaProbeResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/tools/media/thumbnail": {
+      "post": {
+        "tags": [
+          "AiTools"
+        ],
+        "operationId": "postApiToolsMediaThumbnail",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "timeSec": {
+                    "type": "number",
+                    "format": "double",
+                    "default": 0.5
+                  },
+                  "maxWidth": {
+                    "type": "integer",
+                    "format": "int32",
+                    "default": 1280
+                  },
+                  "format": {
+                    "type": "string",
+                    "default": "webp"
+                  },
+                  "quality": {
+                    "type": "integer",
+                    "format": "int32",
+                    "default": 85
+                  }
+                }
+              },
+              "encoding": {
+                "file": {
+                  "style": "form"
+                },
+                "timeSec": {
+                  "style": "form"
+                },
+                "maxWidth": {
+                  "style": "form"
+                },
+                "format": {
+                  "style": "form"
+                },
+                "quality": {
+                  "style": "form"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/tools/media/transcode": {
+      "post": {
+        "tags": [
+          "AiTools"
+        ],
+        "operationId": "postApiToolsMediaTranscode",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "format": {
+                    "type": "string",
+                    "default": "mp4"
+                  },
+                  "maxWidth": {
+                    "type": "integer",
+                    "format": "int32",
+                    "default": 1920
+                  },
+                  "maxFps": {
+                    "type": "integer",
+                    "format": "int32",
+                    "default": 60
+                  },
+                  "crf": {
+                    "type": "integer",
+                    "format": "int32",
+                    "default": 26
+                  },
+                  "stripAudio": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                }
+              },
+              "encoding": {
+                "file": {
+                  "style": "form"
+                },
+                "format": {
+                  "style": "form"
+                },
+                "maxWidth": {
+                  "style": "form"
+                },
+                "maxFps": {
+                  "style": "form"
+                },
+                "crf": {
+                  "style": "form"
+                },
+                "stripAudio": {
+                  "style": "form"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/tools/remove-bg": {
+      "post": {
+        "tags": [
+          "AiTools"
+        ],
+        "operationId": "postApiToolsRemoveBg",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "model": {
+                    "type": "string",
+                    "default": "anime"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "default": "remove-bg"
+                  },
+                  "format": {
+                    "type": "string",
+                    "default": "png"
+                  },
+                  "quality": {
+                    "type": "integer",
+                    "format": "int32",
+                    "default": 90
+                  }
+                }
+              },
+              "encoding": {
+                "file": {
+                  "style": "form"
+                },
+                "model": {
+                  "style": "form"
+                },
+                "mode": {
+                  "style": "form"
+                },
+                "format": {
+                  "style": "form"
+                },
+                "quality": {
+                  "style": "form"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
     "/api/tts/azure": {
       "get": {
         "tags": [
@@ -27419,6 +29369,43 @@
               "type": "integer",
               "format": "int64"
             }
+          }
+        },
+        "additionalProperties": false
+      },
+      "AdjustOrgUserPointModel": {
+        "required": [
+          "streamerId",
+          "delta",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "streamerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "authId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "oId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "uId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "delta": {
+            "type": "number",
+            "format": "double"
+          },
+          "reason": {
+            "type": "string"
           }
         },
         "additionalProperties": false
@@ -33165,6 +35152,338 @@
         },
         "additionalProperties": false
       },
+      "KnowledgeAdminSearchRequest": {
+        "required": [
+          "query",
+          "scope",
+          "top",
+          "enableUiFallback"
+        ],
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "top": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "enableUiFallback": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "KnowledgeChunk": {
+        "required": [
+          "aliases",
+          "category",
+          "id",
+          "text",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "稳定文档 ID, 例如 showcase.pages。"
+          },
+          "title": {
+            "type": "string",
+            "description": "文档标题 (front-matter title)。"
+          },
+          "category": {
+            "type": "string",
+            "description": "分类 (front-matter category)。"
+          },
+          "section": {
+            "type": "string",
+            "description": "小节标题 (FAQ 的提问句); 整篇无小节时为 null。",
+            "nullable": true
+          },
+          "text": {
+            "type": "string",
+            "description": "片段正文 (FAQ 的解答)。"
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "命中关键词/别名, 用于检索加权。"
+          },
+          "entryRoute": {
+            "type": "string",
+            "description": "该条目对应的页面入口: 站内相对路径 (如 /manage/lottery) 或外部绝对 URL。",
+            "nullable": true
+          },
+          "chunkKey": {
+            "type": "string",
+            "description": "片段唯一稳定键 (用于混合检索 RRF 精确对齐与日志追踪; 内嵌词法模式可为空)。",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "知识库中一个可独立检索并返回给模型的片段 (FAQ 条目或长文小节)。"
+      },
+      "KnowledgeMissQueryStat": {
+        "required": [
+          "query",
+          "count",
+          "avgTopCosine",
+          "lastSeenAt"
+        ],
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "avgTopCosine": {
+            "type": "number",
+            "format": "double"
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "KnowledgeOverviewSnapshot": {
+        "required": [
+          "vectorEnabled",
+          "model",
+          "dimensions",
+          "minCosineScore",
+          "minUiCosineScore",
+          "scopes",
+          "recent7dSearches",
+          "recent7dMisses",
+          "topMissedQueries"
+        ],
+        "type": "object",
+        "properties": {
+          "vectorEnabled": {
+            "type": "boolean"
+          },
+          "model": {
+            "type": "string"
+          },
+          "dimensions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "minCosineScore": {
+            "type": "number",
+            "format": "double"
+          },
+          "minUiCosineScore": {
+            "type": "number",
+            "format": "double"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeScopeStats"
+            }
+          },
+          "recent7dSearches": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "recent7dMisses": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "topMissedQueries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeMissQueryStat"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "KnowledgeScopeStats": {
+        "required": [
+          "scope",
+          "chunkCount",
+          "vectorCount"
+        ],
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string"
+          },
+          "chunkCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "vectorCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "KnowledgeSearchResult": {
+        "required": [
+          "hits",
+          "mode",
+          "topCosine",
+          "latencyMs",
+          "isMiss"
+        ],
+        "type": "object",
+        "properties": {
+          "hits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeChunk"
+            }
+          },
+          "mode": {
+            "type": "string"
+          },
+          "topCosine": {
+            "type": "number",
+            "format": "double"
+          },
+          "latencyMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isMiss": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "KnowledgeSyncItem": {
+        "required": [
+          "chunkKey",
+          "docId",
+          "title",
+          "category",
+          "aliases",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "chunkKey": {
+            "type": "string"
+          },
+          "docId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "section": {
+            "type": "string",
+            "nullable": true
+          },
+          "entryRoute": {
+            "type": "string",
+            "nullable": true
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "KnowledgeSyncRequest": {
+        "required": [
+          "scope",
+          "items",
+          "pruneMissing"
+        ],
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeSyncItem"
+            }
+          },
+          "pruneMissing": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "KnowledgeSyncResult": {
+        "required": [
+          "scope",
+          "total",
+          "inserted",
+          "updated",
+          "reused",
+          "deleted",
+          "embeddingTokens",
+          "elapsedMs"
+        ],
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "inserted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updated": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reused": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "deleted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "embeddingTokens": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "elapsedMs": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
       "LevelTypes": {
         "enum": [
           0,
@@ -33180,6 +35499,59 @@
           "Warn",
           "Error"
         ]
+      },
+      "LiveDanmakuSentimentReport": {
+        "required": [
+          "liveId",
+          "totalDanmaku",
+          "analyzedCount",
+          "summary",
+          "buckets",
+          "positiveHighlights",
+          "negativeHighlights",
+          "elapsedMs"
+        ],
+        "type": "object",
+        "properties": {
+          "liveId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "totalDanmaku": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "analyzedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/SentimentSummary"
+          },
+          "buckets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SentimentBucket"
+            }
+          },
+          "positiveHighlights": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SentimentHighlight"
+            }
+          },
+          "negativeHighlights": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SentimentHighlight"
+            }
+          },
+          "elapsedMs": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
       },
       "LiveEmojiResponse": {
         "required": [
@@ -33291,6 +35663,86 @@
           "total": {
             "type": "integer",
             "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "LiveTranscriptTaskStatusView": {
+        "required": [
+          "liveId",
+          "hasActiveTask",
+          "source",
+          "status",
+          "audioDurationMs",
+          "processedMs",
+          "progress",
+          "segmentCount"
+        ],
+        "type": "object",
+        "properties": {
+          "liveId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "hasActiveTask": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "jobId": {
+            "type": "string",
+            "nullable": true
+          },
+          "model": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "matchedBvid": {
+            "type": "string",
+            "nullable": true
+          },
+          "audioDurationMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "processedMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "progress": {
+            "type": "number",
+            "format": "double"
+          },
+          "segmentCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "processingMs": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "nextCheckAtMs": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "error": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -33486,6 +35938,53 @@
         },
         "additionalProperties": false
       },
+      "MediaProbeResult": {
+        "type": "object",
+        "properties": {
+          "formatName": {
+            "type": "string",
+            "nullable": true
+          },
+          "durationSec": {
+            "type": "number",
+            "format": "double"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "hasVideo": {
+            "type": "boolean"
+          },
+          "hasAudio": {
+            "type": "boolean"
+          },
+          "width": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "height": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "fps": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "videoCodec": {
+            "type": "string",
+            "nullable": true
+          },
+          "audioCodec": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "MergeDuplicateSongsModel": {
         "required": [
           "primaryKey",
@@ -33632,9 +36131,76 @@
           "SupportTicket"
         ]
       },
+      "OfflineJobView": {
+        "required": [
+          "jobId",
+          "liveId",
+          "status",
+          "fileName",
+          "language",
+          "audioDurationMs",
+          "processedMs",
+          "progress",
+          "segmentCount"
+        ],
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "liveId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "audioDurationMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "processedMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "progress": {
+            "type": "number",
+            "format": "double"
+          },
+          "segmentCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "processingMs": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "error": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "OrgAnalyzeChartPoint": {
         "required": [
           "income",
+          "incomeWithGuard",
+          "giftIncome",
+          "scIncome",
+          "guardIncome",
           "interactionCount",
           "danmakuCount",
           "payingUsers",
@@ -33644,6 +36210,22 @@
         "type": "object",
         "properties": {
           "income": {
+            "type": "number",
+            "format": "double"
+          },
+          "incomeWithGuard": {
+            "type": "number",
+            "format": "double"
+          },
+          "giftIncome": {
+            "type": "number",
+            "format": "double"
+          },
+          "scIncome": {
+            "type": "number",
+            "format": "double"
+          },
+          "guardIncome": {
             "type": "number",
             "format": "double"
           },
@@ -33673,16 +36255,38 @@
       "OrgAnalyzePeriodSummary": {
         "required": [
           "totalIncome",
+          "totalIncomeWithGuard",
+          "totalGiftIncome",
+          "totalSCIncome",
+          "totalGuardIncome",
           "totalInteractions",
           "totalDanmakuCount",
           "totalLiveMinutes",
+          "totalLives",
           "incomeTrend",
+          "incomeWithGuardTrend",
           "interactionTrend",
           "danmakuTrend"
         ],
         "type": "object",
         "properties": {
           "totalIncome": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalIncomeWithGuard": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalGiftIncome": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalSCIncome": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalGuardIncome": {
             "type": "number",
             "format": "double"
           },
@@ -33698,7 +36302,15 @@
             "type": "number",
             "format": "double"
           },
+          "totalLives": {
+            "type": "integer",
+            "format": "int32"
+          },
           "incomeTrend": {
+            "type": "number",
+            "format": "double"
+          },
+          "incomeWithGuardTrend": {
             "type": "number",
             "format": "double"
           },
@@ -33716,7 +36328,8 @@
       "OrgAnalyzeResponse": {
         "required": [
           "summary",
-          "chartData"
+          "chartData",
+          "streamerRanking"
         ],
         "type": "object",
         "properties": {
@@ -33728,6 +36341,92 @@
             "additionalProperties": {
               "$ref": "#/components/schemas/OrgAnalyzeChartPoint"
             }
+          },
+          "streamerRanking": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrgAnalyzeStreamerRankItem"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "OrgAnalyzeStreamerRankItem": {
+        "required": [
+          "streamerId",
+          "name",
+          "isLiving",
+          "totalIncome",
+          "totalIncomeWithGuard",
+          "totalGiftIncome",
+          "totalSCIncome",
+          "totalGuardIncome",
+          "danmakuCount",
+          "interactionCount",
+          "liveMinutes",
+          "liveCount",
+          "effectiveDays"
+        ],
+        "type": "object",
+        "properties": {
+          "streamerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "faceUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "groupId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "isLiving": {
+            "type": "boolean"
+          },
+          "totalIncome": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalIncomeWithGuard": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalGiftIncome": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalSCIncome": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalGuardIncome": {
+            "type": "number",
+            "format": "double"
+          },
+          "danmakuCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "interactionCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "liveMinutes": {
+            "type": "number",
+            "format": "double"
+          },
+          "liveCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "effectiveDays": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -33744,6 +36443,78 @@
           },
           "last30Days": {
             "$ref": "#/components/schemas/OrgAnalyzePeriodSummary"
+          },
+          "customRange": {
+            "$ref": "#/components/schemas/OrgAnalyzePeriodSummary"
+          }
+        },
+        "additionalProperties": false
+      },
+      "OrgGuardMemberItem": {
+        "required": [
+          "streamerId",
+          "streamerName",
+          "username",
+          "guardLevel",
+          "accompanyDays",
+          "lastUpdateTime"
+        ],
+        "type": "object",
+        "properties": {
+          "streamerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "streamerName": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "guardLevel": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "accompanyDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastUpdateTime": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false
+      },
+      "OrgGuardsSummary": {
+        "required": [
+          "totalGuards",
+          "governorCount",
+          "admiralCount",
+          "captainCount",
+          "monthGuardIncome"
+        ],
+        "type": "object",
+        "properties": {
+          "totalGuards": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "governorCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "admiralCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "captainCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "monthGuardIncome": {
+            "type": "number",
+            "format": "double"
           }
         },
         "additionalProperties": false
@@ -33757,7 +36528,9 @@
           "canViewRevenue",
           "memberCount",
           "streamerCount",
-          "liveStreamerCount"
+          "liveStreamerCount",
+          "permissions",
+          "isPublic"
         ],
         "type": "object",
         "properties": {
@@ -33797,6 +36570,33 @@
           "liveStreamerCount": {
             "type": "integer",
             "format": "int32"
+          },
+          "permissions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "presetKey": {
+            "type": "string",
+            "nullable": true
+          },
+          "allowedGroupIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "nullable": true
+          },
+          "slug": {
+            "type": "string",
+            "nullable": true
+          },
+          "avatarUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "isPublic": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -34055,6 +36855,41 @@
         },
         "additionalProperties": false
       },
+      "OrgLiveEventItem": {
+        "required": [
+          "time",
+          "name",
+          "message",
+          "type",
+          "num",
+          "price"
+        ],
+        "type": "object",
+        "properties": {
+          "time": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/EventDataTypes"
+          },
+          "num": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "price": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
       "OrgMemberRoles": {
         "enum": [
           0,
@@ -34069,6 +36904,201 @@
           "Member"
         ]
       },
+      "OrgMonthlyReportRow": {
+        "required": [
+          "streamer",
+          "isLiving",
+          "liveCount",
+          "activeDays",
+          "effectiveDays",
+          "liveMinutes",
+          "totalIncome",
+          "totalIncomeWithGuard",
+          "totalGiftIncome",
+          "totalSCIncome",
+          "totalGuardIncome",
+          "payingUsers",
+          "danmakuCount",
+          "interactionCount"
+        ],
+        "type": "object",
+        "properties": {
+          "streamer": {
+            "$ref": "#/components/schemas/ResponseUserBasicInfo"
+          },
+          "groupId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "groupName": {
+            "type": "string",
+            "nullable": true
+          },
+          "tags": {
+            "type": "string",
+            "nullable": true
+          },
+          "isLiving": {
+            "type": "boolean"
+          },
+          "liveCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "activeDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "effectiveDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "liveMinutes": {
+            "type": "number",
+            "format": "double"
+          },
+          "targetDays": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "targetMinutes": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "daysAchieved": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "minutesAchieved": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "totalIncome": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalIncomeWithGuard": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalGiftIncome": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalSCIncome": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalGuardIncome": {
+            "type": "number",
+            "format": "double"
+          },
+          "payingUsers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "danmakuCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "interactionCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastLiveAt": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "idleDays": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "OrgMonthlyReportSummary": {
+        "required": [
+          "totalStreamers",
+          "activeStreamers",
+          "targetAchievedStreamers",
+          "totalEffectiveDays",
+          "totalLives",
+          "totalLiveMinutes",
+          "totalIncome",
+          "totalIncomeWithGuard",
+          "totalGiftIncome",
+          "totalSCIncome",
+          "totalGuardIncome",
+          "totalDanmakuCount",
+          "totalInteractionCount",
+          "totalPayingUsers"
+        ],
+        "type": "object",
+        "properties": {
+          "totalStreamers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "activeStreamers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "targetAchievedStreamers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalEffectiveDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalLives": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalLiveMinutes": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalIncome": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalIncomeWithGuard": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalGiftIncome": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalSCIncome": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalGuardIncome": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalDanmakuCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalInteractionCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalPayingUsers": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
       "OrgPointGoodsItem": {
         "required": [
           "id",
@@ -34076,7 +37106,8 @@
           "price",
           "stock",
           "streamerId",
-          "status"
+          "status",
+          "type"
         ],
         "type": "object",
         "properties": {
@@ -34109,6 +37140,9 @@
           },
           "status": {
             "$ref": "#/components/schemas/GoodsStatus"
+          },
+          "type": {
+            "$ref": "#/components/schemas/GoodsTypes"
           }
         },
         "additionalProperties": false
@@ -34152,6 +37186,102 @@
           "completedOrders": {
             "type": "integer",
             "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "OrgPointUserItem": {
+        "required": [
+          "streamerId",
+          "name",
+          "point"
+        ],
+        "type": "object",
+        "properties": {
+          "streamerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "streamerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "ouId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "authId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "biliUid": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "name": {
+            "type": "string"
+          },
+          "point": {
+            "type": "number",
+            "format": "double"
+          },
+          "lastUpdateAt": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "OrgStreamerGuardSummary": {
+        "required": [
+          "streamer",
+          "totalGuards",
+          "governorCount",
+          "admiralCount",
+          "captainCount",
+          "monthGuardIncome"
+        ],
+        "type": "object",
+        "properties": {
+          "streamer": {
+            "$ref": "#/components/schemas/ResponseUserBasicInfo"
+          },
+          "groupId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "groupName": {
+            "type": "string",
+            "nullable": true
+          },
+          "totalGuards": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "governorCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "admiralCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "captainCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "monthGuardIncome": {
+            "type": "number",
+            "format": "double"
+          },
+          "lastSyncAt": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -34486,6 +37616,51 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/OrgPointGoodsItem"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "分页响应信封：code / message / data / pn / ps / total / more"
+      },
+      "PaginationResponseOfListOfOrgPointUserItem": {
+        "required": [
+          "code",
+          "data",
+          "more",
+          "pn",
+          "ps",
+          "total",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "ps": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pn": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrgPointUserItem"
             },
             "nullable": true
           }
@@ -36459,6 +39634,11 @@
           "description": {
             "type": "string",
             "nullable": true
+          },
+          "startTime": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -37034,6 +40214,56 @@
           },
           "expectedHash": {
             "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RequestOrgUpdateScheduleModel": {
+        "required": [
+          "streamerId",
+          "year",
+          "week",
+          "expectedVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "streamerId": {
+            "maximum": 2147483647,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "year": {
+            "maximum": 9999,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "week": {
+            "maximum": 53,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "day": {
+            "maximum": 6,
+            "minimum": 0,
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/ResponseScheduleDayModel"
+              }
+            },
+            "nullable": true
+          },
+          "expectedVersion": {
             "type": "string"
           }
         },
@@ -37747,6 +40977,20 @@
         },
         "additionalProperties": false
       },
+      "RequestTestOrgWebhook": {
+        "type": "object",
+        "properties": {
+          "webhookUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "webhookSecret": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "RequestTestPointModel": {
         "required": [
           "type"
@@ -37857,6 +41101,82 @@
           },
           "expressCompany": {
             "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RequestUpdateOrgPublicSettings": {
+        "required": [
+          "isPublic",
+          "showPublicSchedule",
+          "showPublicLiveStatus"
+        ],
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "nullable": true
+          },
+          "isPublic": {
+            "type": "boolean"
+          },
+          "avatarUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "bannerUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "publicTagline": {
+            "type": "string",
+            "nullable": true
+          },
+          "publicNotice": {
+            "type": "string",
+            "nullable": true
+          },
+          "showPublicSchedule": {
+            "type": "boolean"
+          },
+          "showPublicLiveStatus": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RequestUpdateOrgWebhook": {
+        "required": [
+          "clearSecret",
+          "webhookNotifyLiveStart",
+          "webhookNotifyLiveStop",
+          "webhookNotifyDailySummary",
+          "webhookRelayConfigured"
+        ],
+        "type": "object",
+        "properties": {
+          "webhookUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "webhookSecret": {
+            "type": "string",
+            "nullable": true
+          },
+          "clearSecret": {
+            "type": "boolean"
+          },
+          "webhookNotifyLiveStart": {
+            "type": "boolean"
+          },
+          "webhookNotifyLiveStop": {
+            "type": "boolean"
+          },
+          "webhookNotifyDailySummary": {
+            "type": "boolean"
+          },
+          "webhookRelayConfigured": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -39409,6 +42729,9 @@
           "title",
           "totalIncome",
           "totalIncomeWithGuard",
+          "totalGiftIncome",
+          "totalSCIncome",
+          "totalGuardIncome",
           "likeCount",
           "paymentCount",
           "interactionCount"
@@ -39464,6 +42787,18 @@
           "totalIncomeWithGuard": {
             "type": "number",
             "description": "收益",
+            "format": "double"
+          },
+          "totalGiftIncome": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalSCIncome": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalGuardIncome": {
+            "type": "number",
             "format": "double"
           },
           "likeCount": {
@@ -39913,7 +43248,8 @@
           "orgName",
           "ownerUserId",
           "allowPointManage",
-          "addedAt"
+          "addedAt",
+          "allowScheduleManage"
         ],
         "type": "object",
         "properties": {
@@ -39947,6 +43283,9 @@
             "type": "integer",
             "format": "int64",
             "nullable": true
+          },
+          "allowScheduleManage": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -40354,6 +43693,97 @@
         },
         "additionalProperties": false
       },
+      "ResponseOrgGroupModel": {
+        "required": [
+          "id",
+          "name",
+          "sortOrder",
+          "streamerCount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "streamerCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResponseOrgGuardsOverviewModel": {
+        "required": [
+          "summary",
+          "byStreamer",
+          "members"
+        ],
+        "type": "object",
+        "properties": {
+          "summary": {
+            "$ref": "#/components/schemas/OrgGuardsSummary"
+          },
+          "byStreamer": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrgStreamerGuardSummary"
+            }
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrgGuardMemberItem"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResponseOrgLiveDetailModel": {
+        "required": [
+          "streamer",
+          "live",
+          "paidEvents",
+          "recentDanmakus"
+        ],
+        "type": "object",
+        "properties": {
+          "streamer": {
+            "$ref": "#/components/schemas/ResponseUserBasicInfo"
+          },
+          "live": {
+            "$ref": "#/components/schemas/ResponseLiveInfoModel"
+          },
+          "paidEvents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrgLiveEventItem"
+            }
+          },
+          "recentDanmakus": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrgLiveEventItem"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "ResponseOrgLiveInfoModel": {
         "required": [
           "streamer",
@@ -40375,7 +43805,8 @@
           "user",
           "role",
           "canViewRevenue",
-          "joinedAt"
+          "joinedAt",
+          "permissions"
         ],
         "type": "object",
         "properties": {
@@ -40391,6 +43822,331 @@
           "joinedAt": {
             "type": "integer",
             "format": "int64"
+          },
+          "permissions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "presetKey": {
+            "type": "string",
+            "nullable": true
+          },
+          "allowedGroupIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResponseOrgMonthlyReportModel": {
+        "required": [
+          "year",
+          "month",
+          "from",
+          "to",
+          "minEffectiveMinutes",
+          "summary",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "month": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "from": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "to": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "minEffectiveMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/OrgMonthlyReportSummary"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrgMonthlyReportRow"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResponseOrgPublicPageModel": {
+        "required": [
+          "id",
+          "name",
+          "showPublicLiveStatus",
+          "showPublicSchedule",
+          "scheduleYear",
+          "scheduleWeek",
+          "groups",
+          "streamers",
+          "scheduleItems"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "avatarUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "bannerUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "publicTagline": {
+            "type": "string",
+            "nullable": true
+          },
+          "publicNotice": {
+            "type": "string",
+            "nullable": true
+          },
+          "showPublicLiveStatus": {
+            "type": "boolean"
+          },
+          "showPublicSchedule": {
+            "type": "boolean"
+          },
+          "scheduleYear": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "scheduleWeek": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResponseOrgGroupModel"
+            }
+          },
+          "streamers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResponseOrgPublicStreamerItem"
+            }
+          },
+          "scheduleItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResponseOrgPublicScheduleItem"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResponseOrgPublicScheduleItem": {
+        "required": [
+          "streamerId",
+          "streamerName",
+          "dayOfWeek"
+        ],
+        "type": "object",
+        "properties": {
+          "streamerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "streamerName": {
+            "type": "string"
+          },
+          "streamerFaceUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "groupId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "dayOfWeek": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "time": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "tag": {
+            "type": "string",
+            "nullable": true
+          },
+          "tagColor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResponseOrgPublicStreamerItem": {
+        "required": [
+          "id",
+          "name",
+          "isLiving"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "faceUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "biliUid": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "biliRoomId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "groupId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "groupName": {
+            "type": "string",
+            "nullable": true
+          },
+          "groupColor": {
+            "type": "string",
+            "nullable": true
+          },
+          "tags": {
+            "type": "string",
+            "nullable": true
+          },
+          "isLiving": {
+            "type": "boolean"
+          },
+          "liveTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "liveCoverUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "liveArea": {
+            "type": "string",
+            "nullable": true
+          },
+          "liveStartAt": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResponseOrgSettingsModel": {
+        "required": [
+          "orgId",
+          "isPublic",
+          "showPublicSchedule",
+          "showPublicLiveStatus",
+          "hasWebhookSecret",
+          "webhookNotifyLiveStart",
+          "webhookNotifyLiveStop",
+          "webhookNotifyDailySummary",
+          "webhookRelayConfigured"
+        ],
+        "type": "object",
+        "properties": {
+          "orgId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "slug": {
+            "type": "string",
+            "nullable": true
+          },
+          "isPublic": {
+            "type": "boolean"
+          },
+          "avatarUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "bannerUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "publicTagline": {
+            "type": "string",
+            "nullable": true
+          },
+          "publicNotice": {
+            "type": "string",
+            "nullable": true
+          },
+          "showPublicSchedule": {
+            "type": "boolean"
+          },
+          "showPublicLiveStatus": {
+            "type": "boolean"
+          },
+          "webhookUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "hasWebhookSecret": {
+            "type": "boolean"
+          },
+          "webhookNotifyLiveStart": {
+            "type": "boolean"
+          },
+          "webhookNotifyLiveStop": {
+            "type": "boolean"
+          },
+          "webhookNotifyDailySummary": {
+            "type": "boolean"
+          },
+          "webhookRelayConfigured": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -40468,7 +44224,9 @@
           "status",
           "allowPointManage",
           "addedAt",
-          "addedByUserId"
+          "addedByUserId",
+          "allowScheduleManage",
+          "isLiving"
         ],
         "type": "object",
         "properties": {
@@ -40497,6 +44255,120 @@
           "addedByUserId": {
             "type": "integer",
             "format": "int32"
+          },
+          "groupId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "allowScheduleManage": {
+            "type": "boolean"
+          },
+          "tags": {
+            "type": "string",
+            "nullable": true
+          },
+          "monthlyTargetDays": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "monthlyTargetMinutes": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "isLiving": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResponseOrgStreamerScheduleRow": {
+        "required": [
+          "streamer",
+          "allowScheduleManage",
+          "version",
+          "days"
+        ],
+        "type": "object",
+        "properties": {
+          "streamer": {
+            "$ref": "#/components/schemas/ResponseUserBasicInfo"
+          },
+          "groupId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "groupName": {
+            "type": "string",
+            "nullable": true
+          },
+          "groupColor": {
+            "type": "string",
+            "nullable": true
+          },
+          "allowScheduleManage": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "string"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/ResponseScheduleDayModel"
+              }
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResponseOrgWebhookResult": {
+        "required": [
+          "ok",
+          "statusCode",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "statusCode": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResponseOrgWeekScheduleModel": {
+        "required": [
+          "year",
+          "week",
+          "streamers"
+        ],
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "week": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "streamers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResponseOrgStreamerScheduleRow"
+            }
           }
         },
         "additionalProperties": false
@@ -41278,6 +45150,10 @@
             "type": "integer",
             "format": "int32"
           },
+          "streamerName": {
+            "type": "string",
+            "nullable": true
+          },
           "type": {
             "$ref": "#/components/schemas/GoodsTypes"
           },
@@ -41942,6 +45818,11 @@
           },
           "alreadyExists": {
             "type": "boolean"
+          },
+          "startTime": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -43069,6 +46950,72 @@
         "additionalProperties": false,
         "description": "统一响应信封：code / message / data"
       },
+      "ResponseResultOfKnowledgeOverviewSnapshot": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/KnowledgeOverviewSnapshot"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfKnowledgeSearchResult": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/KnowledgeSearchResult"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfKnowledgeSyncResult": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/KnowledgeSyncResult"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
       "ResponseResultOfListOfAPIFileModel": {
         "required": [
           "code",
@@ -43908,6 +47855,32 @@
         "additionalProperties": false,
         "description": "统一响应信封：code / message / data"
       },
+      "ResponseResultOfListOfResponseOrgGroupModel": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResponseOrgGroupModel"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
       "ResponseResultOfListOfResponseOrgLiveInfoModel": {
         "required": [
           "code",
@@ -44402,6 +48375,28 @@
         "additionalProperties": false,
         "description": "统一响应信封：code / message / data"
       },
+      "ResponseResultOfLiveDanmakuSentimentReport": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/LiveDanmakuSentimentReport"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
       "ResponseResultOfLiveEmojiResponse": {
         "required": [
           "code",
@@ -44419,6 +48414,50 @@
           },
           "data": {
             "$ref": "#/components/schemas/LiveEmojiResponse"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfLiveTranscriptTaskStatusView": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/LiveTranscriptTaskStatusView"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfMediaProbeResult": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/MediaProbeResult"
           }
         },
         "additionalProperties": false,
@@ -44532,6 +48571,28 @@
         "additionalProperties": false,
         "description": "统一响应信封：code / message / data"
       },
+      "ResponseResultOfOfflineJobView": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/OfflineJobView"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
       "ResponseResultOfOrgAnalyzeResponse": {
         "required": [
           "code",
@@ -44637,6 +48698,28 @@
           },
           "data": {
             "$ref": "#/components/schemas/OrgJoinResponseModel"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfOrgPointGoodsItem": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/OrgPointGoodsItem"
           }
         },
         "additionalProperties": false,
@@ -45820,6 +49903,138 @@
         "additionalProperties": false,
         "description": "统一响应信封：code / message / data"
       },
+      "ResponseResultOfResponseOrgGroupModel": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ResponseOrgGroupModel"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfResponseOrgGuardsOverviewModel": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ResponseOrgGuardsOverviewModel"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfResponseOrgLiveDetailModel": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ResponseOrgLiveDetailModel"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfResponseOrgMonthlyReportModel": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ResponseOrgMonthlyReportModel"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfResponseOrgPublicPageModel": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ResponseOrgPublicPageModel"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfResponseOrgSettingsModel": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ResponseOrgSettingsModel"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
       "ResponseResultOfResponseOrgStreamerDetailModel": {
         "required": [
           "code",
@@ -45837,6 +50052,50 @@
           },
           "data": {
             "$ref": "#/components/schemas/ResponseOrgStreamerDetailModel"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfResponseOrgWebhookResult": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ResponseOrgWebhookResult"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfResponseOrgWeekScheduleModel": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ResponseOrgWeekScheduleModel"
           }
         },
         "additionalProperties": false,
@@ -48768,6 +53027,126 @@
         },
         "additionalProperties": false
       },
+      "SentimentBucket": {
+        "required": [
+          "startAt",
+          "endAt",
+          "label",
+          "count",
+          "positive",
+          "neutral",
+          "negative",
+          "avgPolarity"
+        ],
+        "type": "object",
+        "properties": {
+          "startAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "endAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "label": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "positive": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "neutral": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "negative": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "avgPolarity": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SentimentHighlight": {
+        "required": [
+          "timeMs",
+          "senderName",
+          "text",
+          "label",
+          "polarity"
+        ],
+        "type": "object",
+        "properties": {
+          "timeMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "senderName": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "polarity": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SentimentSummary": {
+        "required": [
+          "positive",
+          "neutral",
+          "negative",
+          "positiveRatio",
+          "neutralRatio",
+          "negativeRatio",
+          "avgPolarity"
+        ],
+        "type": "object",
+        "properties": {
+          "positive": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "neutral": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "negative": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "positiveRatio": {
+            "type": "number",
+            "format": "double"
+          },
+          "neutralRatio": {
+            "type": "number",
+            "format": "double"
+          },
+          "negativeRatio": {
+            "type": "number",
+            "format": "double"
+          },
+          "avgPolarity": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
       "ServiceAnswer": {
         "required": [
           "fieldId",
@@ -49128,7 +53507,12 @@
           "allowSkipCommand",
           "skipPrefix",
           "allowCancelCommand",
-          "cancelPrefix"
+          "cancelPrefix",
+          "pauseOnLiveRequestKaraoke",
+          "pauseOnLiveRequestSinging",
+          "liveRequestIdleAction",
+          "liveRequestResumeDelaySec",
+          "liveRequestFadeMs"
         ],
         "type": "object",
         "properties": {
@@ -49222,6 +53606,23 @@
           },
           "cancelPrefix": {
             "type": "string"
+          },
+          "pauseOnLiveRequestKaraoke": {
+            "type": "boolean"
+          },
+          "pauseOnLiveRequestSinging": {
+            "type": "boolean"
+          },
+          "liveRequestIdleAction": {
+            "type": "string"
+          },
+          "liveRequestResumeDelaySec": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "liveRequestFadeMs": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -51708,6 +56109,23 @@
           },
           "canViewRevenue": {
             "type": "boolean"
+          },
+          "permissions": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "presetKey": {
+            "type": "string",
+            "nullable": true
+          },
+          "allowedGroupIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -51786,6 +56204,26 @@
         },
         "additionalProperties": false
       },
+      "UpdateOrgPointGoodsStatusModel": {
+        "required": [
+          "ids",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "status": {
+            "$ref": "#/components/schemas/GoodsStatus"
+          }
+        },
+        "additionalProperties": false
+      },
       "UpdateOrgServiceOrderModel": {
         "required": [
           "orderId"
@@ -51821,7 +56259,8 @@
       },
       "UpdateOrgStreamerModel": {
         "required": [
-          "targetStreamerUserId"
+          "targetStreamerUserId",
+          "clearGroup"
         ],
         "type": "object",
         "properties": {
@@ -51834,6 +56273,28 @@
           },
           "note": {
             "type": "string",
+            "nullable": true
+          },
+          "groupId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "clearGroup": {
+            "type": "boolean"
+          },
+          "tags": {
+            "type": "string",
+            "nullable": true
+          },
+          "monthlyTargetDays": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "monthlyTargetMinutes": {
+            "type": "integer",
+            "format": "int32",
             "nullable": true
           }
         },
@@ -51895,6 +56356,10 @@
         "properties": {
           "allowPointManage": {
             "type": "boolean"
+          },
+          "allowScheduleManage": {
+            "type": "boolean",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -52028,6 +56493,79 @@
           "done": {
             "type": "boolean",
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "UpsertOrgGroupModel": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "UpsertOrgPointGoodsModel": {
+        "required": [
+          "streamerId",
+          "name",
+          "price",
+          "type",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "streamerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "content": {
+            "type": "string",
+            "nullable": true
+          },
+          "price": {
+            "type": "number",
+            "format": "double"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "type": {
+            "$ref": "#/components/schemas/GoodsTypes"
+          },
+          "status": {
+            "$ref": "#/components/schemas/GoodsStatus"
           }
         },
         "additionalProperties": false
@@ -52334,6 +56872,12 @@
             "type": "integer",
             "description": "多 P 视频推荐分 P（默认第 1 P）。",
             "format": "int32"
+          },
+          "startTime": {
+            "type": "integer",
+            "description": "推荐起始播放时间（秒，null 表示从头播放）。",
+            "format": "int32",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -52446,6 +56990,11 @@
           },
           "description": {
             "type": "string",
+            "nullable": true
+          },
+          "startTime": {
+            "type": "integer",
+            "format": "int32",
             "nullable": true
           }
         },
@@ -53396,6 +57945,9 @@
     },
     {
       "name": "SupportTicket"
+    },
+    {
+      "name": "AiTools"
     },
     {
       "name": "TTS"

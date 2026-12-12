@@ -11,6 +11,8 @@ export type GetApiOrgOrgIdPointsOrdersParams = {
   streamerId?: number
   customerId?: number
   status?: PointOrderStatus
+  from?: number
+  to?: number
   page?: number
   pageSize?: number
 }

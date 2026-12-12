@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FileSpreadsheet, Image as ImageIcon, Mic, MicOff, Send, Square, X } from 'lucide-vue-next'
+import { ArrowUp, FileSpreadsheet, Image as ImageIcon, Mic, MicOff, Square, X } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { useFilePicker, validatePickedFiles } from '@/shared/composables/useFilePicker'
@@ -25,11 +25,19 @@ const text = computed({
     store.draftText = val
   },
 })
-/** 待发送图片 (base64 data URL) */
 const images = computed(() => store.draftImages)
-/** 待发送文本/表格文件 (CSV / TXT / JSON / MD) */
 const attachments = computed(() => store.draftAttachments)
 const textareaRef = ref<{ $el?: HTMLElement; focus?: () => void } | null>(null)
+
+const MAX_IMAGES = 5
+const MAX_IMAGE_SIZE = 8 * 1024 * 1024
+const MAX_ATTACHMENTS = 3
+const MAX_ATTACHMENT_SIZE = 512 * 1024
+const TEXT_EXT_RE = /\.(?:csv|txt|md|json|tsv)$/i
+
+const canSubmit = computed(
+  () => !props.loading && Boolean(text.value.trim() || images.value.length || attachments.value.length),
+)
 
 function resolveNativeTextarea(): HTMLTextAreaElement | null {
   const el = textareaRef.value?.$el
@@ -41,7 +49,7 @@ function resizeTextarea() {
   const el = resolveNativeTextarea()
   if (!el) return
   el.style.height = 'auto'
-  const nextHeight = Math.min(Math.max(el.scrollHeight, 38), 144)
+  const nextHeight = Math.min(Math.max(el.scrollHeight, 44), 168)
   el.style.height = `${nextHeight}px`
 }
 
@@ -64,30 +72,6 @@ async function fill(value: string) {
     el.scrollTop = el.scrollHeight
   } else {
     textareaRef.value?.focus?.()
-  }
-}
-
-defineExpose({ fill })
-
-const MAX_IMAGES = 5
-const MAX_IMAGE_SIZE = 8 * 1024 * 1024
-const MAX_ATTACHMENTS = 3
-const MAX_ATTACHMENT_SIZE = 512 * 1024
-
-function submit() {
-  const value = text.value.trim()
-  if ((!value && !images.value.length && !attachments.value.length) || props.loading) return
-  emit('send', value, [...images.value], [...attachments.value])
-  store.draftText = ''
-  store.draftImages = []
-  store.draftAttachments = []
-  void nextTick(resizeTextarea)
-}
-
-function onKeydown(e: KeyboardEvent) {
-  if (e.key === 'Enter' && !e.shiftKey) {
-    e.preventDefault()
-    submit()
   }
 }
 
@@ -128,6 +112,53 @@ async function addTextAttachments(files: File[]) {
       content,
       mimeType: file.type || 'text/plain',
     })
+  }
+}
+
+async function handleDroppedFiles(files: File[]) {
+  const imgFiles: File[] = []
+  const textFiles: File[] = []
+  let skipped = 0
+
+  for (const f of files) {
+    if (f.type.startsWith('image/')) {
+      imgFiles.push(f)
+    } else if (
+      TEXT_EXT_RE.test(f.name) ||
+      f.type === 'text/csv' ||
+      f.type === 'text/plain' ||
+      f.type === 'application/json'
+    ) {
+      textFiles.push(f)
+    } else {
+      skipped++
+    }
+  }
+
+  if (imgFiles.length) await addImages(imgFiles)
+  if (textFiles.length) await addTextAttachments(textFiles)
+  if (skipped > 0) {
+    toast.warning(`仅支持图片或 CSV/TXT/MD/JSON/TSV 文件，已跳过 ${skipped} 个文件`)
+  }
+}
+
+defineExpose({ fill, handleDroppedFiles })
+
+function submit() {
+  const value = text.value.trim()
+  if ((!value && !images.value.length && !attachments.value.length) || props.loading) return
+  emit('send', value, [...images.value], [...attachments.value])
+  store.draftText = ''
+  store.draftImages = []
+  store.draftAttachments = []
+  void nextTick(resizeTextarea)
+}
+
+function onKeydown(e: KeyboardEvent) {
+  if (e.isComposing || e.keyCode === 229) return
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault()
+    submit()
   }
 }
 
@@ -182,7 +213,7 @@ let recognition: any = null
 let speechBaseText = ''
 
 function toggleSpeech() {
-  if (!speechSupported || props.loading) return
+  if (!speechSupported) return
   if (listening.value) {
     recognition?.stop()
     return
@@ -214,15 +245,18 @@ onBeforeUnmount(() => recognition?.abort())
 </script>
 
 <template>
-  <div class="flex flex-col gap-2">
+  <div
+    class="rounded-2xl border border-border/90 bg-card shadow-xs transition-colors focus-within:border-brand/65 focus-within:ring-2 focus-within:ring-brand/12"
+  >
+    <!-- 附件预览条 -->
     <div
       v-if="images.length || attachments.length"
-      class="flex flex-wrap items-center gap-2 py-1"
+      class="flex flex-wrap items-center gap-2 px-3 pt-2.5 pb-1"
     >
       <div
         v-for="(img, i) in images"
         :key="`img-${i}`"
-        class="relative shrink-0 size-14 rounded-md overflow-hidden border border-border"
+        class="relative shrink-0 size-14 rounded-lg overflow-hidden border border-border"
       >
         <ImagePreview
           :src="img"
@@ -261,7 +295,7 @@ onBeforeUnmount(() => recognition?.abort())
       <div
         v-for="(att, i) in attachments"
         :key="`att-${i}`"
-        class="inline-flex items-center gap-1.5 max-w-[200px] px-2 py-1 rounded-md border border-border bg-muted/60 text-xs text-foreground"
+        class="inline-flex items-center gap-1.5 max-w-[220px] px-2.5 py-1 rounded-lg border border-border/80 bg-muted/50 text-xs text-foreground"
       >
         <FileSpreadsheet class="size-3.5 text-brand shrink-0" />
         <span class="truncate">{{ att.name }}</span>
@@ -277,86 +311,105 @@ onBeforeUnmount(() => recognition?.abort())
       </div>
     </div>
 
-    <div class="flex gap-1.5 items-end">
-      <SimpleTooltip :content="`添加图片 (可粘贴截图)，最多 ${MAX_IMAGES} 张`">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          class="rounded-full text-muted-foreground shrink-0"
-          aria-label="添加图片"
-          :disabled="loading || images.length >= MAX_IMAGES"
-          @click="openImagePicker()"
+    <!-- 输入区 -->
+    <Textarea
+      ref="textareaRef"
+      v-model="text"
+      rows="1"
+      placeholder="描述需求，支持粘贴截图或拖入 CSV / 文本文件…"
+      class="w-full min-h-[44px] max-h-[168px] resize-none border-0 bg-transparent shadow-none px-3.5 pt-3 pb-1.5 text-[13.5px] leading-relaxed focus-visible:ring-0 focus-visible:border-0"
+      @keydown="onKeydown"
+      @paste="onPaste"
+    />
+
+    <!-- 底部工具栏 -->
+    <div class="flex items-center justify-between gap-2 px-2.5 pb-2 pt-0.5">
+      <div class="flex items-center gap-0.5">
+        <SimpleTooltip :content="`添加图片（可粘贴或拖入），最多 ${MAX_IMAGES} 张`">
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            class="rounded-lg text-muted-foreground hover:text-foreground"
+            aria-label="添加图片"
+            :disabled="images.length >= MAX_IMAGES"
+            @click="openImagePicker()"
+          >
+            <ImageIcon class="size-4" />
+          </Button>
+        </SimpleTooltip>
+
+        <SimpleTooltip :content="`上传 CSV / TXT / JSON / MD 文件，最多 ${MAX_ATTACHMENTS} 个`">
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            class="rounded-lg text-muted-foreground hover:text-foreground"
+            aria-label="上传文本或表格文件"
+            :disabled="attachments.length >= MAX_ATTACHMENTS"
+            @click="openFilePicker()"
+          >
+            <FileSpreadsheet class="size-4" />
+          </Button>
+        </SimpleTooltip>
+
+        <SimpleTooltip
+          v-if="speechSupported"
+          :content="listening ? '停止语音输入' : '语音输入'"
         >
-          <ImageIcon class="size-4" />
-        </Button>
-      </SimpleTooltip>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            class="rounded-lg text-muted-foreground hover:text-foreground"
+            :class="{ 'composer-mic-on text-brand!': listening }"
+            aria-label="语音输入"
+            @click="toggleSpeech"
+          >
+            <MicOff
+              v-if="listening"
+              class="size-4"
+            />
+            <Mic
+              v-else
+              class="size-4"
+            />
+          </Button>
+        </SimpleTooltip>
+      </div>
 
-      <SimpleTooltip :content="`上传 CSV/TXT/JSON/MD 文件 (歌单/发货单/排班)，最多 ${MAX_ATTACHMENTS} 个`">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          class="rounded-full text-muted-foreground shrink-0"
-          aria-label="上传文本或表格文件"
-          :disabled="loading || attachments.length >= MAX_ATTACHMENTS"
-          @click="openFilePicker()"
+      <div class="flex items-center gap-2">
+        <span class="text-[11px] text-muted-foreground/70 hidden sm:inline select-none">
+          Enter 发送 · Shift+Enter 换行
+        </span>
+
+        <SimpleTooltip
+          v-if="loading"
+          content="停止生成"
         >
-          <FileSpreadsheet class="size-4" />
-        </Button>
-      </SimpleTooltip>
+          <Button
+            variant="destructive"
+            size="icon-xs"
+            class="rounded-lg"
+            aria-label="停止生成"
+            @click="emit('stop')"
+          >
+            <Square class="size-3.5 fill-current" />
+          </Button>
+        </SimpleTooltip>
 
-      <SimpleTooltip
-        v-if="speechSupported"
-        :content="listening ? '点击停止语音输入' : '语音输入 (说话转文字)'"
-      >
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          class="rounded-full text-muted-foreground shrink-0"
-          :class="{ 'composer-mic-on text-primary!': listening }"
-          aria-label="语音输入"
-          :disabled="loading"
-          @click="toggleSpeech"
+        <SimpleTooltip
+          v-else
+          content="发送"
         >
-          <MicOff
-            v-if="listening"
-            class="size-4"
-          />
-          <Mic
-            v-else
-            class="size-4"
-          />
-        </Button>
-      </SimpleTooltip>
-
-      <Textarea
-        ref="textareaRef"
-        v-model="text"
-        rows="1"
-        placeholder="描述需求，粘贴截图或上传 CSV/文本文件"
-        :disabled="loading"
-        class="flex-1 min-w-0 min-h-[38px] max-h-36 resize-none py-2 leading-5 bg-inset/70"
-        @keydown="onKeydown"
-        @paste="onPaste"
-      />
-
-      <Button
-        v-if="loading"
-        variant="destructive"
-        class="h-[38px] px-3 flex items-center gap-1 shrink-0"
-        @click="emit('stop')"
-      >
-        <Square class="size-3.5" />
-        停止
-      </Button>
-      <Button
-        v-else
-        class="h-[38px] px-3 flex items-center gap-1 shrink-0"
-        :disabled="!text.trim() && !images.length && !attachments.length"
-        @click="submit"
-      >
-        <Send class="size-3.5" />
-        发送
-      </Button>
+          <Button
+            size="icon-xs"
+            class="rounded-lg"
+            aria-label="发送消息"
+            :disabled="!canSubmit"
+            @click="submit"
+          >
+            <ArrowUp class="size-4" />
+          </Button>
+        </SimpleTooltip>
+      </div>
     </div>
   </div>
 </template>
@@ -372,8 +425,8 @@ onBeforeUnmount(() => recognition?.abort())
     opacity: 1;
   }
   50% {
-    transform: scale(1.15);
-    opacity: 0.75;
+    transform: scale(1.12);
+    opacity: 0.72;
   }
 }
 </style>

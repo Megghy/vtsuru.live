@@ -20,4 +20,14 @@ export interface OrgInfoModel {
   memberCount: number
   streamerCount: number
   liveStreamerCount: number
+  permissions: number
+  /** @nullable */
+  presetKey?: string | null
+  /** @nullable */
+  allowedGroupIds?: number[] | null
+  /** @nullable */
+  slug?: string | null
+  /** @nullable */
+  avatarUrl?: string | null
+  isPublic: boolean
 }

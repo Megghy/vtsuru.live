@@ -470,7 +470,6 @@ async function handleFallbackChange(value: boolean) {
             entity-type="auto_action"
             :entity-id="currentMenuKey"
             entity-label="自动操作规则"
-            display-mode="dock"
           />
 
           <Button

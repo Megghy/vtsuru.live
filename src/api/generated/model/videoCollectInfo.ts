@@ -21,4 +21,9 @@ export interface VideoCollectInfo {
   watched: boolean
   /** 多 P 视频推荐分 P（默认第 1 P）。 */
   page: number
+  /**
+   * 推荐起始播放时间（秒，null 表示从头播放）。
+   * @nullable
+   */
+  startTime?: number | null
 }

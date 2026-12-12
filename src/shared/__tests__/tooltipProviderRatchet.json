@@ -1,5 +1,4 @@
 {
-  "domains/assistant/components/AssistantMessageList.vue": 1,
   "apps/client/components/autoaction/ActionHistoryViewer.vue": 2,
   "apps/client/components/autoaction/ActionList.vue": 1,
   "apps/client/components/autoaction/settings/CheckInSettings.vue": 1,

@@ -6,9 +6,11 @@
  * OpenAPI spec version: v1
  */
 import type { OrgAnalyzeResponseChartData } from './orgAnalyzeResponseChartData'
+import type { OrgAnalyzeStreamerRankItem } from './orgAnalyzeStreamerRankItem'
 import type { OrgAnalyzeSummary } from './orgAnalyzeSummary'
 
 export interface OrgAnalyzeResponse {
   summary: OrgAnalyzeSummary
   chartData: OrgAnalyzeResponseChartData
+  streamerRanking: OrgAnalyzeStreamerRankItem[]
 }

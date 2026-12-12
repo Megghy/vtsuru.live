@@ -8,4 +8,8 @@
 
 export type GetApiOrgOrgIdAnalyzeParams = {
   days?: number
+  from?: number
+  to?: number
+  groupId?: number
+  streamerId?: number
 }

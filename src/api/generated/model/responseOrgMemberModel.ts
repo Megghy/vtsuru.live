@@ -13,4 +13,9 @@ export interface ResponseOrgMemberModel {
   role: OrgMemberRoles
   canViewRevenue: boolean
   joinedAt: number
+  permissions: number
+  /** @nullable */
+  presetKey?: string | null
+  /** @nullable */
+  allowedGroupIds?: number[] | null
 }

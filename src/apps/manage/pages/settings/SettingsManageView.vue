@@ -155,7 +155,6 @@ async function updateEmailFlag(key: keyof SettingSendEmail, checked: boolean) {
           entity-type="setting"
           entity-id="system"
           entity-label="系统设置"
-          display-mode="dock"
         />
       </CardHeader>
       <CardContent class="grid gap-2 sm:grid-cols-2">

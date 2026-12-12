@@ -215,7 +215,6 @@ onBeforeUnmount(revokePendingImages)
                 :entity-label="`提问 #${useQB.currentQuestion.id}`"
                 :extra="{ question: (useQB.currentQuestion.question?.message || '').slice(0, 120) }"
                 :prompt="`帮我按我的人设口吻为提问 #${useQB.currentQuestion.id} 起草一条回复`"
-                display-mode="dock"
                 @before-open="show = false"
               />
             </div>

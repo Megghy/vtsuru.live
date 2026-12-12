@@ -298,7 +298,6 @@ onMounted(() => {
             :entity-id="activePreset"
             :entity-label="`数据分析 (${activePreset})`"
             :prompt="`帮我深度解读最近周期 (${activePreset}) 的直播收益、互动与粉丝增长趋势，找出亮点和改进建议`"
-            display-mode="dock"
           />
 
           <Button

@@ -7,20 +7,27 @@ import { vtsuruMutator } from '../../orval-mutator'
  * OpenAPI spec version: v1
  */
 import type {
+  AdjustOrgUserPointModel,
   CreateOrgInviteModel,
   CreateOrgModel,
   CreateOrgStreamerInviteModel,
   GetApiOrgInvitePreviewParams,
   GetApiOrgOrgIdAnalyzeParams,
   GetApiOrgOrgIdAuditParams,
+  GetApiOrgOrgIdGuardsParams,
+  GetApiOrgOrgIdLivesLiveIdDetailParams,
   GetApiOrgOrgIdLivesParams,
   GetApiOrgOrgIdPointsGoodsParams,
   GetApiOrgOrgIdPointsOrdersParams,
   GetApiOrgOrgIdPointsSettingsDetailParams,
   GetApiOrgOrgIdPointsStatsParams,
+  GetApiOrgOrgIdPointsUsersParams,
+  GetApiOrgOrgIdReportMonthlyParams,
+  GetApiOrgOrgIdSchedulesParams,
   GetApiOrgOrgIdStreamersParams,
   GetApiOrgOrgIdStreamersStreamerUserIdDetailParams,
   PaginationResponseOfListOfOrgPointGoodsItem,
+  PaginationResponseOfListOfOrgPointUserItem,
   PaginationResponseOfListOfResponsePointOrder2OwnerModel,
   PostApiOrgInviteMemberAcceptParams,
   PostApiOrgInviteMemberRejectParams,
@@ -28,14 +35,23 @@ import type {
   PostApiOrgInviteStreamerRejectParams,
   PostApiOrgOrgIdInvitesRevokeParams,
   PostApiOrgOrgIdPointsSettingsUpdateParams,
+  PostApiOrgOrgIdWebhookSendSummaryParams,
   RemoveOrgMemberModel,
   RemoveOrgStreamerModel,
+  RequestBatchUpdateExpressModel,
+  RequestOrgUpdateScheduleModel,
+  RequestTestOrgWebhook,
+  RequestUpdateOrgPublicSettings,
+  RequestUpdateOrgWebhook,
   ResponseResult,
+  ResponseResultOfDecimal,
+  ResponseResultOfInt32,
   ResponseResultOfInt32Array,
   ResponseResultOfListOfOrgInfoModel,
   ResponseResultOfListOfOrgInviteMemberListItem,
   ResponseResultOfListOfOrgInviteStreamerListItem,
   ResponseResultOfListOfResponseMyAuthorizedOrgModel,
+  ResponseResultOfListOfResponseOrgGroupModel,
   ResponseResultOfListOfResponseOrgLiveInfoModel,
   ResponseResultOfListOfResponseOrgMemberModel,
   ResponseResultOfListOfResponseOrgStreamerModel,
@@ -44,10 +60,21 @@ import type {
   ResponseResultOfOrgInvitePreviewModel,
   ResponseResultOfOrgInviteResponseModel,
   ResponseResultOfOrgJoinResponseModel,
+  ResponseResultOfOrgPointGoodsItem,
   ResponseResultOfOrgPointStatsModel,
+  ResponseResultOfResponseBatchUpdateExpressResult,
   ResponseResultOfResponseOrgAuditListModel,
+  ResponseResultOfResponseOrgGroupModel,
+  ResponseResultOfResponseOrgGuardsOverviewModel,
+  ResponseResultOfResponseOrgLiveDetailModel,
+  ResponseResultOfResponseOrgMonthlyReportModel,
+  ResponseResultOfResponseOrgPublicPageModel,
+  ResponseResultOfResponseOrgSettingsModel,
   ResponseResultOfResponseOrgStreamerDetailModel,
+  ResponseResultOfResponseOrgWebhookResult,
+  ResponseResultOfResponseOrgWeekScheduleModel,
   ResponseResultOfResponsePointOrder2OwnerModel,
+  ResponseResultOfResponseScheduleModel,
   ResponseResultOfSettingPoint,
   SettingPoint,
   TransferOrgOwnerModel,
@@ -56,9 +83,12 @@ import type {
   UpdateOrgModel,
   UpdateOrgOrderExpressModel,
   UpdateOrgOrdersStatusModel,
+  UpdateOrgPointGoodsStatusModel,
   UpdateOrgServiceOrderModel,
   UpdateOrgStreamerModel,
   UpdateStreamerSelfPermissionModel,
+  UpsertOrgGroupModel,
+  UpsertOrgPointGoodsModel,
 } from '../model'
 
 export const getGetApiOrgOrgIdUrl = (orgId: number) => {
@@ -136,6 +166,123 @@ export const postApiOrgOrgIdDissolve = async (
   return vtsuruMutator<ResponseResult>(getPostApiOrgOrgIdDissolveUrl(orgId), {
     ...options,
     method: 'POST',
+  })
+}
+
+export const getGetApiOrgOrgIdGroupsUrl = (orgId: number) => {
+  return `/api/org/${orgId}/groups`
+}
+
+export const getApiOrgOrgIdGroups = async (
+  orgId: number,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfListOfResponseOrgGroupModel> => {
+  return vtsuruMutator<ResponseResultOfListOfResponseOrgGroupModel>(getGetApiOrgOrgIdGroupsUrl(orgId), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiOrgOrgIdGroupsUrl = (orgId: number) => {
+  return `/api/org/${orgId}/groups`
+}
+
+export const postApiOrgOrgIdGroups = async (
+  orgId: number,
+  upsertOrgGroupModel?: UpsertOrgGroupModel,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseOrgGroupModel> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponseOrgGroupModel>(getPostApiOrgOrgIdGroupsUrl(orgId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(upsertOrgGroupModel),
+  })
+}
+
+export const getPostApiOrgOrgIdGroupsGroupIdDeleteUrl = (orgId: number, groupId: number) => {
+  return `/api/org/${orgId}/groups/${groupId}/delete`
+}
+
+export const postApiOrgOrgIdGroupsGroupIdDelete = async (
+  orgId: number,
+  groupId: number,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResult> => {
+  return vtsuruMutator<ResponseResult>(getPostApiOrgOrgIdGroupsGroupIdDeleteUrl(orgId, groupId), {
+    ...options,
+    method: 'POST',
+  })
+}
+
+export const getPostApiOrgOrgIdGroupsGroupIdUpdateUrl = (orgId: number, groupId: number) => {
+  return `/api/org/${orgId}/groups/${groupId}/update`
+}
+
+export const postApiOrgOrgIdGroupsGroupIdUpdate = async (
+  orgId: number,
+  groupId: number,
+  upsertOrgGroupModel?: UpsertOrgGroupModel,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResult> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResult>(getPostApiOrgOrgIdGroupsGroupIdUpdateUrl(orgId, groupId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(upsertOrgGroupModel),
+  })
+}
+
+export const getGetApiOrgOrgIdGuardsUrl = (orgId: number, params?: GetApiOrgOrgIdGuardsParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0 ? `/api/org/${orgId}/guards?${stringifiedParams}` : `/api/org/${orgId}/guards`
+}
+
+export const getApiOrgOrgIdGuards = async (
+  orgId: number,
+  params?: GetApiOrgOrgIdGuardsParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseOrgGuardsOverviewModel> => {
+  return vtsuruMutator<ResponseResultOfResponseOrgGuardsOverviewModel>(getGetApiOrgOrgIdGuardsUrl(orgId, params), {
+    ...options,
+    method: 'GET',
   })
 }
 
@@ -295,6 +442,41 @@ export const getApiOrgOrgIdLives = async (
   })
 }
 
+export const getGetApiOrgOrgIdLivesLiveIdDetailUrl = (
+  orgId: number,
+  liveId: string,
+  params?: GetApiOrgOrgIdLivesLiveIdDetailParams,
+) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/org/${orgId}/lives/${liveId}/detail?${stringifiedParams}`
+    : `/api/org/${orgId}/lives/${liveId}/detail`
+}
+
+export const getApiOrgOrgIdLivesLiveIdDetail = async (
+  orgId: number,
+  liveId: string,
+  params?: GetApiOrgOrgIdLivesLiveIdDetailParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseOrgLiveDetailModel> => {
+  return vtsuruMutator<ResponseResultOfResponseOrgLiveDetailModel>(
+    getGetApiOrgOrgIdLivesLiveIdDetailUrl(orgId, liveId, params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  )
+}
+
 export const getPostApiOrgOrgIdMemberPermissionUrl = (orgId: number) => {
   return `/api/org/${orgId}/member/permission`
 }
@@ -429,6 +611,68 @@ export const getApiOrgOrgIdPointsGoods = async (
   })
 }
 
+export const getPostApiOrgOrgIdPointsGoodsStatusUrl = (orgId: number) => {
+  return `/api/org/${orgId}/points/goods/status`
+}
+
+export const postApiOrgOrgIdPointsGoodsStatus = async (
+  orgId: number,
+  updateOrgPointGoodsStatusModel?: UpdateOrgPointGoodsStatusModel,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfInt32> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfInt32>(getPostApiOrgOrgIdPointsGoodsStatusUrl(orgId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateOrgPointGoodsStatusModel),
+  })
+}
+
+export const getPostApiOrgOrgIdPointsGoodsUpsertUrl = (orgId: number) => {
+  return `/api/org/${orgId}/points/goods/upsert`
+}
+
+export const postApiOrgOrgIdPointsGoodsUpsert = async (
+  orgId: number,
+  upsertOrgPointGoodsModel?: UpsertOrgPointGoodsModel,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfOrgPointGoodsItem> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfOrgPointGoodsItem>(getPostApiOrgOrgIdPointsGoodsUpsertUrl(orgId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(upsertOrgPointGoodsModel),
+  })
+}
+
 export const getGetApiOrgOrgIdPointsOrdersUrl = (orgId: number, params?: GetApiOrgOrgIdPointsOrdersParams) => {
   const normalizedParams = new URLSearchParams()
 
@@ -455,6 +699,40 @@ export const getApiOrgOrgIdPointsOrders = async (
     {
       ...options,
       method: 'GET',
+    },
+  )
+}
+
+export const getPostApiOrgOrgIdPointsOrdersBatchExpressUrl = (orgId: number) => {
+  return `/api/org/${orgId}/points/orders/batch-express`
+}
+
+export const postApiOrgOrgIdPointsOrdersBatchExpress = async (
+  orgId: number,
+  requestBatchUpdateExpressModel?: RequestBatchUpdateExpressModel,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseBatchUpdateExpressResult> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponseBatchUpdateExpressResult>(
+    getPostApiOrgOrgIdPointsOrdersBatchExpressUrl(orgId),
+    {
+      ...options,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+      body: JSON.stringify(requestBatchUpdateExpressModel),
     },
   )
 }
@@ -656,6 +934,197 @@ export const getApiOrgOrgIdPointsStats = async (
   return vtsuruMutator<ResponseResultOfOrgPointStatsModel>(getGetApiOrgOrgIdPointsStatsUrl(orgId, params), {
     ...options,
     method: 'GET',
+  })
+}
+
+export const getGetApiOrgOrgIdPointsUsersUrl = (orgId: number, params?: GetApiOrgOrgIdPointsUsersParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/org/${orgId}/points/users?${stringifiedParams}`
+    : `/api/org/${orgId}/points/users`
+}
+
+export const getApiOrgOrgIdPointsUsers = async (
+  orgId: number,
+  params?: GetApiOrgOrgIdPointsUsersParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<PaginationResponseOfListOfOrgPointUserItem> => {
+  return vtsuruMutator<PaginationResponseOfListOfOrgPointUserItem>(getGetApiOrgOrgIdPointsUsersUrl(orgId, params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiOrgOrgIdPointsUsersAdjustUrl = (orgId: number) => {
+  return `/api/org/${orgId}/points/users/adjust`
+}
+
+export const postApiOrgOrgIdPointsUsersAdjust = async (
+  orgId: number,
+  adjustOrgUserPointModel?: AdjustOrgUserPointModel,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfDecimal> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfDecimal>(getPostApiOrgOrgIdPointsUsersAdjustUrl(orgId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adjustOrgUserPointModel),
+  })
+}
+
+export const getGetApiOrgOrgIdReportMonthlyUrl = (orgId: number, params?: GetApiOrgOrgIdReportMonthlyParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/org/${orgId}/report/monthly?${stringifiedParams}`
+    : `/api/org/${orgId}/report/monthly`
+}
+
+export const getApiOrgOrgIdReportMonthly = async (
+  orgId: number,
+  params?: GetApiOrgOrgIdReportMonthlyParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseOrgMonthlyReportModel> => {
+  return vtsuruMutator<ResponseResultOfResponseOrgMonthlyReportModel>(
+    getGetApiOrgOrgIdReportMonthlyUrl(orgId, params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  )
+}
+
+export const getGetApiOrgOrgIdSchedulesUrl = (orgId: number, params?: GetApiOrgOrgIdSchedulesParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/org/${orgId}/schedules?${stringifiedParams}`
+    : `/api/org/${orgId}/schedules`
+}
+
+export const getApiOrgOrgIdSchedules = async (
+  orgId: number,
+  params?: GetApiOrgOrgIdSchedulesParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseOrgWeekScheduleModel> => {
+  return vtsuruMutator<ResponseResultOfResponseOrgWeekScheduleModel>(getGetApiOrgOrgIdSchedulesUrl(orgId, params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiOrgOrgIdSchedulesUpdateUrl = (orgId: number) => {
+  return `/api/org/${orgId}/schedules/update`
+}
+
+export const postApiOrgOrgIdSchedulesUpdate = async (
+  orgId: number,
+  requestOrgUpdateScheduleModel?: RequestOrgUpdateScheduleModel,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseScheduleModel> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponseScheduleModel>(getPostApiOrgOrgIdSchedulesUpdateUrl(orgId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(requestOrgUpdateScheduleModel),
+  })
+}
+
+export const getGetApiOrgOrgIdSettingsUrl = (orgId: number) => {
+  return `/api/org/${orgId}/settings`
+}
+
+export const getApiOrgOrgIdSettings = async (
+  orgId: number,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseOrgSettingsModel> => {
+  return vtsuruMutator<ResponseResultOfResponseOrgSettingsModel>(getGetApiOrgOrgIdSettingsUrl(orgId), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiOrgOrgIdSettingsPublicUrl = (orgId: number) => {
+  return `/api/org/${orgId}/settings/public`
+}
+
+export const postApiOrgOrgIdSettingsPublic = async (
+  orgId: number,
+  requestUpdateOrgPublicSettings?: RequestUpdateOrgPublicSettings,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResult> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResult>(getPostApiOrgOrgIdSettingsPublicUrl(orgId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(requestUpdateOrgPublicSettings),
   })
 }
 
@@ -890,6 +1359,101 @@ export const postApiOrgOrgIdUpdate = async (
   })
 }
 
+export const getPostApiOrgOrgIdWebhookUrl = (orgId: number) => {
+  return `/api/org/${orgId}/webhook`
+}
+
+export const postApiOrgOrgIdWebhook = async (
+  orgId: number,
+  requestUpdateOrgWebhook?: RequestUpdateOrgWebhook,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResult> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResult>(getPostApiOrgOrgIdWebhookUrl(orgId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(requestUpdateOrgWebhook),
+  })
+}
+
+export const getPostApiOrgOrgIdWebhookSendSummaryUrl = (
+  orgId: number,
+  params?: PostApiOrgOrgIdWebhookSendSummaryParams,
+) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/org/${orgId}/webhook/send-summary?${stringifiedParams}`
+    : `/api/org/${orgId}/webhook/send-summary`
+}
+
+export const postApiOrgOrgIdWebhookSendSummary = async (
+  orgId: number,
+  params?: PostApiOrgOrgIdWebhookSendSummaryParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseOrgWebhookResult> => {
+  return vtsuruMutator<ResponseResultOfResponseOrgWebhookResult>(
+    getPostApiOrgOrgIdWebhookSendSummaryUrl(orgId, params),
+    {
+      ...options,
+      method: 'POST',
+    },
+  )
+}
+
+export const getPostApiOrgOrgIdWebhookTestUrl = (orgId: number) => {
+  return `/api/org/${orgId}/webhook/test`
+}
+
+export const postApiOrgOrgIdWebhookTest = async (
+  orgId: number,
+  requestTestOrgWebhook?: RequestTestOrgWebhook,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseOrgWebhookResult> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponseOrgWebhookResult>(getPostApiOrgOrgIdWebhookTestUrl(orgId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(requestTestOrgWebhook),
+  })
+}
+
 export const getPostApiOrgCreateUrl = () => {
   return `/api/org/create`
 }
@@ -1069,6 +1633,20 @@ export const getApiOrgMy = async (
   options?: Parameters<typeof vtsuruMutator>[1],
 ): Promise<ResponseResultOfListOfOrgInfoModel> => {
   return vtsuruMutator<ResponseResultOfListOfOrgInfoModel>(getGetApiOrgMyUrl(), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getGetApiOrgPublicSlugOrIdUrl = (slugOrId: string) => {
+  return `/api/org/public/${slugOrId}`
+}
+
+export const getApiOrgPublicSlugOrId = async (
+  slugOrId: string,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseOrgPublicPageModel> => {
+  return vtsuruMutator<ResponseResultOfResponseOrgPublicPageModel>(getGetApiOrgPublicSlugOrIdUrl(slugOrId), {
     ...options,
     method: 'GET',
   })

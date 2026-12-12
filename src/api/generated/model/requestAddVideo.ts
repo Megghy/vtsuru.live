@@ -15,4 +15,6 @@ export interface RequestAddVideo {
   uId?: number | null
   /** @nullable */
   description?: string | null
+  /** @nullable */
+  startTime?: number | null
 }

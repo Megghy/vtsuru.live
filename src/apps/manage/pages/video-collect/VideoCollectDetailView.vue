@@ -594,7 +594,6 @@ function openPreview(bvid: string, title: string, page = 1, startTime?: number) 
               acceptedCount: String(acceptedVideos.length),
               rejectedCount: String(rejectedVideos.length),
             }"
-            display-mode="dock"
           />
 
           <Button

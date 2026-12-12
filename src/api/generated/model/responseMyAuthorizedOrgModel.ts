@@ -18,4 +18,5 @@ export interface ResponseMyAuthorizedOrgModel {
   addedAt: number
   /** @nullable */
   respondedAt?: number | null
+  allowScheduleManage: boolean
 }

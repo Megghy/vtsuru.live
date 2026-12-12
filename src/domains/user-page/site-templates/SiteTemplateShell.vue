@@ -450,10 +450,22 @@ function openBiliSpace() {
       :class="{ 'is-preview': preview }"
     >
       <div class="site-shell-os-top__left">
-        <span class="site-shell-os-badge">
+        <span
+          v-if="preview"
+          class="site-shell-os-badge"
+        >
           <Terminal class="size-3" />
           <span>VTSURU_OS</span>
         </span>
+        <RouterLink
+          v-else
+          :to="{ name: 'index' }"
+          class="site-shell-os-badge site-shell-os-badge--link"
+          aria-label="返回 VTSURU 首页"
+        >
+          <Terminal class="size-3" />
+          <span>VTSURU_OS</span>
+        </RouterLink>
         <button
           type="button"
           class="site-shell-os-user"
@@ -1041,6 +1053,20 @@ function openBiliSpace() {
   background: var(--primary);
   color: var(--primary-foreground);
   flex-shrink: 0;
+}
+
+.site-shell-os-badge--link {
+  text-decoration: none;
+  transition: opacity 150ms ease;
+}
+
+.site-shell-os-badge--link:hover {
+  opacity: 0.85;
+}
+
+.site-shell-os-badge--link:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 
 .site-shell-os-user {

@@ -218,7 +218,6 @@ function handleMoreAction(key: string) {
       :entity-id="editor.currentKey.value"
       :entity-label="`主页装修 (${editor.currentKey.value})`"
       :extra="{ mode: editor.currentPage.value.mode }"
-      display-mode="dock"
     />
 
     <Button

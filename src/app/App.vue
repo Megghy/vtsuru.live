@@ -101,7 +101,7 @@ watchEffect(() => {
       </Suspense>
       <AppDialogHost />
       <GlobalCommandPalette :disabled="layout === 'obs'" />
-      <AssistantModal v-if="layout !== 'obs' && isLoggedIn && assistantStore.visible" />
+      <AssistantModal v-if="layout !== 'obs' && isLoggedIn && assistantStore.hasOpened" />
       <Toaster
         richColors
         position="top-right"

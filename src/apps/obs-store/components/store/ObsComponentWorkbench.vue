@@ -291,7 +291,6 @@ async function handleCopy() {
           entity-type="obs_store"
           :entity-id="props.component.id"
           :entity-label="props.component.name"
-          display-mode="dock"
         />
 
         <div

@@ -179,7 +179,6 @@ onUnmounted(() => {
             label="AI 排周表"
             tooltip="口述或上传日程截图，让 AI 助手批量排班与改时间"
             prompt="帮我看看这周和下周的直播日程，准备安排或调整一下排班"
-            display-mode="dock"
           />
           <Button
             size="xs"

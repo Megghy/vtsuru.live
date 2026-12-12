@@ -563,7 +563,6 @@ onUnmounted(() => {
               openTodosCount: String(stats.openTodosCount),
               upcomingBirthdays: String(stats.upcomingBirthdays),
             }"
-            display-mode="dialog"
           />
 
           <Button

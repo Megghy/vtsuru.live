@@ -15,4 +15,6 @@ export interface ResponseResolveVideo {
   /** @nullable */
   ruleError?: string | null
   alreadyExists: boolean
+  /** @nullable */
+  startTime?: number | null
 }

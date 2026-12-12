@@ -6,6 +6,7 @@
  * OpenAPI spec version: v1
  */
 import type { GoodsStatus } from './goodsStatus'
+import type { GoodsTypes } from './goodsTypes'
 
 export interface OrgPointGoodsItem {
   id: number
@@ -18,4 +19,5 @@ export interface OrgPointGoodsItem {
   /** @nullable */
   streamerName?: string | null
   status: GoodsStatus
+  type: GoodsTypes
 }

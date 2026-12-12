@@ -322,7 +322,6 @@ onMounted(async () => {
             :entity-label="liveInfo.live.title || '本场直播'"
             :extra="{ startAt: String(liveInfo.live.startAt || ''), tab: activeTab }"
             :prompt="`帮我复盘这场直播「${liveInfo.live.title || ''}」（liveId=${liveInfo.live.liveId}），结合统计数据与语音转写总结话题并整理录播时间轴章节`"
-            display-mode="dock"
           />
 
           <Button

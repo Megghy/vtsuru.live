@@ -8,10 +8,16 @@
 
 export interface OrgAnalyzePeriodSummary {
   totalIncome: number
+  totalIncomeWithGuard: number
+  totalGiftIncome: number
+  totalSCIncome: number
+  totalGuardIncome: number
   totalInteractions: number
   totalDanmakuCount: number
   totalLiveMinutes: number
+  totalLives: number
   incomeTrend: number
+  incomeWithGuardTrend: number
   interactionTrend: number
   danmakuTrend: number
 }

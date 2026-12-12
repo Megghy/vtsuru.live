@@ -360,7 +360,6 @@ defineExpose({ isDirty })
               entity-type="setting"
               entity-id="point"
               entity-label="积分规则"
-              display-mode="dock"
             />
           </CardHeader>
           <CardContent class="p-3.5 pt-1 space-y-2">

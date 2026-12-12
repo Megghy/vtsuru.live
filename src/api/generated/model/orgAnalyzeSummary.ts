@@ -10,4 +10,5 @@ import type { OrgAnalyzePeriodSummary } from './orgAnalyzePeriodSummary'
 export interface OrgAnalyzeSummary {
   last7Days: OrgAnalyzePeriodSummary
   last30Days: OrgAnalyzePeriodSummary
+  customRange?: OrgAnalyzePeriodSummary
 }
