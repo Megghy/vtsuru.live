@@ -138,29 +138,30 @@ const icsUrl = computed(() => (props.userInfo?.id ? `${SCHEDULE_API_URL}${props.
     class="schedule-card"
     :framed="cfg.framed"
     :backgrounded="cfg.backgrounded"
-    :content-style="{ padding: 0 }"
   >
+    <template #header>
+      <div class="header-title-wrap flex items-center gap-1.5 min-w-0">
+        <component
+          :is="CalendarNumberOutline"
+          class="size-4 text-primary shrink-0"
+        />
+        <h2
+          id="schedule-title"
+          class="text-sm font-semibold m-0 leading-none truncate"
+        >
+          直播日程
+        </h2>
+      </div>
+    </template>
+    <template #header-extra>
+      <span class="week-count text-xs text-muted-foreground tabular-nums">未来 {{ cfg.weeksCount }} 周</span>
+    </template>
+
     <section
-      class="@container"
+      class="@container min-w-0 flex flex-col gap-3"
       aria-labelledby="schedule-title"
     >
-      <header class="schedule-header flex-between gap-3 p-4 border-b border-border bg-muted/40">
-        <div class="header-title-wrap flex items-center gap-2 min-w-0">
-          <component
-            :is="CalendarNumberOutline"
-            class="size-5 text-primary"
-          />
-          <h2
-            id="schedule-title"
-            class="text-sm font-semibold m-0 leading-none"
-          >
-            直播日程
-          </h2>
-        </div>
-        <span class="week-count text-xs text-muted-foreground shrink-0">未来 {{ cfg.weeksCount }} 周</span>
-      </header>
-
-      <div class="schedule-body min-h-[90px] p-4">
+      <div class="schedule-body min-w-0">
         <div
           v-if="loading"
           class="py-6 flex justify-center"
@@ -203,7 +204,7 @@ const icsUrl = computed(() => (props.userInfo?.id ? `${SCHEDULE_API_URL}${props.
 
         <div
           v-else-if="cfg.layout === 'table'"
-          class="table-wrap max-w-full overflow-x-auto border border-border rounded-lg"
+          class="table-wrap max-w-full overflow-x-auto border border-border rounded-[var(--radius)]"
           tabindex="0"
           aria-label="直播日程表，可横向滚动"
         >
@@ -259,30 +260,31 @@ const icsUrl = computed(() => (props.userInfo?.id ? `${SCHEDULE_API_URL}${props.
 
         <div
           v-else
-          class="timeline grid gap-2"
+          class="timeline grid gap-2 min-w-0"
         >
           <article
             v-for="row in rows"
             :key="row.key"
-            class="timeline-item grid grid-cols-[64px_minmax(0,1fr)] gap-3 p-3 rounded-lg border-l-3 border-border bg-muted/40"
+            class="timeline-item grid grid-cols-[64px_minmax(0,1fr)] gap-3 p-3 rounded-[var(--radius)] border-l-3 border-border bg-muted/40 min-w-0"
             :class="{ 'border-l-primary bg-primary/10': cfg.highlightToday && row.isToday }"
           >
-            <time class="timeline-time text-xs text-muted-foreground text-right flex flex-col justify-center">
+            <time class="timeline-time text-xs text-muted-foreground text-right flex flex-col justify-center min-w-0">
               <span>{{ dayLabel(row.dayIndex) }}</span>
               <strong class="font-mono text-foreground font-semibold">{{ row.time }}</strong>
             </time>
             <div class="timeline-content min-w-0">
-              <div class="item-heading flex items-center gap-2">
-                <strong class="text-xs font-semibold leading-relaxed">{{ row.title }}</strong>
+              <div class="item-heading flex items-center gap-2 min-w-0">
+                <strong class="text-xs font-semibold leading-relaxed truncate">{{ row.title }}</strong>
                 <Badge
                   v-if="cfg.highlightToday && row.isToday"
                   variant="default"
                   size="xs"
+                  class="shrink-0"
                 >
                   今天
                 </Badge>
               </div>
-              <div class="item-meta flex items-center gap-2 mt-1 text-[11px] text-muted-foreground">
+              <div class="item-meta flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[11px] text-muted-foreground">
                 <span
                   v-if="cfg.showTag && row.tag"
                   :style="{ color: row.tagColor || undefined }"
@@ -295,9 +297,10 @@ const icsUrl = computed(() => (props.userInfo?.id ? `${SCHEDULE_API_URL}${props.
           </article>
         </div>
       </div>
+
       <ScheduleSubscription
         v-if="cfg.showIcs && icsUrl"
-        class="schedule-subscription-entry mx-4 mb-4"
+        class="schedule-subscription-entry"
         :url="icsUrl"
       />
     </section>

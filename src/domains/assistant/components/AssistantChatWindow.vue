@@ -6,13 +6,13 @@ import {
   CheckCheck,
   RefreshCw,
   Sparkles,
-  UploadCloud,
 } from 'lucide-vue-next'
 import { nextTick, onMounted, ref, watch } from 'vue'
 
 import { Button } from '@/shared/ui/button'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Spin } from '@/shared/ui/spin'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 
 import type { AssistantDigestItem, AssistantTextAttachment } from '../api/assistant'
 import { getDigest } from '../api/assistant'
@@ -223,63 +223,19 @@ function onTriggerPrompt(prompt: string) {
   onSend(prompt, [], [])
 }
 
-// 全工作区文件拖拽上传
-const draggingFiles = ref(false)
-let dragDepth = 0
-
-function hasFiles(e: DragEvent): boolean {
-  return Array.from(e.dataTransfer?.types ?? []).includes('Files')
+function focusInput() {
+  composerRef.value?.focus()
 }
 
-function onDragEnter(e: DragEvent) {
-  if (!hasFiles(e)) return
-  dragDepth++
-  draggingFiles.value = true
+function handleDroppedFiles(files: File[]) {
+  return composerRef.value?.handleDroppedFiles(files)
 }
 
-function onDragOver(e: DragEvent) {
-  if (!hasFiles(e)) return
-  e.preventDefault()
-  if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'
-}
-
-function onDragLeave(e: DragEvent) {
-  if (!hasFiles(e)) return
-  dragDepth = Math.max(0, dragDepth - 1)
-  if (dragDepth === 0) draggingFiles.value = false
-}
-
-function onDrop(e: DragEvent) {
-  dragDepth = 0
-  draggingFiles.value = false
-  if (!e.dataTransfer?.files?.length) return
-  e.preventDefault()
-  void composerRef.value?.handleDroppedFiles(Array.from(e.dataTransfer.files))
-}
+defineExpose({ focusInput, handleDroppedFiles })
 </script>
 
 <template>
-  <div
-    class="relative flex flex-col h-full min-h-0"
-    @dragenter="onDragEnter"
-    @dragover="onDragOver"
-    @dragleave="onDragLeave"
-    @drop="onDrop"
-  >
-    <!-- 拖拽文件覆盖提示 -->
-    <div
-      v-if="draggingFiles"
-      class="absolute inset-3 z-30 rounded-2xl border-2 border-dashed border-brand bg-background/90 backdrop-blur-xs flex-center pointer-events-none"
-    >
-      <div class="flex flex-col items-center gap-2 text-center">
-        <span class="size-11 rounded-xl bg-brand/12 text-brand inline-flex-center">
-          <UploadCloud class="size-5" />
-        </span>
-        <div class="text-sm font-semibold text-foreground">松开添加图片或文本表格</div>
-        <div class="text-xs text-muted-foreground">支持常见图片格式及 CSV / TXT / JSON / MD 文件</div>
-      </div>
-    </div>
-
+  <div class="relative flex flex-col h-full min-h-0">
     <!-- 主滚动区 -->
     <div
       ref="scrollRef"
@@ -386,17 +342,19 @@ function onDrop(e: DragEvent) {
     <div class="relative shrink-0 bg-background">
       <div
         v-if="showScrollBottom && store.messages.length"
-        class="absolute -top-11 left-1/2 -translate-x-1/2 z-10"
+        class="absolute -top-10 left-1/2 -translate-x-1/2 z-10"
       >
-        <Button
-          variant="outline"
-          size="xs"
-          class="rounded-full shadow-md bg-background/95 backdrop-blur-xs gap-1"
-          @click="jumpToBottom"
-        >
-          <ArrowDown class="size-3.5" />
-          回到底部
-        </Button>
+        <SimpleTooltip content="回到底部">
+          <Button
+            variant="outline"
+            size="icon-xs"
+            class="rounded-full shadow-md bg-background/95 backdrop-blur-xs text-muted-foreground hover:text-foreground"
+            aria-label="回到底部"
+            @click="jumpToBottom"
+          >
+            <ArrowDown class="size-3.5" />
+          </Button>
+        </SimpleTooltip>
       </div>
 
       <div

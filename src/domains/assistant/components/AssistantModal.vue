@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Menu, PanelLeftClose, PanelLeftOpen, Plus, Sparkles, X } from 'lucide-vue-next'
+import { Menu, PanelLeftClose, PanelLeftOpen, Plus, Sparkles, UploadCloud, X } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 
 import { Badge } from '@/shared/ui/badge'
@@ -15,6 +15,47 @@ import AssistantPersonaPopover from './AssistantPersonaPopover.vue'
 
 const store = useAssistantStore()
 const mobileDrawerOpen = ref(false)
+const chatWindowRef = ref<InstanceType<typeof AssistantChatWindow> | null>(null)
+const draggingFiles = ref(false)
+let dragDepth = 0
+
+function onDialogOpenAutoFocus(e: Event) {
+  e.preventDefault()
+  // 移动端避免自动弹起软键盘挤压视口，仅桌面精细指针设备自动聚焦输入框
+  if (typeof window !== 'undefined' && window.innerWidth >= 768 && window.matchMedia('(pointer: fine)').matches) {
+    chatWindowRef.value?.focusInput()
+  }
+}
+
+function hasFiles(e: DragEvent): boolean {
+  return Array.from(e.dataTransfer?.types ?? []).includes('Files')
+}
+
+function onDragEnter(e: DragEvent) {
+  if (!hasFiles(e)) return
+  dragDepth++
+  draggingFiles.value = true
+}
+
+function onDragOver(e: DragEvent) {
+  if (!hasFiles(e)) return
+  e.preventDefault()
+  if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'
+}
+
+function onDragLeave(e: DragEvent) {
+  if (!hasFiles(e)) return
+  dragDepth = Math.max(0, dragDepth - 1)
+  if (dragDepth === 0) draggingFiles.value = false
+}
+
+function onDrop(e: DragEvent) {
+  dragDepth = 0
+  draggingFiles.value = false
+  if (!e.dataTransfer?.files?.length) return
+  e.preventDefault()
+  void chatWindowRef.value?.handleDroppedFiles(Array.from(e.dataTransfer.files))
+}
 
 const ctx = computed(() => store.context)
 
@@ -48,9 +89,28 @@ function onClose() {
     <DialogContent
       hide-close
       class="sm:max-w-[1060px] w-[min(1060px,94vw)] h-[min(86vh,860px)] max-h-[92dvh] p-0 gap-0 overflow-hidden flex flex-row rounded-2xl border-border/80 bg-background shadow-2xl"
+      @open-auto-focus="onDialogOpenAutoFocus"
+      @dragenter="onDragEnter"
+      @dragover="onDragOver"
+      @dragleave="onDragLeave"
+      @drop="onDrop"
     >
       <DialogTitle class="sr-only">VTsuru 助手</DialogTitle>
       <DialogDescription class="sr-only">主播后台智能助手对话工作台</DialogDescription>
+
+      <!-- 全弹窗文件拖拽上传覆盖层 -->
+      <div
+        v-if="draggingFiles"
+        class="absolute inset-3 z-40 rounded-2xl border-2 border-dashed border-brand bg-background/92 backdrop-blur-xs flex-center pointer-events-none"
+      >
+        <div class="flex flex-col items-center gap-2 text-center">
+          <span class="size-11 rounded-xl bg-brand/12 text-brand inline-flex-center">
+            <UploadCloud class="size-5" />
+          </span>
+          <div class="text-sm font-semibold text-foreground">松开添加图片或文本表格</div>
+          <div class="text-xs text-muted-foreground">支持常见图片格式及 CSV / TXT / JSON / MD 文件</div>
+        </div>
+      </div>
 
       <!-- 左侧历史会话栏 (桌面端可折叠) -->
       <aside
@@ -212,7 +272,7 @@ function onClose() {
         </header>
 
         <div class="flex-1 min-h-0 flex flex-col overflow-hidden">
-          <AssistantChatWindow />
+          <AssistantChatWindow ref="chatWindowRef" />
         </div>
       </div>
     </DialogContent>

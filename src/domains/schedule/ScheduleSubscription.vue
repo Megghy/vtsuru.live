@@ -91,21 +91,21 @@ onBeforeUnmount(() => {
   <aside
     :data-site-sticky="docked ? 'bottom' : undefined"
     :data-site-surface="docked ? 'bar' : 'card'"
-    class="flex flex-wrap items-center gap-4 w-full p-3.5 border border-border/80 rounded-lg text-card-foreground bg-card transition-all"
-    :class="[
+    class="flex items-center min-w-0 box-border border text-card-foreground transition-colors"
+    :class="
       docked
-        ? 'sticky bottom-5 z-25 max-w-[740px] mx-auto p-2 px-3.5 rounded-full bg-card/85 backdrop-blur-xl saturate-180 border-border shadow-lg flex-nowrap gap-3'
-        : 'shadow-sm',
-    ]"
+        ? 'sticky bottom-5 z-25 w-full max-w-[740px] mx-auto px-3.5 max-sm:px-2.5 py-2 rounded-full bg-card/85 backdrop-blur-xl saturate-180 border-border shadow-lg flex-nowrap gap-3 max-sm:gap-2'
+        : 'self-stretch flex-wrap gap-4 p-3.5 rounded-[var(--radius)] border-border/80 bg-card shadow-sm'
+    "
     aria-label="订阅直播日程"
   >
     <div
       class="flex items-center gap-2.5 min-w-0"
-      :class="docked ? 'flex-1' : 'flex-1 basis-60'"
+      :class="docked ? 'flex-1 overflow-hidden' : 'flex-1 basis-56'"
     >
       <span
-        class="size-9 rounded-md bg-primary/10 text-primary flex-center shrink-0"
-        :class="{ 'size-8': docked }"
+        class="rounded-md bg-primary/10 text-primary flex-center shrink-0"
+        :class="docked ? 'size-8' : 'size-9'"
         aria-hidden="true"
       >
         <component
@@ -115,23 +115,26 @@ onBeforeUnmount(() => {
       </span>
       <span
         class="min-w-0"
-        :class="docked ? 'flex items-center gap-2' : 'flex flex-col gap-0.5'"
+        :class="docked ? 'flex items-center gap-2 overflow-hidden max-sm:hidden' : 'flex flex-col gap-0.5'"
       >
-        <strong class="text-xs font-semibold leading-tight whitespace-nowrap">订阅直播日程</strong>
-        <span class="text-xs text-muted-foreground leading-snug truncate">添加到日历后，日程更新自动同步</span>
+        <strong class="text-xs font-semibold leading-tight truncate">订阅直播日程</strong>
+        <span
+          class="text-xs text-muted-foreground leading-snug truncate"
+          :class="{ 'max-md:hidden': docked }"
+        >添加到日历后，日程更新自动同步</span>
       </span>
     </div>
 
     <div
-      class="flex items-center gap-2 shrink-0"
-      :class="docked ? 'flex-nowrap' : 'flex-wrap justify-end flex-1 basis-[400px]'"
+      class="flex items-center gap-2"
+      :class="docked ? 'flex-nowrap shrink-0 max-sm:gap-1.5' : 'flex-wrap justify-end flex-1 basis-80 min-w-0 max-w-full'"
     >
       <Input
         v-if="!docked"
         :model-value="url"
         readonly
         aria-label="日历订阅链接"
-        class="font-mono flex-1 min-w-[200px]"
+        class="font-mono flex-1 min-w-[min(200px,100%)]"
         @focus="selectUrl"
         @click="selectUrl"
       />

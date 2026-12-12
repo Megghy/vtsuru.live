@@ -133,6 +133,7 @@ async function onSave() {
           <Textarea
             v-model="form.customNotes"
             rows="3"
+            class="text-xs"
             placeholder="例如：提问箱回复控制在 80 字以内，不要太正式"
           />
         </FormField>

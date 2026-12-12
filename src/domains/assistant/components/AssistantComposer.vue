@@ -142,7 +142,13 @@ async function handleDroppedFiles(files: File[]) {
   }
 }
 
-defineExpose({ fill, handleDroppedFiles })
+function focus() {
+  const el = resolveNativeTextarea()
+  if (el) el.focus()
+  else textareaRef.value?.focus?.()
+}
+
+defineExpose({ fill, focus, handleDroppedFiles })
 
 function submit() {
   const value = text.value.trim()
