@@ -5,6 +5,7 @@ import type { BlockPageProject } from '@/domains/user-page/block/schema'
 import type { UserPageConfig, UserPagesSettings } from '@/domains/user-page/types'
 
 import { cloneBlockNode, deepCloneJson } from './editorHelpers'
+import { pageReferences } from './pageReferences'
 
 export interface UseUserPagePagesOptions {
   settings: Ref<UserPagesSettings>
@@ -16,8 +17,12 @@ export interface UseUserPagePagesOptions {
 }
 
 export function useUserPagePages(opts: UseUserPagePagesOptions) {
-  function slugOk(slug: string) {
-    return /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/.test(slug)
+  function validateAddress(input: string) {
+    const slug = input.trim()
+    if (slug === 'home') throw new Error('home 是主页保留地址，请换一个地址')
+    if (!/^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/.test(slug))
+      throw new Error('地址限 1~40 个小写字母、数字或短横线，首尾不能是短横线')
+    return slug
   }
 
   function getPageLabel(slug: string) {
@@ -32,9 +37,8 @@ export function useUserPagePages(opts: UseUserPagePagesOptions) {
     return copied
   }
 
-  function createPage(slugInput: string, mode: UserPageConfig['mode'] = 'block') {
-    const slug = slugInput.trim()
-    if (!slugOk(slug)) throw new Error('页面标识 (Slug) 仅支持小写字母/数字/短横线，长度 1~40，且不能以 - 开头或结尾')
+  function createPage(slugInput: string, mode: UserPageConfig['mode'] = 'block', title = '') {
+    const slug = validateAddress(slugInput)
     opts.settings.value.pages ??= {}
     if (Object.keys(opts.settings.value.pages).length >= opts.maxPagesCount)
       throw new Error(`子页面最多只能创建 ${opts.maxPagesCount} 个`)
@@ -49,12 +53,20 @@ export function useUserPagePages(opts: UseUserPagePagesOptions) {
       } else {
         opts.settings.value.pages[slug] = { mode: 'legacy' }
       }
+      if (title.trim()) opts.settings.value.pages[slug].title = title.trim()
       opts.currentKey.value = slug
       opts.clearSelection()
     })
   }
   function removePage(slug: string) {
     if (!opts.settings.value.pages?.[slug]) return
+    const refs = [...pageReferences(opts.settings.value)].filter(
+      (link) => link.pageKey !== slug && link.target === slug,
+    )
+    if (refs.length) {
+      const sources = [...new Set(refs.map((link) => (link.pageKey === 'home' ? '主页' : '/' + link.pageKey)))]
+      throw new Error(sources.join('、') + ' 还有 ' + refs.length + ' 处链接指向 /' + slug + '，请先修改链接')
+    }
     opts.history.batch(() => {
       delete opts.settings.value.pages[slug]
       if (opts.currentKey.value === slug) opts.currentKey.value = 'home'
@@ -63,15 +75,17 @@ export function useUserPagePages(opts: UseUserPagePagesOptions) {
   }
 
   function renamePage(from: string, toInput: string) {
-    const to = toInput.trim()
     if (!from || from === 'home') return
-    if (!slugOk(to)) throw new Error('slug 仅支持小写字母/数字/短横线，长度 1~40，且不能以 - 开头或结尾')
+    const to = validateAddress(toInput)
     if (from === to) return
     opts.settings.value.pages ??= {}
     const src = opts.settings.value.pages[from]
     if (!src) return
     if (opts.settings.value.pages[to]) throw new Error('该 slug 已存在')
     opts.history.batch(() => {
+      for (const link of pageReferences(opts.settings.value)) {
+        if (link.target === from) link.action.page = to
+      }
       opts.settings.value.pages[to] = src
       delete opts.settings.value.pages[from]
       if (opts.currentKey.value === from) opts.currentKey.value = to
@@ -80,10 +94,9 @@ export function useUserPagePages(opts: UseUserPagePagesOptions) {
   }
 
   function duplicatePage(from: string, toInput: string) {
-    const to = toInput.trim()
     if (!from || from === 'home') return
-    if (!slugOk(to)) throw new Error('slug 仅支持小写字母/数字/短横线，长度 1~40，且不能以 - 开头或结尾')
-    if (from === to) throw new Error('新 slug 不能与原 slug 相同')
+    const to = validateAddress(toInput)
+    if (from === to) throw new Error('新地址不能与原地址相同')
     opts.settings.value.pages ??= {}
     if (Object.keys(opts.settings.value.pages).length >= opts.maxPagesCount)
       throw new Error(`子页面最多只能创建 ${opts.maxPagesCount} 个`)
@@ -102,7 +115,6 @@ export function useUserPagePages(opts: UseUserPagePagesOptions) {
   }
 
   return {
-    slugOk,
     getPageLabel,
     createPage,
     removePage,

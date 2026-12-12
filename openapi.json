@@ -26729,17 +26729,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResponseResultOfString"
+                  "$ref": "#/components/schemas/ResponseResultOfSavedUserPagesResponse"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResponseResultOfString"
+                  "$ref": "#/components/schemas/ResponseResultOfSavedUserPagesResponse"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResponseResultOfString"
+                  "$ref": "#/components/schemas/ResponseResultOfSavedUserPagesResponse"
                 }
               }
             }
@@ -26814,17 +26814,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResponseResultOfString"
+                  "$ref": "#/components/schemas/ResponseResultOfSavedUserPagesResponse"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResponseResultOfString"
+                  "$ref": "#/components/schemas/ResponseResultOfSavedUserPagesResponse"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResponseResultOfString"
+                  "$ref": "#/components/schemas/ResponseResultOfSavedUserPagesResponse"
                 }
               }
             }
@@ -36098,6 +36098,9 @@
         "additionalProperties": false
       },
       "MyUserPagesStateResponse": {
+        "required": [
+          "revision"
+        ],
         "type": "object",
         "properties": {
           "draftJson": {
@@ -36111,6 +36114,10 @@
           "rollbackJson": {
             "type": "string",
             "nullable": true
+          },
+          "revision": {
+            "minLength": 1,
+            "type": "string"
           }
         },
         "additionalProperties": false
@@ -50997,6 +51004,28 @@
         "additionalProperties": false,
         "description": "统一响应信封：code / message / data"
       },
+      "ResponseResultOfSavedUserPagesResponse": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SavedUserPagesResponse"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
       "ResponseResultOfSetting_Point": {
         "required": [
           "code",
@@ -52987,6 +53016,24 @@
           },
           "syncExistingSubmissions": {
             "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SavedUserPagesResponse": {
+        "required": [
+          "draftJson",
+          "revision"
+        ],
+        "type": "object",
+        "properties": {
+          "draftJson": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "revision": {
+            "minLength": 1,
+            "type": "string"
           }
         },
         "additionalProperties": false

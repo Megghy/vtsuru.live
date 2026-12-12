@@ -3,6 +3,7 @@ import { ref } from 'vue'
 
 import {
   clearMyUserPagesDraft,
+  PageVersionConflict,
   publishMyUserPagesSettings,
   rollbackMyUserPagesPublished,
   saveMyUserPagesDraft,
@@ -17,6 +18,11 @@ import { parseServerValidationIssues, type UserPageValidationIssue } from './val
 
 export interface UseUserPagePersistenceOptions {
   settings: Ref<UserPagesSettings>
+  revision: Ref<string>
+  conflict: Ref<boolean>
+  loadedDraft: Ref<UserPagesSettings | null>
+  loadedRollback: Ref<UserPagesSettings | null>
+  rollbackAvailable: Ref<boolean>
   loadedPublished: Ref<UserPagesSettings | null>
   loadedFrom?: Ref<'draft' | 'published' | 'default'>
 
@@ -33,7 +39,7 @@ export interface UseUserPagePersistenceOptions {
     clear: () => void
   }
   validateForPublish: (settingsToValidate: UserPagesSettings) => UserPageValidationIssue[]
-  loadState: () => Promise<void>
+  loadState: (recoverLocal: boolean) => Promise<void>
   restoreSnapshot: (snapshot: string) => void
 
   notify: {
@@ -49,22 +55,15 @@ export function useUserPagePersistence(opts: UseUserPagePersistenceOptions) {
   const publishCheckBytes = ref<number>(0)
   const publishError = ref<string | null>(null)
 
-  function applyPersistedSettings(requestSnapshot: string, persistedSettings: UserPagesSettings) {
-    const persistedSnapshot = JSON.stringify(persistedSettings)
+  function applyPersistedSettings(requestSnapshot: string, saved: { draft: UserPagesSettings; revision: string }) {
+    opts.revision.value = saved.revision
+    opts.loadedDraft.value = saved.draft
+    const persistedSnapshot = JSON.stringify(saved.draft)
     const hasNewerChanges = JSON.stringify(opts.settings.value) !== requestSnapshot
     opts.localDraftBaseSnapshot.value = persistedSnapshot
-    const semanticallySame = (() => {
-      try {
-        return stableStringify(opts.settings.value, 0) === stableStringify(persistedSettings, 0)
-      } catch {
-        return false
-      }
-    })()
-    if (!hasNewerChanges && !semanticallySame && JSON.stringify(opts.settings.value) !== persistedSnapshot) {
-      opts.settings.value = deepCloneJson(persistedSettings)
-    }
-    opts.lastSavedSnapshot.value =
-      !hasNewerChanges && semanticallySame ? JSON.stringify(opts.settings.value) : persistedSnapshot
+    const equivalent = !hasNewerChanges && stableStringify(opts.settings.value, 0) === stableStringify(saved.draft, 0)
+    if (!hasNewerChanges && !equivalent) opts.settings.value = deepCloneJson(saved.draft)
+    opts.lastSavedSnapshot.value = equivalent ? requestSnapshot : persistedSnapshot
     opts.localDraftStorage.value = {
       settings: deepCloneJson(opts.settings.value),
       baseSnapshot: persistedSnapshot,
@@ -122,17 +121,16 @@ export function useUserPagePersistence(opts: UseUserPagePersistenceOptions) {
 
   function openPublishModal() {
     publishError.value = null
-    publishCheckIssues.value = opts.validateForPublish(opts.settings.value)
+    publishCheckIssues.value = []
     publishCheckWarnings.value = []
 
     const publishSnapshot = deepCloneJson(opts.settings.value)
     const prunedCount = pruneHiddenEmptyBlocks(publishSnapshot)
     if (prunedCount > 0) {
-      publishCheckWarnings.value.push(`发布前会自动清理隐藏空区块：${prunedCount} 个；草稿保存不会自动清理`)
-    } else {
-      publishCheckWarnings.value.push('提示：发布前会自动清理“隐藏且内容为空”的区块；草稿保存不会自动清理')
+      publishCheckWarnings.value.push('发布成功后将移除 ' + prunedCount + ' 个隐藏的空区块')
     }
 
+    publishCheckIssues.value = opts.validateForPublish(publishSnapshot)
     const json = JSON.stringify(publishSnapshot)
     publishCheckBytes.value = estimateUtf8Bytes(json)
     if (publishCheckBytes.value > opts.maxConfigBytes) {
@@ -146,39 +144,36 @@ export function useUserPagePersistence(opts: UseUserPagePersistenceOptions) {
       })
     }
 
-    scanPublishWarnings(opts.settings.value)
+    scanPublishWarnings(publishSnapshot)
     publishModal.value = true
+    return publishSnapshot
   }
 
   async function saveDraft() {
     await saveDraftInternal(false)
   }
 
+  function handleFailure(error: unknown, silent = false) {
+    if (error instanceof PageVersionConflict) opts.conflict.value = true
+    if (!silent || opts.conflict.value) opts.notify.error((error as Error).message)
+  }
+
   async function saveDraftInternal(silent: boolean) {
+    if (opts.isSaving.value || opts.conflict.value) return false
     opts.isSaving.value = true
     try {
-      const bytes = estimateUtf8Bytes(JSON.stringify(opts.settings.value))
-      if (bytes > opts.maxConfigBytes) {
-        let prunedCount = 0
-        opts.history.batch(() => {
-          prunedCount = pruneHiddenEmptyBlocks(opts.settings.value)
-        })
-        if (!silent) opts.notify.success(`配置超过上限，已自动清理隐藏空区块：${prunedCount} 个`)
-        else
-          console.warn(
-            `[user-page-builder] Auto save pruned hidden empty blocks due to size limit (${bytes}/${opts.maxConfigBytes})`,
-          )
-      }
       const savedSettings = deepCloneJson(opts.settings.value)
       const savedSnapshot = JSON.stringify(savedSettings)
-      const persistedSettings = await saveMyUserPagesDraft(savedSettings)
-      const hasNewerChanges = applyPersistedSettings(savedSnapshot, persistedSettings)
-      if (!silent) opts.notify.success(hasNewerChanges ? '草稿已保存，当前仍有新的修改' : '已保存草稿')
+      if (estimateUtf8Bytes(savedSnapshot) > opts.maxConfigBytes) {
+        throw new Error('草稿超过 2 MB，无法同步。请精简内容后再保存')
+      }
+      const saved = await saveMyUserPagesDraft(savedSettings, opts.revision.value)
+      applyPersistedSettings(savedSnapshot, saved)
+      if (opts.loadedFrom) opts.loadedFrom.value = 'draft'
       return true
     } catch (e) {
       reportUserPageError(e, 'save-draft')
-      if (!silent) opts.notify.error((e as Error).message || String(e))
-      else console.error(e)
+      handleFailure(e, silent)
       return false
     } finally {
       opts.isSaving.value = false
@@ -186,23 +181,21 @@ export function useUserPagePersistence(opts: UseUserPagePersistenceOptions) {
   }
 
   async function confirmPublish() {
+    if (opts.isSaving.value || opts.conflict.value) return
     opts.isSaving.value = true
-    publishError.value = null
     try {
-      opts.history.batch(() => pruneHiddenEmptyBlocks(opts.settings.value))
-      const validationIssues = opts.validateForPublish(opts.settings.value)
-      if (validationIssues.length) {
-        publishCheckIssues.value = validationIssues
+      const request = JSON.stringify(opts.settings.value)
+      const snapshot = openPublishModal()
+      if (publishCheckIssues.value.length) {
         publishError.value = '请先解决发布检查中的问题'
-        publishModal.value = true
         return
       }
-      const publishedSnapshot = deepCloneJson(opts.settings.value)
-      const publishedSerialized = JSON.stringify(publishedSnapshot)
-      const persistedSettings = await publishMyUserPagesSettings(publishedSnapshot)
-      opts.loadedPublished.value = persistedSettings
-      const hasNewerChanges = applyPersistedSettings(publishedSerialized, persistedSettings)
-      if (opts.loadedFrom && !hasNewerChanges) opts.loadedFrom.value = 'published'
+      const saved = await publishMyUserPagesSettings(snapshot, opts.revision.value)
+      opts.loadedRollback.value = opts.loadedPublished.value
+      opts.rollbackAvailable.value = !!opts.loadedRollback.value
+      opts.loadedPublished.value = saved.draft
+      const hasNewerChanges = applyPersistedSettings(request, saved)
+      if (opts.loadedFrom) opts.loadedFrom.value = 'published'
       publishModal.value = false
       opts.notify.success(hasNewerChanges ? '已发布请求时的版本，当前仍有新的修改' : '已发布')
     } catch (e) {
@@ -211,23 +204,25 @@ export function useUserPagePersistence(opts: UseUserPagePersistenceOptions) {
       const parsedIssues = parseServerValidationIssues(messageText, opts.settings.value)
       if (parsedIssues.length) publishCheckIssues.value = parsedIssues
       publishError.value = messageText
-      opts.notify.error(messageText)
+      handleFailure(e, true)
     } finally {
       opts.isSaving.value = false
     }
   }
 
-  async function clearDraft() {
+  async function replaceVersion(action: 'clear-draft' | 'rollback') {
+    if (opts.isSaving.value || opts.conflict.value) return
     opts.isSaving.value = true
     try {
-      await clearMyUserPagesDraft()
+      const write = action === 'rollback' ? rollbackMyUserPagesPublished : clearMyUserPagesDraft
+      await write(opts.revision.value)
       opts.localDraftStorage.value = null
-      await opts.loadState()
+      await opts.loadState(false)
       opts.history.clear()
-      opts.notify.success('已清空草稿')
+      opts.notify.success(action === 'rollback' ? '已回滚到上一个已发布版本' : '已清空草稿')
     } catch (e) {
-      reportUserPageError(e, 'clear-draft')
-      opts.notify.error((e as Error).message || String(e))
+      reportUserPageError(e, action)
+      handleFailure(e)
     } finally {
       opts.isSaving.value = false
     }
@@ -244,21 +239,6 @@ export function useUserPagePersistence(opts: UseUserPagePersistenceOptions) {
     }
   }
 
-  async function rollback() {
-    opts.isSaving.value = true
-    try {
-      await rollbackMyUserPagesPublished()
-      await opts.loadState()
-      opts.history.clear()
-      opts.notify.success('已回滚到上一个已发布版本')
-    } catch (e) {
-      reportUserPageError(e, 'rollback')
-      opts.notify.error((e as Error).message || String(e))
-    } finally {
-      opts.isSaving.value = false
-    }
-  }
-
   return {
     publishModal,
     publishCheckIssues,
@@ -269,8 +249,8 @@ export function useUserPagePersistence(opts: UseUserPagePersistenceOptions) {
     saveDraft,
     saveDraftInternal,
     confirmPublish,
-    clearDraft,
+    clearDraft: () => replaceVersion('clear-draft'),
     discardLocalChanges,
-    rollback,
+    rollback: () => replaceVersion('rollback'),
   }
 }

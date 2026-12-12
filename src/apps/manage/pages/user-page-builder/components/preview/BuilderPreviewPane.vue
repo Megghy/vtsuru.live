@@ -20,10 +20,15 @@ import { computed, inject, nextTick, onMounted, ref, watch } from 'vue'
 import { fetchBiliProfile } from '@/domains/user-page/api'
 import BlockPageRenderer from '@/domains/user-page/block/BlockPageRenderer.vue'
 import CustomPageRenderer from '@/domains/user-page/components/CustomPageRenderer.vue'
-import { getEnabledUserFunctions, isUserFeatureEnabled, USER_FEATURE_DEFINITIONS } from '@/domains/user-page/featureNavigation'
+import {
+  getEnabledUserFunctions,
+  isUserFeatureEnabled,
+  USER_FEATURE_DEFINITIONS,
+} from '@/domains/user-page/featureNavigation'
 import { resolveUserPageNavIcon } from '@/domains/user-page/pageIcons'
 import { resolveUserPageNavLabel } from '@/domains/user-page/pageTitle'
 import { useUserPageRuntimeQuery } from '@/domains/user-page/runtime/query'
+
 import '@/domains/user-page/site-templates/surfaces.css'
 import SiteTemplateEffects from '@/domains/user-page/site-templates/SiteTemplateEffects.vue'
 import SiteTemplateShell, { type ShellNavGroup } from '@/domains/user-page/site-templates/SiteTemplateShell.vue'
@@ -232,13 +237,15 @@ watch(
 </script>
 
 <template>
-  <Card class="pane-card w-full h-full flex flex-col">
-    <CardHeader class="h-10 px-3 py-0 border-b border-border flex flex-row items-center justify-between space-y-0 shrink-0">
-      <CardTitle class="text-xs font-semibold truncate max-w-[180px]">
+  <Card class="pane-card preview-pane w-full h-full flex flex-col">
+    <CardHeader
+      class="px-2 py-1.5 border-b border-border flex flex-row flex-wrap gap-1 items-center justify-between space-y-0 shrink-0"
+    >
+      <CardTitle class="preview-heading text-xs font-semibold truncate max-w-[180px]">
         预览 · {{ editor.currentLabel.value }}
       </CardTitle>
 
-      <div class="flex items-center gap-1.5">
+      <div class="flex flex-1 min-w-0 justify-end items-center flex-wrap gap-1">
         <ToggleGroup
           type="single"
           size="xs"
@@ -256,7 +263,7 @@ watch(
                   value="select"
                   aria-label="选择区块"
                 >
-                  <MousePointer2 class="size-3.5" />
+                  <MousePointer2 class="size-3.5" /><span class="mode-label">选择</span>
                 </ToggleGroupItem>
               </TooltipTrigger>
               <TooltipContent>选择区块</TooltipContent>
@@ -267,7 +274,7 @@ watch(
                   value="interact"
                   aria-label="操作页面"
                 >
-                  <Hand class="size-3.5" />
+                  <Hand class="size-3.5" /><span class="mode-label">交互</span>
                 </ToggleGroupItem>
               </TooltipTrigger>
               <TooltipContent>操作页面</TooltipContent>
@@ -591,3 +598,19 @@ watch(
     </CardContent>
   </Card>
 </template>
+
+<style scoped>
+.preview-pane {
+  container-type: inline-size;
+}
+@container (max-width: 560px) {
+  .preview-heading {
+    display: none;
+  }
+}
+@container (max-width: 410px) {
+  .mode-label {
+    display: none;
+  }
+}
+</style>

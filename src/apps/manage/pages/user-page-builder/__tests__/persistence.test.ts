@@ -13,6 +13,7 @@ const { publishMyUserPagesSettings, saveMyUserPagesDraft } = vi.hoisted(() => ({
 }))
 
 vi.mock('@/domains/user-page/api', () => ({
+  PageVersionConflict: class extends Error {},
   clearMyUserPagesDraft: vi.fn(),
   publishMyUserPagesSettings,
   rollbackMyUserPagesPublished: vi.fn(),
@@ -26,6 +27,11 @@ function createPersistence(validationIssues: UserPageValidationIssue[] = []) {
     pages: {},
   })
   const persistence = useUserPagePersistence({
+    revision: ref('first'),
+    conflict: ref(false),
+    loadedDraft: ref(null),
+    loadedRollback: ref(null),
+    rollbackAvailable: ref(false),
     settings,
     loadedPublished: ref(null),
     loadedFrom: ref('default'),
@@ -48,9 +54,15 @@ function createPersistence(validationIssues: UserPageValidationIssue[] = []) {
 describe('user page publishing', () => {
   beforeEach(() => {
     publishMyUserPagesSettings.mockReset()
-    publishMyUserPagesSettings.mockImplementation(async (settings) => structuredClone(settings))
+    publishMyUserPagesSettings.mockImplementation(async (settings) => ({
+      draft: structuredClone(settings),
+      revision: 'published',
+    }))
     saveMyUserPagesDraft.mockReset()
-    saveMyUserPagesDraft.mockImplementation(async (settings) => structuredClone(settings))
+    saveMyUserPagesDraft.mockImplementation(async (settings) => ({
+      draft: structuredClone(settings),
+      revision: 'saved',
+    }))
   })
 
   it('keeps the publish dialog open with a retryable error', async () => {
@@ -62,6 +74,20 @@ describe('user page publishing', () => {
 
     expect(persistence.publishModal.value).toBe(true)
     expect(persistence.publishError.value).toBe('发布请求失败')
+  })
+
+  it('never prunes the working copy on rejection and forwards the saved revision', async () => {
+    const state = createPersistence()
+    state.settings.value.home = {
+      mode: 'block',
+      block: { version: 1, blocks: [{ id: 'hidden', type: 'buttons', hidden: true, props: { items: [] } }] },
+    }
+    await state.saveDraft()
+    publishMyUserPagesSettings.mockRejectedValueOnce(new Error('拒绝发布'))
+    await state.confirmPublish()
+    expect(publishMyUserPagesSettings.mock.calls[0][1]).toBe('saved')
+    expect(publishMyUserPagesSettings.mock.calls[0][0].home.block.blocks).toHaveLength(0)
+    expect(state.settings.value.home.block.blocks).toHaveLength(1)
   })
 
   it('closes the publish dialog only after success', async () => {

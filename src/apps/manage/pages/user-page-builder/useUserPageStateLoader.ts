@@ -8,6 +8,7 @@ import { createDefaultProject, isEmptyDraftPlaceholder, isMeaningfulSettings } f
 import type { UserPagesLocalDraftSnapshot } from './useUserPagesLocalDraftStorage'
 
 interface UseUserPageStateLoaderOptions {
+  revision: Ref<string>
   settings: Ref<UserPagesSettings>
   loadedDraft: Ref<UserPagesSettings | null>
   loadedPublished: Ref<UserPagesSettings | null>
@@ -44,7 +45,7 @@ function isSnapshotOfSettings(snapshot: string | null, settings: UserPagesSettin
 }
 
 export function selectInitialSettings(
-  state: Awaited<ReturnType<typeof fetchMyUserPagesState>>,
+  state: Omit<Awaited<ReturnType<typeof fetchMyUserPagesState>>, 'revision'>,
   localDraft: UserPagesLocalDraftSnapshot | null,
 ) {
   const serverSettings =
@@ -106,8 +107,12 @@ function createSavedSnapshot(options: UseUserPageStateLoaderOptions) {
 }
 
 export function useUserPageStateLoader(options: UseUserPageStateLoaderOptions) {
-  async function loadState() {
-    const [state, localDraft] = await Promise.all([fetchMyUserPagesState(), options.readLocalDraft()])
+  async function loadState(recoverLocal = true) {
+    const [state, localDraft] = await Promise.all([
+      fetchMyUserPagesState(),
+      recoverLocal ? options.readLocalDraft() : null,
+    ])
+    options.revision.value = state.revision
     options.loadedDraft.value = state.draft
     options.loadedPublished.value = state.published
     options.loadedRollback.value = state.rollback
@@ -116,12 +121,14 @@ export function useUserPageStateLoader(options: UseUserPageStateLoaderOptions) {
     const selected = selectInitialSettings(state, localDraft)
     options.localDraftConflict.value = selected.conflict
     options.localDraftBaseSnapshot.value = selected.serverBaseSnapshot
-    options.settings.value = selected.settings
+    options.settings.value = deepCloneJson(selected.settings)
     options.loadedFrom.value = selected.source
 
     options.lastSavedSnapshot.value = selected.savedSettings
       ? JSON.stringify(selected.savedSettings)
-      : createSavedSnapshot(options)
+      : selected.dirty
+        ? ''
+        : createSavedSnapshot(options)
     if (!selected.conflict) {
       options.localDraftStorage.value = {
         settings: deepCloneJson(selected.settings),

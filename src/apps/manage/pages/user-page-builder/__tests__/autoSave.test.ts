@@ -13,6 +13,7 @@ function createAutoSave(saveDraft: () => Promise<boolean>) {
   })
   const lastSavedSnapshot = ref(JSON.stringify(settings.value))
   const api = useUserPageAutoSave({
+    conflict: ref(false),
     settings,
     isLoading: ref(false),
     isSaving: ref(false),
@@ -50,6 +51,31 @@ describe('user page auto save status', () => {
 
     await vi.advanceTimersByTimeAsync(3000)
     expect(saveDraft).toHaveBeenCalledTimes(2)
+    state.api.destroy()
+    scope.stop()
+  })
+
+  it('schedules an edit made during a save and resumes after a pause', async () => {
+    vi.useFakeTimers()
+    const scope = effectScope()
+    const pending = Promise.withResolvers<boolean>()
+    const save = vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValue(true)
+    const state = scope.run(() => createAutoSave(save))!
+    state.settings.value.home.title = '第一次'
+    await vi.advanceTimersByTimeAsync(1600)
+    state.settings.value.home.title = '第二次'
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(save).toHaveBeenCalledTimes(1)
+    pending.resolve(true)
+    await vi.advanceTimersByTimeAsync(1600)
+    expect(save).toHaveBeenCalledTimes(2)
+    state.api.autoSaveEnabled.value = false
+    state.settings.value.home.title = '暂停中'
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(save).toHaveBeenCalledTimes(2)
+    state.api.autoSaveEnabled.value = true
+    await vi.advanceTimersByTimeAsync(1600)
+    expect(save).toHaveBeenCalledTimes(3)
     state.api.destroy()
     scope.stop()
   })

@@ -88,32 +88,53 @@ export async function fetchUserPagesSettingsByUserId(
 }
 
 export async function fetchMyUserPagesState(): Promise<{
+  revision: string
   draft: UserPagesSettings | null
   published: UserPagesSettings | null
   rollback: UserPagesSettings | null
 }> {
   const data = unwrapOk(await getApiUserPagesGetMy(), '无法获取用户页面配置')
   return {
+    revision: data.revision,
     draft: data.draftJson ? parseUserPagesSettings(data.draftJson) : null,
     published: data.publishedJson ? parseUserPagesSettings(data.publishedJson) : null,
     rollback: data.rollbackJson ? parseUserPagesSettings(data.rollbackJson) : null,
   }
 }
 
-export async function saveMyUserPagesDraft(settings: UserPagesSettings) {
-  return parseUserPagesSettings(
-    unwrapOk(await postApiUserPagesSaveDraft({ json: JSON.stringify(settings) }), '保存草稿失败'),
-  )
+function matchVersion(revision: string) {
+  return { headers: { 'If-Match': '"' + revision + '"' } }
 }
 
-export async function clearMyUserPagesDraft() {
-  unwrapOk(await postApiUserPagesClearDraft(), '清空草稿失败')
+export class PageVersionConflict extends Error {}
+
+function checkVersion(response: { code: number; message: string }) {
+  if (response.code === 409) throw new PageVersionConflict(response.message)
 }
 
-export async function publishMyUserPagesSettings(settings: UserPagesSettings) {
-  return parseUserPagesSettings(unwrapOk(await postApiUserPagesPublish({ json: JSON.stringify(settings) }), '发布失败'))
+async function saveVersion(request: typeof postApiUserPagesSaveDraft, settings: UserPagesSettings, revision: string) {
+  const response = await request({ json: JSON.stringify(settings) }, matchVersion(revision))
+  checkVersion(response)
+  const saved = unwrapOk(response, '保存页面失败')
+  return { draft: parseUserPagesSettings(saved.draftJson), revision: saved.revision }
 }
 
-export async function rollbackMyUserPagesPublished() {
-  unwrapOk(await postApiUserPagesRollback(), '回滚失败')
+export function saveMyUserPagesDraft(settings: UserPagesSettings, revision: string) {
+  return saveVersion(postApiUserPagesSaveDraft, settings, revision)
+}
+
+export function publishMyUserPagesSettings(settings: UserPagesSettings, revision: string) {
+  return saveVersion(postApiUserPagesPublish, settings, revision)
+}
+
+export async function clearMyUserPagesDraft(revision: string) {
+  const response = await postApiUserPagesClearDraft(matchVersion(revision))
+  checkVersion(response)
+  unwrapOk(response, '清空草稿失败')
+}
+
+export async function rollbackMyUserPagesPublished(revision: string) {
+  const response = await postApiUserPagesRollback(matchVersion(revision))
+  checkVersion(response)
+  unwrapOk(response, '回滚失败')
 }

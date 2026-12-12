@@ -8,6 +8,7 @@ import type { UserPageValidationIssue } from './validateUserPagesSettings'
 
 interface UseUserPageAutoSaveOptions {
   settings: Ref<UserPagesSettings>
+  conflict: Ref<boolean>
   isLoading: Ref<boolean>
   isSaving: Ref<boolean>
   isDirty: Ref<boolean>
@@ -60,28 +61,33 @@ export function useUserPageAutoSave(options: UseUserPageAutoSaveOptions) {
   let validationTimer: ReturnType<typeof setTimeout> | null = null
   const validateLive = createLiveValidator(options, liveValidationIssues)
 
-  function scheduleAutoSave(delay = 1600) {
-    if (!autoSaveEnabled.value || !options.isDirty.value) return
-    if (options.isLoading.value || options.isSaving.value || isAutoSaving.value) return
+  let destroyed = false
+  const canSync = computed(
+    () =>
+      autoSaveEnabled.value &&
+      options.isDirty.value &&
+      !options.conflict.value &&
+      !options.isLoading.value &&
+      !options.isSaving.value &&
+      !isAutoSaving.value,
+  )
+
+  function scheduleAutoSave() {
     if (autoSaveTimer) clearTimeout(autoSaveTimer)
-    autoSaveTimer = setTimeout(async () => {
-      autoSaveTimer = null
-      if (!autoSaveEnabled.value || !options.isDirty.value) return
-      if (options.isLoading.value || options.isSaving.value || isAutoSaving.value) return
-      isAutoSaving.value = true
-      let saved = false
-      try {
-        saved = await options.saveDraft()
-      } finally {
-        isAutoSaving.value = false
-      }
+    if (destroyed || !canSync.value || retryCount > 3) return
+    autoSaveTimer = setTimeout(sync, retryCount ? 3000 * retryCount : 1600)
+  }
+
+  async function sync() {
+    if (destroyed || !canSync.value) return
+    isAutoSaving.value = true
+    try {
+      const saved = await options.saveDraft()
       hasSyncError.value = !saved
-      if (saved) retryCount = 0
-      else if (retryCount < 3) {
-        retryCount += 1
-        scheduleAutoSave(3000 * retryCount)
-      }
-    }, delay)
+      retryCount = saved ? 0 : retryCount + 1
+    } finally {
+      isAutoSaving.value = false
+    }
   }
 
   watch(
@@ -92,22 +98,24 @@ export function useUserPageAutoSave(options: UseUserPageAutoSaveOptions) {
       options.isDirty.value = snapshot !== options.lastSavedSnapshot.value
       retryCount = 0
       hasSyncError.value = false
-
-      if (!(options.isLoading.value || options.isSaving.value || isAutoSaving.value)) {
-        if (validationTimer) clearTimeout(validationTimer)
-        validationTimer = setTimeout(validateLive, 1600)
-      }
+      if (validationTimer) clearTimeout(validationTimer)
+      validationTimer = setTimeout(validateLive, 500)
       scheduleAutoSave()
     },
     { deep: true },
   )
 
-  watch([options.isLoading, options.isSaving], ([loading, saving]) => {
-    if (!loading && !saving) scheduleAutoSave()
+  watch(canSync, scheduleAutoSave, { flush: 'sync' })
+  watch(autoSaveEnabled, (enabled) => {
+    if (enabled) {
+      retryCount = 0
+      scheduleAutoSave()
+    }
   })
 
   const saveStatusText = computed(() => {
-    if (options.isSaving.value || isAutoSaving.value) return '正在同步...'
+    if (options.conflict.value) return '版本冲突，请重新加载'
+    if (options.isSaving.value || isAutoSaving.value) return '正在同步…'
     if (options.isDirty.value && hasSyncError.value) return '同步失败'
     if (options.isDirty.value && !autoSaveEnabled.value) return '本机已保存 · 自动同步关闭'
     if (options.isDirty.value) return '本机已保存'
@@ -116,6 +124,7 @@ export function useUserPageAutoSave(options: UseUserPageAutoSaveOptions) {
   })
 
   function destroy() {
+    destroyed = true
     if (autoSaveTimer) clearTimeout(autoSaveTimer)
     if (validationTimer) clearTimeout(validationTimer)
     autoSaveTimer = null

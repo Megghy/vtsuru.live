@@ -7,8 +7,7 @@ import { provideThemeScope } from '@/shared/config/theme/scope'
 
 export type PreviewViewport = 'phone' | 'tablet' | 'desktop'
 
-const DESKTOP_VIRTUAL_WIDTH = 1180
-const PREVIEW_PADDING_PX = 24
+const viewportWidths = { phone: 390, tablet: 768, desktop: 1180 }
 
 const props = withDefaults(
   defineProps<{
@@ -31,36 +30,26 @@ const containerWidth = ref(0)
 const containerHeight = ref(0)
 
 useResizeObserver(containerEl, ([entry]) => {
-  containerWidth.value = Math.max(0, Math.floor(entry.contentRect.width) - PREVIEW_PADDING_PX)
-  containerHeight.value = Math.max(0, Math.floor(entry.contentRect.height) - PREVIEW_PADDING_PX)
+  containerWidth.value = entry.contentRect.width
+  containerHeight.value = entry.contentRect.height
 })
 
-const desktopScale = computed(() => {
-  if (props.viewport !== 'desktop' || !props.fitDesktop) return 1
-  if (containerWidth.value <= 0 || containerWidth.value >= DESKTOP_VIRTUAL_WIDTH) return 1
-  return Math.max(0.28, Number((containerWidth.value / DESKTOP_VIRTUAL_WIDTH).toFixed(3)))
+const deviceWidth = computed(() => {
+  if (props.viewport === 'desktop' && !props.fitDesktop) return containerWidth.value
+  const frame = props.viewport === 'desktop' ? 14 : 22
+  return viewportWidths[props.viewport] + frame
 })
-
-const scaleFrameStyle = computed(() => {
-  if (desktopScale.value >= 1) return undefined
-  const scale = desktopScale.value
-  return {
-    width: `${Math.round(DESKTOP_VIRTUAL_WIDTH * scale)}px`,
-    height: containerHeight.value > 0 ? `${containerHeight.value}px` : '100%',
-  }
-})
-
-const desktopDeviceStyle = computed(() => {
-  if (desktopScale.value >= 1) return undefined
-  const scale = desktopScale.value
-  return {
-    width: `${DESKTOP_VIRTUAL_WIDTH}px`,
-    height:
-      containerHeight.value > 0 ? `${Math.round(containerHeight.value / scale)}px` : `${Math.round(100 / scale)}%`,
-    transform: `scale(${scale})`,
-    transformOrigin: 'top left',
-  }
-})
+const scale = computed(() => (deviceWidth.value ? Math.min(1, containerWidth.value / deviceWidth.value) : 1))
+const scaleFrameStyle = computed(() => ({
+  width: deviceWidth.value * scale.value + 'px',
+  height: containerHeight.value + 'px',
+}))
+const deviceStyle = computed(() => ({
+  width: deviceWidth.value + 'px',
+  height: containerHeight.value / (scale.value || 1) + 'px',
+  transform: 'scale(' + scale.value + ')',
+  transformOrigin: 'top left',
+}))
 </script>
 
 <template>
@@ -72,13 +61,13 @@ const desktopDeviceStyle = computed(() => {
   >
     <div
       class="device-scale-frame"
-      :class="{ 'is-scaled': desktopScale < 1 }"
+      :class="{ 'is-scaled': scale < 1 }"
       :style="scaleFrameStyle"
     >
       <div
         class="device"
         :class="`device--${props.viewport}`"
-        :style="desktopDeviceStyle"
+        :style="deviceStyle"
       >
         <div
           v-if="props.viewport !== 'desktop'"
@@ -131,8 +120,6 @@ const desktopDeviceStyle = computed(() => {
 }
 
 .device {
-  width: min(100%, 390px);
-  height: min(100%, 844px);
   min-height: 0;
   background: var(--card);
   border: 1px solid var(--border);
@@ -143,20 +130,13 @@ const desktopDeviceStyle = computed(() => {
   display: flex;
   flex-direction: column;
   flex: 0 0 auto;
-  transition:
-    transform 180ms ease,
-    opacity 180ms ease;
 }
 
 .device--tablet {
-  width: min(100%, 768px);
-  height: min(100%, 1024px);
   border-radius: 18px;
 }
 
 .device--desktop {
-  width: min(100%, 1180px);
-  height: 100%;
   border-radius: 8px;
   padding: 6px;
 }

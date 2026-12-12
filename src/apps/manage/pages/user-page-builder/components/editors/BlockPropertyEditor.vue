@@ -1,13 +1,5 @@
 <script setup lang="ts">
-import {
-  ArrowLeft,
-  Image as ImageIcon,
-  Layers,
-  LayoutGrid,
-  Palette,
-  Sliders,
-  Sparkles,
-} from 'lucide-vue-next'
+import { ArrowLeft, Image as ImageIcon, Layers, LayoutGrid, Palette, Sliders, Sparkles } from 'lucide-vue-next'
 import { computed, defineAsyncComponent, inject, ref, watch } from 'vue'
 
 import { createDefaultCustomPageProps } from '@/domains/user-page/block/customHtmlContract'
@@ -20,14 +12,7 @@ import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/shared/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/shared/ui/dropdown-menu'
 import { FormField } from '@/shared/ui/form-field'
 import { ImagePreview } from '@/shared/ui/image-preview'
 import { Input } from '@/shared/ui/input'
@@ -43,10 +28,11 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shar
 
 import { UserPageEditorKey } from '../../constants'
 import { createDefaultProject, getAvailablePageModeOptions } from '../../editorPageConfig'
-import BlockPropsForm from './BlockPropsForm.vue'
-import ErrorBoundary from '../preview/ErrorBoundary.vue'
-import PropsGrid from './PropsGrid.vue'
+import BlockPicker from '../panes/BlockPicker.vue'
 import { useBlockManagerLibrary } from '../panes/useBlockManagerLibrary'
+import ErrorBoundary from '../preview/ErrorBoundary.vue'
+import BlockPropsForm from './BlockPropsForm.vue'
+import PropsGrid from './PropsGrid.vue'
 import { useBlockPropertyFocus } from './useBlockPropertyFocus'
 
 const ContribConfigEditor = defineAsyncComponent(() => import('@/apps/manage/components/ContribConfigEditor.vue'))
@@ -60,7 +46,7 @@ const editor = inject(UserPageEditorKey)
 if (!editor) throw new Error('UserPageEditor context is missing')
 
 const { expandedPageSections } = useBlockPropertyFocus()
-const { templateOptions, addBlockOptions, insertTemplate, handleAddBlockMenuSelect } = useBlockManagerLibrary()
+const { templateOptions, insertTemplate } = useBlockManagerLibrary()
 const pageSlug = ref(editor.currentKey.value)
 const pageIconPickerShown = ref(false)
 const hasOpenedPageIconPicker = ref(false)
@@ -171,7 +157,9 @@ function groupSelection() {
 
 <template>
   <Card class="pane-card block-property-editor w-full h-full flex flex-col">
-    <CardHeader class="h-10 px-3 py-0 border-b border-border flex flex-row items-center justify-between space-y-0 shrink-0">
+    <CardHeader
+      class="h-10 px-3 py-0 border-b border-border flex flex-row items-center justify-between space-y-0 shrink-0"
+    >
       <CardTitle class="text-xs font-semibold">
         {{ isSelectingBlock ? '区块属性' : '页面配置' }}
       </CardTitle>
@@ -394,7 +382,7 @@ function groupSelection() {
                   />
                 </FormField>
 
-                <FormField label="链接路径 (Slug)">
+                <FormField label="访问地址">
                   <div class="flex items-center gap-1.5">
                     <Input
                       v-model="pageSlug"
@@ -645,92 +633,51 @@ function groupSelection() {
               >
                 <PageLayoutSettings />
                 <div class="p-3 border border-border rounded-lg bg-muted/40 space-y-2.5">
-                <div class="flex flex-col gap-1">
-                  <div class="flex-between">
-                    <div class="flex items-center gap-1.5 text-xs font-semibold">
-                      <Layers class="size-3.5 text-primary" />
-                      <span>页面区块概览</span>
+                  <div class="flex flex-col gap-1">
+                    <div class="flex-between">
+                      <div class="flex items-center gap-1.5 text-xs font-semibold">
+                        <Layers class="size-3.5 text-primary" />
+                        <span>页面区块概览</span>
+                      </div>
+                      <Badge
+                        variant="secondary"
+                        size="xs"
+                      >
+                        已添加 {{ blocksCount }} 个区块
+                      </Badge>
                     </div>
-                    <Badge
-                      variant="secondary"
-                      size="xs"
-                    >
-                      已添加 {{ blocksCount }} 个区块
-                    </Badge>
                   </div>
-                  <div class="text-xs text-muted-foreground leading-relaxed">
-                    点击左侧区块树或中间预览画布中的任意组件即可进入细节配置。
-                  </div>
-                </div>
 
-                <Separator />
+                  <Separator />
 
-                <div class="space-y-2">
-                  <div class="grid grid-cols-2 gap-2">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger as-child>
-                        <Button class="gap-1.5">
-                          <LayoutGrid class="size-3.5" />
-                          添加区块
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent class="w-56 max-h-72 overflow-y-auto scrollbar-thin">
-                        <template
-                          v-for="opt in addBlockOptions"
-                          :key="opt.key"
-                        >
-                          <template v-if="opt.groupLabel">
-                            <DropdownMenuSeparator />
-                            <DropdownMenuLabel class="text-[11px] font-semibold text-muted-foreground">
-                              {{ opt.groupLabel }}
-                            </DropdownMenuLabel>
-                          </template>
-                          <DropdownMenuItem
-                            v-else
-                            @click="handleAddBlockMenuSelect(String(opt.key))"
+                  <div class="space-y-2">
+                    <div class="grid grid-cols-2 gap-2">
+                      <BlockPicker>
+                        <Button class="gap-1.5"><LayoutGrid class="size-3.5" />添加区块</Button>
+                      </BlockPicker>
+
+                      <DropdownMenu>
+                        <DropdownMenuTrigger as-child>
+                          <Button
+                            variant="outline"
+                            class="gap-1.5"
                           >
-                            <component
-                              :is="opt.icon"
-                              v-if="opt.icon"
-                              class="size-3.5 mr-2"
-                            />
+                            <Sparkles class="size-3.5" />
+                            起始模板
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent class="w-52">
+                          <DropdownMenuItem
+                            v-for="opt in templateOptions"
+                            :key="opt.key"
+                            @click="insertTemplate(String(opt.key))"
+                          >
                             {{ opt.label }}
                           </DropdownMenuItem>
-                        </template>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-
-                    <DropdownMenu>
-                      <DropdownMenuTrigger as-child>
-                        <Button
-                          variant="outline"
-                          class="gap-1.5"
-                        >
-                          <Sparkles class="size-3.5" />
-                          起始模板
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent class="w-52">
-                        <DropdownMenuItem
-                          v-for="opt in templateOptions"
-                          :key="opt.key"
-                          @click="insertTemplate(String(opt.key))"
-                        >
-                          {{ opt.label }}
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
                   </div>
-
-                  <Button
-                    variant="outline"
-                    class="w-full gap-1.5"
-                    @click="editor.pageThemeModal.value = true"
-                  >
-                    <Palette class="size-3.5 text-primary" />
-                    {{ isHome ? '设置主页外观与全局主题' : '设置本页专属主题与背景' }}
-                  </Button>
-                </div>
                 </div>
               </div>
             </Transition>

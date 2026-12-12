@@ -13,4 +13,6 @@ export interface MyUserPagesStateResponse {
   publishedJson?: string | null
   /** @nullable */
   rollbackJson?: string | null
+  /** @minLength 1 */
+  revision: string
 }

@@ -4,8 +4,8 @@ import { AlertCircle, AlertTriangle, CheckCircle2, GripVertical } from 'lucide-v
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
-import { createDefaultCustomPageProps } from '@/domains/user-page/block/customHtmlContract'
 import { onAssistantProposalExecuted } from '@/domains/assistant/events/assistantEvents'
+import { createDefaultCustomPageProps } from '@/domains/user-page/block/customHtmlContract'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
@@ -22,7 +22,9 @@ const VueDraggable = defineAsyncComponent(() => import('vue-draggable-plus').the
 const BuilderResourcesModal = defineAsyncComponent(
   () => import('./user-page-builder/components/dialogs/BuilderResourcesModal.vue'),
 )
-const ThemeStyleDrawer = defineAsyncComponent(() => import('./user-page-builder/components/settings/ThemeStyleDrawer.vue'))
+const ThemeStyleDrawer = defineAsyncComponent(
+  () => import('./user-page-builder/components/settings/ThemeStyleDrawer.vue'),
+)
 import { isEditorShortcutBlocked, shouldIgnoreDeleteKey } from './user-page-builder/editorShortcutGuard'
 import { COLUMN_META, DEFAULT_COLUMNS_ORDER, useBuilderLayout } from './user-page-builder/useBuilderLayout'
 import type { BuilderColumnId } from './user-page-builder/useBuilderLayout'
@@ -173,6 +175,10 @@ const columnResizeTargets = computed<Partial<Record<BuilderColumnId, ColumnResiz
     if (target.id !== 'pages' || !isPagesCollapsed.value) targets[id] = target
   })
   return targets
+})
+
+watch(editor.selectedBlockIds, (ids) => {
+  if (workspaceMode.value === 'compact' && ids.length === 1) compactPane.value = 'props'
 })
 
 function selectResponsivePane(id: BuilderColumnId) {
@@ -400,13 +406,8 @@ onBeforeRouteLeave(() => {
   <div
     class="user-page-builder h-[calc(100dvh-var(--vtsuru-header-height))] w-full px-[var(--vtsuru-content-padding)] py-2.5 box-border overflow-hidden flex flex-col gap-2"
   >
-    <div class="flex items-center justify-between gap-3 min-w-0 shrink-0 pb-1.5 border-b border-border">
-      <div class="flex items-baseline gap-2 min-w-0">
-        <h1 class="m-0 text-sm font-semibold text-foreground shrink-0">主页装修</h1>
-        <span class="text-xs text-muted-foreground truncate max-[640px]:hidden">
-          配置个人主页、视觉主题与展示块
-        </span>
-      </div>
+    <div class="flex flex-wrap items-center justify-between gap-2 min-w-0 shrink-0 pb-1.5 border-b border-border">
+      <h1 class="m-0 text-sm font-semibold text-foreground shrink-0">主页装修</h1>
       <BuilderToolbar
         v-if="editor.loadStatus.value === 'ready'"
         @open-layout="layoutModal = true"
@@ -442,6 +443,21 @@ onBeforeRouteLeave(() => {
           <AlertDescription>{{ editor.error.value }}</AlertDescription>
         </Alert>
 
+        <Alert
+          v-if="editor.versionConflict.value"
+          variant="warning"
+        >
+          <AlertTriangle class="size-4" />
+          <AlertDescription class="flex flex-wrap gap-2 items-center">
+            其他窗口已更新页面，自动保存已暂停。
+            <Button
+              variant="outline"
+              size="xs"
+              @click="editor.init"
+              >重新加载并核对修改</Button
+            >
+          </AlertDescription>
+        </Alert>
         <Alert
           variant="warning"
           v-if="editor.localDraftConflict.value"
@@ -496,7 +512,8 @@ onBeforeRouteLeave(() => {
             class="shrink-0 max-w-full overflow-x-auto"
             @update:model-value="
               (val) => {
-                if (val) selectResponsivePane(val as any)
+                const pane = responsivePaneIds.find((id) => id === val)
+                if (pane) selectResponsivePane(pane)
               }
             "
           >
@@ -648,12 +665,16 @@ onBeforeRouteLeave(() => {
               <DialogDescription class="sr-only">查看配置体积、校验问题及发布前提示信息。</DialogDescription>
             </DialogHeader>
             <div class="flex flex-col gap-3">
-              <span class="text-xs text-muted-foreground">
-                配置大小：{{ formatByteSize(editor.publishCheckBytes.value) }}（{{
-                  editor.publishCheckBytes.value
-                }}
-                bytes / 后端上限 {{ formatByteSize(editor.MAX_CONFIG_BYTES) }}）
-              </span>
+              <div class="flex flex-wrap justify-between gap-2 text-muted-foreground">
+                <span class="break-all"
+                  >/@{{ editor.account.value.name
+                  }}{{ editor.currentKey.value === 'home' ? '' : '/' + editor.currentKey.value }}</span
+                >
+                <span
+                  >{{ formatByteSize(editor.publishCheckBytes.value) }} /
+                  {{ formatByteSize(editor.MAX_CONFIG_BYTES) }}</span
+                >
+              </div>
 
               <Alert
                 v-if="editor.publishCheckIssues.value.length"
@@ -687,7 +708,7 @@ onBeforeRouteLeave(() => {
                 v-if="editor.publishCheckWarnings.value.length"
               >
                 <AlertTriangle class="h-4 w-4" />
-                <AlertTitle>提示建议</AlertTitle>
+                <AlertTitle>发布影响</AlertTitle>
                 <AlertDescription class="mt-1 flex flex-col gap-0.5">
                   <div
                     v-for="(it, idx) in editor.publishCheckWarnings.value"

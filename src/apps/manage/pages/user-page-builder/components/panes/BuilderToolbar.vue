@@ -128,7 +128,7 @@ function handleMoreAction(key: string) {
 </script>
 
 <template>
-  <div class="min-w-0 flex items-center justify-end gap-1.5 flex-nowrap">
+  <div class="min-w-0 flex items-center justify-end gap-1 flex-wrap max-[400px]:gap-x-0.5">
     <input
       ref="importInputRef"
       type="file"
@@ -138,11 +138,10 @@ function handleMoreAction(key: string) {
     />
 
     <span
-      class="inline-block min-w-0 max-w-[136px] overflow-hidden text-right text-ellipsis whitespace-nowrap text-[11px] text-muted-foreground mr-1 max-[920px]:hidden"
+      class="whitespace-nowrap text-[11px] text-muted-foreground mr-1 max-[640px]:basis-full"
       :class="{ 'text-destructive': editor.hasSyncError.value }"
       role="status"
       aria-live="polite"
-      :title="statusText"
     >
       {{ statusText }}
     </span>
@@ -183,7 +182,8 @@ function handleMoreAction(key: string) {
 
     <Button
       variant="outline"
-      class="gap-1.5"
+      class="gap-1.5 max-[640px]:w-8 max-[640px]:px-0"
+      aria-label="外观与主题"
       @click="emit('open-global-style')"
     >
       <Palette class="size-3.5 text-primary" />
@@ -192,12 +192,13 @@ function handleMoreAction(key: string) {
 
     <Button
       variant="outline"
-      class="gap-1.5"
-      :disabled="editor.isSaving.value"
+      class="gap-1.5 max-[640px]:w-8 max-[640px]:px-0"
+      :disabled="editor.isSaving.value || editor.versionConflict.value"
+      aria-label="保存"
       @click="editor.saveDraft"
     >
       <Save class="size-3.5" />
-      <span>保存</span>
+      <span class="max-[640px]:hidden">保存</span>
     </Button>
 
     <Button
@@ -221,7 +222,7 @@ function handleMoreAction(key: string) {
     />
 
     <Button
-      :disabled="editor.isSaving.value"
+      :disabled="editor.isSaving.value || editor.versionConflict.value"
       @click="editor.openPublishModal"
     >
       发布
@@ -284,14 +285,14 @@ function handleMoreAction(key: string) {
           预览可回滚版本
         </DropdownMenuItem>
         <DropdownMenuItem
-          :disabled="!editor.rollbackAvailable.value || editor.isSaving.value"
+          :disabled="!editor.rollbackAvailable.value || editor.isSaving.value || editor.versionConflict.value"
           @click="handleMoreAction('rollback')"
         >
           <RotateCcw class="size-3.5 mr-2" />
           回滚已发布版本
         </DropdownMenuItem>
         <DropdownMenuItem
-          :disabled="editor.isSaving.value"
+          :disabled="editor.isSaving.value || editor.versionConflict.value"
           class="text-destructive focus:text-destructive"
           @click="handleMoreAction('clear')"
         >

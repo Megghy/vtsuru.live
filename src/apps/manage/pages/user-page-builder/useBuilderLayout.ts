@@ -23,9 +23,9 @@ export const COLUMN_META: Record<BuilderColumnId, { label: string; minPx: number
 
 const DEFAULT_WIDTHS: Record<BuilderColumnId, number> = {
   pages: 220,
-  blocks: 320,
+  blocks: 240,
   preview: 640,
-  props: 360,
+  props: 320,
 }
 const GRID_GAP_PX = 6
 const PAGES_COLLAPSED_WIDTH_PX = 56
@@ -71,8 +71,8 @@ export function useBuilderLayout(isBlockModeRef?: Ref<boolean> | (() => boolean)
   })
 
   const mode = computed<BuilderWorkspaceMode>(() => {
-    if (bodyWidth.value < 640) return 'compact'
-    if (bodyWidth.value < 980) return 'medium'
+    if (bodyWidth.value < 770) return 'compact'
+    if (bodyWidth.value < 1320) return 'medium'
     return 'wide'
   })
 
@@ -126,7 +126,10 @@ export function useBuilderLayout(isBlockModeRef?: Ref<boolean> | (() => boolean)
       primaryId === 'pages' && isPagesCollapsed.value ? PAGES_COLLAPSED_WIDTH_PX : COLUMN_META[primaryId].minPx
     const primaryWidth =
       primaryId === 'pages' && isPagesCollapsed.value ? PAGES_COLLAPSED_WIDTH_PX : columnWidths.value[primaryId]
-    return `minmax(${primaryMin}px, ${primaryWidth}px) minmax(280px, 1fr) minmax(240px, ${columnWidths.value.props}px)`
+    const available = bodyWidth.value - 320 - 2 * GRID_GAP_PX
+    const left = Math.max(primaryMin, Math.min(primaryWidth, available - 240))
+    const right = Math.max(240, Math.min(columnWidths.value.props, available - left))
+    return left + 'px minmax(0, 1fr) ' + right + 'px'
   })
 
   const legacyGridColumns = computed(() => `minmax(320px, 1fr) minmax(280px, ${columnWidths.value.props}px)`)

@@ -10,6 +10,7 @@ import type {
   GetApiUserPagesGetUserParams,
   ResponseResult,
   ResponseResultOfMyUserPagesStateResponse,
+  ResponseResultOfSavedUserPagesResponse,
   ResponseResultOfString,
   UpdateUserPagesModel,
 } from '../model'
@@ -71,7 +72,7 @@ export const getPostApiUserPagesPublishUrl = () => {
 export const postApiUserPagesPublish = async (
   updateUserPagesModel?: UpdateUserPagesModel,
   options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<ResponseResultOfString> => {
+): Promise<ResponseResultOfSavedUserPagesResponse> => {
   const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {}
     if (h instanceof Headers) return Object.fromEntries(h.entries())
@@ -86,7 +87,7 @@ export const postApiUserPagesPublish = async (
     }
     return headers
   }
-  return vtsuruMutator<ResponseResultOfString>(getPostApiUserPagesPublishUrl(), {
+  return vtsuruMutator<ResponseResultOfSavedUserPagesResponse>(getPostApiUserPagesPublishUrl(), {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
@@ -114,7 +115,7 @@ export const getPostApiUserPagesSaveDraftUrl = () => {
 export const postApiUserPagesSaveDraft = async (
   updateUserPagesModel?: UpdateUserPagesModel,
   options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<ResponseResultOfString> => {
+): Promise<ResponseResultOfSavedUserPagesResponse> => {
   const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {}
     if (h instanceof Headers) return Object.fromEntries(h.entries())
@@ -129,7 +130,7 @@ export const postApiUserPagesSaveDraft = async (
     }
     return headers
   }
-  return vtsuruMutator<ResponseResultOfString>(getPostApiUserPagesSaveDraftUrl(), {
+  return vtsuruMutator<ResponseResultOfSavedUserPagesResponse>(getPostApiUserPagesSaveDraftUrl(), {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },

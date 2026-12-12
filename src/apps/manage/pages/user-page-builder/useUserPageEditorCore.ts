@@ -1,4 +1,4 @@
-import { debounceFilter, useRefHistory } from '@vueuse/core'
+import { useRefHistory } from '@vueuse/core'
 import type { ComputedRef } from 'vue'
 import { computed, ref, watch } from 'vue'
 
@@ -82,13 +82,18 @@ function watchCurrentPageSelection(
 }
 
 function createEditorHistory(settings: ReturnType<typeof ref<UserPagesSettings>>) {
-  return useRefHistory(settings, {
+  const history = useRefHistory(settings, {
     deep: true,
-    flush: 'sync',
+    flush: 'pre',
     capacity: 80,
     clone: (value) => deepCloneJson(value),
-    eventFilter: debounceFilter(120),
   })
+  function clear() {
+    // VueUse 的 clear 只清两侧栈，必须先把当前配置提交为新的撤销起点。
+    history.commit()
+    history.clear()
+  }
+  return { ...history, clear }
 }
 
 export function useUserPageEditorCore(options: UseUserPageEditorCoreOptions) {

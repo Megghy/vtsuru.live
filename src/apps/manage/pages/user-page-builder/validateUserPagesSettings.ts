@@ -2,7 +2,6 @@ import { GLOBAL_CUSTOM_CSS_MAX_BYTES, utf8ByteLength } from '@/domains/user-page
 import { inspectCustomCss } from '@/domains/user-page/block/customHtmlRuntime'
 import { validateCustomHtmlConfig } from '@/domains/user-page/block/customHtmlValidation'
 import { validateBlockPageProject, validateRenderableBlockPageProject } from '@/domains/user-page/block/schema'
-import { isValidGoogleFontFamily } from '@/shared/fonts/googleFonts'
 import { isUserPageNavIcon } from '@/domains/user-page/pageIcons'
 import { isValidSiteTemplateId } from '@/domains/user-page/site-templates/registry'
 import { isNormalizedUserPageColor, USER_PAGE_THEME_COLOR_KEYS } from '@/domains/user-page/themeColor'
@@ -15,6 +14,9 @@ import {
   PAGE_SPACING_LEVELS,
 } from '@/domains/user-page/themeConfig'
 import type { UserPageConfig, UserPagesSettings } from '@/domains/user-page/types'
+import { isValidGoogleFontFamily } from '@/shared/fonts/googleFonts'
+
+import { pageReferences } from './pageReferences'
 
 export type UserPageValidationScope = 'settings' | 'page' | 'block'
 
@@ -255,6 +257,12 @@ function validateSettings(settings: UserPagesSettings, validateBlockProject: Blo
   validateTheme((settings as unknown as UnknownObject).theme, 'theme', settingsTarget, issues)
   validateBackground(settings.background, 'background', settingsTarget, issues)
   validatePage('home', settings.home, issues, validateBlockProject)
+  if (settings.pages?.home) report(issues, settingsTarget, 'pages.home', 'home 是主页保留地址，请更改子页面地址')
+  for (const { pageKey, blockId, fieldPath, target } of pageReferences(settings)) {
+    if (target !== 'home' && !Object.hasOwn(settings.pages ?? {}, target)) {
+      report(issues, { scope: 'block', pageKey, blockId }, fieldPath, '目标页面 /' + target + ' 不存在')
+    }
+  }
   Object.entries(settings.pages ?? {}).forEach(([pageKey, page]) =>
     validatePage(pageKey, page, issues, validateBlockProject),
   )

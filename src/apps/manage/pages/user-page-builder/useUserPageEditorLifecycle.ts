@@ -1,10 +1,4 @@
-type MessageApiInjection = {
-  success: (msg: any, options?: any) => any
-  error: (msg: any, options?: any) => any
-  warning: (msg: any, options?: any) => any
-  info: (msg: any, options?: any) => any
-  loading?: (msg: any, options?: any) => any
-}
+type MessageApiInjection = { success: (message: string) => void; error: (message: string) => void }
 import type { ComputedRef } from 'vue'
 import { computed, ref, watch } from 'vue'
 
@@ -56,6 +50,8 @@ function createInitializer(core: UserPageEditorCore, loadState: () => Promise<vo
 
 export function useUserPageEditorLifecycle(options: UseUserPageEditorLifecycleOptions) {
   const { core, message, maxConfigBytes } = options
+  const revision = ref('')
+  const versionConflict = ref(false)
   const jsonSanitizedNotified = ref(false)
   const localDraftStorage = useUserPagesLocalDraftStorage(options.accountId)
   const localDraftConflict = ref<UserPagesLocalDraftSnapshot | null>(null)
@@ -73,6 +69,7 @@ export function useUserPageEditorLifecycle(options: UseUserPageEditorLifecycleOp
     { deep: true },
   )
   const loader = useUserPageStateLoader({
+    revision,
     settings: core.settings,
     loadedDraft: core.loadedDraft,
     loadedPublished: core.loadedPublished,
@@ -90,6 +87,11 @@ export function useUserPageEditorLifecycle(options: UseUserPageEditorLifecycleOp
     notifyError: message.error,
   })
   const persistence = useUserPagePersistence({
+    revision,
+    conflict: versionConflict,
+    loadedDraft: core.loadedDraft,
+    loadedRollback: core.loadedRollback,
+    rollbackAvailable: core.rollbackAvailable,
     settings: core.settings,
     loadedPublished: core.loadedPublished,
     loadedFrom: core.loadedFrom,
@@ -118,6 +120,7 @@ export function useUserPageEditorLifecycle(options: UseUserPageEditorLifecycleOp
     notify: { success: message.success, error: message.error },
   })
   const autoSave = useUserPageAutoSave({
+    conflict: versionConflict,
     settings: core.settings,
     isLoading: core.isLoading,
     isSaving: core.isSaving,
@@ -181,8 +184,12 @@ export function useUserPageEditorLifecycle(options: UseUserPageEditorLifecycleOp
       configBytes,
       configBytesPercent,
       hasUnpublishedChanges,
-      createInitializer(core, loader.loadState),
+      createInitializer(core, async () => {
+        await loader.loadState()
+        versionConflict.value = false
+      }),
     ),
+    versionConflict,
     localDraftConflict,
     restoreConflictingLocalDraft,
     discardConflictingLocalDraft,

@@ -34,6 +34,7 @@ if (!editor) throw new Error('UserPageEditor context is missing')
 
 const addPageModal = ref(false)
 const newSlug = ref('')
+const newTitle = ref('')
 const newMode = ref<UserPageConfig['mode']>('block')
 const subpageModeOptions = computed(() => getAvailablePageModeOptions(false))
 
@@ -94,14 +95,20 @@ function setPageNavIcon(value: string | undefined) {
 }
 
 function confirmDeletePage() {
-  editor.removePage(deletePageSlug.value)
+  try {
+    editor.removePage(deletePageSlug.value)
+  } catch (error) {
+    editor.message.error((error as Error).message)
+    return
+  }
   deletePageModal.value = false
   deletePageSlug.value = ''
 }
 
 function createPage() {
   try {
-    editor.createPage(newSlug.value, newMode.value)
+    editor.createPage(newSlug.value, newMode.value, newTitle.value)
+    newTitle.value = ''
     newSlug.value = ''
     newMode.value = 'block'
     addPageModal.value = false
@@ -220,9 +227,15 @@ function confirmDuplicatePage() {
         </DialogHeader>
         <div class="flex flex-col gap-3 py-2">
           <FormField
+            v-model="newTitle"
+            type="text"
+            label="页面名称"
+            placeholder="例如：关于我"
+          />
+          <FormField
             v-model="newSlug"
             type="text"
-            label="页面链接标识 (Slug)"
+            label="访问地址"
             required
             placeholder="例如 links / sponsor / faq（仅限字母、数字、短横线）"
           />
@@ -236,11 +249,7 @@ function confirmDuplicatePage() {
                 v-for="opt in subpageModeOptions"
                 :key="opt.value"
                 class="flex items-start gap-2 p-2.5 rounded-lg border cursor-pointer transition-colors"
-                :class="
-                  newMode === opt.value
-                    ? 'border-primary bg-primary/5'
-                    : 'border-border hover:bg-muted/50'
-                "
+                :class="newMode === opt.value ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/50'"
               >
                 <RadioGroupItem
                   :value="opt.value"
@@ -266,9 +275,7 @@ function confirmDuplicatePage() {
           </FormField>
 
           <Alert class="bg-primary/5 border-primary/20">
-            <AlertDescription>
-              创建后访问地址：/@{{ editor.account.value.name || 'name' }}/{{ newSlug || 'slug' }}
-            </AlertDescription>
+            <AlertDescription> /@{{ editor.account.value.name }}/{{ newSlug.trim() || 'about' }} </AlertDescription>
           </Alert>
         </div>
         <DialogFooter>
@@ -302,8 +309,7 @@ function confirmDuplicatePage() {
           <FormField
             v-model="duplicateToSlug"
             type="text"
-            label="新页面标识 (Slug)"
-            description="会自动为复制后的页面生成新的区块 ID，避免与原页面冲突。"
+            label="新访问地址"
             required
             placeholder="例如 links-copy"
           />
