@@ -213,10 +213,10 @@ const containerStyle = computed(() => {
             :href="it.url"
             target="_blank"
             rel="noopener noreferrer"
-            class="flex gap-3 items-center px-3.5 py-3 border border-border rounded-[var(--radius)] no-underline bg-transparent transition-all duration-200 hover:bg-muted hover:translate-x-1 focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 motion-reduce:transition-none motion-reduce:hover:translate-x-0"
+            class="flex gap-3 items-center px-3.5 py-3 border border-border rounded-inner no-underline bg-transparent transition-all duration-200 hover:bg-muted hover:translate-x-1 focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 motion-reduce:transition-none motion-reduce:hover:translate-x-0"
             :aria-label="`${it.title || '打开视频'}（新窗口打开）`"
           >
-            <div class="size-9 flex-center rounded-[var(--radius)] bg-muted text-muted-foreground shrink-0">
+            <div class="size-9 flex-center rounded-md bg-muted text-muted-foreground shrink-0">
               <component
                 :is="PlayCircleOutline"
                 class="size-5"

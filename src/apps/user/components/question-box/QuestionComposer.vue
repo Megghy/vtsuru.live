@@ -195,7 +195,7 @@ async function submit() {
     <!-- 主播自定义提问箱公告 -->
     <div
       v-if="notice"
-      class="mt-4 flex items-start gap-2.5 p-3 rounded-[var(--radius)] border border-primary/25 bg-primary/8 text-xs text-foreground leading-relaxed"
+      class="mt-4 flex items-start gap-2.5 p-3 rounded-inner border border-primary/25 bg-primary/8 text-xs text-foreground leading-relaxed"
     >
       <Megaphone class="size-4 text-primary shrink-0 mt-0.5" />
       <div class="min-w-0 whitespace-pre-wrap break-words">{{ notice }}</div>

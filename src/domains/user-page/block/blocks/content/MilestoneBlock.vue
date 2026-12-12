@@ -111,7 +111,7 @@ const items = computed(() => {
         <div
           v-for="(it, idx) in items"
           :key="idx"
-          class="px-3.5 py-3 border border-border rounded-[calc(var(--radius)-2px)] bg-muted"
+          class="px-3.5 py-3 border border-border rounded-inner bg-muted"
         >
           <div class="flex gap-2.5 items-baseline flex-wrap">
             <span class="text-xs text-muted-foreground">{{ it.date || '—' }}</span>

@@ -17,7 +17,7 @@ export const buttonVariants = cva(
       size: {
         default: 'h-control-default px-4 py-2',
         sm: 'h-control-sm rounded-md px-3 text-xs',
-        xs: 'h-control-xs rounded px-2.5 text-xs',
+        xs: 'h-control-xs px-2.5 text-xs',
         lg: 'h-control-lg rounded-md px-8',
         icon: 'size-control-default',
         'icon-sm': 'size-control-sm',

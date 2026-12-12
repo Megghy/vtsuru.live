@@ -9,6 +9,7 @@ export interface ThemeTokens {
 
   // 半径
   radiusSurface: string
+  radiusInner: string
   radiusControl: string
   radiusSmall: string
 
@@ -72,6 +73,7 @@ interface SurfacePalette {
 
 function createTokens(isDark: boolean, surfaces: SurfacePalette): ThemeTokens {
   const radiusSurface = '6px'
+  const radiusInner = '4px'
   const radiusControl = '4px'
   const radiusSmall = '2px'
 
@@ -118,6 +120,7 @@ function createTokens(isDark: boolean, surfaces: SurfacePalette): ThemeTokens {
   return {
     isDark,
     radiusSurface,
+    radiusInner,
     radiusControl,
     radiusSmall,
     ...surfaces,

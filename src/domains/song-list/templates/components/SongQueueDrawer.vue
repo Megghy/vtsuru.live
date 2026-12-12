@@ -61,7 +61,7 @@ function isMine(item: SongRequestInfo) {
     <!-- 全模板通用紧凑队列状态条 -->
     <div
       data-site-surface="bar"
-      class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/80 bg-card/85 px-3 py-2 text-xs"
+      class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/80 bg-card/85 px-4 py-2 text-xs"
     >
       <div class="flex flex-wrap items-center gap-2 min-w-0">
         <span class="inline-flex items-center gap-1.5 font-medium text-foreground shrink-0">

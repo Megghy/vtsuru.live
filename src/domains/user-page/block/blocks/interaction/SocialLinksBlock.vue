@@ -176,7 +176,7 @@ const iconSizeClass = computed(() => {
           '--social-bg': getStyle(it.platform).bg,
           '--social-fg': getStyle(it.platform).fg,
           '--social-size': `${sizePx}px`,
-          '--social-radius': cfg.variant === 'round' ? '999px' : 'var(--radius)',
+          '--social-radius': cfg.variant === 'round' ? '999px' : 'var(--radius-control, var(--radius))',
         }"
       >
         <component

@@ -108,7 +108,7 @@ function getStyle(p: Platform) {
   >
     <div class="relative text-foreground">
       <div class="flex items-center gap-3 px-6 py-5 border-b border-border bg-secondary/50">
-        <div class="size-8 rounded-[var(--radius)] bg-primary/12 text-primary flex-center text-lg">
+        <div class="size-8 rounded-md bg-primary/12 text-primary flex-center text-lg">
           <component
             :is="HeartIcon"
             class="size-4.5"
@@ -131,7 +131,7 @@ function getStyle(p: Platform) {
         <a
           v-for="(it, idx) in items"
           :key="idx"
-          class="group relative flex items-center gap-4 p-4 rounded-[var(--radius)] bg-secondary/50 text-foreground no-underline border border-transparent overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--accent-color)] hover:shadow-md focus-visible:outline-2 focus-visible:outline-primary"
+          class="group relative flex items-center gap-4 p-4 rounded-inner bg-secondary/50 text-foreground no-underline border border-transparent overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--accent-color)] hover:shadow-md focus-visible:outline-2 focus-visible:outline-primary"
           :href="it.url"
           target="_blank"
           rel="noopener noreferrer"
@@ -146,7 +146,7 @@ function getStyle(p: Platform) {
             class="absolute inset-0 bg-[var(--accent-color)] opacity-0 transition-opacity duration-300 group-hover:opacity-5 pointer-events-none"
           />
           <div
-            class="relative z-1 size-12 rounded-[var(--radius)] bg-secondary flex-center text-2xl text-[var(--accent-readable)] transition-all duration-300 group-hover:scale-110 group-hover:bg-[var(--accent-color)] group-hover:text-[var(--accent-text)]"
+            class="relative z-1 size-12 rounded-md bg-secondary flex-center text-2xl text-[var(--accent-readable)] transition-all duration-300 group-hover:scale-110 group-hover:bg-[var(--accent-color)] group-hover:text-[var(--accent-text)]"
           >
             <component
               :is="getIcon(it.platform)"

@@ -249,8 +249,8 @@ const scheduleBadgeText = computed(() => {
         </span>
       </div>
 
-      <!-- 左上角：类型 + 限时/置顶状态 -->
-      <div class="pointer-events-none absolute top-2 left-2 flex items-center gap-1 flex-wrap max-w-[82%]">
+      <!-- 左上角：类型 + 限时/置顶状态（按卡片圆角动态内缩，避免大圆角弧线挤压角标） -->
+      <div class="pointer-events-none absolute top-[clamp(8px,calc(var(--radius)*0.42),14px)] left-[clamp(8px,calc(var(--radius)*0.42),14px)] flex items-center gap-1 flex-wrap max-w-[78%]">
         <span
           class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-background/85 backdrop-blur-xs text-[10px] font-medium text-foreground border border-border/60 shadow-2xs"
         >
@@ -291,7 +291,7 @@ const scheduleBadgeText = computed(() => {
       </div>
 
       <!-- 右上角：置顶与预警 -->
-      <div class="pointer-events-none absolute top-2 right-2 flex items-center gap-1">
+      <div class="pointer-events-none absolute top-[clamp(8px,calc(var(--radius)*0.42),14px)] right-[clamp(8px,calc(var(--radius)*0.42),14px)] flex items-center gap-1">
         <div
           v-if="isVirtualKeyLowStock"
           class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-destructive text-destructive-foreground text-[10px] font-medium shadow-2xs"

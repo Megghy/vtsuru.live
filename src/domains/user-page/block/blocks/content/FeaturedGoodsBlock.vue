@@ -190,7 +190,7 @@ watch(
           v-for="item in goods"
           :key="item.id"
           :to="{ name: 'user-goods', params: { id: props.userInfo?.name } }"
-          class="border border-border rounded-lg bg-muted/40 overflow-hidden text-foreground no-underline transition hover:border-primary hover:bg-card @max-[380px]:grid @max-[380px]:grid-cols-[112px_minmax(0,1fr)]"
+          class="border border-border rounded-inner bg-muted/40 overflow-hidden text-foreground no-underline transition hover:border-primary hover:bg-card @max-[380px]:grid @max-[380px]:grid-cols-[112px_minmax(0,1fr)]"
         >
           <div
             class="relative aspect-video overflow-hidden bg-muted @max-[380px]:aspect-auto @max-[380px]:min-h-[100px]"

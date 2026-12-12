@@ -1,4 +1,35 @@
-import { defineConfig, presetWind3 } from 'unocss'
+import { defineConfig, presetWind3, type Preset } from 'unocss'
+
+// presetWind3 内置 breakpoints 变体会先截走 max-[...]/min-[...]，
+// 因此通过前置 preset 抢先匹配 Tailwind v4 风格任意宽容器查询变体。
+const containerQueryArbitraryPreset: Preset = {
+  name: 'vtsuru-container-query-arbitrary',
+  variants: [
+    {
+      name: 'container-query-arbitrary',
+      match(matcher) {
+        const match = matcher.match(/^@(?:(max|min)-\[([^\]]+)\]|\[(max|min)-width:([^\]]+)\]):/)
+        if (!match) return
+        const bound = (match[1] || match[3]) as 'max' | 'min'
+        const rawValue = (match[2] || match[4]).trim()
+        if (!/^\d+(?:\.\d+)?(?:px|rem|em|cqi|cqw)$/.test(rawValue)) return
+        const num = Number.parseFloat(rawValue)
+        const pxScaled = Math.round((rawValue.endsWith('rem') || rawValue.endsWith('em') ? num * 16 : num) * 10)
+        // max-width 按断点降序（640px -> 380px），min-width 按断点升序，保证窄/宽断点正确层叠覆盖
+        const parentOrder = bound === 'max' ? 1_000_000 - pxScaled : pxScaled
+        return {
+          matcher: matcher.slice(match[0].length),
+          handle: (input, next) =>
+            next({
+              ...input,
+              parent: `${input.parent ? `${input.parent} $$ ` : ''}@container (${bound}-width: ${rawValue})`,
+              parentOrder,
+            }),
+        }
+      },
+    },
+  ],
+}
 
 // tailwindcss-animate keyframes + duration variable bridge
 const animatePreflightCSS = `
@@ -69,7 +100,7 @@ const animatePreflightCSS = `
 `
 
 export default defineConfig({
-  presets: [presetWind3()],
+  presets: [containerQueryArbitraryPreset, presetWind3()],
   preflights: [
     { getCSS: () => animatePreflightCSS },
     {
@@ -319,6 +350,7 @@ export default defineConfig({
     },
     borderRadius: {
       lg: 'var(--radius)',
+      inner: 'var(--radius-inner, var(--radius-control))',
       md: 'var(--radius-control)',
       sm: 'var(--radius-small)',
     },

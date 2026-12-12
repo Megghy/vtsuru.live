@@ -1,5 +1,5 @@
 .vtsuru-btn {
-  --btn-radius: var(--radius);
+  --btn-radius: var(--radius-control, var(--radius));
   --btn-border-width: 0px;
   --btn-border-color: color-mix(in srgb, var(--primary) 28%, transparent);
   --btn-opacity: 1;
@@ -29,28 +29,28 @@
 }
 
 .vtsuru-btn--size-sm {
-  height: 28px !important;
+  height: auto !important;
   min-height: 28px !important;
-  padding: 0 12px !important;
+  padding: 5px 12px !important;
   font-size: 12px !important;
-  line-height: 1 !important;
+  line-height: 1.25 !important;
 }
 
 .vtsuru-btn--size-md {
-  height: 38px !important;
+  height: auto !important;
   min-height: 38px !important;
-  padding: 0 18px !important;
+  padding: 7px 18px !important;
   font-size: 14px !important;
-  line-height: 1 !important;
+  line-height: 1.25 !important;
 }
 
 .vtsuru-btn--size-lg {
-  height: 50px !important;
+  height: auto !important;
   min-height: 50px !important;
-  padding: 0 26px !important;
+  padding: 10px 26px !important;
   font-size: 16px !important;
   font-weight: 700;
-  line-height: 1 !important;
+  line-height: 1.25 !important;
   letter-spacing: 0.02em;
 }
 
@@ -64,7 +64,7 @@
 }
 
 .vtsuru-btn--radius-default {
-  --btn-radius: var(--radius);
+  --btn-radius: var(--radius-control, var(--radius));
 }
 
 .vtsuru-btn--radius-pill {

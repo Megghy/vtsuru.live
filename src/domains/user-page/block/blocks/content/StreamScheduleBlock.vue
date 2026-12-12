@@ -204,7 +204,7 @@ const icsUrl = computed(() => (props.userInfo?.id ? `${SCHEDULE_API_URL}${props.
 
         <div
           v-else-if="cfg.layout === 'table'"
-          class="table-wrap max-w-full overflow-x-auto border border-border rounded-[var(--radius)]"
+          class="table-wrap max-w-full overflow-x-auto border border-border rounded-inner"
           tabindex="0"
           aria-label="直播日程表，可横向滚动"
         >
@@ -265,9 +265,14 @@ const icsUrl = computed(() => (props.userInfo?.id ? `${SCHEDULE_API_URL}${props.
           <article
             v-for="row in rows"
             :key="row.key"
-            class="timeline-item grid grid-cols-[64px_minmax(0,1fr)] gap-3 p-3 rounded-[var(--radius)] border-l-3 border-border bg-muted/40 min-w-0"
-            :class="{ 'border-l-primary bg-primary/10': cfg.highlightToday && row.isToday }"
+            class="timeline-item relative overflow-hidden grid grid-cols-[64px_minmax(0,1fr)] gap-3 p-3 pl-4 rounded-inner border border-border/70 bg-muted/40 min-w-0"
+            :class="{ 'border-primary/45 bg-primary/10': cfg.highlightToday && row.isToday }"
           >
+            <span
+              aria-hidden="true"
+              class="pointer-events-none absolute left-1.5 top-2.5 bottom-2.5 w-1 rounded-full"
+              :class="cfg.highlightToday && row.isToday ? 'bg-primary' : 'bg-border'"
+            />
             <time class="timeline-time text-xs text-muted-foreground text-right flex flex-col justify-center min-w-0">
               <span>{{ dayLabel(row.dayIndex) }}</span>
               <strong class="font-mono text-foreground font-semibold">{{ row.time }}</strong>

@@ -4,7 +4,7 @@
   --ds-line: var(--border, var(--schedule-border));
   --ds-rule: var(--ui-border-width) var(--ui-border-style) var(--ds-line);
   --ds-radius: var(--radius);
-  --ds-radius-inner: max(4px, calc(var(--ds-radius) - 3px));
+  --ds-radius-inner: var(--radius-inner, var(--radius-control, max(4px, calc(var(--ds-radius) - 3px))));
 
   display: grid;
   gap: clamp(14px, 2vw, 20px);
@@ -251,27 +251,35 @@
 .schedule-day__header {
   display: flex;
   min-width: 0;
-  align-items: baseline;
-  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 5px;
 }
 
 .schedule-day__header strong {
   color: var(--schedule-fg);
   font-size: 13px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .schedule-day__header time {
   color: var(--schedule-muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .schedule-day__today {
   margin-left: auto;
-  padding: 1px 6px;
+  padding: 1px 5px;
   color: var(--schedule-accent-fg);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+  flex-shrink: 0;
   background: var(--schedule-accent);
   border-radius: 999px;
 }

@@ -364,7 +364,7 @@ onUnmounted(() => {
         <!-- 网页自助排队表单 -->
         <div
           v-if="settings?.allowFromWeb"
-          class="rounded-lg border border-border bg-muted/20 p-3.5 space-y-3"
+          class="rounded-inner border border-border bg-muted/20 p-3.5 space-y-3"
         >
           <div class="flex-between flex-wrap gap-2 text-xs">
             <div class="flex items-center gap-2 flex-wrap">
@@ -445,7 +445,7 @@ onUnmounted(() => {
         <!-- 我的待排位置、插队与自助撤回 -->
         <div
           v-if="myWaitingItems.length > 0"
-          class="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2.5 space-y-2 text-xs"
+          class="rounded-inner border border-primary/30 bg-primary/5 px-3 py-2.5 space-y-2 text-xs"
         >
           <div
             v-for="entry in myWaitingItems"
@@ -525,7 +525,7 @@ onUnmounted(() => {
               <div
                 v-for="item in progressingItems"
                 :key="item.id"
-                class="flex-between flex-wrap gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-3 py-2.5"
+                class="flex-between flex-wrap gap-2 rounded-inner border border-emerald-500/30 bg-emerald-500/5 px-3 py-2.5"
               >
                 <div class="flex items-center gap-2.5 min-w-0">
                   <Badge
@@ -577,7 +577,7 @@ onUnmounted(() => {
               <div
                 v-for="group in waitingCarGroups"
                 :key="`public-car-${group.carNumber}`"
-                class="space-y-2 rounded-lg border p-2.5"
+                class="space-y-2 rounded-inner border p-2.5"
                 :class="group.carNumber === 1 ? 'border-sky-500/35 bg-sky-500/[0.03]' : 'border-border/70'"
               >
                 <div class="flex items-center gap-2 text-xs">
@@ -596,7 +596,7 @@ onUnmounted(() => {
                   <div
                     v-for="(item, localIdx) in group.items"
                     :key="item.id"
-                    class="grid grid-cols-1 sm:grid-cols-[13rem_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs"
+                    class="grid grid-cols-1 sm:grid-cols-[13rem_minmax(0,1fr)_auto] items-center gap-2 rounded-inner border border-border bg-background px-3 py-2 text-xs"
                   >
                     <div class="flex items-center gap-2.5 min-w-0">
                       <span
@@ -652,7 +652,7 @@ onUnmounted(() => {
               <div
                 v-for="(item, idx) in waitingItems"
                 :key="item.id"
-                class="grid grid-cols-1 sm:grid-cols-[13rem_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-border px-3 py-2.5 text-xs"
+                class="grid grid-cols-1 sm:grid-cols-[13rem_minmax(0,1fr)_auto] items-center gap-2 rounded-inner border border-border px-3 py-2.5 text-xs"
               >
                 <div class="flex items-center gap-2.5 min-w-0">
                   <span

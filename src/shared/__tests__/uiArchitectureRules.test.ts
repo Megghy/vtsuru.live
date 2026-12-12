@@ -331,4 +331,21 @@ describe('UI architecture & style invariants', () => {
       expect(unoConfig).toContain(token)
     }
   })
+
+  it('compiles arbitrary container-query variants in proper cascade order and maps rounded-inner', async () => {
+    const { createGenerator } = await import('unocss')
+    const { default: unoConfig } = await import('../../../uno.config')
+    const generator = await createGenerator(unoConfig)
+    const { css } = await generator.generate(
+      'rounded-inner grid grid-cols-3 @max-[380px]:grid-cols-1 @max-[640px]:grid-cols-2 @[max-width:480px]:p-3 @min-[720px]:order-1 @max-[50%]:grid-cols-1',
+      { preflights: false },
+    )
+    expect(css).toContain('var(--radius-inner')
+    expect(css).toContain('@container (max-width: 640px)')
+    expect(css).toContain('@container (max-width: 380px)')
+    expect(css).toContain('@container (max-width: 480px)')
+    expect(css).toContain('@container (min-width: 720px)')
+    expect(css).not.toContain('max-width: 50%')
+    expect(css.indexOf('@container (max-width: 640px)')).toBeLessThan(css.indexOf('@container (max-width: 380px)'))
+  })
 })

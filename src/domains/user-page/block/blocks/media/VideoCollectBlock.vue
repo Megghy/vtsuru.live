@@ -165,7 +165,7 @@ watch(
           v-for="item in activities"
           :key="item.id"
           :to="{ name: 'video-collect', params: { id: item.shortId } }"
-          class="flex items-center gap-3.5 p-3 rounded-lg border border-border bg-muted/40 text-foreground no-underline hover:border-primary hover:bg-card transition @max-[520px]:items-start @max-[520px]:flex-wrap"
+          class="flex items-center gap-3.5 p-3 rounded-inner border border-border bg-muted/40 text-foreground no-underline hover:border-primary hover:bg-card transition @max-[520px]:items-start @max-[520px]:flex-wrap"
         >
           <div class="collect-copy flex-1 min-w-0 grid gap-1">
             <strong class="text-xs font-semibold truncate">{{ item.name }}</strong>

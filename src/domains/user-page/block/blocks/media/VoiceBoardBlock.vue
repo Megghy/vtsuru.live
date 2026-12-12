@@ -151,7 +151,7 @@ onBeforeUnmount(stopAll)
         v-for="(item, idx) in items"
         :key="idx"
         type="button"
-        class="group relative flex flex-col items-start gap-1 rounded-[var(--radius)] border px-3 py-2.5 text-left transition-[transform,border-color,background-color] duration-150 active:scale-[0.98] cursor-pointer min-w-0"
+        class="group relative flex flex-col items-start gap-1 rounded-inner border px-3 py-2.5 text-left transition-[transform,border-color,background-color] duration-150 active:scale-[0.98] cursor-pointer min-w-0"
         :class="
           playingSet.has(idx)
             ? 'border-primary bg-primary/15 shadow-xs'

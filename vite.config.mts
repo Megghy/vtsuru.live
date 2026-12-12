@@ -10,6 +10,7 @@ import svgLoader from 'vite-svg-loader'
 
 import { customHtmlSandboxLibsPlugin } from './scripts/customHtmlSandboxLibsPlugin.ts'
 import { docsFrontmatterMetaPlugin, setupDocsMarkdown } from './scripts/docsMarkdownSetup.ts'
+import unoConfig from './uno.config.ts'
 
 // 自定义SVGO插件，删除所有名称以sodipodi:和inkscape:开头的元素
 const removeSodipodiInkscape = {
@@ -35,7 +36,7 @@ export default defineConfig({
   plugins: [
     docsFrontmatterMetaPlugin(),
     customHtmlSandboxLibsPlugin(),
-    UnoCSS(),
+    UnoCSS({ ...unoConfig, configFile: false }),
     {
       name: 'drop-ort-wasm',
       generateBundle(_, bundle) {

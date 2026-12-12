@@ -208,6 +208,7 @@ function handleEmptyDrop(event: DragEvent) {
         :class="{
           'layout-grid-container grid grid-cols-[var(--vtsuru-layout-grid-template)]': layout === 'grid',
           flex: layout !== 'grid',
+          'layout-row-container': layout === 'row',
           'flex-wrap': wrap && layout === 'row',
           'flex-col': layout === 'column',
         }"
@@ -241,6 +242,13 @@ function handleEmptyDrop(event: DragEvent) {
 
 <style scoped>
 @container (max-width: 520px) {
+  /* 窄屏下与 grid 同样强制换行，避免桌面为保单行关闭 wrap 的按钮行被挤成圆形溢出 */
+  .layout-row-container {
+    flex-wrap: wrap !important;
+  }
+  .layout-row-container > :deep(.block-shell) {
+    flex: 1 1 min(140px, 100%) !important;
+  }
   .layout-grid-container {
     grid-template-columns: minmax(0, 1fr) !important;
     justify-items: stretch !important;

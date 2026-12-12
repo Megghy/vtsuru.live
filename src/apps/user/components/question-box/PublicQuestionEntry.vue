@@ -139,8 +139,12 @@ async function toggleLike() {
 
     <div
       v-if="item.answer"
-      class="relative mt-4 p-3.5 bg-secondary/40 border-l-3 border-primary rounded-md @[max-width:480px]:p-3"
+      class="relative overflow-hidden mt-4 p-3.5 pl-4 bg-secondary/40 border border-border/70 rounded-inner @[max-width:480px]:p-3 @[max-width:480px]:pl-3.5"
     >
+      <span
+        aria-hidden="true"
+        class="pointer-events-none absolute left-1.5 top-3 bottom-3 w-1 rounded-full bg-primary"
+      />
       <div class="flex items-center gap-1.5 min-w-0 text-xs text-muted-foreground @[max-width:480px]:flex-wrap">
         <Avatar class="size-7">
           <AvatarImage

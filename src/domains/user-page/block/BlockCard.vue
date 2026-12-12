@@ -25,8 +25,23 @@ const props = withDefaults(
 const resolvedContentStyle = computed<string | CSSProperties>(() => {
   return props.contentStyle ?? { padding: 'var(--vtsuru-page-spacing)' }
 })
+const hasContentPadding = computed(() => {
+  if (props.contentStyle === undefined) return true
+  if (typeof props.contentStyle === 'string') {
+    return !/\bpadding\s*:\s*0(?:px|rem|em|%)?\s*(?:;|$)/i.test(props.contentStyle)
+  }
+  const pad = props.contentStyle.padding
+  return pad !== 0 && pad !== '0' && pad !== '0px'
+})
 const isUnframed = computed(() => props.framed === false)
 const isUnbackgrounded = computed(() => props.backgrounded === false)
+
+// 可见卡片且内容区存在内边距时，将槽内 --radius 自动下沉为同心内层圆角，
+// 避免内嵌子卡/Alert 继承外层 32px 大圆角；Portal 浮层经 cardStyle 仍保留外层 --radius。
+const contentRadiusScope = computed<CSSProperties | undefined>(() => {
+  if ((isUnframed.value && isUnbackgrounded.value) || !hasContentPadding.value) return undefined
+  return { '--radius': 'var(--radius-inner, var(--radius-control))' } as CSSProperties
+})
 
 const cardStyle = computed<ThemeStyle>(() =>
   isUnbackgrounded.value
@@ -95,7 +110,7 @@ const borderTitleAlignClass = computed(() => {
     </div>
     <div
       class="min-w-0 flex-1"
-      :style="resolvedContentStyle"
+      :style="[resolvedContentStyle, contentRadiusScope]"
     >
       <slot />
     </div>

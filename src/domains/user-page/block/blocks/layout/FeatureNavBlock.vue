@@ -50,7 +50,7 @@ const availableFeatures = computed(() =>
         v-for="feature in availableFeatures"
         :key="feature.key"
         :to="{ name: feature.routeName, params: { id: props.userInfo?.name } }"
-        class="flex items-center gap-2.5 min-w-0 min-h-11 px-3 py-2.25 border border-border rounded-[var(--radius)] text-foreground bg-muted no-underline transition-colors duration-140 hover:border-primary hover:bg-primary/10"
+        class="flex items-center gap-2.5 min-w-0 min-h-11 px-3 py-2.25 border border-border rounded-inner text-foreground bg-muted no-underline transition-colors duration-140 hover:border-primary hover:bg-primary/10"
       >
         <component
           :is="feature.icon"

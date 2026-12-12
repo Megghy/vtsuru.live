@@ -288,7 +288,7 @@ function requestSong(song: ResponseSongModel) {
         <template v-else>
           <!-- 桌面端表格 -->
           <div
-            class="song-table-shell hidden md:block overflow-x-auto"
+            class="song-table-shell hidden md:block overflow-x-auto rounded-inner border border-border/60"
             :class="{ 'is-fixed': config?.fixedHeight }"
           >
             <div
@@ -527,7 +527,7 @@ function requestSong(song: ResponseSongModel) {
             <article
               v-for="song in visibleItems"
               :key="`m-${song.key || song.name}`"
-              class="p-3 rounded-lg border border-border/70 bg-background/40 space-y-1.5 min-w-0"
+              class="p-3 rounded-inner border border-border/70 bg-background/40 space-y-1.5 min-w-0"
               :class="{
                 'is-singing': singingSongKeySet.has(song.key),
                 'is-queued': queuedSongKeySet.has(song.key),

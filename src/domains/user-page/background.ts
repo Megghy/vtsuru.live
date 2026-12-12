@@ -195,7 +195,7 @@ export function getUserPageThemeCssVars(theme: unknown, effectiveIsDark: boolean
   const secondarySurface = mixRgbColor(surfaceBase, surfaceText, effectiveIsDark ? 0.14 : 0.12, 0.94)
   const mutedSurface = mixRgbColor(surfaceBase, surfaceText, effectiveIsDark ? 0.09 : 0.06, 0.9)
   const borderColor = surfaceVars.borderColor
-  const radius = `${appearance.radius}px`
+  const { radii } = appearance
 
   return {
     ...getShadcnCssVars(siteTokens),
@@ -222,9 +222,10 @@ export function getUserPageThemeCssVars(theme: unknown, effectiveIsDark: boolean
     '--border': borderColor,
     '--input': borderColor,
     '--ring': pagePrimary,
-    '--radius': radius,
-    '--radius-control': radius,
-    '--radius-small': radius,
+    '--radius': `${radii.surface}px`,
+    '--radius-inner': `${radii.inner}px`,
+    '--radius-control': `${radii.control}px`,
+    '--radius-small': `${radii.small}px`,
     '--ui-border-width': appearance.borderWidth,
     '--ui-border-style': appearance.borderStyle,
     '--ui-shadow': appearance.shadow,

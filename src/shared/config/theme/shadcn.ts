@@ -39,6 +39,7 @@ export function getShadcnCssVars(t: ThemeTokens): Record<string, string> {
     '--brand-tint': t.brandTint,
     '--brand-rail': t.brandRail,
     '--radius': t.radiusSurface,
+    '--radius-inner': t.radiusInner,
     '--radius-control': t.radiusControl,
     '--radius-small': t.radiusSmall,
     '--control-h-xs': t.controlHeightXs,

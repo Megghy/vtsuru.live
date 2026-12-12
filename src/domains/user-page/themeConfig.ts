@@ -47,8 +47,16 @@ export function getUserPageAppearanceOverrides(theme?: UserPageAppearanceTheme):
   return Object.fromEntries(appearanceKeys.flatMap((key) => (theme?.[key] === undefined ? [] : [[key, theme[key]]])))
 }
 
+export interface ResolvedUserPageRadii {
+  surface: number
+  inner: number
+  control: number
+  small: number
+}
+
 export interface ResolvedUserPageAppearance {
   radius: number
+  radii: ResolvedUserPageRadii
   borderStrength: PageBorderStrength
   borderWidth: string
   borderStyle: PageBorderStyle
@@ -109,6 +117,40 @@ export function isValidPageMaxWidth(value: string) {
   return !normalized || normalized === 'none' || /^\d+(?:\.\d+)?(?:px|%)$/.test(normalized)
 }
 
+/**
+ * 按外层卡片圆角与内边距派生四级圆角：
+ * - surface（--radius）：保留用户配置原值（0–32px）
+ * - inner（--radius-inner）：内嵌子卡/列表项，兼顾同心圆角（R_out - padding）与封顶，避免嵌套曲率打架与裁图
+ * - control（--radius-control）：按钮/输入框/下拉/多行文本域，封顶 12px 防止控件胶囊化或裁切角落
+ * - small（--radius-small）：复选框/标签触发器/微缩略图，封顶 5px 保证 16px Checkbox 不变圆
+ */
+export function resolveUserPageRadiusTokens(radius: number, spacing: number): ResolvedUserPageRadii {
+  const surface = Math.min(32, Math.max(0, radius))
+  if (surface === 0) {
+    return { surface: 0, inner: 0, control: 0, small: 0 }
+  }
+  if (surface < 1) {
+    return { surface, inner: surface, control: surface, small: surface }
+  }
+  const innerCap = spacing >= 20 ? 12 : 14
+  const inner = Math.min(
+    surface,
+    innerCap,
+    surface <= 8 ? Math.round(surface * 0.75) : Math.round(6 + ((surface - 8) / 24) * (innerCap - 6)),
+  )
+  const control = Math.min(
+    surface,
+    12,
+    surface <= 8 ? Math.round(surface * 0.7) : Math.round(6 + ((surface - 8) / 24) * 6),
+  )
+  const small = Math.min(
+    surface,
+    5,
+    surface <= 8 ? Math.max(1, Math.round(surface * 0.375)) : Math.round(3 + ((surface - 8) / 24) * 2),
+  )
+  return { surface, inner, control, small }
+}
+
 export function resolveUserPageAppearance(theme: unknown): ResolvedUserPageAppearance {
   const borderStrength = readEnum(theme, 'borderStrength', PAGE_BORDER_STRENGTHS, 'normal')
   const shadowLevel = readEnum(theme, 'shadowLevel', PAGE_SHADOW_LEVELS, 'normal')
@@ -123,16 +165,19 @@ export function resolveUserPageAppearance(theme: unknown): ResolvedUserPageAppea
   const hasExplicitPageMaxWidth = normalizedMaxWidth.length > 0
   const pageMaxWidth = normalizedMaxWidth || '820px'
   const rawOpacity = readNumber(theme, 'surfaceOpacity', -1, 15, 100)
+  const radius = readNumber(theme, 'radius', 8, 0, 32)
+  const resolvedSpacing = spacingValues[spacing]
 
   return {
-    radius: readNumber(theme, 'radius', 8, 0, 32),
+    radius,
+    radii: resolveUserPageRadiusTokens(radius, resolvedSpacing),
     borderStrength,
     borderWidth: borderWidths[borderStrength],
     borderStyle: readEnum(theme, 'borderStyle', PAGE_BORDER_STYLES, 'solid'),
     shadowLevel,
     shadow: shadows[shadowLevel],
     surfaceOpacity: rawOpacity < 0 ? undefined : rawOpacity,
-    spacing: spacingValues[spacing],
+    spacing: resolvedSpacing,
     controlSize,
     controlHeights: controlHeights[controlSize],
     pageMaxWidth,

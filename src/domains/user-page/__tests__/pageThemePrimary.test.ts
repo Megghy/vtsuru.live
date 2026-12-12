@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { parseRgb } from '@/shared/config/theme/contrast'
 
 import { getUserPageThemeCssVars } from '../background'
+import { resolveUserPageRadiusTokens } from '../themeConfig'
 
 /** 用户页暗色表面（surfaceOpacity 默认 70% 叠在 #09090b 画布上） */
 const DARK_SURFACE = 'rgb(24, 24, 27)'
@@ -101,5 +102,49 @@ describe('getUserPageThemeCssVars 主色', () => {
       )
       expect(maxChannelDelta).toBeGreaterThanOrEqual(0.08)
     }
+  })
+})
+
+describe('用户页多级圆角派生', () => {
+  it('在 0–32px 全区间保持单调递减层级且控制小元件与控件上限', () => {
+    for (const spacing of [10, 16, 20]) {
+      let prev = resolveUserPageRadiusTokens(0, spacing)
+      expect(prev).toEqual({ surface: 0, inner: 0, control: 0, small: 0 })
+
+      for (let r = 1; r <= 32; r++) {
+        const curr = resolveUserPageRadiusTokens(r, spacing)
+        expect(curr.surface).toBe(r)
+        expect(curr.surface).toBeGreaterThanOrEqual(curr.inner)
+        expect(curr.inner).toBeGreaterThanOrEqual(curr.control)
+        expect(curr.control).toBeGreaterThanOrEqual(curr.small)
+        expect(curr.inner).toBeGreaterThanOrEqual(prev.inner)
+        expect(curr.control).toBeGreaterThanOrEqual(prev.control)
+        expect(curr.small).toBeGreaterThanOrEqual(prev.small)
+        expect(curr.control).toBeLessThanOrEqual(12)
+        expect(curr.small).toBeLessThanOrEqual(5)
+        prev = curr
+      }
+    }
+  })
+
+  it('32px 大圆角配合 relaxed 间距导出同心内层圆角且不拍平小圆角', () => {
+    const vars = getUserPageThemeCssVars({ radius: 32, spacing: 'relaxed' }, false)
+    expect(vars['--radius']).toBe('32px')
+    expect(vars['--radius-inner']).toBe('12px')
+    expect(vars['--radius-control']).toBe('12px')
+    expect(vars['--radius-small']).toBe('5px')
+
+    const sharpVars = getUserPageThemeCssVars({ radius: 0 }, false)
+    expect(sharpVars['--radius']).toBe('0px')
+    expect(sharpVars['--radius-inner']).toBe('0px')
+    expect(sharpVars['--radius-control']).toBe('0px')
+    expect(sharpVars['--radius-small']).toBe('0px')
+
+    expect(resolveUserPageRadiusTokens(0.4, 16)).toEqual({
+      surface: 0.4,
+      inner: 0.4,
+      control: 0.4,
+      small: 0.4,
+    })
   })
 })

@@ -92,19 +92,30 @@ const richTextImagePreview = useHtmlImagePreview()
   height: auto;
   margin: 1.5em auto;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-inner, var(--radius));
   cursor: zoom-in;
 }
 .rich-text :deep(a img) {
   cursor: pointer;
 }
 .rich-text :deep(blockquote) {
+  position: relative;
   margin: 1.5em 0;
-  padding: 0.5em 1.25em;
-  border-left: 4px solid var(--border);
-  border-radius: var(--radius);
+  padding: 0.6em 1.25em 0.6em 1.4em;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-inner, var(--radius));
   color: var(--muted-foreground);
   background: var(--muted);
+}
+.rich-text :deep(blockquote::before) {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--primary);
 }
 .rich-text :deep(h1),
 .rich-text :deep(h2),
@@ -149,7 +160,7 @@ const richTextImagePreview = useHtmlImagePreview()
 .rich-text :deep(:not(pre) > code) {
   padding: 0.14em 0.4em;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-small, 4px);
   background: var(--muted);
   font-size: 0.92em;
   white-space: break-spaces;
@@ -159,7 +170,7 @@ const richTextImagePreview = useHtmlImagePreview()
   padding: 12px 16px;
   overflow: auto;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-inner, var(--radius));
   background: var(--muted);
   font-size: 13px;
 }
