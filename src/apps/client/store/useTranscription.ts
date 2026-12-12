@@ -52,6 +52,20 @@ interface HubResult {
 
 interface StartSessionResult extends HubResult {
   SessionId: string
+  LiveId?: string
+  StartedAt?: number
+  NextSequence?: number
+  TimeOffsetMs?: number
+  Resumed?: boolean
+}
+
+function isHubMethodMissingError(error: unknown, methodName: string): boolean {
+  const message = error instanceof Error ? error.message : String(error)
+  return (
+    message.includes(`'${methodName}' does not exist`) ||
+    message.includes('Method does not exist') ||
+    (message.includes(methodName) && message.includes('not exist'))
+  )
 }
 
 interface IssueBuiltinTokenResult extends HubResult {
@@ -192,6 +206,8 @@ export const useTranscription = defineStore('transcription', () => {
   let pipelineFault: unknown
   let sequence = 0
   let lastEndMs = 0
+  let sessionStartedAtMs = 0
+  let pipelineTimeOffsetMs = 0
   let stopAutoLifecycleWatch: (() => void) | undefined
   let stopCorrectionHubWatch: (() => void) | undefined
   let boundCorrectionClient: { on?: (m: string, h: (...args: any[]) => void) => void; off?: (m: string, h: (...args: any[]) => void) => void } | undefined
@@ -519,15 +535,16 @@ export const useTranscription = defineStore('transcription', () => {
     const connection = webFetcher.signalRClient
     if (!connection) throw new Error('EventFetcher 未连接，无法创建本站归档会话')
     status.value = { ...status.value, message: '正在创建转写归档会话' }
-    const startResult = await connection.invoke<StartSessionResult>(
-      'StartTranscriptSession',
-      profile.provider,
-      profileModel(profile),
-      profile.language,
-      profile.hotwords ?? [],
-    )
+    const args = [profile.provider, profileModel(profile), profile.language, profile.hotwords ?? []] as const
+    let startResult: StartSessionResult
+    try {
+      startResult = await connection.invoke<StartSessionResult>('StartOrResumeTranscriptSession', ...args)
+    } catch (error) {
+      if (!isHubMethodMissingError(error, 'StartOrResumeTranscriptSession')) throw error
+      startResult = await connection.invoke<StartSessionResult>('StartTranscriptSession', ...args)
+    }
     if (stale(epoch)) {
-      if (startResult.Success && startResult.SessionId) {
+      if (startResult.Success && startResult.SessionId && !startResult.Resumed) {
         await connection.invoke('EndTranscriptSession', startResult.SessionId).catch(() => undefined)
       }
       throw new Error('转写已停止')
@@ -535,6 +552,12 @@ export const useTranscription = defineStore('transcription', () => {
     if (!startResult.Success) throw new Error(startResult.Message)
     sessionId.value = startResult.SessionId
     activeCorrectionSessionId = startResult.SessionId
+    const nextSeq = Math.max(0, Math.floor(startResult.NextSequence ?? 0))
+    const serverOffsetMs = Math.max(0, Math.floor(startResult.TimeOffsetMs ?? 0))
+    sequence = nextSeq
+    sessionStartedAtMs = startResult.StartedAt && startResult.StartedAt > 0 ? startResult.StartedAt : Date.now()
+    pipelineTimeOffsetMs = serverOffsetMs
+    lastEndMs = serverOffsetMs
   }
 
   async function runStart(profile: TranscriptionProfile) {
@@ -590,6 +613,8 @@ export const useTranscription = defineStore('transcription', () => {
     reconnects = 0
     sequence = 0
     lastEndMs = 0
+    sessionStartedAtMs = 0
+    pipelineTimeOffsetMs = 0
     sessionForcedStream = false
     sessionFallbackMessage = undefined
     archivedCount.value = 0
@@ -614,7 +639,15 @@ export const useTranscription = defineStore('transcription', () => {
     }
   }
 
-  async function openPipeline(profile: TranscriptionProfile, epoch: number) {
+  function advancePipelineOffsetForReconnect() {
+    const elapsedMs = sessionStartedAtMs > 0 ? Math.max(0, Date.now() - sessionStartedAtMs) : 0
+    pipelineTimeOffsetMs = Math.max(lastEndMs, elapsedMs)
+    lastEndMs = pipelineTimeOffsetMs
+    // 重连后腾讯云等服务商的 slice index 会归零，清空旧去重集合避免丢弃新终稿
+    finalizedIds.clear()
+  }
+
+  async function openPipeline(profile: TranscriptionProfile, epoch: number, isReconnect = false) {
     pipelineFault = undefined
     let effectiveSource: TranscriptionInputSource = sessionForcedStream ? 'stream' : currentInputSource()
     const next = createProvider(
@@ -731,6 +764,7 @@ export const useTranscription = defineStore('transcription', () => {
         await ensureArchiveSession(profile, epoch)
         if (pipelineFault) throw pipelineFault
         if (stale(epoch)) return
+        if (isReconnect) advancePipelineOffsetForReconnect()
 
         status.value = {
           ...status.value,
@@ -807,6 +841,7 @@ export const useTranscription = defineStore('transcription', () => {
           await ensureArchiveSession(profile, epoch)
           if (pipelineFault) throw pipelineFault
           if (stale(epoch)) return
+          if (isReconnect) advancePipelineOffsetForReconnect()
 
           status.value = {
             ...status.value,
@@ -914,7 +949,7 @@ export const useTranscription = defineStore('transcription', () => {
       return
     }
     try {
-      await openPipeline(profile, epoch)
+      await openPipeline(profile, epoch, true)
     } catch (cause) {
       if (stopping || epoch !== pipelineEpoch) return
       await runReconnect(epoch, cause)
@@ -927,9 +962,11 @@ export const useTranscription = defineStore('transcription', () => {
     finalizedIds.add(result.id)
     partialText.value = ''
     lastFinalText.value = text
-    const startMs = result.startMs ?? lastEndMs
-    const endMs = result.endMs ?? startMs
-    lastEndMs = endMs
+    const rawStartMs = result.startMs !== undefined ? Math.max(0, Math.round(result.startMs)) : undefined
+    const rawEndMs = result.endMs !== undefined ? Math.max(0, Math.round(result.endMs)) : undefined
+    const startMs = rawStartMs !== undefined ? pipelineTimeOffsetMs + rawStartMs : lastEndMs
+    const endMs = rawEndMs !== undefined ? Math.max(startMs, pipelineTimeOffsetMs + rawEndMs) : startMs
+    lastEndMs = Math.max(lastEndMs, endMs)
     if (pendingSegments.length >= MAX_PENDING_SEGMENTS) {
       lines.value.push({ text, startMs })
       if (lines.value.length > MAX_VISIBLE_LINES) {

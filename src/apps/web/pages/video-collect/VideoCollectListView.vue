@@ -45,6 +45,7 @@ import { toast } from '@/shared/utils'
 import {
   buildBiliVideoUrl,
   formatVideoDuration,
+  getEffectiveVideoStartTime,
   getVideoCollectLifecycleLabel,
   getVideoCollectLifecycleState,
 } from '@/shared/utils/videoCollect'
@@ -91,6 +92,7 @@ let loadSeq = 0
 // 站内播放器弹窗状态
 const playerOpen = ref(false)
 const playerItem = ref<ReponseVideoCollectVideo | null>(null)
+const playerStartTime = ref<number | undefined>()
 
 // 主播 OBS 联动
 const autoSyncObs = ref(false)
@@ -298,16 +300,18 @@ function markWatched(item: ReponseVideoCollectVideo) {
   void persistWatchedChange([bvid], true)
 }
 
-function openVideo(item: ReponseVideoCollectVideo) {
+function openVideo(item: ReponseVideoCollectVideo, startTime?: number) {
   markWatched(item)
   if (autoSyncObs.value) pushToObs(item, true)
-  window.open(buildBiliVideoUrl(item.info.bvid, item.info.page), '_blank', 'noopener,noreferrer')
+  const resolvedStart = startTime ?? getEffectiveVideoStartTime(item.info)
+  window.open(buildBiliVideoUrl(item.info.bvid, item.info.page, resolvedStart), '_blank', 'noopener,noreferrer')
 }
 
-function playVideoInline(item: ReponseVideoCollectVideo) {
+function playVideoInline(item: ReponseVideoCollectVideo, startTime?: number) {
   markWatched(item)
   if (autoSyncObs.value) pushToObs(item, true)
   playerItem.value = item
+  playerStartTime.value = startTime ?? getEffectiveVideoStartTime(item.info)
   playerOpen.value = true
 }
 
@@ -378,17 +382,17 @@ async function drawRandomVideo() {
 }
 
 // 逐个观看
-function openSequenceVideo() {
+function openSequenceVideo(startTime?: number) {
   if (!sequenceVideo.value) return
-  openVideo(sequenceVideo.value)
+  openVideo(sequenceVideo.value, startTime)
   if (sequenceIndex.value < acceptedVideos.value.length) {
     sequenceIndex.value++
   }
 }
 
-function playSequenceVideo() {
+function playSequenceVideo(startTime?: number) {
   if (!sequenceVideo.value) return
-  playVideoInline(sequenceVideo.value)
+  playVideoInline(sequenceVideo.value, startTime)
 }
 
 function skipSequenceVideo() {
@@ -807,8 +811,8 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
                   :revealed="true"
                   :watched="watchedIds.includes(item.info.bvid ?? '')"
                   :can-push-obs="isOwner"
-                  @select="openVideo(item)"
-                  @play="playVideoInline(item)"
+                  @select="(st) => openVideo(item, st)"
+                  @play="(st) => playVideoInline(item, st)"
                   @push-to-obs="pushToObs(item)"
                   @toggle-watched="item.info.bvid && toggleWatched(item.info.bvid)"
                 />
@@ -868,8 +872,8 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
                 :revealed="revealedIds.includes(item.info.bvid ?? '')"
                 :watched="watchedIds.includes(item.info.bvid ?? '')"
                 :can-push-obs="isOwner"
-                @select="openVideo(item)"
-                @play="playVideoInline(item)"
+                @select="(st) => openVideo(item, st)"
+                @play="(st) => playVideoInline(item, st)"
                 @push-to-obs="pushToObs(item)"
                 @toggle-reveal="item.info.bvid && toggleReveal(item.info.bvid)"
                 @toggle-watched="item.info.bvid && toggleWatched(item.info.bvid)"
@@ -885,6 +889,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
         :bvid="playerItem?.info.bvid ?? ''"
         :title="playerItem?.video.title ?? ''"
         :page="playerItem?.info.page ?? 1"
+        :start-time="playerStartTime"
         :subtitle="playerItem?.info.senders[0]?.sender ? `推荐人：${playerItem.info.senders[0].sender}` : ''"
       >
         <template

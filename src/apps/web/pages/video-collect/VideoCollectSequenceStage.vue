@@ -20,8 +20,8 @@ defineProps<{
 const emit = defineEmits<{
   prev: []
   skip: []
-  openCurrent: []
-  playCurrent: []
+  openCurrent: [startTime?: number]
+  playCurrent: [startTime?: number]
   pushToObs: [item: ReponseVideoCollectVideo]
   toggleWatched: [bvid: string]
   setIndex: [idx: number]
@@ -52,8 +52,8 @@ const emit = defineEmits<{
       :revealed="true"
       :watched="watchedIds.includes(sequenceVideo.info.bvid ?? '')"
       :can-push-obs="canPushObs"
-      @select="emit('openCurrent')"
-      @play="emit('playCurrent')"
+      @select="(st) => emit('openCurrent', st)"
+      @play="(st) => emit('playCurrent', st)"
       @push-to-obs="emit('pushToObs', sequenceVideo)"
       @toggle-watched="sequenceVideo.info.bvid && emit('toggleWatched', sequenceVideo.info.bvid)"
     />

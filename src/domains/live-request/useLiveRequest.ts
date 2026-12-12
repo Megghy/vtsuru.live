@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import { AddBiliBlackList, useAccount } from '@/api/account'
 import type { EventModel, SongRequestInfo } from '@/api/client-types'
@@ -24,6 +24,7 @@ import type { ResponseLiveRequestStatsModel, ResponseSongModel } from '@/api/gen
 import { EventDataTypes, FunctionTypes, SongPlatform, SongRequestFrom, SongRequestStatus } from '@/api/generated/model'
 import { postApiSongListAdd } from '@/api/generated/song-list/song-list'
 import { postApiLiveRequestFinishAndNext, postApiLiveRequestUpdateItem } from '@/api/songRequestExtras'
+import { notifyLiveRequestSingingChanged } from '@/domains/music/audioCoordinator'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { GuidUtils } from '@/shared/utils'
 import { getGuardColor, getSCColor, normalizeTimestampMs, sortByQueueType } from '@/shared/utils/queue'
@@ -126,6 +127,14 @@ export const useLiveRequest = defineStore('songRequest', () => {
     unfilteredActiveSongs.value.some((s) => s.sortOrder !== null && s.sortOrder !== undefined),
   )
 
+  const hasSingingSong = computed(() =>
+    unfilteredActiveSongs.value.some((s) => s.status === SongRequestStatus.Singing),
+  )
+
+  watch(hasSingingSong, (val) => {
+    notifyLiveRequestSingingChanged(val)
+  })
+
   const historySongs = computed(() => {
     return sourceList.value
       .filter((song) => song.status === SongRequestStatus.Finish || song.status === SongRequestStatus.Cancel)
@@ -184,6 +193,7 @@ export const useLiveRequest = defineStore('songRequest', () => {
     const result = await getAllSong()
     if (gen !== lifecycleGen || !result.ok) return
     originSongs.value = result.data
+    notifyLiveRequestSingingChanged(hasSingingSong.value)
   }
 
   function nextLocalId() {

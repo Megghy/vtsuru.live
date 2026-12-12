@@ -1,9 +1,9 @@
 import { DuplicateVideoPolicy, VideoFrom, VideoStatus } from '@/api/generated/model'
 import type { ReponseVideoCollectVideo, ResponseVideoCollectModel } from '@/api/generated/model'
 import type { ObsWidgetTheme } from '@/apps/obs-store/components/shared/theme'
-import { formatVideoDuration, normalizeBiliCoverUrl } from '@/shared/utils/videoCollect'
+import { formatVideoDuration, getEffectiveVideoStartTime, normalizeBiliCoverUrl } from '@/shared/utils/videoCollect'
 
-export { formatVideoDuration, normalizeBiliCoverUrl }
+export { formatVideoDuration, getEffectiveVideoStartTime, normalizeBiliCoverUrl }
 
 export type VideoCollectMode = 'watch' | 'summary' | 'manual'
 
@@ -26,6 +26,7 @@ export interface VideoCollectState {
   manualCover: string
   manualIndexLabel: string
   manualDuration: string
+  manualStartTime: string
 }
 
 export type VideoCollectAction = { type: 'REFRESH' }
@@ -55,6 +56,7 @@ export const DEFAULT_VIDEO_COLLECT_STATE: VideoCollectState = {
   manualCover: '',
   manualIndexLabel: '1 / 12',
   manualDuration: '03:42',
+  manualStartTime: '',
 }
 
 export function createSampleVideoCollectTable(nowMs = Date.now()): ResponseVideoCollectModel {
@@ -92,6 +94,7 @@ export function createSampleVideoCollectItems(nowMs = Date.now()): ReponseVideoC
         status: VideoStatus.Accepted,
         watched: false,
         page: 1,
+        startTime: 45,
         senders: [
           {
             sendAt: nowMs - 3600_000,
@@ -99,6 +102,7 @@ export function createSampleVideoCollectItems(nowMs = Date.now()): ReponseVideoC
             sender: '星尘观测者',
             senderId: 1001,
             description: '这段翻车名场面我反复看了十遍，必须放茶话会！',
+            startTime: 45,
           },
         ],
       },

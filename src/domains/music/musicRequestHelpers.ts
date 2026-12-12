@@ -120,6 +120,80 @@ export function getWaitingUserKey(from?: DanmakuUserInfo): string {
   return String(from.uid || from.oid || from.name || '')
 }
 
+export interface DanmakuPrefixConflict {
+  musicLabel: string
+  musicPrefix: string
+  songLabel: string
+  songPrefix: string
+  reason: 'identical' | 'prefix-overlap'
+}
+
+export function detectDanmakuPrefixConflicts(params: {
+  musicOrderPrefix?: string | null
+  musicSkipPrefix?: string | null
+  musicCancelPrefix?: string | null
+  allowSkipCommand?: boolean
+  allowCancelCommand?: boolean
+  songOrderPrefix?: string | null
+  songPriorityKeyword?: string | null
+  allowPointPriority?: boolean
+}): DanmakuPrefixConflict[] {
+  const musicItems: Array<{ label: string; value: string; exactOnly?: boolean }> = []
+  const musicOrder = (params.musicOrderPrefix ?? '').trim()
+  if (musicOrder) musicItems.push({ label: '点歌机点歌前缀', value: musicOrder })
+  if (params.allowSkipCommand) {
+    const skip = (params.musicSkipPrefix ?? '').trim()
+    if (skip) musicItems.push({ label: '点歌机切歌指令', value: skip, exactOnly: true })
+  }
+  if (params.allowCancelCommand) {
+    const cancel = (params.musicCancelPrefix ?? '').trim()
+    if (cancel) musicItems.push({ label: '点歌机取消指令', value: cancel, exactOnly: true })
+  }
+
+  const songItems: Array<{ label: string; value: string }> = []
+  const songOrder = (params.songOrderPrefix ?? '').trim()
+  if (songOrder) songItems.push({ label: '点播弹幕前缀', value: songOrder })
+  if (params.allowPointPriority) {
+    const priority = (params.songPriorityKeyword ?? '').trim()
+    if (priority) songItems.push({ label: '点播积分插队前缀', value: priority })
+  }
+
+  const conflicts: DanmakuPrefixConflict[] = []
+  for (const m of musicItems) {
+    const mLower = m.value.toLowerCase()
+    for (const s of songItems) {
+      const sLower = s.value.toLowerCase()
+      if (mLower === sLower) {
+        conflicts.push({
+          musicLabel: m.label,
+          musicPrefix: m.value,
+          songLabel: s.label,
+          songPrefix: s.value,
+          reason: 'identical',
+        })
+      } else if (!m.exactOnly && (mLower.startsWith(sLower) || sLower.startsWith(mLower))) {
+        conflicts.push({
+          musicLabel: m.label,
+          musicPrefix: m.value,
+          songLabel: s.label,
+          songPrefix: s.value,
+          reason: 'prefix-overlap',
+        })
+      } else if (m.exactOnly && mLower.startsWith(sLower)) {
+        // 精确指令（如“切歌”）以点播前缀开头时，观众发该指令也会被点播前缀捕获
+        conflicts.push({
+          musicLabel: m.label,
+          musicPrefix: m.value,
+          songLabel: s.label,
+          songPrefix: s.value,
+          reason: 'prefix-overlap',
+        })
+      }
+    }
+  }
+  return conflicts
+}
+
 export function formatAudioTime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return '0:00'
   const total = Math.floor(seconds)

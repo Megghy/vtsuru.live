@@ -7,6 +7,7 @@ import { SongPlatform } from '@/api/generated/model'
 
 import { desktopMusicHostStatus } from '@/shared/rpc/desktopBridge'
 
+import { notifyKaraokePlayStarted, notifyKaraokePlayStopped } from '../audioCoordinator'
 import { useMusicRequestProvider, type WaitMusicInfo } from '../useMusicRequest'
 
 const {
@@ -86,7 +87,23 @@ vi.mock('@/api/generated/music/music', () => ({
 }))
 
 vi.mock('@/api/generated/live-request/live-request', () => ({
+  getApiLiveRequestGetAll: vi.fn(async () => ({ code: 200, data: [] })),
+  getApiLiveRequestPlaybackState: vi.fn(async () => ({ code: 200, data: null })),
   postApiLiveRequestPlaybackState: (body?: unknown) => mockPlaybackState(body),
+}))
+
+vi.mock('@/shared/realtime', () => ({
+  useRealtimeTopic: () => ({
+    on: () => () => {},
+    status: ref({ connected: false, connecting: false, error: '' }),
+    activeTopic: ref(''),
+    publish: vi.fn(),
+    syncSubscription: vi.fn(),
+  }),
+  getRealtimeBus: () => ({
+    getStatus: () => ref({ connected: false, connecting: false, error: '' }),
+    getReconnectedCount: () => ref(0),
+  }),
 }))
 
 vi.mock('@/api/generated/music-request/music-request', () => ({
@@ -659,5 +676,41 @@ describe('useMusicRequestProvider', () => {
     expect(store.waitingMusics).toHaveLength(0)
     expect(store.currentOriginMusic).toBeUndefined()
     expect(store.currentMusic.src).toBe('')
+  })
+
+  it('点播伴奏占用期间收到新点歌只入队不抢播', async () => {
+    const store = useMusicRequestProvider()
+    store.setHostContext('manage')
+    store.settings.orderMusicFirst = true
+    store.settings.pauseOnLiveRequestKaraoke = true
+
+    notifyKaraokePlayStarted()
+    try {
+      expect(store.isLiveRequestBlocking).toBe(true)
+
+      store.addWaitingMusic({
+        from: { uid: 9001, name: '听众A' } as any,
+        music: {
+          id: 901,
+          key: '901',
+          name: '插播测试曲',
+          author: ['歌手'],
+          from: SongPlatform.Custom,
+          url: 'https://example.com/901.mp3',
+          tags: [],
+          aliases: [],
+          lyricOffsetMs: 0,
+          createTime: 0,
+          updateTime: 0,
+        },
+      })
+
+      expect(store.currentOriginMusic).toBeUndefined()
+      expect(store.isPlayingOrderMusic).toBe(false)
+      expect(store.waitingMusics).toHaveLength(1)
+      expect(store.waitingMusics[0].music.name).toBe('插播测试曲')
+    } finally {
+      notifyKaraokePlayStopped()
+    }
   })
 })

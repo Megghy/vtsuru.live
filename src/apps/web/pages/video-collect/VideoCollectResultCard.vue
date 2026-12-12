@@ -10,6 +10,7 @@ import {
   MessageSquare,
   Play,
   Radio,
+  Timer,
   User,
 } from 'lucide-vue-next'
 import { computed } from 'vue'
@@ -19,7 +20,12 @@ import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
-import { formatVideoDuration, normalizeBiliCoverUrl } from '@/shared/utils/videoCollect'
+import {
+  formatVideoDuration,
+  getEffectiveVideoStartTime,
+  normalizeBiliCoverUrl,
+  normalizeVideoStartTime,
+} from '@/shared/utils/videoCollect'
 
 const props = withDefaults(
   defineProps<{
@@ -41,8 +47,8 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{
-  select: []
-  play: []
+  select: [startTime?: number]
+  play: [startTime?: number]
   pushToObs: []
   toggleWatched: []
   toggleReveal: []
@@ -52,6 +58,7 @@ const primarySender = computed(() => props.item.info.senders[0])
 const otherSendersCount = computed(() => Math.max(0, props.item.info.senders.length - 1))
 const coverUrl = computed(() => normalizeBiliCoverUrl(props.item.video.cover))
 const videoPage = computed(() => Math.max(1, props.item.info.page || 1))
+const videoStartTime = computed(() => getEffectiveVideoStartTime(props.item.info))
 
 function handleCardClick() {
   if (props.presentation === 'flip' && !props.revealed) {
@@ -95,6 +102,15 @@ function handleCardClick() {
             <template v-if="item.video.partitionName">{{ item.video.partitionName }}</template>
             <template v-if="item.video.partitionName && videoPage > 1"> · </template>
             <template v-if="videoPage > 1">P{{ videoPage }}</template>
+          </span>
+
+          <!-- 空降起始时间 -->
+          <span
+            v-if="videoStartTime"
+            class="media-badge start-time-badge"
+          >
+            <Timer class="size-3" />
+            空降 {{ formatVideoDuration(videoStartTime) }}
           </span>
 
           <!-- 时长 -->
@@ -217,7 +233,19 @@ function handleCardClick() {
                       :key="sIdx"
                       class="p-1.5 rounded bg-muted/40 border border-border/60 space-y-0.5"
                     >
-                      <div class="font-medium text-foreground">{{ sender.sender || '匿名粉丝' }}</div>
+                      <div class="flex-between gap-1.5">
+                        <span class="font-medium text-foreground truncate">{{ sender.sender || '匿名粉丝' }}</span>
+                        <Button
+                          v-if="normalizeVideoStartTime(sender.startTime)"
+                          variant="secondary"
+                          size="none"
+                          class="px-1.5 py-0.5 text-[10px] font-mono tabular-nums gap-0.5 shrink-0"
+                          @click.stop="emit('play', normalizeVideoStartTime(sender.startTime))"
+                        >
+                          <Timer class="size-2.5" />
+                          {{ formatVideoDuration(normalizeVideoStartTime(sender.startTime)!) }}
+                        </Button>
+                      </div>
                       <p
                         v-if="sender.description"
                         class="text-[11px] text-muted-foreground leading-relaxed m-0"
@@ -405,6 +433,14 @@ function handleCardClick() {
   left: 8px;
   font-weight: 500;
   background: rgb(0 0 0 / 62%);
+}
+
+.start-time-badge {
+  left: 8px;
+  bottom: 8px;
+  font-weight: 600;
+  color: var(--primary-foreground);
+  background: color-mix(in srgb, var(--primary) 90%, transparent);
 }
 
 .duration-badge {

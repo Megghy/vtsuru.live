@@ -11,10 +11,11 @@ import {
   Sparkles,
   UserRoundSearch,
 } from 'lucide-vue-next'
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useAccount } from '@/api/account'
+import { getLiveTranscriptStatus, type LiveTranscriptTaskStatusView } from '@/api/ai-tools'
 import { useLiveEmoji } from '@/domains/danmaku/useLiveEmoji'
 import type { DanmakuModel } from '@/api/client-types'
 import {
@@ -64,10 +65,83 @@ const isLoading = ref(true)
 const loadError = ref<string | null>(null)
 const liveInfo = ref<ResponseLiveDetail | undefined>()
 const danmakuContainerRef = ref<InstanceType<typeof DanmakuContainer> | null>(null)
-const transcriptPanelRef = ref<InstanceType<typeof LiveTranscriptPanel> | null>(null)
 
 const activeTab = ref<'overview' | 'danmaku' | 'transcript' | 'replay'>('overview')
 const thankYouDialogOpen = ref(false)
+const transcriptTask = ref<LiveTranscriptTaskStatusView | null>(null)
+let transcriptStatusTimer: number | undefined
+let transcriptStatusAbort: AbortController | null = null
+let transcriptStatusGen = 0
+let transcriptStatusRetries = 0
+const MAX_TRANSCRIPT_STATUS_RETRIES = 3
+
+const isTranscriptActive = computed(() => transcriptTask.value?.hasActiveTask === true)
+const transcriptProgressText = computed(() => {
+  const task = transcriptTask.value
+  if (!task?.hasActiveTask) return ''
+  if (task.status === 'processing' && task.progress > 0) {
+    return `${Math.max(1, Math.min(99, Math.round(task.progress * 100)))}%`
+  }
+  return ''
+})
+
+function stopTranscriptStatusPoll() {
+  transcriptStatusGen++
+  if (transcriptStatusTimer !== undefined) {
+    window.clearTimeout(transcriptStatusTimer)
+    transcriptStatusTimer = undefined
+  }
+  transcriptStatusAbort?.abort()
+  transcriptStatusAbort = null
+}
+
+function scheduleTranscriptStatusPoll(liveId: string, delayMs = 10000) {
+  stopTranscriptStatusPoll()
+  if (activeTab.value === 'transcript' || !transcriptTask.value?.hasActiveTask) return
+  const gen = transcriptStatusGen
+  transcriptStatusTimer = window.setTimeout(() => {
+    if (gen !== transcriptStatusGen) return
+    void refreshTranscriptTaskStatus(liveId)
+  }, delayMs)
+}
+
+async function refreshTranscriptTaskStatus(liveId: string) {
+  if (!liveId) return
+  stopTranscriptStatusPoll()
+  const gen = ++transcriptStatusGen
+  const abort = new AbortController()
+  transcriptStatusAbort = abort
+  try {
+    const status = await getLiveTranscriptStatus(liveId, abort.signal)
+    if (gen !== transcriptStatusGen || currentLiveId.value !== liveId) return
+    transcriptStatusRetries = 0
+    transcriptTask.value = status
+    if (status.hasActiveTask && activeTab.value !== 'transcript') {
+      scheduleTranscriptStatusPoll(liveId, 10000)
+    }
+  } catch (err) {
+    if (gen !== transcriptStatusGen || currentLiveId.value !== liveId) return
+    if (err instanceof DOMException && err.name === 'AbortError') return
+    transcriptStatusRetries++
+    if (
+      transcriptStatusRetries <= MAX_TRANSCRIPT_STATUS_RETRIES &&
+      transcriptTask.value?.hasActiveTask &&
+      activeTab.value !== 'transcript'
+    ) {
+      scheduleTranscriptStatusPoll(liveId, 15000)
+    }
+  }
+}
+
+function handleTranscriptTaskStatusChange(status: LiveTranscriptTaskStatusView | null) {
+  transcriptStatusRetries = 0
+  transcriptTask.value = status
+  if (status?.hasActiveTask && activeTab.value !== 'transcript' && currentLiveId.value) {
+    scheduleTranscriptStatusPoll(currentLiveId.value)
+  } else if (!status?.hasActiveTask) {
+    stopTranscriptStatusPoll()
+  }
+}
 
 const isLiveFinished = computed(() => liveInfo.value?.live?.isFinish === true)
 
@@ -192,10 +266,25 @@ function onNewDanmaku(event: DanmakuModel) {
 
 function handleTabChange(tab: string | number) {
   activeTab.value = tab as 'overview' | 'danmaku' | 'transcript' | 'replay'
-  if (tab === 'transcript') {
-    nextTick(() => transcriptPanelRef.value?.load())
+  if (activeTab.value === 'transcript') {
+    stopTranscriptStatusPoll()
+  } else if (transcriptTask.value?.hasActiveTask && currentLiveId.value) {
+    scheduleTranscriptStatusPoll(currentLiveId.value)
   }
 }
+
+watch(currentLiveId, (nextId, prevId) => {
+  if (nextId === prevId) return
+  stopTranscriptStatusPoll()
+  transcriptTask.value = null
+  if (nextId && liveInfo.value?.live?.liveId === nextId) {
+    void refreshTranscriptTaskStatus(nextId)
+  }
+})
+
+onUnmounted(() => {
+  stopTranscriptStatusPoll()
+})
 
 onUserEvent<DanmakuModel>('NewDanmaku', onNewDanmaku)
 
@@ -205,6 +294,7 @@ onMounted(async () => {
   }
   await loadInitialData()
   if (liveInfo.value?.live?.liveId) {
+    void refreshTranscriptTaskStatus(liveInfo.value.live.liveId)
     const synced = await aiJobs.syncJobs('extract-live', liveInfo.value.live.liveId)
     const latest = synced.find((j) => j.status === 'succeeded' && j.extractResult)
     if (latest?.extractResult && !extractResult.value) {
@@ -329,11 +419,22 @@ onMounted(async () => {
             弹幕互动
           </TabsTrigger>
           <TabsTrigger value="transcript">
+            <Loader2
+              v-if="isTranscriptActive"
+              class="h-3.5 w-3.5 mr-1 animate-spin text-brand"
+            />
             <component
               :is="Mic24Regular"
+              v-else
               class="h-3.5 w-3.5 mr-1"
             />
-            语音转写
+            <span>语音转写</span>
+            <span
+              v-if="transcriptProgressText"
+              class="ml-1 text-[11px] font-mono text-brand tabular-nums"
+            >
+              {{ transcriptProgressText }}
+            </span>
           </TabsTrigger>
           <TabsTrigger value="replay">
             <Film class="size-3.5 mr-1" />
@@ -369,8 +470,8 @@ onMounted(async () => {
           class="space-y-4"
         >
           <LiveTranscriptPanel
-            ref="transcriptPanelRef"
             :live-id="liveInfo.live.liveId"
+            @task-status-change="handleTranscriptTaskStatusChange"
           />
         </TabsContent>
 

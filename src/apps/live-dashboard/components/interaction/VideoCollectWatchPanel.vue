@@ -21,7 +21,12 @@ import { Button } from '@/shared/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
-import { buildBiliVideoUrl, normalizeBiliCoverUrl } from '@/shared/utils/videoCollect'
+import {
+  buildBiliVideoUrl,
+  formatVideoDuration,
+  getEffectiveVideoStartTime,
+  normalizeBiliCoverUrl,
+} from '@/shared/utils/videoCollect'
 
 import IconAction from '../layout/IconAction.vue'
 import PanelShell from '../layout/PanelShell.vue'
@@ -150,7 +155,7 @@ function pushToObs(item: ReponseVideoCollectVideo) {
 async function openVideo(item: ReponseVideoCollectVideo) {
   const bvid = item.info.bvid
   if (!bvid) return
-  const url = buildBiliVideoUrl(bvid, item.info.page)
+  const url = buildBiliVideoUrl(bvid, item.info.page, getEffectiveVideoStartTime(item.info))
   await openExternalUrl(url)
 }
 
@@ -266,6 +271,12 @@ onMounted(() => {
               />
               <span class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex-center transition-opacity">
                 <Play class="size-4 text-white fill-white" />
+              </span>
+              <span
+                v-if="getEffectiveVideoStartTime(item.info)"
+                class="absolute left-0.5 bottom-0.5 px-1 py-0.5 rounded bg-brand/90 text-[9px] font-mono tabular-nums text-white leading-none"
+              >
+                {{ formatVideoDuration(getEffectiveVideoStartTime(item.info)!) }}
               </span>
             </Button>
           </SimpleTooltip>

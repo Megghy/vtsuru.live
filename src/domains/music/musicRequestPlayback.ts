@@ -25,6 +25,8 @@ export function createMusicRequestPlayback({
   pushHistory,
   createEmptyMusic,
   lyricOffsetMs,
+  shouldDeferAutoPlay,
+  onDeferredByLiveRequest,
 }: {
   waitingMusics: Ref<WaitMusicInfo[]>
   settings: Ref<MusicRequestSettings>
@@ -43,19 +45,129 @@ export function createMusicRequestPlayback({
   pushHistory: (info: WaitMusicInfo, status: MusicHistoryEntry['status']) => void
   createEmptyMusic: () => Music
   lyricOffsetMs: Ref<number>
+  shouldDeferAutoPlay?: () => boolean
+  onDeferredByLiveRequest?: () => void
 }) {
   let playResolveSeq = 0
+  let activeResolveCount = 0
   let consecutiveErrorCount = 0
   let pendingPlayOnReady = false
+  let pendingFadeInMs = 0
   let pendingHistoryTrack: WaitMusicInfo | null = null
+  let fadeToken = 0
+  let fadeTimer: ReturnType<typeof setInterval> | null = null
+  let activeFadeKind: 'fade-in' | 'fade-out' | null = null
+  let activeFadeResolver: ((completed: boolean) => void) | null = null
+
+  function getTargetVolume(): number {
+    return Math.min(1, Math.max(0, settings.value.volume ?? 0.5))
+  }
+
+  function isFadingOut(): boolean {
+    return activeFadeKind === 'fade-out'
+  }
+
+  function hasActiveOrPendingPlayback(): boolean {
+    return (
+      isPlaying.value ||
+      Boolean(audioEl.value && !audioEl.value.paused) ||
+      pendingPlayOnReady ||
+      activeResolveCount > 0
+    )
+  }
+
+  function cancelActiveFade(options?: boolean | { restoreTargetVolume?: boolean; finishPendingPause?: boolean }) {
+    const restoreTargetVolume = typeof options === 'boolean' ? options : Boolean(options?.restoreTargetVolume)
+    const finishPendingPause = typeof options === 'object' && Boolean(options?.finishPendingPause)
+    const wasFadingOut = activeFadeKind === 'fade-out'
+
+    fadeToken++
+    activeFadeKind = null
+    if (fadeTimer) {
+      clearInterval(fadeTimer)
+      fadeTimer = null
+    }
+    const pendingResolve = activeFadeResolver
+    activeFadeResolver = null
+    if (pendingResolve) {
+      pendingResolve(false)
+    }
+
+    if (finishPendingPause && wasFadingOut && audioEl.value) {
+      if (!audioEl.value.paused) {
+        audioEl.value.pause()
+      }
+      isPlaying.value = false
+    }
+    if (restoreTargetVolume && audioEl.value) {
+      audioEl.value.volume = getTargetVolume()
+    }
+  }
+
+  function runVolumeRamp(
+    el: HTMLAudioElement,
+    kind: 'fade-in' | 'fade-out',
+    from: number,
+    to: number,
+    durationMs: number,
+    onDone?: () => void,
+  ): Promise<boolean> {
+    cancelActiveFade(false)
+    const token = fadeToken
+    if (durationMs <= 0) {
+      el.volume = Math.min(1, Math.max(0, to))
+      onDone?.()
+      return Promise.resolve(true)
+    }
+
+    const start = Date.now()
+    const startVol = Math.min(1, Math.max(0, from))
+    const endVol = Math.min(1, Math.max(0, to))
+    el.volume = startVol
+    activeFadeKind = kind
+
+    return new Promise<boolean>((resolve) => {
+      activeFadeResolver = resolve
+      fadeTimer = setInterval(() => {
+        if (token !== fadeToken) {
+          if (fadeTimer) {
+            clearInterval(fadeTimer)
+            fadeTimer = null
+          }
+          if (activeFadeResolver === resolve) {
+            activeFadeResolver = null
+          }
+          resolve(false)
+          return
+        }
+        const progress = Math.min(1, (Date.now() - start) / durationMs)
+        el.volume = Math.min(1, Math.max(0, startVol + (endVol - startVol) * progress))
+        if (progress >= 1) {
+          if (fadeTimer) {
+            clearInterval(fadeTimer)
+            fadeTimer = null
+          }
+          activeFadeKind = null
+          if (activeFadeResolver === resolve) {
+            activeFadeResolver = null
+          }
+          onDone?.()
+          resolve(true)
+        }
+      }, 25)
+    })
+  }
+
   function attachAudioElement(el: HTMLAudioElement | null) {
     audioEl.value = el
     if (!el) return
-    el.volume = Math.min(1, Math.max(0, settings.value.volume ?? 0.5))
+    el.volume = getTargetVolume()
     void applySinkId(el)
     if (currentMusic.value.src && pendingPlayOnReady) {
+      const fadeIn = pendingFadeInMs
       pendingPlayOnReady = false
-      void triggerAudioPlay(el)
+      pendingFadeInMs = 0
+      void triggerAudioPlay(el, fadeIn)
     }
   }
 
@@ -70,15 +182,22 @@ export function createMusicRequestPlayback({
     }
   }
 
-  async function triggerAudioPlay(el: HTMLAudioElement | null = audioEl.value) {
+  async function triggerAudioPlay(el: HTMLAudioElement | null = audioEl.value, fadeInMs = 0) {
     if (!el || !currentMusic.value.src) return
+    cancelActiveFade(false)
     if (el.src !== currentMusic.value.src) {
       el.src = currentMusic.value.src
     }
-    el.volume = Math.min(1, Math.max(0, settings.value.volume ?? 0.5))
+    const targetVol = getTargetVolume()
+    const shouldFade = fadeInMs > 0 && targetVol > 0
+    el.volume = shouldFade ? 0 : targetVol
     try {
       await el.play()
+      if (shouldFade) {
+        void runVolumeRamp(el, 'fade-in', 0, targetVol, fadeInMs)
+      }
     } catch (err) {
+      el.volume = targetVol
       // 浏览器自动播放策略限制或切歌中断不作为音频坏链处理
       if (err instanceof DOMException && (err.name === 'AbortError' || err.name === 'NotAllowedError')) {
         isPlaying.value = false
@@ -89,7 +208,8 @@ export function createMusicRequestPlayback({
   }
 
   /** 播放一首音频（统一动态解析最新可播流并支持跨源解灰） */
-  function playMusic(music: ResponseSongModel) {
+  function playMusic(music: ResponseSongModel, options?: { fadeInMs?: number; bypassLiveRequestBlock?: boolean }) {
+    cancelActiveFade(true)
     isPlayerDismissed.value = false
     const converted = songToMusic(music)
     currentMusic.value = converted
@@ -97,7 +217,10 @@ export function createMusicRequestPlayback({
     currentTime.value = 0
     duration.value = 0
 
+    const fadeInMs = Math.max(0, options?.fadeInMs ?? 0)
+    const bypassBlock = Boolean(options?.bypassLiveRequestBlock)
     const seq = ++playResolveSeq
+    activeResolveCount++
     void (async () => {
       try {
         let playableUrl = converted.src
@@ -127,11 +250,20 @@ export function createMusicRequestPlayback({
         }
 
         currentMusic.value = { ...converted, src: playableUrl }
+        if (!bypassBlock && shouldDeferAutoPlay?.()) {
+          pendingPlayOnReady = false
+          pendingFadeInMs = 0
+          onDeferredByLiveRequest?.()
+          syncMusicPlaybackState(true)
+          return
+        }
         if (audioEl.value) {
           pendingPlayOnReady = false
-          void triggerAudioPlay(audioEl.value)
+          pendingFadeInMs = 0
+          void triggerAudioPlay(audioEl.value, fadeInMs)
         } else {
           pendingPlayOnReady = true
+          pendingFadeInMs = fadeInMs
         }
         syncMusicPlaybackState(true)
       } catch (err) {
@@ -139,47 +271,102 @@ export function createMusicRequestPlayback({
         if (seq === playResolveSeq && !converted.src) {
           onMusicError()
         }
+      } finally {
+        activeResolveCount = Math.max(0, activeResolveCount - 1)
       }
     })()
   }
 
   /** 试听/手动播放闲置曲库歌曲（同时重置观众点歌状态，避免 OBS 与主界面误显） */
-  function playLibrarySong(music: ResponseSongModel) {
+  function playLibrarySong(music: ResponseSongModel, options?: { fadeInMs?: number; bypassLiveRequestBlock?: boolean }) {
     pendingHistoryTrack = null
     isPlayingOrderMusic.value = false
     currentOriginMusic.value = undefined
     currentLibrarySong.value = music
-    playMusic(music)
+    playMusic(music, options)
   }
 
   /** 开始播放（有待播点歌优先播点歌，否则开始轮播闲置曲库） */
-  function startPlayback() {
+  function startPlayback(options?: { fadeInMs?: number; silentWhenEmpty?: boolean; bypassLiveRequestBlock?: boolean }) {
+    const fadeInMs = Math.max(0, options?.fadeInMs ?? 0)
+    const bypassLiveRequestBlock = Boolean(options?.bypassLiveRequestBlock)
     if (currentMusic.value.src && audioEl.value) {
       isPlayerDismissed.value = false
-      void triggerAudioPlay(audioEl.value)
+      void triggerAudioPlay(audioEl.value, fadeInMs)
       return
     }
-    if (playWaitingMusic()) return
+    if (playWaitingMusic({ fadeInMs, bypassLiveRequestBlock })) return
     const bg = pickNextBackgroundSong(true)
     if (bg) {
-      playLibrarySong(bg)
-    } else {
+      playLibrarySong(bg, { fadeInMs, bypassLiveRequestBlock })
+    } else if (!options?.silentWhenEmpty) {
       message.warning('待播队列与闲置曲库均为空')
     }
   }
 
   function pauseMusic() {
+    cancelActiveFade(true)
     pendingPlayOnReady = false
+    pendingFadeInMs = 0
     if (audioEl.value && !audioEl.value.paused) {
       audioEl.value.pause()
     }
     isPlaying.value = false
   }
 
+  async function fadeOutAndPause(fadeMs = 0): Promise<void> {
+    pendingPlayOnReady = false
+    pendingFadeInMs = 0
+    const el = audioEl.value
+    if (!el || el.paused) {
+      cancelActiveFade(true)
+      isPlaying.value = false
+      return
+    }
+    if (fadeMs <= 0 || el.volume <= 0.001) {
+      pauseMusic()
+      return
+    }
+    const targetVol = getTargetVolume()
+    await runVolumeRamp(el, 'fade-out', el.volume, 0, fadeMs, () => {
+      if (!el.paused) {
+        el.pause()
+      }
+      el.volume = targetVol
+      isPlaying.value = false
+    })
+  }
+
+  async function cancelFadeOutAndRestore(fadeMs = 0): Promise<void> {
+    const el = audioEl.value
+    if (!el) return
+    const currentVol = el.volume
+    cancelActiveFade(false)
+    const targetVol = getTargetVolume()
+    if (el.paused && currentMusic.value.src) {
+      await triggerAudioPlay(el, Math.max(0, fadeMs))
+      return
+    }
+    if (!el.paused) {
+      await runVolumeRamp(el, 'fade-in', currentVol, targetVol, Math.max(0, fadeMs))
+    } else {
+      el.volume = targetVol
+    }
+  }
+
+  async function resumeWithFadeIn(fadeMs = 0): Promise<void> {
+    const el = audioEl.value
+    if (!el || !currentMusic.value.src) return
+    isPlayerDismissed.value = false
+    await triggerAudioPlay(el, Math.max(0, fadeMs))
+  }
+
   /** 仅中止本机音频播放与在途流地址解析（不向云端覆盖 OBS 播放状态） */
   function stopLocalPlayback() {
     playResolveSeq++
+    cancelActiveFade(true)
     pendingPlayOnReady = false
+    pendingFadeInMs = 0
     isBuffering.value = false
     if (audioEl.value && !audioEl.value.paused) {
       audioEl.value.pause()
@@ -190,7 +377,9 @@ export function createMusicRequestPlayback({
   /** 停止当前播放并关闭底部播放器（保留曲库与待播队列） */
   function closePlayer() {
     playResolveSeq++
+    cancelActiveFade(true)
     pendingPlayOnReady = false
+    pendingFadeInMs = 0
     pendingHistoryTrack = null
     consecutiveErrorCount = 0
     isPlaying.value = false
@@ -275,11 +464,23 @@ export function createMusicRequestPlayback({
     return library[(currentIdx + 1) % library.length]
   }
 
-  function advanceAfterTrack(forceBackgroundAdvance: boolean) {
+  function advanceAfterTrack(forceBackgroundAdvance: boolean, allowAutoDefer = false) {
     const wasOrderTrack = isPlayingOrderMusic.value
     isPlayingOrderMusic.value = false
 
-    if (playWaitingMusic()) {
+    // 点播占用期间（如淡出途中刚好播完或遇坏链）不自动切播下一首，暂停待命等点播结束后再续播
+    if (allowAutoDefer && shouldDeferAutoPlay?.()) {
+      currentOriginMusic.value = undefined
+      currentLibrarySong.value = undefined
+      pendingHistoryTrack = null
+      pauseMusic()
+      currentMusic.value = createEmptyMusic()
+      onDeferredByLiveRequest?.()
+      syncMusicPlaybackState(true, true)
+      return
+    }
+
+    if (playWaitingMusic({ bypassLiveRequestBlock: !allowAutoDefer })) {
       return
     }
 
@@ -316,7 +517,7 @@ export function createMusicRequestPlayback({
 
   function onMusicEnd() {
     isPlaying.value = false
-    advanceAfterTrack(false)
+    advanceAfterTrack(false, true)
   }
 
   function onMusicError() {
@@ -335,7 +536,7 @@ export function createMusicRequestPlayback({
       return
     }
     message.warning(`播放失败或资源不可用: ${failedName}，尝试切换下一首`)
-    advanceAfterTrack(true)
+    advanceAfterTrack(true, true)
   }
 
   function onMusicPlay() {
@@ -362,7 +563,7 @@ export function createMusicRequestPlayback({
     }
   }
 
-  function playWaitingMusic() {
+  function playWaitingMusic(options?: { fadeInMs?: number; bypassLiveRequestBlock?: boolean }) {
     const info = waitingMusics.value.shift()
     if (!info) return false
 
@@ -370,7 +571,7 @@ export function createMusicRequestPlayback({
     currentOriginMusic.value = info
     currentLibrarySong.value = undefined
     pendingHistoryTrack = info
-    playMusic(info.music)
+    playMusic(info.music, options)
     message.success(`正在播放 [${info.from?.name || '观众'}] 点的 ${info.music.name}`)
     return true
   }
@@ -379,8 +580,8 @@ export function createMusicRequestPlayback({
     void applySinkId()
   }
 
-  function nextMusic() {
-    advanceAfterTrack(true)
+  function nextMusic(options?: { allowAutoDefer?: boolean }) {
+    advanceAfterTrack(true, Boolean(options?.allowAutoDefer))
   }
 
   function setPendingHistoryTrack(info: WaitMusicInfo) {
@@ -389,10 +590,16 @@ export function createMusicRequestPlayback({
 
   return {
     attachAudioElement,
+    cancelActiveFade,
+    isFadingOut,
+    hasActiveOrPendingPlayback,
     playMusic,
     playLibrarySong,
     startPlayback,
     pauseMusic,
+    fadeOutAndPause,
+    cancelFadeOutAndRestore,
+    resumeWithFadeIn,
     stopLocalPlayback,
     closePlayer,
     togglePlay,

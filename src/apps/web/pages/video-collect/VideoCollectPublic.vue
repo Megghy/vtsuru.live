@@ -7,8 +7,10 @@ import {
   ExternalLink,
   Loader2,
   RotateCcw,
+  Timer,
   User,
   Video,
+  X,
 } from 'lucide-vue-next'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -39,6 +41,7 @@ import {
   buildBiliVideoUrl,
   formatDurationLimitText,
   formatVideoDuration,
+  getEffectiveVideoStartTime,
   getVideoCollectLifecycleLabel,
   getVideoCollectLifecycleState,
   isValidBiliVideoInput,
@@ -75,6 +78,53 @@ const videoPreview = ref<ResolvedVideoPreview | null>(null)
 const previewError = ref<string | null>(null)
 let previewAbort: AbortController | null = null
 let tableLoadSeq = 0
+
+// 可选指定起始时间（分/秒）
+const startMinute = ref<number | undefined>()
+const startSecond = ref<number | undefined>()
+const startTimeTouched = ref(false)
+const lastPreviewBvid = ref<string | null>(null)
+
+const computedStartTime = computed<number | undefined>(() => {
+  const m = startMinute.value ?? 0
+  const s = startSecond.value ?? 0
+  const total = m * 60 + s
+  return total > 0 ? total : undefined
+})
+
+const startTimeError = computed<string | null>(() => {
+  const t = computedStartTime.value
+  if (t == null) return null
+  if (t > 86400) return '起始时间超出有效范围'
+  const len = videoPreview.value?.video.length ?? 0
+  if (len > 0 && t >= len) {
+    return `起始时间须小于视频总时长（${formatVideoDuration(len)}）`
+  }
+  return null
+})
+
+function normalizeTimePart(val: unknown): number | undefined {
+  if (val === '' || val === null || val === undefined) return undefined
+  const num = Number(val)
+  return Number.isFinite(num) && num >= 0 ? Math.floor(num) : undefined
+}
+
+function onUpdateStartMinute(val: unknown) {
+  startTimeTouched.value = true
+  startMinute.value = normalizeTimePart(val)
+}
+
+function onUpdateStartSecond(val: unknown) {
+  startTimeTouched.value = true
+  const parsed = normalizeTimePart(val)
+  startSecond.value = parsed != null ? Math.min(59, parsed) : undefined
+}
+
+function clearStartTime() {
+  startTimeTouched.value = true
+  startMinute.value = undefined
+  startSecond.value = undefined
+}
 
 // 已绑定 B 站用户的历史投稿
 const mySubmissions = ref<ReponseVideoCollectVideo[]>([])
@@ -232,6 +282,13 @@ async function previewVideoInput(raw: string) {
     videoPreview.value = null
     previewError.value = null
     previewLoading.value = false
+    if (!trimmed) {
+      lastPreviewBvid.value = null
+      if (!startTimeTouched.value) {
+        startMinute.value = undefined
+        startSecond.value = undefined
+      }
+    }
     return
   }
 
@@ -243,6 +300,21 @@ async function previewVideoInput(raw: string) {
     const result = await resolveVideoCollectVideo(trimmed, table.value?.id, controller.signal)
     if (controller.signal.aborted) return
     videoPreview.value = result
+    const nextBvid = result.video.id ?? null
+    const videoChanged = lastPreviewBvid.value !== null && nextBvid !== lastPreviewBvid.value
+    lastPreviewBvid.value = nextBvid
+    if (videoChanged) {
+      startTimeTouched.value = false
+    }
+    if (!startTimeTouched.value) {
+      if (result.startTime && result.startTime > 0) {
+        startMinute.value = Math.floor(result.startTime / 60)
+        startSecond.value = result.startTime % 60
+      } else {
+        startMinute.value = undefined
+        startSecond.value = undefined
+      }
+    }
   } catch (error) {
     if (controller.signal.aborted) return
     videoPreview.value = null
@@ -283,6 +355,10 @@ async function addVideo() {
     toast.error(videoPreview.value.ruleError)
     return
   }
+  if (startTimeError.value) {
+    toast.error(startTimeError.value)
+    return
+  }
   if (
     !isBiliAuthed.value &&
     requiresIdentityForGuest.value &&
@@ -312,6 +388,7 @@ async function addVideo() {
     name: addModel.value.name?.trim() || undefined,
     uId: addModel.value.uId ?? undefined,
     description: addModel.value.description?.trim() || undefined,
+    startTime: computedStartTime.value ?? (startTimeTouched.value ? 0 : undefined),
   }
 
   try {
@@ -331,6 +408,10 @@ async function addVideo() {
     submitted.value = true
     addModel.value.video = ''
     addModel.value.description = ''
+    startMinute.value = undefined
+    startSecond.value = undefined
+    startTimeTouched.value = false
+    lastPreviewBvid.value = null
     videoPreview.value = null
     previewError.value = null
     await Promise.all([loadTable(), loadMySubmissions()])
@@ -527,13 +608,21 @@ onUnmounted(() => {
                           {{ submissionStatusLabel(item.info.status) }}
                         </Badge>
                         <a
-                          :href="buildBiliVideoUrl(item.info.bvid, item.info.page)"
+                          :href="buildBiliVideoUrl(item.info.bvid, item.info.page, getEffectiveVideoStartTime(item.info))"
                           target="_blank"
                           rel="noopener noreferrer"
                           class="font-medium text-foreground hover:text-primary truncate"
                         >
                           {{ item.video.title }}
                         </a>
+                        <Badge
+                          v-if="getEffectiveVideoStartTime(item.info)"
+                          variant="outline"
+                          size="xs"
+                          class="shrink-0 font-mono tabular-nums"
+                        >
+                          {{ formatVideoDuration(getEffectiveVideoStartTime(item.info)!) }}
+                        </Badge>
                       </div>
                       <div
                         v-if="item.info.status === VideoStatus.Rejected && item.info.rejectReason"
@@ -665,7 +754,7 @@ onUnmounted(() => {
 
                 <FormField
                   label="视频链接 / BV 号 / 短链"
-                  description="支持粘贴分 P 链接（?p=N）或 b23.tv 短链"
+                  description="支持分 P（?p=N）、空降时间（?t=秒）或 b23.tv 短链"
                   required
                 >
                   <Input
@@ -707,7 +796,7 @@ onUnmounted(() => {
                     />
                     <div class="min-w-0 flex-1 space-y-1 text-xs">
                       <a
-                        :href="buildBiliVideoUrl(videoPreview.video.id, videoPreview.page)"
+                        :href="buildBiliVideoUrl(videoPreview.video.id, videoPreview.page, computedStartTime)"
                         target="_blank"
                         rel="noopener noreferrer"
                         class="font-medium text-foreground hover:text-primary line-clamp-2 inline-flex items-start gap-1"
@@ -732,6 +821,15 @@ onUnmounted(() => {
                         >
                           P{{ videoPreview.page }} / {{ videoPreview.pageCount }}
                         </Badge>
+                        <Badge
+                          v-if="computedStartTime"
+                          variant="secondary"
+                          size="xs"
+                          class="gap-1 font-mono tabular-nums"
+                        >
+                          <Timer class="size-3" />
+                          空降 {{ formatVideoDuration(computedStartTime) }}
+                        </Badge>
                       </div>
                     </div>
                   </div>
@@ -750,6 +848,52 @@ onUnmounted(() => {
                     已有其他观众推荐过该视频，提交后将合并记录你的推荐理由。
                   </div>
                 </div>
+
+                <FormField
+                  label="指定开始时间（选填）"
+                  :extra="computedStartTime && !startTimeError ? `从 ${formatVideoDuration(computedStartTime)} 开始` : undefined"
+                  :error="startTimeError ?? undefined"
+                >
+                  <div class="flex items-center gap-2">
+                    <NumberField
+                      :model-value="startMinute"
+                      placeholder="0"
+                      size="default"
+                      :min="0"
+                      :max="1440"
+                      class="flex-1 min-w-0"
+                      @update:model-value="onUpdateStartMinute"
+                    >
+                      <template #suffix>
+                        <span class="pr-2 text-xs text-muted-foreground select-none">分</span>
+                      </template>
+                    </NumberField>
+                    <NumberField
+                      :model-value="startSecond"
+                      placeholder="0"
+                      size="default"
+                      :min="0"
+                      :max="59"
+                      class="flex-1 min-w-0"
+                      @update:model-value="onUpdateStartSecond"
+                    >
+                      <template #suffix>
+                        <span class="pr-2 text-xs text-muted-foreground select-none">秒</span>
+                      </template>
+                    </NumberField>
+                    <Button
+                      v-if="startMinute != null || startSecond != null"
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="清空开始时间"
+                      class="shrink-0 text-muted-foreground hover:text-foreground"
+                      @click="clearStartTime"
+                    >
+                      <X class="size-3.5" />
+                    </Button>
+                  </div>
+                </FormField>
 
                 <div
                   v-if="isBiliAuthed"
@@ -811,7 +955,7 @@ onUnmounted(() => {
                 <Button
                   type="submit"
                   class="w-full"
-                  :disabled="isLoading || !token || Boolean(videoPreview && !videoPreview.eligible)"
+                  :disabled="isLoading || !token || Boolean(videoPreview && !videoPreview.eligible) || Boolean(startTimeError)"
                 >
                   {{ isLoading ? '提交中...' : '提交推荐' }}
                 </Button>

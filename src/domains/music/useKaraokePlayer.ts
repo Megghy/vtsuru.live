@@ -25,7 +25,7 @@ import { isDesktopBridgeAvailable, refreshDesktopBridgeAvailability } from '@/sh
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { fetchUnifiedSyncedLyric, type SyncedLyricLine } from '@/domains/music/lyric'
 
-import { notifyKaraokePlayStarted } from './audioCoordinator'
+import { notifyKaraokePlayStarted, notifyKaraokePlayStopped } from './audioCoordinator'
 import {
   formatKeyShiftSemitones,
   getSongPlatformLabel,
@@ -183,11 +183,13 @@ export const useKaraokePlayer = defineStore('karaokePlayer', () => {
     })
     el.addEventListener('pause', () => {
       isPlaying.value = false
+      notifyKaraokePlayStopped()
       broadcastPlaybackState(true)
     })
     el.addEventListener('ended', () => {
       isPlaying.value = false
       currentTimeSec.value = durationSec.value
+      notifyKaraokePlayStopped()
       broadcastPlaybackState(true)
     })
     el.addEventListener('seeked', () => {
@@ -206,6 +208,7 @@ export const useKaraokePlayer = defineStore('karaokePlayer', () => {
     el.addEventListener('error', () => {
       isPlaying.value = false
       errorMessage.value = '伴奏音频加载失败或流已过期，请切换其他伴奏源重试'
+      notifyKaraokePlayStopped()
       broadcastPlaybackState(true)
     })
 
@@ -562,6 +565,7 @@ export const useKaraokePlayer = defineStore('karaokePlayer', () => {
     }
     isPlaying.value = false
     currentTimeSec.value = 0
+    notifyKaraokePlayStopped()
     broadcastPlaybackState(true)
   }
 

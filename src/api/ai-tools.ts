@@ -209,6 +209,37 @@ export function getOfflineTranscriptJob(
   )
 }
 
+export interface LiveTranscriptTaskStatusView {
+  liveId: string
+  hasActiveTask: boolean
+  source: 'none' | 'manual' | 'auto-replay' | string
+  status: 'idle' | 'pending' | 'submitting' | 'queued' | 'processing' | 'completed' | 'failed' | string
+  jobId: string | null
+  model: string | null
+  title: string | null
+  matchedBvid: string | null
+  audioDurationMs: number
+  processedMs: number
+  progress: number
+  segmentCount: number
+  processingMs: number | null
+  sessionId: string | null
+  nextCheckAtMs: number | null
+  error: string | null
+}
+
+export function getLiveTranscriptStatus(
+  liveId: string,
+  signal?: AbortSignal,
+): Promise<LiveTranscriptTaskStatusView> {
+  const qs = new URLSearchParams({ liveId })
+  return fetchEnvelope<LiveTranscriptTaskStatusView>(
+    `/api/live/transcript/status?${qs.toString()}`,
+    { method: 'GET', signal },
+    '查询转写任务状态失败',
+  )
+}
+
 export interface SentimentSummary {
   positive: number
   neutral: number

@@ -21,8 +21,8 @@ defineProps<{
 
 const emit = defineEmits<{
   draw: []
-  selectVideo: [item: ReponseVideoCollectVideo]
-  playVideo: [item: ReponseVideoCollectVideo]
+  selectVideo: [item: ReponseVideoCollectVideo, startTime?: number]
+  playVideo: [item: ReponseVideoCollectVideo, startTime?: number]
   pushToObs: [item: ReponseVideoCollectVideo]
   toggleWatched: [bvid: string]
   selectHistory: [item: ReponseVideoCollectVideo]
@@ -54,8 +54,8 @@ const emit = defineEmits<{
         :revealed="true"
         :watched="watchedIds.includes(drawDisplayVideo.info.bvid ?? '')"
         :can-push-obs="canPushObs && Boolean(drawnVideo)"
-        @select="drawnVideo && emit('selectVideo', drawnVideo)"
-        @play="drawnVideo && emit('playVideo', drawnVideo)"
+        @select="(st) => drawnVideo && emit('selectVideo', drawnVideo, st)"
+        @play="(st) => drawnVideo && emit('playVideo', drawnVideo, st)"
         @push-to-obs="drawnVideo && emit('pushToObs', drawnVideo)"
         @toggle-watched="drawnVideo?.info.bvid && emit('toggleWatched', drawnVideo.info.bvid)"
       />

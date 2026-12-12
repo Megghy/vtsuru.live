@@ -11,6 +11,7 @@ import {
   MessageSquare,
   Play,
   RotateCcw,
+  Timer,
   Trash2,
   User,
   Video,
@@ -28,8 +29,10 @@ import { SimpleTooltip } from '@/shared/ui/tooltip'
 import {
   buildBiliVideoUrl,
   formatVideoDuration,
+  getEffectiveVideoStartTime,
   normalizeBiliCoverUrl,
   normalizeTimestamp,
+  normalizeVideoStartTime,
 } from '@/shared/utils/videoCollect'
 
 const props = withDefaults(
@@ -55,7 +58,7 @@ const emit = defineEmits<{
   removeVideo: [video: VideoCollectInfo]
   removeSender: [video: VideoCollectInfo, senderIndex: number]
   toggleSelect: [bvid: string]
-  preview: [bvid: string, title: string, page: number]
+  preview: [bvid: string, title: string, page: number, startTime?: number]
 }>()
 
 const coverError = ref(false)
@@ -63,6 +66,7 @@ const isExpandedSenders = ref(false)
 
 const bvid = computed(() => props.videoInfo.bvid ?? props.videoData.id ?? '')
 const videoPage = computed(() => Math.max(1, props.videoInfo.page || 1))
+const videoStartTime = computed(() => getEffectiveVideoStartTime(props.videoInfo))
 const coverUrl = computed(() => normalizeBiliCoverUrl(props.videoData.cover))
 const primarySender = computed(() => props.videoInfo.senders[0])
 const otherSenders = computed(() => props.videoInfo.senders.slice(1))
@@ -105,12 +109,16 @@ function formatRelative(time: unknown) {
 
 function openVideo() {
   if (!bvid.value) return
-  window.open(buildBiliVideoUrl(bvid.value, videoPage.value), '_blank', 'noopener,noreferrer')
+  window.open(buildBiliVideoUrl(bvid.value, videoPage.value, videoStartTime.value), '_blank', 'noopener,noreferrer')
+}
+
+function previewAt(startTime?: number | null) {
+  if (!bvid.value) return
+  emit('preview', bvid.value, props.videoData.title, videoPage.value, normalizeVideoStartTime(startTime))
 }
 
 function triggerPreview() {
-  if (!bvid.value) return
-  emit('preview', bvid.value, props.videoData.title, videoPage.value)
+  previewAt(videoStartTime.value)
 }
 
 function handleAction(status: VideoStatus) {
@@ -178,6 +186,14 @@ function handleAction(status: VideoStatus) {
         class="absolute left-1 top-1 px-1 py-0.5 rounded bg-black/75 text-[10px] font-mono text-white leading-none"
       >
         P{{ videoPage }}
+      </span>
+
+      <span
+        v-if="videoStartTime"
+        class="absolute left-1 bottom-1 px-1 py-0.5 rounded bg-brand/90 text-[10px] font-mono tabular-nums text-white leading-none inline-flex items-center gap-0.5"
+      >
+        <Timer class="size-2.5" />
+        {{ formatVideoDuration(videoStartTime) }}
       </span>
 
       <span
@@ -331,6 +347,16 @@ function handleAction(status: VideoStatus) {
           <div class="flex items-center gap-2 flex-wrap min-w-0">
             <span class="font-medium text-foreground">{{ sender.sender || '匿名用户' }}</span>
             <span v-if="sender.senderId">UID {{ sender.senderId }}</span>
+            <Button
+              v-if="normalizeVideoStartTime(sender.startTime)"
+              variant="secondary"
+              size="none"
+              class="px-1.5 py-0.5 text-[10px] font-mono tabular-nums gap-0.5"
+              @click.stop="previewAt(sender.startTime)"
+            >
+              <Timer class="size-2.5" />
+              {{ formatVideoDuration(normalizeVideoStartTime(sender.startTime)!) }}
+            </Button>
             <span>{{ formatRelative(sender.sendAt) }}</span>
             <span
               v-if="sender.description"
@@ -452,6 +478,14 @@ function handleAction(status: VideoStatus) {
           class="absolute right-1.5 top-1.5 px-1.5 py-0.5 rounded bg-black/65 text-[10px] text-white"
         >
           {{ videoData.partitionName }}
+        </span>
+
+        <span
+          v-if="videoStartTime"
+          class="absolute left-1.5 bottom-1.5 px-1.5 py-0.5 rounded bg-brand/90 text-[10px] font-mono tabular-nums text-white flex items-center gap-1"
+        >
+          <Timer class="size-2.5" />
+          空降 {{ formatVideoDuration(videoStartTime) }}
         </span>
 
         <span
@@ -591,8 +625,18 @@ function handleAction(status: VideoStatus) {
               :key="idx"
               class="flex-between gap-1.5"
             >
-              <div class="min-w-0">
+              <div class="min-w-0 flex items-center gap-1 flex-wrap">
                 <span class="font-medium text-foreground">{{ sender.sender || '匿名用户' }}</span>
+                <Button
+                  v-if="normalizeVideoStartTime(sender.startTime)"
+                  variant="secondary"
+                  size="none"
+                  class="px-1 py-0.5 text-[10px] font-mono tabular-nums gap-0.5"
+                  @click.stop="previewAt(sender.startTime)"
+                >
+                  <Timer class="size-2.5" />
+                  {{ formatVideoDuration(normalizeVideoStartTime(sender.startTime)!) }}
+                </Button>
                 <span v-if="sender.description">：“{{ sender.description }}”</span>
               </div>
               <Popconfirm

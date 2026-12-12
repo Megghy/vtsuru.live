@@ -1,4 +1,4 @@
-import type { ResponseVideoCollectModel } from '@/api/generated/model'
+import type { ResponseVideoCollectModel, VideoCollectInfo } from '@/api/generated/model'
 
 /** 秒数 → HH:MM:SS 或 MM:SS（向下取整，防止浮点数和超 1 小时错误） */
 export function formatVideoDuration(seconds: number): string {
@@ -9,6 +9,22 @@ export function formatVideoDuration(seconds: number): string {
   return hours > 0
     ? `${hours}:${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
     : `${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
+}
+
+/** 规范化空降起始时间（秒）；无效或 <= 0 返回 undefined */
+export function normalizeVideoStartTime(seconds?: number | null): number | undefined {
+  if (seconds == null) return undefined
+  const num = Number(seconds)
+  if (!Number.isFinite(num)) return undefined
+  const safe = Math.floor(num)
+  return safe > 0 && safe <= 86400 ? safe : undefined
+}
+
+/** 提取投稿的视频级默认空降起始时间（以服务端维护的 info.startTime 为单一真源，null/0 表示从头播放） */
+export function getEffectiveVideoStartTime(
+  info?: Pick<VideoCollectInfo, 'startTime'> | null,
+): number | undefined {
+  return normalizeVideoStartTime(info?.startTime)
 }
 
 /** 秒数规则文案，精确到秒，避免向上取整误导 */
@@ -41,20 +57,26 @@ export function normalizeBiliCoverUrl(url?: string | null): string {
   return trimmed.replace(/^http:\/\//i, 'https://')
 }
 
-/** 构造 B 站视频跳转链接（自动附带分 P 参数） */
-export function buildBiliVideoUrl(bvid?: string | null, page?: number | null): string {
+/** 构造 B 站视频跳转链接（自动附带分 P 与起始时间参数） */
+export function buildBiliVideoUrl(bvid?: string | null, page?: number | null, startTime?: number | null): string {
   const clean = (bvid ?? '').trim()
   if (!clean) return 'https://www.bilibili.com'
-  const p = page && page > 1 ? `?p=${Math.floor(page)}` : ''
-  return `https://www.bilibili.com/video/${encodeURIComponent(clean)}${p}`
+  const params = new URLSearchParams()
+  if (page && page > 1) params.set('p', String(Math.floor(page)))
+  const safeStart = normalizeVideoStartTime(startTime)
+  if (safeStart != null) params.set('t', String(safeStart))
+  const qs = params.toString()
+  return `https://www.bilibili.com/video/${encodeURIComponent(clean)}${qs ? `?${qs}` : ''}`
 }
 
 /** 构造 B 站内嵌播放器 URL（仅接受合法 BV 号，防止注入） */
-export function buildBiliPlayerUrl(bvid?: string | null, page = 1): string {
+export function buildBiliPlayerUrl(bvid?: string | null, page = 1, startTime?: number | null): string {
   const clean = (bvid ?? '').trim()
   if (!/^BV[0-9A-Za-z]{10}$/i.test(clean)) return ''
   const safePage = Math.max(1, Math.floor(page || 1))
-  return `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(clean)}&page=${safePage}&as_wide=1&high_quality=1&danmaku=0&autoplay=1`
+  const safeStart = normalizeVideoStartTime(startTime)
+  const startParam = safeStart != null ? `&t=${safeStart}` : ''
+  return `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(clean)}&page=${safePage}${startParam}&as_wide=1&high_quality=1&danmaku=0&autoplay=1`
 }
 
 /** 客户端快速判断是否为可能的 B 站视频输入（支持 BV、AV、完整链接、b23.tv/bili2233.cn 短链） */

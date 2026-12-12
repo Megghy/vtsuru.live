@@ -28,6 +28,7 @@ import {
   createSampleVideoCollectItems,
   DEFAULT_VIDEO_COLLECT_STATE,
   formatVideoDuration,
+  getEffectiveVideoStartTime,
   normalizeBiliCoverUrl,
   VIDEO_COLLECT_MODE_OPTIONS,
 } from './types'
@@ -317,7 +318,10 @@ function formatTableOption(table: ResponseVideoCollectModel) {
               <div class="flex-1 min-w-0">
                 <div class="text-xs font-medium text-foreground truncate">{{ idx + 1 }}. {{ item.video.title }}</div>
                 <div class="text-[11px] text-muted-foreground truncate tabular-nums">
-                  投稿: {{ item.info.senders[0]?.sender || '匿名观众' }} · {{ formatVideoDuration(item.video.length) }}
+                  投稿: {{ item.info.senders[0]?.sender || '匿名观众' }} · {{ formatVideoDuration(item.video.length)
+                  }}<template v-if="getEffectiveVideoStartTime(item.info)">
+                    · 空降 {{ formatVideoDuration(getEffectiveVideoStartTime(item.info)!) }}</template
+                  >
                 </div>
               </div>
             </Button>
@@ -408,13 +412,28 @@ function formatTableOption(table: ResponseVideoCollectModel) {
           </FormField>
         </div>
 
-        <FormField label="封面图 URL（可选）">
-          <Input
-            :model-value="state.manualCover"
-            placeholder="https://..."
-            @update:model-value="(val) => updateState({ manualCover: String(val ?? '') })"
-          />
-        </FormField>
+        <div class="grid grid-cols-2 gap-2">
+          <FormField
+            label="起始时间（可选）"
+            class="min-w-0"
+          >
+            <Input
+              :model-value="state.manualStartTime"
+              placeholder="例如：01:30"
+              @update:model-value="(val) => updateState({ manualStartTime: String(val ?? '') })"
+            />
+          </FormField>
+          <FormField
+            label="封面图 URL（可选）"
+            class="min-w-0"
+          >
+            <Input
+              :model-value="state.manualCover"
+              placeholder="https://..."
+              @update:model-value="(val) => updateState({ manualCover: String(val ?? '') })"
+            />
+          </FormField>
+        </div>
       </div>
     </template>
 

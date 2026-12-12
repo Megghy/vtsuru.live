@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { Plus, RefreshCw, X } from 'lucide-vue-next'
+import { AlertTriangle, Plus, RefreshCw, X } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 
 import { useAccount } from '@/api/account'
 import StickyDraftSaveBar from '@/apps/open-live/components/shared/StickyDraftSaveBar.vue'
 import { useUnsavedChangesGuard } from '@/shared/composables/useUnsavedChangesGuard'
+import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
@@ -16,9 +17,12 @@ import { Separator } from '@/shared/ui/separator'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { useMessage } from '@/shared/utils'
+import { detectDanmakuPrefixConflicts } from '@/domains/music/musicRequestHelpers'
 import {
   createDefaultMusicRequestSettings,
+  type MusicLiveRequestIdleAction,
   type MusicRequestSettings,
+  normalizeLiveRequestIdleAction,
   normalizeMusicSearchPlatform,
   useMusicRequestProvider,
 } from '@/domains/music/useMusicRequest'
@@ -55,6 +59,11 @@ type MusicRuleDraft = Pick<
   | 'allowCancelCommand'
   | 'cancelPrefix'
   | 'blacklist'
+  | 'pauseOnLiveRequestKaraoke'
+  | 'pauseOnLiveRequestSinging'
+  | 'liveRequestIdleAction'
+  | 'liveRequestResumeDelaySec'
+  | 'liveRequestFadeMs'
 >
 
 function normalizeDraft(raw?: Partial<MusicRequestSettings> | null): MusicRuleDraft {
@@ -84,6 +93,11 @@ function normalizeDraft(raw?: Partial<MusicRequestSettings> | null): MusicRuleDr
     allowCancelCommand: raw?.allowCancelCommand ?? base.allowCancelCommand,
     cancelPrefix: (raw?.cancelPrefix ?? base.cancelPrefix) || '取消点歌',
     blacklist: [...(raw?.blacklist ?? [])],
+    pauseOnLiveRequestKaraoke: raw?.pauseOnLiveRequestKaraoke ?? base.pauseOnLiveRequestKaraoke,
+    pauseOnLiveRequestSinging: raw?.pauseOnLiveRequestSinging ?? base.pauseOnLiveRequestSinging,
+    liveRequestIdleAction: normalizeLiveRequestIdleAction(raw?.liveRequestIdleAction, base.liveRequestIdleAction),
+    liveRequestResumeDelaySec: Math.min(60, Math.max(0, raw?.liveRequestResumeDelaySec ?? base.liveRequestResumeDelaySec)),
+    liveRequestFadeMs: Math.min(3000, Math.max(0, raw?.liveRequestFadeMs ?? base.liveRequestFadeMs)),
   }
 }
 
@@ -179,6 +193,45 @@ const selectedDeviceId = computed({
   },
 })
 
+const idleActionModel = computed<MusicLiveRequestIdleAction>({
+  get: () => draft.value.liveRequestIdleAction,
+  set: (val) => {
+    if (val === 'none' || val === 'resume-only' || val === 'resume-or-idle') {
+      draft.value.liveRequestIdleAction = val
+    }
+  },
+})
+
+const idleActionHint = computed(() => {
+  switch (draft.value.liveRequestIdleAction) {
+    case 'resume-only':
+      return '点播空闲后仅恢复此前因避让而暂停的播放，不会主动拉起原本未开启的播放器。'
+    case 'resume-or-idle':
+      return '点播空闲后自动恢复原播放；若当前未在播放且未被手动暂停，则自动播放待播或闲置曲库。'
+    default:
+      return '点播占用期间暂停点歌机并拦截新点歌抢播，结束后保持暂停由主播手动恢复。'
+  }
+})
+
+const hasLiveRequestLinkage = computed(
+  () => draft.value.pauseOnLiveRequestKaraoke || draft.value.pauseOnLiveRequestSinging,
+)
+
+const prefixConflicts = computed(() => {
+  const songSetting = accountInfo.value?.settings?.songRequest
+  if (!songSetting) return []
+  return detectDanmakuPrefixConflicts({
+    musicOrderPrefix: draft.value.orderPrefix,
+    musicSkipPrefix: draft.value.skipPrefix,
+    musicCancelPrefix: draft.value.cancelPrefix,
+    allowSkipCommand: draft.value.allowSkipCommand,
+    allowCancelCommand: draft.value.allowCancelCommand,
+    songOrderPrefix: songSetting.orderPrefix,
+    songPriorityKeyword: songSetting.pointPriorityKeyword,
+    allowPointPriority: songSetting.allowPointPriority,
+  })
+})
+
 const activeCooldowns = useActiveMusicCooldowns()
 
 onMounted(() => {
@@ -225,6 +278,21 @@ onMounted(() => {
             placeholder="如: 点歌"
             description="观众发送「前缀 + 歌名」触发，例如：点歌 晴天"
           />
+
+          <Alert
+            v-if="prefixConflicts.length > 0"
+            variant="warning"
+            size="sm"
+          >
+            <AlertTriangle class="size-4" />
+            <AlertDescription>
+              与「点播」弹幕前缀存在冲突：{{
+                prefixConflicts
+                  .map((c) => `${c.musicLabel}「${c.musicPrefix}」与${c.songLabel}「${c.songPrefix}」${c.reason === 'identical' ? '相同' : '前缀重叠'}`)
+                  .join('；')
+              }}。同时开启时一条弹幕会触发两边，建议修改其一。
+            </AlertDescription>
+          </Alert>
 
           <SettingRow
             variant="none"
@@ -574,6 +642,74 @@ onMounted(() => {
             description="黑名单当前为空"
             class="py-6"
           />
+        </CardContent>
+      </Card>
+      <!-- 卡片 5：与点播联动 -->
+      <Card class="md:col-span-2">
+        <CardHeader class="p-3.5 pb-2">
+          <CardTitle class="text-xs font-semibold">与点播联动（自动避让与空闲续播）</CardTitle>
+        </CardHeader>
+        <CardContent class="p-3.5 pt-1">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="space-y-3 min-w-0">
+              <SettingRow
+                v-model="draft.pauseOnLiveRequestKaraoke"
+                type="switch"
+                variant="none"
+                title="点播伴奏播放时自动暂停点歌机"
+                description="伴奏台起播时自动暂停点歌机，且占用期间收到新点歌仅入队不抢播（支持跨网页/桌面端同步）"
+              />
+
+              <SettingRow
+                v-model="draft.pauseOnLiveRequestSinging"
+                type="switch"
+                variant="none"
+                title="点播「正在演唱」时自动暂停点歌机"
+                description="适合清唱或外部播伴奏场景：点播队列中有曲目标记为「正在演唱」即暂停点歌机"
+              />
+
+              <SettingRow
+                v-if="hasLiveRequestLinkage"
+                v-model="draft.liveRequestFadeMs"
+                type="number"
+                variant="none"
+                title="联动淡入淡出时长 (毫秒)"
+                description="自动暂停/恢复时的音量平滑过渡时长，设为 0 则直接切换"
+                :min="0"
+                :max="3000"
+                :step="100"
+              />
+            </div>
+
+            <div class="space-y-3 min-w-0">
+              <FormField
+                label="点播空闲后的自动行为"
+                :description="idleActionHint"
+              >
+                <ToggleGroup
+                  v-model="idleActionModel"
+                  type="single"
+                  :disabled="!hasLiveRequestLinkage"
+                  class="w-full grid grid-cols-3"
+                >
+                  <ToggleGroupItem value="none">仅暂停</ToggleGroupItem>
+                  <ToggleGroupItem value="resume-only">恢复原播放</ToggleGroupItem>
+                  <ToggleGroupItem value="resume-or-idle">续播/播闲置</ToggleGroupItem>
+                </ToggleGroup>
+              </FormField>
+
+              <SettingRow
+                v-if="hasLiveRequestLinkage && draft.liveRequestIdleAction !== 'none'"
+                v-model="draft.liveRequestResumeDelaySec"
+                type="number"
+                variant="none"
+                title="空闲恢复延迟 (秒)"
+                description="点播结束后等待数秒再恢复，避免换伴奏或重唱瞬间背景音闪烁"
+                :min="0"
+                :max="60"
+              />
+            </div>
+          </div>
         </CardContent>
       </Card>
     </div>

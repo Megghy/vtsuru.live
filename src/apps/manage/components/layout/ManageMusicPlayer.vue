@@ -245,6 +245,22 @@ function handleLoadedMetadata() {
               - {{ musicRequestStore.currentMusic.artist }}
             </span>
             <Badge
+              v-if="musicRequestStore.isResumePending"
+              variant="warning"
+              size="xs"
+              class="shrink-0"
+            >
+              即将续播
+            </Badge>
+            <Badge
+              v-else-if="musicRequestStore.isPausedByLiveRequest"
+              variant="warning"
+              size="xs"
+              class="shrink-0"
+            >
+              点播避让中
+            </Badge>
+            <Badge
               v-if="currentSourceBadge"
               :variant="currentSourceBadge.variant"
               size="xs"
@@ -432,6 +448,22 @@ function handleLoadedMetadata() {
                     {{ musicRequestStore.currentMusic.title || '点歌机待机中' }}
                   </span>
                 </SimpleTooltip>
+                <Badge
+                  v-if="musicRequestStore.isResumePending"
+                  variant="warning"
+                  size="xs"
+                  class="shrink-0"
+                >
+                  即将续播
+                </Badge>
+                <Badge
+                  v-else-if="musicRequestStore.isPausedByLiveRequest"
+                  variant="warning"
+                  size="xs"
+                  class="shrink-0"
+                >
+                  点播避让中
+                </Badge>
                 <Badge
                   v-if="currentSourceBadge"
                   :variant="currentSourceBadge.variant"

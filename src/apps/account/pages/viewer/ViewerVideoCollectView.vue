@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { format } from 'date-fns'
-import { ExternalLink, Play, RefreshCw, Search, Undo2 } from 'lucide-vue-next'
+import { ExternalLink, Play, RefreshCw, Search, Timer, Undo2 } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -20,7 +20,12 @@ import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { toast } from '@/shared/utils'
-import { formatVideoDuration, normalizeBiliCoverUrl, normalizeTimestamp } from '@/shared/utils/videoCollect'
+import {
+  formatVideoDuration,
+  getEffectiveVideoStartTime,
+  normalizeBiliCoverUrl,
+  normalizeTimestamp,
+} from '@/shared/utils/videoCollect'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 const router = useRouter()
@@ -213,6 +218,13 @@ onMounted(() => {
             <Play class="size-7 fill-white" />
           </div>
           <span
+            v-if="getEffectiveVideoStartTime(item.video.info)"
+            class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-primary/90 text-primary-foreground text-[11px] font-mono tabular-nums inline-flex items-center gap-0.5"
+          >
+            <Timer class="size-3" />
+            {{ formatVideoDuration(getEffectiveVideoStartTime(item.video.info)!) }}
+          </span>
+          <span
             class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/75 text-white text-[11px] font-mono tabular-nums"
           >
             {{ formatVideoDuration(item.video.video.length) }}
@@ -353,8 +365,9 @@ onMounted(() => {
       v-model:open="previewOpen"
       :bvid="previewItem?.video.info.bvid ?? ''"
       :title="previewItem?.video.video.title ?? ''"
-      :author="previewItem?.video.video.ownerName"
       :page="previewItem?.video.info.page"
+      :start-time="getEffectiveVideoStartTime(previewItem?.video.info)"
+      :subtitle="previewItem?.video.video.ownerName ? `UP：${previewItem.video.video.ownerName}` : ''"
     />
   </div>
 </template>

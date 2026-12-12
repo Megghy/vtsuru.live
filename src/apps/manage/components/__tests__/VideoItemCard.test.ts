@@ -77,17 +77,22 @@ describe('VideoItemCard.vue', () => {
     expect(wrapper.emitted('reject')![0]).toEqual([mockVideoInfo, mockVideoData.title])
   })
 
-  it('多推荐人时能触发展开折叠', async () => {
-    const multiSenderInfo = {
+  it('多推荐人时能触发展开折叠并展示各自空降时间', async () => {
+    const multiSenderInfo: VideoCollectInfo = {
       ...mockVideoInfo,
+      startTime: 45,
       senders: [
-        ...mockVideoInfo.senders,
+        {
+          ...mockVideoInfo.senders[0],
+          startTime: 45,
+        },
         {
           sendAt: 1700000010000,
           sender: '粉丝小红',
           senderId: 10002,
           description: '我也推荐这个！',
           from: VideoFrom.Collect,
+          startTime: 95,
         },
       ],
     }
@@ -99,10 +104,17 @@ describe('VideoItemCard.vue', () => {
       },
     })
 
+    expect(wrapper.text()).toContain('00:45')
+
     const toggleButton = wrapper.findAll('button').find((btn) => btn.text().includes('共 2 人'))
     expect(toggleButton).toBeTruthy()
 
     await toggleButton!.trigger('click')
     expect(wrapper.text()).toContain('粉丝小红')
+    const secondTimeBtn = wrapper.findAll('button').find((btn) => btn.text().includes('01:35'))
+    expect(secondTimeBtn).toBeTruthy()
+
+    await secondTimeBtn!.trigger('click')
+    expect(wrapper.emitted('preview')![0]).toEqual(['BV1xx411c7mD', '名场面超长合集', 1, 95])
   })
 })

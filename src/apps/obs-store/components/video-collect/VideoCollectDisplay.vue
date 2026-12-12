@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useIntervalFn, useNow } from '@vueuse/core'
-import { Clapperboard, Clock, Film, MessageSquareQuote, User, Video } from 'lucide-vue-next'
+import { Clapperboard, Clock, Film, MessageSquareQuote, Timer, User, Video } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
@@ -19,6 +19,7 @@ import {
   createSampleVideoCollectTable,
   DEFAULT_VIDEO_COLLECT_STATE,
   formatVideoDuration,
+  getEffectiveVideoStartTime,
   normalizeBiliCoverUrl,
 } from './types'
 import type { VideoCollectAction, VideoCollectState } from './types'
@@ -172,6 +173,7 @@ const currentSubmission = computed(() => {
       message: state.value.manualMessage || '',
       indexLabel: state.value.manualIndexLabel || '1 / 1',
       duration: state.value.manualDuration || '',
+      startTimeLabel: state.value.manualStartTime?.trim() || '',
     }
   }
 
@@ -186,6 +188,7 @@ const currentSubmission = computed(() => {
   const target = list[resolvedIdx]
   if (!target) return null
   const primarySender = target.info.senders[0]
+  const startTime = getEffectiveVideoStartTime(target.info)
   return {
     key: target.info.bvid || target.video.id || String(resolvedIdx),
     title: target.video.title,
@@ -195,6 +198,7 @@ const currentSubmission = computed(() => {
     message: primarySender?.description || '',
     indexLabel: `${resolvedIdx + 1} / ${list.length}`,
     duration: formatVideoDuration(target.video.length),
+    startTimeLabel: startTime ? formatVideoDuration(startTime) : '',
   }
 })
 
@@ -275,6 +279,13 @@ const summaryCountdown = computed(() => {
                 <span class="status-badge">
                   <Clapperboard class="badge-icon" />
                   {{ state.badgeLabel || '正在鉴赏' }}
+                </span>
+                <span
+                  v-if="currentSubmission.startTimeLabel"
+                  class="start-time-pill"
+                >
+                  <Timer class="start-time-icon" />
+                  空降 {{ currentSubmission.startTimeLabel }}
                 </span>
                 <span
                   v-if="state.useSampleData && state.mode === 'watch'"
@@ -550,6 +561,28 @@ const summaryCountdown = computed(() => {
 .badge-icon {
   width: 11px;
   height: 11px;
+}
+
+.start-time-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid color-mix(in srgb, var(--widget-accent) 45%, rgba(255, 255, 255, 0.2));
+  color: #f8fafc;
+  flex-shrink: 0;
+  text-shadow: none;
+}
+
+.start-time-icon {
+  width: 10px;
+  height: 10px;
+  color: var(--widget-accent);
 }
 
 .sample-pill {

@@ -19,6 +19,7 @@ export interface ResolvedVideoPreview {
   eligible: boolean
   ruleError?: string | null
   alreadyExists: boolean
+  startTime?: number | null
 }
 
 export interface BatchSetStatusResult {

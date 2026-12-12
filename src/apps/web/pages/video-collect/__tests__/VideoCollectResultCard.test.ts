@@ -100,6 +100,23 @@ describe('VideoCollectResultCard.vue', () => {
     expect(wrapper.emitted('toggleReveal')!.length).toBe(2)
   })
 
+  it('展示空降起始时间标签', () => {
+    const wrapper = mount(VideoCollectResultCard, {
+      props: {
+        item: {
+          ...mockItem,
+          info: {
+            ...mockItem.info,
+            startTime: 95,
+          },
+        },
+        index: 0,
+      },
+    })
+
+    expect(wrapper.text()).toContain('空降 01:35')
+  })
+
   it('无推荐人时优雅降级展示原简介或占位，不产生异常', () => {
     const itemWithoutSender = {
       ...mockItem,

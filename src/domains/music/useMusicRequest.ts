@@ -6,7 +6,7 @@ import { type DanmakuUserInfo, type ResponseSongModel, type SettingMusicRequest 
 import { getApiMusicRequestGet } from '@/api/generated/music-request/music-request'
 import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 import { useOBSNotification } from '@/domains/danmaku/useOBSNotification'
-import { onKaraokePlayStarted, onOtherMusicRequestPlayStarted } from '@/domains/music/audioCoordinator'
+import { onOtherMusicRequestPlayStarted } from '@/domains/music/audioCoordinator'
 import { fetchUnifiedSyncedLyric, type SyncedLyricLine } from '@/domains/music/lyric'
 import {
   desktopCapabilities,
@@ -20,6 +20,7 @@ import { GuidUtils, message, showUndoToast } from '@/shared/utils'
 
 import { createMusicRequestCommands } from './musicRequestCommands'
 import { type Music } from './musicRequestHelpers'
+import { createMusicRequestLiveSync } from './musicRequestLiveSync'
 import { createMusicRequestObsSync } from './musicRequestObsSync'
 import { createMusicRequestPlayback } from './musicRequestPlayback'
 export type { Music } from './musicRequestHelpers'
@@ -43,6 +44,7 @@ export interface MusicHistoryEntry {
 
 export type MusicSearchPlatform = 'netease' | 'kugou' | 'bilibili' | 'fivesing'
 export type MusicRequestHostContext = 'client' | 'manage' | 'none'
+export type MusicLiveRequestIdleAction = 'none' | 'resume-only' | 'resume-or-idle'
 
 export function normalizeMusicSearchPlatform(
   raw?: string | null,
@@ -55,12 +57,38 @@ export function normalizeMusicSearchPlatform(
   return fallback
 }
 
-export type MusicRequestSettings = Omit<SettingMusicRequest, 'platform' | 'repeat' | 'obsTitle'> & {
+export function normalizeLiveRequestIdleAction(
+  raw?: string | null,
+  fallback: MusicLiveRequestIdleAction = 'none',
+): MusicLiveRequestIdleAction {
+  const val = raw?.trim().toLowerCase()
+  if (val === 'none' || val === 'resume-only' || val === 'resume-or-idle') {
+    return val
+  }
+  return fallback
+}
+
+export type MusicRequestSettings = Omit<
+  SettingMusicRequest,
+  | 'platform'
+  | 'repeat'
+  | 'obsTitle'
+  | 'pauseOnLiveRequestKaraoke'
+  | 'pauseOnLiveRequestSinging'
+  | 'liveRequestIdleAction'
+  | 'liveRequestResumeDelaySec'
+  | 'liveRequestFadeMs'
+> & {
   repeat: 'repeat-one' | 'repeat-all' | 'no-repeat'
   platform: MusicSearchPlatform
   obsTitle: string
   listMaxHeight: string
   deviceId?: string
+  pauseOnLiveRequestKaraoke: boolean
+  pauseOnLiveRequestSinging: boolean
+  liveRequestIdleAction: MusicLiveRequestIdleAction
+  liveRequestResumeDelaySec: number
+  liveRequestFadeMs: number
 }
 
 export function createDefaultMusicRequestSettings(): MusicRequestSettings {
@@ -93,6 +121,11 @@ export function createDefaultMusicRequestSettings(): MusicRequestSettings {
     allowCancelCommand: true,
     cancelPrefix: '取消点歌',
     blacklist: [],
+    pauseOnLiveRequestKaraoke: true,
+    pauseOnLiveRequestSinging: false,
+    liveRequestIdleAction: 'none',
+    liveRequestResumeDelaySec: 4,
+    liveRequestFadeMs: 400,
   }
 }
 
@@ -153,6 +186,11 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
     if (hostContext.value === 'manage') return !delegatedToClient.value
     return true
   })
+  const isActiveAudioHost = computed(() => {
+    if (hostContext.value === 'client') return clientHostEnabled.value
+    if (hostContext.value === 'manage') return !delegatedToClient.value
+    return false
+  })
 
   // 当前播放曲目的同步歌词状态（管理页与底部播放器共享，避免重复检索）
   const lyricLines = ref<SyncedLyricLine[]>([])
@@ -190,18 +228,6 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
 
   let playerSaveTimer: ReturnType<typeof setTimeout> | null = null
   let waitRequestSeq = 0
-
-  const stopCoordinatorWatch = onKaraokePlayStarted(() => {
-    if (isPlaying.value || (audioEl.value && !audioEl.value.paused)) {
-      pauseMusic()
-    }
-  })
-
-  const stopOtherTabMusicWatch = onOtherMusicRequestPlayStarted(() => {
-    if (isPlaying.value || (audioEl.value && !audioEl.value.paused)) {
-      pauseMusic()
-    }
-  })
 
   function ensureWaitRequestId(info: WaitMusicInfo): WaitMusicInfo {
     if (!info.requestId) {
@@ -272,6 +298,22 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
       platform: normalizeMusicSearchPlatform(raw?.platform, normalizeMusicSearchPlatform(current.platform, 'netease')),
       volume: Math.min(1, Math.max(0, Number(raw?.volume ?? current.volume ?? base.volume))),
       blacklist: [...(raw?.blacklist ?? current.blacklist ?? [])],
+      pauseOnLiveRequestKaraoke:
+        raw?.pauseOnLiveRequestKaraoke ?? current.pauseOnLiveRequestKaraoke ?? base.pauseOnLiveRequestKaraoke,
+      pauseOnLiveRequestSinging:
+        raw?.pauseOnLiveRequestSinging ?? current.pauseOnLiveRequestSinging ?? base.pauseOnLiveRequestSinging,
+      liveRequestIdleAction: normalizeLiveRequestIdleAction(
+        raw?.liveRequestIdleAction,
+        normalizeLiveRequestIdleAction(current.liveRequestIdleAction, base.liveRequestIdleAction),
+      ),
+      liveRequestResumeDelaySec: Math.min(
+        60,
+        Math.max(0, Math.round(Number(raw?.liveRequestResumeDelaySec ?? current.liveRequestResumeDelaySec ?? base.liveRequestResumeDelaySec))),
+      ),
+      liveRequestFadeMs: Math.min(
+        3000,
+        Math.max(0, Math.round(Number(raw?.liveRequestFadeMs ?? current.liveRequestFadeMs ?? base.liveRequestFadeMs))),
+      ),
     }
   }
 
@@ -321,6 +363,11 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
       skipPrefix: merged.skipPrefix,
       allowCancelCommand: merged.allowCancelCommand,
       cancelPrefix: merged.cancelPrefix,
+      pauseOnLiveRequestKaraoke: merged.pauseOnLiveRequestKaraoke,
+      pauseOnLiveRequestSinging: merged.pauseOnLiveRequestSinging,
+      liveRequestIdleAction: merged.liveRequestIdleAction,
+      liveRequestResumeDelaySec: merged.liveRequestResumeDelaySec,
+      liveRequestFadeMs: merged.liveRequestFadeMs,
     }
   }
 
@@ -377,6 +424,7 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
   function updatePlaybackPreference(patch: Partial<Pick<MusicRequestSettings, 'volume' | 'shuffle' | 'repeat'>>) {
     if (patch.volume !== undefined) {
       const clamped = Math.min(1, Math.max(0, patch.volume))
+      cancelActiveFade({ restoreTargetVolume: false, finishPendingPause: true })
       settings.value.volume = clamped
       if (audioEl.value) {
         audioEl.value.volume = clamped
@@ -457,15 +505,24 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
     { immediate: true },
   )
 
+  let isLiveRequestBlockedCheck: () => boolean = () => false
+  let notifyDeferredByLiveRequest: () => void = () => {}
+
   const {
     attachAudioElement,
+    cancelActiveFade,
+    isFadingOut,
+    hasActiveOrPendingPlayback,
     playMusic,
-    playLibrarySong,
-    startPlayback,
-    pauseMusic,
+    playLibrarySong: rawPlayLibrarySong,
+    startPlayback: rawStartPlayback,
+    pauseMusic: rawPauseMusic,
+    fadeOutAndPause,
+    cancelFadeOutAndRestore,
+    resumeWithFadeIn,
     stopLocalPlayback,
-    closePlayer,
-    togglePlay,
+    closePlayer: rawClosePlayer,
+    togglePlay: rawTogglePlay,
     seekTo,
     playPrevious,
     onMusicEnd,
@@ -495,7 +552,66 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
     pushHistory,
     createEmptyMusic,
     lyricOffsetMs,
+    shouldDeferAutoPlay: () => isLiveRequestBlockedCheck(),
+    onDeferredByLiveRequest: () => notifyDeferredByLiveRequest(),
   })
+
+  const liveSync = createMusicRequestLiveSync({
+    accountId,
+    isLoggedIn,
+    isActiveAudioHost,
+    settings,
+    isPlaying,
+    audioEl,
+    currentMusic,
+    waitingMusics,
+    originMusics,
+    isPlayerDismissed,
+    loadLibrary,
+    hasActiveOrPendingPlayback,
+    isFadingOut,
+    fadeOutAndPause,
+    cancelFadeOutAndRestore,
+    resumeWithFadeIn,
+    startPlayback: rawStartPlayback,
+  })
+  isLiveRequestBlockedCheck = () => liveSync.isLiveRequestBlocking.value
+  notifyDeferredByLiveRequest = () => liveSync.markDeferredByLiveRequest()
+
+  const stopOtherTabMusicWatch = onOtherMusicRequestPlayStarted(() => {
+    if (isPlaying.value || (audioEl.value && !audioEl.value.paused)) {
+      rawPauseMusic()
+    }
+  })
+
+  function playLibrarySong(music: ResponseSongModel, options?: { fadeInMs?: number }) {
+    liveSync.markManualPlay()
+    rawPlayLibrarySong(music, { ...options, bypassLiveRequestBlock: true })
+  }
+
+  function startPlayback(options?: { fadeInMs?: number; silentWhenEmpty?: boolean }) {
+    liveSync.markManualPlay()
+    rawStartPlayback({ ...options, bypassLiveRequestBlock: true })
+  }
+
+  function pauseMusic() {
+    liveSync.markManualPause()
+    rawPauseMusic()
+  }
+
+  function closePlayer() {
+    liveSync.markManualPause()
+    rawClosePlayer()
+  }
+
+  function togglePlay() {
+    if (audioEl.value && !audioEl.value.paused) {
+      liveSync.markManualPause()
+    } else {
+      liveSync.markManualPlay()
+    }
+    rawTogglePlay()
+  }
 
   const { clearCooldown, clearAllCooldowns, searchOnlineCandidates, searchOnlineSong, handleDanmaku } =
     createMusicRequestCommands({
@@ -517,7 +633,7 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
         }
       },
       pushHistory,
-      nextMusic,
+      nextMusic: () => nextMusic({ allowAutoDefer: true }),
       addWaitingMusic,
     })
 
@@ -588,7 +704,7 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
   })
 
   onScopeDispose(() => {
-    stopCoordinatorWatch()
+    liveSync.dispose()
     stopOtherTabMusicWatch()
     if (playerSaveTimer) {
       clearTimeout(playerSaveTimer)
@@ -637,6 +753,7 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
   }
 
   function playWaitingItemNow(info: WaitMusicInfo) {
+    liveSync.markManualPlay()
     const index = findWaitingIndex(info)
     if (index > -1) {
       waitingMusics.value.splice(index, 1)
@@ -646,7 +763,7 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
     currentOriginMusic.value = target
     isPlayingOrderMusic.value = true
     setPendingHistoryTrack(target)
-    playMusic(target.music)
+    playMusic(target.music, { bypassLiveRequestBlock: true })
     message.success(`正在切播 [${target.from?.name || '观众'}] 点的 ${target.music.name}`)
   }
 
@@ -801,8 +918,12 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
   function addWaitingMusic(info: WaitMusicInfo, options?: { queueOnly?: boolean; pin?: boolean }) {
     const target = ensureWaitRequestId(info)
     const isIdle = audioEl.value ? audioEl.value.paused : !isPlaying.value
+    const blockedByLiveRequest = liveSync.isLiveRequestBlocking.value
     const shouldStartNow =
-      !options?.queueOnly && !isPlayingOrderMusic.value && (settings.value.orderMusicFirst || isIdle)
+      !blockedByLiveRequest &&
+      !options?.queueOnly &&
+      !isPlayingOrderMusic.value &&
+      (settings.value.orderMusicFirst || isIdle)
     const requesterName = target.from?.name || '观众'
     if (shouldStartNow) {
       currentOriginMusic.value = target
@@ -828,7 +949,11 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
       waitingMusics.value.push(target)
     }
     message.success(
-      options?.queueOnly ? `已加入待播: ${target.music.name}` : `[${requesterName}] 点了一首 ${target.music.name}`,
+      options?.queueOnly
+        ? `已加入待播: ${target.music.name}`
+        : blockedByLiveRequest
+          ? `[${requesterName}] 点了一首 ${target.music.name}（点播占用中，已加入待播）`
+          : `[${requesterName}] 点了一首 ${target.music.name}`,
     )
   }
 
@@ -872,6 +997,9 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
     currentTime,
     duration,
     isPlayerDismissed,
+    isLiveRequestBlocking: liveSync.isLiveRequestBlocking,
+    isPausedByLiveRequest: liveSync.isPausedByLiveRequest,
+    isResumePending: liveSync.isResumePending,
     attachAudioElement,
     updatePlaybackPreference,
     setHostContext,

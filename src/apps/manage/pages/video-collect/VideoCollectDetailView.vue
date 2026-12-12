@@ -77,6 +77,7 @@ import { copyToClipboard, objectsToCSV, useMessage } from '@/shared/utils'
 import {
   buildBiliVideoUrl,
   formatVideoDuration,
+  getEffectiveVideoStartTime,
   getVideoCollectLifecycleLabel,
   getVideoCollectLifecycleState,
   normalizeTimestamp,
@@ -108,6 +109,7 @@ const previewModalVisible = ref(false)
 const previewBvid = ref('')
 const previewTitle = ref('')
 const previewPage = ref(1)
+const previewStartTime = ref<number | undefined>()
 
 // 拒绝理由弹窗状态
 const rejectDialogVisible = ref(false)
@@ -491,36 +493,43 @@ function copyAcceptedBvids() {
 
 function copyAcceptedLinks() {
   if (acceptedVideos.value.length === 0) return
-  const text = acceptedVideos.value.map((item) => buildBiliVideoUrl(item.info.bvid, item.info.page)).join('\n')
+  const text = acceptedVideos.value
+    .map((item) => buildBiliVideoUrl(item.info.bvid, item.info.page, getEffectiveVideoStartTime(item.info)))
+    .join('\n')
   copyToClipboard(text)
   message.success(`已复制 ${acceptedVideos.value.length} 个通过的视频链接`)
 }
 
 function exportResults() {
   if (!table.value || acceptedVideos.value.length === 0) return
-  const rows = acceptedVideos.value.map(({ info, video }) => ({
-    BV号: info.bvid ?? '',
-    分P: info.page && info.page > 1 ? `P${info.page}` : 'P1',
-    标题: video.title,
-    分区: video.partitionName || '',
-    UP主: video.ownerName,
-    时长秒: video.length,
-    是否已看: info.watched ? '已看' : '未看',
-    推荐人数: info.senders.length,
-    推荐人: info.senders.map((sender) => sender.sender || '匿名用户').join('、'),
-    推荐理由: info.senders
-      .map((sender) => sender.description)
-      .filter(Boolean)
-      .join(' | '),
-  }))
+  const rows = acceptedVideos.value.map(({ info, video }) => {
+    const startTime = getEffectiveVideoStartTime(info)
+    return {
+      BV号: info.bvid ?? '',
+      分P: info.page && info.page > 1 ? `P${info.page}` : 'P1',
+      起始时间: startTime ? formatVideoDuration(startTime) : '',
+      标题: video.title,
+      分区: video.partitionName || '',
+      UP主: video.ownerName,
+      时长秒: video.length,
+      是否已看: info.watched ? '已看' : '未看',
+      推荐人数: info.senders.length,
+      推荐人: info.senders.map((sender) => sender.sender || '匿名用户').join('、'),
+      推荐理由: info.senders
+        .map((sender) => sender.description)
+        .filter(Boolean)
+        .join(' | '),
+    }
+  })
   const content = `\uFEFF${objectsToCSV(rows)}`
   saveAs(new Blob([content], { type: 'text/csv;charset=utf-8' }), `${table.value.name}-通过结果-${Date.now()}.csv`)
 }
 
-function openPreview(bvid: string, title: string, page = 1) {
+function openPreview(bvid: string, title: string, page = 1, startTime?: number) {
   previewBvid.value = bvid
   previewTitle.value = title
   previewPage.value = page
+  previewStartTime.value = startTime
   previewModalVisible.value = true
 }
 </script>
@@ -1062,6 +1071,7 @@ function openPreview(bvid: string, title: string, page = 1) {
       :bvid="previewBvid"
       :title="previewTitle"
       :page="previewPage"
+      :start-time="previewStartTime"
     />
 
     <!-- 拒绝理由弹窗 -->

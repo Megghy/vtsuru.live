@@ -153,7 +153,9 @@ function makeSinePcm16(samples: number, amplitude: number): Uint8Array {
 
 function setupDefaultHubMocks(sessionId = '11111111-1111-1111-1111-111111111111') {
   mocks.hubInvokeMock.mockImplementation(async (method: string) => {
-    if (method === 'StartTranscriptSession') return { Success: true, Message: 'ok', SessionId: sessionId }
+    if (method === 'StartOrResumeTranscriptSession' || method === 'StartTranscriptSession') {
+      return { Success: true, Message: 'ok', SessionId: sessionId, NextSequence: 0, TimeOffsetMs: 0, Resumed: false }
+    }
     if (method === 'IssueBuiltinTranscriptToken') {
       return {
         Success: true,
@@ -438,7 +440,7 @@ describe('useTranscription pipeline', () => {
     expect(mocks.resolveBilibiliStreamMock).not.toHaveBeenCalled()
     expect(mocks.startAudioExtractionMock).not.toHaveBeenCalled()
     expect(capturedBuiltinModel).toBe('sensevoice')
-    expect(mocks.hubInvokeMock).toHaveBeenCalledWith('StartTranscriptSession', 'vtsuru', 'sensevoice', 'ja', [])
+    expect(mocks.hubInvokeMock).toHaveBeenCalledWith('StartOrResumeTranscriptSession', 'vtsuru', 'sensevoice', 'ja', [])
 
     // 输入音频帧后应同时驱动输入音量和转写发送
     capturedOnAudio?.(makeSinePcm16(4800, 0.7))
@@ -622,7 +624,7 @@ describe('useTranscription pipeline', () => {
 
     await transcription.start()
 
-    expect(mocks.hubInvokeMock).toHaveBeenCalledWith('StartTranscriptSession', 'vtsuru', 'dual', 'zh', ['小宜', '怡宝'])
+    expect(mocks.hubInvokeMock).toHaveBeenCalledWith('StartOrResumeTranscriptSession', 'vtsuru', 'dual', 'zh', ['小宜', '怡宝'])
 
     providerCallbacks!.onFinal({ id: 'f1', text: '小姨遵命。', startMs: 1000, endMs: 2500 })
     providerCallbacks!.onFinal({ id: 'f2', text: '没问题。', startMs: 3000, endMs: 4000 })
@@ -805,7 +807,7 @@ describe('useTranscription pipeline', () => {
     }))
     mocks.hubInvokeMock.mockImplementation(async (method: string) => {
       callOrder.push(`hub.${method}`)
-      if (method === 'StartTranscriptSession') {
+      if (method === 'StartOrResumeTranscriptSession' || method === 'StartTranscriptSession') {
         return { Success: true, Message: 'ok', SessionId: '55555555-5555-5555-5555-555555555555' }
       }
       if (method === 'IssueBuiltinTranscriptToken') {
@@ -843,10 +845,162 @@ describe('useTranscription pipeline', () => {
     await transcription.start()
     expect(callOrder).toEqual([
       'startAudioExtraction',
-      'hub.StartTranscriptSession',
+      'hub.StartOrResumeTranscriptSession',
       'hub.IssueBuiltinTranscriptToken',
       'provider.connect',
     ])
+
+    await transcription.dispose()
+  })
+
+  it('resumes sequence and timeline offset from StartOrResumeTranscriptSession and advances offset on reconnect', async () => {
+    vi.useFakeTimers()
+    try {
+      const baseTime = new Date('2026-12-12T06:00:00Z').getTime()
+      vi.setSystemTime(baseTime + 300_000) // 会话启动 5 分钟后恢复
+
+      let capturedCallbacks:
+        | {
+            onPartial: (item: { id: string; text: string }) => void
+            onFinal: (item: { id: string; text: string; startMs?: number; endMs?: number }) => void
+            onError: (err: unknown) => void
+          }
+        | undefined
+
+      mocks.startMicrophoneCaptureMock.mockResolvedValue({
+        deviceId: 'default',
+        deviceLabel: '默认麦克风',
+        stop: vi.fn().mockResolvedValue(undefined),
+      })
+      mocks.createProviderMock.mockImplementation((_profile, callbacks, options) => {
+        capturedCallbacks = callbacks
+        return {
+          sampleRate: 24_000,
+          connect: async () => {
+            await options.resolveBuiltinConnection()
+          },
+          sendAudio: vi.fn(),
+          finish: vi.fn().mockResolvedValue(undefined),
+        }
+      })
+
+      const resumedSessionId = '77777777-7777-7777-7777-777777777777'
+      mocks.hubInvokeMock.mockImplementation(async (method: string) => {
+        if (method === 'StartOrResumeTranscriptSession') {
+          return {
+            Success: true,
+            Message: '已续接当前直播转写会话',
+            SessionId: resumedSessionId,
+            StartedAt: baseTime,
+            NextSequence: 42,
+            TimeOffsetMs: 300_000,
+            Resumed: true,
+          }
+        }
+        if (method === 'IssueBuiltinTranscriptToken') {
+          return {
+            Success: true,
+            Message: 'ok',
+            WsUrl: 'wss://asr.vtsuru.suki.club/v1/realtime',
+            Token: 'ek_resume',
+            ExpiresAt: 1800000000,
+          }
+        }
+        if (method === 'UploadTranscriptSegments') return { Success: true, Message: 'ok' }
+        if (method === 'EndTranscriptSession') return { Success: true, Message: 'ok' }
+        throw new Error(`unexpected hub method: ${method}`)
+      })
+
+      const settings = useTranscriptionSettings()
+      await settings.init()
+      const transcription = useTranscription()
+      await transcription.start()
+
+      // 续接后第一句应从 Sequence=42、StartMs=300_000+1_200 开始
+      capturedCallbacks!.onFinal({ id: '0', text: '续接后的第一句', startMs: 1200, endMs: 4200 })
+      await transcription.flush(true)
+
+      expect(mocks.hubInvokeMock).toHaveBeenCalledWith('UploadTranscriptSegments', resumedSessionId, [
+        {
+          Sequence: 42,
+          StartMs: 301_200,
+          EndMs: 304_200,
+          Text: '续接后的第一句',
+          Speaker: null,
+        },
+      ])
+
+      // 模拟运行 10 秒后 WS 断线重连（重连延迟 2 秒），重连后 ASR 时钟与 slice id='0' 均归零
+      vi.advanceTimersByTime(10_000)
+      capturedCallbacks!.onError(new Error('本站转写服务 连接已断开'))
+      await vi.advanceTimersByTimeAsync(2_500)
+
+      capturedCallbacks!.onFinal({ id: '0', text: '重连后的第一句', startMs: 500, endMs: 2500 })
+      await transcription.flush(true)
+
+      const uploadCalls = mocks.hubInvokeMock.mock.calls.filter((call) => call[0] === 'UploadTranscriptSegments')
+      const lastBatch = uploadCalls[uploadCalls.length - 1][2] as Array<{
+        Sequence: number
+        StartMs: number
+        EndMs: number
+        Text: string
+      }>
+      expect(lastBatch).toHaveLength(1)
+      expect(lastBatch[0].Sequence).toBe(43)
+      expect(lastBatch[0].Text).toBe('重连后的第一句')
+      expect(lastBatch[0].StartMs).toBeGreaterThanOrEqual(312_000)
+      expect(lastBatch[0].EndMs).toBe(lastBatch[0].StartMs + 2000)
+
+      await transcription.dispose()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('falls back to legacy StartTranscriptSession when server has not exposed StartOrResumeTranscriptSession', async () => {
+    mocks.startMicrophoneCaptureMock.mockResolvedValue({
+      deviceId: 'default',
+      deviceLabel: '默认麦克风',
+      stop: vi.fn().mockResolvedValue(undefined),
+    })
+    mocks.createProviderMock.mockImplementation((_profile, _callbacks, options) => ({
+      sampleRate: 24_000,
+      connect: async () => {
+        await options.resolveBuiltinConnection()
+      },
+      sendAudio: vi.fn(),
+      finish: vi.fn().mockResolvedValue(undefined),
+    }))
+
+    const legacySessionId = '88888888-8888-8888-8888-888888888888'
+    mocks.hubInvokeMock.mockImplementation(async (method: string) => {
+      if (method === 'StartOrResumeTranscriptSession') {
+        throw new Error("Failed to invoke 'StartOrResumeTranscriptSession' due to an error on the server. HubException: Method does not exist.")
+      }
+      if (method === 'StartTranscriptSession') {
+        return { Success: true, Message: 'ok', SessionId: legacySessionId }
+      }
+      if (method === 'IssueBuiltinTranscriptToken') {
+        return {
+          Success: true,
+          Message: 'ok',
+          WsUrl: 'wss://asr.vtsuru.suki.club/v1/realtime',
+          Token: 'ek_legacy',
+          ExpiresAt: 1800000000,
+        }
+      }
+      if (method === 'EndTranscriptSession') return { Success: true, Message: 'ok' }
+      throw new Error(`unexpected hub method: ${method}`)
+    })
+
+    const settings = useTranscriptionSettings()
+    await settings.init()
+    const transcription = useTranscription()
+    await transcription.start()
+
+    expect(transcription.sessionId).toBe(legacySessionId)
+    expect(mocks.hubInvokeMock).toHaveBeenCalledWith('StartOrResumeTranscriptSession', 'vtsuru', 'dual', 'zh', [])
+    expect(mocks.hubInvokeMock).toHaveBeenCalledWith('StartTranscriptSession', 'vtsuru', 'dual', 'zh', [])
 
     await transcription.dispose()
   })

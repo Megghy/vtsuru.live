@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Plus, X } from 'lucide-vue-next'
-import { ref } from 'vue'
+import { AlertTriangle, Plus, X } from 'lucide-vue-next'
+import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
 
 import { SaveSetting, useAccount } from '@/api/account'
@@ -8,6 +8,7 @@ import { QueueGiftFilterType, QueueSortType, type SettingSongRequest } from '@/a
 import AssistantTriggerButton from '@/domains/assistant/components/AssistantTriggerButton.vue'
 import StickyDraftSaveBar from '@/apps/open-live/components/shared/StickyDraftSaveBar.vue'
 import { useLiveRequest } from '@/domains/live-request/useLiveRequest'
+import { detectDanmakuPrefixConflicts } from '@/domains/music/musicRequestHelpers'
 import { useSettingDraft } from '@/shared/composables/useSettingDraft'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
@@ -107,6 +108,23 @@ const {
 
 const newGiftName = ref('')
 const newBlacklistWord = ref('')
+
+const musicPrefixConflicts = computed(() => {
+  const musicSetting = accountInfo.value?.settings?.musicRequest
+  if (!musicSetting) return []
+  const all = detectDanmakuPrefixConflicts({
+    musicOrderPrefix: musicSetting.orderPrefix,
+    musicSkipPrefix: musicSetting.skipPrefix,
+    musicCancelPrefix: musicSetting.cancelPrefix,
+    allowSkipCommand: musicSetting.allowSkipCommand,
+    allowCancelCommand: musicSetting.allowCancelCommand,
+    songOrderPrefix: draft.value.orderPrefix,
+    songPriorityKeyword: draft.value.pointPriorityKeyword,
+    allowPointPriority: draft.value.allowPointPriority,
+  })
+  // 点歌机已启用时展示全部重叠；未启用时仅提示完全相同的前缀避免打扰
+  return musicSetting.enabled ? all : all.filter((c) => c.reason === 'identical')
+})
 
 function addGiftName() {
   const val = newGiftName.value.trim()
@@ -209,10 +227,25 @@ async function saveSettings() {
         <Alert
           v-if="draft.orderPrefix && draft.orderPrefix.includes(' ')"
           variant="info"
-          class="py-1.5 px-3"
+          size="sm"
         >
-          <AlertDescription class="text-xs m-0">
+          <AlertDescription>
             点播前缀包含空格，部分观众发送弹幕时可能忘记加空格导致识别失败。
+          </AlertDescription>
+        </Alert>
+
+        <Alert
+          v-if="musicPrefixConflicts.length > 0"
+          variant="warning"
+          size="sm"
+        >
+          <AlertTriangle class="size-4" />
+          <AlertDescription>
+            与「点歌机」弹幕前缀存在冲突：{{
+              musicPrefixConflicts
+                .map((c) => `${c.songLabel}「${c.songPrefix}」与${c.musicLabel}「${c.musicPrefix}」${c.reason === 'identical' ? '相同' : '前缀重叠'}`)
+                .join('；')
+            }}。同时开启时一条弹幕会触发两边，建议区分前缀。
           </AlertDescription>
         </Alert>
 
