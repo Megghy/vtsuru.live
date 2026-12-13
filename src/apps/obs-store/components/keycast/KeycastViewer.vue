@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useObsWorkbench } from '../../sync/previewContext'
 import { Check, Copy, Keyboard, Play, RotateCcw, Square } from 'lucide-vue-next'
 import { useClipboard } from '@vueuse/core'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -350,6 +351,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('mouseup', onMonitorMouseup)
   window.removeEventListener('blur', releaseAllCaptured)
 })
+
+const workbench = useObsWorkbench()
 </script>
 
 <template>
@@ -377,6 +380,7 @@ onBeforeUnmount(() => {
           </div>
 
           <ObsChannelSwitcher
+            v-if="!workbench"
             v-model="channelDraft"
             @submit="changeChannel"
           />
@@ -392,6 +396,7 @@ onBeforeUnmount(() => {
             </Button>
 
             <Button
+              v-if="!workbench"
               class="gap-1.5"
               @click="copyObsUrl"
             >

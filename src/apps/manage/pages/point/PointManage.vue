@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { useRouteHash } from '@vueuse/router'
-import { Copy, ExternalLink } from 'lucide-vue-next'
+import { Monitor } from 'lucide-vue-next'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 
 import { useAccount } from '@/api/account'
 import { FunctionTypes, GoodsTypes, PointOrderStatus } from '@/api/generated/model'
@@ -13,17 +14,17 @@ import { onAssistantProposalExecuted } from '@/domains/assistant/events/assistan
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 import PointOrderManage from '@/domains/points/PointOrderManage.vue'
 import PointSettings from '@/domains/points/PointSettings.vue'
-import { CURRENT_HOST } from '@/shared/config'
+import { buildUserPublicUrl } from '@/domains/user-page/publicLinks'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
-import { Input } from '@/shared/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { copyToClipboard, useMessage } from '@/shared/utils'
+import { useMessage } from '@/shared/utils'
 
 import PointGoodsTab from './point-manage/PointGoodsTab.vue'
 import { usePointGoods } from './point-manage/usePointGoods'
+import PointAnalyticsPanel from './PointAnalyticsPanel.vue'
 import PointCheckInOverview from './PointCheckInOverview.vue'
 import PointGlobalHistoryView from './PointGlobalHistoryView.vue'
 import PointGoodsCategoryManageSheet from './PointGoodsCategoryManageSheet.vue'
@@ -35,7 +36,7 @@ import PointUserManage from './PointUserManage.vue'
 
 type UsersSubTab = 'list' | 'histories' | 'checkin'
 
-type MainTab = 'goods' | 'grants' | 'orders' | 'users' | 'settings' | 'test' | 'guard-duplicates'
+type MainTab = 'goods' | 'grants' | 'orders' | 'users' | 'analytics' | 'settings' | 'test' | 'guard-duplicates'
 type GoodsViewMode = 'grid' | 'table'
 
 const message = useMessage()
@@ -48,7 +49,16 @@ const usersSubTab = ref<UsersSubTab>('list')
 const realHash = useRouteHash('goods', { mode: 'replace' })
 const rawHash = computed(() => (realHash.value?.startsWith('#') ? realHash.value.slice(1) : realHash.value || 'goods'))
 
-const MAIN_TABS = new Set<MainTab>(['goods', 'grants', 'orders', 'users', 'settings', 'test', 'guard-duplicates'])
+const MAIN_TABS = new Set<MainTab>([
+  'goods',
+  'grants',
+  'orders',
+  'users',
+  'analytics',
+  'settings',
+  'test',
+  'guard-duplicates',
+])
 
 const activeTab = computed<MainTab>({
   get() {
@@ -60,7 +70,7 @@ const activeTab = computed<MainTab>({
 })
 
 const currentPointSetting = computed(() => accountInfo.value?.settings.point)
-const goodsPageUrl = computed(() => (accountInfo.value?.name ? `${CURRENT_HOST}@${accountInfo.value.name}/goods` : ''))
+const goodsPageUrl = computed(() => buildUserPublicUrl(accountInfo.value, 'goods'))
 
 function openPointSourceSettings() {
   activeTab.value = 'settings'
@@ -76,6 +86,16 @@ const pendingOrderBadgeCount = computed(() => orderStatsBadge.value.pending + or
 // 定向发放角标与快捷跳转预选商品
 const grantStatsBadge = ref({ unclaimed: 0, failed: 0 })
 const pendingGrantRuleGoodsId = ref<number | null>(null)
+const ordersRefreshTick = ref(0)
+const usersRefreshTick = ref(0)
+const grantsRefreshTick = ref(0)
+
+function handleOrdersChangedFromUsers() {
+  ordersRefreshTick.value += 1
+  if (activeTab.value !== 'orders') {
+    void refreshOrderStatsBadge()
+  }
+}
 
 function handleOpenGrants(payload: { goodsId?: number; action: 'create-rule' | 'manage' }) {
   pendingGrantRuleGoodsId.value = payload.action === 'create-rule' && payload.goodsId ? payload.goodsId : null
@@ -126,11 +146,19 @@ async function refreshGrantStatsBadge() {
 let offAssistantProposal: (() => void) | null = null
 onMounted(() => {
   void refreshGoods()
-  void refreshOrderStatsBadge()
+  if (activeTab.value !== 'orders') {
+    void refreshOrderStatsBadge()
+  }
   void refreshGrantStatsBadge()
   offAssistantProposal = onAssistantProposalExecuted('point', () => {
     void refreshGoods()
-    void refreshOrderStatsBadge()
+    void refreshGrantStatsBadge()
+    usersRefreshTick.value += 1
+    grantsRefreshTick.value += 1
+    ordersRefreshTick.value += 1
+    if (activeTab.value !== 'orders') {
+      void refreshOrderStatsBadge()
+    }
   })
 })
 onUnmounted(() => {
@@ -145,39 +173,16 @@ onUnmounted(() => {
       title="积分管理"
       subtitle="礼物、订单履约、用户积分与规则配置"
       :function-type="FunctionTypes.Point"
+      :links="[{ label: '礼物展示页', value: goodsPageUrl, openable: true }]"
     >
       <template #action>
         <div class="flex items-center gap-2 flex-wrap w-full sm:w-auto">
-          <div
-            v-if="goodsPageUrl"
-            class="flex items-center gap-1.5 w-full sm:w-auto"
-          >
-            <Input
-              :model-value="goodsPageUrl"
-              readonly
-              class="hidden md:flex w-60 lg:w-72 font-mono bg-muted/40 text-muted-foreground select-all"
-              title="礼物展示页链接（点击全选）"
-              @click="($event.target as HTMLInputElement).select()"
-            />
-            <Button
-              variant="outline"
-              class="flex-1 sm:flex-initial"
-              @click="copyToClipboard(goodsPageUrl)"
-            >
-              <Copy class="size-3.5 mr-1" />
-              复制链接
-            </Button>
-            <Button
-              variant="outline"
-              class="flex-1 sm:flex-initial"
-              as="a"
-              :href="goodsPageUrl"
-              target="_blank"
-            >
-              <ExternalLink class="size-3.5 mr-1" />
-              前往展示页
-            </Button>
-          </div>
+          <Button variant="outline" as-child>
+            <RouterLink :to="{ name: 'obs-store-point-showcase-manage' }">
+              <Monitor class="size-3.5" />
+              积分展示挂件
+            </RouterLink>
+          </Button>
           <EventFetcherStatusCard class="w-full sm:w-auto" />
         </div>
       </template>
@@ -240,6 +245,7 @@ onUnmounted(() => {
           </Badge>
         </TabsTrigger>
         <TabsTrigger value="users">用户积分</TabsTrigger>
+        <TabsTrigger value="analytics">数据统计</TabsTrigger>
         <TabsTrigger value="settings">积分规则</TabsTrigger>
         <TabsTrigger value="test">模拟测试</TabsTrigger>
       </TabsList>
@@ -255,8 +261,10 @@ onUnmounted(() => {
           v-if="activeTab === 'grants'"
           :goods-list="goods"
           :pending-rule-goods-id="pendingGrantRuleGoodsId"
+          :refresh-tick="grantsRefreshTick"
           @stats-change="grantStatsBadge = $event"
           @goods-stock-changed="refreshGoods"
+          @create-goods="inventory.onModalOpen"
           @consumed-pending-rule-goods="pendingGrantRuleGoodsId = null"
         />
       </TabsContent>
@@ -266,7 +274,10 @@ onUnmounted(() => {
         value="orders"
         class="pt-4"
       >
-        <PointOrderManage @stats-change="orderStatsBadge = $event" />
+        <PointOrderManage
+          :refresh-tick="ordersRefreshTick"
+          @stats-change="orderStatsBadge = $event"
+        />
       </TabsContent>
 
       <!-- 用户积分 -->
@@ -289,10 +300,20 @@ onUnmounted(() => {
         <PointUserManage
           v-show="usersSubTab === 'list'"
           :point-setting="currentPointSetting"
+          :refresh-tick="usersRefreshTick"
           @open-source-settings="openPointSourceSettings"
+          @orders-changed="handleOrdersChangedFromUsers"
         />
         <PointGlobalHistoryView v-if="usersSubTab === 'histories'" />
         <PointCheckInOverview v-if="usersSubTab === 'checkin'" />
+      </TabsContent>
+
+      <!-- 数据统计 -->
+      <TabsContent
+        value="analytics"
+        class="pt-4"
+      >
+        <PointAnalyticsPanel v-if="activeTab === 'analytics'" />
       </TabsContent>
 
       <!-- 积分规则（保留未保存草稿状态） -->

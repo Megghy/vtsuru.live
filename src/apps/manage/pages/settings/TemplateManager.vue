@@ -437,7 +437,7 @@ async function setAsDisplayTemplate() {
 
     <div
       ref="workspaceRef"
-      class="flex gap-4 items-stretch overflow-hidden"
+      class="flex flex-col md:flex-row gap-4 items-stretch overflow-y-auto md:overflow-hidden"
       :class="{ 'flex-1 min-h-0': shouldFillHeight }"
       :style="workspaceHeight ? { height: workspaceHeight } : undefined"
     >
@@ -445,7 +445,7 @@ async function setAsDisplayTemplate() {
       <Transition name="fade">
         <div
           v-if="settingName && !configCollapsed"
-          class="w-80 shrink-0 rounded-lg border border-border bg-card overflow-hidden"
+          class="w-full md:w-80 max-md:h-64 shrink-0 rounded-lg border border-border bg-card overflow-hidden"
         >
           <div
             v-if="!configSchema || !currentConfigData"
@@ -466,7 +466,7 @@ async function setAsDisplayTemplate() {
       </Transition>
 
       <!-- 右: 实时预览 -->
-      <div class="flex-1 min-w-0 rounded-lg border border-border overflow-hidden bg-card flex flex-col">
+      <div class="flex-1 min-w-0 max-md:min-h-80 rounded-lg border border-border overflow-hidden bg-card flex flex-col">
         <Transition name="fade">
           <div
             v-if="previewComponent"

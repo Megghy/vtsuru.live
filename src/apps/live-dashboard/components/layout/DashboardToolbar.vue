@@ -5,6 +5,7 @@ import {
   BookmarkPlus,
   Cake,
   Check,
+  CircleDot,
   Clapperboard,
   Download,
   Ellipsis,
@@ -29,6 +30,7 @@ import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import { VueDraggable } from 'vue-draggable-plus'
 
 import { CURRENT_HOST, isTauri } from '@/shared/config'
+import { useWebAutoRecorder } from '@/domains/danmaku/useWebAutoRecorder'
 import { useFanPrivacy } from '@/shared/composables/useFanPrivacy'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -63,8 +65,25 @@ const ClientAutoActionQuickControl = defineAsyncComponent(() => import('../contr
 
 const dashboard = useLiveDashboard()
 const ui = useDashboardUi()
+const autoRecorder = useWebAutoRecorder()
 const { privacyMode, togglePrivacyMode } = useFanPrivacy()
 const inTauri = isTauri()
+
+const recorderDotClass = computed(() => {
+  switch (autoRecorder.status) {
+    case 'recording':
+      return 'text-emerald-500'
+    case 'standby':
+    case 'follower':
+      return 'text-sky-500'
+    case 'error':
+      return 'text-destructive'
+    case 'connecting':
+      return 'text-amber-500 animate-pulse'
+    default:
+      return 'text-muted-foreground'
+  }
+})
 const stats = computed(() => dashboard.stats)
 const officialStats = computed(() => dashboard.officialStats)
 const client = computed(() => dashboard.client)
@@ -792,6 +811,61 @@ const SEARCH_HELP = [
         active
         @click="togglePrivacyMode"
       />
+
+      <!-- 网页端自动录制场次弹幕状态与开关 -->
+      <Popover v-if="!inTauri">
+        <PopoverTrigger as-child>
+          <span class="inline-flex">
+            <SimpleTooltip :content="autoRecorder.statusDetail">
+              <Button
+                size="xs"
+                variant="ghost"
+                class="gap-1 px-1.5 text-muted-foreground hover:text-foreground"
+                aria-label="网页自动录制状态"
+              >
+                <CircleDot
+                  class="size-3.5"
+                  :class="recorderDotClass"
+                />
+                <span class="hidden 2xl:inline">{{ autoRecorder.statusText }}</span>
+              </Button>
+            </SimpleTooltip>
+          </span>
+        </PopoverTrigger>
+        <PopoverContent
+          align="end"
+          class="w-72 p-3 space-y-2.5 text-xs"
+        >
+          <div class="flex-between gap-2">
+            <span class="font-semibold text-foreground">网页弹幕录制</span>
+            <Badge
+              size="xs"
+              :variant="autoRecorder.status === 'recording' ? 'default' : 'secondary'"
+            >
+              {{ autoRecorder.statusText }}
+            </Badge>
+          </div>
+          <p class="text-muted-foreground leading-relaxed m-0">
+            {{ autoRecorder.statusDetail }}
+          </p>
+          <div
+            v-if="autoRecorder.uploadedEventCount > 0"
+            class="text-[11px] text-muted-foreground font-mono"
+          >
+            本次已上报 {{ autoRecorder.uploadedEventCount.toLocaleString() }} 条事件
+          </div>
+          <SettingRow
+            variant="none"
+            title="自动记录到直播场次"
+          >
+            <Switch
+              :model-value="autoRecorder.enabled"
+              aria-label="自动记录直播弹幕"
+              @update:model-value="autoRecorder.setEnabled(Boolean($event))"
+            />
+          </SettingRow>
+        </PopoverContent>
+      </Popover>
 
       <!-- 弹幕连接状态与重连二合一：客户端已由底栏展示正常状态，仅异常/重连时在顶栏显式提示 -->
       <TooltipProvider

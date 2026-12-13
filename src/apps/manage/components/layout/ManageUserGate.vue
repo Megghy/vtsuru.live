@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { AlertCircle, CheckCircle2, Copy, ShieldAlert } from 'lucide-vue-next'
+import { AlertCircle, ArrowRight, CheckCircle2, Copy, Radio, ShieldAlert, X } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 
 import { useAccount } from '@/api/account'
 import { createBiliAuthUrl, hasBiliAuthInUrl, readBiliAuthFromUrl } from '@/apps/account/components/biliAuthCredential'
 import { CURRENT_HOST } from '@/shared/config'
+import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
@@ -22,6 +23,19 @@ const router = useRouter()
 const message = useMessage()
 const isMigrating = ref(false)
 const migrationError = ref('')
+const streamerRedirectBannerDismissed = ref(false)
+const showStreamerSwitchHint = computed(
+  () =>
+    !streamerRedirectBannerDismissed.value &&
+    route.query.fromStreamerAutoRedirect === '1' &&
+    accountInfo.value.id > 0 &&
+    !accountInfo.value.isBiliVerified,
+)
+
+function goBindStreamer() {
+  streamerRedirectBannerDismissed.value = true
+  void router.push({ name: 'manage-index', query: { tab: 'info', action: 'bind-bili' } })
+}
 const migrationLink = computed(() => createBiliAuthUrl(CURRENT_HOST, auth.replacementToken ?? ''))
 const isBiliReady = computed(() => auth.isAuthed && auth.biliAuth.id > 0 && !auth.isInvalid)
 const requiresBiliAuth = computed(() => route.meta.requiresBiliAuth !== false)
@@ -111,6 +125,39 @@ onMounted(async () => {
       class="manage-page"
       :class="viewRoute.meta.pageWidth ? `manage-page--${viewRoute.meta.pageWidth}` : undefined"
     >
+      <Alert
+        v-if="showStreamerSwitchHint"
+        variant="info"
+        size="sm"
+        class="mb-3"
+      >
+        <Radio class="size-4" />
+        <div class="flex-between gap-2 flex-wrap w-full">
+          <AlertDescription class="m-0">
+            检测到你尚未绑定主播身份码，已自动切换至观众中心。如果你是主播，绑定身份码即可开启主播后台。
+          </AlertDescription>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <Button
+              size="xs"
+              variant="outline"
+              class="gap-1"
+              @click="goBindStreamer"
+            >
+              前往绑定主播身份码
+              <ArrowRight class="size-3" />
+            </Button>
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              aria-label="关闭提示"
+              @click="streamerRedirectBannerDismissed = true"
+            >
+              <X class="size-3.5" />
+            </Button>
+          </div>
+        </div>
+      </Alert>
+
       <Transition
         name="page-fade"
         mode="out-in"

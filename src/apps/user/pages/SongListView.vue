@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { getEnabledUserFunctions } from '@/domains/user-page/featureMeta'
 import { FunctionTypes } from '@/api/generated/model'
 import { Settings2, SlidersHorizontal } from 'lucide-vue-next'
 import { computed, onMounted, provide, ref, watch } from 'vue'
@@ -46,6 +47,7 @@ const props = defineProps<{
   template?: string | undefined
   fakeData?: ResponseSongModel[]
 }>()
+const featureEnabled = computed(() => Boolean(props.fakeData) || getEnabledUserFunctions(props.userInfo).has(FunctionTypes.SongList))
 
 const accountInfo = useAccount()
 const message = useMessage()
@@ -154,7 +156,7 @@ async function refreshActiveQueue() {
 }
 
 const requestFlow = useSongRequestFlow({
-  userInfo: () => props.userInfo,
+  userInfo: () => featureEnabled.value ? props.userInfo : undefined,
   settings: () => settings.value,
   songsActive: () => songsActive.value,
   onActiveUpdated: refreshActiveQueue,
@@ -163,7 +165,7 @@ const requestFlow = useSongRequestFlow({
 // 接入 SignalR 实时同步当前点歌队列变更，免刷新看到正在演唱与排队位次跳动
 const { on: onLiveRequestRealtime } = useObsRealtimeSync({
   topic: () => (props.userInfo?.id && !props.fakeData ? `obs:display:live-request:${props.userInfo.id}` : ''),
-  active: () => Boolean(!props.fakeData && props.userInfo?.id && showQueueBar.value),
+  active: () => Boolean(featureEnabled.value && !props.fakeData && props.userInfo?.id && showQueueBar.value),
   onSync: () => {
     void refreshActiveQueue()
   },
@@ -227,9 +229,12 @@ async function getConfig() {
 }
 
 watch(
-  () => [props.userInfo?.id, requestFlow.biliAuth.isAuthed] as const,
+  () => [featureEnabled.value && props.userInfo?.id, requestFlow.biliAuth.isAuthed] as const,
   ([newId], [oldId]) => {
-    if (props.fakeData) return
+    if (!newId || props.fakeData) {
+      previewPlayer.closePlayer()
+      return
+    }
     void getSongs()
     void refreshActiveQueue()
     void requestFlow.refreshUserPoints()
@@ -241,6 +246,7 @@ watch(
 )
 
 onMounted(async () => {
+  if (!featureEnabled.value) return
   if (!props.fakeData) {
     try {
       await Promise.all([getSongs(), refreshActiveQueue(), getConfig(), requestFlow.refreshUserPoints()])
@@ -260,7 +266,15 @@ onMounted(async () => {
 </script>
 
 <template>
-  <TooltipProvider>
+  <div v-if="!featureEnabled" class="min-w-0 flex flex-col items-center gap-3 py-12 text-muted-foreground">
+    <template v-if="userInfo">
+      <p>歌单暂未开放</p>
+      <Button v-if="isOwner" as-child variant="outline">
+        <RouterLink :to="{ name: 'manage-songList' }">前往后台开启</RouterLink>
+      </Button>
+    </template>
+  </div>
+  <TooltipProvider v-else>
     <div
       class="song-list-surface relative"
       :class="{ 'has-background': Boolean(sharedBgStyle) }"

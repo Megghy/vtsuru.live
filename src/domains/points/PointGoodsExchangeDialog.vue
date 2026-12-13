@@ -1,12 +1,20 @@
 <script setup lang="ts">
-import { ZoomIn } from 'lucide-vue-next'
-import { computed, ref, watch } from 'vue'
+import { Film, Pause, Play, Tv, ZoomIn } from 'lucide-vue-next'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import type { ResponsePointGoodModel } from '@/api/client-types'
-import type { ResponsePointOrder2UserModel, ShippingAddressInfo } from '@/api/generated/model'
-import { GoodsTypes, ServiceFieldType } from '@/api/generated/model'
+import {
+  GoodsPreviewKind,
+  GoodsTypes,
+  type ResponseGoodsPreviewModel,
+  type ResponsePointOrder2UserModel,
+  ServiceFieldType,
+  type ShippingAddressInfo,
+} from '@/api/generated/model'
 import { postApiPointBuy } from '@/api/generated/point/point'
+import BiliVideoPreviewDialog from '@/shared/components/BiliVideoPreviewDialog.vue'
 import { IMGUR_URL } from '@/shared/config'
+import { formatClockTime, usePreviewAudioHub } from '@/shared/media-preview'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -23,6 +31,7 @@ import { Textarea } from '@/shared/ui/textarea'
 import { toast } from '@/shared/utils'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
+import PointGoodsPreviewPlayer from './PointGoodsPreviewPlayer.vue'
 import ShippingAddressPicker from './ShippingAddressPicker.vue'
 import { evaluateSelection, usePointCart, type BuySubItem } from './usePointCart'
 
@@ -40,6 +49,49 @@ const emit = defineEmits<{
 
 const useAuth = useBiliAuth()
 const cart = usePointCart(props.vId)
+const audioHub = usePreviewAudioHub()
+
+const subVideoDialogOpen = ref(false)
+const subVideoTarget = ref<ResponseGoodsPreviewModel | null>(null)
+const subBiliDialogOpen = ref(false)
+const subBiliTarget = ref<ResponseGoodsPreviewModel | null>(null)
+
+function subPreviewPlaybackId(subId: number, idx: number, item: ResponseGoodsPreviewModel) {
+  return `exchange-sub-preview:${goods.value?.id ?? 0}:${subId}:${idx}:${item.file?.id ?? item.bvid ?? 'x'}`
+}
+
+function isSubAudioPlaying(subId: number, idx: number, item: ResponseGoodsPreviewModel) {
+  return (
+    item.kind === GoodsPreviewKind.Audio &&
+    audioHub.activeId.value === subPreviewPlaybackId(subId, idx, item) &&
+    audioHub.isPlaying.value
+  )
+}
+
+function subPreviewLabel(item: ResponseGoodsPreviewModel, idx: number) {
+  if (item.title?.trim()) return item.title.trim()
+  if (item.kind === GoodsPreviewKind.Audio) return idx === 0 ? '试听' : `试听 ${idx + 1}`
+  if (item.kind === GoodsPreviewKind.Video) return idx === 0 ? '试看' : `试看 ${idx + 1}`
+  return idx === 0 ? 'B站试看' : `B站 ${idx + 1}`
+}
+
+function handleSubPreviewClick(subId: number, idx: number, item: ResponseGoodsPreviewModel) {
+  if (item.kind === GoodsPreviewKind.Audio) {
+    if (!item.file?.path) return
+    void audioHub.toggle(subPreviewPlaybackId(subId, idx, item), item.file.path)
+    return
+  }
+  audioHub.pause()
+  if (item.kind === GoodsPreviewKind.Video) {
+    subVideoTarget.value = item
+    subVideoDialogOpen.value = true
+    return
+  }
+  if (item.kind === GoodsPreviewKind.Bilibili && item.bvid) {
+    subBiliTarget.value = item
+    subBiliDialogOpen.value = true
+  }
+}
 
 const show = defineModel<boolean>('show', { required: true })
 const goods = defineModel<ResponsePointGoodModel | undefined>('goods', { required: true })
@@ -131,8 +183,9 @@ const selectionError = computed(() => {
 
   if (hasSubItems.value) {
     if (!selectedSubItems.value.length) return '请选择至少一个款式'
+    if (isService.value && selectedSubItems.value.length > 1) return '服务兑换仅支持选择 1 种规格'
     const max = good.maxSubItemSelections
-    if (max && max > 0 && selectedSubItems.value.length > max) return `最多选择 ${max} 种款式`
+    if (!isService.value && max && max > 0 && selectedSubItems.value.length > max) return `最多选择 ${max} 种款式`
     const subMap = new Map((good.subItems ?? []).map((s) => [Number(s.id), s]))
     for (const s of selectedSubItems.value) {
       const sub = subMap.get(Number(s.subItemId))
@@ -186,6 +239,7 @@ function isSubItemChecked(id: number) {
 function isSubItemDisabled(id: number) {
   const sub = goods.value?.subItems?.find((s) => Number(s.id) === Number(id))
   if (!sub || sub.count === 0) return true
+  if (isService.value) return false
   const max = goods.value?.maxSubItemSelections
   if (!max || max <= 0) return false
   return selectedSubItems.value.length >= max && !isSubItemChecked(id)
@@ -198,7 +252,25 @@ function toggleSubItem(id: number, checked: boolean) {
     return
   }
   if (isSubItemDisabled(targetId) || isSubItemChecked(targetId)) return
+  if (isService.value) {
+    selectedSubItems.value = [{ subItemId: targetId, quantity: 1 }]
+    return
+  }
   selectedSubItems.value = [...selectedSubItems.value, { subItemId: targetId, quantity: 1 }]
+}
+
+function getMultiSelectAnswer(fieldId: string): string[] {
+  const raw = serviceAnswers.value[fieldId]
+  return Array.isArray(raw) ? raw : []
+}
+
+function toggleMultiSelectAnswer(fieldId: string, option: string, checked: boolean) {
+  const current = getMultiSelectAnswer(fieldId)
+  serviceAnswers.value[fieldId] = checked
+    ? current.includes(option)
+      ? current
+      : [...current, option]
+    : current.filter((item) => item !== option)
 }
 
 function updateSubItemQuantity(id: number, quantity: number | null) {
@@ -258,15 +330,34 @@ async function buyGoods() {
   }
 }
 
-// 打开时按购物车中的选择回填,否则重置
+// 打开时按购物车中的选择回填,否则重置；关闭时停止弹窗内试听
 watch(show, (visible) => {
-  if (!visible || !goods.value) return
+  if (!visible) {
+    if (
+      audioHub.activeId.value?.startsWith(`shop-preview:exchange-${goods.value?.id ?? 0}:`) ||
+      audioHub.activeId.value?.startsWith(`exchange-sub-preview:${goods.value?.id ?? 0}:`)
+    ) {
+      audioHub.stop()
+    }
+    subVideoDialogOpen.value = false
+    subBiliDialogOpen.value = false
+    return
+  }
+  if (!goods.value) return
   const saved = cart.find(goods.value.id)
   buyCount.value = saved?.count ?? 1
   selectedSubItems.value = saved?.selectedSubItems?.map((s) => ({ ...s })) ?? []
   remark.value = saved?.remark ?? ''
   selectedAddress.value = undefined
   serviceAnswers.value = {}
+})
+
+onBeforeUnmount(() => {
+  if (
+    audioHub.activeId.value?.startsWith(`exchange-sub-preview:${goods.value?.id ?? 0}:`)
+  ) {
+    audioHub.stop()
+  }
 })
 
 const requestClose = () => {
@@ -359,6 +450,12 @@ const requestClose = () => {
             {{ goods.description.trim() }}
           </div>
 
+          <PointGoodsPreviewPlayer
+            v-if="goods.previews?.length"
+            :previews="goods.previews"
+            :scope-key="`exchange-${goods.id}`"
+          />
+
           <template v-if="isService">
             <Alert
               size="sm"
@@ -410,6 +507,23 @@ const requestClose = () => {
                 </SelectContent>
               </Select>
 
+              <div
+                v-else-if="field.type === ServiceFieldType.MultiSelect"
+                class="flex flex-wrap gap-2.5 pt-1"
+              >
+                <label
+                  v-for="opt in field.options"
+                  :key="opt"
+                  class="inline-flex items-center gap-1.5 text-xs cursor-pointer select-none"
+                >
+                  <Checkbox
+                    :checked="getMultiSelectAnswer(field.id).includes(opt)"
+                    @update:checked="(v) => toggleMultiSelectAnswer(field.id, opt, Boolean(v))"
+                  />
+                  <span>{{ opt }}</span>
+                </label>
+              </div>
+
               <Input
                 v-else-if="field.type === ServiceFieldType.Date"
                 :model-value="(serviceAnswers[field.id] as string) || ''"
@@ -460,13 +574,16 @@ const requestClose = () => {
             class="space-y-2"
           >
             <div class="flex-between">
-              <span class="font-medium text-foreground text-xs">{{ isGrantOnly ? '包含款式' : '选择款式 *' }}</span>
+              <span class="font-medium text-foreground text-xs">{{ isGrantOnly ? '包含款式' : isService ? '选择服务规格 *' : '选择款式 *' }}</span>
               <span
                 v-if="!isGrantOnly"
                 class="text-[11px] text-muted-foreground"
               >
-                可多选，价格累计
-                <template v-if="goods.maxSubItemSelections"> （最多选 {{ goods.maxSubItemSelections }} 种） </template>
+                <template v-if="isService">单选规格</template>
+                <template v-else>
+                  可多选，价格累计
+                  <template v-if="goods.maxSubItemSelections"> （最多选 {{ goods.maxSubItemSelections }} 种） </template>
+                </template>
               </span>
             </div>
 
@@ -551,6 +668,56 @@ const requestClose = () => {
                   {{ sub.description.trim() }}
                 </p>
 
+                <!-- 款式专属试听 / 试看 -->
+                <div
+                  v-if="sub.previews?.length"
+                  class="flex flex-wrap items-center gap-1.5 pt-1"
+                  @click.stop
+                >
+                  <button
+                    v-for="(preview, pIdx) in sub.previews"
+                    :key="`${sub.id}-${preview.kind}-${preview.file?.id ?? preview.bvid}-${pIdx}`"
+                    type="button"
+                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] transition-colors cursor-pointer max-w-full"
+                    :class="
+                      isSubAudioPlaying(sub.id, pIdx, preview)
+                        ? 'border-primary bg-primary text-primary-foreground font-medium'
+                        : 'border-border/80 bg-muted/40 hover:bg-muted text-foreground'
+                    "
+                    @click="handleSubPreviewClick(sub.id, pIdx, preview)"
+                  >
+                    <Pause
+                      v-if="isSubAudioPlaying(sub.id, pIdx, preview)"
+                      class="size-2.5 shrink-0"
+                    />
+                    <Play
+                      v-else-if="preview.kind === GoodsPreviewKind.Audio"
+                      class="size-2.5 shrink-0 fill-current"
+                    />
+                    <Film
+                      v-else-if="preview.kind === GoodsPreviewKind.Video"
+                      class="size-2.5 shrink-0 text-primary"
+                    />
+                    <Tv
+                      v-else
+                      class="size-2.5 shrink-0 text-sky-500"
+                    />
+                    <span class="truncate max-w-28">{{ subPreviewLabel(preview, pIdx) }}</span>
+                    <span
+                      v-if="isSubAudioPlaying(sub.id, pIdx, preview)"
+                      class="font-mono text-[10px] tabular-nums shrink-0"
+                    >
+                      {{ formatClockTime(audioHub.currentTime.value) }}
+                    </span>
+                    <span
+                      v-else-if="preview.durationSec"
+                      class="font-mono text-[10px] opacity-70 tabular-nums shrink-0"
+                    >
+                      {{ formatClockTime(preview.durationSec) }}
+                    </span>
+                  </button>
+                </div>
+
                 <div
                   v-if="!isGrantOnly && isSubItemChecked(sub.id) && !isService"
                   class="flex-between gap-2 pt-2 border-t border-primary/15 cursor-default"
@@ -613,7 +780,7 @@ const requestClose = () => {
         </div>
       </ScrollArea>
 
-      <DialogFooter class="pt-2 border-t border-border/60 flex-between sm:justify-between">
+      <DialogFooter class="pt-2 border-t border-border/60 flex flex-wrap items-center justify-between gap-2 sm:justify-between">
         <template v-if="isGrantOnly">
           <span class="text-xs text-muted-foreground">仅限定向发放 · 不可积分兑换</span>
           <Button
@@ -671,4 +838,31 @@ const requestClose = () => {
       </p>
     </DialogContent>
   </Dialog>
+
+  <Dialog v-model:open="subVideoDialogOpen">
+    <DialogContent class="sm:max-w-2xl">
+      <DialogHeader>
+        <DialogTitle class="text-sm truncate">
+          {{ subVideoTarget?.title || '款式试看' }}
+        </DialogTitle>
+      </DialogHeader>
+      <video
+        v-if="subVideoDialogOpen && subVideoTarget?.file?.path"
+        :src="subVideoTarget.file.path"
+        controls
+        autoplay
+        playsinline
+        controlsList="nodownload"
+        class="w-full max-h-[65vh] rounded-lg bg-black"
+      />
+    </DialogContent>
+  </Dialog>
+
+  <BiliVideoPreviewDialog
+    v-model:open="subBiliDialogOpen"
+    :bvid="subBiliTarget?.bvid ?? ''"
+    :title="subBiliTarget?.title ?? undefined"
+    :page="subBiliTarget?.page ?? 1"
+    :start-time="subBiliTarget?.startTime ?? null"
+  />
 </template>

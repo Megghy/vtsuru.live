@@ -3,6 +3,8 @@ import { Bot } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 
+import type { BiliCollectionVideoItem } from '@/api/bili-extra'
+import BiliCollectionImportDialog from '@/apps/manage/components/BiliCollectionImportDialog.vue'
 import type { ResponseSongModel } from '@/api/generated/model'
 import { useAssistantStore } from '@/domains/assistant/store/useAssistantStore'
 import SongListAddSongModalBilibiliTab from '@/apps/manage/components/song-list/add-modal/SongListAddSongModalBilibiliTab.vue'
@@ -21,12 +23,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 
 const props = defineProps<{
   show: boolean
+  importing?: boolean
   songs: ResponseSongModel[]
 }>()
 
 const emit = defineEmits<{
   (e: 'update:show', value: boolean): void
   (e: 'added', songs: ResponseSongModel[]): void
+  (e: 'importCollection', items: BiliCollectionVideoItem[]): void
 }>()
 
 const route = useRoute()
@@ -41,6 +45,7 @@ const modalRenderKey = ref(0)
 const isModalLoading = ref(false)
 
 const activeTab = ref('custom')
+const collectionOpen = ref(false)
 
 type FooterTabRef =
   | InstanceType<typeof SongListAddSongModalTextTab>
@@ -173,6 +178,7 @@ function openAssistant() {
                 <TabsTrigger value="netease">网易云歌单</TabsTrigger>
                 <TabsTrigger value="5sing">5sing 搜索</TabsTrigger>
                 <TabsTrigger value="bilibili">B站搜曲</TabsTrigger>
+                <TabsTrigger value="collection">B 站收藏夹 / 合集</TabsTrigger>
                 <TabsTrigger value="file">表格/CSV 导入</TabsTrigger>
                 <TabsTrigger value="directory">文件夹扫描</TabsTrigger>
               </TabsList>
@@ -230,6 +236,15 @@ function openAssistant() {
                 />
               </TabsContent>
 
+              <TabsContent value="collection" class="py-6 text-center">
+                <Button :loading="importing" @click="collectionOpen = true">从收藏夹 / 合集导入</Button>
+                <BiliCollectionImportDialog
+                  v-model:open="collectionOpen"
+                  title="从 B 站收藏夹 / 合集导入歌单"
+                  description="将视频标题与链接导入歌单，自动跳过同名曲目。"
+                  @confirm="emit('importCollection', $event)"
+                />
+              </TabsContent>
               <TabsContent
                 value="bilibili"
                 class="pt-3"
@@ -272,7 +287,7 @@ function openAssistant() {
         </Spin>
       </div>
 
-      <DialogFooter class="px-4 py-3 border-t bg-muted/10 flex-between shrink-0">
+      <DialogFooter v-if="activeTab !== 'collection'" class="px-4 py-3 border-t bg-muted/10 flex-between shrink-0">
         <span class="text-xs text-muted-foreground">{{ footerConfig.hint }}</span>
         <div
           v-if="activeTab === 'custom' && customTabRef"

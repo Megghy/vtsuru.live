@@ -16,6 +16,9 @@ import type { VirtualAttachmentModel } from './virtualAttachmentModel'
 export interface ResponsePointOrder2UserModel {
   id: number
   point: number
+  vTsuruId: number
+  /** @nullable */
+  streamerName?: string | null
   type: GoodsTypes
   address?: ShippingAddressInfo
   goods: ResponsePointGoodsModel
@@ -23,6 +26,14 @@ export interface ResponsePointOrder2UserModel {
   /** @nullable */
   remark?: string | null
   createAt: number
+  /** @nullable */
+  updateAt?: number | null
+  /** @nullable */
+  refundedAt?: number | null
+  /** @nullable */
+  cancelReason?: string | null
+  /** @nullable */
+  assignedVirtualKeys?: string[] | null
   /** @nullable */
   trackingNumber?: string | null
   /** @nullable */

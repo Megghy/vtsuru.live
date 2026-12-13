@@ -1,16 +1,18 @@
 <script setup lang="ts">
-import { BookOpen, Bot, ChevronLeft, ChevronRight, ExternalLink, House, LogOut, Menu, Radio, Search, Settings, UserRound } from 'lucide-vue-next'
+import { BookOpen, Bot, ChevronLeft, ChevronRight, ExternalLink, House, LogOut, Menu, Radio, Search, Settings, SlidersHorizontal, UserRound } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useAccount } from '@/api/account'
 import { useAssistantStore } from '@/domains/assistant/store/useAssistantStore'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
+import { resolveAccountPublicRouteId } from '@/domains/user-page/publicLinks'
 import NotificationsPopover from '@/apps/manage/components/NotificationsPopover.vue'
 import { useManageShell } from '@/apps/manage/composables/useManageShell'
 import { WORKSPACE_LABELS, useManageWorkspace } from '@/apps/manage/composables/useManageWorkspace'
 import ThemeToggleButton from '@/shared/components/ThemeToggleButton.vue'
 import { useCommandPalette } from '@/shared/composables/useCommandPalette'
+import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar'
 import { Button } from '@/shared/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/shared/ui/dropdown-menu'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
@@ -52,6 +54,13 @@ function openAssistant() {
     path: route.path,
   })
 }
+
+const publicRouteId = computed(() => resolveAccountPublicRouteId(account.value))
+const avatarUrl = computed(() =>
+  account.value.isBiliVerified
+    ? account.value.streamerInfo?.faceUrl || account.value.faceUrl || ''
+    : account.value.faceUrl || '',
+)
 
 function handleLogout() {
   void biliAuth.signOut()
@@ -148,22 +157,31 @@ function handleLogout() {
       <DropdownMenu>
         <DropdownMenuTrigger as-child>
           <Button variant="ghost" size="xs" class="gap-1.5" :aria-label="displayName + '的账户菜单'">
-            <span class="size-5 shrink-0 inline-flex-center rounded-full bg-brand-soft text-brand font-semibold">
-              {{ Array.from(displayName)[0] }}
-            </span>
+            <Avatar class="size-5 shrink-0 border border-border/60">
+              <AvatarImage
+                v-if="avatarUrl"
+                :src="avatarUrl"
+                :alt="displayName"
+                referrerpolicy="no-referrer"
+              />
+              <AvatarFallback class="bg-brand-soft text-brand text-[11px] font-semibold">
+                {{ Array.from(displayName)[0] }}
+              </AvatarFallback>
+            </Avatar>
             <span class="max-w-28 truncate max-[750px]:hidden">{{ displayName }}</span>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem @select="router.push({ name: 'manage-index' })"><House />控制台首页</DropdownMenuItem>
-          <DropdownMenuItem @select="router.push({ name: 'bili-user-points' })"><UserRound />个人中心 / 积分</DropdownMenuItem>
-          <DropdownMenuItem @select="router.push({ name: 'bili-user-settings' })"><Settings />账户设置</DropdownMenuItem>
+          <DropdownMenuItem @select="router.push({ name: 'manage-index', query: { tab: 'setting' } })"><SlidersHorizontal />主播功能与设置</DropdownMenuItem>
+          <DropdownMenuItem @select="router.push({ name: 'bili-user-points' })"><UserRound />观众中心 / 积分</DropdownMenuItem>
+          <DropdownMenuItem @select="router.push({ name: 'bili-user-settings' })"><Settings />观众账户设置</DropdownMenuItem>
           <DropdownMenuItem @select="router.push({ name: 'live-dashboard' })"><Radio />实时中控台</DropdownMenuItem>
           <DropdownMenuItem
-            :disabled="!account.name"
-            @select="router.push({ name: 'user-index', params: { id: account.name } })"
+            :disabled="!publicRouteId"
+            @select="router.push({ name: 'user-index', params: { id: publicRouteId } })"
           >
-            <ExternalLink />回到展示页
+            <ExternalLink />查看公开主页
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem class="text-destructive" @select="handleLogout"><LogOut />退出登录</DropdownMenuItem>

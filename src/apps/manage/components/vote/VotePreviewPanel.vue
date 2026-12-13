@@ -21,6 +21,7 @@ import {
   VoteResultMode,
   type VoteSessionModel,
 } from '@/api/vote'
+import { buildVoteObsLink, type VoteDisplayOptions, type VoteVisualOptions } from './voteObsLink'
 import { createVotePreviewScene, type VotePreviewScene } from '@/apps/manage/pages/votePreview'
 import DanmakuVoteCard from '@/shared/components/DanmakuVoteCard.vue'
 import { Button } from '@/shared/ui/button'
@@ -55,6 +56,7 @@ const POSITION_OPTIONS = [
 
 const props = defineProps<{
   config: VoteConfigModel
+  displayOptions: VoteDisplayOptions
   activeSession: VoteSessionModel | null
   nowMs: number
   userId: number
@@ -62,15 +64,19 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  applyVisualToConfig: [patch: Partial<VoteConfigModel>]
+  applyVisualToConfig: [patch: VoteVisualOptions]
 }>()
 
 const stageBg = ref<'grid' | 'dark' | 'light' | 'stream'>('grid')
 const dataSource = ref<'mock' | 'live'>('mock')
 const previewTheme = ref(props.config.theme || 'glass')
 const previewPosition = ref(props.config.displayPosition || 'center')
-const previewLayout = ref<'auto' | 'card' | 'banner'>('auto')
-const previewMaxDisplay = ref(6)
+const previewLayout = ref(props.displayOptions.layout)
+const previewMaxDisplay = ref(props.displayOptions.maxDisplay)
+watch(() => props.displayOptions, ({ layout, maxDisplay }) => {
+  previewLayout.value = layout
+  previewMaxDisplay.value = maxDisplay
+})
 const activeScene = ref<VotePreviewScene>('standard')
 const mockData = ref<VoteOBSDataModel>(createVotePreviewScene('standard', previewPosition.value, props.config))
 const copied = ref(false)
@@ -166,18 +172,13 @@ const renderedData = computed<VoteOBSDataModel | null>(() => {
   return applyConfigPresentation(mockData.value)
 })
 
-const previewObsUrl = computed(() => {
-  const origin = typeof window !== 'undefined' ? window.location.origin : ''
-  const url = new URL('/obs/danmaku-vote', origin || 'https://vtsuru.live')
-  if (props.userId > 0) url.searchParams.set('id', String(props.userId))
-  url.searchParams.set('theme', previewTheme.value)
-  url.searchParams.set('position', previewPosition.value)
-  url.searchParams.set('max', String(previewMaxDisplay.value))
-  if (previewTheme.value === 'duel' && previewLayout.value !== 'auto') {
-    url.searchParams.set('layout', previewLayout.value)
-  }
-  return url.toString()
-})
+const previewOptions = computed<VoteVisualOptions>(() => ({
+  theme: previewTheme.value,
+  displayPosition: previewPosition.value,
+  layout: previewLayout.value,
+  maxDisplay: previewMaxDisplay.value,
+}))
+const previewObsUrl = computed(() => buildVoteObsLink(props.userId, previewOptions.value))
 
 function recalcMockTotals() {
   const d = mockData.value
@@ -399,10 +400,10 @@ async function copyUrl() {
             variant="outline"
             size="xs"
             :disabled="savingConfig"
-            @click="emit('applyVisualToConfig', { theme: previewTheme, displayPosition: previewPosition })"
+            @click="emit('applyVisualToConfig', previewOptions)"
           >
             <Save class="size-3.5" />
-            设为默认主题与位置
+            设为默认
           </Button>
         </div>
       </CardContent>

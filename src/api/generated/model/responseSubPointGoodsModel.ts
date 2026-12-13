@@ -8,8 +8,10 @@
 import type { APIFileModel } from './aPIFileModel'
 import type { GoodsTypes } from './goodsTypes'
 import type { GuardLevel } from './guardLevel'
+import type { ResponseGoodsPreviewModel } from './responseGoodsPreviewModel'
 import type { TempRequestGoodsSetting } from './tempRequestGoodsSetting'
 import type { VirtualKeySelectionMode } from './virtualKeySelectionMode'
+import type { VirtualKeyUsageRecord } from './virtualKeyUsageRecord'
 
 export interface ResponseSubPointGoodsModel {
   id: number
@@ -31,9 +33,12 @@ export interface ResponseSubPointGoodsModel {
   allowGuardLevel: GuardLevel
   setting: TempRequestGoodsSetting
   cover?: APIFileModel
+  previews: ResponseGoodsPreviewModel[]
   /** @nullable */
   content?: string | null
   /** @nullable */
   virtualKeys?: string[] | null
+  /** @nullable */
+  consumedVirtualKeys?: VirtualKeyUsageRecord[] | null
   keySelectionMode?: VirtualKeySelectionMode
 }

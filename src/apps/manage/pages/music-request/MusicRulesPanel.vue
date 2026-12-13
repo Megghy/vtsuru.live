@@ -348,7 +348,8 @@ onMounted(() => {
 
           <SettingRow
             variant="none"
-            title="音频输出设备 (本机)"
+            title="音频输出设备"
+            badge="仅当前设备生效"
             description="可指定虚拟声卡以在 OBS 中独立控制点歌机音量"
           >
             <div class="flex items-center gap-1.5">

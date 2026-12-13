@@ -2,11 +2,11 @@
 import { format } from 'date-fns'
 // @ts-ignore
 import { saveAs } from 'file-saver'
-import { Download, GitMerge, MoreHorizontal, Sparkles } from 'lucide-vue-next'
+import { GitMerge, MoreHorizontal, Sparkles } from 'lucide-vue-next'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { getAccountPageRouteId, useAccount } from '@/api/account'
+import { useAccount } from '@/api/account'
 import AssistantTriggerButton from '@/domains/assistant/components/AssistantTriggerButton.vue'
 import { onAssistantProposalExecuted } from '@/domains/assistant/events/assistantEvents'
 import type { AddSongModel, ResponseSongModel } from '@/api/generated/model'
@@ -14,7 +14,6 @@ import { FunctionTypes, SongPlatform } from '@/api/generated/model'
 import { getApiSongListGet } from '@/api/generated/song-list/song-list'
 import { postApiSongListUpsertBatch } from '@/api/songRequestExtras'
 import type { BiliCollectionVideoItem } from '@/api/bili-extra'
-import BiliCollectionImportDialog from '@/apps/manage/components/BiliCollectionImportDialog.vue'
 import ManagePageHeader from '@/apps/manage/components/ManagePageHeader.vue'
 import SongListAddSongModal from '@/apps/manage/components/song-list/SongListAddSongModal.vue'
 import SongListBatchCompleteModal from '@/apps/manage/components/song-list/SongListBatchCompleteModal.vue'
@@ -29,7 +28,7 @@ import {
 } from '@/domains/song-list/songListCsv'
 import SongList from '@/domains/song-list/SongList.vue'
 import { useFilePicker } from '@/shared/composables/useFilePicker'
-import { CURRENT_HOST } from '@/shared/config'
+import { buildUserPublicUrl, resolveAccountPublicRouteId } from '@/domains/user-page/publicLinks'
 import { Button } from '@/shared/ui/button'
 import {
   Dialog,
@@ -67,7 +66,6 @@ watch(
   { immediate: true },
 )
 const showDuplicateModal = ref(false)
-const showBiliImportModal = ref(false)
 const pendingCsvSongs = ref<ResponseSongModel[] | null>(null)
 const songs = ref<ResponseSongModel[]>([])
 const { open: openCsvPicker } = useFilePicker({
@@ -75,10 +73,7 @@ const { open: openCsvPicker } = useFilePicker({
   onError: message.error,
   onSelect: ([file]) => parseAndPromptCsv(file),
 })
-const songListUrl = computed(() => {
-  const routeId = getAccountPageRouteId(accountInfo.value)
-  return routeId ? `${CURRENT_HOST}@${routeId}/song-list` : ''
-})
+const songListUrl = computed(() => buildUserPublicUrl(accountInfo.value, 'song-list'))
 
 async function getSongs() {
   isLoading.value = true
@@ -87,6 +82,7 @@ async function getSongs() {
       id: accountInfo.value?.id != null ? String(accountInfo.value.id) : undefined,
     })
     if (data.code === 200) songs.value = data.data
+    else message.error(data.message || '获取歌曲失败')
   } catch (err) {
     message.error(`获取歌曲失败: ${err}`)
   } finally {
@@ -175,9 +171,6 @@ function handleMoreAction(key: string) {
     case 'import':
       openCsvPicker()
       break
-    case 'bili-import':
-      showBiliImportModal.value = true
-      break
     case 'download-template':
       downloadTemplate()
       break
@@ -185,7 +178,7 @@ function handleMoreAction(key: string) {
       router.push({ name: 'manage-liveRequest' })
       break
     case 'song-list':
-      router.push({ name: 'user-songList', params: { id: accountInfo.value?.name } })
+      router.push({ name: 'user-songList', params: { id: resolveAccountPublicRouteId(accountInfo.value) } })
       break
   }
 }
@@ -351,7 +344,7 @@ onUnmounted(() => {
       title="歌单管理"
       subtitle="管理你的演唱/翻唱曲目库，支持置顶、暂不接歌、批量编辑、CSV/文本导入及网易云同步"
       :function-type="FunctionTypes.SongList"
-      :links="[{ label: '展示页链接', value: songListUrl }]"
+      :links="[{ label: '公开歌单', value: songListUrl, openable: true }]"
     >
       <template #action>
         <div class="flex items-center gap-2">
@@ -406,13 +399,12 @@ onUnmounted(() => {
               <DropdownMenuItem @click="handleMoreAction('template')"> 修改展示模板 </DropdownMenuItem>
               <DropdownMenuItem @click="handleMoreAction('export')"> 导出为 CSV </DropdownMenuItem>
               <DropdownMenuItem @click="handleMoreAction('import')"> 从 CSV 导入 / 回导更新 </DropdownMenuItem>
-              <DropdownMenuItem @click="handleMoreAction('bili-import')">
-                <Download class="size-3.5 mr-1.5" />
-                从 B 站收藏夹 / 合集导入
-              </DropdownMenuItem>
               <DropdownMenuItem @click="handleMoreAction('download-template')"> 下载 CSV 导入模板 </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem @click="handleMoreAction('live-request')"> 前往点播管理页 </DropdownMenuItem>
+              <DropdownMenuItem @click="handleMoreAction('live-request')">弹幕点播管理</DropdownMenuItem>
+              <DropdownMenuItem @click="router.push({ name: 'obs-store-song-picker-manage' })">
+                OBS 点歌挂件
+              </DropdownMenuItem>
               <DropdownMenuItem @click="handleMoreAction('song-list')"> 前往歌单展示页 </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -422,6 +414,8 @@ onUnmounted(() => {
 
     <SongListAddSongModal
       v-model:show="showModal"
+      :importing="isImporting"
+      @import-collection="handleBiliCollectionImport"
       :songs="songs"
       @added="onSongsAdded"
     />
@@ -438,12 +432,6 @@ onUnmounted(() => {
       @merged="onDuplicatesMerged"
     />
 
-    <BiliCollectionImportDialog
-      v-model:open="showBiliImportModal"
-      title="从 B 站收藏夹 / 合集导入歌单"
-      description="解析公开收藏夹或合集中的翻唱/伴奏视频，将视频标题与链接批量导入为歌单曲目（自动跳过同名曲目）"
-      @confirm="handleBiliCollectionImport"
-    />
 
     <Dialog v-model:open="showTemplateModal">
       <DialogContent class="w-[calc(100%-2rem)] max-w-6xl h-[86dvh] flex flex-col p-4">

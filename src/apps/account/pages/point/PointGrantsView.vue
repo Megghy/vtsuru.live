@@ -30,6 +30,7 @@ import {
   type UserGrantRecordModel,
 } from '@/api/point-grants'
 import AccountPageHeader from '@/apps/account/components/AccountPageHeader.vue'
+import { extractOrderVirtualKeys, resolveSafeCollectUrl } from '@/domains/points/pointOrderHelpers'
 import ShippingAddressPicker from '@/domains/points/ShippingAddressPicker.vue'
 import { IMGUR_URL } from '@/shared/config'
 import { transformImageUrl } from '@/shared/services/imageTransform'
@@ -236,10 +237,8 @@ function resolveCoverUrl(grant: UserGrantRecordModel) {
   return grant.cover?.path ? transformImageUrl(grant.cover.path, 'card') : emptyCover
 }
 
-const claimedAssignedKeys = computed(() => {
-  const subs = claimedOrder.value?.selectedSubItems ?? []
-  return subs.flatMap((s) => s.assignedVirtualKeys ?? []).filter(Boolean)
-})
+const claimedAssignedKeys = computed(() => extractOrderVirtualKeys(claimedOrder.value))
+const safeClaimedCollectUrl = computed(() => resolveSafeCollectUrl(claimedOrder.value?.goods?.collectUrl))
 
 watch(
   () => auth.biliAuth.id,
@@ -786,20 +785,30 @@ onMounted(() => {
 
           <!-- 站外收集表链接 -->
           <div
-            v-if="claimedOrder.type === GoodsTypes.Physical && claimedOrder.goods.collectUrl"
-            class="p-3 rounded-md border border-border bg-muted/20 flex-between gap-2"
+            v-if="claimedOrder.type === GoodsTypes.Physical && safeClaimedCollectUrl"
+            class="space-y-2"
           >
-            <span class="text-muted-foreground">请前往主播提供的收集表填写收货地址：</span>
-            <Button
-              as="a"
-              :href="claimedOrder.goods.collectUrl"
-              target="_blank"
-              rel="noopener noreferrer"
-              size="xs"
-            >
-              前往填写
-              <ExternalLink class="size-3 ml-1" />
-            </Button>
+            <div class="p-3 rounded-md border border-border bg-muted/20 flex-between gap-2">
+              <span class="text-muted-foreground">请前往主播提供的收集表填写收货地址：</span>
+              <Button
+                as="a"
+                :href="safeClaimedCollectUrl.href"
+                target="_blank"
+                rel="noopener noreferrer"
+                size="xs"
+              >
+                前往填写
+                <ExternalLink class="size-3 ml-1" />
+              </Button>
+            </div>
+            <iframe
+              v-if="claimedOrder.goods.embedCollectUrl && safeClaimedCollectUrl.canEmbed"
+              class="w-full h-72 rounded-lg border border-border"
+              :src="safeClaimedCollectUrl.href"
+              title="收货地址填写"
+              referrerpolicy="no-referrer"
+              sandbox="allow-same-origin allow-scripts allow-forms allow-popups"
+            />
           </div>
         </div>
 

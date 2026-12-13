@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useObsWorkbench } from '../../sync/previewContext'
 import { Check, Copy, ExternalLink, Pause, Play, RotateCcw } from 'lucide-vue-next'
 import { useClipboard } from '@vueuse/core'
 import { computed, onMounted, ref, watch } from 'vue'
@@ -152,6 +153,8 @@ const modeOptions: { label: string; value: ClockMode }[] = [
   { label: '开播倒计时', value: 'countdown' },
   { label: '正计时 / 速通', value: 'stopwatch' },
 ]
+
+const workbench = useObsWorkbench()
 </script>
 
 <template>
@@ -179,6 +182,7 @@ const modeOptions: { label: string; value: ClockMode }[] = [
           </div>
 
           <ObsChannelSwitcher
+            v-if="!workbench"
             v-model="channelDraft"
             @submit="changeChannel"
           />
@@ -231,6 +235,7 @@ const modeOptions: { label: string; value: ClockMode }[] = [
             </TooltipProvider>
 
             <Button
+              v-if="!workbench"
               class="gap-1.5"
               @click="copyObsUrl"
             >

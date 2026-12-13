@@ -526,6 +526,10 @@ onBeforeUnmount(() => {
           <CardTitle class="text-xs">邮件通知设置</CardTitle>
         </CardHeader>
         <CardContent class="p-4 space-y-2">
+          <p v-if="!accountInfo.bindEmail || !accountInfo.isEmailVerified" class="text-sm text-muted-foreground">
+            {{ accountInfo.bindEmail ? '邮箱尚未验证' : '尚未绑定邮箱' }}，
+            <RouterLink class="text-primary hover:underline" :to="{ name: 'manage-index', query: { tab: 'security' } }">前往安全设置</RouterLink>
+          </p>
           <SettingRow
             type="switch"
             variant="compact"

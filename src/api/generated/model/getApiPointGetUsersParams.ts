@@ -9,4 +9,8 @@
 export type GetApiPointGetUsersParams = {
   page?: number
   pageSize?: number
+  keyword?: string
+  onlyAuthed?: boolean
+  sortBy?: string
+  sortDesc?: boolean
 }

@@ -10,7 +10,10 @@ import svgLoader from 'vite-svg-loader'
 
 import { customHtmlSandboxLibsPlugin } from './scripts/customHtmlSandboxLibsPlugin.ts'
 import { docsFrontmatterMetaPlugin, setupDocsMarkdown } from './scripts/docsMarkdownSetup.ts'
+import { frontendVersionPlugin, resolveFrontendBuildVersion } from './scripts/frontendVersionPlugin.ts'
 import unoConfig from './uno.config.ts'
+
+const buildVersion = resolveFrontendBuildVersion()
 
 // 自定义SVGO插件，删除所有名称以sodipodi:和inkscape:开头的元素
 const removeSodipodiInkscape = {
@@ -34,6 +37,7 @@ const removeSodipodiInkscape = {
 export default defineConfig({
   appType: 'spa',
   plugins: [
+    frontendVersionPlugin(buildVersion),
     docsFrontmatterMetaPlugin(),
     customHtmlSandboxLibsPlugin(),
     UnoCSS({ ...unoConfig, configFile: false }),
@@ -111,7 +115,7 @@ export default defineConfig({
     'process.env': {},
     // 用 globalThis 而非 window：主线程/Web Worker/Node 均存在，避免 worker 内 window 未定义报错
     global: 'globalThis',
-    __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+    __BUILD_TIME__: JSON.stringify(buildVersion.builtAt),
   },
   optimizeDeps: {
     include: ['vue', 'vue-router'],

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useLiveTracking } from '../../sync/useLiveTracking'
 import { RefreshCw, Sparkles } from 'lucide-vue-next'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -54,7 +55,7 @@ const { state, updateState, currentHash, isSyncing, lastSyncError, hasPendingCha
     role: 'controller',
   })
 
-const autoSync = ref(false)
+const autoSync = useLiveTracking('live-hud', channelId)
 const isFetchingMetrics = ref(false)
 let syncTimer: ReturnType<typeof setInterval> | undefined
 
@@ -203,9 +204,9 @@ watch(autoSync, (enabled) => {
     syncTimer = setInterval(() => {
       void syncRealMetrics(true)
     }, 20_000)
-    toast.success('已开启自动同步（每 20 秒刷新真实数据）')
+
   }
-})
+}, { immediate: true })
 
 onUnmounted(() => {
   stopAutoSync()

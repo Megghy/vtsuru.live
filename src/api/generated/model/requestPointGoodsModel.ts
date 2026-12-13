@@ -8,6 +8,7 @@
 import type { APIFileModel } from './aPIFileModel'
 import type { GoodsStatus } from './goodsStatus'
 import type { GoodsTypes } from './goodsTypes'
+import type { RequestGoodsPreviewModel } from './requestGoodsPreviewModel'
 import type { ServiceConfigData } from './serviceConfigData'
 import type { TempRequestGoodsSetting } from './tempRequestGoodsSetting'
 import type { TempSubPointGoodsModel } from './tempSubPointGoodsModel'
@@ -72,6 +73,8 @@ export interface RequestPointGoodsModel {
   discountEndTime?: number | null
   setting: TempRequestGoodsSetting
   serviceConfig?: ServiceConfigData
+  /** @nullable */
+  previews?: RequestGoodsPreviewModel[] | null
   /** @nullable */
   subItems?: TempSubPointGoodsModel[] | null
 }

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ObsLiveStatus from '../store/ObsLiveStatus.vue'
+import { useLiveTracking } from '../../sync/useLiveTracking'
 import {
   BellRing,
   CalendarCheck,
@@ -71,7 +73,7 @@ const { state, updateState, sendAction, currentHash, isSyncing, lastSyncError, h
   })
 
 const displayRef = ref<InstanceType<typeof AlertBoxDisplay> | null>(null)
-const autoListen = ref(false)
+const autoListen = useLiveTracking('alert-box', channelId)
 const activeRuleKind = ref<AlertEventKind>('guard')
 const seenEventKeys = new Set<string>()
 
@@ -303,14 +305,13 @@ watch(autoListen, async (enabled) => {
     danmakuClient.onEvent('follow', handleFollowEvent)
     try {
       await danmakuClient.ensureOpenlive()
-      toast.success('已开启直播间与站内事件自动播报')
     } catch {
       toast.warning('站内事件监听已开启（直播间事件需先在弹幕姬或中控台连接）')
     }
   } else {
     unbindDanmaku()
   }
-})
+}, { immediate: true })
 
 onUnmounted(() => {
   unbindDanmaku()
@@ -333,6 +334,7 @@ onUnmounted(() => {
     @retry="retry"
   >
     <template #controls>
+      <ObsLiveStatus />
       <SettingRow
         v-model="autoListen"
         type="switch"

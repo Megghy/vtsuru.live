@@ -38,6 +38,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu'
+import { PatchSetting, useAccount } from '@/api/account'
 import { Empty } from '@/shared/ui/empty'
 import { Input } from '@/shared/ui/input'
 import { Pagination } from '@/shared/ui/pagination'
@@ -49,11 +50,23 @@ import type { SortMode } from '@/domains/question-box/useQuestionBox'
 import { useQuestionBox } from '@/domains/question-box/useQuestionBox'
 
 const emit = defineEmits<{
+  (e: 'copy' | 'share'): void
   (e: 'reply', item: ResponseQAInfoToTarget): void
   (e: 'exportCard', item: ResponseQAInfoToTarget): void
 }>()
 
 const useQB = useQuestionBox()
+const accountInfo = useAccount()
+const resuming = ref(false)
+
+async function resumeInbox() {
+  resuming.value = true
+  try {
+    await PatchSetting('QuestionBox', { pauseAccepting: false })
+  } finally {
+    resuming.value = false
+  }
+}
 const router = useRouter()
 
 const ps = ref(20)
@@ -363,6 +376,22 @@ const sortOptions = [
       </div>
     </div>
 
+    <div
+      v-else-if="!useQB.recieveQuestions.length && !hasActiveFilters"
+      class="flex flex-col items-center gap-3 py-12 rounded-lg border border-dashed text-sm text-muted-foreground"
+    >
+      <template v-if="accountInfo.settings.questionBox.pauseAccepting">
+        当前已暂停收件
+        <Button :loading="resuming" @click="resumeInbox">开启收件</Button>
+      </template>
+      <template v-else>
+        还没有收到提问
+        <div class="flex flex-wrap justify-center gap-2">
+          <Button @click="emit('copy')">复制提问箱链接</Button>
+          <Button variant="outline" @click="emit('share')">生成分享图</Button>
+        </div>
+      </template>
+    </div>
     <Empty
       v-else-if="useQB.recieveQuestionsFiltered.length === 0"
       description="暂无符合条件的提问"

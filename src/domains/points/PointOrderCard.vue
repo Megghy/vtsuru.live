@@ -5,22 +5,28 @@ import {
   ChevronRight,
   CircleCheck as CheckmarkCircle24Regular,
   CircleX as DismissCircle24Regular,
+  Copy,
+  KeyRound,
   RefreshCw as ArrowSync24Regular,
+  Save,
+  StickyNote,
   Timer as Timer24Regular,
   Truck as VehicleTruck24Regular,
 } from 'lucide-vue-next'
-import { formatDistanceToNow } from 'date-fns'
+import { format, formatDistanceToNow } from 'date-fns'
 import { zhCN } from 'date-fns/locale'
 import type { Component } from 'vue'
 import { computed, ref, watch } from 'vue'
 
 import type { ResponsePointOrder2OwnerModel } from '@/api/generated/model'
 import { GoodsTypes, PointOrderStatus } from '@/api/generated/model'
+import { postApiPointUpdateOrderNote } from '@/api/generated/point/point'
 import { updateOrderExpress, updateOrdersStatus } from '@/api/point-orders'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Checkbox } from '@/shared/ui/checkbox'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { Empty } from '@/shared/ui/empty'
 import { Input } from '@/shared/ui/input'
 import { Pagination } from '@/shared/ui/pagination'
@@ -29,10 +35,12 @@ import { ScrollArea } from '@/shared/ui/scroll-area'
 import { Separator } from '@/shared/ui/separator'
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from '@/shared/ui/sheet'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
-import { toast } from '@/shared/utils'
+import { Textarea } from '@/shared/ui/textarea'
+import { copyToClipboard, toast } from '@/shared/utils'
 
 import AddressDisplay from './AddressDisplay.vue'
 import PointGoodsItem from './PointGoodsItem.vue'
+import { extractOrderVirtualKeys } from './pointOrderHelpers'
 import ServiceOrderPanel from './ServiceOrderPanel.vue'
 
 const props = defineProps<{
@@ -42,14 +50,21 @@ const props = defineProps<{
   loading?: boolean
 }>()
 
-const emit = defineEmits<{ selectedItem: [items: number[]] }>()
+const emit = defineEmits<{
+  selectedItem: [items: number[]]
+  updated: [orderIds: number[]]
+}>()
 
 const actionLoading = ref(false)
+const savingNote = ref(false)
 const selectedItems = ref<number[]>([])
 const detail = ref<ResponsePointOrder2OwnerModel>()
 const showDetail = ref(false)
 const draftExpressCompany = ref('')
 const draftTrackingNumber = ref('')
+const draftSellerNote = ref('')
+const showCancelDialog = ref(false)
+const cancelReasonDraft = ref('')
 const serviceDetail = ref<ResponsePointOrder2OwnerModel>()
 const showServiceDetail = ref(false)
 const page = ref(1)
@@ -129,6 +144,74 @@ watch(
 function syncExpressDraft(row?: ResponsePointOrder2OwnerModel) {
   draftExpressCompany.value = row?.expressCompany ?? ''
   draftTrackingNumber.value = row?.trackingNumber ?? ''
+  draftSellerNote.value = row?.sellerNote ?? ''
+}
+
+const detailVirtualKeys = computed(() => (detail.value ? extractOrderVirtualKeys(detail.value) : []))
+
+function canCancelOrder(order?: ResponsePointOrder2OwnerModel) {
+  if (!order || order.type === GoodsTypes.Service) return false
+  return order.status === PointOrderStatus.Pending || order.status === PointOrderStatus.Shipped
+}
+
+function openCancelDialog() {
+  cancelReasonDraft.value = ''
+  showCancelDialog.value = true
+}
+
+async function confirmCancelOrder() {
+  if (!detail.value) return
+  const target = detail.value
+  const reason = cancelReasonDraft.value.trim()
+  actionLoading.value = true
+  try {
+    await updateOrdersStatus(
+      props.orgId ? { kind: 'org', orgId: props.orgId } : { kind: 'owner' },
+      [target.id],
+      PointOrderStatus.Cancelled,
+      reason || undefined,
+    )
+    target.status = PointOrderStatus.Cancelled
+    target.cancelReason = reason || target.cancelReason
+    target.refundedAt = Date.now()
+    target.updateAt = Date.now()
+    showCancelDialog.value = false
+    emit('updated', [target.id])
+    toast.success('订单已取消，积分与库存已退回')
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : `取消订单失败: ${error}`)
+  } finally {
+    actionLoading.value = false
+  }
+}
+
+async function saveSellerNote() {
+  if (!detail.value || props.orgId) return
+  const target = detail.value
+  savingNote.value = true
+  try {
+    const res = await postApiPointUpdateOrderNote({
+      orderId: target.id,
+      note: draftSellerNote.value.trim() || null,
+    })
+    if (res.code === 200) {
+      target.sellerNote = res.data ?? null
+      draftSellerNote.value = target.sellerNote ?? ''
+      emit('updated', [target.id])
+      toast.success('内部备注已保存')
+    } else {
+      toast.error(res.message || '保存备注失败')
+    }
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : `保存备注失败: ${error}`)
+  } finally {
+    savingNote.value = false
+  }
+}
+
+async function copyText(text: string, label: string) {
+  const ok = await copyToClipboard(text)
+  if (ok) toast.success(`已复制${label}`)
 }
 
 watch(
@@ -203,6 +286,7 @@ async function updateStatus(ids: number[], status: PointOrderStatus) {
         order.updateAt = Date.now()
       }
     })
+    emit('updated', ids)
     toast.success('订单状态已更新')
   } catch (error) {
     toast.error(error instanceof Error ? error.message : `更新订单失败: ${error}`)
@@ -235,6 +319,7 @@ async function saveExpress(andMarkShipped = false) {
       target.status = PointOrderStatus.Shipped
     }
     target.updateAt = Date.now()
+    emit('updated', [target.id])
     toast.success(andMarkShipped ? '已保存物流单号并标记发货' : '物流信息已更新')
   } catch (error) {
     toast.error(error instanceof Error ? error.message : `更新物流信息失败: ${error}`)
@@ -393,11 +478,15 @@ function formatRelativeTime(time: number) {
                   {{ row.type === GoodsTypes.Physical ? '实体' : row.type === GoodsTypes.Service ? '服务' : '虚拟' }}
                 </Badge>
               </TableCell>
-              <TableCell
-                class="py-2.5 text-muted-foreground truncate max-w-28"
-                :title="row.remark"
-              >
-                {{ row.remark || '—' }}
+              <TableCell class="py-2.5 text-muted-foreground max-w-32">
+                <div class="truncate">{{ row.remark || '—' }}</div>
+                <div
+                  v-if="row.sellerNote"
+                  class="flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400 truncate mt-0.5"
+                >
+                  <StickyNote class="size-3 shrink-0" />
+                  <span class="truncate">{{ row.sellerNote }}</span>
+                </div>
               </TableCell>
               <TableCell class="py-2.5 font-mono text-[11px] text-muted-foreground truncate max-w-36">
                 {{ row.trackingNumber || (row.type === GoodsTypes.Virtual ? '无需发货' : '暂无物流') }}
@@ -520,7 +609,7 @@ function formatRelativeTime(time: number) {
             <Button
               variant="outline"
               size="icon-xs"
-              title="上一单"
+              aria-label="上一单"
               :disabled="!canPrevDetail"
               @click="stepDetailOrder(-1)"
             >
@@ -529,7 +618,7 @@ function formatRelativeTime(time: number) {
             <Button
               variant="outline"
               size="icon-xs"
-              title="下一单"
+              aria-label="下一单"
               :disabled="!canNextDetail"
               @click="stepDetailOrder(1)"
             >
@@ -602,9 +691,96 @@ function formatRelativeTime(time: number) {
               v-if="detail.remark"
               size="sm"
             >
-              <AlertTitle>订单备注</AlertTitle>
+              <AlertTitle>观众订单备注</AlertTitle>
               <AlertDescription class="text-muted-foreground">{{ detail.remark }}</AlertDescription>
             </Alert>
+
+            <Alert
+              v-if="detail.cancelReason || detail.refundedAt"
+              variant="warning"
+              size="sm"
+            >
+              <AlertTitle>取消与退分记录</AlertTitle>
+              <AlertDescription class="space-y-0.5">
+                <div v-if="detail.cancelReason">原因：{{ detail.cancelReason }}</div>
+                <div
+                  v-if="detail.refundedAt"
+                  class="font-mono text-[11px]"
+                >
+                  已于 {{ format(detail.refundedAt, 'yyyy-MM-dd HH:mm:ss') }} 退回积分并归还库存
+                </div>
+              </AlertDescription>
+            </Alert>
+
+            <!-- 已分配卡密（虚拟商品） -->
+            <div
+              v-if="detail.type === GoodsTypes.Virtual && detailVirtualKeys.length > 0"
+              class="space-y-1.5"
+            >
+              <div class="flex-between">
+                <span class="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
+                  <KeyRound class="size-3" />
+                  已发放卡密 ({{ detailVirtualKeys.length }})
+                </span>
+                <Button
+                  v-if="detailVirtualKeys.length > 1"
+                  variant="ghost"
+                  size="xs"
+                  @click="copyText(detailVirtualKeys.join('\n'), '全部卡密')"
+                >
+                  <Copy class="size-3 mr-1" />
+                  复制全部
+                </Button>
+              </div>
+              <div class="space-y-1">
+                <div
+                  v-for="(key, idx) in detailVirtualKeys"
+                  :key="`${key}-${idx}`"
+                  class="flex-between gap-2 px-2.5 py-1.5 rounded border border-border/70 bg-muted/30"
+                >
+                  <code class="font-mono text-xs break-all">{{ key }}</code>
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    aria-label="复制卡密"
+                    @click="copyText(key, '卡密')"
+                  >
+                    <Copy class="size-3" />
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 主播内部备注 -->
+            <div
+              v-if="!orgId"
+              class="space-y-1.5"
+            >
+              <span class="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
+                <StickyNote class="size-3" />
+                主播内部备注（仅自己可见）
+              </span>
+              <div class="space-y-2 p-2.5 rounded-lg border border-border/60 bg-muted/20">
+                <Textarea
+                  v-model="draftSellerNote"
+                  placeholder="记录发货备注、沟通情况等，观众不可见"
+                  :maxlength="500"
+                  rows="2"
+                />
+                <div class="flex justify-end">
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    :loading="savingNote"
+                    :disabled="draftSellerNote.trim() === (detail.sellerNote ?? '').trim()"
+                    @click="saveSellerNote"
+                  >
+                    <Save class="size-3 mr-1" />
+                    保存备注
+                  </Button>
+                </div>
+              </div>
+            </div>
 
             <Alert
               size="sm"
@@ -671,7 +847,17 @@ function formatRelativeTime(time: number) {
           </div>
         </ScrollArea>
 
-        <SheetFooter class="px-5 py-3 border-t border-border/70 bg-muted/20">
+        <SheetFooter class="px-5 py-3 border-t border-border/70 bg-muted/20 flex-wrap gap-2">
+          <Button
+            v-if="canCancelOrder(detail)"
+            variant="outline"
+            class="text-destructive border-destructive/40 hover:bg-destructive/10 mr-auto"
+            :disabled="loading"
+            @click="openCancelDialog"
+          >
+            取消并退分
+          </Button>
+
           <Popconfirm
             v-if="previousStatus(detail) !== null"
             :title="`确认将订单 #${detail.id} 从「${statusMeta[detail.status].label}」改为「${statusMeta[previousStatus(detail)!].label}」？`"
@@ -714,13 +900,58 @@ function formatRelativeTime(time: number) {
       </SheetContent>
     </Sheet>
 
+    <!-- 取消并退分确认弹窗 -->
+    <Dialog v-model:open="showCancelDialog">
+      <DialogContent class="sm:max-w-sm p-4 space-y-3">
+        <DialogHeader class="pb-2 border-b border-border/60">
+          <DialogTitle class="text-sm">取消订单并退回积分 · #{{ detail?.id }}</DialogTitle>
+        </DialogHeader>
+        <div class="space-y-2.5 text-xs">
+          <Alert
+            variant="warning"
+            size="sm"
+          >
+            <AlertDescription>
+              确认取消后将自动退回该订单消耗的积分并归还对应礼物库存，同时通知观众。此操作不可撤销。
+            </AlertDescription>
+          </Alert>
+          <Input
+            v-model="cancelReasonDraft"
+            placeholder="取消原因（可选，将展示给观众）"
+            maxlength="200"
+          />
+        </div>
+        <DialogFooter class="pt-2 border-t border-border/60">
+          <Button
+            variant="outline"
+            :disabled="actionLoading"
+            @click="showCancelDialog = false"
+          >
+            返回
+          </Button>
+          <Button
+            variant="destructive"
+            :loading="actionLoading"
+            @click="confirmCancelOrder"
+          >
+            确认取消并退分
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
     <ServiceOrderPanel
       v-if="serviceDetail"
       v-model:show="showServiceDetail"
       :order="serviceDetail"
       :org-id="props.orgId"
       role="owner"
-      @updated="(updated) => Object.assign(serviceDetail!, updated)"
+      @updated="
+        (updated) => {
+          Object.assign(serviceDetail!, updated)
+          emit('updated', [updated.id])
+        }
+      "
     />
   </div>
 </template>

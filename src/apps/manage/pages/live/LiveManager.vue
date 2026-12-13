@@ -278,7 +278,11 @@ onBeforeUnmount(() => {
         variant="default"
       >
         <AlertTitle>未认证</AlertTitle>
-        <AlertDescription> 尚未进行 Bilibili 认证，请先在认证中心完成账号绑定。 </AlertDescription>
+        <AlertDescription>
+          <Button variant="outline" @click="$router.push({ name: 'manage-index', query: { tab: 'info', action: 'bind-bili' } })">
+            前往绑定身份码
+          </Button>
+        </AlertDescription>
       </Alert>
 
       <Alert

@@ -3,6 +3,7 @@ import type { Component } from 'vue'
 export type ObsCategory = 'all' | 'input' | 'widget' | 'utility' | 'interactive'
 
 export type ObsComponentStatus = 'ready' | 'beta' | 'planned'
+export type ObsLiveEventType = 'danmaku' | 'gift' | 'sc' | 'guard' | 'follow' | 'like'
 
 export interface ObsCategoryMeta {
   id: ObsCategory
@@ -18,6 +19,7 @@ export interface ObsComponentResolution {
 }
 
 export interface ObsComponentDefinition {
+  liveEvents?: readonly ObsLiveEventType[]
   /** 唯一组件 ID，用作路由和参数标识，例如 'gamepad' */
   id: string
   /** 组件显示名称，例如 '游戏手柄投屏' */

@@ -4,6 +4,7 @@ import type { ObsComponentDefinition } from '../types'
 
 export const giftBoardComponent: ObsComponentDefinition = {
   id: 'gift-board',
+  liveEvents: ['gift', 'sc', 'guard'],
   name: '本场感谢榜与舰长墙 (Gift Board)',
   shortDescription: '本场投喂排行 Top 1 Boss 置顶、实时投喂合并感谢流与本场大航海舰长墙，支持定时轮播',
   description:

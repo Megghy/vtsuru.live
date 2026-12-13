@@ -4,6 +4,7 @@ import type { ObsComponentDefinition } from '../types'
 
 export const mysteryBoxComponent: ObsComponentDefinition = {
   id: 'mystery-box',
+  liveEvents: ['gift'],
   name: '盲盒拆盒与盈亏统计 (Mystery Box Tracker)',
   shortDescription: '自动捕获直播间盲盒礼物，实时统计总拆盒数、盈亏账单、出货明细与欧皇/非酋榜',
   description:

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Download as ArrowDownload24Regular, RefreshCw as ArrowSync24Regular } from 'lucide-vue-next'
+import { Download as ArrowDownload24Regular, RefreshCw as ArrowSync24Regular, Search } from 'lucide-vue-next'
 import { format } from 'date-fns'
 import { saveAs } from 'file-saver'
 import { computed, onMounted, ref } from 'vue'
@@ -12,6 +12,7 @@ import AccountPageHeader from '@/apps/account/components/AccountPageHeader.vue'
 import PointHistoryCard from '@/domains/points/PointHistoryCard.vue'
 import { Button } from '@/shared/ui/button'
 import { DateRangePicker } from '@/shared/ui/date-picker'
+import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Spin } from '@/shared/ui/spin'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
@@ -27,6 +28,7 @@ let generation = 0
 let request: { generation: number; promise: Promise<void> } | undefined
 
 const streamer = ref<string | null>(null)
+const keyword = ref('')
 const direction = ref<'all' | 'increase' | 'decrease'>('all')
 const startDateStr = ref('')
 const endDateStr = ref('')
@@ -38,15 +40,23 @@ const dateRange = computed<[number, number] | null>(() => {
   return [start, end]
 })
 
-const filteredHistories = computed(() =>
-  histories.value.filter((item) => {
+const filteredHistories = computed(() => {
+  const kw = keyword.value.trim().toLowerCase()
+  return histories.value.filter((item) => {
     const matchesStreamer = !streamer.value || item.extra?.user?.name === streamer.value
     const matchesDirection =
       direction.value === 'all' || (direction.value === 'increase' ? item.point > 0 : item.point < 0)
     const matchesDate = !dateRange.value || (item.createAt >= dateRange.value[0] && item.createAt <= dateRange.value[1])
-    return matchesStreamer && matchesDirection && matchesDate
-  }),
-)
+    const matchesKeyword =
+      !kw ||
+      (item.extra?.user?.name?.toLowerCase().includes(kw) ?? false) ||
+      (item.extra?.goods?.name?.toLowerCase().includes(kw) ?? false) ||
+      (item.extra?.reason?.toLowerCase().includes(kw) ?? false) ||
+      (item.extra?.remark?.toLowerCase().includes(kw) ?? false) ||
+      (item.extra?.danmaku?.msg?.toLowerCase().includes(kw) ?? false)
+    return matchesStreamer && matchesDirection && matchesDate && matchesKeyword
+  })
+})
 
 const streamerOptions = computed(() =>
   [...new Set(histories.value.map((item) => item.extra?.user?.name).filter((name): name is string => !!name))]
@@ -136,6 +146,7 @@ function reset() {
   loaded.value = false
   loading.value = false
   streamer.value = null
+  keyword.value = ''
   direction.value = 'all'
   startDateStr.value = ''
   endDateStr.value = ''
@@ -191,10 +202,17 @@ onMounted(() => void loadHistories())
     <template v-else>
       <AccountDataPanel :stats="stats">
         <template #toolbar>
-          <div
-            class="history-toolbar flex flex-wrap items-center justify-between gap-3 p-3 bg-muted/20 border-b border-border/60 text-xs"
-          >
+          <div class="history-toolbar flex flex-wrap items-center justify-between gap-3 text-xs">
             <div class="history-filters flex flex-wrap items-center gap-2">
+              <div class="relative w-44">
+                <Search class="size-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+                <Input
+                  v-model="keyword"
+                  placeholder="搜索礼物、备注或主播"
+                  class="pl-8"
+                />
+              </div>
+
               <Select
                 :model-value="streamer || 'all'"
                 @update:model-value="streamer = $event === 'all' ? null : String($event)"

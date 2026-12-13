@@ -4,6 +4,7 @@ import type { ObsComponentDefinition } from '../types'
 
 export const emoteHypeComponent: ObsComponentDefinition = {
   id: 'emote-hype',
+  liveEvents: ['danmaku', 'gift', 'sc', 'like'],
   name: '氛围热度槽与表情喷泉 (Hype Meter & Emote Wall)',
   shortDescription: '弹幕/礼物驱动的实时热度充能槽与 Canvas 2D 抛物线表情喷泉，满槽触发高能脉冲',
   description:

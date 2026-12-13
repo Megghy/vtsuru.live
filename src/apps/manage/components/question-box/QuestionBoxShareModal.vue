@@ -2,16 +2,15 @@
 import { snapdom } from '@zumer/snapdom'
 import { saveAs } from 'file-saver'
 import QrcodeVue from 'qrcode.vue'
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 
 import { useAccount } from '@/api/account'
-import { CURRENT_HOST } from '@/shared/config'
+import { buildUserPublicUrl } from '@/domains/user-page/publicLinks'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { FormField } from '@/shared/ui/form-field'
-import { Input } from '@/shared/ui/input'
 import { Separator } from '@/shared/ui/separator'
-import { copyToClipboard, useMessage } from '@/shared/utils'
+import { useMessage } from '@/shared/utils'
 import { useQuestionBox } from '@/domains/question-box/useQuestionBox'
 
 const show = defineModel<boolean>('show', { required: true })
@@ -21,14 +20,10 @@ const message = useMessage()
 
 const shareCardRef = useTemplateRef<HTMLElement>('shareCardRef')
 const qrWrapRef = useTemplateRef<HTMLElement>('qrWrapRef')
-const selectedShareTag = ref<string>('')
-
+const selectedShareTag = defineModel<string>('tag', { required: true })
 const modalShareUrl = computed(() => {
-  const name = accountInfo.value?.name
-  if (!name) return ''
-  const baseHost = CURRENT_HOST.endsWith('/') ? CURRENT_HOST : `${CURRENT_HOST}/`
-  const base = `${baseHost}@${encodeURIComponent(name)}/question-box`
-  return selectedShareTag.value ? `${base}?tag=${encodeURIComponent(selectedShareTag.value)}` : base
+  const base = buildUserPublicUrl(accountInfo.value, 'question-box')
+  return selectedShareTag.value === '__none__' ? base : `${base}?tag=${encodeURIComponent(selectedShareTag.value)}`
 })
 
 function saveShareImage() {
@@ -119,26 +114,9 @@ function saveQRCode() {
             { label: '不附加话题', value: '__none__' },
             ...useQB.tags.filter((t) => t.visiable).map((t) => ({ label: `#${t.name}`, value: t.name })),
           ]"
-          :model-value="selectedShareTag || '__none__'"
-          @change="selectedShareTag = $event === '__none__' ? '' : String($event)"
+          :model-value="selectedShareTag"
+          @change="selectedShareTag = String($event)"
         />
-
-        <FormField label="分享链接">
-          <div class="flex items-center gap-2">
-            <Input
-              :model-value="modalShareUrl"
-              readonly
-              class="font-mono flex-1"
-            />
-            <Button
-              variant="outline"
-              :disabled="!modalShareUrl"
-              @click="copyToClipboard(modalShareUrl)"
-            >
-              复制
-            </Button>
-          </div>
-        </FormField>
 
         <Separator />
 

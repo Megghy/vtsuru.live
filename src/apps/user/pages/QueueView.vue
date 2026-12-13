@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { getEnabledUserFunctions } from '@/domains/user-page/featureMeta'
+import { useAccount } from '@/api/account'
+import { FunctionTypes } from '@/api/generated/model'
 import { RotateCw, TrendingUp, Undo2, UserPlus, Users } from 'lucide-vue-next'
 import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
@@ -29,6 +32,9 @@ const LAST_NOTE_STORAGE_KEY = 'vtsuru:queue:lastNote'
 const props = defineProps<{
   userInfo: ResponseUserInfo | undefined
 }>()
+const accountInfo = useAccount()
+const isOwner = computed(() => Boolean(props.userInfo?.id && props.userInfo.id === accountInfo.value.id))
+const featureEnabled = computed(() => getEnabledUserFunctions(props.userInfo).has(FunctionTypes.Queue))
 
 const message = useMessage()
 const biliAuth = useBiliAuth()
@@ -144,7 +150,7 @@ let queueReqSeq = 0
 
 async function refreshUserPoints() {
   const seq = ++pointsReqSeq
-  if (!props.userInfo?.id || !biliAuth.isAuthed) {
+  if (!featureEnabled.value || !props.userInfo?.id || !biliAuth.isAuthed) {
     userPoints.value = null
     return
   }
@@ -154,7 +160,7 @@ async function refreshUserPoints() {
 }
 
 async function fetchQueueState() {
-  const targetId = props.userInfo?.id
+  const targetId = featureEnabled.value && props.userInfo?.id
   if (!targetId) return
   const seq = ++queueReqSeq
   isLoading.value = true
@@ -178,7 +184,7 @@ async function fetchQueueState() {
 }
 
 async function handleJoinQueue() {
-  if (!props.userInfo?.id) return
+  if (!featureEnabled.value || !props.userInfo?.id) return
   if (!biliAuth.isAuthed) {
     message.warning('请先绑定 B 站账号后再加入排队')
     return
@@ -214,7 +220,7 @@ async function handleJoinQueue() {
 }
 
 async function handlePriority(item: ResponseQueueModel) {
-  if (!props.userInfo?.id) return
+  if (!featureEnabled.value || !props.userInfo?.id) return
   if (!biliAuth.isAuthed) {
     message.warning('请先绑定 B 站账号后再使用积分插队')
     return
@@ -239,7 +245,7 @@ async function handlePriority(item: ResponseQueueModel) {
 }
 
 async function handleCancelSelf(item: ResponseQueueModel) {
-  if (!props.userInfo?.id) return
+  if (!featureEnabled.value || !props.userInfo?.id) return
   cancellingId.value = item.id
   try {
     const headers = Object.fromEntries(await biliAuth.getBiliAuthHeaders())
@@ -277,7 +283,7 @@ function formatFromLabel(from: QueueFrom) {
 
 const { on: onQueueRealtime } = useObsRealtimeSync({
   topic: () => (props.userInfo?.id ? `obs:display:queue:${props.userInfo.id}` : ''),
-  active: () => isPageActive.value,
+  active: () => featureEnabled.value && isPageActive.value,
   visible: () => isPageActive.value,
   onSync: () => {
     void fetchQueueState()
@@ -288,7 +294,7 @@ onQueueRealtime('Changed', () => {
 })
 
 watch(
-  () => [props.userInfo?.id, biliAuth.isAuthed] as const,
+  () => [featureEnabled.value && props.userInfo?.id, biliAuth.isAuthed] as const,
   () => {
     void fetchQueueState()
     void refreshUserPoints()
@@ -317,7 +323,15 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="max-w-4xl mx-auto space-y-4 py-4 px-2 sm:px-0">
+  <div v-if="!featureEnabled" class="min-w-0 flex flex-col items-center gap-3 py-12 text-muted-foreground">
+    <template v-if="userInfo">
+      <p>直播排队暂未开放</p>
+      <Button v-if="isOwner" as-child variant="outline">
+        <RouterLink :to="{ name: 'manage-liveQueue' }">前往后台开启</RouterLink>
+      </Button>
+    </template>
+  </div>
+  <div v-else class="max-w-4xl mx-auto space-y-4 py-4 px-2 sm:px-0">
     <Card class="shadow-xs">
       <CardHeader class="pb-3 border-b border-border/60">
         <div class="flex-between flex-wrap gap-3">

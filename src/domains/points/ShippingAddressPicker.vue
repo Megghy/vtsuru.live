@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Plus as Add24Regular, RefreshCw as ArrowSync24Regular } from 'lucide-vue-next'
-import { computed, ref } from 'vue'
+import { Loader2, Plus as Add24Regular, RefreshCw as ArrowSync24Regular } from 'lucide-vue-next'
+import { computed, ref, watch } from 'vue'
 
 import type { ShippingAddressInfo } from '@/api/generated/model'
 import { postApiPointUserUpdateAddress } from '@/api/generated/point/point'
@@ -23,8 +23,47 @@ const addressList = computed(() => biliAuth.value.address ?? [])
 
 const showModal = ref(false)
 const saving = ref(false)
+const loadingAreas = ref(false)
 const current = ref<ShippingAddressInfo>({} as ShippingAddressInfo)
 const userAgree = ref(false)
+const lastSelectedAddressId = usePersistedStorage<string>('vtsuru:point:last-address-id', '')
+
+function applyDefaultSelection() {
+  const list = addressList.value
+  if (!list.length) {
+    selected.value = undefined
+    return
+  }
+  if (selected.value) {
+    const matched = list.find((a) => String(a.id) === String(selected.value?.id))
+    if (matched) {
+      if (matched !== selected.value) {
+        selected.value = matched
+      }
+      return
+    }
+  }
+  const remembered = lastSelectedAddressId.value
+    ? list.find((a) => String(a.id) === lastSelectedAddressId.value)
+    : undefined
+  selected.value = remembered ?? list[0]
+}
+
+watch(
+  addressList,
+  () => {
+    applyDefaultSelection()
+  },
+  { immediate: true },
+)
+
+watch(selected, (val) => {
+  if (val?.id) {
+    lastSelectedAddressId.value = String(val.id)
+  } else if (addressList.value.length > 0) {
+    applyDefaultSelection()
+  }
+})
 
 interface AreaData {
   [province: string]: { [city: string]: { [district: string]: string[] } }
@@ -33,10 +72,19 @@ interface AreaData {
 const areas = usePersistedStorage<{ createAt: number; data: AreaData }>('Data.Areas', { createAt: 0, data: {} })
 
 async function getArea() {
-  if (areas.value && Date.now() - areas.value.createAt < 1000 * 60 * 60 * 24 * 7) return
-  const res = await fetch('https://oss.suki.club/vtsuru/area_data.json')
-  if (!res.ok) throw new Error('获取地区数据失败')
-  areas.value = { createAt: Date.now(), data: await res.json() }
+  if (areas.value && Date.now() - areas.value.createAt < 1000 * 60 * 60 * 24 * 7 && Object.keys(areas.value.data ?? {}).length > 0) {
+    return
+  }
+  loadingAreas.value = true
+  try {
+    const res = await fetch('https://oss.suki.club/vtsuru/area_data.json')
+    if (!res.ok) throw new Error('获取地区数据失败')
+    areas.value = { createAt: Date.now(), data: await res.json() }
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : '加载省市区数据失败')
+  } finally {
+    loadingAreas.value = false
+  }
 }
 
 const toOptions = (obj?: object | string[]) => (Array.isArray(obj) ? obj : Object.keys(obj ?? {}))
@@ -71,7 +119,9 @@ function validate() {
   if (!a.province || !a.city || !a.district) return '请选择完整的省市区'
   if (!a.address?.trim()) return '请输入详细地址'
   if (!a.name?.trim()) return '请输入联系人姓名'
-  if (!a.phone) return '请输入联系电话'
+  const phoneText = a.phone ? String(a.phone).trim() : ''
+  if (!phoneText) return '请输入联系电话'
+  if (!/^\d{7,15}$/.test(phoneText)) return '请输入有效的联系电话（7-15位数字）'
   if (!userAgree.value) return '请确认信息真实有效'
   return ''
 }
@@ -160,6 +210,13 @@ async function save() {
       </DialogHeader>
 
       <div class="space-y-3 text-xs">
+        <div
+          v-if="loadingAreas"
+          class="flex items-center gap-2 text-muted-foreground py-1"
+        >
+          <Loader2 class="size-3.5 animate-spin" />
+          <span>正在加载省市区数据...</span>
+        </div>
         <div class="grid grid-cols-2 gap-2">
           <FormField
             v-for="field in [

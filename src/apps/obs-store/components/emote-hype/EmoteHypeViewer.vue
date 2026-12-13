@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ObsLiveStatus from '../store/ObsLiveStatus.vue'
+import { useLiveTracking } from '../../sync/useLiveTracking'
 import { Flame, RotateCcw, Sparkles, Zap } from 'lucide-vue-next'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -49,7 +51,7 @@ const { state, updateState, sendAction, currentHash, isSyncing, lastSyncError, h
     role: 'controller',
   })
 
-const autoTrackEvents = ref(false)
+const autoTrackEvents = useLiveTracking('emote-hype', channelId)
 const seenEventIds = new Set<string>()
 const burstTimers = new Set<ReturnType<typeof setTimeout>>()
 
@@ -147,14 +149,13 @@ watch(autoTrackEvents, async (enabled) => {
     danmakuClient.onEvent('all', handleIncomingEvent)
     try {
       await danmakuClient.ensureOpenlive()
-      toast.success('已开启直播间氛围热度追踪')
     } catch {
       toast.warning('互动监听已挂起（请先在弹幕姬或中控台连接直播间）')
     }
   } else {
     danmakuClient.offEvent('all', handleIncomingEvent)
   }
-})
+}, { immediate: true })
 
 function simulateWave() {
   for (let i = 0; i < 5; i++) {
@@ -213,6 +214,7 @@ onUnmounted(() => {
     @retry="retry"
   >
     <template #controls>
+      <ObsLiveStatus />
       <SettingRow
         v-model="autoTrackEvents"
         title="自动监听弹幕 / 礼物 / SC / 点赞"

@@ -8,6 +8,7 @@ import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { ImagePreview } from '@/shared/ui/image-preview'
 import { Separator } from '@/shared/ui/separator'
+import { SettingRow } from '@/shared/ui/setting-row'
 import { Textarea } from '@/shared/ui/textarea'
 import { useMessage } from '@/shared/utils'
 import { useQuestionBox } from '@/domains/question-box/useQuestionBox'
@@ -26,6 +27,7 @@ const useQB = useQuestionBox()
 const message = useMessage()
 
 const replyMessage = ref('')
+const publishReply = ref(false)
 const pendingImages = ref<PendingImage[]>([])
 const fileInputRef = ref<HTMLInputElement>()
 const threadContext = computed(() => (useQB.currentQuestion ? useQB.threadContext(useQB.currentQuestion) : []))
@@ -43,6 +45,7 @@ function revokePendingImages() {
 
 watch(show, (open) => {
   if (open && useQB.currentQuestion) {
+    publishReply.value = false
     revokePendingImages()
     const savedDraft = localStorage.getItem(draftKey(useQB.currentQuestion.id))
     replyMessage.value = savedDraft ?? useQB.currentQuestion.answer?.message ?? ''
@@ -115,7 +118,9 @@ function applyQuickPhrase(phrase: string) {
 
 async function submitReply() {
   if (!useQB.currentQuestion || !replyMessage.value.trim() || useQB.isRepling) return
-  const targetId = useQB.currentQuestion.id
+  const question = useQB.currentQuestion
+  const targetId = question.id
+  const shouldPublish = publishReply.value && !question.isPublic && question.senderAllowsPublic !== false
   const ok = await useQB.reply(
     targetId,
     replyMessage.value.trim(),
@@ -125,6 +130,10 @@ async function submitReply() {
     localStorage.removeItem(draftKey(targetId))
     revokePendingImages()
     show.value = false
+    if (shouldPublish) {
+      const updated = useQB.recieveQuestions.find((item) => item.id === targetId)
+      if (updated && !updated.isPublic) await useQB.setPublic(updated, true)
+    }
   }
 }
 
@@ -286,6 +295,15 @@ onBeforeUnmount(revokePendingImages)
           </div>
         </div>
 
+        <SettingRow
+          v-if="!useQB.currentQuestion.isPublic"
+          v-model="publishReply"
+          type="switch"
+          variant="compact"
+          title="同时设为公开展示"
+          :disabled="useQB.currentQuestion.senderAllowsPublic === false || useQB.isRepling"
+          :description="useQB.currentQuestion.senderAllowsPublic === false ? '提问者选择了不公开' : undefined"
+        />
         <DialogFooter class="flex-between sm:justify-between w-full pt-2">
           <span class="text-[11px] text-muted-foreground">按 Ctrl + Enter 快捷发送</span>
           <div class="flex items-center gap-2">

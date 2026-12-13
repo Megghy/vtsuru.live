@@ -4,6 +4,10 @@ COPY package.json bun.lockb ./
 COPY patches ./patches
 RUN bun install --frozen-lockfile
 COPY . .
+ARG BUILD_VERSION=""
+ARG BUILD_TIME=""
+ENV BUILD_VERSION=${BUILD_VERSION}
+ENV BUILD_TIME=${BUILD_TIME}
 RUN bun run build
 
 FROM caddy:alpine

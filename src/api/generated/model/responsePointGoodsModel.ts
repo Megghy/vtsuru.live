@@ -10,22 +10,22 @@ import type { GoodsSalePhase } from './goodsSalePhase'
 import type { GoodsStatus } from './goodsStatus'
 import type { GoodsTypes } from './goodsTypes'
 import type { GuardLevel } from './guardLevel'
+import type { ResponseGoodsPreviewModel } from './responseGoodsPreviewModel'
 import type { ResponseSubPointGoodsModel } from './responseSubPointGoodsModel'
 import type { ServiceConfigData } from './serviceConfigData'
 import type { TempRequestGoodsSetting } from './tempRequestGoodsSetting'
 import type { VirtualAttachmentModel } from './virtualAttachmentModel'
 import type { VirtualKeySelectionMode } from './virtualKeySelectionMode'
+import type { VirtualKeyUsageRecord } from './virtualKeyUsageRecord'
 
 export interface ResponsePointGoodsModel {
   /** @nullable */
   content?: string | null
-  /** @nullable */
-  collectUrl?: string | null
-  embedCollectUrl: boolean
   setting: TempRequestGoodsSetting
-  serviceConfig?: ServiceConfigData
   /** @nullable */
   virtualKeys?: string[] | null
+  /** @nullable */
+  consumedVirtualKeys?: VirtualKeyUsageRecord[] | null
   keySelectionMode: VirtualKeySelectionMode
   /** @nullable */
   privateAttachments?: VirtualAttachmentModel[] | null
@@ -61,12 +61,17 @@ export interface ResponsePointGoodsModel {
   /** @nullable */
   maxSubItemSelections?: number | null
   createAt: number
+  /** @nullable */
+  collectUrl?: string | null
+  embedCollectUrl: boolean
+  serviceConfig?: ServiceConfigData
   canFreeBuy: boolean
   hasGuardFreePrivilege: boolean
   allowGuardLevel: GuardLevel
   grantOnly: boolean
   showGrantOnlyInShop: boolean
   cover?: APIFileModel
+  previews: ResponseGoodsPreviewModel[]
   purchasedCount: number
   soldCount: number
   hasPurchased: boolean

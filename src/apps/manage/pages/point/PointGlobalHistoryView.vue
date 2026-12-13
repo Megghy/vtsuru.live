@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { RefreshCw, Search } from 'lucide-vue-next'
+import { Download, RefreshCw, Search } from 'lucide-vue-next'
 import { useDebounceFn } from '@vueuse/core'
 import { format } from 'date-fns'
+import { saveAs } from 'file-saver'
 import { computed, onMounted, ref, watch } from 'vue'
 
+import { useAccount } from '@/api/account'
 import { PointFrom, type ResponseGlobalPointHistoriesResult } from '@/api/generated/model'
 import { getApiPointHistories } from '@/api/generated/point/point'
 import { Badge } from '@/shared/ui/badge'
@@ -15,11 +17,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Spin } from '@/shared/ui/spin'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { toast } from '@/shared/utils'
+import { objectsToCSV, toast } from '@/shared/utils'
 
 type QuickRange = 'all' | 'today' | '7d' | '30d'
 
+const accountInfo = useAccount()
 const isLoading = ref(false)
+const isExporting = ref(false)
 const page = ref(1)
 const pageSize = ref(30)
 const fromFilter = ref<string>('all')
@@ -136,6 +140,55 @@ function getSourceMeta(from: PointFrom) {
   }
 }
 
+async function exportHistoriesCsv() {
+  isExporting.value = true
+  try {
+    const startMs = startDateInput.value ? new Date(`${startDateInput.value}T00:00:00`).getTime() : undefined
+    const endMs = endDateInput.value ? new Date(`${endDateInput.value}T23:59:59.999`).getTime() : undefined
+    const allItems: ResponseGlobalPointHistoriesResult['items'] = []
+    const fetchPageSize = 100
+    for (let p = 1; p <= 20; p++) {
+      const res = await getApiPointHistories({
+        page: p,
+        pageSize: fetchPageSize,
+        from: fromFilter.value === 'all' ? undefined : (Number(fromFilter.value) as PointFrom),
+        keyword: debouncedKeyword.value.trim() || undefined,
+        startTime: startMs && Number.isFinite(startMs) ? startMs : undefined,
+        endTime: endMs && Number.isFinite(endMs) ? endMs : undefined,
+      })
+      if (res.code !== 200 || !res.data) {
+        toast.error(res.message || '导出流水失败')
+        return
+      }
+      allItems.push(...res.data.items)
+      if (allItems.length >= res.data.total || res.data.items.length < fetchPageSize) break
+    }
+    if (!allItems.length) {
+      toast.warning('当前筛选条件下暂无可导出的流水')
+      return
+    }
+    const csv = objectsToCSV(
+      allItems.map((item) => ({
+        时间: format(item.createAt, 'yyyy-MM-dd HH:mm:ss'),
+        观众: item.userName,
+        来源: getSourceMeta(item.from).label,
+        变动积分: Number(item.point.toFixed(2)),
+        详情: item.goodsName ? `兑换「${item.goodsName}」` : (item.reason ?? ''),
+      })),
+    )
+    const bom = new Uint8Array([0xef, 0xbb, 0xbf])
+    saveAs(
+      new Blob([bom, new TextEncoder().encode(csv)], { type: 'text/csv;charset=utf-8;' }),
+      `积分流水_${accountInfo.value?.name ?? ''}_${format(Date.now(), 'yyyy-MM-dd_HHmm')}.csv`,
+    )
+    toast.success(`已导出 ${allItems.length} 条积分流水`)
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : '导出流水失败')
+  } finally {
+    isExporting.value = false
+  }
+}
+
 onMounted(() => {
   void loadHistories()
 })
@@ -232,14 +285,24 @@ onMounted(() => {
         </div>
       </div>
 
-      <Button
-        variant="outline"
-        :loading="isLoading"
-        @click="loadHistories"
-      >
-        <RefreshCw class="size-3.5 mr-1" />
-        刷新
-      </Button>
+      <div class="flex items-center gap-2">
+        <Button
+          variant="outline"
+          :loading="isExporting"
+          @click="exportHistoriesCsv"
+        >
+          <Download class="size-3.5 mr-1" />
+          导出 CSV
+        </Button>
+        <Button
+          variant="outline"
+          :loading="isLoading"
+          @click="loadHistories"
+        >
+          <RefreshCw class="size-3.5 mr-1" />
+          刷新
+        </Button>
+      </div>
     </div>
 
     <!-- 流水列表 -->

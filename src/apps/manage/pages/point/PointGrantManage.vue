@@ -3,6 +3,7 @@ import {
   AlertCircle,
   CheckCircle2,
   Clock,
+  Download,
   Edit3,
   Gift,
   Plus,
@@ -14,6 +15,9 @@ import {
   Trash2,
   Undo2,
 } from 'lucide-vue-next'
+import { useDebounceFn } from '@vueuse/core'
+import { format } from 'date-fns'
+import { saveAs } from 'file-saver'
 import { computed, onMounted, ref, watch } from 'vue'
 
 import type { ResponsePointGoodModel } from '@/api/client-types'
@@ -51,18 +55,20 @@ import { Switch } from '@/shared/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
-import { toast } from '@/shared/utils'
+import { objectsToCSV, toast } from '@/shared/utils'
 
 import PointManualGrantDialog from './PointManualGrantDialog.vue'
 
 const props = defineProps<{
   goodsList: ResponsePointGoodModel[]
   pendingRuleGoodsId?: number | null
+  refreshTick?: number
 }>()
 
 const emit = defineEmits<{
   statsChange: [stats: { unclaimed: number; failed: number }]
   goodsStockChanged: []
+  createGoods: []
   consumedPendingRuleGoods: []
 }>()
 
@@ -351,9 +357,74 @@ function formatDateTime(ts?: number | null) {
 
 const totalPages = computed(() => Math.max(1, Math.ceil(grantsData.value.total / pageSize)))
 
+const debouncedKeywordLoad = useDebounceFn(() => {
+  void loadGrants(true)
+}, 300)
+
+watch(keyword, () => {
+  debouncedKeywordLoad()
+})
+
 watch([statusFilter, sourceFilter], () => {
   void loadGrants(true)
 })
+
+watch(
+  () => props.refreshTick,
+  (next, prev) => {
+    if (next !== prev) void refreshAll()
+  },
+)
+
+const isExportingGrants = ref(false)
+
+async function exportGrantsCsv() {
+  isExportingGrants.value = true
+  try {
+    const allItems: OwnerGrantRecordModel[] = []
+    const fetchPageSize = 100
+    for (let p = 1; p <= 20; p++) {
+      const data = await fetchOwnerGrants({
+        status: statusFilter.value === 'all' ? undefined : (Number(statusFilter.value) as RewardGrantStatus),
+        source: sourceFilter.value === 'all' ? undefined : (Number(sourceFilter.value) as RewardGrantSource),
+        keyword: keyword.value.trim() || undefined,
+        page: p,
+        pageSize: fetchPageSize,
+      })
+      allItems.push(...data.items)
+      if (allItems.length >= data.total || data.items.length < fetchPageSize) break
+    }
+    if (!allItems.length) {
+      toast.warning('暂无可导出的发放记录')
+      return
+    }
+    const csv = objectsToCSV(
+      allItems.map((row) => ({
+        接收观众: row.receiverName,
+        UID: row.uId ?? '',
+        认证状态: row.isAuthed ? '已认证' : '未认证',
+        礼物: row.subItemName ? `${row.goodsName} · ${row.subItemName}` : row.goodsName,
+        数量: row.quantity,
+        来源: row.source === RewardGrantSource.GuardAuto ? '上舰自动' : '手动发放',
+        状态: statusMeta(row.status).label,
+        关联订单: row.orderId ? `#${row.orderId}` : '',
+        发放时间: formatDateTime(row.createAt),
+        领取时间: formatDateTime(row.claimedAt),
+        备注: row.remark ?? '',
+      })),
+    )
+    const bom = new Uint8Array([0xef, 0xbb, 0xbf])
+    saveAs(
+      new Blob([bom, new TextEncoder().encode(csv)], { type: 'text/csv;charset=utf-8;' }),
+      `定向发放记录_${format(Date.now(), 'yyyy-MM-dd_HHmm')}.csv`,
+    )
+    toast.success(`已导出 ${allItems.length} 条发放记录`)
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : '导出发放记录失败')
+  } finally {
+    isExportingGrants.value = false
+  }
+}
 
 onMounted(() => {
   void refreshAll()
@@ -571,6 +642,15 @@ onMounted(() => {
               <SelectItem :value="String(RewardGrantSource.Manual)">手动发放</SelectItem>
             </SelectContent>
           </Select>
+
+          <Button
+            variant="outline"
+            :loading="isExportingGrants"
+            @click="exportGrantsCsv"
+          >
+            <Download class="size-3.5 mr-1" />
+            导出 CSV
+          </Button>
 
           <Button
             variant="outline"
@@ -827,7 +907,11 @@ onMounted(() => {
               label="关联积分礼物"
               required
             >
-              <Select v-model="ruleForm.goodsId">
+              <Button v-if="!selectableGoods.length" variant="outline" @click="emit('createGoods')">
+                <Gift class="size-3.5" />
+                新建礼物
+              </Button>
+              <Select v-else v-model="ruleForm.goodsId">
                 <SelectTrigger class="w-full">
                   <SelectValue placeholder="选择积分礼物" />
                 </SelectTrigger>

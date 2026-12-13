@@ -224,7 +224,9 @@ export function useScheduleWeekDialogs({
       const others = schedules.value.filter((s) => s.year !== saved.year || s.week !== saved.week)
       schedules.value = sortSchedules([...others, saved])
       if (day !== null) {
-        updateScheduleModel.value = cloneWeek(saved)
+        const days = [...draft.days]
+        days[day] = cloneWeek(saved).days[day]
+        updateScheduleModel.value = { ...saved, days }
         ensureDayInitialized(updateScheduleModel.value, day)
       }
       message.success('已保存')

@@ -189,7 +189,7 @@ watch(
         <RouterLink
           v-for="item in goods"
           :key="item.id"
-          :to="{ name: 'user-goods', params: { id: props.userInfo?.name } }"
+          :to="{ name: 'user-goods', params: { id: props.userInfo?.name }, query: { goodsId: String(item.id) } }"
           class="border border-border rounded-inner bg-muted/40 overflow-hidden text-foreground no-underline transition hover:border-primary hover:bg-card @max-[380px]:grid @max-[380px]:grid-cols-[112px_minmax(0,1fr)]"
         >
           <div

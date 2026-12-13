@@ -17,7 +17,8 @@ import { onAssistantProposalExecuted } from '@/domains/assistant/events/assistan
 import BiliLiveReservePanel from '@/domains/live-reserve/BiliLiveReservePanel.vue'
 import { getISOWeekStart } from '@/domains/schedule/templates/scheduleTemplateUtils'
 import { ScheduleTemplateMap } from '@/domains/templates/templates'
-import { CURRENT_HOST, SCHEDULE_API_URL } from '@/shared/config'
+import { SCHEDULE_API_URL } from '@/shared/config'
+import { buildUserPublicUrl } from '@/domains/user-page/publicLinks'
 import {
   AlertDialog,
   AlertDialogTrigger,
@@ -64,9 +65,7 @@ const schedules = ref<ResponseScheduleModel[]>([])
 const message = useMessage()
 
 const isLoading = ref(true)
-const schedulePageUrl = computed(() =>
-  accountInfo.value?.name ? `${CURRENT_HOST}@${accountInfo.value.name}/schedule` : '',
-)
+const schedulePageUrl = computed(() => buildUserPublicUrl(accountInfo.value, 'schedule'))
 const scheduleSubscribeUrl = computed(() =>
   accountInfo.value?.id ? `${SCHEDULE_API_URL}${accountInfo.value.id}.ics` : '',
 )
@@ -112,7 +111,7 @@ const { weekDialogs, onOpenUpdateModal, onOpenCopyModal, onDeleteSchedule, saveS
   sortSchedules,
   workspaceDate,
 })
-const { showAddModal, showBatchAddModal, selectedScheduleYear, selectedScheduleWeek, addSchedule } = weekDialogs
+const { showAddModal, showBatchAddModal } = weekDialogs
 const workspaceYear = computed(() => getISOWeekYear(workspaceDate.value))
 const workspaceYears = computed(() =>
   [...new Set([currentYear, currentYear + 1, workspaceYear.value, ...schedules.value.map((s) => s.year)])].toSorted(
@@ -138,12 +137,6 @@ const metrics = computed(() => [
   },
 ])
 
-function initializeWorkspaceWeek() {
-  selectedScheduleYear.value = String(workspaceYear.value)
-  selectedScheduleWeek.value = String(workspaceWeek.value)
-  return addSchedule()
-}
-
 function saveGridDays(days: ResponseScheduleDayModel[][]) {
   return saveSchedule(null, { ...displayedWeek.value, days })
 }
@@ -168,7 +161,7 @@ onUnmounted(() => {
       subtitle="安排直播预告与周程计划，支持 B 站预约自动同步、多周复制、iCal 日历订阅与自定义展示"
       :function-type="FunctionTypes.Schedule"
       :links="[
-        { label: '日程表展示页链接', value: schedulePageUrl },
+        { label: '日程表展示页链接', value: schedulePageUrl, openable: true },
         { label: '订阅链接', value: scheduleSubscribeUrl, description: '通过订阅链接可以订阅日程表到日历软件中' },
       ]"
     >
@@ -180,6 +173,9 @@ onUnmounted(() => {
             tooltip="口述或上传日程截图，让 AI 助手批量排班与改时间"
             prompt="帮我看看这周和下周的直播日程，准备安排或调整一下排班"
           />
+          <Button as-child variant="outline" size="xs">
+            <RouterLink :to="{ name: 'obs-store-schedule-manage' }">直播日程 OBS 挂件</RouterLink>
+          </Button>
           <Button
             size="xs"
             variant="brand"
@@ -331,12 +327,6 @@ onUnmounted(() => {
             </AlertDialogContent>
           </AlertDialog>
         </template>
-        <Button
-          v-else
-          :disabled="isFetching"
-          @click="initializeWorkspaceWeek"
-          >初始化本周日程</Button
-        >
       </div>
       <ScheduleWeekGrid
         :key="weekLabel + displayedWeek.version"
@@ -385,7 +375,10 @@ onUnmounted(() => {
     <Dialog v-model:open="showPosterExportModal">
       <DialogContent class="max-w-5xl max-h-[90vh] flex flex-col p-4">
         <DialogHeader>
-          <DialogTitle class="text-base">导出周程海报图</DialogTitle>
+          <div class="flex items-center gap-3 pr-6">
+            <DialogTitle class="text-base">导出周程海报图</DialogTitle>
+            <Button variant="outline" @click="showTemplateModal = true">切换模板</Button>
+          </div>
           <DialogDescription class="text-xs">
             直接复用当前选定的公开展示模板渲染，可在上方切换周次并一键保存 2x 高清 PNG 图片
           </DialogDescription>

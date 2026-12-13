@@ -1,6 +1,8 @@
 import { computed } from 'vue'
 
 import { useAccount } from '@/api/account'
+import { resolveAccountPublicRouteId } from '@/domains/user-page/publicLinks'
+import { usePersistedStorage } from '@/shared/storage/persist'
 import { useMessage } from '@/shared/utils'
 
 import { useUserPageContrib } from './useUserPageContrib'
@@ -14,6 +16,9 @@ const MAX_CONFIG_BYTES = 2 * 1024 * 1024
 export function useUserPageEditor() {
   const message = useMessage()
   const account = useAccount()
+  const publicRouteId = computed(() => resolveAccountPublicRouteId(account.value))
+  const editView = usePersistedStorage<'basic' | 'advanced'>('user-page-builder:edit-view', 'basic')
+  const advanced = computed(() => editView.value === 'advanced')
   const accountId = computed(() => account.value.id)
   const core = useUserPageEditorCore({
     maxPagesCount: MAX_PAGES_COUNT,
@@ -37,7 +42,7 @@ export function useUserPageEditor() {
     currentProject: core.currentProject,
     loadedRollback: core.loadedRollback,
     accountId,
-    accountName: computed(() => account.value?.name),
+    accountName: publicRouteId,
     selectedBlockIds: core.selectedBlockIds,
     hoveredBlockId: core.hoveredBlockId,
     maxConfigBytes: MAX_CONFIG_BYTES,
@@ -48,6 +53,9 @@ export function useUserPageEditor() {
 
   return {
     account,
+    publicRouteId,
+    editView,
+    advanced,
     message,
     MAX_PAGES_COUNT,
     MAX_CONFIG_BYTES,

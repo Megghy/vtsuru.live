@@ -4,7 +4,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import type { ResponsePointOrder2UserModel } from '@/api/generated/model'
-import { PointOrderStatus } from '@/api/generated/model'
+import { GoodsTypes, PointOrderStatus } from '@/api/generated/model'
 import { getApiPointUserGetOrders } from '@/api/generated/point/point'
 import { fetchUserUnclaimedGrantCount, userUnclaimedGrantCount } from '@/api/point-grants'
 import AccountDataPanel from '@/apps/account/components/AccountDataPanel.vue'
@@ -31,17 +31,39 @@ let request: { generation: number; promise: Promise<void> } | undefined
 
 const keyword = ref('')
 const status = ref<string>('all')
+const streamer = ref<string>('all')
+const goodsType = ref<string>('all')
+
+const streamerOptions = computed(() =>
+  [
+    ...new Set(
+      orders.value
+        .map((order) => order.streamerName?.trim())
+        .filter((name): name is string => Boolean(name)),
+    ),
+  ].toSorted((a, b) => a.localeCompare(b, 'zh-CN')),
+)
 
 const filteredOrders = computed(() => {
   const query = keyword.value.trim().toLocaleLowerCase()
   const statusNum = status.value === 'all' ? null : Number(status.value)
+  const typeNum = goodsType.value === 'all' ? null : Number(goodsType.value)
   return orders.value.filter((order) => {
     const matchesStatus = statusNum === null || order.status === statusNum
+    const matchesType = typeNum === null || order.type === typeNum
+    const matchesStreamer = streamer.value === 'all' || order.streamerName === streamer.value
     const matchesKeyword =
-      !query || order.goods.name.toLocaleLowerCase().includes(query) || String(order.id).includes(query)
-    return matchesStatus && matchesKeyword
+      !query ||
+      order.goods.name.toLocaleLowerCase().includes(query) ||
+      (order.streamerName?.toLocaleLowerCase().includes(query) ?? false) ||
+      String(order.id).includes(query)
+    return matchesStatus && matchesType && matchesStreamer && matchesKeyword
   })
 })
+
+function onOrderUpdated(updated: ResponsePointOrder2UserModel) {
+  orders.value = orders.value.map((item) => (item.id === updated.id ? { ...item, ...updated } : item))
+}
 
 const stats = computed(() => [
   { label: '全部订单', value: orders.value.length },
@@ -67,7 +89,12 @@ const stats = computed(() => [
   },
   {
     label: '消耗积分',
-    value: Number(orders.value.reduce((sum, item) => sum + item.point, 0).toFixed(1)),
+    value: Number(
+      orders.value
+        .filter((item) => item.status !== PointOrderStatus.Cancelled && item.status !== PointOrderStatus.Rejected)
+        .reduce((sum, item) => sum + item.point, 0)
+        .toFixed(1),
+    ),
     tone: 'primary' as const,
   },
 ])
@@ -115,6 +142,8 @@ function reset() {
   loading.value = false
   keyword.value = ''
   status.value = 'all'
+  streamer.value = 'all'
+  goodsType.value = 'all'
 }
 
 defineExpose({ getOrders: loadOrders, reset })
@@ -206,9 +235,7 @@ watch(
     <template v-else>
       <AccountDataPanel :stats="stats">
         <template #toolbar>
-          <div
-            class="order-toolbar flex flex-wrap items-center justify-between gap-3 p-3 bg-muted/20 border-b border-border/60 text-xs"
-          >
+          <div class="order-toolbar flex flex-wrap items-center justify-between gap-3 text-xs">
             <div class="order-filters flex flex-wrap items-center gap-2">
               <div class="relative w-48">
                 <component
@@ -217,10 +244,41 @@ watch(
                 />
                 <Input
                   v-model="keyword"
-                  placeholder="搜索礼物名或订单号"
+                  placeholder="搜索礼物、主播或订单号"
                   class="pl-8"
                 />
               </div>
+
+              <Select
+                v-if="streamerOptions.length > 0"
+                v-model="streamer"
+              >
+                <SelectTrigger class="w-36">
+                  <SelectValue placeholder="全部主播" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">全部主播</SelectItem>
+                  <SelectItem
+                    v-for="name in streamerOptions"
+                    :key="name"
+                    :value="name"
+                  >
+                    {{ name }}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Select v-model="goodsType">
+                <SelectTrigger class="w-32">
+                  <SelectValue placeholder="礼物类型" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">全部类型</SelectItem>
+                  <SelectItem :value="String(GoodsTypes.Physical)">实体礼物</SelectItem>
+                  <SelectItem :value="String(GoodsTypes.Virtual)">虚拟物品</SelectItem>
+                  <SelectItem :value="String(GoodsTypes.Service)">服务</SelectItem>
+                </SelectContent>
+              </Select>
 
               <Select v-model="status">
                 <SelectTrigger class="w-36">
@@ -250,6 +308,7 @@ watch(
       <UserPointOrderList
         ref="orderListRef"
         :orders="filteredOrders"
+        @updated="onOrderUpdated"
       />
     </template>
   </div>

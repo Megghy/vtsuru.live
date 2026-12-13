@@ -31,6 +31,7 @@ import {
 } from '@/api/generated/video-collect/video-collect'
 import ManagePageHeader from '@/apps/manage/components/ManagePageHeader.vue'
 import { CURRENT_HOST } from '@/shared/config'
+import { buildUserPublicUrl } from '@/domains/user-page/publicLinks'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -86,9 +87,7 @@ const deleteModalVisible = ref(false)
 const tableToDelete = ref<ResponseVideoCollectModel | null>(null)
 let loadSeq = 0
 
-const videoCollectUrl = computed(() =>
-  accountInfo.value?.name ? `${CURRENT_HOST}@${accountInfo.value.name}/video-collect` : '',
-)
+const videoCollectUrl = computed(() => buildUserPublicUrl(accountInfo.value, 'video-collect'))
 const activeTables = computed(() => videoTables.value.filter(isActive))
 const totalVideoCount = computed(() => videoTables.value.reduce((sum, table) => sum + table.videoCount, 0))
 const metrics = computed(() => [
@@ -265,10 +264,13 @@ async function confirmDelete() {
       title="视频征集"
       subtitle="征集活动管理与投稿审核"
       :function-type="FunctionTypes.VideoCollect"
-      :links="[{ label: '公开展示页', value: videoCollectUrl }]"
+      :links="[{ label: '公开展示页', value: videoCollectUrl, openable: true }]"
     >
       <template #action>
         <div class="flex items-center gap-2 flex-wrap">
+          <Button as-child variant="outline">
+            <RouterLink :to="{ name: 'obs-store-video-collect-manage' }">视频征集 OBS 挂件</RouterLink>
+          </Button>
           <Button
             variant="outline"
             :loading="isLoading"
@@ -435,7 +437,7 @@ async function confirmDelete() {
                 @click.stop="copyShareLink(table)"
               >
                 <Copy class="size-3.5 mr-1" />
-                链接
+                复制投稿链接
               </Button>
             </SimpleTooltip>
             <SimpleTooltip content="打开结果展示与鉴赏工作台">
@@ -446,7 +448,7 @@ async function confirmDelete() {
                 @click.stop="openResultPage(table)"
               >
                 <ExternalLink class="size-3.5 mr-1" />
-                结果
+                查看征集结果
               </Button>
             </SimpleTooltip>
 

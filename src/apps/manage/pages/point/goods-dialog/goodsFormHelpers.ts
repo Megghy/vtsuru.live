@@ -1,16 +1,20 @@
 import type { ResponsePointGoodModel, UploadPointGoodsModel } from '@/api/client-types'
 import {
   type APIFileModel,
+  GoodsPreviewKind,
   GoodsSalePhase,
   GoodsStatus,
   GoodsTypes,
   GuardLevel,
+  type RequestGoodsPreviewModel,
   type RequestPointGoodsModel,
+  type ResponseGoodsPreviewModel,
   type ResponseSubPointGoodsModel,
   type TempGuardFreeDate,
   type TempSubPointGoodsModel,
   type VirtualAttachmentModel,
   VirtualKeySelectionMode,
+  type VirtualKeyUsageRecord,
 } from '@/api/generated/model'
 import { FileStore, uploadFiles, UploadStage } from '@/shared/services/fileUpload'
 import { fromRemoteImageList, getPendingUploadFiles, type UploadImageItem } from '@/shared/ui/image-upload'
@@ -26,7 +30,10 @@ export interface GoodsModel {
 
 export interface InitializedGoodsDraft {
   model: GoodsModel
+  previews: ResponseGoodsPreviewModel[]
   subItemCoverFiles: Record<number, UploadImageItem[]>
+  subItemPreviews: Record<number, ResponseGoodsPreviewModel[]>
+  subItemConsumedKeys: Record<number, VirtualKeyUsageRecord[]>
   privateAttachments: VirtualAttachmentModel[]
   isAllowedPrivacyPolicy: boolean
   defaultAccordionValues: string[]
@@ -83,7 +90,10 @@ export function initGoodsDraft(item?: ResponsePointGoodModel, duplicateMode = fa
   if (!item) {
     return {
       model: createDefaultGoodsModel(),
+      previews: [],
       subItemCoverFiles: {},
+      subItemPreviews: {},
+      subItemConsumedKeys: {},
       privateAttachments: [],
       isAllowedPrivacyPolicy: false,
       defaultAccordionValues: [],
@@ -136,10 +146,17 @@ export function initGoodsDraft(item?: ResponsePointGoodModel, duplicateMode = fa
   copied.maxSubItemSelections ??= 0
 
   const coversMap: Record<number, UploadImageItem[]> = {}
+  const subPreviewsMap: Record<number, ResponseGoodsPreviewModel[]> = {}
+  const subConsumedKeysMap: Record<number, VirtualKeyUsageRecord[]> = {}
+  const parentKeysSig = JSON.stringify(item.virtualKeys ?? [])
+  const parentAllowGuard = item.setting?.allowGuardLevel ?? GuardLevel.None
+
   copied.subItems = rawSubItems.map((rawSub) => {
     const sub = JSON.parse(JSON.stringify(rawSub)) as TempSubPointGoodsModel & {
       count?: number | null
       originalPrice?: number
+      previews?: ResponseGoodsPreviewModel[]
+      consumedVirtualKeys?: VirtualKeyUsageRecord[] | null
     }
     const id = duplicateMode ? nextTempSubItemId() : (sub.id ?? nextTempSubItemId())
     const resolvedStock = sub.stock ?? sub.count ?? undefined
@@ -151,8 +168,23 @@ export function initGoodsDraft(item?: ResponsePointGoodModel, duplicateMode = fa
       coversMap[id] = []
       subCover = undefined
     }
-    // 仅保留子项自身可编辑字段，剥离由服务端自动从主商品继承的字段，防止修改主商品后回传陈旧值
-    return {
+    subPreviewsMap[id] = JSON.parse(JSON.stringify(sub.previews ?? [])) as ResponseGoodsPreviewModel[]
+    subConsumedKeysMap[id] = duplicateMode ? [] : [...(sub.consumedVirtualKeys ?? [])]
+
+    const hasCustomContent =
+      item.type === GoodsTypes.Virtual && Boolean(sub.content?.trim()) && sub.content !== item.content
+    const hasCustomKeyPool =
+      item.type === GoodsTypes.Virtual &&
+      ((sub.consumedVirtualKeys?.length ?? 0) > 0 ||
+        JSON.stringify(sub.virtualKeys ?? []) !== parentKeysSig ||
+        (sub.keySelectionMode != null && sub.keySelectionMode !== item.keySelectionMode))
+    const hasCustomCollectUrl =
+      item.type === GoodsTypes.Physical && Boolean(sub.collectUrl?.trim()) && sub.collectUrl !== item.collectUrl
+    const subAllowGuard = sub.setting?.allowGuardLevel ?? GuardLevel.None
+    const hasCustomSetting = sub.setting != null && subAllowGuard !== parentAllowGuard
+
+    // 仅保留子项自身覆写字段，剥离由服务端自动从主商品继承的字段，防止修改主商品后回传陈旧值
+    const mapped: TempSubPointGoodsModel = {
       id,
       name: sub.name ?? '',
       price: sub.originalPrice ?? sub.price,
@@ -162,6 +194,19 @@ export function initGoodsDraft(item?: ResponsePointGoodModel, duplicateMode = fa
       isAllowRebuy: sub.isAllowRebuy ?? undefined,
       maxBuyCount: sub.maxBuyCount ?? undefined,
     }
+    if (hasCustomContent && sub.content) mapped.content = sub.content
+    if (hasCustomKeyPool) {
+      mapped.virtualKeys = [...(sub.virtualKeys ?? [])]
+      mapped.keySelectionMode = sub.keySelectionMode
+    }
+    if (hasCustomCollectUrl && sub.collectUrl) {
+      mapped.collectUrl = sub.collectUrl
+      mapped.embedCollectUrl = Boolean(sub.embedCollectUrl)
+    }
+    if (hasCustomSetting && sub.setting) {
+      mapped.setting = { ...sub.setting, allowGuardLevel: subAllowGuard }
+    }
+    return mapped
   })
 
   const defaultAccordionValues: string[] = []
@@ -192,7 +237,10 @@ export function initGoodsDraft(item?: ResponsePointGoodModel, duplicateMode = fa
       goods: copied,
       cover: fromRemoteImageList([item.cover], '封面'),
     },
+    previews: JSON.parse(JSON.stringify(item.previews ?? [])) as ResponseGoodsPreviewModel[],
     subItemCoverFiles: coversMap,
+    subItemPreviews: subPreviewsMap,
+    subItemConsumedKeys: subConsumedKeysMap,
     privateAttachments: [...(item.privateAttachments ?? [])],
     isAllowedPrivacyPolicy: !duplicateMode && item.type === GoodsTypes.Physical && item.collectUrl == null,
     defaultAccordionValues,
@@ -326,13 +374,32 @@ async function resolveUploadItemFile(
   return existingCover
 }
 
+function toRequestPreviews(items?: ResponseGoodsPreviewModel[] | null): RequestGoodsPreviewModel[] {
+  if (!items?.length) return []
+  return items
+    .filter((item) =>
+      item.kind === GoodsPreviewKind.Bilibili ? Boolean(item.bvid?.trim()) : Boolean(item.file?.id && item.file.id > 0),
+    )
+    .map((item) => ({
+      kind: item.kind,
+      title: item.title?.trim() || null,
+      fileId: item.kind === GoodsPreviewKind.Bilibili ? null : (item.file?.id ?? null),
+      bvid: item.kind === GoodsPreviewKind.Bilibili ? (item.bvid?.trim() ?? null) : null,
+      page: item.kind === GoodsPreviewKind.Bilibili ? (item.page ?? 1) : null,
+      startTime: item.kind === GoodsPreviewKind.Bilibili ? (item.startTime ?? null) : null,
+      durationSec: item.durationSec ?? null,
+    }))
+}
+
 export async function buildGoodsSubmitPayload(params: {
   model: GoodsModel
+  previews?: ResponseGoodsPreviewModel[]
   subItemCoverFiles: Record<number, UploadImageItem[]>
+  subItemPreviews?: Record<number, ResponseGoodsPreviewModel[]>
   privateAttachments: VirtualAttachmentModel[]
   shouldWatermarkCover: boolean
 }): Promise<RequestPointGoodsModel> {
-  const { model, subItemCoverFiles, privateAttachments, shouldWatermarkCover } = params
+  const { model, previews, subItemCoverFiles, subItemPreviews, privateAttachments, shouldWatermarkCover } = params
   const coverFile = await resolveUploadItemFile(model.cover, shouldWatermarkCover, model.goods.cover)
   const subCoverResults = new Map<number, APIFileModel>()
   for (const sub of model.goods.subItems ?? []) {
@@ -347,6 +414,7 @@ export async function buildGoodsSubmitPayload(params: {
   g.description = g.description?.trim() ? g.description.trim() : undefined
   g.categoryId = g.categoryId && g.categoryId > 0 ? g.categoryId : null
   g.cover = coverFile
+  g.previews = toRequestPreviews(previews)
   g.maxSubItemSelections = g.maxSubItemSelections || undefined
 
   // 仅保留当前商品类型生效的交付字段，避免切换类型时提前破坏未提交草稿
@@ -382,6 +450,19 @@ export async function buildGoodsSubmitPayload(params: {
     g.subItems = g.subItems.map((sub) => {
       const subId = sub.id
       const resolvedCover = subId != null ? subCoverResults.get(subId) : undefined
+      const resolvedPreviews = subId != null ? toRequestPreviews(subItemPreviews?.[subId]) : []
+      const isVirtual = g.type === GoodsTypes.Virtual
+      const isPhysical = g.type === GoodsTypes.Physical
+      const subContent = isVirtual && sub.content?.trim() ? sub.content.trim() : undefined
+      const hasSubKeyMode = isVirtual && sub.keySelectionMode != null
+      const subVirtualKeys =
+        hasSubKeyMode && sub.keySelectionMode !== VirtualKeySelectionMode.None
+          ? (sub.virtualKeys ?? []).map((k) => k.trim()).filter(Boolean)
+          : hasSubKeyMode
+            ? []
+            : undefined
+      const subCollectUrl = isPhysical && sub.collectUrl?.trim() ? sub.collectUrl.trim() : undefined
+      const subEmbedCollectUrl = subCollectUrl ? Boolean(sub.embedCollectUrl) : undefined
       return {
         id: subId != null && subId > 0 ? subId : undefined,
         name: sub.name?.trim() ?? '',
@@ -389,8 +470,15 @@ export async function buildGoodsSubmitPayload(params: {
         stock: sub.stock ?? undefined,
         description: sub.description?.trim() ? sub.description.trim() : undefined,
         cover: resolvedCover,
+        previews: resolvedPreviews,
         isAllowRebuy: sub.isAllowRebuy === g.isAllowRebuy ? undefined : sub.isAllowRebuy,
         maxBuyCount: sub.maxBuyCount === g.maxBuyCount ? undefined : sub.maxBuyCount,
+        content: subContent,
+        virtualKeys: subVirtualKeys,
+        keySelectionMode: hasSubKeyMode ? sub.keySelectionMode : undefined,
+        collectUrl: subCollectUrl,
+        embedCollectUrl: subEmbedCollectUrl,
+        setting: sub.setting ? { ...sub.setting } : undefined,
       }
     })
   }
@@ -398,7 +486,11 @@ export async function buildGoodsSubmitPayload(params: {
   return g
 }
 
-export function buildPreviewGoods(model: GoodsModel): ResponsePointGoodModel {
+export function buildPreviewGoods(
+  model: GoodsModel,
+  previews: ResponseGoodsPreviewModel[] = [],
+  subItemPreviews: Record<number, ResponseGoodsPreviewModel[]> = {},
+): ResponsePointGoodModel {
   const g = model.goods
   const now = Date.now()
   const basePrice = g.price ?? 0
@@ -447,6 +539,7 @@ export function buildPreviewGoods(model: GoodsModel): ResponsePointGoodModel {
       canFreeBuy: hasGuardFree,
       allowGuardLevel: previewGuardLevel,
       setting: baseSetting,
+      previews: sub.id != null ? (subItemPreviews[sub.id] ?? []) : [],
     }
   })
 
@@ -482,6 +575,7 @@ export function buildPreviewGoods(model: GoodsModel): ResponsePointGoodModel {
     cover: coverUrl
       ? { id: g.cover?.id ?? 0, name: g.name || 'cover', path: coverUrl, size: 0, store: 'preview' }
       : undefined,
+    previews,
     purchasedCount: 0,
     soldCount: 0,
     hasPurchased: false,
@@ -489,6 +583,7 @@ export function buildPreviewGoods(model: GoodsModel): ResponsePointGoodModel {
     cannotPurchaseReason: isGrantOnly ? '仅限定向发放，不可积分兑换' : null,
     subItems: previewSubItems.length > 0 ? previewSubItems : null,
     collectUrl: g.collectUrl ?? undefined,
+    embedCollectUrl: Boolean(g.embedCollectUrl),
     virtualKeys: g.virtualKeys ?? [],
     keySelectionMode: g.keySelectionMode,
   }

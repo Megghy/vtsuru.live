@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ObsLiveStatus from '../store/ObsLiveStatus.vue'
+import { useLiveTracking } from '../../sync/useLiveTracking'
 import { Dices, Plus, RotateCcw } from 'lucide-vue-next'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -50,7 +52,7 @@ const { state, updateState, sendAction, currentHash, isSyncing, lastSyncError, h
     role: 'controller',
   })
 
-const autoTrackEvents = ref(false)
+const autoTrackEvents = useLiveTracking('mystery-box', channelId)
 const seenEventIds = new Set<string>()
 
 // 手动记一笔表单状态
@@ -132,14 +134,13 @@ watch(autoTrackEvents, async (enabled) => {
     danmakuClient.onEvent('all', handleIncomingEvent)
     try {
       await danmakuClient.ensureOpenlive()
-      toast.success('已开启盲盒礼物自动追踪')
     } catch {
       toast.warning('盲盒监听已挂起（请先在弹幕姬或中控台连接直播间）')
     }
   } else {
     danmakuClient.offEvent('all', handleIncomingEvent)
   }
-})
+}, { immediate: true })
 
 onUnmounted(() => {
   danmakuClient.offEvent('all', handleIncomingEvent)
@@ -219,6 +220,7 @@ function resetStats() {
     @retry="retry"
   >
     <template #controls>
+      <ObsLiveStatus />
       <SettingRow
         v-model="autoTrackEvents"
         title="自动追踪盲盒礼物"

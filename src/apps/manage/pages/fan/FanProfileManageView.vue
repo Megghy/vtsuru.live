@@ -524,7 +524,11 @@ onUnmounted(() => {
     >
       <template #action>
         <div class="flex flex-wrap items-center gap-1.5 max-w-full min-w-0">
-          <!-- 分栏 / 列表视图切换 -->
+          <Button variant="outline" @click="cardSettingsOpen = true">
+            <IdCard class="size-3.5" />
+            粉丝自填名片
+            <Badge variant="secondary">{{ enableSelfCard ? '开启' : '关闭' }}</Badge>
+          </Button>
           <ToggleGroup
             type="single"
             :model-value="viewMode"
@@ -646,16 +650,6 @@ onUnmounted(() => {
               align="end"
               class="w-48"
             >
-              <DropdownMenuItem @click="cardSettingsOpen = true">
-                <IdCard class="size-3.5 mr-2 text-primary" />
-                <span class="flex-1">名片邀请设置</span>
-                <Badge
-                  variant="secondary"
-                  class="text-[10px] px-1.5 py-0"
-                >
-                  {{ enableSelfCard ? '开启' : '关闭' }}
-                </Badge>
-              </DropdownMenuItem>
               <DropdownMenuItem @click="batchImportDialogOpen = true">
                 <Upload class="size-3.5 mr-2" />
                 批量导入 (Excel / CSV)

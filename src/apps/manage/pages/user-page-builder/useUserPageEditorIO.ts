@@ -90,7 +90,8 @@ export function useUserPageEditorIO(options: UseUserPageEditorIOOptions) {
       options.currentKey.value === 'home' || settings.pages?.[options.currentKey.value]
         ? options.currentKey.value
         : 'home'
-    const path = pageKey === 'home' ? `/@${options.accountName.value}` : `/@${options.accountName.value}/${pageKey}`
+    const base = `/@${encodeURIComponent(options.accountName.value)}`
+    const path = pageKey === 'home' ? base : `${base}/${pageKey}`
     const url = new URL(path, window.location.origin)
     url.searchParams.set('draftPreview', createDraftPreview(options.accountId.value, deepCloneJson(settings)))
     window.open(url, '_blank', 'noopener,noreferrer')

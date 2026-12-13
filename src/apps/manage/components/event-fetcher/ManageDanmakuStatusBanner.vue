@@ -1,18 +1,26 @@
 <script setup lang="ts">
 import { AlertTriangle, ShieldAlert } from 'lucide-vue-next'
-import { computed, onMounted } from 'vue'
+import { computed, getCurrentInstance, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { useAccount } from '@/api/account'
 import { BiliAuthCodeStatusType } from '@/api/generated/model'
+import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
+import { useWebAutoRecorder } from '@/domains/danmaku/useWebAutoRecorder'
+import { isTauri } from '@/shared/config'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
+import { Separator } from '@/shared/ui/separator'
+import { Switch } from '@/shared/ui/switch'
 import { Tag } from '@/shared/ui/tag'
-import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 
 const accountInfo = useAccount()
 const router = useRouter()
 const client = useDanmakuClient()
+const autoRecorder = useWebAutoRecorder()
+const inTauri = isTauri()
+const consumerId = `manage-banner-${getCurrentInstance()?.uid ?? Math.random().toString(36).slice(2)}`
 
 const authCodeLabel = computed(() => {
   switch (accountInfo.value?.biliAuthCodeStatus) {
@@ -43,12 +51,37 @@ const needsCodeUpdate = computed(
   () => accountInfo.value?.isBiliVerified && accountInfo.value?.biliAuthCodeStatus !== BiliAuthCodeStatusType.Active,
 )
 
+const recorderTagType = computed(() => {
+  switch (autoRecorder.status) {
+    case 'recording':
+      return 'success' as const
+    case 'standby':
+    case 'follower':
+      return 'info' as const
+    case 'error':
+      return 'error' as const
+    case 'connecting':
+      return 'warning' as const
+    default:
+      return 'default' as const
+  }
+})
+
 onMounted(() => {
+  if (!inTauri) {
+    autoRecorder.acquireConsumer(consumerId)
+  }
   void client.ensureOpenlive().catch(() => undefined)
 })
 
+onUnmounted(() => {
+  if (!inTauri) {
+    autoRecorder.releaseConsumer(consumerId)
+  }
+})
+
 function goPanel() {
-  void router.push({ name: 'manage-index', query: { tab: 'info' } })
+  void router.push({ name: 'manage-index', query: { tab: 'info', action: 'bind-bili' } })
 }
 </script>
 
@@ -101,13 +134,41 @@ function goPanel() {
         重连 {{ client.reconnectCount }} 次
       </span>
       <span class="text-[11px] text-muted-foreground/80">
-        后台标签页会限制定时器与 WebSocket，建议保持页面前台或使用桌面客户端 EventFetcher（<Button
+        后台标签页可能被浏览器休眠导致断连，建议保持页面前台或使用桌面客户端（<Button
           variant="link"
           size="xs"
           class="h-auto p-0 text-[11px] text-brand align-baseline"
           @click="router.push({ name: 'client-download' })"
         >下载客户端</Button>）。
       </span>
+
+      <template v-if="!inTauri">
+        <Separator
+          orientation="vertical"
+          class="h-3.5 hidden sm:block ml-auto"
+        />
+        <div class="flex items-center gap-2 ml-auto sm:ml-0">
+          <SimpleTooltip :content="autoRecorder.statusDetail">
+            <Tag
+              size="small"
+              :type="recorderTagType"
+              :bordered="false"
+            >
+              {{ autoRecorder.statusText }}
+            </Tag>
+          </SimpleTooltip>
+          <SimpleTooltip :content="autoRecorder.enabled ? '关闭网页自动记录弹幕' : '开启网页自动记录弹幕'">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] text-muted-foreground">自动记录</span>
+              <Switch
+                :model-value="autoRecorder.enabled"
+                aria-label="自动记录直播弹幕"
+                @update:model-value="autoRecorder.setEnabled(Boolean($event))"
+              />
+            </div>
+          </SimpleTooltip>
+        </div>
+      </template>
     </div>
   </div>
 </template>

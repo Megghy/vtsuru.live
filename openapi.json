@@ -17433,6 +17433,50 @@
         }
       }
     },
+    "/api/point/analytics": {
+      "get": {
+        "tags": [
+          "Point"
+        ],
+        "operationId": "getApiPointAnalytics",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 30
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponsePointAnalyticsResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponsePointAnalyticsResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponsePointAnalyticsResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
     "/api/point/apply-duplicate-guards-fix": {
       "post": {
         "tags": [
@@ -17475,6 +17519,58 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResponseResultOfPointGuardDuplicateApplyResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/point/batch-adjust-points": {
+      "post": {
+        "tags": [
+          "Point"
+        ],
+        "operationId": "postApiPointBatchAdjustPoints",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestBatchAdjustPointsModel"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestBatchAdjustPointsModel"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestBatchAdjustPointsModel"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseBatchAdjustPointsResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseBatchAdjustPointsResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseBatchAdjustPointsResult"
                 }
               }
             }
@@ -18046,6 +18142,14 @@
               "type": "integer",
               "format": "int32",
               "default": 1
+            }
+          },
+          {
+            "name": "subItemId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
             }
           }
         ],
@@ -18637,6 +18741,35 @@
               "type": "integer",
               "format": "int32",
               "default": 50
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "onlyAuthed",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "sortBy",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sortDesc",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": true
             }
           }
         ],
@@ -19233,6 +19366,49 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResponseResultOfResponseGlobalPointHistoriesResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/point/preview/resolve-bilibili": {
+      "get": {
+        "tags": [
+          "Point"
+        ],
+        "operationId": "getApiPointPreviewResolveBilibili",
+        "parameters": [
+          {
+            "name": "input",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseBiliPreviewResolveModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseBiliPreviewResolveModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseBiliPreviewResolveModel"
                 }
               }
             }
@@ -19892,6 +20068,58 @@
         ]
       }
     },
+    "/api/point/update-order-note": {
+      "post": {
+        "tags": [
+          "Point"
+        ],
+        "operationId": "postApiPointUpdateOrderNote",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestUpdateOrderNoteModel"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestUpdateOrderNoteModel"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestUpdateOrderNoteModel"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfString"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfString"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfString"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
     "/api/point/update-orders-status": {
       "post": {
         "tags": [
@@ -20297,6 +20525,162 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResponseResultOfString"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/point/user/order/cancel": {
+      "post": {
+        "tags": [
+          "Point"
+        ],
+        "operationId": "postApiPointUserOrderCancel",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestUserCancelOrderModel"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestUserCancelOrderModel"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestUserCancelOrderModel"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponsePointOrder2UserModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponsePointOrder2UserModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponsePointOrder2UserModel"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/point/user/order/confirm-receipt": {
+      "post": {
+        "tags": [
+          "Point"
+        ],
+        "operationId": "postApiPointUserOrderConfirmReceipt",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestUserConfirmOrderModel"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestUserConfirmOrderModel"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestUserConfirmOrderModel"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponsePointOrder2UserModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponsePointOrder2UserModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponsePointOrder2UserModel"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/point/user/order/update-address": {
+      "post": {
+        "tags": [
+          "Point"
+        ],
+        "operationId": "postApiPointUserOrderUpdateAddress",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestUserUpdateOrderAddressModel"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestUserUpdateOrderAddressModel"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestUserUpdateOrderAddressModel"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponsePointOrder2UserModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponsePointOrder2UserModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponsePointOrder2UserModel"
                 }
               }
             }
@@ -34570,6 +34954,20 @@
         },
         "additionalProperties": false
       },
+      "GoodsPreviewKind": {
+        "enum": [
+          0,
+          1,
+          2
+        ],
+        "type": "integer",
+        "format": "int32",
+        "x-enumNames": [
+          "Audio",
+          "Video",
+          "Bilibili"
+        ]
+      },
       "GoodsSalePhase": {
         "enum": [
           0,
@@ -35499,6 +35897,32 @@
           "Warn",
           "Error"
         ]
+      },
+      "LiveCaptureSegment": {
+        "required": [
+          "startedAt",
+          "source"
+        ],
+        "type": "object",
+        "properties": {
+          "startedAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "endedAt": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "source": {
+            "type": "string"
+          },
+          "endReason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
       },
       "LiveDanmakuSentimentReport": {
         "required": [
@@ -39711,6 +40135,61 @@
         },
         "additionalProperties": false
       },
+      "RequestBatchAdjustItem": {
+        "required": [
+          "delta"
+        ],
+        "type": "object",
+        "properties": {
+          "authId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "oId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "uId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "delta": {
+            "type": "number",
+            "format": "double"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "RequestBatchAdjustPointsModel": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RequestBatchAdjustItem"
+            }
+          },
+          "defaultReason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "RequestBatchExpressItem": {
         "required": [
           "orderId",
@@ -39858,6 +40337,10 @@
           },
           "status": {
             "$ref": "#/components/schemas/PointOrderStatus"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -40178,6 +40661,50 @@
         },
         "additionalProperties": false
       },
+      "RequestGoodsPreviewModel": {
+        "required": [
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/GoodsPreviewKind"
+          },
+          "title": {
+            "maxLength": 100,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true
+          },
+          "fileId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "bvid": {
+            "maxLength": 32,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "startTime": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "durationSec": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "RequestMergeVoteOption": {
         "required": [
           "sourceOptionText",
@@ -40407,6 +40934,13 @@
           },
           "serviceConfig": {
             "$ref": "#/components/schemas/ServiceConfigData"
+          },
+          "previews": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RequestGoodsPreviewModel"
+            },
+            "nullable": true
           },
           "subItems": {
             "type": "array",
@@ -40868,6 +41402,10 @@
           },
           "status": {
             "$ref": "#/components/schemas/PointOrderStatus"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -41000,7 +41538,8 @@
       },
       "RequestTestPointModel": {
         "required": [
-          "type"
+          "type",
+          "simulateCheckIn"
         ],
         "type": "object",
         "properties": {
@@ -41024,6 +41563,9 @@
           "guardLevel": {
             "type": "string",
             "nullable": true
+          },
+          "simulateCheckIn": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -41108,6 +41650,23 @@
           },
           "expressCompany": {
             "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RequestUpdateOrderNoteModel": {
+        "required": [
+          "orderId"
+        ],
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -41227,6 +41786,54 @@
           },
           "expectedVersion": {
             "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RequestUserCancelOrderModel": {
+        "required": [
+          "orderId"
+        ],
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "RequestUserConfirmOrderModel": {
+        "required": [
+          "orderId"
+        ],
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RequestUserUpdateOrderAddressModel": {
+        "required": [
+          "orderId",
+          "addressId"
+        ],
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "addressId": {
+            "type": "string",
+            "format": "uuid"
           }
         },
         "additionalProperties": false
@@ -41597,11 +42204,13 @@
           "isAllowRebuy",
           "maxBuyCount",
           "createAt",
+          "embedCollectUrl",
           "canFreeBuy",
           "hasGuardFreePrivilege",
           "allowGuardLevel",
           "grantOnly",
           "showGrantOnlyInShop",
+          "previews",
           "purchasedCount",
           "soldCount",
           "hasPurchased",
@@ -41707,6 +42316,16 @@
             "type": "integer",
             "format": "int64"
           },
+          "collectUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "embedCollectUrl": {
+            "type": "boolean"
+          },
+          "serviceConfig": {
+            "$ref": "#/components/schemas/ServiceConfigData"
+          },
           "canFreeBuy": {
             "type": "boolean"
           },
@@ -41724,6 +42343,12 @@
           },
           "cover": {
             "$ref": "#/components/schemas/APIFileModel"
+          },
+          "previews": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResponseGoodsPreviewModel"
+            }
           },
           "purchasedCount": {
             "type": "integer",
@@ -41753,6 +42378,31 @@
         },
         "additionalProperties": false,
         "description": "基础礼物模型, 发送给用户"
+      },
+      "ResponseBatchAdjustPointsResult": {
+        "required": [
+          "succeededCount",
+          "failedCount",
+          "errors"
+        ],
+        "type": "object",
+        "properties": {
+          "succeededCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
       },
       "ResponseBatchImportVideos": {
         "required": [
@@ -42073,6 +42723,42 @@
           },
           "name": {
             "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResponseBiliPreviewResolveModel": {
+        "required": [
+          "bvid",
+          "page",
+          "pagesCount"
+        ],
+        "type": "object",
+        "properties": {
+          "bvid": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "startTime": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "durationSec": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "pagesCount": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -42687,6 +43373,48 @@
         },
         "additionalProperties": false
       },
+      "ResponseGoodsPreviewModel": {
+        "required": [
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/GoodsPreviewKind"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "file": {
+            "$ref": "#/components/schemas/APIFileModel"
+          },
+          "contentType": {
+            "type": "string",
+            "nullable": true
+          },
+          "bvid": {
+            "type": "string",
+            "nullable": true
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "startTime": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "durationSec": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "ResponseHistoryModel": {
         "required": [
           "time",
@@ -42726,6 +43454,10 @@
       },
       "ResponseLiveInfoModel": {
         "required": [
+          "captureSegments",
+          "captureStatus",
+          "captureCoverage",
+          "captureInterruptCount",
           "liveId",
           "isFinish",
           "parentArea",
@@ -42745,6 +43477,23 @@
         ],
         "type": "object",
         "properties": {
+          "captureSegments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LiveCaptureSegment"
+            }
+          },
+          "captureStatus": {
+            "type": "string"
+          },
+          "captureCoverage": {
+            "type": "number",
+            "format": "double"
+          },
+          "captureInterruptCount": {
+            "type": "integer",
+            "format": "int32"
+          },
           "liveId": {
             "type": "string",
             "description": "直播Id",
@@ -44494,6 +45243,97 @@
         },
         "additionalProperties": false
       },
+      "ResponsePointAnalyticsResult": {
+        "required": [
+          "days",
+          "totalEarned",
+          "totalSpent",
+          "netChange",
+          "orderCount",
+          "activeRedeemers",
+          "repeatRedeemers",
+          "dailySeries",
+          "earnedBySource",
+          "topGoods"
+        ],
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalEarned": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalSpent": {
+            "type": "number",
+            "format": "double"
+          },
+          "netChange": {
+            "type": "number",
+            "format": "double"
+          },
+          "orderCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "activeRedeemers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "repeatRedeemers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dailySeries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResponsePointDailyTrendItem"
+            }
+          },
+          "earnedBySource": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResponsePointSourceBreakdownItem"
+            }
+          },
+          "topGoods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResponsePointTopGoodsItem"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResponsePointDailyTrendItem": {
+        "required": [
+          "date",
+          "earned",
+          "spent",
+          "orderCount"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "earned": {
+            "type": "number",
+            "format": "double"
+          },
+          "spent": {
+            "type": "number",
+            "format": "double"
+          },
+          "orderCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
       "ResponsePointGoodsEligibilityModel": {
         "required": [
           "eligible",
@@ -44540,7 +45380,6 @@
       },
       "ResponsePointGoodsModel": {
         "required": [
-          "embedCollectUrl",
           "setting",
           "keySelectionMode",
           "id",
@@ -44557,11 +45396,13 @@
           "isAllowRebuy",
           "maxBuyCount",
           "createAt",
+          "embedCollectUrl",
           "canFreeBuy",
           "hasGuardFreePrivilege",
           "allowGuardLevel",
           "grantOnly",
           "showGrantOnlyInShop",
+          "previews",
           "purchasedCount",
           "soldCount",
           "hasPurchased",
@@ -44573,23 +45414,20 @@
             "type": "string",
             "nullable": true
           },
-          "collectUrl": {
-            "type": "string",
-            "nullable": true
-          },
-          "embedCollectUrl": {
-            "type": "boolean"
-          },
           "setting": {
             "$ref": "#/components/schemas/TempRequestGoodsSetting"
-          },
-          "serviceConfig": {
-            "$ref": "#/components/schemas/ServiceConfigData"
           },
           "virtualKeys": {
             "type": "array",
             "items": {
               "type": "string"
+            },
+            "nullable": true
+          },
+          "consumedVirtualKeys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VirtualKeyUsageRecord"
             },
             "nullable": true
           },
@@ -44701,6 +45539,16 @@
             "type": "integer",
             "format": "int64"
           },
+          "collectUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "embedCollectUrl": {
+            "type": "boolean"
+          },
+          "serviceConfig": {
+            "$ref": "#/components/schemas/ServiceConfigData"
+          },
           "canFreeBuy": {
             "type": "boolean"
           },
@@ -44718,6 +45566,12 @@
           },
           "cover": {
             "$ref": "#/components/schemas/APIFileModel"
+          },
+          "previews": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResponseGoodsPreviewModel"
+            }
           },
           "purchasedCount": {
             "type": "integer",
@@ -45193,6 +46047,26 @@
             "type": "string",
             "nullable": true
           },
+          "sellerNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "refundedAt": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "cancelReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "assignedVirtualKeys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
           "trackingNumber": {
             "type": "string",
             "nullable": true
@@ -45218,6 +46092,7 @@
         "required": [
           "id",
           "point",
+          "vTsuruId",
           "type",
           "goods",
           "status",
@@ -45232,6 +46107,14 @@
           "point": {
             "type": "number",
             "format": "double"
+          },
+          "vTsuruId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "streamerName": {
+            "type": "string",
+            "nullable": true
           },
           "type": {
             "$ref": "#/components/schemas/GoodsTypes"
@@ -45252,6 +46135,27 @@
           "createAt": {
             "type": "integer",
             "format": "int64"
+          },
+          "updateAt": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "refundedAt": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "cancelReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "assignedVirtualKeys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
           },
           "trackingNumber": {
             "type": "string",
@@ -45277,6 +46181,64 @@
               "$ref": "#/components/schemas/VirtualAttachmentModel"
             },
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResponsePointSourceBreakdownItem": {
+        "required": [
+          "source",
+          "label",
+          "points",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "points": {
+            "type": "number",
+            "format": "double"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResponsePointTopGoodsItem": {
+        "required": [
+          "goodsId",
+          "goodsName",
+          "orderCount",
+          "totalQuantity",
+          "totalPoints"
+        ],
+        "type": "object",
+        "properties": {
+          "goodsId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "goodsName": {
+            "type": "string"
+          },
+          "orderCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalQuantity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalPoints": {
+            "type": "number",
+            "format": "double"
           }
         },
         "additionalProperties": false
@@ -49180,6 +50142,28 @@
         "additionalProperties": false,
         "description": "统一响应信封：code / message / data"
       },
+      "ResponseResultOfResponseBatchAdjustPointsResult": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ResponseBatchAdjustPointsResult"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
       "ResponseResultOfResponseBatchImportVideos": {
         "required": [
           "code",
@@ -49351,6 +50335,28 @@
           },
           "data": {
             "$ref": "#/components/schemas/ResponseBiliLiveReserveModel"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfResponseBiliPreviewResolveModel": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ResponseBiliPreviewResolveModel"
           }
         },
         "additionalProperties": false,
@@ -50147,6 +51153,28 @@
           },
           "data": {
             "$ref": "#/components/schemas/ResponsePngtuberCollabRoomInfo"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfResponsePointAnalyticsResult": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ResponsePointAnalyticsResult"
           }
         },
         "additionalProperties": false,
@@ -52037,7 +53065,8 @@
           "maxBuyCount",
           "canFreeBuy",
           "allowGuardLevel",
-          "setting"
+          "setting",
+          "previews"
         ],
         "type": "object",
         "properties": {
@@ -52100,6 +53129,12 @@
           "cover": {
             "$ref": "#/components/schemas/APIFileModel"
           },
+          "previews": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResponseGoodsPreviewModel"
+            }
+          },
           "content": {
             "type": "string",
             "nullable": true
@@ -52108,6 +53143,13 @@
             "type": "array",
             "items": {
               "type": "string"
+            },
+            "nullable": true
+          },
+          "consumedVirtualKeys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VirtualKeyUsageRecord"
             },
             "nullable": true
           },
@@ -53699,7 +54741,8 @@
           "useDailyFirstGiftPercent",
           "dailyFirstGiftPercent",
           "dailyFirstOnlyOnStreaming",
-          "checkInOnlyOnStreaming"
+          "checkInOnlyOnStreaming",
+          "autoSeasonReset"
         ],
         "type": "object",
         "properties": {
@@ -53814,6 +54857,9 @@
             "type": "number",
             "format": "double",
             "nullable": true
+          },
+          "autoSeasonReset": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -55767,6 +56813,13 @@
             "type": "integer",
             "format": "int32",
             "nullable": true
+          },
+          "previews": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RequestGoodsPreviewModel"
+            },
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -57328,6 +58381,33 @@
           "Random",
           "Sequential"
         ]
+      },
+      "VirtualKeyUsageRecord": {
+        "required": [
+          "key",
+          "orderId",
+          "authId",
+          "usedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "orderId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "authId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "usedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
       },
       "VoteConfig": {
         "required": [

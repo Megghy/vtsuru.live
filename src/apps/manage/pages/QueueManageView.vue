@@ -15,6 +15,8 @@ import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref } fro
 import { useAccount } from '@/api/account'
 import type { AppStartData } from '@/api/generated/model'
 import { FunctionTypes, QueueStatus } from '@/api/generated/model'
+import ManagePointPrereqAlert from '@/apps/manage/components/ManagePointPrereqAlert.vue'
+import { buildUserPublicUrl } from '@/domains/user-page/publicLinks'
 import QueueOBS from '@/apps/obs/pages/QueueOBS.vue'
 import { useObsRealtimeSync } from '@/domains/obs/useObsRealtimeSync'
 import QueueHistoryPanel from '@/apps/open-live/components/queue/QueueHistoryPanel.vue'
@@ -82,11 +84,7 @@ const obsUrl = computed(() =>
   }),
 )
 
-const publicQueueUrl = computed(() => {
-  const handle = accountInfo.value?.name || accountInfo.value?.id
-  if (!handle) return ''
-  return `${CURRENT_HOST}@${handle}/queue`
-})
+const publicQueueUrl = computed(() => buildUserPublicUrl(accountInfo.value, 'queue'))
 
 const headerLinks = computed<LiveConsoleHeaderLink[]>(() => {
   const links: LiveConsoleHeaderLink[] = [
@@ -100,6 +98,7 @@ const headerLinks = computed<LiveConsoleHeaderLink[]>(() => {
     links.push({
       label: '观众网页自助排队页',
       value: publicQueueUrl.value,
+      openable: true,
       description: '观众可在浏览器登录 B 站直接加入排队或积分插队',
     })
   }
@@ -178,6 +177,12 @@ onUnmounted(() => {
     :links="headerLinks"
     :tabs="tabs"
   >
+    <template #notice>
+      <ManagePointPrereqAlert
+        :active="Boolean(store.settings.enablePointJoin || store.settings.allowPointPriority)"
+        feature-label="积分排队/插队"
+      />
+    </template>
     <template #queue>
       <LiveConsoleCockpit>
         <template #main>

@@ -497,13 +497,15 @@ function onTabChange(value: string | number) {
 
         <div class="font-semibold text-sm text-foreground pt-2">可以直接使用吗？</div>
         <p class="text-xs text-muted-foreground leading-relaxed">
-          使用这个功能需要你拥有一个可以 7*24 小时运行 Docker 容器或者 Node.js
-          脚本的环境（如本地电脑、软路由或云服务器），并保持网络畅通。
+          绑定 B 站身份码后，开启桌面客户端即可持续记录 SC 与上舰事件。
         </p>
       </div>
 
       <div class="pt-4 border-t border-border flex flex-wrap justify-center gap-2">
-        <Button @click="$router.push({ name: 'client-download' })">
+        <Button @click="$router.push({ name: 'manage-index', query: { tab: 'info', action: 'bind-bili' } })">
+          绑定身份码
+        </Button>
+        <Button variant="outline" @click="$router.push({ name: 'client-download' })">
           下载桌面客户端 →
         </Button>
         <Button

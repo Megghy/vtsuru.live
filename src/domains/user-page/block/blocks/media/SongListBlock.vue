@@ -2,6 +2,7 @@
 import { Ban, Copy, ExternalLink, Music, Pin, Play, RefreshCw, Search, Send, Shuffle } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
+import { resolveAccountPublicRouteId } from '@/domains/user-page/publicLinks'
 import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
@@ -192,7 +193,7 @@ function handleRandomPick() {
             <RouterLink
               v-if="props.userInfo?.name"
               v-slot="{ navigate }"
-              :to="{ name: 'user-songList', params: { id: props.userInfo.name } }"
+              :to="{ name: 'user-songList', params: { id: resolveAccountPublicRouteId(props.userInfo) } }"
               custom
             >
               <Button
@@ -210,7 +211,12 @@ function handleRandomPick() {
       </template>
 
       <Alert v-if="!songListEnabled">
-        <AlertDescription>歌单功能未启用</AlertDescription>
+        <AlertDescription class="flex flex-wrap items-center gap-2">
+          歌单功能未启用
+          <Button v-if="account.id && account.id === userInfo?.id" as-child variant="outline">
+            <RouterLink :to="{ name: 'manage-songList' }">前往后台开启</RouterLink>
+          </Button>
+        </AlertDescription>
       </Alert>
       <Alert
         v-else-if="query.status.value === 'error'"

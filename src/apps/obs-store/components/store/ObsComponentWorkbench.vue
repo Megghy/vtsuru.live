@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { useClipboard } from '@vueuse/core'
 import { ArrowLeft, Check, Copy, ExternalLink, LogIn } from 'lucide-vue-next'
-import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, provide, ref, shallowReactive, shallowRef, watch } from 'vue'
+import { obsWorkbenchKey, type ObsWorkbenchContext } from '../../sync/previewContext'
 import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
@@ -76,6 +77,8 @@ watch(
 )
 
 const account = useAccount()
+const workbench = shallowReactive<ObsWorkbenchContext>({})
+provide(obsWorkbenchKey, workbench)
 const { copy, isSupported: isCopySupported } = useClipboard()
 const copied = ref(false)
 
@@ -189,8 +192,9 @@ function testEvent(kind: TestEvent) {
     toast.info('请登录后测试频道联动')
     return
   }
-  if (!dispatchTest(kind)) {
-    toast.info(props.component.id === 'goal' ? '此事件不推进当前目标' : '该组件未绑定此类直播事件')
+  if (workbench.simulate) workbench.simulate(kind)
+  else if (!dispatchTest(kind)) {
+    toast.info('此事件不推进当前目标')
     return
   }
   if (props.guestPreview) {
@@ -203,6 +207,7 @@ function testEvent(kind: TestEvent) {
 const needsLoginForObsUrl = computed(() => Boolean(props.guestPreview && props.component.requiresAccount && !account.value.id))
 
 const absoluteObsUrl = computed(() => {
+  if (workbench.sourceUrl) return workbench.sourceUrl
   if (!props.component.obsPath || typeof window === 'undefined') return ''
   return buildObsSourceUrl({
     path: props.component.obsPath,
@@ -306,7 +311,12 @@ async function handleCopy() {
       </div>
 
       <!-- 右侧：快捷工具与 OBS 链接操作 -->
-      <div class="flex items-center gap-2 shrink-0">
+      <div class="flex flex-wrap items-center gap-2">
+        <ObsChannelSwitcher
+          v-if="props.component.requiresAccount && !props.component.managesOwnObsUrl && !guestPreview"
+          v-model="channelDraft"
+          @submit="changeChannel"
+        />
         <AssistantTriggerButton
           v-if="supportsAiConfig && !guestPreview"
           label="AI 配组件"
@@ -385,7 +395,7 @@ async function handleCopy() {
             as-child
           >
             <a
-              :href="props.component.managePath"
+              :href="props.component.requiresAccount && !props.component.managesOwnObsUrl ? `${props.component.managePath}${props.component.managePath.includes('?') ? '&' : '?'}channel=${channelId}` : props.component.managePath"
               target="_blank"
               rel="noopener"
             >
@@ -422,25 +432,21 @@ async function handleCopy() {
     </Alert>
 
     <section
+      v-if="props.component.liveEvents?.length"
       class="panel-surface flex flex-wrap items-center gap-2 p-3"
       aria-label="直播事件联动测试"
     >
       <h2 class="text-xs font-semibold">直播事件联动测试</h2>
-      <ObsChannelSwitcher
-        v-if="!guestPreview"
-        v-model="channelDraft"
-        button-label="切换测试频道"
-        @submit="changeChannel"
-      />
       <div class="flex flex-wrap gap-1.5">
         <Button
-          v-for="(event, kind) in events"
+          v-for="kind in props.component.liveEvents"
           :key="kind"
+          :disabled="isLoading"
           size="xs"
           variant="outline"
           @click="testEvent(kind)"
         >
-          {{ event.label }}
+          {{ events[kind].label }}
         </Button>
       </div>
     </section>

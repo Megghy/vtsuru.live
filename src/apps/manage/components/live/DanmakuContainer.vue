@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import {
+  AlertTriangle,
   Banknote as Money24Regular,
   FileDown as DocumentArrowDown20Regular,
+  Radio,
   Search as Search24Filled,
 } from 'lucide-vue-next'
+import { format } from 'date-fns'
 import { saveAs } from 'file-saver'
 import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
 
@@ -14,6 +17,11 @@ import { EventDataTypes } from '@/api/generated/model'
 import { GetString } from '@/apps/manage/components/live/danmakuExport'
 import DanmakuItem from '@/apps/manage/components/live/DanmakuItem.vue'
 import SimpleVirtualList from '@/apps/manage/components/live/SimpleVirtualList.vue'
+import { useLiveEmoji } from '@/domains/danmaku/useLiveEmoji'
+import {
+  buildCaptureTimelineMarkers,
+  mergeDanmakusWithCaptureMarkers,
+} from '@/domains/live/captureSegments'
 import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
 import { Checkbox } from '@/shared/ui/checkbox'
@@ -24,7 +32,6 @@ import { Separator } from '@/shared/ui/separator'
 import { Spin } from '@/shared/ui/spin'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { useMessage } from '@/shared/utils'
-import { useLiveEmoji } from '@/domains/danmaku/useLiveEmoji'
 
 const props = withDefaults(
   defineProps<{
@@ -207,6 +214,15 @@ const filteredDanmakuCount = computed(() => filteredDanmakus.value.length)
 const totalDanmakuCount = computed(() => combinedDanmakus.value.length)
 const totalFilteredPrice = computed(() =>
   filteredDanmakus.value.reduce((sum, item) => sum + (item.price && item.price > 0 ? item.price : 0), 0),
+)
+
+const captureMarkers = computed(() => {
+  if (props.isInModal || orderByPrice.value) return []
+  return buildCaptureTimelineMarkers(props.currentLive)
+})
+
+const timelineEntries = computed(() =>
+  mergeDanmakusWithCaptureMarkers(filteredDanmakus.value, captureMarkers.value, orderDecreasing.value),
 )
 
 function onNameClick(uId: number, ouId: string) {
@@ -589,12 +605,43 @@ defineExpose({
         <SimpleVirtualList
           :default-size="28"
           :default-height="props.height"
-          :items="filteredDanmakus"
+          :items="timelineEntries"
         >
           <template #default="{ item }">
-            <div class="danmaku-row-item flex items-center py-0.5 min-h-[26px]">
+            <div
+              v-if="item.kind === 'capture-marker'"
+              class="flex items-center gap-2 py-0.5 min-h-[26px] px-1 select-none"
+            >
+              <div class="h-px flex-1 bg-border/80" />
+              <div
+                class="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] leading-none whitespace-nowrap"
+                :class="
+                  item.marker.kind === 'interrupt'
+                    ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                    : 'border-border bg-muted/70 text-muted-foreground'
+                "
+              >
+                <component
+                  :is="item.marker.kind === 'interrupt' ? AlertTriangle : Radio"
+                  class="size-3 shrink-0"
+                />
+                <span class="font-mono opacity-80">{{ format(item.marker.time, 'HH:mm:ss') }}</span>
+                <span class="font-medium">{{ item.marker.label }}</span>
+                <span
+                  v-if="item.marker.detail"
+                  class="opacity-80"
+                >
+                  · {{ item.marker.detail }}
+                </span>
+              </div>
+              <div class="h-px flex-1 bg-border/80" />
+            </div>
+            <div
+              v-else
+              class="danmaku-row-item flex items-center py-0.5 min-h-[26px]"
+            >
               <DanmakuItem
-                :danmaku="item"
+                :danmaku="item.danmaku"
                 :account-info="accountInfo"
                 :show-avatar="!hideAvatar"
                 @on-click-name="onNameClick"

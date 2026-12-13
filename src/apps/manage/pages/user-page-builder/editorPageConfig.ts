@@ -90,9 +90,10 @@ export const PAGE_MODE_OPTIONS: PageModeOption[] = [
   { value: 'custom', label: '自定义代码页', description: '使用 Vue 单文件组件编写完整页面。' },
 ]
 
-export function getAvailablePageModeOptions(isHome: boolean, currentMode?: UserPageConfig['mode']): PageModeOption[] {
+export function getAvailablePageModeOptions(isHome: boolean, currentMode?: UserPageConfig['mode'], advanced = true): PageModeOption[] {
   const hasContribPages = listContribPageRefs().length > 0
   return PAGE_MODE_OPTIONS.filter((option) => {
+    if (!advanced && (option.value === 'contrib' || option.value === 'custom')) return false
     if (option.value === 'legacy' && !isHome) return false
     if (option.value === 'contrib' && !hasContribPages && currentMode !== 'contrib') return false
     return true

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useObsWorkbench } from '../../sync/previewContext'
 import { useClipboard } from '@vueuse/core'
 import { Check, Copy, ExternalLink, RefreshCw } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
@@ -99,6 +100,8 @@ function openObsPreview() {
   if (typeof window === 'undefined') return
   window.open(obsAbsoluteUrl.value, '_blank', 'noopener,noreferrer')
 }
+
+const workbench = useObsWorkbench()
 </script>
 
 <template>
@@ -108,7 +111,7 @@ function openObsPreview() {
         <!-- 头部与同步栏 -->
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="min-w-0">
-            <div class="flex items-center gap-2">
+            <div v-if="!workbench" class="flex items-center gap-2">
               <span class="text-sm font-semibold text-foreground truncate">{{ title }}</span>
               <span class="px-1.5 py-0.5 rounded-sm bg-muted text-[11px] font-medium text-muted-foreground">
                 {{ version }}
@@ -137,6 +140,7 @@ function openObsPreview() {
 
           <div class="flex flex-wrap items-center gap-2">
             <ObsChannelSwitcher
+              v-if="!workbench"
               v-model="channelDraft"
               @submit="handleChannelSubmit"
             />
@@ -153,6 +157,7 @@ function openObsPreview() {
             </Button>
 
             <Button
+              v-if="!workbench"
               variant="outline"
               class="gap-1.5"
               @click="openObsPreview"
@@ -162,6 +167,7 @@ function openObsPreview() {
             </Button>
 
             <Button
+              v-if="!workbench"
               class="gap-1.5"
               @click="copyObsUrl"
             >
@@ -206,7 +212,7 @@ function openObsPreview() {
               <slot name="preview" />
             </div>
 
-            <div class="mt-2 flex-between gap-2 text-[11px] text-muted-foreground">
+            <div v-if="!workbench" class="mt-2 flex-between gap-2 text-[11px] text-muted-foreground">
               <span>推荐 OBS 尺寸：<strong class="text-foreground font-medium">{{ recommendedSize }}</strong></span>
               <span class="truncate">频道：{{ channelId }}</span>
             </div>

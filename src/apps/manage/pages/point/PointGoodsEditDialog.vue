@@ -3,7 +3,12 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
 import type { ResponsePointGoodModel } from '@/api/client-types'
-import { GoodsTypes, type VirtualAttachmentModel } from '@/api/generated/model'
+import {
+  GoodsTypes,
+  type ResponseGoodsPreviewModel,
+  type VirtualAttachmentModel,
+  type VirtualKeyUsageRecord,
+} from '@/api/generated/model'
 import { postApiPointUpdateGoods } from '@/api/generated/point/point'
 import {
   buildGoodsCategoryMap,
@@ -29,6 +34,7 @@ import { Tag } from '@/shared/ui/tag'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 
 import GoodsDeliverySection from './goods-dialog/GoodsDeliverySection.vue'
+import GoodsPreviewSection from './goods-dialog/GoodsPreviewSection.vue'
 import {
   buildGoodsSubmitPayload,
   buildPreviewGoods,
@@ -63,7 +69,10 @@ const goodsTypeOptions = [
 ]
 
 const currentGoodsModel = ref<GoodsModel>(createDefaultGoodsModel())
+const goodsPreviews = ref<ResponseGoodsPreviewModel[]>([])
 const subItemCoverFiles = ref<Record<number, UploadImageItem[]>>({})
+const subItemPreviews = ref<Record<number, ResponseGoodsPreviewModel[]>>({})
+const subItemConsumedKeys = ref<Record<number, VirtualKeyUsageRecord[]>>({})
 const privateAttachments = ref<VirtualAttachmentModel[]>([])
 const shouldWatermarkCover = ref(true)
 const isAllowedPrivacyPolicy = ref(false)
@@ -92,7 +101,9 @@ const relatedGrantRules = computed(() => {
   if (!goodsId) return []
   return allGrantRules.value.filter((rule) => rule.goodsId === goodsId)
 })
-const previewGoods = computed(() => buildPreviewGoods(currentGoodsModel.value))
+const previewGoods = computed(() =>
+  buildPreviewGoods(currentGoodsModel.value, goodsPreviews.value, subItemPreviews.value),
+)
 
 const categoryTree = computed(() => buildGoodsCategoryTree(props.categories))
 const categoryMap = computed(() => buildGoodsCategoryMap(props.categories))
@@ -123,7 +134,10 @@ watch(
       ? initGoodsDraft(props.duplicateFrom, true)
       : initGoodsDraft(props.editingGoods, false)
     currentGoodsModel.value = initialized.model
+    goodsPreviews.value = initialized.previews
     subItemCoverFiles.value = initialized.subItemCoverFiles
+    subItemPreviews.value = initialized.subItemPreviews
+    subItemConsumedKeys.value = initialized.subItemConsumedKeys
     privateAttachments.value = initialized.privateAttachments
     isAllowedPrivacyPolicy.value = initialized.isAllowedPrivacyPolicy
     openAccordions.value = initialized.defaultAccordionValues
@@ -217,7 +231,9 @@ async function updateGoods(): Promise<ResponsePointGoodModel | null> {
   try {
     const payload = await buildGoodsSubmitPayload({
       model: currentGoodsModel.value,
+      previews: goodsPreviews.value,
       subItemCoverFiles: subItemCoverFiles.value,
+      subItemPreviews: subItemPreviews.value,
       privateAttachments: privateAttachments.value,
       shouldWatermarkCover: shouldWatermarkCover.value,
     })
@@ -499,6 +515,19 @@ async function handleGoToGrants(action: 'create-rule' | 'manage') {
               </div>
             </section>
 
+            <!-- 试听 / 试看预览 -->
+            <section class="space-y-3">
+              <div class="flex-between border-b pb-1">
+                <span class="text-xs font-semibold text-muted-foreground">试听 / 试看预览</span>
+                <span class="text-[11px] text-muted-foreground">公开展示 · 最多 5 个（音视频 / B 站链接）</span>
+              </div>
+              <GoodsPreviewSection
+                v-model="goodsPreviews"
+                :max-count="5"
+                :owner-key="`goods-${currentGoodsModel.goods.id ?? 'new'}`"
+              />
+            </section>
+
             <!-- 交付配置 -->
             <section class="space-y-3">
               <div class="text-xs font-semibold text-muted-foreground border-b pb-1">交付配置</div>
@@ -506,6 +535,7 @@ async function handleGoToGrants(action: 'create-rule' | 'manage') {
                 v-model:goods="currentGoodsModel.goods"
                 v-model:private-attachments="privateAttachments"
                 v-model:is-allowed-privacy-policy="isAllowedPrivacyPolicy"
+                :consumed-virtual-keys="duplicateFrom ? [] : editingGoods?.consumedVirtualKeys"
               />
             </section>
 
@@ -535,6 +565,8 @@ async function handleGoToGrants(action: 'create-rule' | 'manage') {
                   <GoodsSubItemsSection
                     v-model:goods="currentGoodsModel.goods"
                     v-model:sub-item-cover-files="subItemCoverFiles"
+                    v-model:sub-item-previews="subItemPreviews"
+                    :sub-item-consumed-keys="subItemConsumedKeys"
                   />
                 </AccordionContent>
               </AccordionItem>

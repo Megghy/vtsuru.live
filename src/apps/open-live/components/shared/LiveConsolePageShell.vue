@@ -6,6 +6,7 @@ export interface LiveConsoleHeaderLink {
   value: string
   copyValue?: string
   description?: string
+  openable?: boolean
 }
 
 export interface LiveConsoleTabItem {
@@ -31,6 +32,8 @@ defineProps<{
   functionType?: FunctionTypes
   links?: LiveConsoleHeaderLink[]
   tabs: LiveConsoleTabItem[]
+  docSlug?: string
+  hideDoc?: boolean
 }>()
 
 const activeTab = defineModel<string>({ required: true })
@@ -44,6 +47,8 @@ const slots = useSlots()
       :subtitle="subtitle"
       :function-type="functionType"
       :links="links"
+      :doc-slug="docSlug"
+      :hide-doc="hideDoc"
     >
       <template
         v-if="slots['header-action']"

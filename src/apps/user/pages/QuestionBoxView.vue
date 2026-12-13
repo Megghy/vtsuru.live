@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, toRef, watch } from 'vue'
+import { getEnabledUserFunctions } from '@/domains/user-page/featureMeta'
+import { useAccount } from '@/api/account'
+import { FunctionTypes } from '@/api/generated/model'
+import { Button } from '@/shared/ui/button'
+import { computed, ref, watch } from 'vue'
 
 import type { ResponseQAInfo, ResponseUserInfo } from '@/api/generated/model'
 import { getApiQaGetPublic, getApiQaGetTags } from '@/api/generated/qa/qa'
@@ -15,9 +19,12 @@ const props = defineProps<{
   defaultTag?: string
   showPublicQuestions?: boolean
 }>()
+const accountInfo = useAccount()
+const isOwner = computed(() => Boolean(props.userInfo?.id && props.userInfo.id === accountInfo.value.id))
+const featureEnabled = computed(() => getEnabledUserFunctions(props.userInfo).has(FunctionTypes.QuestionBox))
 
 const message = useMessage()
-const target = toRef(props, 'userInfo')
+const target = computed(() => featureEnabled.value ? props.userInfo : undefined)
 const history = useQuestionBoxHistory()
 const publicQuestions = ref<ResponseQAInfo[]>([])
 const tags = ref<string[]>([])
@@ -89,7 +96,15 @@ function clearHistory() {
 </script>
 
 <template>
-  <main
+  <div v-if="!featureEnabled" class="min-w-0 flex flex-col items-center gap-3 py-12 text-muted-foreground">
+    <template v-if="userInfo">
+      <p>提问箱暂未开放</p>
+      <Button v-if="isOwner" as-child variant="outline">
+        <RouterLink :to="{ name: 'manage-questionBox' }">前往后台开启</RouterLink>
+      </Button>
+    </template>
+  </div>
+  <main v-else
     class="grid w-full min-w-0 mx-auto max-w-[var(--vtsuru-page-max-width,880px)] gap-[clamp(28px,5vw,52px)] pb-6 max-[600px]:gap-[30px] max-[600px]:pb-2.5"
   >
     <QuestionComposer

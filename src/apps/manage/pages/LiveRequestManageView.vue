@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import {
   CircleCheck as CheckmarkCircle24Regular,
-  Copy,
-  ExternalLink,
   History as History24Regular,
   Monitor as Desktop24Regular,
   Settings as Settings24Regular,
@@ -38,8 +36,7 @@ import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { SimpleTooltip } from '@/shared/ui/tooltip'
-import { copyToClipboard } from '@/shared/utils'
+import ManagePointPrereqAlert from '@/apps/manage/components/ManagePointPrereqAlert.vue'
 import { normalizeTimestampMs } from '@/shared/utils/queue'
 import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 
@@ -91,16 +88,19 @@ const lyricFrameOptions: StudioFrameOption[] = [
 const headerLinks = computed<LiveConsoleHeaderLink[]>(() => [
   {
     label: '当前待唱 OBS 源',
+    openable: true,
     value: obsUrl.value,
     description: '在 OBS 中添加为浏览器源，展示正在演唱与等待队列',
   },
   {
     label: '同步歌词 OBS 源',
+    openable: true,
     value: lyricObsUrl.value,
     description: '展示正在演唱曲目的实时双语滚动歌词（支持全平台自动匹配与伴奏进度同步）',
   },
   {
     label: '今日已唱 OBS 源',
+    openable: true,
     value: todayObsUrl.value,
     description: '在 OBS 中展示今日已完成点播的曲目列表',
   },
@@ -197,28 +197,6 @@ onUnmounted(() => {
 
 <template>
   <div>
-
-    <div class="mb-3 grid grid-cols-1 gap-2 md:grid-cols-3">
-      <div
-        v-for="source in headerLinks"
-        :key="source.label"
-        class="flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-2"
-      >
-        <span class="min-w-0 flex-1 text-sm font-medium">{{ source.label }}</span>
-        <SimpleTooltip content="复制链接">
-          <Button variant="ghost" size="icon-sm" :aria-label="'复制' + source.label + '链接'" :disabled="!source.value" @click="copyToClipboard(source.value)">
-            <Copy class="size-3.5" />
-          </Button>
-        </SimpleTooltip>
-        <SimpleTooltip content="新窗口预览">
-          <Button variant="ghost" size="icon-sm" as-child>
-            <a :href="source.value || undefined" target="_blank" rel="noopener noreferrer" :aria-disabled="!source.value" :aria-label="'预览' + source.label">
-              <ExternalLink class="size-3.5" />
-            </a>
-          </Button>
-        </SimpleTooltip>
-      </div>
-    </div>
     <LiveConsolePageShell
       v-model="activeMainTab"
       title="弹幕点播"
@@ -227,6 +205,12 @@ onUnmounted(() => {
       :links="headerLinks"
       :tabs="tabs"
     >
+      <template #notice>
+        <ManagePointPrereqAlert
+          :active="Boolean(ruleSummary?.enablePointRequest || ruleSummary?.allowPointPriority)"
+          feature-label="积分点播/插队"
+        />
+      </template>
       <template #requests>
         <LiveConsoleCockpit
           ratio="7-5"

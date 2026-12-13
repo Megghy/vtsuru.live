@@ -1,5 +1,9 @@
 <script lang="ts" setup>
-import { onMounted, ref } from 'vue'
+import { getEnabledUserFunctions } from '@/domains/user-page/featureMeta'
+import { useAccount } from '@/api/account'
+import { FunctionTypes } from '@/api/generated/model'
+import { Button } from '@/shared/ui/button'
+import { computed, ref, watch } from 'vue'
 
 import type { ResponseUserInfo, ResponseVideoCollectModel } from '@/api/generated/model'
 import { getApiVideoCollectGetActive } from '@/api/generated/video-collect/video-collect'
@@ -12,6 +16,9 @@ import { useMessage } from '@/shared/utils'
 const props = defineProps<{
   userInfo: ResponseUserInfo
 }>()
+const accountInfo = useAccount()
+const isOwner = computed(() => Boolean(props.userInfo?.id && props.userInfo.id === accountInfo.value.id))
+const featureEnabled = computed(() => getEnabledUserFunctions(props.userInfo).has(FunctionTypes.VideoCollect))
 
 const isLoading = ref(true)
 const message = useMessage()
@@ -37,13 +44,22 @@ async function get() {
   }
 }
 
-onMounted(() => {
-  get()
-})
+watch(() => featureEnabled.value && props.userInfo.id, (id) => {
+  videoTables.value = []
+  if (id) void get()
+}, { immediate: true })
 </script>
 
 <template>
-  <div class="flex flex-col gap-[var(--vtsuru-page-spacing)]">
+  <div v-if="!featureEnabled" class="min-w-0 flex flex-col items-center gap-3 py-12 text-muted-foreground">
+    <template v-if="userInfo">
+      <p>视频征集暂未开放</p>
+      <Button v-if="isOwner" as-child variant="outline">
+        <RouterLink :to="{ name: 'manage-videoCollect' }">前往后台开启</RouterLink>
+      </Button>
+    </template>
+  </div>
+  <div v-else class="flex flex-col gap-[var(--vtsuru-page-spacing)]">
     <Card>
       <CardHeader class="py-3 px-4">
         <CardTitle class="text-base font-medium">视频征集</CardTitle>

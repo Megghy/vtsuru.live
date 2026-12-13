@@ -211,14 +211,14 @@ onDeactivated(unbindKeydown)
                   :is="CloudArrowDown20Filled"
                   class="h-3.5 w-3.5 mr-1"
                 />
-                云端同步
+                从云端拉取
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent class="sm:max-w-md">
               <AlertDialogHeader>
                 <AlertDialogTitle>拉取云端配置？</AlertDialogTitle>
                 <AlertDialogDescription class="text-xs">
-                  这将从云端拉取配置覆盖当前本地设置，确定继续吗？
+                  将用云端配置覆盖当前本地设置，确定继续吗？
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

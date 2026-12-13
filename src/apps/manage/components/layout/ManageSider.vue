@@ -127,7 +127,12 @@ function handleSiderLogout() {
   void biliAuth.signOut()
 }
 
-const activeKey = computed(() => (route.meta.parent as string) ?? route.name?.toString() ?? '')
+const activeKey = computed(() => {
+  if (route.name === 'manage-index' && route.query.tab === 'setting') {
+    return 'manage-settings'
+  }
+  return (route.meta.parent as string) ?? route.name?.toString() ?? ''
+})
 
 watch(
   [activeKey, workspace],
@@ -259,7 +264,7 @@ function onClickDisabledItem(item: ManageNavItem) {
   message.warning(reason)
   mobileSiderOpen.value = false
   if (!isBiliVerified.value) {
-    void router.push({ name: 'manage-index', query: { tab: 'info' } })
+    void router.push({ name: 'manage-index', query: { tab: 'info', action: 'bind-bili' } })
   }
 }
 
@@ -275,7 +280,7 @@ function openLiveDashboard() {
   if (!isBiliVerified.value) {
     message.warning('需要完成 Bilibili 认证后才能使用')
     mobileSiderOpen.value = false
-    void router.push({ name: 'manage-index', query: { tab: 'info' } })
+    void router.push({ name: 'manage-index', query: { tab: 'info', action: 'bind-bili' } })
     return
   }
   void go('live-dashboard')
@@ -596,7 +601,7 @@ function openLiveDashboard() {
         <TooltipTrigger as-child>
           <Button
             variant="outline"
-            :size="collapsed ? 'icon-sm' : 'sm'"
+            :size="collapsed ? 'icon-sm' : undefined"
             :class="collapsed ? 'justify-center' : 'w-full justify-between px-2.5'"
             :aria-label="collapsed ? '桌面客户端' : undefined"
             @click="go('client-download')"

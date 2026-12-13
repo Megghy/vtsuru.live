@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 
 import { useAccount } from '@/api/account'
 import type { ResponseBasePointGoodsModel, ResponsePointUserModel } from '@/api/generated/model'
@@ -16,9 +16,9 @@ import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
+import { Checkbox } from '@/shared/ui/checkbox'
 import { FormField } from '@/shared/ui/form-field'
 import { Popconfirm } from '@/shared/ui/popconfirm'
-import { Separator } from '@/shared/ui/separator'
 import { useMessage } from '@/shared/utils'
 
 interface SelectOption {
@@ -35,6 +35,8 @@ const testForm = ref({
   giftPrice: 0,
   giftCount: 1,
   guardLevel: '舰长',
+  guardMonths: 1,
+  simulateCheckIn: false,
 })
 
 const testAccountPoint = ref(0)
@@ -60,6 +62,7 @@ const allUsers = ref<ResponsePointUserModel[]>([])
 const allGoods = ref<ResponseBasePointGoodsModel[]>([])
 const selectedUserKey = ref<EligibleUserKey | null>(null)
 const selectedGoodsId = ref<number | null>(null)
+const selectedSubItemId = ref<number | null>(null)
 
 const userOptions = computed<SelectOption[]>(() =>
   allUsers.value.map((u) => {
@@ -83,6 +86,17 @@ const goodsOptions = computed(() => allGoods.value.map((g) => ({ label: `${g.nam
 const selectedGoods = computed(() => {
   if (!selectedGoodsId.value) return null
   return allGoods.value.find((g) => g.id === selectedGoodsId.value) ?? null
+})
+
+const subItemOptions = computed<SelectOption[]>(() =>
+  (selectedGoods.value?.subItems ?? []).map((s) => ({
+    label: `${s.name} (${s.price} 积分)`,
+    value: String(s.id),
+  })),
+)
+
+watch(selectedGoodsId, () => {
+  selectedSubItemId.value = null
 })
 
 const isCheckingEligibility = ref(false)
@@ -121,7 +135,10 @@ async function fetchTestAccountPoint() {
 async function runTest() {
   isTesting.value = true
   try {
-    const payload: Record<string, unknown> = { type: testForm.value.type }
+    const payload: Record<string, unknown> = {
+      type: testForm.value.type,
+      simulateCheckIn: testForm.value.type === EventDataTypes.Message && testForm.value.simulateCheckIn,
+    }
 
     if (testForm.value.type === EventDataTypes.Gift) {
       if (!testForm.value.giftName.trim()) {
@@ -137,6 +154,7 @@ async function runTest() {
       payload.giftCount = testForm.value.giftCount
     } else if (testForm.value.type === EventDataTypes.Guard) {
       payload.guardLevel = testForm.value.guardLevel
+      payload.giftCount = Math.max(1, testForm.value.guardMonths || 1)
     } else if (testForm.value.type === EventDataTypes.SC) {
       if (testForm.value.giftPrice <= 0) {
         message.error('SC价格必须大于0')
@@ -220,6 +238,7 @@ async function checkEligibility() {
     const params: Record<string, unknown> = {
       goodsId: selectedGoodsId.value,
       count: eligibilityForm.value.count,
+      ...(selectedSubItemId.value ? { subItemId: selectedSubItemId.value } : {}),
     }
     const key = selectedUserKey.value
     if (key.startsWith('auth:')) params.authId = Number(key.slice('auth:'.length))
@@ -254,7 +273,9 @@ onMounted(() => {
 
     <CardContent class="p-4 space-y-6">
       <Alert variant="info">
-        <AlertDescription> 所有测试事件将写入专用 mock 账户（OUId=0），不会影响真实观众的积分记录。 </AlertDescription>
+        <AlertDescription>
+          所有测试事件将写入专用 mock 账户（OUId: 00000000-0000-0000-0000-000000000000），不会影响真实观众的积分记录。
+        </AlertDescription>
       </Alert>
 
       <div class="rounded-lg border border-border bg-card p-4 flex-between">
@@ -297,6 +318,23 @@ onMounted(() => {
               @change="testForm.type = Number($event) as any"
             />
 
+            <div
+              v-if="testForm.type === EventDataTypes.Message"
+              class="flex items-center gap-2 rounded-md border border-border/70 bg-muted/20 p-2.5"
+            >
+              <Checkbox
+                id="test-simulate-checkin"
+                :checked="testForm.simulateCheckIn"
+                @update:checked="(v) => (testForm.simulateCheckIn = Boolean(v))"
+              />
+              <label
+                for="test-simulate-checkin"
+                class="text-xs cursor-pointer"
+              >
+                模拟弹幕签到（使用当前配置的签到关键词触发签到流程）
+              </label>
+            </div>
+
             <template v-if="showGiftFields">
               <FormField
                 type="text"
@@ -320,14 +358,21 @@ onMounted(() => {
               />
             </template>
 
-            <FormField
-              v-if="showGuardFields"
-              type="select"
-              label="舰长等级"
-              required
-              :options="guardLevelOptions"
-              v-model="testForm.guardLevel"
-            />
+            <template v-if="showGuardFields">
+              <FormField
+                type="select"
+                label="舰长等级"
+                required
+                :options="guardLevelOptions"
+                v-model="testForm.guardLevel"
+              />
+              <FormField
+                type="number"
+                label="开通月数"
+                :min="1"
+                v-model="testForm.guardMonths"
+              />
+            </template>
 
             <FormField
               v-if="testForm.type === EventDataTypes.SC"
@@ -381,6 +426,16 @@ onMounted(() => {
               :options="goodsOptions"
               :model-value="selectedGoodsId ? String(selectedGoodsId) : ''"
               @change="selectedGoodsId = $event ? Number($event) : null"
+            />
+
+            <FormField
+              v-if="subItemOptions.length > 0"
+              type="select"
+              label="指定款式 (可选)"
+              placeholder="全部 / 按主商品校验"
+              :options="[{ label: '不指定款式（按主商品）', value: '' }, ...subItemOptions]"
+              :model-value="selectedSubItemId ? String(selectedSubItemId) : ''"
+              @change="selectedSubItemId = $event ? Number($event) : null"
             />
 
             <FormField

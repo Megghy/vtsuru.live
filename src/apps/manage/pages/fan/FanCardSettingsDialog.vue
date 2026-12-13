@@ -2,7 +2,8 @@
 import { Check, Copy, IdCard, Loader2, ShieldCheck } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
-
+import { buildUserPublicUrl } from '@/domains/user-page/publicLinks'
+import { copyToClipboard } from '@/shared/utils'
 import { useAccount } from '@/api/account'
 import { updateFanCardSettings } from '@/api/fanProfile'
 import { Button } from '@/shared/ui/button'
@@ -48,24 +49,12 @@ watch(
   },
 )
 
-const inviteUrl = computed(() => {
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://vtsuru.live'
-  const slug = account.value?.name || account.value?.id || ''
-  return slug ? `${origin}/@${slug}?fan-card=1` : ''
-})
+const inviteUrl = computed(() => buildUserPublicUrl(account.value, '?fan-card=1'))
 
 async function handleCopyInvite() {
   if (!inviteUrl.value) return
-  try {
-    await navigator.clipboard.writeText(inviteUrl.value)
-    copied.value = true
-    toast.success('已复制粉丝名片填写链接，可发在粉丝群或直播公告')
-    setTimeout(() => {
-      copied.value = false
-    }, 2000)
-  } catch {
-    toast.error('复制失败，请手动复制输入框中的链接')
-  }
+  copied.value = await copyToClipboard(inviteUrl.value, '已复制粉丝名片填写链接')
+  if (copied.value) setTimeout(() => { copied.value = false }, 2000)
 }
 
 async function handleSave() {

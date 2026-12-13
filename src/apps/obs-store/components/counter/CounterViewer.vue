@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useObsWorkbench } from '../../sync/previewContext'
 import { Check, Copy, ExternalLink, Minus, Plus, RotateCcw } from 'lucide-vue-next'
 import { useClipboard } from '@vueuse/core'
 import { computed, onActivated, onDeactivated, onUnmounted, ref, watch } from 'vue'
@@ -158,6 +159,8 @@ onActivated(activateKeyboard)
 onDeactivated(deactivateKeyboard)
 onUnmounted(deactivateKeyboard)
 activateKeyboard()
+
+const workbench = useObsWorkbench()
 </script>
 
 <template>
@@ -185,6 +188,7 @@ activateKeyboard()
           </div>
 
           <ObsChannelSwitcher
+            v-if="!workbench"
             v-model="channelDraft"
             @submit="changeChannel"
           />
@@ -216,6 +220,7 @@ activateKeyboard()
             </TooltipProvider>
 
             <Button
+              v-if="!workbench"
               class="gap-1.5"
               @click="copyObsUrl"
             >

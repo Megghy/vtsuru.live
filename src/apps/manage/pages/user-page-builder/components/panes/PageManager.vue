@@ -56,7 +56,10 @@ const addPageModal = ref(false)
 const newSlug = ref('')
 const newTitle = ref('')
 const newMode = ref<UserPageConfig['mode']>('block')
-const subpageModeOptions = computed(() => getAvailablePageModeOptions(false))
+const subpageModeOptions = computed(() => getAvailablePageModeOptions(false, undefined, editor.advanced.value))
+watch(editor.advanced, (advanced) => {
+  if (!advanced) newMode.value = 'block'
+})
 
 const duplicatePageModal = ref(false)
 const duplicateFromSlug = ref('')
@@ -325,7 +328,7 @@ function confirmDuplicatePage() {
           class="page-item__main flex-1 min-w-0 justify-start"
           @click="selectPage('home')"
         >
-          <span class="truncate text-left w-full">主页 /@{{ editor.account.value.name || '...' }}</span>
+          <span class="truncate text-left w-full">主页 /@{{ editor.publicRouteId.value || '...' }}</span>
         </Button>
 
         <SimpleTooltip
@@ -594,7 +597,7 @@ function confirmDuplicatePage() {
             </FormField>
 
             <Alert class="bg-primary/5 border-primary/20">
-              <AlertDescription> /@{{ editor.account.value.name }}/{{ newSlug.trim() || 'about' }} </AlertDescription>
+              <AlertDescription> /@{{ editor.publicRouteId.value }}/{{ newSlug.trim() || 'about' }} </AlertDescription>
             </Alert>
           </div>
           <DialogFooter>

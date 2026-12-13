@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useObsWorkbench } from '../../sync/previewContext'
 import {
   Check as Checkmark24Regular,
   Copy as Copy24Regular,
@@ -124,6 +125,8 @@ function clearSubtitles() {
     updatedAt: Date.now(),
   })
 }
+
+const workbench = useObsWorkbench()
 </script>
 
 <template>
@@ -152,7 +155,7 @@ function clearSubtitles() {
               }}
             </Badge>
           </div>
-          <div class="flex items-center gap-2">
+          <div v-if="!workbench" class="flex items-center gap-2">
             <ObsChannelSwitcher
               v-model="channelDraft"
               button-variant="outline"

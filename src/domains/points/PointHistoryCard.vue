@@ -31,12 +31,14 @@ const props = defineProps<{
 }>()
 
 const page = ref(1)
-const pageSize = 10
+const pageSize = ref(10)
 const showGoodsModal = ref(false)
 const currentHistory = ref<ResponsePointHisrotyModel>()
 const currentGoods = computed(() => currentHistory.value?.extra?.goods)
 const selectedSubItems = computed(() => currentHistory.value?.extra?.selectedSubItems ?? [])
-const pagedHistories = computed(() => props.histories.slice((page.value - 1) * pageSize, page.value * pageSize))
+const pagedHistories = computed(() =>
+  props.histories.slice((page.value - 1) * pageSize.value, page.value * pageSize.value),
+)
 
 watch(
   () => props.histories,
@@ -293,8 +295,11 @@ function formatFullTime(time: number) {
       >
         <Pagination
           v-model:page="page"
+          v-model:page-size="pageSize"
           :total="histories.length"
-          :page-size="pageSize"
+          :item-count="histories.length"
+          :page-sizes="[10, 25, 50]"
+          show-size-picker
         />
       </div>
     </div>

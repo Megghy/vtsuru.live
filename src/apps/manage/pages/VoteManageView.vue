@@ -26,6 +26,9 @@ import {
   type VoteSessionModel,
   type VoteTemplateItem,
 } from '@/api/vote'
+import ManageDanmakuStatusBanner from '@/apps/manage/components/event-fetcher/ManageDanmakuStatusBanner.vue'
+import { buildVoteObsLink, type VoteDisplayOptions, type VoteVisualOptions } from '@/apps/manage/components/vote/voteObsLink'
+import { usePersistedStorage } from '@/shared/storage/persist'
 import VoteActivePanel from '@/apps/manage/components/vote/VoteActivePanel.vue'
 import VoteCreatePanel from '@/apps/manage/components/vote/VoteCreatePanel.vue'
 import VoteHistoryPanel from '@/apps/manage/components/vote/VoteHistoryPanel.vue'
@@ -40,6 +43,10 @@ import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 const PAGE_SIZE = 20
 
 const accountInfo = useAccount()
+const displayOptions = usePersistedStorage<VoteDisplayOptions>(
+  () => `vote.obs.display.${accountInfo.value?.id ?? 0}`,
+  { layout: 'auto', maxDisplay: 6 },
+)
 const danmakuClient = useDanmakuClient()
 const localTemplates = useVoteTemplates()
 
@@ -260,13 +267,14 @@ async function handleSaveConfig(next: VoteConfigModel) {
   }
 }
 
-async function handlePatchVisualConfig(patch: Partial<VoteConfigModel>) {
+async function handlePatchVisualConfig({ layout, maxDisplay, ...patch }: VoteVisualOptions) {
   savingConfig.value = true
   try {
     const next = { ...config.value, ...patch, templates: mergedTemplates.value }
     await saveVoteConfig(next)
     config.value = next
-    toast.success('已更新默认 OBS 主题与位置')
+    displayOptions.value = { layout, maxDisplay }
+    toast.success('已更新默认 OBS 配置，布局与显示数量仅当前设备生效')
   } catch (err) {
     toast.error(err instanceof Error ? err.message : '保存失败')
   } finally {
@@ -323,11 +331,8 @@ function handleDeleteHistory(id: number) {
 }
 
 async function copyQuickObsLink() {
-  const url = new URL('/obs/danmaku-vote', window.location.origin)
-  if (accountInfo.value?.id) url.searchParams.set('id', String(accountInfo.value.id))
-  url.searchParams.set('theme', config.value.theme || 'glass')
-  url.searchParams.set('position', config.value.displayPosition || 'center')
-  await navigator.clipboard.writeText(url.toString())
+  const url = buildVoteObsLink(accountInfo.value?.id ?? 0, { ...config.value, ...displayOptions.value })
+  await navigator.clipboard.writeText(url)
   copiedQuickObs.value = true
   toast.success('已复制 OBS 投票链接')
   setTimeout(() => {
@@ -365,6 +370,7 @@ onMounted(() => {
       </div>
     </div>
 
+    <ManageDanmakuStatusBanner />
     <!-- 进行中实时控场区 -->
     <VoteActivePanel
       v-if="activeSession"
@@ -415,6 +421,7 @@ onMounted(() => {
 
       <TabsContent value="preview" class="mt-0">
         <VotePreviewPanel
+          :display-options="displayOptions"
           :config="config"
           :active-session="activeSession"
           :now-ms="nowMs"

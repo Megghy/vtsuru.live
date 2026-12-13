@@ -10,4 +10,6 @@ import type { PointOrderStatus } from './pointOrderStatus'
 export interface RequestBatchUpdateOrderStatusModel {
   orderIds: number[]
   status: PointOrderStatus
+  /** @nullable */
+  reason?: string | null
 }

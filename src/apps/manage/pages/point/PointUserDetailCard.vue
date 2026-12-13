@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { SquarePlus } from 'lucide-vue-next'
+import { CalendarCheck, SquarePlus } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 
 import type { ResponsePointHisrotyModel } from '@/api/client-types'
+import { postApiCheckinCheckInFor } from '@/api/generated/check-in/check-in'
 import type { ResponsePointOrder2OwnerModel, ResponsePointUserModel } from '@/api/generated/model'
 import {
   getApiPointGetUserHistories,
@@ -32,12 +33,14 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   userUpdated: [payload: { point: number; updateAt: number }]
+  ordersChanged: []
 }>()
 
 const message = useMessage()
 
 const isLoading = ref(false)
 const isGivingPoint = ref(false)
+const isCheckingInForUser = ref(false)
 const orders = ref<ResponsePointOrder2OwnerModel[]>([])
 const pointHistory = ref<ResponsePointHisrotyModel[]>([])
 
@@ -139,6 +142,47 @@ watch(
   { immediate: true },
 )
 
+async function checkInForUser() {
+  const target = pointTarget.value
+  if (!target) {
+    message.error('无法识别目标用户')
+    return
+  }
+  isCheckingInForUser.value = true
+  try {
+    const res = await postApiCheckinCheckInFor({
+      ...getGivePointParams(target),
+      name: props.user.info?.name || undefined,
+    })
+    if (res.code === 200 && res.data) {
+      if (res.data.success) {
+        const gained = Number(res.data.points ?? 0)
+        message.success(gained > 0 ? `代签成功，发放 ${gained} 积分` : '代签成功')
+        if (gained > 0) {
+          emit('userUpdated', {
+            point: Number((props.user.point + gained).toFixed(1)),
+            updateAt: Date.now(),
+          })
+        }
+        pointHistory.value = await getPointHistory()
+      } else {
+        message.warning(res.data.message || '今日已签到或无法代签')
+      }
+    } else {
+      message.error(res.message || '代签失败')
+    }
+  } catch (err) {
+    message.error(err instanceof Error ? err.message : '代签失败')
+  } finally {
+    isCheckingInForUser.value = false
+  }
+}
+
+async function handleOrderUpdated() {
+  emit('ordersChanged')
+  pointHistory.value = await getPointHistory()
+}
+
 async function givePoint() {
   if (addPointCount.value === 0) {
     message.error('积分数量不能为 0')
@@ -190,14 +234,14 @@ async function givePoint() {
           <div class="flex items-center gap-3.5 min-w-0">
             <Avatar class="size-12 border border-border shrink-0">
               <AvatarImage
-                :src="user.info.avatar"
+                :src="user.info?.avatar"
                 fallback-src="/img/no-face.png"
               />
-              <AvatarFallback>{{ user.info.name?.slice(0, 2) || '用户' }}</AvatarFallback>
+              <AvatarFallback>{{ user.info?.name?.slice(0, 2) || '用户' }}</AvatarFallback>
             </Avatar>
             <div class="space-y-1 min-w-0">
               <div class="flex items-center gap-2 flex-wrap">
-                <span class="text-sm font-semibold text-foreground truncate">{{ user.info.name || '未知用户' }}</span>
+                <span class="text-sm font-semibold text-foreground truncate">{{ user.info?.name || '未知用户' }}</span>
                 <Badge
                   :variant="user.isAuthed ? 'success' : 'secondary'"
                   size="xs"
@@ -206,21 +250,33 @@ async function givePoint() {
                 </Badge>
               </div>
               <div class="text-xs text-muted-foreground flex flex-wrap gap-x-3 gap-y-0.5 font-mono">
-                <span v-if="user.info.userId > 0">UID: {{ user.info.userId }}</span>
-                <span v-if="user.info.openId && user.info.openId !== emptyOpenId">OpenId: {{ user.info.openId }}</span>
+                <span v-if="(user.info?.userId ?? 0) > 0">UID: {{ user.info!.userId }}</span>
+                <span v-if="user.info?.openId && user.info.openId !== emptyOpenId">OpenId: {{ user.info.openId }}</span>
               </div>
             </div>
           </div>
 
-          <Button
-            variant="outline"
-            class="gap-1.5 shrink-0"
-            :disabled="!canAdjustPoint"
-            @click="showAddPointModal = true"
-          >
-            <SquarePlus class="size-4" />
-            积分调整
-          </Button>
+          <div class="flex items-center gap-2 shrink-0">
+            <Button
+              variant="outline"
+              class="gap-1.5"
+              :loading="isCheckingInForUser"
+              :disabled="!canAdjustPoint"
+              @click="checkInForUser"
+            >
+              <CalendarCheck class="size-4" />
+              代签
+            </Button>
+            <Button
+              variant="outline"
+              class="gap-1.5"
+              :disabled="!canAdjustPoint"
+              @click="showAddPointModal = true"
+            >
+              <SquarePlus class="size-4" />
+              积分调整
+            </Button>
+          </div>
         </div>
 
         <Separator />
@@ -241,7 +297,7 @@ async function givePoint() {
           <div>
             <span class="text-xs text-muted-foreground block">认证时间</span>
             <span class="text-xs font-medium text-foreground mt-1.5 block">
-              {{ user.isAuthed && user.info.createAt ? formatTime(user.info.createAt) : '--' }}
+              {{ user.isAuthed && user.info?.createAt ? formatTime(user.info.createAt) : '--' }}
             </span>
           </div>
         </div>
@@ -272,6 +328,7 @@ async function givePoint() {
             v-else
             :order="orders"
             type="owner"
+            @updated="handleOrderUpdated"
           />
         </Spin>
       </TabsContent>
@@ -298,7 +355,7 @@ async function givePoint() {
     <Dialog v-model:open="showAddPointModal">
       <DialogContent class="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle class="text-sm">给予 / 扣除积分 · {{ user.info.name || '未知用户' }}</DialogTitle>
+          <DialogTitle class="text-sm">给予 / 扣除积分 · {{ user.info?.name || '未知用户' }}</DialogTitle>
         </DialogHeader>
 
         <div class="space-y-3 py-2">

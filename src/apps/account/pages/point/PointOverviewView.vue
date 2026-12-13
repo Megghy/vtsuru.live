@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { format } from 'date-fns'
-import { ArrowRight, CalendarCheck, ChevronDown, ChevronUp, Flame, Gift, RefreshCw, Search, Wallet } from 'lucide-vue-next'
+import { ArrowRight, CalendarCheck, CheckCircle2, ChevronDown, ChevronUp, Flame, Gift, RefreshCw, Search, Wallet } from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
+import { postApiCheckinCheckIn } from '@/api/generated/check-in/check-in'
 import type { ResponseAllPointsModel } from '@/api/generated/model'
 import { getApiPointUserGetAllPoint } from '@/api/generated/point/point'
 import { fetchUserUnclaimedGrantCount, userUnclaimedGrantCount } from '@/api/point-grants'
@@ -26,6 +27,35 @@ const points = ref<ResponseAllPointsModel[]>([])
 const expandedOwnerId = ref<number | null>(null)
 const keyword = ref('')
 const sortBy = ref<'points' | 'streak'>('points')
+const checkingInOwnerId = ref<number | null>(null)
+
+function isTodayTimestamp(ts?: number | null) {
+  if (!ts) return false
+  const value = ts < 1e12 ? ts * 1000 : ts
+  const d = new Date(value)
+  const now = new Date()
+  return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()
+}
+
+async function checkInChannel(item: ResponseAllPointsModel) {
+  if (checkingInOwnerId.value !== null) return
+  checkingInOwnerId.value = item.owner.id
+  try {
+    const headers = Object.fromEntries(await auth.getBiliAuthHeaders())
+    const res = await postApiCheckinCheckIn({ vId: item.owner.id }, { headers })
+    if (res.code === 200 && res.data?.success) {
+      const gained = res.data.points ?? 0
+      toast.success(`「${item.owner.name}」打卡成功${gained > 0 ? `，获得 ${gained} 积分` : ''}`)
+      await loadPoints()
+    } else {
+      toast.info(res.data?.message || res.message || '该频道暂不支持网页自助打卡')
+    }
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : '打卡失败')
+  } finally {
+    checkingInOwnerId.value = null
+  }
+}
 
 const filteredPoints = computed(() => {
   const kw = keyword.value.trim().toLowerCase()
@@ -37,7 +67,10 @@ const filteredPoints = computed(() => {
   )
 })
 
-const totalPoints = computed(() => points.value.reduce((total, item) => total + item.points, 0))
+const topChannel = computed(() => {
+  if (!points.value.length) return null
+  return points.value.reduce((best, item) => (item.points > best.points ? item : best), points.value[0])
+})
 const maxStreak = computed(() =>
   points.value.reduce((max, item) => Math.max(max, item.consecutiveCheckInDays ?? 0), 0),
 )
@@ -137,10 +170,18 @@ onMounted(loadPoints)
           <Wallet class="size-5" />
         </span>
         <div class="summary-content flex flex-col min-w-0">
-          <span class="summary-label text-xs text-muted-foreground">积分总计</span>
-          <strong class="summary-value text-xl font-bold font-mono tabular-nums tracking-tight">{{
-            totalPoints.toLocaleString()
-          }}</strong>
+          <span class="summary-label text-xs text-muted-foreground">最高频道余额</span>
+          <div class="flex items-baseline gap-2 min-w-0">
+            <strong class="summary-value text-xl font-bold font-mono tabular-nums tracking-tight shrink-0">{{
+              (topChannel?.points ?? 0).toLocaleString()
+            }}</strong>
+            <span
+              v-if="topChannel"
+              class="text-[11px] text-muted-foreground truncate"
+            >
+              {{ topChannel.owner.name }}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -283,7 +324,24 @@ onMounted(loadPoints)
                 <span class="text-xs text-muted-foreground ml-1">分</span>
               </div>
 
-              <div class="flex items-center gap-1.5">
+              <div class="flex items-center gap-1.5 flex-wrap justify-end">
+                <Button
+                  size="xs"
+                  :variant="isTodayTimestamp(item.lastCheckInAt) ? 'secondary' : 'default'"
+                  :disabled="isTodayTimestamp(item.lastCheckInAt) || checkingInOwnerId === item.owner.id"
+                  class="gap-1"
+                  @click="checkInChannel(item)"
+                >
+                  <CheckCircle2
+                    v-if="isTodayTimestamp(item.lastCheckInAt)"
+                    class="size-3"
+                  />
+                  <CalendarCheck
+                    v-else
+                    class="size-3"
+                  />
+                  {{ isTodayTimestamp(item.lastCheckInAt) ? '今日已签' : '打卡' }}
+                </Button>
                 <Button
                   v-if="item.recentCheckInDates && item.recentCheckInDates.length > 0"
                   size="xs"
@@ -291,8 +349,7 @@ onMounted(loadPoints)
                   class="gap-1"
                   @click="toggleCheckInHistory(item.owner.id)"
                 >
-                  <CalendarCheck class="size-3.5" />
-                  打卡
+                  记录
                   <ChevronUp
                     v-if="expandedOwnerId === item.owner.id"
                     class="size-3"

@@ -72,7 +72,7 @@ export type ResponsePointGoodModel = Omit<ResponseBasePointGoodsModel, 'grantOnl
 } & Partial<
     Pick<
       ResponsePointGoodsModel,
-      'content' | 'collectUrl' | 'embedCollectUrl' | 'serviceConfig' | 'virtualKeys' | 'keySelectionMode' | 'privateAttachments'
+      'content' | 'collectUrl' | 'embedCollectUrl' | 'serviceConfig' | 'virtualKeys' | 'consumedVirtualKeys' | 'keySelectionMode' | 'privateAttachments'
     >
   > & {
     setting?: ExtendedGoodsSetting

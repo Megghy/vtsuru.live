@@ -44,4 +44,5 @@ export interface SettingPoint {
   nextResetAt?: number | null
   /** @nullable */
   defaultCarryOverRate?: number | null
+  autoSeasonReset: boolean
 }

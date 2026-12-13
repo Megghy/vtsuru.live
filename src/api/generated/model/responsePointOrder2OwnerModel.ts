@@ -31,6 +31,14 @@ export interface ResponsePointOrder2OwnerModel {
   /** @nullable */
   remark?: string | null
   /** @nullable */
+  sellerNote?: string | null
+  /** @nullable */
+  refundedAt?: number | null
+  /** @nullable */
+  cancelReason?: string | null
+  /** @nullable */
+  assignedVirtualKeys?: string[] | null
+  /** @nullable */
   trackingNumber?: string | null
   /** @nullable */
   expressCompany?: string | null

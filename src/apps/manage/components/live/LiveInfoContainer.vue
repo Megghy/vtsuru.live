@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import {
+  AlertTriangle,
   Banknote as Money24Regular,
   Clock as Clock24Regular,
   ExternalLink as Open24Regular,
   Hand as HandRight24Regular,
-  Info as Info24Filled,
   MessageCircle as Chat24Regular,
   Video as Video24Regular,
 } from 'lucide-vue-next'
@@ -13,8 +13,10 @@ import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import type { ResponseLiveInfoModel } from '@/api/generated/model'
+import { getCaptureBadgeInfo } from '@/domains/live/captureSegments'
 import { Badge } from '@/shared/ui/badge'
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 
 interface Props {
   live: ResponseLiveInfoModel
@@ -58,6 +60,8 @@ const effectiveIncome = computed(() => {
     maximumFractionDigits: 1,
   })
 })
+
+const captureBadge = computed(() => getCaptureBadgeInfo(props.live))
 
 function onClickRow() {
   router.push({
@@ -122,6 +126,20 @@ function onClickRow() {
         >
           {{ !live.isFinish ? '直播中' : '已结束' }}
         </Badge>
+
+        <SimpleTooltip
+          v-if="captureBadge"
+          :content="captureBadge.detail"
+        >
+          <Badge
+            :variant="captureBadge.variant"
+            size="xs"
+            @click.stop
+          >
+            <AlertTriangle class="size-2.5" />
+            {{ captureBadge.label }}
+          </Badge>
+        </SimpleTooltip>
 
         <Badge
           v-if="live.parentArea || live.area"

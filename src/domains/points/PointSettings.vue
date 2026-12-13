@@ -67,6 +67,7 @@ function createDefaultSettingPoint(): SettingPoint {
     seasonName: null,
     nextResetAt: null,
     defaultCarryOverRate: 0.2,
+    autoSeasonReset: false,
   }
 }
 
@@ -435,7 +436,10 @@ defineExpose({ isDirty })
               v-if="draft.allowType.includes(EventDataTypes.Guard)"
               class="space-y-2 rounded-lg border border-border/70 p-3 bg-muted/20"
             >
-              <span class="font-medium text-foreground block">上舰固定积分</span>
+              <div class="flex-between flex-wrap gap-1">
+                <span class="font-medium text-foreground">上舰固定积分</span>
+                <span class="text-[11px] text-muted-foreground">单次开通多月大航海时按实际月数（× 月数）累计发放</span>
+              </div>
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div class="flex items-center gap-2 p-2 rounded-md border border-border/70 bg-background">
                   <span class="text-muted-foreground w-10 shrink-0">舰长</span>
@@ -489,7 +493,10 @@ defineExpose({ isDirty })
               class="space-y-3 rounded-lg border border-border/70 p-3 bg-muted/20"
             >
               <div class="flex-between flex-wrap gap-2">
-                <span class="font-medium text-foreground">礼物积分策略</span>
+                <div class="space-y-0.5">
+                  <span class="font-medium text-foreground block">礼物积分策略</span>
+                  <span class="text-[11px] text-muted-foreground">白名单自定义固定积分按实际送出数量（× 数量）累计发放</span>
+                </div>
                 <ToggleGroup
                   type="single"
                   :model-value="String(draft.giftAllowType)"
@@ -566,7 +573,7 @@ defineExpose({ isDirty })
                         v-model:checked="draft.allowSelfCheckIn"
                         :disabled="!canEdit"
                       />
-                      <span>允许主播自己签到</span>
+                      <span>允许观众在网页端自助签到</span>
                     </label>
                   </div>
                 </div>
@@ -655,6 +662,7 @@ defineExpose({ isDirty })
               type="switch"
               variant="card"
               title="公开签到排行榜"
+              badge="即时生效"
               description="开启后观众可在展示页查看今日及连续签到排行榜"
               :model-value="isCheckInRankingPublic"
               @update:model-value="toggleCheckInRankingPublic"
@@ -667,42 +675,53 @@ defineExpose({ isDirty })
           <CardHeader class="p-3.5 pb-2">
             <CardTitle class="text-xs font-semibold">赛季周期与积分结转</CardTitle>
           </CardHeader>
-          <CardContent class="p-3.5 pt-1 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-            <FormField
-              label="当前赛季名称"
-              extra="将在结算日志与提示中展示"
-            >
-              <Input
-                :model-value="draft.seasonName ?? ''"
-                placeholder="例如: 2026 S1"
-                maxlength="64"
-                :disabled="!canEdit"
-                @update:model-value="draft.seasonName = $event ? String($event) : null"
-              />
-            </FormField>
+          <CardContent class="p-3.5 pt-1 space-y-3 text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <FormField
+                label="当前赛季名称"
+                extra="将在结算日志与提示中展示"
+              >
+                <Input
+                  :model-value="draft.seasonName ?? ''"
+                  placeholder="例如: 2026 S1"
+                  maxlength="64"
+                  :disabled="!canEdit"
+                  @update:model-value="draft.seasonName = $event ? String($event) : null"
+                />
+              </FormField>
 
-            <FormField
-              label="默认结转比例 (%)"
-              extra="赛季结算时默认保留的积分百分比"
-            >
-              <NumberField
-                v-model="defaultCarryOverPercent"
-                :min="0"
-                :max="100"
-                :disabled="!canEdit"
-              />
-            </FormField>
+              <FormField
+                label="默认结转比例 (%)"
+                extra="赛季结算时默认保留的积分百分比"
+              >
+                <NumberField
+                  v-model="defaultCarryOverPercent"
+                  :min="0"
+                  :max="100"
+                  :disabled="!canEdit"
+                />
+              </FormField>
 
-            <FormField
-              label="计划结算日期"
-              extra="可选，仅作计划提醒与展示"
-            >
-              <Input
-                v-model="nextSeasonDateInput"
-                type="date"
-                :disabled="!canEdit"
-              />
-            </FormField>
+              <FormField
+                label="计划结算日期"
+                extra="可配合下方开关到期自动执行结转"
+              >
+                <Input
+                  v-model="nextSeasonDateInput"
+                  type="date"
+                  :disabled="!canEdit"
+                />
+              </FormField>
+            </div>
+
+            <SettingRow
+              type="switch"
+              variant="card"
+              title="到达计划结算日期时自动执行结转"
+              description="开启并设置计划结算日期后，系统将在到期时按默认结转比例自动执行一次赛季结算，并发送站内通知"
+              :disabled="!canEdit || !draft.nextResetAt"
+              v-model="draft.autoSeasonReset"
+            />
           </CardContent>
         </Card>
 
@@ -754,8 +773,7 @@ defineExpose({ isDirty })
               <Button
                 variant="outline"
                 size="xs"
-                as="a"
-                href="/manage/lottery"
+                @click="$router.push({ name: 'manage-liveLottery' })"
               >
                 前往抽奖配置
               </Button>

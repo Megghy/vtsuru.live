@@ -17,4 +17,5 @@ export interface RequestTestPointModel {
   giftCount?: number | null
   /** @nullable */
   guardLevel?: string | null
+  simulateCheckIn: boolean
 }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   Download,
+  FileSpreadsheet,
   Info,
   ListFilter,
   RefreshCw,
@@ -9,6 +10,7 @@ import {
   SquarePlus,
   Trash2,
   TriangleAlert,
+  Upload,
   UserRoundSearch,
 } from 'lucide-vue-next'
 import { useDebounceFn } from '@vueuse/core'
@@ -18,10 +20,16 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { useAccount } from '@/api/account'
-import type { ResponsePointUserModel, SettingPoint } from '@/api/generated/model'
+import type {
+  RequestBatchAdjustItem,
+  ResponsePointUserModel,
+  SettingPoint,
+} from '@/api/generated/model'
 import { EventDataTypes } from '@/api/generated/model'
 import {
   getApiPointGetAllUsers,
+  getApiPointGetUsers,
+  postApiPointBatchAdjustPoints,
   postApiPointBatchDeleteUser,
   postApiPointDeleteUser,
   postApiPointGivePoint,
@@ -30,9 +38,10 @@ import {
 } from '@/api/generated/point/point'
 import { formatNumber, formatTime } from '@/apps/manage/composables/formatters'
 import { useApiAction } from '@/apps/manage/composables/useApiAction'
+import FanProfileDetailSheet from '@/apps/manage/pages/fan/FanProfileDetailSheet.vue'
 import BiliUserSelector from '@/shared/components/BiliUserSelector.vue'
 import { usePersistedStorage } from '@/shared/storage/persist'
-import { Alert } from '@/shared/ui/alert'
+import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
@@ -47,10 +56,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/shared/ui/sheet'
 import { Spin } from '@/shared/ui/spin'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
+import { Textarea } from '@/shared/ui/textarea'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
 import { objectsToCSV, useMessage } from '@/shared/utils'
-
-import FanProfileDetailSheet from '@/apps/manage/pages/fan/FanProfileDetailSheet.vue'
 
 import PointUserDetailCard from './PointUserDetailCard.vue'
 
@@ -61,11 +69,23 @@ interface PointUserSettings {
   sortBy?: UserSortKey
 }
 
+interface ParsedCsvAdjustRow {
+  rawTarget: string
+  uId?: number
+  oId?: string
+  delta: number
+  reason?: string
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 const props = defineProps<{
   pointSetting?: SettingPoint
+  refreshTick?: number
 }>()
 const emit = defineEmits<{
   openSourceSettings: []
+  ordersChanged: []
 }>()
 
 const message = useMessage()
@@ -90,19 +110,38 @@ const settings = usePersistedStorage<PointUserSettings>('Settings.Point.Users', 
 
 const pn = ref(1)
 const ps = ref(25)
+const serverTotal = ref(0)
 
 const showDetailSheet = ref(false)
 const showGivePointModal = ref(false)
+const showBatchAdjustModal = ref(false)
+const showCsvImportModal = ref(false)
 const showResetAllPointsModal = ref(false)
 const showSeasonResetModal = ref(false)
-const selectedUserKeys = ref<string[]>([])
+const isExporting = ref(false)
+
+// 跨页多选映射：key -> 用户对象
+const selectedUsersMap = ref<Record<string, ResponsePointUserModel>>({})
+const selectedUserKeys = computed(() => Object.keys(selectedUsersMap.value))
+
+const batchAdjustDelta = ref(0)
+const batchAdjustReason = ref('')
+const isBatchAdjusting = ref(false)
+
+const csvText = ref('')
+const csvDefaultReason = ref('')
+const csvFileInputRef = ref<HTMLInputElement>()
+const csvSubmitting = ref(false)
+const csvResultSummary = ref<{ succeededCount: number; failedCount: number } | null>(null)
+const csvResultErrors = ref<string[]>([])
+
 const seasonCarryOverPercent = ref(20)
 const seasonNameInput = ref('')
 const seasonUpdateSetting = ref(true)
 const { loading: isLoading, run } = useApiAction()
 isLoading.value = true
 
-// 积分调整表单（支持从表格行直接锁定或手动选 UID）
+// 单人积分调整表单
 const presetTargetUser = ref<ResponsePointUserModel | null>(null)
 const addPointCount = ref(0)
 const addPointReason = ref('')
@@ -164,80 +203,97 @@ const debouncedSearchKeyword = ref('')
 
 const updateSearch = useDebounceFn((value: string) => {
   debouncedSearchKeyword.value = value
-}, 250)
+}, 280)
 
 watch(searchKeyword, (newVal) => {
   updateSearch(newVal)
-  pn.value = 1
 })
 
-watch(
-  () => [settings.value.onlyAuthed, settings.value.sortBy],
-  () => {
-    pn.value = 1
-  },
-)
+const totalPages = computed(() => Math.max(1, Math.ceil(serverTotal.value / ps.value)))
 
-const filteredUsers = computed(() => {
-  const keyword = debouncedSearchKeyword.value.trim().toLowerCase()
-  const sortBy = settings.value.sortBy ?? 'updateAt_desc'
-  return users.value
-    .filter((user) => {
-      if (settings.value.onlyAuthed && !user.isAuthed) return false
-      if (!keyword) return true
-      return (
-        user.info.name?.toLowerCase().includes(keyword) === true ||
-        user.info.userId?.toString().includes(keyword) === true ||
-        user.info.openId?.toLowerCase().includes(keyword) === true
-      )
-    })
-    .toSorted((a, b) => {
-      switch (sortBy) {
-        case 'point_desc':
-          return b.point - a.point
-        case 'point_asc':
-          return a.point - b.point
-        case 'order_desc':
-          return (b.orderCount || 0) - (a.orderCount || 0)
-        case 'updateAt_desc':
-        default:
-          return b.updateAt - a.updateAt
-      }
-    })
-})
-
-const totalPages = computed(() => Math.ceil(filteredUsers.value.length / ps.value) || 1)
-
-const paginatedUsers = computed(() => {
-  const start = (pn.value - 1) * ps.value
-  return filteredUsers.value.slice(start, start + ps.value)
-})
-
-const userStats = computed(() => {
+const pageStats = computed(() => {
   const totalPoints = users.value.reduce((sum, u) => sum + u.point, 0)
   const avgPoints = users.value.length > 0 ? totalPoints / users.value.length : 0
   return {
-    total: users.value.length,
-    authed: users.value.filter((u) => u.isAuthed).length,
-    totalPoints: Number(totalPoints.toFixed(1)),
-    totalOrders: users.value.reduce((sum, u) => sum + ((u.orderCount || 0) > 0 ? u.orderCount || 0 : 0), 0),
-    avgPoints: Number(avgPoints.toFixed(1)),
+    matchedTotal: serverTotal.value,
+    pageAuthed: users.value.filter((u) => u.isAuthed).length,
+    pagePoints: Number(totalPoints.toFixed(1)),
+    pageOrders: users.value.reduce((sum, u) => sum + ((u.orderCount || 0) > 0 ? u.orderCount || 0 : 0), 0),
+    pageAvgPoints: Number(avgPoints.toFixed(1)),
   }
 })
 
 const currentUser = ref<ResponsePointUserModel>()
 
-async function getUsers() {
-  return (
-    (await run<ResponsePointUserModel[]>(() => getApiPointGetAllUsers(), {
-      fail: '获取用户失败',
-    })) ?? []
-  )
+function resolveSortParams(sortKey?: UserSortKey): { sortBy: string; sortDesc: boolean } {
+  switch (sortKey) {
+    case 'point_desc':
+      return { sortBy: 'point', sortDesc: true }
+    case 'point_asc':
+      return { sortBy: 'point', sortDesc: false }
+    case 'order_desc':
+      return { sortBy: 'orderCount', sortDesc: true }
+    case 'updateAt_desc':
+    default:
+      return { sortBy: 'updateAt', sortDesc: true }
+  }
 }
 
+let fetchSeq = 0
+
 async function refresh() {
-  users.value = await getUsers()
+  const seq = ++fetchSeq
+  isLoading.value = true
+  try {
+    const sort = resolveSortParams(settings.value.sortBy)
+    const res = await getApiPointGetUsers({
+      page: pn.value,
+      pageSize: ps.value,
+      keyword: debouncedSearchKeyword.value.trim() || undefined,
+      onlyAuthed: settings.value.onlyAuthed ? true : undefined,
+      sortBy: sort.sortBy,
+      sortDesc: sort.sortDesc,
+    })
+    if (seq !== fetchSeq) return
+    if (res.code === 200) {
+      users.value = res.data ?? []
+      serverTotal.value = res.total ?? users.value.length
+      const maxPage = Math.max(1, Math.ceil(serverTotal.value / ps.value))
+      if (pn.value > maxPage) {
+        pn.value = maxPage
+      }
+    } else {
+      message.error(res.message || '获取用户失败')
+    }
+  } catch (err) {
+    if (seq === fetchSeq) {
+      message.error(err instanceof Error ? err.message : '获取用户失败')
+    }
+  } finally {
+    if (seq === fetchSeq) {
+      isLoading.value = false
+    }
+  }
 }
+
+watch([debouncedSearchKeyword, () => settings.value.onlyAuthed, () => settings.value.sortBy, ps], () => {
+  if (pn.value !== 1) {
+    pn.value = 1
+  } else {
+    void refresh()
+  }
+})
+
+watch(pn, () => {
+  void refresh()
+})
+
+watch(
+  () => props.refreshTick,
+  (next, prev) => {
+    if (next !== prev) void refresh()
+  },
+)
 
 function openGivePointForUser(user: ResponsePointUserModel | null) {
   presetTargetUser.value = user
@@ -294,22 +350,13 @@ async function givePoint() {
     const action = delta > 0 ? '给予' : '扣除'
     message.success(`成功为 ${userName} ${action}了 ${Math.abs(delta)} 积分`)
 
-    if (presetTargetUser.value) {
-      presetTargetUser.value.point =
-        typeof data.totalPoint === 'number'
-          ? Number(data.totalPoint.toFixed(1))
-          : Number((presetTargetUser.value.point + delta).toFixed(1))
-      presetTargetUser.value.updateAt = Date.now()
-    } else {
-      void refresh()
-    }
-
     showGivePointModal.value = false
     presetTargetUser.value = null
     addPointCount.value = 0
     addPointReason.value = ''
     addPointTarget.value = undefined
     selectedTargetUserName.value = undefined
+    void refresh()
   }
 }
 
@@ -326,14 +373,21 @@ async function deleteUser(user: ResponsePointUserModel) {
       fail: '删除失败',
     })
   ) {
-    users.value = users.value.filter((u) => u !== user)
+    const key = getPointUserKey(user)
+    if (selectedUsersMap.value[key]) {
+      const copy = { ...selectedUsersMap.value }
+      delete copy[key]
+      selectedUsersMap.value = copy
+    }
+    void refresh()
   }
 }
 
-function getPointUserKey(user: ResponsePointUserModel): string {
-  if (user.info.id > 0) return `auth:${user.info.id}`
-  if (user.info.userId > 0) return `uid:${user.info.userId}`
-  return `oid:${user.info.openId}`
+function getPointUserKey(user: ResponsePointUserModel, fallbackIndex?: number): string {
+  if (user.info?.id && user.info.id > 0) return `auth:${user.info.id}`
+  if (user.info?.userId && user.info.userId > 0) return `uid:${user.info.userId}`
+  if (user.info?.openId) return `oid:${user.info.openId}`
+  return `anon:${user.updateAt}:${user.point}:${fallbackIndex ?? 0}`
 }
 
 function handleDetailUserUpdated(payload: { point: number; updateAt: number }) {
@@ -344,34 +398,40 @@ function handleDetailUserUpdated(payload: { point: number; updateAt: number }) {
 }
 
 const isAllPageSelected = computed(
-  () =>
-    paginatedUsers.value.length > 0 &&
-    paginatedUsers.value.every((u) => selectedUserKeys.value.includes(getPointUserKey(u))),
+  () => users.value.length > 0 && users.value.every((u) => Boolean(selectedUsersMap.value[getPointUserKey(u)])),
 )
 
 function toggleUserSelection(user: ResponsePointUserModel, checked: boolean) {
   const key = getPointUserKey(user)
+  const next = { ...selectedUsersMap.value }
   if (checked) {
-    if (!selectedUserKeys.value.includes(key)) {
-      selectedUserKeys.value = [...selectedUserKeys.value, key]
-    }
+    next[key] = user
   } else {
-    selectedUserKeys.value = selectedUserKeys.value.filter((k) => k !== key)
+    delete next[key]
   }
+  selectedUsersMap.value = next
 }
 
 function toggleSelectAllPage(checked: boolean) {
-  const pageKeys = paginatedUsers.value.map(getPointUserKey)
+  const next = { ...selectedUsersMap.value }
   if (checked) {
-    selectedUserKeys.value = Array.from(new Set([...selectedUserKeys.value, ...pageKeys]))
+    for (const u of users.value) {
+      next[getPointUserKey(u)] = u
+    }
   } else {
-    const removeSet = new Set(pageKeys)
-    selectedUserKeys.value = selectedUserKeys.value.filter((k) => !removeSet.has(k))
+    for (const u of users.value) {
+      delete next[getPointUserKey(u)]
+    }
   }
+  selectedUsersMap.value = next
+}
+
+function clearSelection() {
+  selectedUsersMap.value = {}
 }
 
 async function batchDeleteSelectedUsers() {
-  const selectedUsers = users.value.filter((u) => selectedUserKeys.value.includes(getPointUserKey(u)))
+  const selectedUsers = Object.values(selectedUsersMap.value)
   const payloads = selectedUsers
     .map((u) => getPointUserTargetParams(u))
     .filter((p): p is PointUserTargetParams => p !== null)
@@ -385,10 +445,204 @@ async function batchDeleteSelectedUsers() {
     fail: '批量删除用户失败',
   })
   if (deletedCount !== null) {
-    const removeSet = new Set(selectedUsers)
-    users.value = users.value.filter((u) => !removeSet.has(u))
-    selectedUserKeys.value = []
+    clearSelection()
     message.success(`已批量删除 ${deletedCount} 位用户`)
+    void refresh()
+  }
+}
+
+function openBatchAdjustModal() {
+  batchAdjustDelta.value = 0
+  batchAdjustReason.value = ''
+  showBatchAdjustModal.value = true
+}
+
+async function submitBatchAdjust() {
+  if (!batchAdjustDelta.value || batchAdjustDelta.value === 0) {
+    message.warning('调整积分不能为 0')
+    return
+  }
+  const items: RequestBatchAdjustItem[] = []
+  for (const user of Object.values(selectedUsersMap.value)) {
+    const target = getPointUserTargetParams(user)
+    if (!target) continue
+    items.push({
+      authId: 'authId' in target ? target.authId : null,
+      uId: 'uId' in target ? target.uId : null,
+      oId: 'oId' in target ? target.oId : null,
+      name: user.info?.name || null,
+      delta: batchAdjustDelta.value,
+      reason: batchAdjustReason.value.trim() || null,
+    })
+  }
+  if (!items.length) {
+    message.warning('未找到可识别的目标用户')
+    return
+  }
+
+  isBatchAdjusting.value = true
+  try {
+    const res = await postApiPointBatchAdjustPoints({
+      items,
+      defaultReason: batchAdjustReason.value.trim() || null,
+    })
+    if (res.code === 200 && res.data) {
+      const { succeededCount, failedCount } = res.data
+      if (failedCount > 0) {
+        message.warning(`批量调分完成：成功 ${succeededCount} 人，失败 ${failedCount} 人`)
+      } else {
+        message.success(`已为 ${succeededCount} 位用户调整积分`)
+      }
+      showBatchAdjustModal.value = false
+      clearSelection()
+      void refresh()
+    } else {
+      message.error(res.message || '批量调分失败')
+    }
+  } catch (err) {
+    message.error(err instanceof Error ? err.message : '批量调分失败')
+  } finally {
+    isBatchAdjusting.value = false
+  }
+}
+
+function parseCsvFields(line: string): string[] {
+  const delimiter = line.includes('\t') && !line.includes(',') ? '\t' : ','
+  const fields: string[] = []
+  let current = ''
+  let inQuotes = false
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]
+    if (inQuotes) {
+      if (ch === '"') {
+        if (line[i + 1] === '"') {
+          current += '"'
+          i += 1
+        } else {
+          inQuotes = false
+        }
+      } else {
+        current += ch
+      }
+    } else if (ch === '"') {
+      inQuotes = true
+    } else if (ch === delimiter) {
+      fields.push(current.trim())
+      current = ''
+    } else {
+      current += ch
+    }
+  }
+  fields.push(current.trim())
+  return fields
+}
+
+const STRICT_NUMBER_RE = /^[+-]?\d+(\.\d+)?$/
+
+const parsedCsvPreview = computed(() => {
+  const valid: ParsedCsvAdjustRow[] = []
+  const invalid: string[] = []
+  const lines = csvText.value
+    .replace(/^\uFEFF/, '')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    const cols = parseCsvFields(line)
+    if (i === 0 && /^(uid|openid|用户|id)/i.test(cols[0] ?? '')) continue
+    const rawTarget = cols[0] ?? ''
+    const rawDelta = cols[1] ?? ''
+    const deltaNum = STRICT_NUMBER_RE.test(rawDelta) ? Number(rawDelta) : Number.NaN
+    const reason = cols.slice(2).join(',').trim() || undefined
+
+    if (!rawTarget || !Number.isFinite(deltaNum) || deltaNum === 0) {
+      invalid.push(`第 ${i + 1} 行格式无效：${line}`)
+      continue
+    }
+    if (/^\d+$/.test(rawTarget)) {
+      const uid = Number(rawTarget)
+      if (uid > 0) {
+        valid.push({ rawTarget, uId: uid, delta: deltaNum, reason })
+      } else {
+        invalid.push(`第 ${i + 1} 行 UID 无效：${rawTarget}`)
+      }
+    } else if (UUID_RE.test(rawTarget)) {
+      valid.push({ rawTarget, oId: rawTarget, delta: deltaNum, reason })
+    } else {
+      invalid.push(`第 ${i + 1} 行无法识别 UID 或 OpenId：${rawTarget}`)
+    }
+  }
+  return { valid, invalid }
+})
+
+function openCsvImportModal() {
+  csvText.value = ''
+  csvDefaultReason.value = ''
+  csvResultSummary.value = null
+  csvResultErrors.value = []
+  showCsvImportModal.value = true
+}
+
+async function handleCsvFileSelected(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  try {
+    csvText.value = await file.text()
+  } catch (err) {
+    message.error(err instanceof Error ? err.message : '读取文件失败')
+  }
+}
+
+async function submitCsvAdjust() {
+  const rows = parsedCsvPreview.value.valid
+  if (!rows.length) {
+    message.warning('没有可导入的有效调分记录')
+    return
+  }
+  if (rows.length > 500) {
+    message.warning('单次最多导入 500 条记录，请分批处理')
+    return
+  }
+
+  csvSubmitting.value = true
+  csvResultSummary.value = null
+  csvResultErrors.value = []
+  try {
+    const res = await postApiPointBatchAdjustPoints({
+      items: rows.map((r) => ({
+        uId: r.uId ?? null,
+        oId: r.oId ?? null,
+        delta: r.delta,
+        reason: r.reason ?? null,
+      })),
+      defaultReason: csvDefaultReason.value.trim() || null,
+    })
+    if (res.code === 200 && res.data) {
+      const { succeededCount, failedCount, errors } = res.data
+      csvResultSummary.value = { succeededCount, failedCount }
+      csvResultErrors.value = errors ?? []
+      if (succeededCount > 0) {
+        // 已执行的批次立即清空输入，避免部分失败后误点重试导致成功项重复调分
+        csvText.value = ''
+      }
+      if (failedCount > 0) {
+        message.warning(`导入完成：成功 ${succeededCount} 条，失败 ${failedCount} 条；已清空输入框以防重复提交`)
+      } else {
+        message.success(`成功导入 ${succeededCount} 条积分调整`)
+        showCsvImportModal.value = false
+      }
+      void refresh()
+    } else {
+      message.error(res.message || 'CSV 导入调分失败')
+    }
+  } catch (err) {
+    message.error(err instanceof Error ? err.message : 'CSV 导入调分失败')
+  } finally {
+    csvSubmitting.value = false
   }
 }
 
@@ -399,11 +653,6 @@ function openSeasonResetModal() {
   seasonUpdateSetting.value = true
   showSeasonResetModal.value = true
 }
-
-const estimatedSeasonAfterTotal = computed(() => {
-  const rate = Math.max(0, Math.min(100, seasonCarryOverPercent.value)) / 100
-  return Number((userStats.value.totalPoints * rate).toFixed(1))
-})
 
 async function submitSeasonReset() {
   const rate = Math.max(0, Math.min(100, seasonCarryOverPercent.value)) / 100
@@ -421,7 +670,7 @@ async function submitSeasonReset() {
       `赛季结算完成：影响 ${data.affectedUsers} 人，结算前 ${Number(data.totalBefore.toFixed(1))} -> 结算后 ${Number(data.totalAfter.toFixed(1))}`,
     )
     showSeasonResetModal.value = false
-    selectedUserKeys.value = []
+    clearSelection()
     void refresh()
   }
 }
@@ -435,23 +684,38 @@ async function resetAllPoints() {
   if (await run(() => postApiPointReset(), { success: '已重置所有用户积分', fail: '重置失败' })) {
     resetConfirmText.value = ''
     showResetAllPointsModal.value = false
-    users.value = []
-    selectedUserKeys.value = []
+    clearSelection()
+    pn.value = 1
     void refresh()
   }
 }
 
-function exportData() {
+async function exportData() {
+  isExporting.value = true
   try {
-    const exportList = filteredUsers.value
+    const res = await getApiPointGetAllUsers()
+    if (res.code !== 200 || !res.data) {
+      message.error(res.message || '获取导出数据失败')
+      return
+    }
+    const kw = debouncedSearchKeyword.value.trim().toLowerCase()
+    const exportList = res.data.filter((user) => {
+      if (settings.value.onlyAuthed && !user.isAuthed) return false
+      if (!kw) return true
+      return (
+        user.info?.name?.toLowerCase().includes(kw) === true ||
+        user.info?.userId?.toString().includes(kw) === true ||
+        user.info?.openId?.toLowerCase().includes(kw) === true
+      )
+    })
     const text = objectsToCSV(
       exportList.map((user) => ({
-        用户ID: user.info.userId || user.info.openId,
-        用户名: user.info.name || '未知',
+        用户ID: user.info?.userId || user.info?.openId || '',
+        用户名: user.info?.name || '未知',
         认证状态: user.isAuthed ? '已认证' : '未认证',
         积分: Number(user.point.toFixed(1)),
         订单数量: user.orderCount || 0,
-        最后更新时间: format(user.updateAt, 'yyyy-MM-dd HH:mm:ss'),
+        最后更新时间: user.updateAt > 0 ? format(user.updateAt, 'yyyy-MM-dd HH:mm:ss') : '',
       })),
     )
 
@@ -461,12 +725,14 @@ function exportData() {
 
     saveAs(
       new Blob([BOM, utf8array], { type: 'text/csv;charset=utf-8;' }),
-      `用户积分_${format(Date.now(), 'yyyy-MM-dd HH:mm:ss')}_${accountInfo.value?.name ?? ''}_.csv`,
+      `用户积分_${format(Date.now(), 'yyyy-MM-dd_HHmm')}_${accountInfo.value?.name ?? ''}.csv`,
     )
 
     message.success(`已导出 ${exportList.length} 位用户`)
   } catch (error) {
     message.error(`导出失败: ${error}`)
+  } finally {
+    isExporting.value = false
   }
 }
 
@@ -493,32 +759,32 @@ onMounted(() => {
     <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
       <Card>
         <CardContent class="p-3 flex-col-center text-center space-y-0.5">
-          <span class="text-[11px] text-muted-foreground">总用户</span>
-          <span class="text-lg font-bold font-mono text-foreground">{{ userStats.total }}</span>
+          <span class="text-[11px] text-muted-foreground">匹配用户</span>
+          <span class="text-lg font-bold font-mono text-foreground">{{ formatNumber(pageStats.matchedTotal) }}</span>
         </CardContent>
       </Card>
       <Card>
         <CardContent class="p-3 flex-col-center text-center space-y-0.5">
-          <span class="text-[11px] text-muted-foreground">已认证</span>
-          <span class="text-lg font-bold font-mono text-emerald-500">{{ userStats.authed }}</span>
+          <span class="text-[11px] text-muted-foreground">本页已认证</span>
+          <span class="text-lg font-bold font-mono text-emerald-500">{{ pageStats.pageAuthed }}</span>
         </CardContent>
       </Card>
       <Card>
         <CardContent class="p-3 flex-col-center text-center space-y-0.5">
-          <span class="text-[11px] text-muted-foreground">总积分</span>
-          <span class="text-lg font-bold font-mono text-primary">{{ userStats.totalPoints }}</span>
+          <span class="text-[11px] text-muted-foreground">本页总积分</span>
+          <span class="text-lg font-bold font-mono text-primary">{{ formatNumber(pageStats.pagePoints) }}</span>
         </CardContent>
       </Card>
       <Card>
         <CardContent class="p-3 flex-col-center text-center space-y-0.5">
-          <span class="text-[11px] text-muted-foreground">总订单</span>
-          <span class="text-lg font-bold font-mono text-blue-500">{{ userStats.totalOrders }}</span>
+          <span class="text-[11px] text-muted-foreground">本页订单数</span>
+          <span class="text-lg font-bold font-mono text-blue-500">{{ formatNumber(pageStats.pageOrders) }}</span>
         </CardContent>
       </Card>
       <Card class="col-span-2 sm:col-span-1">
         <CardContent class="p-3 flex-col-center text-center space-y-0.5">
-          <span class="text-[11px] text-muted-foreground">平均积分</span>
-          <span class="text-lg font-bold font-mono text-foreground">{{ userStats.avgPoints }}</span>
+          <span class="text-[11px] text-muted-foreground">本页平均积分</span>
+          <span class="text-lg font-bold font-mono text-foreground">{{ formatNumber(pageStats.pageAvgPoints) }}</span>
         </CardContent>
       </Card>
     </div>
@@ -593,7 +859,7 @@ onMounted(() => {
             </TooltipTrigger>
             <TooltipContent class="max-w-xs space-y-1">
               <p>1. 若 EventFetcher 使用开放平台连接，未认证用户无 UID（仅 OpenId）。</p>
-              <p>2. 用户名默认保留首次事件出现时的记录。</p>
+              <p>2. 列表由服务端分页检索，支持跨页多选批量操作。</p>
             </TooltipContent>
           </Tooltip>
         </TooltipProvider>
@@ -603,6 +869,7 @@ onMounted(() => {
         <Button
           variant="outline"
           class="gap-1"
+          :loading="isLoading"
           @click="refresh"
         >
           <RefreshCw class="size-3.5" />
@@ -619,6 +886,15 @@ onMounted(() => {
         <Button
           variant="outline"
           class="gap-1"
+          @click="openCsvImportModal"
+        >
+          <FileSpreadsheet class="size-3.5" />
+          <span>CSV 导入调分</span>
+        </Button>
+        <Button
+          variant="outline"
+          class="gap-1"
+          :loading="isExporting"
           @click="exportData"
         >
           <Download class="size-3.5" />
@@ -652,27 +928,37 @@ onMounted(() => {
         <Button
           variant="ghost"
           size="xs"
-          @click="selectedUserKeys = []"
+          @click="clearSelection"
         >
           取消选择
         </Button>
       </div>
-      <Popconfirm
-        positive-text="确认批量删除"
-        negative-text="取消"
-        @positive-click="batchDeleteSelectedUsers"
-      >
-        <template #trigger>
-          <Button
-            variant="destructive"
-            size="xs"
-            :loading="isLoading"
-          >
-            批量删除 ({{ selectedUserKeys.length }})
-          </Button>
-        </template>
-        确定要批量删除已选择的 {{ selectedUserKeys.length }} 位积分用户吗？操作不可恢复。
-      </Popconfirm>
+      <div class="flex items-center gap-2">
+        <Button
+          variant="outline"
+          size="xs"
+          @click="openBatchAdjustModal"
+        >
+          <SquarePlus class="size-3.5 mr-1" />
+          批量调分 ({{ selectedUserKeys.length }})
+        </Button>
+        <Popconfirm
+          positive-text="确认批量删除"
+          negative-text="取消"
+          @positive-click="batchDeleteSelectedUsers"
+        >
+          <template #trigger>
+            <Button
+              variant="destructive"
+              size="xs"
+              :loading="isLoading"
+            >
+              批量删除 ({{ selectedUserKeys.length }})
+            </Button>
+          </template>
+          确定要批量删除已选择的 {{ selectedUserKeys.length }} 位积分用户吗？操作不可恢复。
+        </Popconfirm>
+      </div>
     </div>
 
     <!-- 用户表格 -->
@@ -680,7 +966,7 @@ onMounted(() => {
       <CardContent class="p-0">
         <Spin :show="isLoading">
           <Empty
-            v-if="filteredUsers.length === 0"
+            v-if="users.length === 0"
             :description="isLoading ? '加载中...' : settings.onlyAuthed ? '没有已认证的用户' : '没有匹配用户'"
             class="py-12"
           />
@@ -705,13 +991,13 @@ onMounted(() => {
                 </TableHeader>
                 <TableBody>
                   <TableRow
-                    v-for="user in paginatedUsers"
-                    :key="getPointUserKey(user)"
+                    v-for="(user, idx) in users"
+                    :key="getPointUserKey(user, idx)"
                     class="hover:bg-muted/30"
                   >
                     <TableCell class="px-3">
                       <Checkbox
-                        :checked="selectedUserKeys.includes(getPointUserKey(user))"
+                        :checked="Boolean(selectedUsersMap[getPointUserKey(user, idx)])"
                         @update:checked="(v) => toggleUserSelection(user, Boolean(v))"
                       />
                     </TableCell>
@@ -728,9 +1014,9 @@ onMounted(() => {
                         <span class="font-medium text-foreground">{{ user.info?.name || '未知' }}</span>
                         <span class="text-[11px] text-muted-foreground font-mono">
                           {{
-                            user.info.userId > 0
-                              ? `UID ${user.info.userId}`
-                              : user.info.openId && user.info.openId !== emptyOpenId
+                            (user.info?.userId ?? 0) > 0
+                              ? `UID ${user.info!.userId}`
+                              : user.info?.openId && user.info.openId !== emptyOpenId
                                 ? `OID ${user.info.openId.slice(0, 10)}...`
                                 : '--'
                           }}
@@ -761,12 +1047,12 @@ onMounted(() => {
                       </span>
                     </TableCell>
                     <TableCell class="text-muted-foreground text-xs">
-                      {{ formatTime(user.updateAt) }}
+                      {{ user.updateAt > 0 ? formatTime(user.updateAt) : '--' }}
                     </TableCell>
                     <TableCell class="text-right pr-4">
                       <div class="inline-flex items-center gap-1">
                         <Button
-                          v-if="user.info.userId > 0 || (user.info.openId && user.info.openId !== emptyOpenId)"
+                          v-if="(user.info?.userId ?? 0) > 0 || (user.info?.openId && user.info.openId !== emptyOpenId)"
                           variant="ghost"
                           size="xs"
                           @click="openFanSheet(user)"
@@ -815,7 +1101,7 @@ onMounted(() => {
             <!-- 分页栏 -->
             <div class="flex-between px-4 py-3 border-t text-xs">
               <span class="text-muted-foreground">
-                共 {{ filteredUsers.length }} 位用户，第 {{ pn }} / {{ totalPages }} 页
+                共 {{ serverTotal }} 位用户，第 {{ pn }} / {{ totalPages }} 页
               </span>
               <div class="flex items-center gap-2">
                 <div class="w-28">
@@ -871,7 +1157,10 @@ onMounted(() => {
             用户详情 · {{ currentUser?.info?.name || '未知用户' }}
           </SheetTitle>
           <Button
-            v-if="currentUser && (currentUser.info.userId > 0 || (currentUser.info.openId && currentUser.info.openId !== emptyOpenId))"
+            v-if="
+              currentUser &&
+              ((currentUser.info?.userId ?? 0) > 0 || (currentUser.info?.openId && currentUser.info.openId !== emptyOpenId))
+            "
             variant="outline"
             size="xs"
             class="mr-6"
@@ -887,12 +1176,13 @@ onMounted(() => {
             :key="getPointUserKey(currentUser)"
             :user="currentUser"
             @user-updated="handleDetailUserUpdated"
+            @orders-changed="emit('ordersChanged')"
           />
         </div>
       </SheetContent>
     </Sheet>
 
-    <!-- 积分调整弹窗 -->
+    <!-- 单人积分调整弹窗 -->
     <Dialog v-model:open="showGivePointModal">
       <DialogContent class="sm:max-w-md">
         <DialogHeader>
@@ -905,7 +1195,7 @@ onMounted(() => {
             class="flex-between p-2.5 rounded-lg border border-border bg-muted/30 text-xs"
           >
             <div>
-              <span class="font-semibold text-foreground block">{{ presetTargetUser.info.name || '未知用户' }}</span>
+              <span class="font-semibold text-foreground block">{{ presetTargetUser.info?.name || '未知用户' }}</span>
               <span class="text-muted-foreground font-mono text-[11px]">
                 当前积分: {{ Number(presetTargetUser.point.toFixed(1)) }}
               </span>
@@ -968,13 +1258,224 @@ onMounted(() => {
       </DialogContent>
     </Dialog>
 
+    <!-- 多选批量调分弹窗 -->
+    <Dialog v-model:open="showBatchAdjustModal">
+      <DialogContent class="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle class="text-sm">批量调整积分 ({{ selectedUserKeys.length }} 位用户)</DialogTitle>
+          <DialogDescription class="text-xs text-muted-foreground">
+            将为已勾选的 {{ selectedUserKeys.length }} 位用户统一增减积分并写入审计流水。
+          </DialogDescription>
+        </DialogHeader>
+
+        <div class="space-y-3 py-2">
+          <FormField
+            label="统一增减积分"
+            hint="正数为给予，负数为扣除"
+          >
+            <NumberField
+              v-model="batchAdjustDelta"
+              class="w-full"
+            />
+          </FormField>
+          <FormField label="备注原因 (选填)">
+            <Input
+              v-model="batchAdjustReason"
+              placeholder="例如：活动奖励发放"
+              maxlength="100"
+            />
+          </FormField>
+        </div>
+
+        <DialogFooter>
+          <Button
+            variant="outline"
+            :disabled="isBatchAdjusting"
+            @click="showBatchAdjustModal = false"
+          >
+            取消
+          </Button>
+          <Button
+            :loading="isBatchAdjusting"
+            :disabled="!batchAdjustDelta || batchAdjustDelta === 0"
+            @click="submitBatchAdjust"
+          >
+            确认批量调整
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    <!-- CSV 批量导入调分弹窗 -->
+    <Dialog v-model:open="showCsvImportModal">
+      <DialogContent class="sm:max-w-lg max-h-[85vh] flex flex-col">
+        <DialogHeader>
+          <DialogTitle class="text-sm">CSV 批量导入调分</DialogTitle>
+          <DialogDescription class="text-xs text-muted-foreground">
+            每行格式：UID 或 OpenId, 积分变动值, 备注（可选），单次最多 500 条。
+          </DialogDescription>
+        </DialogHeader>
+
+        <div class="flex-1 min-h-0 overflow-y-auto space-y-3 py-2 text-xs scrollbar-thin">
+          <div class="flex items-center gap-2">
+            <input
+              ref="csvFileInputRef"
+              type="file"
+              accept=".csv,.txt"
+              class="hidden"
+              @change="handleCsvFileSelected"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              @click="csvFileInputRef?.click()"
+            >
+              <Upload class="size-3.5 mr-1" />
+              选择 CSV / TXT 文件
+            </Button>
+            <span class="text-muted-foreground">或直接在下方粘贴内容</span>
+          </div>
+
+          <Textarea
+            v-model="csvText"
+            placeholder="示例：&#10;123456, 50, 活动奖励&#10;789012, -10, 手动扣分"
+            rows="5"
+            class="font-mono text-xs"
+          />
+
+          <FormField label="默认备注（行内未填备注时使用）">
+            <Input
+              v-model="csvDefaultReason"
+              placeholder="例如：直播活动结算"
+              maxlength="100"
+            />
+          </FormField>
+
+          <div
+            v-if="parsedCsvPreview.valid.length || parsedCsvPreview.invalid.length"
+            class="space-y-2"
+          >
+            <div class="flex items-center gap-2">
+              <Badge
+                variant="success"
+                size="xs"
+              >
+                有效 {{ parsedCsvPreview.valid.length }} 条
+              </Badge>
+              <Badge
+                v-if="parsedCsvPreview.invalid.length"
+                variant="destructive"
+                size="xs"
+              >
+                格式异常 {{ parsedCsvPreview.invalid.length }} 条
+              </Badge>
+            </div>
+
+            <div
+              v-if="parsedCsvPreview.valid.length"
+              class="rounded border border-border/70 overflow-hidden"
+            >
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>目标</TableHead>
+                    <TableHead class="w-24 text-right">变动</TableHead>
+                    <TableHead>备注</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  <TableRow
+                    v-for="(row, idx) in parsedCsvPreview.valid.slice(0, 8)"
+                    :key="`${row.rawTarget}-${idx}`"
+                  >
+                    <TableCell class="font-mono text-xs">{{ row.uId ? `UID ${row.uId}` : row.oId }}</TableCell>
+                    <TableCell
+                      class="text-right font-mono font-semibold text-xs"
+                      :class="row.delta >= 0 ? 'text-emerald-600' : 'text-rose-600'"
+                    >
+                      {{ row.delta >= 0 ? '+' : '' }}{{ row.delta }}
+                    </TableCell>
+                    <TableCell class="text-xs text-muted-foreground">
+                      {{ row.reason || csvDefaultReason || '—' }}
+                    </TableCell>
+                  </TableRow>
+                </TableBody>
+              </Table>
+              <div
+                v-if="parsedCsvPreview.valid.length > 8"
+                class="px-3 py-1.5 bg-muted/30 text-[11px] text-muted-foreground text-center"
+              >
+                其余 {{ parsedCsvPreview.valid.length - 8 }} 条记录未展开
+              </div>
+            </div>
+
+            <Alert
+              v-if="parsedCsvPreview.invalid.length"
+              variant="warning"
+              size="sm"
+            >
+              <AlertDescription class="space-y-0.5 max-h-24 overflow-y-auto">
+                <div
+                  v-for="(err, idx) in parsedCsvPreview.invalid.slice(0, 5)"
+                  :key="idx"
+                >
+                  {{ err }}
+                </div>
+              </AlertDescription>
+            </Alert>
+          </div>
+
+          <Alert
+            v-if="csvResultSummary"
+            :variant="csvResultSummary.failedCount > 0 ? 'warning' : 'default'"
+            size="sm"
+          >
+            <AlertDescription class="space-y-1">
+              <div class="font-medium">
+                上批导入结果：成功 {{ csvResultSummary.succeededCount }} 条，失败 {{ csvResultSummary.failedCount }} 条（输入框已清空，请仅粘贴修正后的失败记录重试）
+              </div>
+              <div
+                v-if="csvResultErrors.length"
+                class="space-y-0.5 max-h-24 overflow-y-auto text-destructive"
+              >
+                <div
+                  v-for="(err, idx) in csvResultErrors.slice(0, 10)"
+                  :key="idx"
+                >
+                  {{ err }}
+                </div>
+              </div>
+            </AlertDescription>
+          </Alert>
+        </div>
+
+        <DialogFooter>
+          <Button
+            variant="outline"
+            :disabled="csvSubmitting"
+            @click="showCsvImportModal = false"
+          >
+            取消
+          </Button>
+          <Button
+            :loading="csvSubmitting"
+            :disabled="parsedCsvPreview.valid.length === 0 || parsedCsvPreview.valid.length > 500"
+            @click="submitCsvAdjust"
+          >
+            确认导入 ({{ parsedCsvPreview.valid.length }} 条)
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
     <!-- 赛季结算 / 积分结转弹窗 -->
     <Dialog v-model:open="showSeasonResetModal">
       <DialogContent class="sm:max-w-md">
         <DialogHeader>
           <DialogTitle class="text-sm font-semibold">赛季结算与积分结转</DialogTitle>
           <DialogDescription class="text-xs text-muted-foreground">
-            按指定比例保留观众当前积分（例如
+            按指定比例保留全站所有观众当前积分（例如
             20%），清除溢出部分并写入「Manual」审计流水，同时保留用户账号与签到连续记录。
           </DialogDescription>
         </DialogHeader>
@@ -1023,17 +1524,6 @@ onMounted(() => {
               :max="100"
             />
           </FormField>
-
-          <div class="p-2.5 rounded-lg border border-border/70 bg-muted/30 space-y-1">
-            <div class="flex-between">
-              <span class="text-muted-foreground">结算前总积分</span>
-              <span class="font-mono font-semibold">{{ userStats.totalPoints }}</span>
-            </div>
-            <div class="flex-between">
-              <span class="text-muted-foreground">预计结转后总积分</span>
-              <span class="font-mono font-semibold text-primary">{{ estimatedSeasonAfterTotal }}</span>
-            </div>
-          </div>
 
           <label class="flex items-center gap-2 cursor-pointer">
             <Checkbox

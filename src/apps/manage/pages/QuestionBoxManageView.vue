@@ -18,7 +18,7 @@ import QuestionBoxShareModal from '@/apps/manage/components/question-box/Questio
 import QuestionExportCardModal from '@/apps/manage/components/question-box/QuestionExportCardModal.vue'
 import ManagePageHeader from '@/apps/manage/components/ManagePageHeader.vue'
 import QuestionItem from '@/domains/question-box/QuestionItem.vue'
-import { CURRENT_HOST } from '@/shared/config'
+import { buildUserPublicUrl, resolveAccountPublicRouteId } from '@/domains/user-page/publicLinks'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Empty } from '@/shared/ui/empty'
@@ -26,8 +26,7 @@ import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
-import { useMessage } from '@/shared/utils'
+import { copyToClipboard, useMessage } from '@/shared/utils'
 import { useQuestionBox } from '@/domains/question-box/useQuestionBox'
 
 const accountInfo = useAccount()
@@ -44,10 +43,8 @@ const exportCardQuestion = ref<ResponseQAInfoToTarget>()
 
 const selectedDirectShareTag = ref<string>('__none__')
 const directShareUrl = computed(() => {
-  const name = accountInfo.value?.name
-  if (!name) return ''
-  const host = CURRENT_HOST.endsWith('/') ? CURRENT_HOST : `${CURRENT_HOST}/`
-  const base = `${host}@${encodeURIComponent(name)}/question-box`
+  const base = buildUserPublicUrl(accountInfo.value, 'question-box')
+  if (!base) return ''
   return selectedDirectShareTag.value && selectedDirectShareTag.value !== '__none__'
     ? `${base}?tag=${encodeURIComponent(selectedDirectShareTag.value)}`
     : base
@@ -104,7 +101,7 @@ onUnmounted(() => {
         subtitle="收集观众提问并互动回复，支持话题标签分类、公开展示与 OBS 弹幕投屏"
         :function-type="FunctionTypes.QuestionBox"
         :loading="useQB.isLoading || useQB.isLoadingSend"
-        :links="[{ label: '我的提问链接', value: directShareUrl }]"
+        :links="[{ label: '我的提问链接', value: directShareUrl, openable: true }]"
       >
         <template #action>
           <div class="flex items-center gap-1.5 flex-wrap">
@@ -123,21 +120,10 @@ onUnmounted(() => {
               <RefreshCw class="size-3.5" />
             </Button>
 
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <Button
-                    size="icon-sm"
-                    variant="outline"
-                    aria-label="分享提问箱"
-                    @click="shareModalVisible = true"
-                  >
-                    <Share2 class="size-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>分享提问箱</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+            <Button variant="outline" @click="shareModalVisible = true">
+              <Share2 class="size-3.5" />
+              分享海报 / 二维码
+            </Button>
 
             <Button
               variant="outline"
@@ -149,7 +135,7 @@ onUnmounted(() => {
             <Button
               variant="default"
               class="gap-1.5"
-              @click="router.push({ name: 'user-questionBox', params: { id: accountInfo.name } })"
+              @click="router.push({ name: 'user-questionBox', params: { id: resolveAccountPublicRouteId(accountInfo) } })"
             >
               <ExternalLink class="size-3.5" />
               前往提问页
@@ -221,6 +207,8 @@ onUnmounted(() => {
           class="mt-3"
         >
           <QuestionBoxReceivedTab
+            @copy="copyToClipboard(directShareUrl)"
+            @share="shareModalVisible = true"
             @reply="onOpenReply"
             @export-card="onOpenExportCard"
           />
@@ -321,7 +309,7 @@ onUnmounted(() => {
     </div>
 
     <QuestionBoxReplyModal v-model:show="replyModalVisible" />
-    <QuestionBoxShareModal v-model:show="shareModalVisible" />
+    <QuestionBoxShareModal v-model:show="shareModalVisible" v-model:tag="selectedDirectShareTag" />
     <QuestionBoxOBSModal v-model:show="showOBSModal" />
     <QuestionExportCardModal
       v-model:show="exportCardVisible"

@@ -479,7 +479,7 @@ watch(
             >
               <div class="flex items-center gap-2 font-semibold text-foreground">
                 <PanelLeft class="size-3.5 text-primary" />
-                <span>VTSURU · @{{ editor.account.value.name || 'streamer' }}</span>
+                <span>VTSURU · @{{ editor.publicRouteId.value || 'streamer' }}</span>
               </div>
               <span>经典侧栏模式占位</span>
             </div>

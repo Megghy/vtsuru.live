@@ -16,7 +16,7 @@ import {
   type SiteTemplateId,
 } from '@/domains/user-page/site-templates/registry'
 import SimpleVideoCard from '@/shared/components/SimpleVideoCard.vue'
-import { Alert, AlertDescription } from '@/shared/ui/alert'
+import { resolveAccountPublicRouteId } from '@/domains/user-page/publicLinks'
 import { Button } from '@/shared/ui/button'
 import { Checkbox } from '@/shared/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
@@ -94,11 +94,12 @@ const isLoading = ref(false)
 const indexDisplayInfo = ref<ResponseUserIndexModel | null>(null)
 
 async function loadIndexInfo() {
-  if (!accountInfo.value?.name) return
+  const id = resolveAccountPublicRouteId(accountInfo.value)
+  if (!id) return
   isLoading.value = true
   try {
     const data = await getApiUserIndexGet({
-      id: accountInfo.value.name,
+      id,
     })
     if (data.code === 200) {
       indexDisplayInfo.value = data.data
@@ -366,15 +367,9 @@ onMounted(() => {
 
 <template>
   <div class="flex flex-col gap-4">
-    <Alert class="bg-muted/60">
-      <AlertDescription class="text-xs">
-        整站模板随页面草稿与发布同步生效；下方的公告、视频与外链直接同步至主播账号数据。
-      </AlertDescription>
-    </Alert>
-
     <!-- 整站展示模板 -->
     <div class="flex flex-col gap-2">
-      <div class="text-xs font-semibold text-muted-foreground uppercase">整站展示模板</div>
+      <div class="text-xs font-semibold text-muted-foreground">整站展示模板 · 发布后生效</div>
       <div class="flex flex-col gap-2.5 p-3 border border-border rounded-lg bg-muted">
         <div class="flex min-w-0 flex-col gap-1">
           <div class="text-foreground text-sm font-semibold">
@@ -413,7 +408,7 @@ onMounted(() => {
 
     <!-- 常规 -->
     <div class="flex flex-col gap-2 pt-2 border-t border-border">
-      <div class="text-xs font-semibold text-muted-foreground uppercase">常规</div>
+      <div class="text-xs font-semibold text-muted-foreground">基础资料 · 保存后立即生效</div>
       <label class="flex items-center gap-2 text-xs cursor-pointer select-none">
         <Checkbox
           :checked="currentIndexSetting.allowDisplayInIndex"

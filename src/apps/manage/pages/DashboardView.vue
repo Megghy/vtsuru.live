@@ -1,11 +1,23 @@
 <script setup lang="ts">
-import { CircleHelp, Copy, ExternalLink, Eye, EyeOff, Image, Info, Mic, Palette } from 'lucide-vue-next'
+import {
+  CircleHelp,
+  Copy,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  Image,
+  Link2,
+  LogOut,
+  MoreHorizontal,
+  Palette,
+  Pencil,
+  Share2,
+} from 'lucide-vue-next'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import {
   getAccountPageAlias,
-  getAccountPageRouteId,
   GetSelfAccount,
   logoutAccount,
   UpdatePageAlias,
@@ -20,12 +32,15 @@ import {
 } from '@/api/generated/account/account'
 import { BiliAuthCodeStatusType } from '@/api/generated/model'
 import AccountSecurityPanel from '@/apps/account/components/AccountSecurityPanel.vue'
+import DashboardOnboardingStrip from '@/apps/manage/components/dashboard/DashboardOnboardingStrip.vue'
 import DashboardQuickAccess from '@/apps/manage/components/dashboard/DashboardQuickAccess.vue'
+import PublicLinksDialog from '@/apps/manage/components/dashboard/PublicLinksDialog.vue'
 import EventFetcherStatusCard from '@/apps/manage/components/event-fetcher/EventFetcherStatusCard.vue'
 import BlackListPane from '@/apps/manage/pages/settings/BlackListPane.vue'
 import SettingPaymentView from '@/apps/manage/pages/settings/SettingPaymentView.vue'
 import SettingsManageView from '@/apps/manage/pages/settings/SettingsManageView.vue'
 import CaptchaWidget from '@/domains/auth/CaptchaWidget.vue'
+import { buildUserPublicPath, buildUserPublicUrl } from '@/domains/user-page/publicLinks'
 import UpdateNoteContainer from '@/shared/components/UpdateNoteContainer.vue'
 import { useRouteQueryParam } from '@/shared/composables/useRouteQueryParam'
 import { refreshCaptcha, requestWithCaptchaRetry } from '@/shared/captcha'
@@ -43,6 +58,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/shared/ui/alert-dialog'
+import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
@@ -55,6 +71,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/shared/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/shared/ui/dropdown-menu'
 import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
@@ -100,7 +123,23 @@ const blacklistCount = computed(
 const bindBiliCodeModalVisible = ref(false)
 const resetNameModalVisible = ref(false)
 const pageAliasModalVisible = ref(false)
+const publicLinksModalVisible = ref(false)
+const logoutDialogVisible = ref(false)
 const showToken = ref(false)
+
+watch(
+  () => route.query.action,
+  (action) => {
+    if (action === 'bind-bili') {
+      selectedTab.value = 'info'
+      bindBiliCodeModalVisible.value = true
+      const nextQuery = { ...route.query }
+      delete nextQuery.action
+      void router.replace({ query: nextQuery, hash: route.hash })
+    }
+  },
+  { immediate: true },
+)
 
 const newName = ref('')
 const newPageAlias = ref('')
@@ -123,16 +162,35 @@ function goToDecorate(action?: 'theme') {
 }
 
 const pageAlias = computed(() => getAccountPageAlias(accountInfo.value))
-const publicRouteId = computed(() => getAccountPageRouteId(accountInfo.value))
-const publicPage = computed(() => ({ name: 'user-index', params: { id: publicRouteId.value } }))
+const publicPagePath = computed(() => buildUserPublicPath(accountInfo.value))
+const publicPageUrl = computed(() => buildUserPublicUrl(accountInfo.value))
+const streamerProfile = computed(() => {
+  const info = accountInfo.value
+  if (!info?.isBiliVerified) return null
+  const streamer = info.streamerInfo
+  const uid = streamer?.uId || info.biliId || 0
+  const roomId = streamer?.roomId || info.biliRoomId || 0
+  const name = streamer?.name?.trim() || (uid ? `UID ${uid}` : '已认证主播')
+  const faceUrl = streamer?.faceUrl || info.faceUrl || ''
+  return {
+    name,
+    uid,
+    roomId,
+    faceUrl,
+    isStreaming: Boolean(streamer?.isStreaming),
+  }
+})
 
 function copyPublicPage() {
-  return copyToClipboard(new URL(router.resolve(publicPage.value).href, window.location.href).href, '已复制主页链接')
+  if (!publicPageUrl.value) return
+  return copyToClipboard(publicPageUrl.value, '已复制主页链接')
 }
 
-function goToUserPublicPage() {
-  if (!accountInfo.value?.name) return
-  void router.push(publicPage.value)
+function isNewlyRegisteredAccount() {
+  const ts = accountInfo.value?.createAt
+  if (!ts) return false
+  const ms = typeof ts === 'number' && ts < 1e12 ? ts * 1000 : new Date(ts).getTime()
+  return Number.isFinite(ms) && Date.now() - ms < 24 * 60 * 60 * 1000
 }
 
 const apiOptions = availableAPIs.map((api) => ({
@@ -285,7 +343,9 @@ function ChangeBili() {
 }
 
 onMounted(() => {
-  checkUpdateNote()
+  if (!isNewlyRegisteredAccount()) {
+    checkUpdateNote()
+  }
 })
 
 onUnmounted(() => {
@@ -351,6 +411,14 @@ onUnmounted(() => {
         value="info"
         class="mt-3 space-y-3"
       >
+        <!-- 新主播开播准备清单（完成 3 步或手动收起后隐藏） -->
+        <DashboardOnboardingStrip
+          :account-info="accountInfo"
+          @bind-bili="bindBiliCodeModalVisible = true"
+          @open-settings="selectedTab = 'setting'"
+          @open-links="publicLinksModalVisible = true"
+        />
+
         <!-- 快捷入口（收藏优先，自动按最近访问与常用推荐补齐，含主页装修） -->
         <DashboardQuickAccess
           :account-info="accountInfo"
@@ -360,98 +428,112 @@ onUnmounted(() => {
         <Card>
           <CardContent class="p-4 space-y-4">
             <!-- 头部概览 -->
-            <div class="flex items-start justify-between gap-3 flex-wrap">
-              <div class="flex flex-col gap-1">
-                <span class="text-xl font-bold tracking-tight text-foreground">{{ accountInfo?.name }}</span>
-                <span
-                  v-if="formattedCreateAt"
-                  class="text-xs text-muted-foreground"
-                  >注册于 {{ formattedCreateAt }}</span
-                >
+            <div class="space-y-3">
+              <div class="flex items-start justify-between gap-3 flex-wrap">
+                <div class="flex flex-col gap-1 min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xl font-bold tracking-tight text-foreground">{{ accountInfo?.name }}</span>
+                    <code class="px-1.5 py-0.5 rounded bg-muted text-xs text-muted-foreground font-mono">
+                      #{{ accountInfo?.id }}
+                    </code>
+                  </div>
+                  <span
+                    v-if="formattedCreateAt"
+                    class="text-xs text-muted-foreground"
+                    >注册于 {{ formattedCreateAt }}</span
+                  >
+                </div>
+
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    @click="goToDecorate()"
+                  >
+                    <Palette class="size-3.5 mr-1" />
+                    主页装修
+                  </Button>
+                  <Button
+                    v-if="publicPageUrl"
+                    size="xs"
+                    variant="outline"
+                    @click="publicLinksModalVisible = true"
+                  >
+                    <Share2 class="size-3.5 mr-1" />
+                    全部公开链接
+                  </Button>
+
+                  <DropdownMenu>
+                    <DropdownMenuTrigger as-child>
+                      <Button
+                        size="icon-xs"
+                        variant="outline"
+                        aria-label="更多账号操作"
+                      >
+                        <MoreHorizontal class="size-3.5" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem @select="goToDecorate('theme')">
+                        <Image />
+                        更换主页背景
+                      </DropdownMenuItem>
+                      <DropdownMenuItem @select="openPageAliasModal">
+                        <Link2 />
+                        {{ pageAlias ? `修改短链 (/@${pageAlias})` : '设置短链别名' }}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem @select="resetNameModalVisible = true">
+                        <Pencil />
+                        修改用户名
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        class="text-destructive"
+                        @select="logoutDialogVisible = true"
+                      >
+                        <LogOut />
+                        登出账号
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
               </div>
 
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <Button
-                  size="xs"
-                  variant="outline"
-                  @click="goToDecorate('theme')"
-                >
-                  <Image class="h-3.5 w-3.5 mr-1" />
-                  更换背景
-                </Button>
-                <Button
-                  size="xs"
-                  variant="outline"
-                  @click="goToDecorate()"
-                >
-                  <Palette class="h-3.5 w-3.5 mr-1" />
-                  主页装修
-                </Button>
-                <Button
-                  v-if="accountInfo?.name"
-                  size="xs"
-                  variant="ghost"
-                  aria-label="查看公开主页"
-                  @click="goToUserPublicPage"
-                >
-                  <ExternalLink class="h-3.5 w-3.5 mr-1" />
-                  查看主页
-                </Button>
-                <Button
-                  v-if="accountInfo.name"
-                  size="xs"
-                  variant="ghost"
-                  @click="copyPublicPage"
-                >
-                  <Copy class="size-3.5" />
-                  复制主页
-                </Button>
-                <code class="px-1.5 py-0.5 rounded bg-muted text-xs text-muted-foreground font-mono">
-                  #{{ accountInfo?.id }}
-                </code>
-                <Button
-                  size="xs"
-                  variant="outline"
-                  @click="resetNameModalVisible = true"
-                >
-                  修改用户名
-                </Button>
-                <Button
-                  size="xs"
-                  variant="outline"
-                  @click="openPageAliasModal"
-                >
-                  {{ pageAlias ? `短链 /@${pageAlias}` : '设置短链别名' }}
-                </Button>
-
-                <!-- 登出按钮 + AlertDialog -->
-                <AlertDialog>
-                  <AlertDialogTrigger as-child>
+              <!-- 公开主页主地址条 -->
+              <div
+                v-if="publicPageUrl"
+                class="flex items-center justify-between gap-2 flex-wrap rounded-lg border border-border bg-muted/30 px-3 py-2"
+              >
+                <div class="flex items-center gap-2 min-w-0 flex-1">
+                  <span class="text-[11px] font-medium text-muted-foreground shrink-0">公开主页</span>
+                  <code class="text-xs font-mono text-foreground truncate">{{ publicPageUrl }}</code>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    @click="copyPublicPage"
+                  >
+                    <Copy class="size-3.5 mr-1" />
+                    复制
+                  </Button>
+                  <SimpleTooltip content="新窗口打开公开主页">
                     <Button
-                      size="xs"
-                      variant="destructive"
+                      size="icon-xs"
+                      variant="ghost"
+                      aria-label="新窗口打开公开主页"
+                      as-child
                     >
-                      登出
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent class="sm:max-w-md">
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>确定登出账号？</AlertDialogTitle>
-                      <AlertDialogDescription class="text-xs">
-                        登出后你需要重新验证身份才能登录管理后台。
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>取消</AlertDialogCancel>
-                      <AlertDialogAction
-                        class="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                        @click="logoutAccount"
+                      <a
+                        :href="publicPagePath"
+                        target="_blank"
+                        rel="noopener noreferrer"
                       >
-                        确认登出
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
+                        <ExternalLink class="size-3.5" />
+                      </a>
+                    </Button>
+                  </SimpleTooltip>
+                </div>
               </div>
             </div>
 
@@ -460,44 +542,90 @@ onUnmounted(() => {
             <!-- 连接状态区域 -->
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
               <!-- 主播 Bilibili 账户卡片 -->
-              <div class="p-3.5 rounded-lg border border-border bg-card space-y-2">
-                <div class="text-xs font-semibold tracking-wide text-foreground uppercase">主播 Bilibili 账户</div>
-
-                <div
-                  v-if="accountInfo?.isBiliVerified"
-                  class="flex-between gap-3 flex-wrap"
-                >
-                  <div class="flex items-center gap-2 flex-wrap">
-                    <span class="text-xs font-medium text-primary">已认证 | {{ accountInfo?.biliId }}</span>
-
+              <div class="p-3.5 rounded-lg border border-border bg-card space-y-2.5">
+                <div class="flex-between gap-2">
+                  <span class="text-xs font-semibold tracking-wide text-foreground uppercase">主播 Bilibili 账户</span>
+                  <div
+                    v-if="accountInfo?.isBiliVerified"
+                    class="flex items-center gap-1.5"
+                  >
                     <Badge
                       v-if="accountInfo.biliAuthCodeStatus === BiliAuthCodeStatusType.Active"
                       variant="success"
-                      size="sm"
+                      size="xs"
                     >
-                      身份码: 有效
+                      身份码有效
                     </Badge>
                     <Badge
                       v-else-if="accountInfo.biliAuthCodeStatus === BiliAuthCodeStatusType.Inactive"
                       variant="destructive"
-                      size="sm"
+                      size="xs"
                     >
-                      身份码: 需更新
+                      身份码需更新
                     </Badge>
                     <Badge
                       v-else-if="accountInfo.biliAuthCodeStatus === BiliAuthCodeStatusType.Notfound"
                       variant="warning"
-                      size="sm"
-                      class="gap-1"
+                      size="xs"
                     >
-                      身份码: 需绑定
-                      <SimpleTooltip content="如果你不是主播的话则不需要在意这个提示">
-                        <Mic class="h-3 w-3 inline cursor-help" />
-                      </SimpleTooltip>
+                      身份码需绑定
                     </Badge>
                   </div>
+                </div>
 
-                  <div class="flex items-center gap-2">
+                <div
+                  v-if="accountInfo?.isBiliVerified && streamerProfile"
+                  class="flex-between gap-3 flex-wrap"
+                >
+                  <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                    <div class="relative shrink-0">
+                      <Avatar class="size-9 border border-border/60">
+                        <AvatarImage
+                          v-if="streamerProfile.faceUrl"
+                          :src="streamerProfile.faceUrl"
+                          :alt="streamerProfile.name"
+                          referrerpolicy="no-referrer"
+                        />
+                        <AvatarFallback class="bg-brand-soft text-brand text-xs font-semibold">
+                          {{ Array.from(streamerProfile.name)[0] || 'B' }}
+                        </AvatarFallback>
+                      </Avatar>
+                      <span
+                        v-if="streamerProfile.isStreaming"
+                        class="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-emerald-500 ring-2 ring-card"
+                      />
+                    </div>
+
+                    <div class="min-w-0 flex-1 space-y-0.5">
+                      <div class="flex items-center gap-1.5 min-w-0">
+                        <span class="text-xs font-semibold text-foreground truncate">
+                          {{ streamerProfile.name }}
+                        </span>
+                        <Badge
+                          v-if="streamerProfile.isStreaming"
+                          variant="success"
+                          size="xs"
+                        >
+                          直播中
+                        </Badge>
+                      </div>
+                      <div class="flex items-center gap-2 flex-wrap text-[11px] text-muted-foreground font-mono tabular-nums">
+                        <span v-if="streamerProfile.uid">UID {{ streamerProfile.uid }}</span>
+                        <a
+                          v-if="streamerProfile.roomId"
+                          :href="`https://live.bilibili.com/${streamerProfile.roomId}`"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="inline-flex items-center gap-0.5 text-primary hover:underline"
+                        >
+                          <span>房间 {{ streamerProfile.roomId }}</span>
+                          <ExternalLink class="size-2.5" />
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-1.5 shrink-0">
                     <Button
                       size="xs"
                       variant="outline"
@@ -545,13 +673,10 @@ onUnmounted(() => {
                     <Badge
                       variant="destructive"
                       size="sm"
-                      class="gap-1"
                     >
                       未绑定
-                      <SimpleTooltip content="如果你不是主播的话则不需要在意这个">
-                        <Info class="h-3 w-3 inline cursor-help" />
-                      </SimpleTooltip>
                     </Badge>
+                    <span class="text-[11px] text-muted-foreground">绑定身份码后解锁弹幕互动与中控台</span>
                   </div>
 
                   <Button
@@ -628,7 +753,7 @@ onUnmounted(() => {
                     <AlertDialogHeader>
                       <AlertDialogTitle>确定要重新生成 Token 吗？</AlertDialogTitle>
                       <AlertDialogDescription class="text-xs">
-                        重新生成后，之前使用该 Token 部署的 EventFetcher 等外部设施将立即失效，需重新配置。
+                        重新生成后，之前使用该 Token 登录的桌面客户端以及含 Token 鉴权的 OBS 浏览器源（如弹幕机）将立即失效，需要重新配置。
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -895,5 +1020,32 @@ onUnmounted(() => {
         </DialogFooter>
       </DialogContent>
     </Dialog>
+    <!-- 全部公开链接弹窗 -->
+    <PublicLinksDialog
+      v-if="accountInfo"
+      v-model:open="publicLinksModalVisible"
+      :account-info="accountInfo"
+    />
+
+    <!-- 登出确认弹窗 -->
+    <AlertDialog v-model:open="logoutDialogVisible">
+      <AlertDialogContent class="sm:max-w-md">
+        <AlertDialogHeader>
+          <AlertDialogTitle>确定登出账号？</AlertDialogTitle>
+          <AlertDialogDescription class="text-xs">
+            登出后你需要重新验证身份才能登录管理后台。
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>取消</AlertDialogCancel>
+          <AlertDialogAction
+            class="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            @click="logoutAccount"
+          >
+            确认登出
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   </div>
 </template>

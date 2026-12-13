@@ -12,4 +12,5 @@ export type GetApiPointCheckEligibilityParams = {
   oId?: string
   uId?: number
   count?: number
+  subItemId?: number
 }

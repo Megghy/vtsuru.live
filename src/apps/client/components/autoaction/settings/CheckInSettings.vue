@@ -77,6 +77,7 @@ const defaultPointSetting: SettingPoint = {
   dailyFirstGiftPercent: 0.1,
   dailyFirstOnlyOnStreaming: false,
   checkInOnlyOnStreaming: false,
+  autoSeasonReset: false,
 }
 
 function normalizeCheckInPointSetting(raw?: Partial<SettingPoint> | null): SettingPoint {

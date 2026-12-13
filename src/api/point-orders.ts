@@ -51,11 +51,19 @@ export async function updateOrdersStatus(
   scope: PointOrderScope,
   ids: number[],
   status: PointOrderStatus,
+  reason?: string,
 ): Promise<void> {
   if (!ids.length) return
 
   if (scope.kind === 'owner') {
-    unwrapOk(await postApiPointBatchUpdateOrderStatus({ orderIds: ids, status }), '更新订单状态失败')
+    unwrapOk(
+      await postApiPointBatchUpdateOrderStatus({
+        orderIds: ids,
+        status,
+        reason: reason?.trim() || undefined,
+      }),
+      '更新订单状态失败',
+    )
     return
   }
 

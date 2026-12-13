@@ -388,6 +388,7 @@ onMounted(async () => {
     editor.currentKey.value = page
 
   const mode = route.query.mode
+  if (mode === 'custom' || mode === 'contrib') editor.editView.value = 'advanced'
   if (mode === 'legacy' || mode === 'block' || mode === 'contrib' || mode === 'custom') {
     editor.currentKey.value = 'home'
     editor.currentPage.value.mode = mode
@@ -451,6 +452,12 @@ onBeforeRouteLeave(() => {
         @open-global-style="openThemeDrawer('global')"
       />
     </div>
+
+    <div
+      v-if="editor.loadStatus.value === 'ready' && editor.loadedPublished.value === null"
+      class="shrink-0 rounded-md bg-muted px-3 py-1.5 text-xs text-muted-foreground"
+      role="status"
+    >当前线上仍展示默认主页，点击发布后生效</div>
 
     <Spin
       class="flex-1 min-h-0 overflow-hidden flex flex-col"
@@ -704,7 +711,7 @@ onBeforeRouteLeave(() => {
             <div class="flex flex-col gap-3">
               <div class="flex flex-wrap justify-between gap-2 text-muted-foreground">
                 <span class="break-all"
-                  >/@{{ editor.account.value.name
+                  >/@{{ editor.publicRouteId.value
                   }}{{ editor.currentKey.value === 'home' ? '' : '/' + editor.currentKey.value }}</span
                 >
                 <span

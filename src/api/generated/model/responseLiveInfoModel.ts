@@ -5,8 +5,13 @@
  * 本站 API
  * OpenAPI spec version: v1
  */
+import type { LiveCaptureSegment } from './liveCaptureSegment'
 
 export interface ResponseLiveInfoModel {
+  captureSegments: LiveCaptureSegment[]
+  captureStatus: string
+  captureCoverage: number
+  captureInterruptCount: number
   /** 直播Id */
   liveId: string
   /** 是否结束 */

@@ -10,7 +10,9 @@ import type { GoodsSalePhase } from './goodsSalePhase'
 import type { GoodsStatus } from './goodsStatus'
 import type { GoodsTypes } from './goodsTypes'
 import type { GuardLevel } from './guardLevel'
+import type { ResponseGoodsPreviewModel } from './responseGoodsPreviewModel'
 import type { ResponseSubPointGoodsModel } from './responseSubPointGoodsModel'
+import type { ServiceConfigData } from './serviceConfigData'
 
 /**
  * 基础礼物模型, 发送给用户
@@ -48,12 +50,17 @@ export interface ResponseBasePointGoodsModel {
   /** @nullable */
   maxSubItemSelections?: number | null
   createAt: number
+  /** @nullable */
+  collectUrl?: string | null
+  embedCollectUrl: boolean
+  serviceConfig?: ServiceConfigData
   canFreeBuy: boolean
   hasGuardFreePrivilege: boolean
   allowGuardLevel: GuardLevel
   grantOnly: boolean
   showGrantOnlyInShop: boolean
   cover?: APIFileModel
+  previews: ResponseGoodsPreviewModel[]
   purchasedCount: number
   soldCount: number
   hasPurchased: boolean

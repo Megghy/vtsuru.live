@@ -31,6 +31,7 @@ import {
 import type { LiveLotteryUserInfo, LotteryUserInfo } from '@/api/generated/model'
 import { postApiPointConsumeUserPoint } from '@/api/generated/point/point'
 import ManagePageHeader from '@/apps/manage/components/ManagePageHeader.vue'
+import ManagePointPrereqAlert from '@/apps/manage/components/ManagePointPrereqAlert.vue'
 import LotteryAddUserModal from '@/apps/open-live/components/lottery/LotteryAddUserModal.vue'
 import LotteryHistoryModal from '@/apps/open-live/components/lottery/LotteryHistoryModal.vue'
 import LotteryObsModal from '@/apps/open-live/components/lottery/LotteryObsModal.vue'
@@ -582,13 +583,13 @@ onUnmounted(() => {
     <ManagePageHeader
       title="抽奖管理控制台"
       subtitle="集成直播间实时弹幕/礼物翻牌抽奖（支持 OBS 实时同步大屏）与 B站动态/视频评论离线智能抽选"
-      :links="[
+      :links="activeMainTab === 'live' ? [
         {
           label: 'OBS 浏览器源地址',
           value: obsUrl,
           description: '将此链接作为 OBS 浏览器源添加，建议分辨率 600x800 或按需调整',
         },
-      ]"
+      ] : []"
     />
 
     <Tabs
@@ -626,6 +627,7 @@ onUnmounted(() => {
         value="live"
         class="mt-3 space-y-3"
       >
+        <ManagePointPrereqAlert :active="Number(liveOption.pointCost) > 0" feature-label="积分抽奖" />
         <Card>
           <CardContent class="flex-between gap-3 flex-wrap">
             <div class="flex items-center gap-2">

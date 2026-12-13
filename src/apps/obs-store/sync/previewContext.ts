@@ -1,5 +1,17 @@
 import { computed, inject, provide, toValue } from 'vue'
 import type { ComputedRef, InjectionKey, MaybeRefOrGetter } from 'vue'
+import type { ObsLiveEventType } from '../registry/types'
+
+export interface ObsWorkbenchContext {
+  sourceUrl?: string
+  simulate?: (kind: ObsLiveEventType) => void
+}
+
+export const obsWorkbenchKey: InjectionKey<ObsWorkbenchContext> = Symbol('obs-workbench')
+
+export function useObsWorkbench() {
+  return inject(obsWorkbenchKey, null)
+}
 
 const OBS_STORE_LOCAL_PREVIEW_KEY: InjectionKey<ComputedRef<boolean>> = Symbol('obs-store-local-preview')
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useObsWorkbench } from '../../sync/previewContext'
 import { Check, Copy, ExternalLink, Minus, Play, Plus, RotateCw } from 'lucide-vue-next'
 import { useClipboard } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
@@ -182,6 +183,8 @@ function changeChannel() {
   channelId.value = next
   channelDraft.value = next
 }
+
+const workbench = useObsWorkbench()
 </script>
 
 <template>
@@ -211,6 +214,7 @@ function changeChannel() {
 
           <div class="flex flex-wrap items-center gap-1.5">
             <ObsChannelSwitcher
+              v-if="!workbench"
               v-model="channelDraft"
               @submit="changeChannel"
             />
@@ -231,6 +235,7 @@ function changeChannel() {
               独立小窗
             </Button>
             <Button
+              v-if="!workbench"
               class="gap-1.5"
               @click="copyObsUrl"
             >

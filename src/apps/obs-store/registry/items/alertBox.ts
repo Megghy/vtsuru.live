@@ -4,6 +4,7 @@ import type { ObsComponentDefinition } from '../types'
 
 export const alertBoxComponent: ObsComponentDefinition = {
   id: 'alert-box',
+  liveEvents: ['gift', 'sc', 'guard', 'follow'],
   name: '事件播报弹窗 (Alert Box)',
   shortDescription: '上舰、SC、大礼物、积分兑换、弹幕签到与关注实时排队播报，支持自定义模板、动效与合成提示音',
   description:

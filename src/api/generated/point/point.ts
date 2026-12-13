@@ -8,6 +8,7 @@ import { vtsuruMutator } from '../../orval-mutator'
  */
 import type {
   ClaimGrantRequest,
+  GetApiPointAnalyticsParams,
   GetApiPointCategoriesParams,
   GetApiPointCheckEligibilityParams,
   GetApiPointGetDuplicateGuardDetailParams,
@@ -17,6 +18,7 @@ import type {
   GetApiPointGetUsersParams,
   GetApiPointGrantsParams,
   GetApiPointHistoriesParams,
+  GetApiPointPreviewResolveBilibiliParams,
   GetApiPointScanDuplicateGuardsParams,
   GetApiPointServiceOrderOwnerParams,
   GetApiPointServiceOrderUserParams,
@@ -31,6 +33,7 @@ import type {
   PostApiPointGivePointParams,
   PostApiPointUserDeleteAddressParams,
   RequestApplyPointGuardDuplicateFixModel,
+  RequestBatchAdjustPointsModel,
   RequestBatchUpdateExpressModel,
   RequestBatchUpdateGoodsCategoryModel,
   RequestBatchUpdateOrderStatusModel,
@@ -47,6 +50,10 @@ import type {
   RequestToggleGoodsPinModel,
   RequestUpdateGoodsStatusModel,
   RequestUpdateOrderExpressModel,
+  RequestUpdateOrderNoteModel,
+  RequestUserCancelOrderModel,
+  RequestUserConfirmOrderModel,
+  RequestUserUpdateOrderAddressModel,
   ResponseResult,
   ResponseResultOfBoolean,
   ResponseResultOfDecimal,
@@ -67,10 +74,13 @@ import type {
   ResponseResultOfPointConsumeResult,
   ResponseResultOfPointGuardDuplicateApplyResult,
   ResponseResultOfResponseAllPointsModelArray,
+  ResponseResultOfResponseBatchAdjustPointsResult,
   ResponseResultOfResponseBatchUpdateExpressResult,
+  ResponseResultOfResponseBiliPreviewResolveModel,
   ResponseResultOfResponseDeleteGoodsCategoryResult,
   ResponseResultOfResponseGlobalPointHistoriesResult,
   ResponseResultOfResponseGoodsCategoryModel,
+  ResponseResultOfResponsePointAnalyticsResult,
   ResponseResultOfResponsePointGoodsEligibilityModel,
   ResponseResultOfResponsePointGoodsModel,
   ResponseResultOfResponsePointGuardDuplicateDetailModel,
@@ -92,6 +102,30 @@ import type {
   TempRequestDelUserModel,
   ToggleGrantRuleRequest,
 } from '../model'
+
+export const getGetApiPointAnalyticsUrl = (params?: GetApiPointAnalyticsParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0 ? `/api/point/analytics?${stringifiedParams}` : `/api/point/analytics`
+}
+
+export const getApiPointAnalytics = async (
+  params?: GetApiPointAnalyticsParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponsePointAnalyticsResult> => {
+  return vtsuruMutator<ResponseResultOfResponsePointAnalyticsResult>(getGetApiPointAnalyticsUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
 
 export const getPostApiPointApplyDuplicateGuardsFixUrl = () => {
   return `/api/point/apply-duplicate-guards-fix`
@@ -120,6 +154,36 @@ export const postApiPointApplyDuplicateGuardsFix = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(requestApplyPointGuardDuplicateFixModel),
+  })
+}
+
+export const getPostApiPointBatchAdjustPointsUrl = () => {
+  return `/api/point/batch-adjust-points`
+}
+
+export const postApiPointBatchAdjustPoints = async (
+  requestBatchAdjustPointsModel?: RequestBatchAdjustPointsModel,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseBatchAdjustPointsResult> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponseBatchAdjustPointsResult>(getPostApiPointBatchAdjustPointsUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(requestBatchAdjustPointsModel),
   })
 }
 
@@ -985,6 +1049,35 @@ export const getApiPointHistories = async (
   })
 }
 
+export const getGetApiPointPreviewResolveBilibiliUrl = (params: GetApiPointPreviewResolveBilibiliParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/point/preview/resolve-bilibili?${stringifiedParams}`
+    : `/api/point/preview/resolve-bilibili`
+}
+
+export const getApiPointPreviewResolveBilibili = async (
+  params: GetApiPointPreviewResolveBilibiliParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseBiliPreviewResolveModel> => {
+  return vtsuruMutator<ResponseResultOfResponseBiliPreviewResolveModel>(
+    getGetApiPointPreviewResolveBilibiliUrl(params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  )
+}
+
 export const getPostApiPointResetTestAccountUrl = () => {
   return `/api/point/reset-test-account`
 }
@@ -1330,6 +1423,36 @@ export const postApiPointUpdateOrderExpress = async (
   })
 }
 
+export const getPostApiPointUpdateOrderNoteUrl = () => {
+  return `/api/point/update-order-note`
+}
+
+export const postApiPointUpdateOrderNote = async (
+  requestUpdateOrderNoteModel?: RequestUpdateOrderNoteModel,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfString> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfString>(getPostApiPointUpdateOrderNoteUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(requestUpdateOrderNoteModel),
+  })
+}
+
 export const getPostApiPointUpdateOrdersStatusUrl = () => {
   return `/api/point/update-orders-status`
 }
@@ -1539,6 +1662,96 @@ export const getApiPointUserOrderAttachment = async (
   return vtsuruMutator<ResponseResultOfString>(getGetApiPointUserOrderAttachmentUrl(params), {
     ...options,
     method: 'GET',
+  })
+}
+
+export const getPostApiPointUserOrderCancelUrl = () => {
+  return `/api/point/user/order/cancel`
+}
+
+export const postApiPointUserOrderCancel = async (
+  requestUserCancelOrderModel?: RequestUserCancelOrderModel,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponsePointOrder2UserModel> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponsePointOrder2UserModel>(getPostApiPointUserOrderCancelUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(requestUserCancelOrderModel),
+  })
+}
+
+export const getPostApiPointUserOrderConfirmReceiptUrl = () => {
+  return `/api/point/user/order/confirm-receipt`
+}
+
+export const postApiPointUserOrderConfirmReceipt = async (
+  requestUserConfirmOrderModel?: RequestUserConfirmOrderModel,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponsePointOrder2UserModel> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponsePointOrder2UserModel>(getPostApiPointUserOrderConfirmReceiptUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(requestUserConfirmOrderModel),
+  })
+}
+
+export const getPostApiPointUserOrderUpdateAddressUrl = () => {
+  return `/api/point/user/order/update-address`
+}
+
+export const postApiPointUserOrderUpdateAddress = async (
+  requestUserUpdateOrderAddressModel?: RequestUserUpdateOrderAddressModel,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponsePointOrder2UserModel> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponsePointOrder2UserModel>(getPostApiPointUserOrderUpdateAddressUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(requestUserUpdateOrderAddressModel),
   })
 }
 

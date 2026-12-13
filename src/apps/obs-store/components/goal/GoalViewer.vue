@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ObsLiveStatus from '../store/ObsLiveStatus.vue'
+import { useLiveTracking } from '../../sync/useLiveTracking'
 import {
   Minus,
   Pause,
@@ -51,7 +53,7 @@ watch(
   },
 )
 
-const autoTrackEvents = ref(false)
+const autoTrackEvents = useLiveTracking('goal', channelId)
 const isSyncingExternal = ref(false)
 const seenEventIds = new Set<string>()
 const nowMs = ref(Date.now())
@@ -280,14 +282,13 @@ watch(autoTrackEvents, async (enabled) => {
     danmakuClient.onEvent('all', handleIncomingEvent)
     try {
       await danmakuClient.ensureOpenlive()
-      toast.success('已开启直播间事件自动追踪')
     } catch {
       toast.warning('直播事件监听已挂起（请在弹幕姬或中控台先连接直播间）')
     }
   } else {
     danmakuClient.offEvent('all', handleIncomingEvent)
   }
-})
+}, { immediate: true })
 
 onUnmounted(() => {
   clearInterval(clockTimer)
@@ -312,6 +313,7 @@ onUnmounted(() => {
     @retry="retry"
   >
     <template #controls>
+      <ObsLiveStatus />
       <SettingRow
         title="自动追踪直播间事件"
         description="实时响应上舰 / 礼物 / SC / 点赞 / 关注"

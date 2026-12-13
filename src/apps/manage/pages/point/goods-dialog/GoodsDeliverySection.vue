@@ -1,19 +1,34 @@
 <script setup lang="ts">
-import { FileLock2, Trash2 } from 'lucide-vue-next'
+import { format } from 'date-fns'
+import { saveAs } from 'file-saver'
+import { Copy, Download, FileLock2, History, Trash2, Upload } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 
 import type { UploadPointGoodsModel } from '@/api/client-types'
-import { GoodsTypes, type VirtualAttachmentModel, VirtualKeySelectionMode } from '@/api/generated/model'
+import {
+  GoodsTypes,
+  type VirtualAttachmentModel,
+  VirtualKeySelectionMode,
+  type VirtualKeyUsageRecord,
+} from '@/api/generated/model'
 import { FileStore, uploadFiles } from '@/shared/services/fileUpload'
+import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Checkbox } from '@/shared/ui/checkbox'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
+import { Empty } from '@/shared/ui/empty'
 import { FormField } from '@/shared/ui/form-field'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { Tag } from '@/shared/ui/tag'
 import { Textarea } from '@/shared/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { toast } from '@/shared/utils'
+import { copyToClipboard, objectsToCSV, toast } from '@/shared/utils'
 
 import ServiceGoodsConfig from '../ServiceGoodsConfig.vue'
+
+const props = defineProps<{
+  consumedVirtualKeys?: VirtualKeyUsageRecord[] | null
+}>()
 
 const goods = defineModel<UploadPointGoodsModel>('goods', { required: true })
 const privateAttachments = defineModel<VirtualAttachmentModel[]>('privateAttachments', { required: true })
@@ -28,8 +43,38 @@ const keySelectionModeOptions = [
 const virtualKeyInput = ref('')
 const uploadingPrivateFile = ref(false)
 const privateFileInputRef = ref<HTMLInputElement>()
+const keyFileInputRef = ref<HTMLInputElement>()
+const showConsumedDialog = ref(false)
 
 const isDirectCollect = computed(() => goods.value.collectUrl == null)
+const consumedList = computed(() => props.consumedVirtualKeys ?? [])
+const consumedSet = computed(() => new Set(consumedList.value.map((r) => r.key)))
+
+function mergeNewKeys(rawParts: string[]) {
+  const merged = [...(goods.value.virtualKeys ?? [])]
+  const existing = new Set(merged)
+  let added = 0
+  let skippedDup = 0
+  let skippedConsumed = 0
+
+  for (const raw of rawParts) {
+    const key = raw.trim()
+    if (!key) continue
+    if (consumedSet.value.has(key)) {
+      skippedConsumed += 1
+      continue
+    }
+    if (existing.has(key)) {
+      skippedDup += 1
+      continue
+    }
+    existing.add(key)
+    merged.push(key)
+    added += 1
+  }
+  goods.value.virtualKeys = merged
+  return { added, skippedDup, skippedConsumed }
+}
 
 function addVirtualKeys() {
   const parts = virtualKeyInput.value
@@ -37,12 +82,59 @@ function addVirtualKeys() {
     .map((k) => k.trim())
     .filter(Boolean)
   if (!parts.length) return
-  const merged = [...(goods.value.virtualKeys ?? [])]
-  for (const key of parts) {
-    if (!merged.includes(key)) merged.push(key)
-  }
-  goods.value.virtualKeys = merged
+  const { added, skippedDup, skippedConsumed } = mergeNewKeys(parts)
   virtualKeyInput.value = ''
+  if (skippedConsumed > 0 || skippedDup > 0) {
+    toast.info(`已添加 ${added} 个卡密（跳过重复 ${skippedDup} 个、已发放 ${skippedConsumed} 个）`)
+  }
+}
+
+async function handleImportKeysFile(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  try {
+    const text = await file.text()
+    const lines = text
+      .replace(/^\uFEFF/, '')
+      .split(/\r?\n/)
+      .map((line) => line.split(',')[0]?.replace(/^"|"$/g, '').trim() ?? '')
+      .filter((k) => k && k !== '卡密' && k.toLowerCase() !== 'key')
+    if (!lines.length) {
+      toast.warning('文件中未解析到有效卡密')
+      return
+    }
+    const { added, skippedDup, skippedConsumed } = mergeNewKeys(lines)
+    toast.success(`导入 ${added} 个卡密（跳过重复 ${skippedDup} 个、已发放 ${skippedConsumed} 个）`)
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : '导入卡密失败')
+  }
+}
+
+function exportVirtualKeys() {
+  const rows: Array<Record<string, string | number>> = []
+  for (const key of goods.value.virtualKeys ?? []) {
+    rows.push({ 卡密: key, 状态: '待发放', 订单号: '', 发放时间: '' })
+  }
+  for (const item of consumedList.value) {
+    rows.push({
+      卡密: item.key,
+      状态: '已发放',
+      订单号: item.orderId ? `#${item.orderId}` : '',
+      发放时间: item.usedAt ? format(item.usedAt, 'yyyy-MM-dd HH:mm:ss') : '',
+    })
+  }
+  if (!rows.length) {
+    toast.warning('暂无可导出的卡密')
+    return
+  }
+  const csv = objectsToCSV(rows)
+  const bom = new Uint8Array([0xef, 0xbb, 0xbf])
+  saveAs(
+    new Blob([bom, new TextEncoder().encode(csv)], { type: 'text/csv;charset=utf-8;' }),
+    `卡密_${goods.value.name || '未命名'}_${format(Date.now(), 'yyyyMMdd_HHmm')}.csv`,
+  )
 }
 
 function removeVirtualKey(key: string) {
@@ -93,6 +185,11 @@ function formatFileSize(bytes: number) {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
 }
+
+async function copyKey(key: string) {
+  const ok = await copyToClipboard(key)
+  if (ok) toast.success('已复制卡密')
+}
 </script>
 
 <template>
@@ -136,9 +233,68 @@ function formatFileSize(bytes: number) {
       <FormField
         v-if="goods.keySelectionMode !== VirtualKeySelectionMode.None"
         label="卡密库"
-        :extra="`已添加 ${goods.virtualKeys?.length ?? 0} 个密钥，兑换时将自动分配并消耗`"
+        extra="每次兑换将自动核销并移出可用池，不会重复发放"
       >
         <div class="space-y-2">
+          <div class="flex-between flex-wrap gap-2">
+            <div class="flex items-center gap-1.5">
+              <Badge
+                :variant="(goods.virtualKeys?.length ?? 0) === 0 && consumedList.length > 0 ? 'destructive' : 'secondary'"
+                size="xs"
+                class="font-mono"
+              >
+                可用 {{ goods.virtualKeys?.length ?? 0 }}
+              </Badge>
+              <Badge
+                v-if="consumedList.length > 0"
+                variant="outline"
+                size="xs"
+                class="font-mono"
+              >
+                已发放 {{ consumedList.length }}
+              </Badge>
+            </div>
+
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <input
+                ref="keyFileInputRef"
+                type="file"
+                accept=".txt,.csv"
+                class="hidden"
+                @change="handleImportKeysFile"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                @click="keyFileInputRef?.click()"
+              >
+                <Upload class="size-3 mr-1" />
+                导入 TXT/CSV
+              </Button>
+              <Button
+                v-if="(goods.virtualKeys?.length ?? 0) > 0 || consumedList.length > 0"
+                type="button"
+                variant="outline"
+                size="xs"
+                @click="exportVirtualKeys"
+              >
+                <Download class="size-3 mr-1" />
+                导出 CSV
+              </Button>
+              <Button
+                v-if="consumedList.length > 0"
+                type="button"
+                variant="ghost"
+                size="xs"
+                @click="showConsumedDialog = true"
+              >
+                <History class="size-3 mr-1" />
+                已发放记录 ({{ consumedList.length }})
+              </Button>
+            </div>
+          </div>
+
           <div class="flex items-start gap-2">
             <Textarea
               v-model="virtualKeyInput"
@@ -284,5 +440,56 @@ function formatFileSize(bytes: number) {
     <template v-else-if="goods.type === GoodsTypes.Service">
       <ServiceGoodsConfig v-model="goods.serviceConfig" />
     </template>
+
+    <!-- 已发放卡密记录弹窗 -->
+    <Dialog v-model:open="showConsumedDialog">
+      <DialogContent class="sm:max-w-lg max-h-[80vh] flex flex-col">
+        <DialogHeader>
+          <DialogTitle class="text-sm font-semibold">已发放卡密记录 ({{ consumedList.length }})</DialogTitle>
+        </DialogHeader>
+        <div class="flex-1 min-h-0 overflow-y-auto scrollbar-thin">
+          <Empty
+            v-if="!consumedList.length"
+            description="暂无发放记录"
+            class="py-8"
+          />
+          <Table v-else>
+            <TableHeader>
+              <TableRow>
+                <TableHead>卡密</TableHead>
+                <TableHead class="w-24">订单</TableHead>
+                <TableHead class="w-36">发放时间</TableHead>
+                <TableHead class="w-14 text-right">复制</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <TableRow
+                v-for="(item, idx) in consumedList"
+                :key="`${item.key}-${idx}`"
+              >
+                <TableCell class="font-mono text-xs break-all">{{ item.key }}</TableCell>
+                <TableCell class="font-mono text-xs text-muted-foreground">
+                  {{ item.orderId ? `#${item.orderId}` : '—' }}
+                </TableCell>
+                <TableCell class="font-mono text-[11px] text-muted-foreground whitespace-nowrap">
+                  {{ item.usedAt ? format(item.usedAt, 'yyyy-MM-dd HH:mm') : '—' }}
+                </TableCell>
+                <TableCell class="text-right">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    aria-label="复制卡密"
+                    @click="copyKey(item.key)"
+                  >
+                    <Copy class="size-3.5" />
+                  </Button>
+                </TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
+        </div>
+      </DialogContent>
+    </Dialog>
   </div>
 </template>

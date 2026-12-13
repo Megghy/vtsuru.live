@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useObsWorkbench } from '../../sync/previewContext'
+import ObsLiveStatus from '../store/ObsLiveStatus.vue'
+import { useLiveTracking } from '../../sync/useLiveTracking'
 import { Download, Gift, Sparkles, Trash2 } from 'lucide-vue-next'
 import { onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -61,7 +64,7 @@ const { state, updateState, currentHash, isSyncing, lastSyncError, hasPendingCha
     role: 'controller',
   })
 
-const autoTrack = ref(false)
+const autoTrack = useLiveTracking('gift-board', channelId)
 const isLoadingRanking = ref(false)
 const seenEventKeys = new Set<string>()
 
@@ -326,18 +329,27 @@ watch(autoTrack, async (enabled) => {
     danmakuClient.onEvent('guard', handleGuardEvent)
     try {
       await danmakuClient.ensureOpenlive()
-      toast.success('已开启本场礼物 / SC / 上舰自动追踪')
     } catch {
       toast.warning('直播事件追踪已挂起（请先在弹幕姬或中控台连接直播间）')
     }
   } else {
     unbindDanmaku()
   }
-})
+}, { immediate: true })
 
 onUnmounted(() => {
   unbindDanmaku()
 })
+
+const workbench = useObsWorkbench()
+if (workbench) {
+  workbench.simulate = (kind) => {
+    if (kind !== 'gift' && kind !== 'sc' && kind !== 'guard') return
+    const sample = { gift: ['小花花', 10], sc: ['主播加油', 30], guard: ['舰长', 198] } as const
+    const [itemName, price] = sample[kind]
+    mergeIncomingContribution({ userKey: 'sim-viewer', uname: '测试观众', kind, itemName, count: 1, price, guardLevel: kind === 'guard' ? 3 : undefined })
+  }
+}
 </script>
 
 <template>
@@ -356,6 +368,7 @@ onUnmounted(() => {
     @retry="retry"
   >
     <template #controls>
+      <ObsLiveStatus />
       <FormField label="展示视图模式">
         <ToggleGroup
           type="single"

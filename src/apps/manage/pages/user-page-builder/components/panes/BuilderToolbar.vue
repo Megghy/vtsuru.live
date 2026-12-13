@@ -19,6 +19,7 @@ import { computed, inject, ref } from 'vue'
 
 import AssistantTriggerButton from '@/domains/assistant/components/AssistantTriggerButton.vue'
 import { Button } from '@/shared/ui/button'
+import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -129,6 +130,15 @@ function handleMoreAction(key: string) {
 
 <template>
   <div class="min-w-0 flex items-center justify-end gap-1 flex-wrap max-[400px]:gap-x-0.5">
+    <ToggleGroup
+      type="single"
+      aria-label="编辑视图"
+      :model-value="editor.editView.value"
+      @update:model-value="(value) => { if (value === 'basic' || value === 'advanced') editor.editView.value = value }"
+    >
+      <ToggleGroupItem value="basic">基础</ToggleGroupItem>
+      <ToggleGroupItem value="advanced">高级</ToggleGroupItem>
+    </ToggleGroup>
     <input
       ref="importInputRef"
       type="file"
@@ -213,7 +223,7 @@ function handleMoreAction(key: string) {
 
     <AssistantTriggerButton
       label="AI 装修"
-      tooltip="用自然语言为主页草稿增删展示块、定制全局 CSS 或生成自定义 Vue 页面代码（仅改草稿不自动发布）"
+      tooltip="用自然语言调整主页草稿"
       :prompt="`请先读取我当前的主页装修草稿（当前页面：${editor.currentKey.value}），我想按下面的风格/布局要求进行调整：`"
       entity-type="user_page"
       :entity-id="editor.currentKey.value"
@@ -253,7 +263,7 @@ function handleMoreAction(key: string) {
           <LayoutGrid class="size-3.5 mr-2" />
           编辑器布局
         </DropdownMenuItem>
-        <template v-if="isBlockMode">
+        <template v-if="isBlockMode && editor.advanced.value">
           <DropdownMenuSeparator />
           <DropdownMenuItem @click="handleMoreAction('export-json')">
             <Download class="size-3.5 mr-2" />

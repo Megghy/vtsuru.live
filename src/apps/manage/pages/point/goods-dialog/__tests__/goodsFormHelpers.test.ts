@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { ResponsePointGoodModel } from '@/api/client-types'
-import { GoodsSalePhase, GoodsStatus, GoodsTypes, GuardLevel, VirtualKeySelectionMode } from '@/api/generated/model'
+import { GoodsPreviewKind, GoodsSalePhase, GoodsStatus, GoodsTypes, GuardLevel, VirtualKeySelectionMode } from '@/api/generated/model'
 
 vi.mock('@/shared/services/fileUpload', () => ({
   FileStore: { Goods: 'Goods' },
@@ -34,6 +34,7 @@ function makeResponseGoods(overrides?: Partial<ResponsePointGoodModel>): Respons
     count: 50,
     tags: ['旧标签'],
     images: [],
+    previews: [],
     status: GoodsStatus.Normal,
     type: GoodsTypes.Virtual,
     content: '虚拟内容',
@@ -76,10 +77,10 @@ function makeResponseGoods(overrides?: Partial<ResponsePointGoodModel>): Respons
         isAllowRebuy: true,
         maxBuyCount: 3,
         canFreeBuy: true,
-        allowGuardLevel: GuardLevel.Zongdu,
+        allowGuardLevel: GuardLevel.Jianzhang,
         setting: {
-          allowGuardLevel: GuardLevel.Zongdu,
-          allowGuardFreeMinLevel: GuardLevel.Jianzhang,
+          allowGuardLevel: GuardLevel.Jianzhang,
+          allowGuardFreeMinLevel: GuardLevel.None,
         },
       } as any,
     ],
@@ -115,7 +116,57 @@ describe('goodsFormHelpers', () => {
     const sentSub = payload.subItems?.[0] as unknown as Record<string, unknown>
     expect('type' in sentSub).toBe(false)
     expect('tags' in sentSub).toBe(false)
-    expect('setting' in sentSub).toBe(false)
+    expect(sentSub.setting).toBeUndefined()
+  })
+
+  it('initGoodsDraft 与 buildGoodsSubmitPayload 保留显式覆写的款式交付与大航海门槛', async () => {
+    const item = makeResponseGoods({
+      subItems: [
+        {
+          id: 102,
+          name: '专属款式',
+          price: 300,
+          originalPrice: 300,
+          count: 3,
+          tags: [],
+          type: GoodsTypes.Virtual,
+          collectUrl: null,
+          embedCollectUrl: false,
+          isAllowRebuy: true,
+          maxBuyCount: 2,
+          canFreeBuy: false,
+          allowGuardLevel: GuardLevel.Zongdu,
+          content: '款式独立网盘链接 {key}',
+          virtualKeys: ['SUB-KEY-1'],
+          keySelectionMode: VirtualKeySelectionMode.Sequential,
+          setting: {
+            allowGuardLevel: GuardLevel.Zongdu,
+            allowGuardFreeMinLevel: GuardLevel.None,
+            grantOnly: false,
+            showGrantOnlyInShop: false,
+          },
+          previews: [],
+        },
+      ],
+    })
+    const draft = initGoodsDraft(item, false)
+    const draftSub = draft.model.goods.subItems?.[0]
+    expect(draftSub?.content).toBe('款式独立网盘链接 {key}')
+    expect(draftSub?.virtualKeys).toEqual(['SUB-KEY-1'])
+    expect(draftSub?.keySelectionMode).toBe(VirtualKeySelectionMode.Sequential)
+    expect(draftSub?.setting?.allowGuardLevel).toBe(GuardLevel.Zongdu)
+
+    const payload = await buildGoodsSubmitPayload({
+      model: draft.model,
+      subItemCoverFiles: draft.subItemCoverFiles,
+      privateAttachments: draft.privateAttachments,
+      shouldWatermarkCover: false,
+    })
+    const sentSub = payload.subItems?.[0]
+    expect(sentSub?.content).toBe('款式独立网盘链接 {key}')
+    expect(sentSub?.virtualKeys).toEqual(['SUB-KEY-1'])
+    expect(sentSub?.keySelectionMode).toBe(VirtualKeySelectionMode.Sequential)
+    expect(sentSub?.setting?.allowGuardLevel).toBe(GuardLevel.Zongdu)
   })
 
   it('initGoodsDraft 仅在非复制模式直接收集实体商品时预设同意隐私协议', () => {
@@ -243,5 +294,87 @@ describe('goodsFormHelpers', () => {
     })
     expect(payload.setting.grantOnly).toBe(false)
     expect(payload.setting.showGrantOnlyInShop).toBe(false)
+  })
+
+  it('initGoodsDraft、buildGoodsSubmitPayload 与 buildPreviewGoods 正确保留商品及多款式预览列表', async () => {
+    const item = makeResponseGoods({
+      previews: [
+        {
+          kind: GoodsPreviewKind.Audio,
+          title: '耳语试听',
+          file: { id: 901, name: 'whisper', path: 'https://cdn.test/whisper.m4a', size: 1024, store: 'goods' },
+          durationSec: 25,
+        },
+        {
+          kind: GoodsPreviewKind.Bilibili,
+          title: 'B站PV',
+          bvid: 'BV1xx411c7mD',
+          page: 2,
+          startTime: 18,
+          durationSec: 60,
+        },
+      ],
+      subItems: [
+        {
+          ...(makeResponseGoods().subItems![0]),
+          previews: [
+            {
+              kind: GoodsPreviewKind.Audio,
+              title: '款式A专属试听',
+              file: { id: 902, name: 'sub-a', path: 'https://cdn.test/sub-a.m4a', size: 512, store: 'goods' },
+              durationSec: 15,
+            },
+          ],
+        },
+      ],
+    })
+
+    const draft = initGoodsDraft(item, false)
+    expect(draft.previews).toHaveLength(2)
+    expect(draft.subItemPreviews[101]).toHaveLength(1)
+
+    const previewCard = buildPreviewGoods(draft.model, draft.previews, draft.subItemPreviews)
+    expect(previewCard.previews).toHaveLength(2)
+    expect(previewCard.subItems?.[0]?.previews).toHaveLength(1)
+
+    const payload = await buildGoodsSubmitPayload({
+      model: draft.model,
+      previews: draft.previews,
+      subItemCoverFiles: draft.subItemCoverFiles,
+      subItemPreviews: draft.subItemPreviews,
+      privateAttachments: [],
+      shouldWatermarkCover: false,
+    })
+    expect(payload.previews).toEqual([
+      {
+        kind: GoodsPreviewKind.Audio,
+        title: '耳语试听',
+        fileId: 901,
+        bvid: null,
+        page: null,
+        startTime: null,
+        durationSec: 25,
+      },
+      {
+        kind: GoodsPreviewKind.Bilibili,
+        title: 'B站PV',
+        fileId: null,
+        bvid: 'BV1xx411c7mD',
+        page: 2,
+        startTime: 18,
+        durationSec: 60,
+      },
+    ])
+    expect(payload.subItems?.[0]?.previews).toEqual([
+      {
+        kind: GoodsPreviewKind.Audio,
+        title: '款式A专属试听',
+        fileId: 902,
+        bvid: null,
+        page: null,
+        startTime: null,
+        durationSec: 15,
+      },
+    ])
   })
 })

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useObsWorkbench } from '../../sync/previewContext'
+import ObsLiveStatus from '../store/ObsLiveStatus.vue'
 import { useClipboard } from '@vueuse/core'
 import {
   Cat,
@@ -426,12 +428,15 @@ onBeforeUnmount(() => {
   window.removeEventListener('mouseup', onWindowMouseup)
   window.removeEventListener('blur', releaseAllCaptured)
 })
+
+const workbench = useObsWorkbench()
 </script>
 
 <template>
   <div class="typing-cat-viewer">
     <Card class="p-4">
       <CardContent class="p-0 space-y-4">
+        <ObsLiveStatus />
         <!-- 头部栏 -->
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -458,6 +463,7 @@ onBeforeUnmount(() => {
           </div>
 
           <ObsChannelSwitcher
+            v-if="!workbench"
             v-model="channelDraft"
             @submit="changeChannel"
           />
@@ -496,6 +502,7 @@ onBeforeUnmount(() => {
             </Button>
 
             <Button
+              v-if="!workbench"
               class="gap-1.5"
               @click="copyObsUrl"
             >

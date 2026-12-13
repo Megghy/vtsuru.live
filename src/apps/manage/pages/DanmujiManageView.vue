@@ -9,6 +9,7 @@ import { EventDataTypes } from '@/api/generated/model'
 import DanmujiRulesEditor from '@/apps/manage/components/danmuji/DanmujiRulesEditor.vue'
 import DanmujiStyleEditor from '@/apps/manage/components/danmuji/DanmujiStyleEditor.vue'
 import ManagePageHeader from '@/apps/manage/components/ManagePageHeader.vue'
+import StickyDraftSaveBar from '@/apps/open-live/components/shared/StickyDraftSaveBar.vue'
 import DanmujiOBS from '@/apps/obs/pages/DanmujiOBS.vue'
 
 const MonacoEditorComponent = defineAsyncComponent(() => import('@/apps/manage/components/MonacoEditorComponent.vue'))
@@ -52,12 +53,12 @@ const config = usePersistedStorage('Danmuji.Config', normalizeDanmujiConfig(), {
     else isLoading.value = false
   },
 })
-const serverSnapshot = ref<string | null>(null)
+const serverSnapshot = ref(JSON.stringify(config.value))
 const isSaving = ref(false)
 const isLoading = ref(true)
 const isDirty = computed(() => JSON.stringify(config.value) !== serverSnapshot.value)
 useUnsavedChangesGuard(
-  () => serverSnapshot.value != null && isDirty.value,
+  isDirty,
   '弹幕机配置有未保存的修改，离开后将会丢失，确定要离开吗？',
 )
 const activeTab = ref('style')
@@ -210,6 +211,10 @@ async function loadConfig() {
   }
 }
 
+function resetDraft() {
+  config.value = JSON.parse(serverSnapshot.value)
+}
+
 async function saveConfig() {
   const snapshot = JSON.stringify(config.value)
   if (new TextEncoder().encode(snapshot).byteLength > 512 * 1024) {
@@ -257,19 +262,17 @@ onActivated(() => {
             <Copy class="size-3.5" />
             复制 OBS 链接
           </Button>
-
-          <Button
-            v-if="accountInfo?.id"
-            variant="default"
-            :loading="isSaving"
-            :disabled="isLoading || !isDirty"
-            @click="saveConfig"
-          >
-            {{ isDirty ? '保存配置' : '已同步' }}
-          </Button>
         </div>
       </template>
     </ManagePageHeader>
+    <StickyDraftSaveBar
+      v-if="accountInfo?.id && !isLoading"
+      :is-dirty="isDirty"
+      :is-saving="isSaving"
+      clean-hint="保存设置后，样式与规则将同步到 OBS。"
+      @save="saveConfig"
+      @reset="resetDraft"
+    />
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       <!-- 左侧：设置面板 (7 列) -->
@@ -412,7 +415,7 @@ onActivated(() => {
                   />
                 </div>
                 <p class="text-[11px] text-muted-foreground leading-relaxed">
-                  修改实时应用到预览，点击「保存配置」后热更新至 OBS。当前为
+                  修改实时应用到预览，点击「保存设置」后热更新至 OBS。当前为
                   <code class="px-1 py-0.5 rounded bg-muted">{{ config.style.renderMode }}</code>
                   模式（YouTube 支持 <code class="px-1 py-0.5 rounded bg-muted">yt-live-chat-*</code>；LAPLACE 支持
                   <code class="px-1 py-0.5 rounded bg-muted">.event</code> 与
@@ -429,7 +432,7 @@ onActivated(() => {
             <ol class="list-decimal list-inside text-xs text-muted-foreground space-y-1 leading-relaxed">
               <li>复制上方 OBS 链接，添加到 OBS 的「浏览器」来源。</li>
               <li>将 OBS 来源宽高设为 {{ sourceWidth }} × {{ sourceHeight }}；勾选右侧「完整画布」可核对实际比例。</li>
-              <li>点击「保存配置」，样式与规则将自动同步到 OBS。</li>
+              <li>点击「保存设置」，样式与规则将自动同步到 OBS。</li>
             </ol>
           </div>
         </CardContent>

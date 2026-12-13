@@ -71,6 +71,10 @@ describe('useGiftWindow 礼物与高能榜 / 下播感谢', () => {
       likeCount: 0,
       paymentCount: 0,
       interactionCount: 0,
+      captureSegments: [],
+      captureStatus: 'unknown',
+      captureCoverage: 1,
+      captureInterruptCount: 0,
     }
 
     // 模拟添加打赏数据到 rankMap
@@ -182,6 +186,10 @@ describe('useGiftWindow 礼物与高能榜 / 下播感谢', () => {
       likeCount: 0,
       paymentCount: 0,
       interactionCount: 0,
+      captureSegments: [],
+      captureStatus: 'unknown',
+      captureCoverage: 1,
+      captureInterruptCount: 0,
     }
 
     // user_1: 贡献 1000（非舰长，打赏榜第 1 名）

@@ -79,6 +79,12 @@ jobs:
           format: YYYYMMDD_HHmmss
           utcOffset: '+08:00'
 
+      - name: Prepare build metadata
+        id: build-meta
+        run: |
+          echo "version=${{ steps.time.outputs.formattedTime }}-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          echo "built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
       - name: Build Docker image and push
         uses: docker/build-push-action@v4
         with:
@@ -86,6 +92,9 @@ jobs:
           push: true
           cache-from: type=gha
           cache-to: type=gha,mode=max
+          build-args: |
+            BUILD_VERSION=${{ steps.build-meta.outputs.version }}
+            BUILD_TIME=${{ steps.build-meta.outputs.built_at }}
           tags: |
             ${{ env.GHCR_SLUG }}:latest
             ${{ env.GHCR_SLUG }}:${{ steps.time.outputs.formattedTime }}

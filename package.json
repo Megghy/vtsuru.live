@@ -129,6 +129,7 @@
     "vue3-aplayer": "^1.7.3",
     "vue3-konva": "^2.1.7",
     "vue3-marquee": "^4.2.2",
+    "wavesurfer.js": "^8.1.2",
     "worker-timers": "^8.0.34",
     "xlsx": "^0.18.5",
     "zod": "^4.6.7"

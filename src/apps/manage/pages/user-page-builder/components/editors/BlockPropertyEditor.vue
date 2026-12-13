@@ -62,7 +62,7 @@ const isHome = computed(() => editor.currentKey.value === 'home')
 const blocksCount = computed(() => editor.currentProject.value?.blocks?.length ?? 0)
 const isBlockMode = computed(() => editor.currentPage.value.mode === 'block')
 const isSelectingBlock = computed(() => Boolean(editor.selectedBlock.value || editor.selectedBlocks.value.length > 0))
-const availableModeOptions = computed(() => getAvailablePageModeOptions(isHome.value, editor.currentPage.value.mode))
+const availableModeOptions = computed(() => getAvailablePageModeOptions(isHome.value, editor.currentPage.value.mode, editor.advanced.value))
 const currentModeMeta = computed(() =>
   availableModeOptions.value.find((opt) => opt.value === editor.currentPage.value.mode),
 )
@@ -413,7 +413,12 @@ function groupSelection() {
         mode="out-in"
       >
         <div :key="`${editor.currentPage.value.mode}:${!!editor.currentProject.value}:${isSelectingBlock}`">
-          <CustomPageSettings v-if="editor.currentPage.value.mode === 'custom'" />
+          <Button
+            v-if="!editor.advanced.value && ['custom', 'contrib'].includes(editor.currentPage.value.mode)"
+            variant="outline"
+            @click="editor.editView.value = 'advanced'"
+          >切换到高级视图编辑此页</Button>
+          <CustomPageSettings v-else-if="editor.currentPage.value.mode === 'custom'" />
 
           <template v-else-if="editor.currentPage.value.mode === 'legacy'">
             <div class="text-xs font-semibold text-muted-foreground pt-1 pb-1.5 border-t border-border">

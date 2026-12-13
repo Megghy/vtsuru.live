@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { ref, watch } from 'vue'
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/shared/ui/alert-dialog'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader } from '@/shared/ui/card'
@@ -49,6 +51,20 @@ const {
   batchDayOptions,
   onBatchAddSchedule,
 } = dialogs
+const pendingDay = ref('')
+const initialDay = ref('')
+function daySnapshot() {
+  return JSON.stringify(updateScheduleModel.value.days[Number(selectedDay.value)])
+}
+watch([showUpdateModal, selectedDay, updateScheduleModel], () => {
+  if (showUpdateModal.value) initialDay.value = daySnapshot()
+}, { flush: 'post' })
+
+function changeDay(day: string) {
+  if (day === selectedDay.value) return
+  if (daySnapshot() !== initialDay.value) pendingDay.value = day
+  else selectedDay.value = day
+}
 </script>
 
 <template>
@@ -207,6 +223,18 @@ const {
   </Dialog>
 
   <!-- 编辑周程弹窗 -->
+  <AlertDialog :open="Boolean(pendingDay)" @update:open="(open) => { if (!open) pendingDay = '' }">
+    <AlertDialogContent>
+      <AlertDialogHeader>
+        <AlertDialogTitle>切换星期？</AlertDialogTitle>
+        <AlertDialogDescription>当天的修改尚未保存。切换前请先保存，或继续切换并保留草稿。</AlertDialogDescription>
+      </AlertDialogHeader>
+      <AlertDialogFooter>
+        <AlertDialogCancel>返回编辑</AlertDialogCancel>
+        <AlertDialogAction @click="selectedDay = pendingDay">继续切换</AlertDialogAction>
+      </AlertDialogFooter>
+    </AlertDialogContent>
+  </AlertDialog>
   <Dialog v-model:open="showUpdateModal">
     <DialogContent class="sm:max-w-2xl max-h-[90vh] flex flex-col">
       <DialogHeader>
@@ -234,7 +262,7 @@ const {
 
         <div class="flex-between gap-3">
           <div class="flex-1">
-            <Select v-model="selectedDay">
+            <Select :model-value="selectedDay" :disabled="isFetching" @update:model-value="changeDay(String($event))">
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
@@ -321,13 +349,6 @@ const {
               <div class="flex items-center gap-2 flex-wrap">
                 <Input
                   size="xs"
-                  v-model="item.tag"
-                  placeholder="标签名称 (如 杂谈)"
-                  class="w-36"
-                  maxlength="10"
-                />
-                <Input
-                  size="xs"
                   v-model="item.title"
                   placeholder="事件内容描述"
                   class="flex-1 min-w-[180px]"
@@ -344,6 +365,13 @@ const {
                     class="w-24"
                   />
                 </div>
+                <Input
+                  size="xs"
+                  v-model="item.tag"
+                  placeholder="标签名称 (如 杂谈)"
+                  class="w-36"
+                  maxlength="10"
+                />
                 <div class="flex items-center gap-1">
                   <span class="text-xs text-muted-foreground">颜色:</span>
                   <ColorPicker

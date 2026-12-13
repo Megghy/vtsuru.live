@@ -7,6 +7,7 @@
  */
 import type { APIFileModel } from './aPIFileModel'
 import type { GoodsTypes } from './goodsTypes'
+import type { RequestGoodsPreviewModel } from './requestGoodsPreviewModel'
 import type { TempRequestGoodsSetting } from './tempRequestGoodsSetting'
 import type { VirtualKeySelectionMode } from './virtualKeySelectionMode'
 
@@ -55,4 +56,6 @@ export interface TempSubPointGoodsModel {
   setting?: TempRequestGoodsSetting
   /** @nullable */
   defaultQuantity?: number | null
+  /** @nullable */
+  previews?: RequestGoodsPreviewModel[] | null
 }

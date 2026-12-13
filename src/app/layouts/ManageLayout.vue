@@ -90,10 +90,11 @@ watch(
       !previousId &&
       workspace.value === 'streamer' &&
       route.name === 'manage-index' &&
+      route.query.action !== 'bind-bili' &&
       !accountInfo.value.isBiliVerified &&
       accountInfo.value.biliUserAuthInfo
     ) {
-      void router.replace({ name: 'bili-user-points' })
+      void router.replace({ name: 'bili-user-points', query: { fromStreamerAutoRedirect: '1' } })
     }
   },
   { immediate: true },

@@ -2,7 +2,6 @@ import { getTauriAppVersion, getTauriOsInfo } from '@/shared/platform'
 
 import * as signalR from '@microsoft/signalr'
 import * as msgpack from '@microsoft/signalr-protocol-msgpack'
-import { encode } from '@msgpack/msgpack'
 import type { ZstdCodec } from '@oneidentity/zstd-js/wasm'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
@@ -18,6 +17,12 @@ import type { DirectClientAuthInfo } from '@/shared/services/DanmakuClients/Dire
 import { message as uiMessage } from '@/shared/utils'
 
 import { useDanmakuClient } from './useDanmakuClient'
+import {
+  loadZstdCodec,
+  notifyWebFetcherClosing,
+  uploadWebFetcherBatch,
+  waitWebFetcherAcceptance,
+} from './webFetcherUpload'
 
 export const useWebFetcher = defineStore('WebFetcher', () => {
   const route = useRoute()
@@ -84,13 +89,11 @@ export const useWebFetcher = defineStore('WebFetcher', () => {
       console.log(`${prefix.value}已经启动，无需重复启动`)
       return { success: true, message: '已启动' }
     }
-    try {
+    if (!zstd) {
+      zstd = await loadZstdCodec()
       if (!zstd) {
-        const { ZstdInit } = await import('@oneidentity/zstd-js/wasm')
-        zstd = await ZstdInit()
+        console.error(`${prefix.value}当前浏览器不支持zstd压缩, 回退到原始数据传输`)
       }
-    } catch {
-      console.error(`${prefix.value}当前浏览器不支持zstd压缩, 回退到原始数据传输`)
     }
     webfetcherType.value = type // 设置弹幕客户端类型
     // 重置会话统计数据
@@ -184,6 +187,9 @@ export const useWebFetcher = defineStore('WebFetcher', () => {
     const connection = signalRClient.value ?? pendingConnection
     signalRClient.value = undefined
     signalRConnectionId.value = undefined
+    if (!disconnectedByServer) {
+      await notifyWebFetcherClosing(connection, 'user_stopped')
+    }
     await connection?.stop()
 
     // 清理状态
@@ -263,23 +269,6 @@ export const useWebFetcher = defineStore('WebFetcher', () => {
     if (signalRClient.value === connection || pendingConnection === connection) await Stop()
   }
 
-  async function waitServerAcceptance(connection: signalR.HubConnection): Promise<void> {
-    let finished!: () => void
-    let timeout!: ReturnType<typeof setTimeout>
-    const accepted = new Promise<void>((resolve, reject) => {
-      finished = resolve
-      connection.on('Finished', finished)
-      connection.onclose((error) => reject(error ?? new Error('SignalR 在服务端确认前关闭')))
-      timeout = setTimeout(() => reject(new Error('等待 SignalR 服务端确认超时')), 30_000)
-    })
-    try {
-      await Promise.all([accepted, connection.start()])
-    } finally {
-      connection.off('Finished', finished)
-      clearTimeout(timeout)
-    }
-  }
-
   /**
    * 连接 SignalR 服务器
    */
@@ -319,7 +308,7 @@ export const useWebFetcher = defineStore('WebFetcher', () => {
         if (pendingConnection === connection || signalRClient.value === connection)
           void disconnectByServer(reason, connection).catch(console.error)
       })
-      await waitServerAcceptance(connection)
+      await waitWebFetcherAcceptance(connection)
       signalRConnectionId.value = connection.connectionId ?? undefined // 保存连接ID
       await sendSelfInfo(connection) // 发送客户端信息
       signalRId.value = signalRConnectionId.value
@@ -395,10 +384,11 @@ export const useWebFetcher = defineStore('WebFetcher', () => {
         webfetcherType.value === 'direct',
       )
     }
+    const platform = typeof window !== 'undefined' && 'obsstudio' in window && window.obsstudio ? 'obs' : 'web'
     return connection.invoke<void>(
       'SetSelfInfo',
       navigator.userAgent,
-      'web',
+      platform,
       '1.0.0',
       webfetcherType.value === 'direct',
     )
@@ -512,30 +502,16 @@ export const useWebFetcher = defineStore('WebFetcher', () => {
       const batchSize = Math.min(events.length, 150)
       const batch = events.slice(0, batchSize)
 
-      let result: { Success: boolean; Message: string } = { Success: false, Message: '' }
-      let length = 0
-      const eventCharLength = batch.map((event) => event.length).reduce((a, b) => a + b, 0) // 计算字符长度
-      if (zstd && eventCharLength > 100) {
-        const data = zstd.ZstdSimple.compress(encode(batch), 11)
-        length = data.length
-        result = await signalRClient.value.invoke<{ Success: boolean; Message: string }>(
-          'UploadEventsCompressedV2',
-          data,
-        )
-      } else {
-        length = new TextEncoder().encode(batch.join()).length
-        result = await signalRClient.value.invoke<{ Success: boolean; Message: string }>(
-          'UploadEvents',
-          batch,
-          webfetcherType.value === 'direct',
-        )
-      }
+      const uploadResult = await uploadWebFetcherBatch(signalRClient.value, batch, {
+        zstd,
+        useDirect: webfetcherType.value === 'direct',
+      })
 
-      if (result?.Success) {
+      if (uploadResult.success) {
         events.splice(0, batch.length) // 从队列中移除已成功发送的事件
         queueSize.value = events.length
         successfulUploads.value++
-        bytesSentSession.value += length
+        bytesSentSession.value += uploadResult.bytes
         lastUploadAt.value = Date.now()
         lastUploadError.value = undefined
 
@@ -548,8 +524,8 @@ export const useWebFetcher = defineStore('WebFetcher', () => {
         }
       } else {
         failedUploads.value++
-        lastUploadError.value = result?.Message || '上传返回失败'
-        console.error(`${prefix.value}上传弹幕失败: ${result?.Message}`)
+        lastUploadError.value = uploadResult.message || '上传返回失败'
+        console.error(`${prefix.value}上传弹幕失败: ${uploadResult.message}`)
       }
     } catch (err) {
       failedUploads.value++

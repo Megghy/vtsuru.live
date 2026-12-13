@@ -3,12 +3,16 @@ import {
   Clock,
   Crown,
   ExternalLink,
+  Film,
   Folder,
   KeyRound,
   Layers,
+  Loader2,
   Lock,
   Package,
+  Pause,
   Pin,
+  Play,
   Repeat,
   ShieldCheck,
   Sparkles,
@@ -16,11 +20,19 @@ import {
   Wrench,
   ZoomIn,
 } from 'lucide-vue-next'
-import { computed } from 'vue'
+import { computed, onBeforeUnmount } from 'vue'
 
 import type { ResponsePointGoodModel } from '@/api/client-types'
-import { GoodsSalePhase, GoodsStatus, GoodsTypes, VirtualKeySelectionMode } from '@/api/generated/model'
+import {
+  GoodsPreviewKind,
+  GoodsSalePhase,
+  GoodsStatus,
+  GoodsTypes,
+  type ResponseGoodsPreviewModel,
+  VirtualKeySelectionMode,
+} from '@/api/generated/model'
 import { IMGUR_URL } from '@/shared/config'
+import { formatClockTime, usePreviewAudioHub } from '@/shared/media-preview'
 import { transformImageUrl } from '@/shared/services/imageTransform'
 import { Badge } from '@/shared/ui/badge'
 import { Card, CardContent, CardFooter } from '@/shared/ui/card'
@@ -33,9 +45,62 @@ const props = defineProps<{
   size?: 'small' | 'default'
   isManage?: boolean
   categoryLabel?: string
+  clickable?: boolean
 }>()
 
+const emit = defineEmits<{
+  select: [goods: ResponsePointGoodModel]
+}>()
+
+function onCardBodyClick() {
+  if (props.clickable && props.goods) {
+    emit('select', props.goods)
+  }
+}
+
 const emptyCover = transformImageUrl(`${IMGUR_URL}None.png`, 'card')
+const audioHub = usePreviewAudioHub()
+
+const allPreviews = computed<ResponseGoodsPreviewModel[]>(() => {
+  const g = props.goods
+  if (!g) return []
+  const list: ResponseGoodsPreviewModel[] = [...(g.previews ?? [])]
+  for (const sub of g.subItems ?? []) {
+    if (sub.previews?.length) list.push(...sub.previews)
+  }
+  return list
+})
+
+const firstAudioPreview = computed(
+  () => allPreviews.value.find((p) => p.kind === GoodsPreviewKind.Audio && Boolean(p.file?.path)) ?? null,
+)
+const hasVideoPreview = computed(() =>
+  allPreviews.value.some((p) => p.kind === GoodsPreviewKind.Video || p.kind === GoodsPreviewKind.Bilibili),
+)
+const cardAudioId = computed(() => {
+  const audio = firstAudioPreview.value
+  if (!props.goods || !audio?.file?.id) return ''
+  return `card-preview:${props.goods.id}:${audio.file.id}`
+})
+const isCardAudioActive = computed(() => Boolean(cardAudioId.value) && audioHub.activeId.value === cardAudioId.value)
+const isCardAudioPlaying = computed(() => isCardAudioActive.value && audioHub.isPlaying.value)
+const isCardAudioLoading = computed(() => isCardAudioActive.value && audioHub.isLoading.value)
+const cardAudioProgressPct = computed(() => {
+  if (!isCardAudioActive.value || audioHub.duration.value <= 0) return 0
+  return Math.min(100, (audioHub.currentTime.value / audioHub.duration.value) * 100)
+})
+
+function toggleCardAudio() {
+  const audio = firstAudioPreview.value
+  if (!audio?.file?.path || !cardAudioId.value) return
+  void audioHub.toggle(cardAudioId.value, audio.file.path)
+}
+
+onBeforeUnmount(() => {
+  if (cardAudioId.value && audioHub.activeId.value === cardAudioId.value) {
+    audioHub.stop(cardAudioId.value)
+  }
+})
 
 const hasSubItems = computed(() => (props.goods?.subItems?.length ?? 0) > 0)
 const subItems = computed(() => props.goods?.subItems ?? [])
@@ -310,10 +375,73 @@ const scheduleBadgeText = computed(() => {
           />
         </div>
       </div>
+
+      <!-- 左下角：就地音频试听按钮 / 视频试看角标 -->
+      <div
+        v-if="firstAudioPreview || hasVideoPreview"
+        class="absolute bottom-[clamp(8px,calc(var(--radius)*0.42),14px)] left-[clamp(8px,calc(var(--radius)*0.42),14px)] flex items-center gap-1.5 z-10"
+      >
+        <button
+          v-if="firstAudioPreview"
+          type="button"
+          :aria-label="isCardAudioPlaying ? `暂停试听 ${goods.name}` : `试听 ${goods.name}`"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium shadow-sm backdrop-blur-md border transition-colors cursor-pointer"
+          :class="
+            isCardAudioPlaying
+              ? 'bg-primary text-primary-foreground border-primary/80'
+              : 'bg-black/68 hover:bg-black/80 text-white border-white/20'
+          "
+          @click.stop="toggleCardAudio"
+        >
+          <Loader2
+            v-if="isCardAudioLoading"
+            class="size-3 animate-spin shrink-0"
+          />
+          <Pause
+            v-else-if="isCardAudioPlaying"
+            class="size-3 shrink-0"
+          />
+          <Play
+            v-else
+            class="size-3 shrink-0 fill-current"
+          />
+          <span>
+            <template v-if="isCardAudioPlaying">
+              {{ formatClockTime(audioHub.currentTime.value) }}
+            </template>
+            <template v-else>
+              试听<template v-if="allPreviews.length > 1"> · {{ allPreviews.length }}</template>
+            </template>
+          </span>
+        </button>
+
+        <span
+          v-else-if="hasVideoPreview"
+          class="pointer-events-none inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/68 backdrop-blur-md text-white text-[10px] font-medium border border-white/20 shadow-xs"
+        >
+          <Film class="size-2.5" />
+          <span>含试看<template v-if="allPreviews.length > 1"> · {{ allPreviews.length }}</template></span>
+        </span>
+      </div>
+
+      <!-- 就地试听底部进度细条 -->
+      <div
+        v-if="isCardAudioActive && cardAudioProgressPct > 0"
+        class="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-black/25 z-10"
+      >
+        <div
+          class="h-full bg-primary"
+          :style="{ width: `${cardAudioProgressPct}%` }"
+        />
+      </div>
     </div>
 
     <!-- 卡片主体 -->
-    <CardContent class="card-content p-3.5 space-y-2 flex-1 min-w-0 text-xs">
+    <CardContent
+      class="card-content p-3.5 space-y-2 flex-1 min-w-0 text-xs"
+      :class="{ 'cursor-pointer': props.clickable }"
+      @click="onCardBodyClick"
+    >
       <!-- 标题 + 库存 -->
       <div class="header-row-container flex items-start justify-between gap-2">
         <strong
@@ -483,7 +611,6 @@ const scheduleBadgeText = computed(() => {
           variant="outline"
           size="xs"
           class="gap-1 text-muted-foreground"
-          :title="subItems.map((s) => s.name).join(' / ')"
         >
           <Layers class="size-2.5" />
           {{ subItems.length }} 款式

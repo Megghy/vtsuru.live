@@ -4,6 +4,7 @@ import type { ObsComponentDefinition } from '../types'
 
 export const typingCatComponent: ObsComponentDefinition = {
   id: 'typing-cat',
+  liveEvents: ['danmaku', 'gift', 'sc', 'guard'],
   name: '小猫打字 (Typing Cat)',
   shortDescription: '3D 桌面打字小猫 OBS 挂件，跟随键盘敲击与鼠标操作实时伸爪，支持 6 种花色、摸头互动与自动打字模式',
   description:

@@ -4,6 +4,7 @@ import type { ObsComponentDefinition } from '../types'
 
 export const goalComponent: ObsComponentDefinition = {
   id: 'goal',
+  liveEvents: ['gift', 'sc', 'guard', 'follow', 'like'],
   name: '目标进度与耐久加钟 (Goal / Subathon)',
   shortDescription: '舰长/营收/单品礼物/粉丝/点赞多维度目标进度条、阶段里程碑与自动耐久加钟',
   description:

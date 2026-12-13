@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { watchEffect } from 'vue'
+import { useObsWorkbench } from '../../sync/previewContext'
 import { useClipboard } from '@vueuse/core'
 import { Copy, ExternalLink, Gamepad2, Play, RotateCcw, Square } from 'lucide-vue-next'
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
@@ -20,7 +22,6 @@ import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
 import { ColorPicker } from '@/shared/ui/color-picker'
 import { FormField } from '@/shared/ui/form-field'
-import { Input } from '@/shared/ui/input'
 import { NumberField } from '@/shared/ui/number-field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Separator } from '@/shared/ui/separator'
@@ -171,6 +172,9 @@ async function copyObsUrl() {
     toast.error('复制失败，请手动复制')
   }
 }
+
+const workbench = useObsWorkbench()
+if (workbench) watchEffect(() => { workbench.sourceUrl = displayAbsoluteUrl.value })
 </script>
 
 <template>
@@ -201,7 +205,7 @@ async function copyObsUrl() {
               />
               <span>{{ gamepadStore.isSimulating ? '停止演示' : '演示动画' }}</span>
             </Button>
-            <Button @click="copyObsUrl">
+            <Button v-if="!workbench" @click="copyObsUrl">
               <Copy class="size-3.5" />
               <span>复制 OBS 链接</span>
             </Button>
@@ -546,26 +550,6 @@ async function copyObsUrl() {
           </div>
         </div>
 
-        <Separator />
-
-        <!-- OBS 浏览器源链接 -->
-        <div class="space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold text-foreground">OBS 浏览器源链接</span>
-            <span class="text-[11px] text-muted-foreground tabular-nums">推荐分辨率 800 × 500</span>
-          </div>
-          <div class="flex items-center gap-2">
-            <Input
-              :model-value="displayAbsoluteUrl"
-              readonly
-              class="flex-1 font-mono"
-            />
-            <Button @click="copyObsUrl">
-              <Copy class="size-3.5" />
-              <span>复制</span>
-            </Button>
-          </div>
-        </div>
       </CardContent>
     </Card>
   </div>

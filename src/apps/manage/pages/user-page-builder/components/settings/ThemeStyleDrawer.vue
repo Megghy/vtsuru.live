@@ -743,7 +743,7 @@ function clearCurrentTheme() {
           >
             <ThemeAdvancedOptions :target="appearanceTarget" />
 
-            <div class="pt-2 border-t border-border">
+            <div v-if="editor.advanced.value" class="pt-2 border-t border-border">
               <SettingRow
                 title="全局自定义 CSS"
                 :badge="isPageScope ? '作用于全部页面' : undefined"

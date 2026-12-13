@@ -1,12 +1,17 @@
 <script setup lang="ts">
 import {
+  CalendarCheck,
   ChevronRight,
   Crown,
   Folder,
+  Gift,
+  Plus,
+  ReceiptText,
   RefreshCw as ArrowSync24Regular,
   RotateCcw,
   Search as Search24Regular,
   ShoppingCart as Cart24Regular,
+  SlidersHorizontal,
   Trophy as Trophy24Regular,
   User as Person24Regular,
 } from 'lucide-vue-next'
@@ -15,7 +20,8 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import type { ResponsePointGoodModel } from '@/api/client-types'
-import { getApiCheckinRanking } from '@/api/generated/check-in/check-in'
+import { getApiCheckinRanking, postApiCheckinCheckIn } from '@/api/generated/check-in/check-in'
+import { getApiPointUserGetAllPoint } from '@/api/generated/point/point'
 import {
   FunctionTypes,
   GoodsTypes,
@@ -23,6 +29,7 @@ import {
   type ResponseUserCheckInModel,
   type ResponseUserInfo,
 } from '@/api/generated/model'
+import { fetchUserUnclaimedGrantCount, userUnclaimedGrantCount } from '@/api/point-grants'
 import {
   buildGoodsCategoryMap,
   buildGoodsCategoryTree,
@@ -49,6 +56,7 @@ import { Empty } from '@/shared/ui/empty'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Separator } from '@/shared/ui/separator'
+import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from '@/shared/ui/sheet'
 import { Spin } from '@/shared/ui/spin'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { NavigateToNewTab, toast } from '@/shared/utils'
@@ -76,9 +84,64 @@ const showSuccess = ref(false)
 const showCheckInRankingModal = ref(false)
 const isLoadingRanking = ref(false)
 const checkInRankingList = ref<ResponseUserCheckInModel[]>([])
+const showMobileFilterSheet = ref(false)
+const checkedInToday = ref(false)
+const checkInStreak = ref(0)
+const isCheckingIn = ref(false)
 const isCheckInRankingEnabled = computed(() =>
   Boolean(props.userInfo.extra?.enableFunctions?.includes(FunctionTypes.CheckInRanking)),
 )
+
+const chinaDayFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' })
+
+async function refreshCheckInStatus() {
+  if (!useAuth.isAuthed || !biliAuth.value.id) return
+  try {
+    const headers = Object.fromEntries(await useAuth.getBiliAuthHeaders())
+    const res = await getApiPointUserGetAllPoint({ headers })
+    if (res.code === 200 && res.data) {
+      const summary = res.data.find((entry) => entry.owner.id === props.userInfo.id)
+      const lastTs = summary?.lastCheckInAt
+        ? summary.lastCheckInAt > 1e12
+          ? summary.lastCheckInAt
+          : summary.lastCheckInAt * 1000
+        : null
+      checkedInToday.value = lastTs !== null && chinaDayFormatter.format(lastTs) === chinaDayFormatter.format(Date.now())
+      checkInStreak.value = summary?.consecutiveCheckInDays ?? 0
+    }
+  } catch {
+    // 签到状态不可用时静默跳过
+  }
+}
+
+async function handleQuickCheckIn() {
+  if (!useAuth.isAuthed || isCheckingIn.value) return
+  isCheckingIn.value = true
+  try {
+    const headers = Object.fromEntries(await useAuth.getBiliAuthHeaders())
+    const res = await postApiCheckinCheckIn({ vId: props.userInfo.id }, { headers })
+    if (res.code === 200 && res.data?.success) {
+      checkedInToday.value = true
+      checkInStreak.value = res.data.consecutiveDays ?? checkInStreak.value + 1
+      const pts = res.data.points ? `，获得 ${res.data.points} 积分` : ''
+      toast.success(`签到成功（连续 ${checkInStreak.value} 天${pts}）`)
+      await refreshCurrentPoint()
+      if (showCheckInRankingModal.value) {
+        void openCheckInRanking()
+      }
+    } else {
+      const msg = res.data?.message || res.message || '签到失败'
+      if (msg.includes('已经签到')) {
+        checkedInToday.value = true
+      }
+      toast.info(msg)
+    }
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : '签到失败')
+  } finally {
+    isCheckingIn.value = false
+  }
+}
 
 async function openCheckInRanking() {
   showCheckInRankingModal.value = true
@@ -98,7 +161,28 @@ async function openCheckInRanking() {
   }
 }
 
-const { count: cartCount } = usePointCart(props.userInfo.id)
+const cart = usePointCart(props.userInfo.id)
+const { count: cartCount } = cart
+
+function canQuickAddToCart(item: ResponsePointGoodModel) {
+  return (
+    useAuth.isAuthed &&
+    !isGrantOnly(item) &&
+    item.type !== GoodsTypes.Service &&
+    !(item.subItems?.length) &&
+    getTooltip(item) === '开始兑换'
+  )
+}
+
+function quickAddToCart(item: ResponsePointGoodModel) {
+  const existing = cart.find(item.id)
+  cart.put({
+    goodsId: item.id,
+    count: existing ? existing.count : 1,
+    remark: existing?.remark,
+  })
+  toast.success(existing ? '已在购物车中' : `已将「${item.name}」加入购物车`)
+}
 
 // 筛选相关状态
 const initialCategoryQuery = typeof route.query.category === 'string' && route.query.category.trim()
@@ -222,16 +306,22 @@ watch(tags, (nextTags) => {
   }
 })
 
+const activeFilterCount = computed(() => {
+  let n = 0
+  if (selectedType.value !== 'all') n++
+  if (selectedTag.value) n++
+  if (onlyCanBuy.value) n++
+  if (onlyGuardFree.value) n++
+  if (ignoreGuard.value) n++
+  if (sortOrder.value !== 'default') n++
+  return n
+})
+
 const hasActiveFilters = computed(
   () =>
     selectedCategory.value !== CATEGORY_FILTER_ALL ||
-    selectedType.value !== 'all' ||
-    Boolean(selectedTag.value) ||
-    Boolean(searchKeyword.value.trim()) ||
-    onlyCanBuy.value ||
-    onlyGuardFree.value ||
-    ignoreGuard.value ||
-    sortOrder.value !== 'default',
+    activeFilterCount.value > 0 ||
+    Boolean(searchKeyword.value.trim()),
 )
 
 const selectedItems = computed(() => {
@@ -470,8 +560,28 @@ async function onExchangeSuccess(orders: ResponsePointOrder2UserModel[]) {
 }
 
 function gotoAuthPage() {
-  NavigateToNewTab('/bili-user/points')
+  void router.push({ name: 'bili-user-points' })
 }
+
+function tryOpenDeepLinkGoods() {
+  const rawId = Number(route.query.goodsId)
+  if (!Number.isFinite(rawId) || rawId <= 0 || !publicGoods.value.length) return
+  const matched = publicGoods.value.find((g) => g.id === rawId)
+  if (!matched) return
+  currentGoods.value = matched
+  showBuyModal.value = true
+  const nextQuery = { ...route.query }
+  delete nextQuery.goodsId
+  void router.replace({ query: nextQuery })
+}
+
+watch(
+  [() => route.query.goodsId, publicGoods],
+  () => {
+    tryOpenDeepLinkGoods()
+  },
+  { immediate: true },
+)
 
 function clearFilters() {
   selectedCategory.value = CATEGORY_FILTER_ALL
@@ -493,7 +603,12 @@ onMounted(async () => {
         await useAuth.getAuthInfo()
       }
       if (biliAuth.value.id) {
-        await refreshCurrentPoint()
+        const headers = Object.fromEntries(await useAuth.getBiliAuthHeaders())
+        await Promise.all([
+          refreshCurrentPoint(),
+          refreshCheckInStatus(),
+          fetchUserUnclaimedGrantCount(headers).catch(() => {}),
+        ])
       }
     }
     const [goodsList, categoryList] = await Promise.all([
@@ -575,6 +690,16 @@ onMounted(async () => {
           <div class="account-actions flex items-center gap-1.5 flex-wrap">
             <Button
               v-if="isCheckInRankingEnabled"
+              :variant="checkedInToday ? 'secondary' : 'default'"
+              :disabled="isCheckingIn"
+              class="gap-1"
+              @click="checkedInToday ? openCheckInRanking() : handleQuickCheckIn()"
+            >
+              <CalendarCheck class="size-3.5" />
+              {{ checkedInToday ? `已打卡 (${checkInStreak}天)` : '今日打卡' }}
+            </Button>
+            <Button
+              v-if="isCheckInRankingEnabled"
               variant="outline"
               class="gap-1"
               @click="openCheckInRanking"
@@ -606,6 +731,30 @@ onMounted(async () => {
             <Button
               variant="outline"
               class="gap-1"
+              @click="router.push({ name: 'bili-user-orders' })"
+            >
+              <ReceiptText class="size-3.5" />
+              我的订单
+            </Button>
+            <Button
+              variant="outline"
+              class="relative gap-1"
+              @click="router.push({ name: 'bili-user-grants' })"
+            >
+              <Gift class="size-3.5" />
+              待领取
+              <Badge
+                v-if="userUnclaimedGrantCount > 0"
+                variant="destructive"
+                size="xs"
+                class="absolute -top-1.5 -right-1.5 min-w-4 font-mono tabular-nums"
+              >
+                {{ userUnclaimedGrantCount }}
+              </Badge>
+            </Button>
+            <Button
+              variant="ghost"
+              class="gap-1"
               @click="refreshCurrentPoint"
             >
               <component
@@ -624,17 +773,6 @@ onMounted(async () => {
                 class="size-3.5"
               />
               账号中心
-            </Button>
-            <Button
-              variant="ghost"
-              class="gap-1"
-              @click="NavigateToNewTab('/bili-user/settings')"
-            >
-              <component
-                :is="ArrowSync24Regular"
-                class="size-3.5"
-              />
-              切换账号
             </Button>
           </div>
         </div>
@@ -745,8 +883,38 @@ onMounted(async () => {
               </span>
             </div>
 
-            <!-- 搜索、类型与排序主行 -->
-            <div class="flex flex-wrap items-center justify-between gap-2.5">
+            <!-- 移动端精简行：搜索 + 筛选抽屉按钮 -->
+            <div class="flex sm:hidden items-center gap-2">
+              <div class="relative flex-1 min-w-0">
+                <component
+                  :is="Search24Regular"
+                  class="size-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+                />
+                <Input
+                  v-model="searchKeyword"
+                  placeholder="搜索礼物名称或标签..."
+                  class="pl-8 w-full"
+                />
+              </div>
+              <Button
+                variant="outline"
+                class="relative gap-1.5 shrink-0"
+                @click="showMobileFilterSheet = true"
+              >
+                <SlidersHorizontal class="size-3.5" />
+                筛选
+                <Badge
+                  v-if="activeFilterCount > 0"
+                  size="xs"
+                  class="font-mono tabular-nums"
+                >
+                  {{ activeFilterCount }}
+                </Badge>
+              </Button>
+            </div>
+
+            <!-- 桌面端搜索、类型与排序主行 -->
+            <div class="hidden sm:flex flex-wrap items-center justify-between gap-2.5">
               <div class="flex flex-wrap items-center gap-2 flex-1 min-w-0">
                 <div class="relative w-full sm:w-52">
                   <component
@@ -825,10 +993,10 @@ onMounted(async () => {
               </div>
             </div>
 
-            <!-- 辅助属性标签行 -->
+            <!-- 辅助属性标签行（桌面端平铺，移动端收入筛选抽屉） -->
             <div
               v-if="tags.length > 0"
-              class="flex items-center gap-2 flex-wrap pt-1.5 border-t border-border/50"
+              class="hidden sm:flex items-center gap-2 flex-wrap pt-1.5 border-t border-border/50"
             >
               <span class="text-muted-foreground text-[11px] shrink-0">标签:</span>
               <ToggleGroup
@@ -922,8 +1090,10 @@ onMounted(async () => {
                 <PointGoodsItem
                   :goods="item"
                   :category-label="getCardCategoryBadge(item, section)"
+                  :clickable="true"
                   class="goods-item-card h-full flex flex-col justify-between"
                   :class="{ 'opacity-75': !isGrantOnly(item) && useAuth.isAuthed && getTooltip(item) !== '开始兑换' }"
+                  @select="onBuyClick"
                 >
                   <template #footer>
                     <div class="space-y-2 pt-2">
@@ -947,21 +1117,33 @@ onMounted(async () => {
                         </Badge>
                       </div>
 
-                      <Button
-                        class="w-full"
-                        :variant="isGrantOnly(item) ? 'outline' : item.isPinned ? 'default' : 'secondary'"
-                        @click="onBuyClick(item)"
-                      >
-                        {{
-                          isGrantOnly(item)
-                            ? '查看详情'
-                            : getTooltip(item) === '开始兑换'
-                              ? item.isPinned
-                                ? '立即兑换'
-                                : '兑换'
-                              : '查看详情'
-                        }}
-                      </Button>
+                      <div class="flex items-center gap-1.5">
+                        <Button
+                          class="flex-1"
+                          :variant="isGrantOnly(item) ? 'outline' : item.isPinned ? 'default' : 'secondary'"
+                          @click="onBuyClick(item)"
+                        >
+                          {{
+                            isGrantOnly(item)
+                              ? '查看详情'
+                              : getTooltip(item) === '开始兑换'
+                                ? item.isPinned
+                                  ? '立即兑换'
+                                  : '兑换'
+                                : '查看详情'
+                          }}
+                        </Button>
+                        <Button
+                          v-if="canQuickAddToCart(item)"
+                          variant="outline"
+                          size="icon"
+                          class="shrink-0"
+                          aria-label="加入购物车"
+                          @click.stop="quickAddToCart(item)"
+                        >
+                          <Plus class="size-4" />
+                        </Button>
+                      </div>
                     </div>
                   </template>
                 </PointGoodsItem>
@@ -995,17 +1177,138 @@ onMounted(async () => {
       :orders="successOrders"
     />
 
+    <!-- 移动端筛选抽屉 -->
+    <Sheet v-model:open="showMobileFilterSheet">
+      <SheetContent class="w-full sm:max-w-sm flex flex-col p-4 gap-4">
+        <SheetHeader class="pb-2 border-b border-border/60">
+          <SheetTitle class="text-sm">筛选与排序</SheetTitle>
+        </SheetHeader>
+        <div class="flex-1 overflow-y-auto space-y-4 text-xs">
+          <div
+            v-if="availableTypes.length > 1"
+            class="space-y-1.5"
+          >
+            <span class="font-medium text-foreground block">礼物类型</span>
+            <ToggleGroup
+              type="single"
+              :model-value="selectedType"
+              class="flex-wrap"
+              @update:model-value="(val) => (selectedType = (val as string) || 'all')"
+            >
+              <ToggleGroupItem value="all">全部类型</ToggleGroupItem>
+              <ToggleGroupItem
+                v-for="t in availableTypes"
+                :key="t.value"
+                :value="t.value"
+              >
+                {{ t.label }}
+              </ToggleGroupItem>
+            </ToggleGroup>
+          </div>
+
+          <div class="space-y-1.5">
+            <span class="font-medium text-foreground block">排序方式</span>
+            <Select v-model="sortOrder">
+              <SelectTrigger class="w-full">
+                <SelectValue placeholder="排序方式" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="default">默认排序</SelectItem>
+                <SelectItem value="price_asc">价格从低到高</SelectItem>
+                <SelectItem value="price_desc">价格从高到低</SelectItem>
+                <SelectItem value="name_asc">名称 A-Z</SelectItem>
+                <SelectItem value="recent">最近上架</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div class="space-y-2">
+            <span class="font-medium text-foreground block">条件筛选</span>
+            <label
+              v-if="useAuth.isAuthed"
+              class="flex items-center gap-2 cursor-pointer"
+            >
+              <Checkbox v-model:checked="onlyCanBuy" />
+              <span>仅看可兑换</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <Checkbox v-model:checked="onlyGuardFree" />
+              <span>舰长免费福利</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <Checkbox v-model:checked="ignoreGuard" />
+              <span>非等级专属</span>
+            </label>
+          </div>
+
+          <div
+            v-if="tags.length > 0"
+            class="space-y-1.5"
+          >
+            <span class="font-medium text-foreground block">标签</span>
+            <ToggleGroup
+              type="single"
+              size="xs"
+              :model-value="selectedTag"
+              class="flex-wrap"
+              @update:model-value="(v) => (selectedTag = (v as string) || undefined)"
+            >
+              <ToggleGroupItem
+                v-for="tag in tags"
+                :key="tag"
+                :value="tag"
+                class="rounded-full px-2.5"
+              >
+                {{ tag }}
+              </ToggleGroupItem>
+            </ToggleGroup>
+          </div>
+        </div>
+        <SheetFooter class="pt-2 border-t border-border/60 flex-row justify-between gap-2">
+          <Button
+            variant="outline"
+            @click="clearFilters"
+          >
+            重置
+          </Button>
+          <Button @click="showMobileFilterSheet = false">
+            查看结果 ({{ selectedItems.length }})
+          </Button>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+
     <!-- 公开签到排行榜弹窗 -->
     <Dialog v-model:open="showCheckInRankingModal">
       <DialogContent class="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle class="text-sm font-semibold flex items-center gap-1.5">
-            <component
-              :is="Trophy24Regular"
-              class="size-4 text-amber-500"
-            />
-            <span>直播间签到榜</span>
-          </DialogTitle>
+          <div class="flex-between gap-2 pr-6">
+            <DialogTitle class="text-sm font-semibold flex items-center gap-1.5">
+              <component
+                :is="Trophy24Regular"
+                class="size-4 text-amber-500"
+              />
+              <span>直播间签到榜</span>
+            </DialogTitle>
+            <div class="flex items-center gap-1.5">
+              <Button
+                v-if="useAuth.isAuthed"
+                size="xs"
+                :variant="checkedInToday ? 'secondary' : 'default'"
+                :disabled="checkedInToday || isCheckingIn"
+                @click="handleQuickCheckIn"
+              >
+                {{ checkedInToday ? '今日已签' : '立即签到' }}
+              </Button>
+              <Button
+                size="xs"
+                variant="outline"
+                @click="((showCheckInRankingModal = false), router.push({ name: 'user-checkin', params: { id: props.userInfo.name } }))"
+              >
+                完整签到页
+              </Button>
+            </div>
+          </div>
         </DialogHeader>
         <div
           v-if="isLoadingRanking"

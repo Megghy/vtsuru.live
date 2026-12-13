@@ -14,6 +14,7 @@ import { postApiPointDeleteOrders } from '@/api/generated/point/point'
 import PointBatchExpressDialog from '@/domains/points/PointBatchExpressDialog.vue'
 import PointOrderCard from '@/domains/points/PointOrderCard.vue'
 import { usePersistedStorage } from '@/shared/storage/persist'
+import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
@@ -34,6 +35,7 @@ interface OrderFilterSettings {
   status?: PointOrderStatus
   customer?: number
   streamerId?: number
+  goodsId?: number
   dateRange?: OrderDateRange
   onlyRequireShippingInfo: boolean
 }
@@ -75,11 +77,11 @@ watch(
 
 watch(
   () => [props.orgId, props.refreshTick] as const,
-  ([nextOrgId], [prevOrgId]) => {
+  ([nextOrgId, nextTickVal], [prevOrgId, prevTickVal]) => {
     if (nextOrgId !== prevOrgId) {
       selectedItem.value = []
     }
-    if (props.orgId) void refresh()
+    if (props.orgId || nextTickVal !== prevTickVal) void refresh()
   },
 )
 
@@ -95,6 +97,7 @@ const orders = ref<OrgOrderItem[]>([])
 const isLoading = ref(false)
 const selectedItem = ref<number[]>([])
 const targetStatus = ref<PointOrderStatus>()
+const batchCancelReason = ref('')
 const showStatusModal = ref(false)
 const showBatchExpressModal = ref(false)
 const isBatchSubmitting = ref(false)
@@ -144,10 +147,24 @@ function applyQuickView(view: OrderQuickView) {
   }
 }
 
+const goodsOptions = computed(() => {
+  const map = new Map<number, string>()
+  for (const o of orders.value) {
+    if (o.goods?.id && !map.has(o.goods.id)) {
+      map.set(o.goods.id, o.goods.name || `礼物 #${o.goods.id}`)
+    }
+  }
+  return Array.from(map.entries()).map(([id, name]) => ({ id, name }))
+})
+
 const filteredOrders = computed(() => {
   const kw = searchKeyword.value.trim().toLowerCase()
+  const range = !props.orgId ? resolveDateRange(filterSettings.value.dateRange) : {}
   return orders.value.filter((o) => {
     if (filterSettings.value.type != undefined && o.type !== filterSettings.value.type) return false
+    if (filterSettings.value.goodsId != undefined && o.goods?.id !== filterSettings.value.goodsId) return false
+    if (range.from != null && o.createAt < range.from) return false
+    if (range.to != null && o.createAt > range.to) return false
     if (filterSettings.value.status != undefined) {
       if (activeQuickView.value === 'closed') {
         if (o.status !== PointOrderStatus.Cancelled && o.status !== PointOrderStatus.Rejected) return false
@@ -167,7 +184,9 @@ const filteredOrders = computed(() => {
       const matchSub = (o.selectedSubItems ?? []).some((sub) => sub.nameSnapshot?.toLowerCase().includes(kw))
       const matchTracking = o.trackingNumber?.toLowerCase().includes(kw)
       const matchRemark = o.remark?.toLowerCase().includes(kw)
-      if (!matchId && !matchUser && !matchGoods && !matchSub && !matchTracking && !matchRemark) return false
+      const matchSellerNote = o.sellerNote?.toLowerCase().includes(kw)
+      if (!matchId && !matchUser && !matchGoods && !matchSub && !matchTracking && !matchRemark && !matchSellerNote)
+        return false
     }
     return true
   })
@@ -175,6 +194,9 @@ const filteredOrders = computed(() => {
 
 const orderStats = computed(() => {
   const list = orders.value
+  const effectiveFilteredPoints = filteredOrders.value
+    .filter((o) => o.status !== PointOrderStatus.Cancelled && o.status !== PointOrderStatus.Rejected)
+    .reduce((sum, o) => sum + o.point, 0)
   return {
     total: list.length,
     pending: list.filter((o) => o.status === PointOrderStatus.Pending).length,
@@ -186,7 +208,7 @@ const orderStats = computed(() => {
     completed: list.filter((o) => o.status === PointOrderStatus.Completed).length,
     closed: list.filter((o) => o.status === PointOrderStatus.Cancelled || o.status === PointOrderStatus.Rejected)
       .length,
-    filteredPoints: Number(filteredOrders.value.reduce((sum, o) => sum + o.point, 0).toFixed(1)),
+    filteredPoints: Number(effectiveFilteredPoints.toFixed(1)),
   }
 })
 
@@ -242,6 +264,7 @@ const hasActiveFilter = computed(
     filterSettings.value.status !== undefined ||
     filterSettings.value.customer !== undefined ||
     filterSettings.value.streamerId !== undefined ||
+    filterSettings.value.goodsId !== undefined ||
     (filterSettings.value.dateRange !== undefined && filterSettings.value.dateRange !== 'all') ||
     filterSettings.value.onlyRequireShippingInfo,
 )
@@ -288,6 +311,7 @@ function openStatusUpdateModal() {
     return
   }
   targetStatus.value = undefined
+  batchCancelReason.value = ''
   showStatusModal.value = true
 }
 
@@ -328,20 +352,32 @@ async function batchUpdateOrderStatus() {
 
   isBatchSubmitting.value = true
   try {
+    const cancelReason =
+      targetStatus.value === PointOrderStatus.Cancelled ? batchCancelReason.value.trim() || undefined : undefined
     await updateOrdersStatus(
       props.orgId ? { kind: 'org', orgId: props.orgId } : { kind: 'owner' },
       ids,
       targetStatus.value,
+      cancelReason,
     )
-    toast.success(`已更新 ${ids.length} 笔订单状态`)
+    toast.success(
+      targetStatus.value === PointOrderStatus.Cancelled
+        ? `已取消 ${ids.length} 笔订单并退回积分与库存`
+        : `已更新 ${ids.length} 笔订单状态`,
+    )
     const updated = new Set<number>(ids)
     orders.value.forEach((order) => {
       if (updated.has(Number(order.id))) {
         order.status = targetStatus.value as PointOrderStatus
+        if (targetStatus.value === PointOrderStatus.Cancelled) {
+          order.cancelReason = cancelReason ?? order.cancelReason
+          order.refundedAt = Date.now()
+        }
         order.updateAt = Date.now()
       }
     })
     targetStatus.value = undefined
+    batchCancelReason.value = ''
     showStatusModal.value = false
   } catch (err) {
     toast.error(err instanceof Error ? err.message : `更新失败: ${err}`)
@@ -384,6 +420,8 @@ function exportData() {
           快递公司: s.expressCompany,
           快递单号: s.trackingNumber,
           备注: s.remark ?? '',
+          内部备注: s.sellerNote ?? '',
+          取消原因: s.cancelReason ?? '',
           创建时间: format(s.createAt, 'yyyy-MM-dd HH:mm:ss'),
           更新时间: s.updateAt ? format(s.updateAt, 'yyyy-MM-dd HH:mm:ss') : '未更新',
         }
@@ -524,7 +562,26 @@ onUnmounted(() => {
           </Select>
 
           <Select
-            v-if="orgId"
+            v-if="goodsOptions.length > 0"
+            :model-value="filterSettings.goodsId !== undefined ? String(filterSettings.goodsId) : 'all'"
+            @update:model-value="filterSettings.goodsId = $event === 'all' ? undefined : Number($event)"
+          >
+            <SelectTrigger class="w-36">
+              <SelectValue placeholder="按礼物筛选" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">全部礼物</SelectItem>
+              <SelectItem
+                v-for="g in goodsOptions"
+                :key="g.id"
+                :value="String(g.id)"
+              >
+                {{ g.name }}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select
             :model-value="filterSettings.dateRange ?? 'all'"
             @update:model-value="filterSettings.dateRange = $event as OrderDateRange"
           >
@@ -643,9 +700,25 @@ onUnmounted(() => {
                 <SelectItem :value="String(PointOrderStatus.Pending)">等待发货</SelectItem>
                 <SelectItem :value="String(PointOrderStatus.Shipped)">已发货</SelectItem>
                 <SelectItem :value="String(PointOrderStatus.Completed)">已完成</SelectItem>
-                <SelectItem :value="String(PointOrderStatus.Cancelled)">已取消</SelectItem>
+                <SelectItem :value="String(PointOrderStatus.Cancelled)">已取消（退分并回补库存）</SelectItem>
               </SelectContent>
             </Select>
+
+            <template v-if="targetStatus === PointOrderStatus.Cancelled">
+              <Alert
+                variant="warning"
+                size="sm"
+              >
+                <AlertDescription>
+                  设为「已取消」将自动退回对应观众积分并归还礼物库存，此操作不可撤销。
+                </AlertDescription>
+              </Alert>
+              <Input
+                v-model="batchCancelReason"
+                placeholder="批量取消原因（可选，将展示给观众）"
+                maxlength="200"
+              />
+            </template>
           </div>
 
           <DialogFooter class="pt-2 border-t border-border/60">
@@ -656,11 +729,12 @@ onUnmounted(() => {
               取消
             </Button>
             <Button
+              :variant="targetStatus === PointOrderStatus.Cancelled ? 'destructive' : 'default'"
               :loading="isBatchSubmitting"
               :disabled="targetStatus === undefined"
               @click="batchUpdateOrderStatus"
             >
-              确认更新
+              {{ targetStatus === PointOrderStatus.Cancelled ? '确认取消并退分' : '确认更新' }}
             </Button>
           </DialogFooter>
         </DialogContent>

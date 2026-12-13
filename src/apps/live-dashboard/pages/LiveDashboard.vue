@@ -9,9 +9,11 @@ import emitter from '@/app/mitt'
 import { isTauri } from '@/shared/config'
 
 import 'splitpanes/dist/splitpanes.css'
+import { AlertTriangle, ArrowRight } from 'lucide-vue-next'
 import { Button } from '@/shared/ui/button'
 import { Spin } from '@/shared/ui/spin'
 import { useLiveEmoji } from '@/domains/danmaku/useLiveEmoji'
+import { useWebAutoRecorder } from '@/domains/danmaku/useWebAutoRecorder'
 
 import DashboardPanelSlot from '../components/layout/DashboardPanelSlot.vue'
 import DashboardToolbar from '../components/layout/DashboardToolbar.vue'
@@ -49,6 +51,7 @@ const account = useAccount()
 const dashboard = useLiveDashboard()
 const ui = useDashboardUi()
 const liveEmoji = useLiveEmoji()
+const autoRecorder = useWebAutoRecorder()
 const layout = computed(() => dashboard.settings.layout)
 
 let pendingOpenPanel: PanelId | null = null
@@ -218,15 +221,24 @@ const isDashboardActive = ref(false)
 
 onMounted(() => {
   isDashboardActive.value = true
+  if (!inTauri) {
+    autoRecorder.acquireConsumer('live-dashboard')
+  }
   void liveEmoji.ensureFresh()
 })
 
 onActivated(() => {
   isDashboardActive.value = true
+  if (!inTauri) {
+    autoRecorder.acquireConsumer('live-dashboard')
+  }
 })
 
 onDeactivated(() => {
   isDashboardActive.value = false
+  if (!inTauri) {
+    autoRecorder.releaseConsumer('live-dashboard')
+  }
 })
 
 watch(
@@ -259,6 +271,8 @@ onUnmounted(() => {
   isDashboardActive.value = false
   if (inTauri) {
     emitter.emit('client:sidebar-auto-collapse', { active: false })
+  } else {
+    autoRecorder.releaseConsumer('live-dashboard')
   }
   void dashboard.stop()
 })
@@ -288,6 +302,24 @@ onUnmounted(() => {
     </div>
     <template v-else>
       <DashboardToolbar />
+      <div
+        v-if="account.id > 0 && !account.isBiliVerified"
+        class="flex-between gap-3 flex-wrap px-3 py-2 border-b border-amber-500/30 bg-amber-500/10 text-xs text-amber-700 dark:text-amber-300"
+      >
+        <div class="flex items-center gap-2 min-w-0">
+          <AlertTriangle class="size-4 shrink-0" />
+          <span>尚未绑定 B 站主播身份码，实时直播间弹幕与互动事件暂不会推送至此中控台。</span>
+        </div>
+        <Button
+          size="xs"
+          variant="outline"
+          class="shrink-0 gap-1 border-amber-500/40"
+          @click="router.push({ name: 'manage-index', query: { tab: 'info', action: 'bind-bili' } })"
+        >
+          立即绑定身份码
+          <ArrowRight class="size-3" />
+        </Button>
+      </div>
       <ClientStreamDeckBar v-if="inTauri && dashboard.settings.streamDeckOpen" />
       <FanAlertStrip />
       <div class="flex-1 min-h-0 flex p-2.5 bg-inset/70 overflow-hidden">
