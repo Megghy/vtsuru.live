@@ -42,6 +42,7 @@ import SettingsManageView from '@/apps/manage/pages/settings/SettingsManageView.
 import CaptchaWidget from '@/domains/auth/CaptchaWidget.vue'
 import { buildUserPublicPath, buildUserPublicUrl } from '@/domains/user-page/publicLinks'
 import UpdateNoteContainer from '@/shared/components/UpdateNoteContainer.vue'
+import { COMMUNITY_INFO } from '@/shared/config/community'
 import { useRouteQueryParam } from '@/shared/composables/useRouteQueryParam'
 import { refreshCaptcha, requestWithCaptchaRetry } from '@/shared/captcha'
 import { availableAPIs, currentAPIKey, isDev, setSelectedAPIKey } from '@/shared/config'
@@ -816,6 +817,18 @@ onUnmounted(() => {
                 variant="ghost"
               >
                 <RouterLink :to="{ name: 'manage-feedback' }">问题反馈</RouterLink>
+              </Button>
+              <Button
+                as="a"
+                size="xs"
+                variant="ghost"
+                class="gap-1"
+                :href="COMMUNITY_INFO.qqGroupJoinUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span>交流群 {{ COMMUNITY_INFO.qqGroupNumber }}</span>
+                <ExternalLink class="size-3 opacity-60" />
               </Button>
               <Button
                 as="a"

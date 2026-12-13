@@ -29,4 +29,7 @@ export interface SupportTicketModel {
   images: SupportTicketImageModel[]
   /** @nullable */
   messages?: SupportTicketMessageModel[] | null
+  preview: string
+  messageCount: number
+  isOwner: boolean
 }

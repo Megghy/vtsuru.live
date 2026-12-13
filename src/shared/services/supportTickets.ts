@@ -1,3 +1,4 @@
+import type { SupportTicketDetail, SupportTicketSummary } from '@/api/client-types'
 import type { CreateSupportTicketModel } from '@/api/generated/model'
 import {
   getApiSupportTicketsId,
@@ -10,20 +11,20 @@ import {
 } from '@/api/generated/support-ticket/support-ticket'
 import { unwrapOk } from '@/api/query'
 
-export async function getMySupportTickets() {
-  return unwrapOk(await getApiSupportTicketsMine(), '无法获取我的工单')
+export async function getMySupportTickets(): Promise<SupportTicketSummary[]> {
+  return unwrapOk(await getApiSupportTicketsMine(), '无法获取我的工单') as SupportTicketSummary[]
 }
 
-export async function getPublicSupportTickets() {
-  return unwrapOk(await getApiSupportTicketsPublic(), '无法获取公开工单')
+export async function getPublicSupportTickets(): Promise<SupportTicketSummary[]> {
+  return unwrapOk(await getApiSupportTicketsPublic(), '无法获取公开工单') as SupportTicketSummary[]
 }
 
-export async function getSupportTicket(id: number) {
-  return unwrapOk(await getApiSupportTicketsId(id), '无法获取工单详情')
+export async function getSupportTicket(id: number): Promise<SupportTicketDetail> {
+  return unwrapOk(await getApiSupportTicketsId(id), '无法获取工单详情') as SupportTicketDetail
 }
 
-export async function createSupportTicket(request: CreateSupportTicketModel) {
-  return unwrapOk(await postApiSupportTickets(request), '创建工单失败')
+export async function createSupportTicket(request: CreateSupportTicketModel): Promise<SupportTicketDetail> {
+  return unwrapOk(await postApiSupportTickets(request), '创建工单失败') as SupportTicketDetail
 }
 
 export async function addSupportTicketMessage(id: number, content: string, imageFileIds: number[] = []) {

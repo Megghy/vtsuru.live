@@ -14,6 +14,7 @@ import { sendCustomClientNotification } from '@/apps/client/data/notification'
 import { playNotificationTone } from '@/apps/client/data/notificationSound'
 import type { CloseWindowAction, NotificationType } from '@/apps/client/store/useSettings'
 import { useSettings } from '@/apps/client/store/useSettings'
+import CommunityGroupBadge from '@/shared/components/CommunityGroupBadge.vue'
 import { isTauri } from '@/shared/config/api'
 import { clientVersion } from '@/shared/config/clientVersion'
 import { usePersistedStorage } from '@/shared/storage/persist'
@@ -654,7 +655,7 @@ function handleTitleClick() {
 
                       <div class="flex-between py-1.5 border-b border-dashed border-border">
                         <span class="text-muted-foreground">交流与反馈群</span>
-                        <span class="font-bold text-foreground">873260337</span>
+                        <CommunityGroupBadge variant="inline" />
                       </div>
                     </div>
 

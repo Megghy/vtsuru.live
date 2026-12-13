@@ -5,6 +5,7 @@ import { nextTick, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { getToolRouteName } from '@/app/router/tool-routes'
+import { FILE_BASE_URL } from '@/shared/config'
 import { LANG_OPTIONS, useTranslate } from '@/shared/composables/useTranslate'
 import { trackManageToolSuccess } from '@/shared/services/analytics'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/shared/ui/accordion'
@@ -21,7 +22,7 @@ const message = useMessage()
 const { copy } = useClipboard()
 const { targetLang, translating, translate, mode, modeOptions } = useTranslate()
 
-const MODEL_BASE = '/models/ocr'
+const MODEL_BASE = `${FILE_BASE_URL}/static/models/ocr`
 
 let ocrInstance: Awaited<ReturnType<typeof import('esearch-ocr').init>> | null = null
 

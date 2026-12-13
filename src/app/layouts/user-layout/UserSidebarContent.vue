@@ -3,6 +3,7 @@ import { ChevronLeft as ChevronBackOutline, ChevronRight as ChevronForwardOutlin
 
 import type { ResponseUserInfo } from '@/api/generated/model'
 import FollowButton from '@/domains/auth/FollowButton.vue'
+import { COMMUNITY_INFO } from '@/shared/config/community'
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar'
 import { Button } from '@/shared/ui/button'
 import { Separator } from '@/shared/ui/separator'
@@ -258,14 +259,22 @@ const emit = defineEmits<{ openFanCard: []; followChanged: [] }>()
       class="sider-footer"
     >
       <div class="flex-col-center gap-1.5 w-full text-xs text-muted-foreground">
-        <span class="footer-text flex items-center gap-1">
-          有更多功能建议请
+        <span class="footer-text flex items-center gap-1.5">
           <a
             href="/feedback"
             target="_blank"
             class="text-primary hover:underline text-[11px]"
           >
-            反馈
+            工单反馈
+          </a>
+          <span class="opacity-40">·</span>
+          <a
+            :href="COMMUNITY_INFO.qqGroupJoinUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-primary hover:underline text-[11px]"
+          >
+            交流群
           </a>
         </span>
         <Separator class="my-0.5" />

@@ -43,7 +43,12 @@ export type EventModel = Omit<ApiEventModel, 'id' | 'type' | 'guard_level' | 'ou
 
 export type SongRequestInfo = ResponseSongRequestModel & { isInLocal?: boolean }
 export type ResponseQueueModel = ApiQueueModel & { isInLocal?: boolean }
-export type SupportTicketDetail = SupportTicketModel & { messages?: SupportTicketMessageModel[] }
+export type SupportTicketSummary = SupportTicketModel & {
+  preview?: string | null
+  messageCount?: number
+  isOwner?: boolean
+}
+export type SupportTicketDetail = SupportTicketSummary & { messages?: SupportTicketMessageModel[] }
 export type ForumCommentModel = ResponseForumCommentBaseModel & { isDeleted?: boolean }
 
 export interface PointHistoryExtraBase {

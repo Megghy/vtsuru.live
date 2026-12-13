@@ -267,9 +267,12 @@ onUnmounted(() => {
     </div>
 
     <Spin :show="loading && !analytics">
-      <template v-if="analytics">
+      <div
+        v-if="analytics"
+        class="space-y-4"
+      >
         <!-- 核心指标卡片 -->
-        <div class="grid grid-cols-2 md:grid-cols-5 gap-2.5">
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
           <Card>
             <CardContent class="p-3.5 space-y-1">
               <div class="flex-between text-[11px] text-muted-foreground">
@@ -289,7 +292,7 @@ onUnmounted(() => {
                 <TrendingDown class="size-3.5 text-rose-500" />
               </div>
               <div class="text-lg font-bold font-mono text-rose-600 dark:text-rose-400">
-                -{{ formatNumber(Number(analytics.totalSpent.toFixed(1))) }}
+                {{ analytics.totalSpent > 0 ? '-' : '' }}{{ formatNumber(Number(analytics.totalSpent.toFixed(1))) }}
               </div>
             </CardContent>
           </Card>
@@ -463,7 +466,7 @@ onUnmounted(() => {
             </div>
           </CardContent>
         </Card>
-      </template>
+      </div>
     </Spin>
   </div>
 </template>

@@ -5,7 +5,9 @@ import {
   Check,
   ChevronsUpDown,
   Clapperboard,
+  Copy,
   Download,
+  ExternalLink,
   Info as Info24Filled,
   LayoutDashboard,
   LogOut,
@@ -14,6 +16,7 @@ import {
   Settings,
   SlidersHorizontal,
   UserPlus,
+  Users,
 } from 'lucide-vue-next'
 import { createReusableTemplate } from '@vueuse/core'
 import { computed, ref, toRef, watch, watchEffect } from 'vue'
@@ -29,6 +32,7 @@ import {
 } from '@/apps/manage/composables/useManageNavigation'
 import { useManageShell } from '@/apps/manage/composables/useManageShell'
 import { useManageWorkspace } from '@/apps/manage/composables/useManageWorkspace'
+import { COMMUNITY_INFO } from '@/shared/config/community'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import {
   AlertDialog,
@@ -50,9 +54,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu'
+import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover'
 import { Sheet, SheetContent } from '@/shared/ui/sheet'
 import { SimpleTooltip, Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip'
-import { useMessage } from '@/shared/utils'
+import { copyToClipboard, useMessage } from '@/shared/utils'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 const props = defineProps<{
@@ -635,15 +640,62 @@ function openLiveDashboard() {
           class="transition-colors hover:text-foreground cursor-pointer"
           @click="go('docs-index')"
         >
-          使用文档
+          文档
         </button>
         <button
           type="button"
           class="transition-colors hover:text-foreground cursor-pointer"
           @click="go('manage-feedback')"
         >
-          反馈
+          工单
         </button>
+        <Popover>
+          <PopoverTrigger as-child>
+            <button
+              type="button"
+              class="transition-colors hover:text-foreground cursor-pointer"
+            >
+              交流群
+            </button>
+          </PopoverTrigger>
+          <PopoverContent
+            side="top"
+            align="center"
+            class="w-60 p-3 space-y-2.5"
+          >
+            <div class="flex items-center gap-2">
+              <span class="flex size-7 shrink-0 items-center justify-center rounded-md bg-brand/12 text-brand">
+                <Users class="size-3.5" />
+              </span>
+              <div class="min-w-0">
+                <div class="text-xs font-semibold text-foreground">{{ COMMUNITY_INFO.qqGroupName }}</div>
+                <div class="text-xs font-mono tabular-nums text-brand">{{ COMMUNITY_INFO.qqGroupNumber }}</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <Button
+                variant="outline"
+                size="xs"
+                class="flex-1 gap-1"
+                @click="void copyToClipboard(COMMUNITY_INFO.qqGroupNumber, `已复制 QQ 群号 ${COMMUNITY_INFO.qqGroupNumber}`)"
+              >
+                <Copy class="size-3" />
+                <span>复制群号</span>
+              </Button>
+              <Button
+                as="a"
+                size="xs"
+                class="flex-1 gap-1"
+                :href="COMMUNITY_INFO.qqGroupJoinUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span>加入</span>
+                <ExternalLink class="size-3" />
+              </Button>
+            </div>
+          </PopoverContent>
+        </Popover>
         <button
           type="button"
           class="transition-colors hover:text-foreground cursor-pointer"

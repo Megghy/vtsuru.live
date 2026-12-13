@@ -1,61 +1,88 @@
 <script setup lang="ts">
-import { formatDistanceToNow } from 'date-fns'
-import { zhCN } from 'date-fns/locale'
+import { MessageSquare } from 'lucide-vue-next'
 import { computed } from 'vue'
 
-import type { SupportTicketModel } from '@/api/generated/model'
-import { supportTicketStatusMeta, supportTicketTypeLabel } from '@/shared/supportTicket'
+import type { SupportTicketSummary } from '@/api/client-types'
+import { formatTicketRelativeTime, supportTicketStatusMeta, supportTicketTypeLabel } from '@/shared/supportTicket'
 import { Badge } from '@/shared/ui/badge'
-import { Button } from '@/shared/ui/button'
 import { SmartImage } from '@/shared/ui/image'
 
 const props = defineProps<{
-  ticket: SupportTicketModel
+  ticket: SupportTicketSummary
 }>()
 
-const relativeTime = computed(() => {
-  try {
-    return formatDistanceToNow(new Date(props.ticket.lastMessageTime), { addSuffix: true, locale: zhCN })
-  } catch {
-    return String(props.ticket.lastMessageTime)
-  }
-})
+const emit = defineEmits<{
+  open: []
+}>()
 
-const badgeVariant = computed(() => {
-  const type = supportTicketStatusMeta[props.ticket.status].type
-  if (type === 'success') return 'default'
-  if (type === 'info') return 'secondary'
-  return 'outline'
-})
+const relativeTime = computed(() => formatTicketRelativeTime(props.ticket.lastMessageTime))
+
+const statusMeta = computed(() => supportTicketStatusMeta[props.ticket.status])
 </script>
 
 <template>
-  <Button
-    variant="outline"
-    class="flex min-w-0 min-h-24 h-auto overflow-hidden p-0 rounded-lg text-left font-normal items-stretch justify-start"
+  <article
+    role="button"
+    tabindex="0"
+    class="card-interactive group flex min-w-0 flex-col gap-2.5 rounded-lg border border-border/80 bg-card p-3.5 text-left transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    @click="emit('open')"
+    @keydown.enter.prevent="emit('open')"
+    @keydown.space.prevent="emit('open')"
   >
-    <SmartImage
-      v-if="ticket.images[0]"
-      class="size-24 shrink-0 self-center object-cover border-r border-border"
-      :src="ticket.images[0].path"
-      :file-id="ticket.images[0].id"
-      :is-public="true"
-      :alt="ticket.images[0].name"
-    />
-    <div class="flex min-w-0 flex-1 flex-col gap-2 py-3 px-3.5">
-      <div class="flex-between gap-2.5 text-muted-foreground text-xs">
-        <Badge :variant="badgeVariant">
-          {{ supportTicketStatusMeta[ticket.status].label }}
+    <div class="flex-between gap-2 text-[11px] text-muted-foreground">
+      <div class="flex items-center gap-1.5 min-w-0">
+        <Badge
+          :variant="statusMeta.badgeVariant"
+          size="xs"
+        >
+          {{ statusMeta.label }}
         </Badge>
-        <span>{{ supportTicketTypeLabel(ticket.type) }}</span>
+        <Badge
+          v-if="ticket.isOwner"
+          variant="outline"
+          size="xs"
+        >
+          我的
+        </Badge>
       </div>
-      <h2 class="line-clamp-2 m-0 text-foreground text-[15px] font-semibold leading-normal wrap-anywhere">
-        {{ ticket.title }}
-      </h2>
-      <div class="flex-between gap-2.5 text-muted-foreground text-xs mt-auto">
-        <span>#{{ ticket.id }}</span>
-        <span>{{ relativeTime }}</span>
-      </div>
+      <span class="shrink-0">{{ supportTicketTypeLabel(ticket.type) }}</span>
     </div>
-  </Button>
+
+    <div class="flex items-start gap-3 min-w-0 flex-1">
+      <div class="min-w-0 flex-1 space-y-1">
+        <h3 class="m-0 text-sm font-semibold text-foreground leading-snug line-clamp-2 wrap-anywhere group-hover:text-brand transition-colors">
+          {{ ticket.title }}
+        </h3>
+        <p
+          v-if="ticket.preview"
+          class="m-0 text-xs text-muted-foreground leading-relaxed line-clamp-2 wrap-anywhere"
+        >
+          {{ ticket.preview }}
+        </p>
+      </div>
+
+      <SmartImage
+        v-if="ticket.images[0]"
+        class="size-16 shrink-0 rounded-md object-cover border border-border/70"
+        :src="ticket.images[0].path"
+        :file-id="ticket.images[0].id"
+        :is-public="true"
+        :alt="ticket.images[0].name"
+      />
+    </div>
+
+    <div class="flex-between gap-2 text-[11px] text-muted-foreground tabular-nums pt-1 border-t border-border/50">
+      <span class="font-mono">#{{ ticket.id }}</span>
+      <span class="flex items-center gap-2.5">
+        <span
+          v-if="ticket.messageCount"
+          class="inline-flex items-center gap-1"
+        >
+          <MessageSquare class="size-3 opacity-70" />
+          {{ ticket.messageCount }}
+        </span>
+        <span>{{ relativeTime }}</span>
+      </span>
+    </div>
+  </article>
 </template>

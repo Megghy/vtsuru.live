@@ -6,6 +6,7 @@ import { RouterLink, useRouter } from 'vue-router'
 import { isLoggedIn } from '@/api/account'
 import { useObsStoreNavigation } from '@/apps/obs-store/useObsStoreNavigation'
 import vtb from '@/assets/svgs/ic_vtuber.svg'
+import { COMMUNITY_INFO } from '@/shared/config/community'
 import { Button } from '@/shared/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip'
 
@@ -197,6 +198,21 @@ function scrollToTop() {
             class="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
           >
             GitHub
+            <ExternalLink class="size-3 opacity-60" />
+          </a>
+          <RouterLink
+            :to="{ name: isLoggedIn ? 'manage-feedback' : 'feedback' }"
+            class="text-muted-foreground transition-colors hover:text-foreground"
+          >
+            反馈工单
+          </RouterLink>
+          <a
+            :href="COMMUNITY_INFO.qqGroupJoinUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <span>交流群 {{ COMMUNITY_INFO.qqGroupNumber }}</span>
             <ExternalLink class="size-3 opacity-60" />
           </a>
           <RouterLink

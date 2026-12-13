@@ -6,6 +6,7 @@ import { RouterLink, useRouter } from 'vue-router'
 
 import { DOC_GROUPS } from '@/apps/docs/registry'
 import type { DocCategoryId } from '@/apps/docs/types'
+import CommunityGroupBadge from '@/shared/components/CommunityGroupBadge.vue'
 import { Button } from '@/shared/ui/button'
 
 import DocsSearchDialog from './DocsSearchDialog.vue'
@@ -65,6 +66,13 @@ const categoryIcons: Record<DocCategoryId, Component> = {
             <span>前往工作台</span>
           </Button>
         </div>
+
+        <CommunityGroupBadge
+          class="mt-5"
+          variant="banner"
+          hint="文档里没覆盖的细节可以直接进群交流，问题排查或功能建议请提交工单。"
+          show-feedback-action
+        />
       </section>
 
       <!-- 按分类组织的功能文档网格 -->

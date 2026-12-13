@@ -184,14 +184,14 @@ export function usePngtuberCollab() {
   async function createRoom(currentConfig?: PngtuberState, passcode?: string): Promise<string> {
     try {
       collabError.value = ''
-      const url = new URL(`${OBS_STORE_API_URL}pngtuber/collab/create-room`)
-      if (passcode?.trim()) url.searchParams.set('passcode', passcode.trim())
       const res = await QueryPostAPI<{
         roomCode: string
         hostUserId: number
         isLocked?: boolean
         hasPasscode?: boolean
-      }>(url.toString(), {})
+      }>(`${OBS_STORE_API_URL}pngtuber/collab/create-room`, {
+        passcode: passcode?.trim() || undefined,
+      })
       if ((res.code !== undefined && res.code !== 200) || !res.data?.roomCode) {
         throw new Error(res.message || '创建组队房间失败')
       }

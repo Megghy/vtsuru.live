@@ -10,8 +10,11 @@ import { formatDistanceToNow } from 'date-fns'
 import { zhCN } from 'date-fns/locale'
 import { computed } from 'vue'
 
+import { isLoggedIn } from '@/api/account'
+import CommunityGroupBadge from '@/shared/components/CommunityGroupBadge.vue'
 import UpdateNoteContainer from '@/shared/components/UpdateNoteContainer.vue'
 import { getCurrentAPIUrl } from '@/shared/config/api'
+import { COMMUNITY_INFO } from '@/shared/config/community'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/shared/ui/card'
@@ -95,33 +98,29 @@ const timelineData: TimelineRecord[] = [
           <div>
             <p class="leading-relaxed">一个兴趣使然的网站</p>
             <div class="flex flex-wrap items-center gap-2 mt-2 text-sm text-muted-foreground">
-              <span>反馈 | 建议 | 需求 | 闲聊: 🐧</span>
-              <a
-                href="http://qm.qq.com/cgi-bin/qm/qr?_wv=1027&k=uJNTU6LQ7xANoxP1IyZxS1xYkOKVOF7G&authKey=nl3Bv4UascE4tJ98UDTihEZSvivzuaQGfMViy1BqUe5lYgrz6hi0huK6dyAYq1hi&noverify=0&group_code=873260337"
-                target="_blank"
-                rel="noreferrer"
-                class="text-primary hover:underline font-mono"
-              >
-                873260337
-              </a>
-              <span>或者</span>
+              <span>反馈、建议与交流群：</span>
+              <CommunityGroupBadge variant="inline" />
+              <Separator
+                orientation="vertical"
+                class="h-3"
+              />
               <Button
                 variant="link"
                 size="xs"
                 class="h-auto p-0"
-                @click="$router.push({ name: 'manage-feedback' })"
+                @click="$router.push({ name: isLoggedIn ? 'manage-feedback' : 'feedback' })"
               >
-                反馈页面
+                工单与反馈
               </Button>
               <Separator
                 orientation="vertical"
                 class="h-3"
               />
               <a
-                href="mailto:admin@vtsuru.live"
+                :href="`mailto:${COMMUNITY_INFO.contactEmail}`"
                 class="text-primary hover:underline font-mono"
               >
-                admin@vtsuru.live
+                {{ COMMUNITY_INFO.contactEmail }}
               </a>
             </div>
           </div>

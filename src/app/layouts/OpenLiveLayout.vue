@@ -21,6 +21,7 @@ import { provideThemeScope } from '@/shared/config/theme/scope'
 import type { AuthInfo } from '@/shared/services/DanmakuClients/OpenLiveClient'
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar'
 import { Badge } from '@/shared/ui/badge'
+import { COMMUNITY_INFO } from '@/shared/config/community'
 import { Button } from '@/shared/ui/button'
 import { Spin } from '@/shared/ui/spin'
 import { isDarkMode } from '@/shared/utils'
@@ -237,17 +238,25 @@ watch(
 
         <div
           v-if="!siderCollapsed"
-          class="p-2 border-t text-[11px] text-center text-muted-foreground"
+          class="p-2 border-t text-[11px] text-center text-muted-foreground flex items-center justify-center gap-2"
         >
-          有建议请
           <Button
             variant="link"
             size="xs"
             class="h-auto p-0 text-primary font-normal text-[11px]"
-            @click="$router.push({ name: 'about' })"
+            @click="$router.push({ name: 'feedback' })"
           >
-            反馈
+            工单反馈
           </Button>
+          <span class="opacity-40">·</span>
+          <a
+            :href="COMMUNITY_INFO.qqGroupJoinUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-primary hover:underline"
+          >
+            交流群
+          </a>
         </div>
       </aside>
 

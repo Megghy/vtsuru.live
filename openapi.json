@@ -10952,7 +10952,10 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          { }
+        ]
       }
     },
     "/api/music-request/add": {
@@ -12808,6 +12811,25 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCollabRoomRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCollabRoomRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCollabRoomRequest"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "OK",
@@ -32068,6 +32090,20 @@
           "dueDate": {
             "type": "string",
             "format": "date-time",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "CreateCollabRoomRequest": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "nullable": true
+          },
+          "passcode": {
+            "type": "string",
             "nullable": true
           }
         },
@@ -56246,7 +56282,10 @@
           "createTime",
           "updateTime",
           "lastMessageTime",
-          "images"
+          "images",
+          "preview",
+          "messageCount",
+          "isOwner"
         ],
         "type": "object",
         "properties": {
@@ -56306,6 +56345,16 @@
               "$ref": "#/components/schemas/SupportTicketMessageModel"
             },
             "nullable": true
+          },
+          "preview": {
+            "type": "string"
+          },
+          "messageCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isOwner": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
