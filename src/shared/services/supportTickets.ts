@@ -12,19 +12,19 @@ import {
 import { unwrapOk } from '@/api/query'
 
 export async function getMySupportTickets(): Promise<SupportTicketSummary[]> {
-  return unwrapOk(await getApiSupportTicketsMine(), '无法获取我的工单') as SupportTicketSummary[]
+  return unwrapOk(await getApiSupportTicketsMine(), '无法获取我的工单')
 }
 
 export async function getPublicSupportTickets(): Promise<SupportTicketSummary[]> {
-  return unwrapOk(await getApiSupportTicketsPublic(), '无法获取公开工单') as SupportTicketSummary[]
+  return unwrapOk(await getApiSupportTicketsPublic(), '无法获取公开工单')
 }
 
 export async function getSupportTicket(id: number): Promise<SupportTicketDetail> {
-  return unwrapOk(await getApiSupportTicketsId(id), '无法获取工单详情') as SupportTicketDetail
+  return unwrapOk(await getApiSupportTicketsId(id), '无法获取工单详情')
 }
 
 export async function createSupportTicket(request: CreateSupportTicketModel): Promise<SupportTicketDetail> {
-  return unwrapOk(await postApiSupportTickets(request), '创建工单失败') as SupportTicketDetail
+  return unwrapOk(await postApiSupportTickets(request), '创建工单失败')
 }
 
 export async function addSupportTicketMessage(id: number, content: string, imageFileIds: number[] = []) {

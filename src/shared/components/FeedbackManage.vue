@@ -174,7 +174,7 @@ async function loadDetail() {
 
     // 后端 Detail 已对本人标记已读，写入本地水位并同步列表，避免并行列表响应覆盖已读态
     const latestMessageId = detail.messages?.at(-1)?.id ?? detail.lastMessageId ?? undefined
-    const isMineTicket = detail.isOwner === true || (detail.isOwner === undefined && view.value === 'mine')
+    const isMineTicket = detail.isOwner
     if (isMineTicket && latestMessageId) {
       localReadWatermarks.set(detail.id, Math.max(localReadWatermarks.get(detail.id) ?? 0, latestMessageId))
     }

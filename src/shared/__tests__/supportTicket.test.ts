@@ -32,6 +32,9 @@ function ticket(partial: Partial<SupportTicketSummary> = {}): SupportTicketSumma
     updateTime: 1,
     lastMessageTime: 1,
     images: [],
+    preview: '',
+    messageCount: 0,
+    isOwner: true,
     ...partial,
   }
 }
