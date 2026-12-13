@@ -93,7 +93,14 @@ export default defineConfig({
       include: [/\.vue$/, /\.vue\?vue/, /\.md$/],
     }),
   ],
-  server: { host: '0.0.0.0', port: 5100 },
+  server: {
+    host: '0.0.0.0',
+    port: 5100,
+    watch: {
+      // 避免 chokidar 在 Windows 为大量自动生成模型与外部软链打开重复目录句柄
+      ignored: ['**/VTsuru/**', '**/dist/**', '**/src/api/generated/model/**'],
+    },
+  },
   resolve: {
     alias: {
       '@': import.meta.dirname + '/src',

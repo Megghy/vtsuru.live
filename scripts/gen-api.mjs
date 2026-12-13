@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { rmSync } from 'node:fs'
+import { existsSync, readdirSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const root = resolve(import.meta.dirname, '..')
@@ -12,6 +12,19 @@ function run(command, args) {
   }
 }
 
-rmSync(generated, { recursive: true, force: true })
+// 仅清理文件并保留目录壳，避免在 Windows 上整删被 Vite 监听的目录触发 ReadDirectoryChangesW 忙等死循环
+function clearFilesKeepingDirs(dir) {
+  if (!existsSync(dir)) return
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = resolve(dir, entry.name)
+    if (entry.isDirectory()) {
+      clearFilesKeepingDirs(full)
+    } else {
+      rmSync(full, { force: true })
+    }
+  }
+}
+
+clearFilesKeepingDirs(generated)
 run('node', ['./node_modules/orval/dist/bin/orval.mjs'])
 run('bun', ['x', 'oxfmt', '--write', 'src/api/generated'])

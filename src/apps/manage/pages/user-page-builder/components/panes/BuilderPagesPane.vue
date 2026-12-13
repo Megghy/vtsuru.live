@@ -25,7 +25,12 @@ const emit = defineEmits<{
 const editor = inject(UserPageEditorKey)
 if (!editor) throw new Error('UserPageEditor context is missing')
 
-const { pageEntries } = usePageEntries(editor)
+const { pageEntries, pageIssueCounts } = usePageEntries(editor)
+
+function selectPage(key: string) {
+  editor.currentKey.value = key
+  editor.clearSelection()
+}
 </script>
 
 <template>
@@ -38,12 +43,20 @@ const { pageEntries } = usePageEntries(editor)
       :class="props.collapsed ? 'justify-center px-1.5' : 'justify-between'"
     >
       <Transition name="fade">
-        <CardTitle
+        <div
           v-if="!props.collapsed"
-          class="text-xs font-semibold"
+          class="flex items-center gap-1.5 min-w-0"
         >
-          页面
-        </CardTitle>
+          <CardTitle class="text-xs font-semibold">
+            页面
+          </CardTitle>
+          <span
+            v-if="pageEntries.length > 0"
+            class="text-[11px] text-muted-foreground tabular-nums"
+          >
+            {{ pageEntries.length }}/{{ editor.MAX_PAGES_COUNT }}
+          </span>
+        </div>
       </Transition>
       <TooltipProvider v-if="props.collapsible">
         <Tooltip>
@@ -91,14 +104,17 @@ const { pageEntries } = usePageEntries(editor)
                   <Button
                     size="icon-xs"
                     class="rounded-full shrink-0 aspect-square"
+                    :class="{ 'ring-1 ring-destructive': pageIssueCounts.get('home') }"
                     :variant="editor.currentKey.value === 'home' ? 'default' : 'ghost'"
                     aria-label="主页"
-                    @click="editor.currentKey.value = 'home'"
+                    @click="selectPage('home')"
                   >
                     <Home class="size-3.5" />
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent side="right">主页</TooltipContent>
+                <TooltipContent side="right">
+                  主页{{ pageIssueCounts.get('home') ? `（${pageIssueCounts.get('home')} 个问题）` : '' }}
+                </TooltipContent>
               </Tooltip>
             </TooltipProvider>
 
@@ -111,10 +127,13 @@ const { pageEntries } = usePageEntries(editor)
                   <Button
                     size="icon-xs"
                     class="rounded-full shrink-0 aspect-square"
+                    :class="{
+                      'opacity-60': !page.navVisible,
+                      'ring-1 ring-destructive': pageIssueCounts.get(page.slug),
+                    }"
                     :variant="editor.currentKey.value === page.slug ? 'default' : 'ghost'"
-                    :class="{ 'opacity-60': !page.navVisible }"
                     :aria-label="page.title"
-                    @click="editor.currentKey.value = page.slug"
+                    @click="selectPage(page.slug)"
                   >
                     <component
                       :is="resolveUserPageNavIcon(page.navIcon)"
@@ -123,7 +142,8 @@ const { pageEntries } = usePageEntries(editor)
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="right">
-                  {{ page.title }}{{ page.navVisible ? '' : '（导航隐藏）' }}
+                  {{ page.title }}{{ page.navVisible ? '' : '（导航隐藏）'
+                  }}{{ pageIssueCounts.get(page.slug) ? `（${pageIssueCounts.get(page.slug)} 个问题）` : '' }}
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>

@@ -12,11 +12,9 @@ import {
   AlertDialogTitle,
 } from '@/shared/ui/alert-dialog'
 import { Button } from '@/shared/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
-import { Input } from '@/shared/ui/input'
 
 import { UserPageEditorKey } from '../../constants'
-import BlockTreeList from './BlockTreeList.vue'
+import BlockTreeList, { type InlineRenameInputInstance } from './BlockTreeList.vue'
 import type { MenuOption } from './useBlockManagerLibrary'
 
 const props = defineProps<{
@@ -265,23 +263,87 @@ function onRowClick(id: string, ev: MouseEvent) {
   selectOnly(id)
 }
 
-const renameBlockModal = ref(false)
-const renameBlockId = ref<string | null>(null)
-const renameBlockName = ref('')
+const renamingBlockId = ref<string | null>(null)
+const renamingBlockName = ref('')
+const renameInputRef = ref<InlineRenameInputInstance | null>(null)
+const pendingFocusRename = ref(false)
+let menuFocusFallbackTimer: ReturnType<typeof setTimeout> | null = null
 const deleteBlockModal = ref(false)
 const pendingDeleteIds = ref<string[]>([])
 
-function openRenameBlock(blockId: string) {
-  renameBlockId.value = blockId
-  renameBlockName.value = editor.getBlockById(blockId)?.name ?? ''
-  renameBlockModal.value = true
+function clearMenuFocusFallback() {
+  if (!menuFocusFallbackTimer) return
+  clearTimeout(menuFocusFallbackTimer)
+  menuFocusFallbackTimer = null
 }
 
-function confirmRenameBlock() {
-  if (!renameBlockId.value) return
-  editor.setBlockName(renameBlockId.value, renameBlockName.value)
-  renameBlockModal.value = false
+function registerRenameInput(el: unknown) {
+  renameInputRef.value = (el as InlineRenameInputInstance | null) ?? null
 }
+
+async function focusRenameInput() {
+  await nextTick()
+  renameInputRef.value?.focus()
+  renameInputRef.value?.el?.select()
+}
+
+function startRenameBlock(blockId: string, fromMenu = false) {
+  const block = editor.getBlockById(blockId)
+  if (!block) return
+  clearMenuFocusFallback()
+  renamingBlockId.value = blockId
+  renamingBlockName.value = block.name ?? ''
+  pendingFocusRename.value = fromMenu
+  if (!fromMenu) {
+    void focusRenameInput()
+    return
+  }
+  menuFocusFallbackTimer = setTimeout(() => {
+    menuFocusFallbackTimer = null
+    if (renamingBlockId.value !== blockId || !pendingFocusRename.value) return
+    pendingFocusRename.value = false
+    void focusRenameInput()
+  }, 120)
+}
+
+function handleRenameMenuCloseAutoFocus(event: Event) {
+  if (!pendingFocusRename.value) return
+  event.preventDefault()
+  clearMenuFocusFallback()
+  pendingFocusRename.value = false
+  void focusRenameInput()
+}
+
+function updateRenameBlockName(value: string) {
+  renamingBlockName.value = value
+}
+
+function commitRenameBlock(force = false) {
+  if (pendingFocusRename.value && !force) return
+  const blockId = renamingBlockId.value
+  if (!blockId) return
+  clearMenuFocusFallback()
+  renamingBlockId.value = null
+  pendingFocusRename.value = false
+  editor.setBlockName(blockId, renamingBlockName.value)
+}
+
+function cancelRenameBlock() {
+  clearMenuFocusFallback()
+  renamingBlockId.value = null
+  renamingBlockName.value = ''
+  pendingFocusRename.value = false
+}
+
+watch(
+  () => [editor.currentKey.value, project.value?.blocks] as const,
+  () => {
+    if (renamingBlockId.value && !editor.getBlockById(renamingBlockId.value)) {
+      cancelRenameBlock()
+    }
+  },
+  { deep: true },
+)
 
 function openDeleteBlocks(ids: string[]) {
   pendingDeleteIds.value = [...ids]
@@ -298,7 +360,7 @@ function handleBlockAction(key: string, blockId: string) {
   if (key === 'move-up') editor.moveBlock(blockId, -1)
   else if (key === 'move-down') editor.moveBlock(blockId, 1)
   else if (key.startsWith('move-to:')) editor.moveBlockTo(blockId, key.slice(8))
-  else if (key === 'rename') openRenameBlock(blockId)
+  else if (key === 'rename') startRenameBlock(blockId, true)
   else if (key === 'dup-up') editor.duplicateBlockAt(blockId, -1)
   else if (key === 'dup-down') editor.duplicateBlockAt(blockId, 1)
   else if (key === 'copy') editor.copyBlocksToClipboard([blockId])
@@ -315,6 +377,7 @@ function toggleExpanded(layoutId: string) {
 }
 
 function onDragStart(evt: any) {
+  if (renamingBlockId.value) commitRenameBlock(true)
   dragStatus.value = ''
   stopDragPointerTracking()
   const id = String(evt?.item?.dataset?.blockId || '')
@@ -394,6 +457,7 @@ function bulkGroup() {
 }
 
 onBeforeUnmount(() => {
+  clearMenuFocusFallback()
   stopDragPointerTracking()
   clearExpandTarget()
 })
@@ -459,35 +523,17 @@ onBeforeUnmount(() => {
           :on-drag-end="onDragEnd"
           :on-move="onMove"
           :block-action-options="props.blockActionOptions as any"
+          :renaming-block-id="renamingBlockId"
+          :renaming-block-name="renamingBlockName"
+          :on-start-rename="startRenameBlock"
+          :on-update-rename-name="updateRenameBlockName"
+          :on-commit-rename="commitRenameBlock"
+          :on-cancel-rename="cancelRenameBlock"
+          :on-menu-close-auto-focus="handleRenameMenuCloseAutoFocus"
+          :register-rename-input="registerRenameInput"
         />
       </div>
     </div>
-
-    <!-- 重命名区块弹窗 -->
-    <Dialog v-model:open="renameBlockModal">
-      <DialogContent class="max-w-sm p-4">
-        <DialogHeader>
-          <DialogTitle class="text-sm">重命名区块</DialogTitle>
-          <DialogDescription class="sr-only">设置该区块在编辑器列表中的备注名称。</DialogDescription>
-        </DialogHeader>
-        <div class="py-2">
-          <Input
-            v-model="renameBlockName"
-            maxlength="50"
-            placeholder="仅用于编辑器内识别"
-            @keyup.enter="confirmRenameBlock"
-          />
-        </div>
-        <DialogFooter>
-          <Button
-            variant="outline"
-            @click="renameBlockModal = false"
-            >取消</Button
-          >
-          <Button @click="confirmRenameBlock">保存</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
 
     <!-- 删除确认弹窗 -->
     <AlertDialog v-model:open="deleteBlockModal">

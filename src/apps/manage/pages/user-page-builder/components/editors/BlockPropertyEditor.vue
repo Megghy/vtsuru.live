@@ -370,7 +370,7 @@ function groupSelection() {
                   class="span-full py-1"
                 >
                   <Switch
-                    :checked="editor.currentPage.value.navVisible"
+                    :checked="editor.currentPage.value.navVisible !== false"
                     @update:checked="editor.currentPage.value.navVisible = $event"
                   />
                 </SettingRow>

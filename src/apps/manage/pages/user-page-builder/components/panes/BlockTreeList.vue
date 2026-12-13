@@ -8,7 +8,7 @@ import {
   GripVertical,
   MoreHorizontal,
 } from 'lucide-vue-next'
-import { computed, inject } from 'vue'
+import { computed, inject, ref } from 'vue'
 import { VueDraggable } from 'vue-draggable-plus'
 
 import { resolvePageLayout } from '@/domains/user-page/block/pageLayout'
@@ -22,9 +22,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu'
+import { Input } from '@/shared/ui/input'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
 
 import { UserPageEditorKey } from '../../constants'
+
+export interface InlineRenameInputInstance {
+  focus: (options?: FocusOptions) => void
+  el?: HTMLInputElement | null
+}
 
 defineOptions({ name: 'BlockTreeList' })
 
@@ -46,6 +52,14 @@ const props = defineProps<{
   onDragEnd: (evt: any) => void
   onMove: (evt: any, originalEvent: any) => boolean
   blockActionOptions: any[]
+  renamingBlockId: string | null
+  renamingBlockName: string
+  onStartRename: (blockId: string, fromMenu?: boolean) => void
+  onUpdateRenameName: (name: string) => void
+  onCommitRename: (force?: boolean) => void
+  onCancelRename: () => void
+  onMenuCloseAutoFocus: (event: Event) => void
+  registerRenameInput: (el: unknown) => void
 }>()
 
 const editor = inject(UserPageEditorKey)
@@ -111,7 +125,23 @@ function focusTreeItem(row: HTMLElement | undefined) {
   row.focus()
 }
 
+const isComposing = ref(false)
+
+function handleRenameKeydown(event: KeyboardEvent) {
+  if (event.key === 'Enter') {
+    if (isComposing.value || event.isComposing) return
+    event.preventDefault()
+    event.stopPropagation()
+    props.onCommitRename(true)
+  } else if (event.key === 'Escape') {
+    event.preventDefault()
+    event.stopPropagation()
+    props.onCancelRename()
+  }
+}
+
 function handleTreeKeydown(event: KeyboardEvent, block: BlockNode) {
+  if (props.renamingBlockId === block.id) return
   const row = event.currentTarget as HTMLElement
   const tree = row.closest<HTMLElement>('[role="tree"]')
   const items = Array.from(tree?.querySelectorAll<HTMLElement>('[role="treeitem"]') ?? []).filter(
@@ -143,6 +173,7 @@ function handleTreeKeydown(event: KeyboardEvent, block: BlockNode) {
     handle=".drag-handle"
     :group="{ name: props.groupName, pull: true, put: true }"
     :animation="160"
+    :disabled="props.renamingBlockId !== null"
     :invert-swap="true"
     :inverted-swap-threshold="0.35"
     ghost-class="drag-ghost"
@@ -162,7 +193,7 @@ function handleTreeKeydown(event: KeyboardEvent, block: BlockNode) {
         :class="{
           'border-border bg-muted': props.selectionSet.has(b.id),
           'border-destructive': props.invalidSet.has(b.id),
-          '[&_.block-label]:opacity-60 [&_.block-label]:line-through': b.hidden,
+          '[&_.block-label]:opacity-60 [&_.block-label]:line-through': b.hidden && props.renamingBlockId !== b.id,
           'shadow-[inset_3px_0_0_var(--primary)]': b.type === 'layout',
           'border-primary bg-muted shadow-[0_0_0_1px_var(--primary)]': props.dragGroupTargetId === b.id,
           'border-dashed': props.dragGroupTargetId === b.id && props.dragGroupTargetMode === 'wrap',
@@ -208,31 +239,53 @@ function handleTreeKeydown(event: KeyboardEvent, block: BlockNode) {
           class="type-icon size-3.5 shrink-0 text-muted-foreground"
         />
 
-        <div class="block-label flex-1 min-w-0 flex items-center gap-1">
-          <span
-            class="overflow-hidden text-ellipsis whitespace-nowrap text-xs font-medium"
-            :title="getDisplayTitle(b)"
-          >
-            {{ getDisplayTitle(b) }}
-          </span>
-          <span
-            v-if="b.type === 'layout'"
-            class="text-[11px] text-muted-foreground tabular-nums shrink-0"
-          >
-            ({{ getLayoutChildrenModel(b).length }})
-          </span>
-          <span
-            v-else-if="b.colSpan && b.colSpan > 1"
-            class="text-[10px] text-muted-foreground bg-background/80 border border-border rounded px-1 tabular-nums shrink-0"
-          >
-            {{ b.colSpan }}列
-          </span>
-          <span
-            v-if="getSlotBadgeText(b)"
-            class="text-[10px] text-primary bg-primary/10 border border-primary/25 rounded px-1 shrink-0"
-          >
-            {{ getSlotBadgeText(b) }}
-          </span>
+        <div
+          class="block-label flex-1 min-w-0 flex items-center gap-1"
+          @dblclick.stop="props.onStartRename(b.id, false)"
+        >
+          <Input
+            v-if="props.renamingBlockId === b.id"
+            :ref="props.registerRenameInput"
+            size="xs"
+            :model-value="props.renamingBlockName"
+            maxlength="50"
+            :placeholder="getBlockLabel(b.type)"
+            aria-label="编辑区块名称"
+            class="flex-1 min-w-0"
+            @click.stop
+            @dblclick.stop
+            @update:model-value="props.onUpdateRenameName(String($event ?? ''))"
+            @compositionstart="isComposing = true"
+            @compositionend="isComposing = false"
+            @keydown="handleRenameKeydown"
+            @blur="props.onCommitRename()"
+          />
+          <template v-else>
+            <span
+              class="overflow-hidden text-ellipsis whitespace-nowrap text-xs font-medium"
+              :title="getDisplayTitle(b)"
+            >
+              {{ getDisplayTitle(b) }}
+            </span>
+            <span
+              v-if="b.type === 'layout'"
+              class="text-[11px] text-muted-foreground tabular-nums shrink-0"
+            >
+              ({{ getLayoutChildrenModel(b).length }})
+            </span>
+            <span
+              v-else-if="b.colSpan && b.colSpan > 1"
+              class="text-[10px] text-muted-foreground bg-background/80 border border-border rounded px-1 tabular-nums shrink-0"
+            >
+              {{ b.colSpan }}列
+            </span>
+            <span
+              v-if="getSlotBadgeText(b)"
+              class="text-[10px] text-primary bg-primary/10 border border-primary/25 rounded px-1 shrink-0"
+            >
+              {{ getSlotBadgeText(b) }}
+            </span>
+          </template>
         </div>
 
         <Transition name="fade-scale">
@@ -252,6 +305,7 @@ function handleTreeKeydown(event: KeyboardEvent, block: BlockNode) {
 
         <!-- 隐藏态常驻小眼睛提醒；其余操作在 hover / 选中时显现，为区块标题留足空间 -->
         <div
+          v-if="props.renamingBlockId !== b.id"
           class="flex items-center gap-0.5 shrink-0 transition-opacity duration-150"
           :class="
             props.selectionSet.has(b.id)
@@ -315,6 +369,7 @@ function handleTreeKeydown(event: KeyboardEvent, block: BlockNode) {
             <DropdownMenuContent
               align="end"
               class="w-44"
+              @close-auto-focus="props.onMenuCloseAutoFocus"
             >
               <template
                 v-for="item in props.blockActionOptions"
@@ -363,6 +418,14 @@ function handleTreeKeydown(event: KeyboardEvent, block: BlockNode) {
             :on-drag-end="props.onDragEnd"
             :on-move="props.onMove"
             :block-action-options="props.blockActionOptions"
+            :renaming-block-id="props.renamingBlockId"
+            :renaming-block-name="props.renamingBlockName"
+            :on-start-rename="props.onStartRename"
+            :on-update-rename-name="props.onUpdateRenameName"
+            :on-commit-rename="props.onCommitRename"
+            :on-cancel-rename="props.onCancelRename"
+            :on-menu-close-auto-focus="props.onMenuCloseAutoFocus"
+            :register-rename-input="props.registerRenameInput"
           />
         </div>
       </Transition>

@@ -50,6 +50,35 @@ const themeDrawerVisible = ref(false)
 const themeDrawerScope = ref<'global' | 'page'>('global')
 const hasOpenedResourcesModal = ref(false)
 const hasOpenedThemeDrawer = ref(false)
+const isPageQuerySynced = ref(false)
+let pageQueryReplaceToken = 0
+
+function syncCurrentPageQuery(key: string) {
+  if (!isPageQuerySynced.value || editor.loadStatus.value !== 'ready') return
+  const currentQueryPage = typeof route.query.page === 'string' ? route.query.page : undefined
+  const nextPage = key === 'home' ? undefined : key
+  if (currentQueryPage === nextPage) return
+  const nextQuery = { ...route.query }
+  if (nextPage) nextQuery.page = nextPage
+  else delete nextQuery.page
+  const token = ++pageQueryReplaceToken
+  void router.replace({ name: 'manage-userPageBuilder', query: nextQuery }).finally(() => {
+    if (token === pageQueryReplaceToken) pageQueryReplaceToken = 0
+  })
+}
+
+function applyRoutePageQuery(rawPage: unknown) {
+  if (!isPageQuerySynced.value || editor.loadStatus.value !== 'ready' || pageQueryReplaceToken !== 0) return
+  const nextKey = typeof rawPage === 'string' && rawPage.length > 0 ? rawPage : 'home'
+  if (nextKey === 'home' || editor.settings.value.pages?.[nextKey]) {
+    if (editor.currentKey.value !== nextKey) editor.currentKey.value = nextKey
+  } else {
+    syncCurrentPageQuery(editor.currentKey.value)
+  }
+}
+
+watch(() => editor.currentKey.value, syncCurrentPageQuery)
+watch(() => route.query.page, applyRoutePageQuery)
 
 watch(
   editor.resourcesModal,
@@ -260,9 +289,15 @@ function handleEditorShortcut(event: KeyboardEvent) {
     event.preventDefault()
     void editor.saveDraft()
     announceKeyboardAction('正在保存')
-  } else if (event.key === 'Escape' && focusPreview.value) {
-    event.preventDefault()
-    focusPreview.value = false
+  } else if (event.key === 'Escape') {
+    if (focusPreview.value) {
+      event.preventDefault()
+      focusPreview.value = false
+    } else if (editor.selectedBlockIds.value.length > 0) {
+      event.preventDefault()
+      editor.clearSelection()
+      announceKeyboardAction('已取消选中区块')
+    }
   } else if (
     editor.currentPage.value.mode === 'block' &&
     command &&
@@ -359,6 +394,8 @@ onMounted(async () => {
     if (mode === 'custom') editor.currentPage.value.custom ??= createDefaultCustomPageProps()
     await router.replace({ name: 'manage-userPageBuilder' })
   }
+  isPageQuerySynced.value = true
+  syncCurrentPageQuery(editor.currentKey.value)
 
   stopBeforeUnload = useEventListener(window, 'beforeunload', beforeUnloadHandler)
   stopKeyboardShortcuts = useEventListener(document, 'keydown', handleEditorShortcut)

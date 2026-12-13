@@ -50,7 +50,8 @@ function syncKeepAliveComponents() {
 }
 
 function resolveRouteComponentKey(viewRoute: RouteLocationNormalizedLoadedGeneric) {
-  const baseKey = viewRoute.meta.keepAlive ? String(viewRoute.name ?? viewRoute.path) : viewRoute.fullPath.split('#')[0]
+  // 非 keepAlive 路由按 path 区分实例，避免同页 query 同步（如 ?page= / ?tab=）触发整页卸载重载
+  const baseKey = viewRoute.meta.keepAlive ? String(viewRoute.name ?? viewRoute.path) : viewRoute.path
   return `${baseKey}:${renderEpoch.value}`
 }
 

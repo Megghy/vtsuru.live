@@ -46,6 +46,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shar
 
 import { UserPageEditorKey } from '../../constants'
 import { usePreviewThemeContext, useScopedCustomCssPreview } from '../../previewThemeContext'
+import { usePageEntries } from '../../usePageEntries'
 import PhonePreview from './PhonePreview.vue'
 import type { PreviewViewport } from './PhonePreview.vue'
 
@@ -68,6 +69,7 @@ const emit = defineEmits<{
 
 const editor = inject(UserPageEditorKey)
 if (!editor) throw new Error('UserPageEditor context is missing')
+const { visiblePages } = usePageEntries(editor)
 
 const viewport = ref<PreviewViewport>('desktop')
 const fitDesktop = ref(true)
@@ -179,14 +181,11 @@ const previewNavGroups = computed<ShellNavGroup[]>(() => {
         icon: feature.icon,
       })),
   ]
-  const pageItems = Object.entries(editor.settings.value.pages ?? {})
-    .filter(([, cfg]) => cfg?.navVisible !== false)
-    .slice(0, 4)
-    .map(([slug, cfg]) => ({
-      key: slug,
-      label: resolveUserPageNavLabel(slug, cfg),
-      icon: resolveUserPageNavIcon(cfg?.navIcon),
-    }))
+  const pageItems = visiblePages.value.map((page) => ({
+    key: page.slug,
+    label: resolveUserPageNavLabel(page.slug, editor.settings.value.pages?.[page.slug]),
+    icon: resolveUserPageNavIcon(page.navIcon),
+  }))
   const groups: ShellNavGroup[] = [{ key: 'user-core', label: '导航', items: coreItems }]
   if (pageItems.length) groups.push({ key: 'user-pages', label: '页面', items: pageItems })
   return groups

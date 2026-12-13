@@ -364,6 +364,8 @@ export function useUserPageBlocks(opts: UseUserPageBlocksOptions) {
       opts.notify.warning('区块名称不能超过 50 字符')
       return
     }
+    const current = typeof block.name === 'string' ? block.name.trim() : ''
+    if (trimmed === current && (trimmed.length > 0 || block.name === undefined)) return
     opts.history.batch(() => {
       if (!trimmed.length) delete (block as any).name
       else block.name = trimmed
