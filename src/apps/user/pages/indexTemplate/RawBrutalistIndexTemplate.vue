@@ -505,9 +505,13 @@ export const Config = defineTemplateConfig([])
 
 .brutal-avatar__pendant {
   position: absolute;
-  inset: -16%;
-  width: 132%;
-  height: 132%;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 170%;
+  height: 170%;
+  max-width: none;
+  max-height: none;
   object-fit: contain;
   pointer-events: none;
 }

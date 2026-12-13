@@ -15,8 +15,9 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { isLoggedIn } from '@/api/account'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip'
+import { getReadyComponentsCount } from '@/apps/obs-store/registry'
 import vtb from '@/assets/svgs/ic_vtuber.svg'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip'
 
 import { EXTERNAL_LINKS } from './indexData'
 import { useAnimatedNumber } from './useIndexMotion'
@@ -24,10 +25,13 @@ import { useAnimatedNumber } from './useIndexMotion'
 const props = defineProps<{
   userCount: number
   liveCount: number
+  isLoading: boolean
   exitProgress: number
   isDesktop: boolean
   isReduced: boolean
 }>()
+
+const readyObsCount = computed(() => getReadyComponentsCount())
 
 // 随滚动离开首屏时的多层景深变换与顶置字标微位移
 const heroWatermarkTopStyle = computed(() => {
@@ -210,10 +214,21 @@ const formattedElapsed = computed(() => {
             <span class="relative inline-flex size-2 rounded-full bg-pink-500" />
           </span>
           <span class="tabular-nums">
-            <template v-if="liveCount > 0">
-              当前 <strong class="font-semibold text-foreground">{{ liveCount }}</strong> 位主播开播中 ·
+            <template v-if="liveCount > 0 || userCount > 0">
+              <template v-if="liveCount > 0">
+                当前 <strong class="font-semibold text-foreground">{{ liveCount }}</strong> 位主播开播中
+              </template>
+              <template v-if="liveCount > 0 && userCount > 0"> · </template>
+              <template v-if="userCount > 0">
+                已服务 <strong class="font-semibold text-foreground">{{ animatedUsers.toLocaleString() }}</strong> 位创作者
+              </template>
             </template>
-            已服务 <strong class="font-semibold text-foreground">{{ animatedUsers.toLocaleString() }}</strong> 位创作者
+            <template v-else-if="isLoading">
+              正在同步实时开播与平台数据…
+            </template>
+            <template v-else>
+              B 站主播与虚拟主播直播工作台
+            </template>
           </span>
         </div>
 
@@ -303,9 +318,9 @@ const formattedElapsed = computed(() => {
           </div>
           <div>
             <dd class="text-xl font-bold tracking-tight text-foreground sm:text-2xl leading-none tabular-nums">
-              8
+              {{ readyObsCount }}
             </dd>
-            <dt class="mt-1.5 text-xs text-muted-foreground">类 OBS 挂件</dt>
+            <dt class="mt-1.5 text-xs text-muted-foreground">款 OBS 挂件</dt>
           </div>
           <div>
             <dd class="text-xl font-bold tracking-tight text-foreground sm:text-2xl leading-none tabular-nums">

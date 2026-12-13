@@ -1,8 +1,8 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, nextTick, ref } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 
-import { parseObsSyncChannel, resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
+import { parseObsSyncChannel, provideObsStoreLocalPreview, resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
 const mocks = vi.hoisted(() => ({ get: vi.fn(), update: vi.fn() }))
 const account = ref({ id: 1 })
 const route = { query: {} as Record<string, unknown> }
@@ -196,5 +196,59 @@ describe('OBS owner-scoped synchronization', () => {
     // @ts-expect-error testing private dispatch
     bus.dispatchEvent('obs-store:state:1:counter:default', 'Action', { type: 'INCREMENT', amount: 3 })
     expect(received).toEqual([{ type: 'INCREMENT', amount: 3 }])
+  })
+  it('supports guest local preview state updates and actions without cloud requests until login', async () => {
+    account.value.id = 0
+    type PreviewState = { count: number; title: string; items: { label: string }[] }
+    let controller!: ReturnType<typeof useObsBridge<PreviewState, { type: string }>>
+    let viewer!: ReturnType<typeof useObsBridge<PreviewState, { type: string }>>
+    const Child = defineComponent({
+      setup() {
+        controller = useObsBridge({
+          componentId: 'counter',
+          defaultState: { count: 0, title: 'initial', items: [{ label: 'a' }] },
+          role: 'controller',
+        })
+        viewer = useObsBridge({
+          componentId: 'counter',
+          defaultState: { count: 0, title: 'initial', items: [{ label: 'a' }] },
+          role: 'viewer',
+        })
+        return () => null
+      },
+    })
+    wrappers.push(
+      mount(
+        defineComponent({
+          setup() {
+            provideObsStoreLocalPreview(true)
+            return () => h(Child)
+          },
+        }),
+      ),
+    )
+    await flushPromises()
+    expect(controller.isReady.value).toBe(true)
+    expect(viewer.isReady.value).toBe(true)
+    expect(mocks.get).not.toHaveBeenCalled()
+
+    await controller.updateState({ count: 42, title: 'preview' })
+    expect(controller.state.value).toEqual({ count: 42, title: 'preview', items: [{ label: 'a' }] })
+    expect(viewer.state.value).toEqual({ count: 42, title: 'preview', items: [{ label: 'a' }] })
+    expect(() => viewer.updateState({ count: 99 })).toThrow()
+    expect(mocks.update).not.toHaveBeenCalled()
+
+    const received: unknown[] = []
+    viewer.onAction((action) => received.push(action))
+    controller.sendAction({ type: 'PING' })
+    expect(received).toEqual([{ type: 'PING' }])
+
+    // 登录后自动退出本地试玩并拉取云端配置
+    account.value.id = 2
+    await nextTick()
+    await flushPromises()
+    expect(mocks.get).toHaveBeenCalledWith('counter', 'default', '', 2)
+    expect(controller.state.value.count).toBe(5)
+    expect(viewer.state.value.count).toBe(5)
   })
 })

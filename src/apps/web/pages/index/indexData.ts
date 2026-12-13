@@ -5,15 +5,10 @@ import {
   Bot,
   CalendarDays,
   Clapperboard,
-  Clock,
   Coins,
-  Dices,
   Film,
-  Flame,
-  Gamepad2,
   Gift,
   HeartHandshake,
-  Keyboard,
   LayoutDashboard,
   LayoutGrid,
   ListMusic,
@@ -27,7 +22,6 @@ import {
   Smile,
   Sparkles,
   Subtitles,
-  Target,
   Ticket,
   TrendingUp,
   Users,
@@ -35,6 +29,8 @@ import {
   Wrench,
 } from 'lucide-vue-next'
 import type { Component } from 'vue'
+
+import { getObsComponentById, type ObsComponentDefinition } from '@/apps/obs-store/registry'
 
 export interface IndexStreamerModel {
   name: string
@@ -82,14 +78,11 @@ export interface IndexFeatureItem {
   tag?: string
 }
 
-export interface ObsWidgetItem {
-  id: string
-  name: string
-  subtitle: string
-  desc: string
-  icon: Component
-  accent: 'brand' | 'sakura' | 'amber' | 'emerald'
-  previewKind: 'clock' | 'counter' | 'goal' | 'wheel' | 'subtitle' | 'pngtuber' | 'gamepad' | 'keycast'
+export interface ClientPreviewItem {
+  id: 'fetcher' | 'auto' | 'vts'
+  label: string
+  src: string
+  summary: string
 }
 
 export interface ClientCapabilityItem {
@@ -105,8 +98,51 @@ export const EXTERNAL_LINKS = {
   clientRepo: 'https://github.com/Megghy/vtsuru-fetcher-client',
   clientWebLogic: 'https://github.com/Megghy/vtsuru.live/tree/master/src/apps/client',
   authorBili: 'https://space.bilibili.com/10021741',
-  userPagePreviewImg: 'https://files.vtsuru.suki.club/updatelog/屏幕截图 2026-01-16 213146.png',
 } as const
+
+export const INDEX_SCREENSHOTS = {
+  obsSceneEditor: '/docs-images/obs-scene-editor.png',
+  userPageBuilder: '/docs-images/user-page-builder.png',
+  clientFetcher: '/docs-images/client-fetcher.png',
+  clientAutoAction: '/docs-images/client-auto-action.png',
+  clientVts: '/docs-images/client-vts.png',
+} as const
+
+export const CLIENT_PREVIEWS: readonly ClientPreviewItem[] = [
+  {
+    id: 'fetcher',
+    label: 'EventFetcher 采集',
+    src: INDEX_SCREENSHOTS.clientFetcher,
+    summary: '支持开放平台与直连双模式，独立本地进程维持长连接心跳，不受浏览器休眠影响。',
+  },
+  {
+    id: 'auto',
+    label: '自动操作与脚本',
+    src: INDEX_SCREENSHOTS.clientAutoAction,
+    summary: '按弹幕、礼物、上舰事件触发模板回复、私信答谢或 JS 脚本，支持辅助账号池发送。',
+  },
+  {
+    id: 'vts',
+    label: 'VTS 与 OBS 联动',
+    src: INDEX_SCREENSHOTS.clientVts,
+    summary: '直连本机 VTube Studio 热键与 OBS WebSocket，本地推流与实时字幕低延迟桥接。',
+  },
+] as const
+
+export const INDEX_SPOTLIGHT_OBS_IDS = [
+  'alert-box',
+  'gift-board',
+  'pngtuber',
+  'live-hud',
+  'now-playing',
+  'gamepad',
+] as const
+
+export function getIndexSpotlightObsComponents(): ObsComponentDefinition[] {
+  return INDEX_SPOTLIGHT_OBS_IDS.map((id) => getObsComponentById(id)).filter(
+    (item): item is ObsComponentDefinition => Boolean(item),
+  )
+}
 
 export const FEATURE_CATEGORY_TABS: readonly FeatureCategoryTab[] = [
   { value: 'all', label: '全部能力' },
@@ -372,81 +408,6 @@ export const INDEX_FEATURES: readonly IndexFeatureItem[] = [
     route: 'manage-lottery',
     icon: Gift,
     accent: 'amber',
-  },
-]
-
-export const OBS_WIDGETS: readonly ObsWidgetItem[] = [
-  {
-    id: 'clock',
-    name: '时钟与倒计时',
-    subtitle: '13 套精选预设',
-    desc: '瑞士版式、辉光管、像素街机等风格，支持开播倒计时与速通正计时。',
-    icon: Clock,
-    accent: 'brand',
-    previewKind: 'clock',
-  },
-  {
-    id: 'goal',
-    name: '目标进度与耐久加钟',
-    subtitle: '舰长 / 营收 / 加钟',
-    desc: '绑定舰长或营收目标，收到礼物与 SC 自动触发耐久加钟倒计时。',
-    icon: Target,
-    accent: 'sakura',
-    previewKind: 'goal',
-  },
-  {
-    id: 'pngtuber',
-    name: 'PNGtuber 反应立绘',
-    subtitle: '6 位码多人联动',
-    desc: '麦克风实时驱动双图反应立绘，输入房间码即可实现多人联动同屏。',
-    icon: Smile,
-    accent: 'amber',
-    previewKind: 'pngtuber',
-  },
-  {
-    id: 'subtitle',
-    name: '实时语音字幕条',
-    subtitle: '桌面端实时推送',
-    desc: '直连桌面客户端本地语音转写，在直播画面底部实时滚动显示字幕。',
-    icon: Subtitles,
-    accent: 'emerald',
-    previewKind: 'subtitle',
-  },
-  {
-    id: 'wheel',
-    name: '物理大转盘',
-    subtitle: '权重配置 · 跨端同步',
-    desc: '带物理阻尼手感的 Canvas 大转盘，后台触发即可同步在 OBS 开奖。',
-    icon: Dices,
-    accent: 'sakura',
-    previewKind: 'wheel',
-  },
-  {
-    id: 'counter',
-    name: '受苦挑战计数器',
-    subtitle: '死亡 / 重试 / 目标',
-    desc: '适合高难挑战与连胜计数，支持快捷键与网页端实时增减进度。',
-    icon: Flame,
-    accent: 'amber',
-    previewKind: 'counter',
-  },
-  {
-    id: 'gamepad',
-    name: '游戏手柄投屏',
-    subtitle: 'Xbox / PS / Switch',
-    desc: '低延迟还原手柄按键、双摇杆偏移与线性扳机行程。',
-    icon: Gamepad2,
-    accent: 'brand',
-    previewKind: 'gamepad',
-  },
-  {
-    id: 'keycast',
-    name: '键鼠按键投屏',
-    subtitle: '键盘与鼠标操作',
-    desc: '实时显示键盘组合键与鼠标点击状态，适合教程、音游或动作游戏直播。',
-    icon: Keyboard,
-    accent: 'emerald',
-    previewKind: 'keycast',
   },
 ]
 

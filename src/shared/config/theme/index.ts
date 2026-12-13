@@ -1,4 +1,5 @@
 import { brand, error, hexToRgb, info, pickByMode, rgba, success, warning } from './colors'
+import { resolveReadableForeground } from './contrast'
 import { getShadcnCssVars } from './shadcn'
 /**
  * 主题入口：统一 shadcn 变量体系，只保留业务特有的补充变量。
@@ -34,15 +35,19 @@ export function getThemeCssVars(tokens: ThemeTokens): Record<string, string> {
 
     // 语义化状态色（shadcn 未覆盖）
     '--vtsuru-info': infoColor,
+    '--vtsuru-info-foreground': resolveReadableForeground(infoColor, tokens.surface, tokens.isDark),
     '--vtsuru-info-rgb': rgbTriplet(infoColor),
     '--vtsuru-info-soft': rgba(infoColor, 0.12),
     '--vtsuru-success': successColor,
+    '--vtsuru-success-foreground': resolveReadableForeground(successColor, tokens.surface, tokens.isDark),
     '--vtsuru-success-rgb': rgbTriplet(successColor),
     '--vtsuru-success-soft': rgba(successColor, 0.12),
     '--vtsuru-warning': warningColor,
+    '--vtsuru-warning-foreground': resolveReadableForeground(warningColor, tokens.surface, tokens.isDark),
     '--vtsuru-warning-rgb': rgbTriplet(warningColor),
     '--vtsuru-warning-soft': rgba(warningColor, 0.12),
     '--vtsuru-error': errorColor,
+    '--vtsuru-error-foreground': resolveReadableForeground(errorColor, tokens.surface, tokens.isDark),
     '--vtsuru-error-rgb': rgbTriplet(errorColor),
     '--vtsuru-error-soft': rgba(errorColor, 0.12),
     '--vtsuru-error-pressed': pickByMode(tokens.isDark, error.lightPressed, error.darkPressed),

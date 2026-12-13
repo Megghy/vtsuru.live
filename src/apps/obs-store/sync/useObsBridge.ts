@@ -10,10 +10,78 @@ import { parsePositiveId } from '@/shared/obs/obsUrl'
 import { useRealtimeTopic } from '@/shared/realtime'
 
 import { isObsSyncChannel, type ObsBridgeOptions } from '.'
+import { useObsStoreLocalPreview } from './previewContext'
+
+const localPreviewActionBus = new Map<string, Set<(action: unknown) => void>>()
+const localPreviewStateBus = new Map<
+  string,
+  {
+    state: Record<string, unknown> | null
+    listeners: Set<(next: Record<string, unknown>) => void>
+  }
+>()
+
+function clonePlainState<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T
+}
+
+function subscribeLocalPreviewState(
+  topic: string,
+  handler: (next: Record<string, unknown>) => void,
+): { initialState: Record<string, unknown> | null; unsubscribe: () => void } {
+  let entry = localPreviewStateBus.get(topic)
+  if (!entry) {
+    entry = { state: null, listeners: new Set() }
+    localPreviewStateBus.set(topic, entry)
+  }
+  entry.listeners.add(handler)
+  return {
+    initialState: entry.state ? clonePlainState(entry.state) : null,
+    unsubscribe: () => {
+      const current = localPreviewStateBus.get(topic)
+      if (!current) return
+      current.listeners.delete(handler)
+      if (current.listeners.size === 0) localPreviewStateBus.delete(topic)
+    },
+  }
+}
+
+function publishLocalPreviewState(topic: string, nextState: Record<string, unknown>) {
+  let entry = localPreviewStateBus.get(topic)
+  if (!entry) {
+    entry = { state: null, listeners: new Set() }
+    localPreviewStateBus.set(topic, entry)
+  }
+  const cloned = clonePlainState(nextState)
+  entry.state = cloned
+  for (const listener of entry.listeners) listener(clonePlainState(cloned))
+}
+
+function subscribeLocalPreviewAction(topic: string, handler: (action: unknown) => void) {
+  let listeners = localPreviewActionBus.get(topic)
+  if (!listeners) {
+    listeners = new Set()
+    localPreviewActionBus.set(topic, listeners)
+  }
+  listeners.add(handler)
+  return () => {
+    const current = localPreviewActionBus.get(topic)
+    if (!current) return
+    current.delete(handler)
+    if (current.size === 0) localPreviewActionBus.delete(topic)
+  }
+}
+
+function publishLocalPreviewAction(topic: string, action: unknown) {
+  const listeners = localPreviewActionBus.get(topic)
+  if (!listeners) return
+  for (const listener of listeners) listener(action)
+}
 
 export function useObsBridge<TState extends Record<string, any>, TAction = unknown>(options: ObsBridgeOptions<TState>) {
   const account = useAccount()
   const route = useRoute()
+  const localPreviewEnabled = useObsStoreLocalPreview()
   const writable = options.role !== 'viewer'
   const userId = computed(
     () =>
@@ -21,8 +89,14 @@ export function useObsBridge<TState extends Record<string, any>, TAction = unkno
       (writable ? account.value.id : Number(parsePositiveId(route?.query.id)) || account.value.id) ??
       0,
   )
+  const isLocalPreview = computed(() => localPreviewEnabled.value && !userId.value)
   const channelId = computed(() => toValue(options.channelId) || 'default')
-  const channelName = computed(() => `vtsuru:obs:${userId.value}:${options.componentId}:${channelId.value}`)
+  const localPreviewTopic = computed(() => `vtsuru:obs:preview:${options.componentId}:${channelId.value}`)
+  const channelName = computed(() =>
+    isLocalPreview.value
+      ? localPreviewTopic.value
+      : `vtsuru:obs:${userId.value}:${options.componentId}:${channelId.value}`,
+  )
   const storageKey = computed(
     () => `${options.storageKeyPrefix || 'vtsuru_obs_state'}:${userId.value}:${options.componentId}:${channelId.value}`,
   )
@@ -38,6 +112,8 @@ export function useObsBridge<TState extends Record<string, any>, TAction = unkno
   let revision = 0
   let pending: Partial<TState> = {}
   let channel: BroadcastChannel | undefined
+  let unsubscribeLocalPreviewAction: (() => void) | undefined
+  let unsubscribeLocalPreviewState: (() => void) | undefined
   let writeTask: Promise<void> | undefined
   let destroyed = false
   let active = true
@@ -137,8 +213,16 @@ export function useObsBridge<TState extends Record<string, any>, TAction = unkno
   // This boundary intentionally throws synchronously so button handlers and callers can reject invalid writes immediately.
   // eslint-disable-next-line ts/promise-function-async
   function updateState(value: Partial<TState> | ((previous: TState) => Partial<TState>)) {
-    if (destroyed || !writable || !userId.value || userId.value !== account.value.id)
-      throw new Error('请登录后修改自己的组件配置')
+    if (destroyed || !writable) throw new Error('请登录后修改自己的组件配置')
+    if (isLocalPreview.value) {
+      revision++
+      const patch = typeof value === 'function' ? value(state.value) : value
+      const next = { ...state.value, ...patch }
+      state.value = next
+      publishLocalPreviewState(localPreviewTopic.value, next)
+      return Promise.resolve()
+    }
+    if (!userId.value || userId.value !== account.value.id) throw new Error('请登录后修改自己的组件配置')
     revision++
     const patch = typeof value === 'function' ? value(state.value) : value
     pending = { ...pending, ...patch }
@@ -148,6 +232,10 @@ export function useObsBridge<TState extends Record<string, any>, TAction = unkno
   }
   function sendAction(action: TAction) {
     if (!writable) throw new Error('展示页不能发送控制操作')
+    if (isLocalPreview.value) {
+      publishLocalPreviewAction(localPreviewTopic.value, action)
+      return
+    }
     if (realtimeTopic.value) {
       void publishRealtimeEvent('Action', action).catch(() => {
         channel?.postMessage({ type: 'action', action })
@@ -179,6 +267,10 @@ export function useObsBridge<TState extends Record<string, any>, TAction = unkno
     generation++
     channel?.close()
     channel = undefined
+    unsubscribeLocalPreviewAction?.()
+    unsubscribeLocalPreviewAction = undefined
+    unsubscribeLocalPreviewState?.()
+    unsubscribeLocalPreviewState = undefined
     writeTask = undefined
   }
   async function refresh(epoch = generation) {
@@ -195,7 +287,7 @@ export function useObsBridge<TState extends Record<string, any>, TAction = unkno
     if (userId.value) void refresh(generation)
   }
   watch(
-    [userId, channelId],
+    [userId, channelId, isLocalPreview],
     () => {
       cleanup()
       pending = {}
@@ -206,6 +298,20 @@ export function useObsBridge<TState extends Record<string, any>, TAction = unkno
       isSyncing.value = false
       lastSyncError.value = false
       errorMessage.value = ''
+      if (isLocalPreview.value) {
+        isReady.value = true
+        const sub = subscribeLocalPreviewState(localPreviewTopic.value, (next) => {
+          state.value = { ...structuredClone(options.defaultState), ...(next as Partial<TState>) }
+        })
+        unsubscribeLocalPreviewState = sub.unsubscribe
+        if (sub.initialState) {
+          state.value = { ...structuredClone(options.defaultState), ...(sub.initialState as Partial<TState>) }
+        }
+        unsubscribeLocalPreviewAction = subscribeLocalPreviewAction(localPreviewTopic.value, (action) => {
+          actionHandlers.forEach((handler) => handler(action as TAction))
+        })
+        return
+      }
       if (!userId.value || !isObsSyncChannel(channelId.value)) return
       if (options.persist !== false) {
         try {

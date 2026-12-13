@@ -68,7 +68,9 @@ const emit = defineEmits<{ openFanCard: []; followChanged: [] }>()
         <Button
           v-if="siderAvatarUrl"
           variant="ghost"
-          class="sider-avatar-button p-0 h-auto rounded-full hover:opacity-90"
+          size="none"
+          class="sider-avatar-button rounded-full hover:opacity-90"
+          :class="{ 'sider-avatar-button--with-pendant': Boolean(siderPendantUrl && !siderCollapsed) }"
           aria-label="前往用户B站主页"
           @click="NavigateToNewTab(`https://space.bilibili.com/${userInfo?.biliId}`)"
         >
@@ -325,15 +327,27 @@ const emit = defineEmits<{ openFanCard: []; followChanged: [] }>()
   padding: 0;
   cursor: pointer;
   position: relative;
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+  transition: opacity 0.15s ease;
+}
+
+.sider-avatar-button--with-pendant {
+  margin: 15px 0;
 }
 
 .sider-avatar-pendant {
   position: absolute;
-  top: -15%;
-  left: -15%;
-  width: 130%;
-  height: 130%;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 170%;
+  height: 170%;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
   pointer-events: none;
 }
 

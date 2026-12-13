@@ -3,12 +3,17 @@ import type { Ref } from 'vue'
 
 import type { ResponseVideoCollectModel } from '@/api/generated/model'
 import { fetchUserPagesSettingsByUserId } from '@/domains/user-page/api'
-import { getPageBackgroundCssVars, getUserPageThemeCssVars, resolvePageBackground } from '@/domains/user-page/background'
+import {
+  getPageBackgroundCssVars,
+  getUserPageThemeCssVars,
+  resolveGlobalUserPageBackground,
+} from '@/domains/user-page/background'
 import { usePageCanvasColor } from '@/domains/user-page/canvasColor'
 import { useGoogleFont } from '@/shared/fonts/googleFonts'
 import { usePublicUserCustomCss } from '@/domains/user-page/runtime/customCss'
+import { mergeThemeWithSiteTemplate, resolveSiteTemplateId } from '@/domains/user-page/site-templates/registry'
 import { resolvePageThemeIsDark } from '@/domains/user-page/theme'
-import { getUserPageAppearanceOverrides } from '@/domains/user-page/themeConfig'
+import { resolveGlobalUserPageTheme } from '@/domains/user-page/themeConfig'
 import type { UserPagesSettings } from '@/domains/user-page/types'
 import { buildSiteTokens } from '@/shared/config/theme/tokens'
 import { isDarkMode } from '@/shared/utils'
@@ -41,20 +46,23 @@ export function useVideoCollectPageTheme(table: Ref<ResponseVideoCollectModel | 
     { immediate: true },
   )
 
-  const appearanceTheme = computed(() => {
-    const home = ownerSettings.value?.home
-    const homeOverrides = home?.mode === 'block' ? getUserPageAppearanceOverrides(home.block?.theme) : {}
-    return {
-      ...ownerSettings.value?.theme,
-      ...homeOverrides,
-    }
+  const appearanceTheme = computed(() =>
+    mergeThemeWithSiteTemplate(
+      resolveSiteTemplateId(ownerSettings.value?.siteTemplate),
+      resolveGlobalUserPageTheme(ownerSettings.value) as Record<string, unknown>,
+    ),
+  )
+  const effectiveIsDark = computed(() => {
+    const mode = appearanceTheme.value.pageThemeMode
+    return resolvePageThemeIsDark(mode === 'light' || mode === 'dark' ? mode : undefined, isDarkMode.value)
   })
-  const effectiveIsDark = computed(() => resolvePageThemeIsDark(appearanceTheme.value?.pageThemeMode, isDarkMode.value))
-  const pageBackground = computed(() => resolvePageBackground(ownerSettings.value?.background))
+  const pageBackground = computed(() => resolveGlobalUserPageBackground(ownerSettings.value))
   const showDefaultBackdrop = computed(() => !isThemeLoading.value && !pageBackground.value)
   const canvasColor = usePageCanvasColor(pageBackground, effectiveIsDark)
   const pageThemeVars = computed(() => ({
-    ...getUserPageThemeCssVars(appearanceTheme.value, effectiveIsDark.value, canvasColor.value),
+    ...getUserPageThemeCssVars(appearanceTheme.value, effectiveIsDark.value, canvasColor.value, {
+      hasPageBackground: Boolean(pageBackground.value),
+    }),
     '--vtsuru-page-canvas': buildSiteTokens(effectiveIsDark.value).canvas,
   }))
   const pageBackgroundVars = computed(() =>
@@ -66,7 +74,9 @@ export function useVideoCollectPageTheme(table: Ref<ResponseVideoCollectModel | 
     'background-glass': pageBackground.value?.blurMode === 'glass',
   }))
 
-  useGoogleFont(computed(() => appearanceTheme.value?.fontFamily))
+  useGoogleFont(
+    computed(() => (typeof appearanceTheme.value.fontFamily === 'string' ? appearanceTheme.value.fontFamily : undefined)),
+  )
   usePublicUserCustomCss(ownerSettings)
 
   return {

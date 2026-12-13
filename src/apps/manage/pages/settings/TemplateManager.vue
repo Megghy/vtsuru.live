@@ -11,8 +11,9 @@ import { downloadConfigDirect, SaveTemplateSettings, useAccount } from '@/api/ac
 import DynamicForm from '@/apps/manage/components/DynamicForm.vue'
 import { fetchUserPagesSettingsByUserId } from '@/domains/user-page/api'
 import { getUserPageThemeCssVars } from '@/domains/user-page/background'
+import { mergeThemeWithSiteTemplate, resolveSiteTemplateId } from '@/domains/user-page/site-templates/registry'
 import { resolvePageThemeIsDark } from '@/domains/user-page/theme'
-import { getUserPageAppearanceOverrides } from '@/domains/user-page/themeConfig'
+import { resolveGlobalUserPageTheme } from '@/domains/user-page/themeConfig'
 import type { UserPagesSettings } from '@/domains/user-page/types'
 import nana7miPlaceholder from '@/assets/images/schedule/nana7mi-placeholder.webp'
 import { useRouteQueryParam } from '@/shared/composables/useRouteQueryParam'
@@ -97,15 +98,15 @@ onMounted(async () => {
   }
 })
 
-const previewTheme = computed(() => {
-  const settings = userPageSettings.value
-  const homeAppearance =
-    settings?.home?.mode === 'block' ? getUserPageAppearanceOverrides(settings.home.block?.theme) : {}
-  return { ...settings?.theme, ...homeAppearance }
-})
+const previewTheme = computed(() =>
+  mergeThemeWithSiteTemplate(
+    resolveSiteTemplateId(userPageSettings.value?.siteTemplate),
+    resolveGlobalUserPageTheme(userPageSettings.value) as Record<string, unknown>,
+  ),
+)
 
 const previewThemeMode = computed(() => {
-  const mode = userPageSettings.value?.theme?.pageThemeMode
+  const mode = previewTheme.value.pageThemeMode
   return mode === 'light' || mode === 'dark' ? mode : 'auto'
 })
 

@@ -5,6 +5,15 @@ export default {
   // 只做路径分组；页面由布局的 RouterView + KeepAlive 渲染。
   children: [
     {
+      path: '',
+      name: 'obs-store-index',
+      component: async () => import('@/apps/obs-store/pages/ObsStorePublicView.vue'),
+      meta: {
+        layout: 'none' as const,
+        title: 'OBS 组件商店',
+      },
+    },
+    {
       path: 'gamepad-manage',
       name: 'obs-store-gamepad-manage',
       component: async () => import('@/apps/obs-store/components/gamepads/GamepadViewer.vue'),

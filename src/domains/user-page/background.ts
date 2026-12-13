@@ -1,6 +1,6 @@
 import { resolveFileUrl } from '@/shared/config/api'
-import { resolveReadableForeground } from '@/shared/config/theme/contrast'
-import { formatRgb } from '@/shared/config/theme/culori'
+import { parseRgb, resolveOpaqueColor, resolveReadableForeground } from '@/shared/config/theme/contrast'
+import { formatRgb, wcagContrast } from '@/shared/config/theme/culori'
 import { getShadcnCssVars } from '@/shared/config/theme/shadcn'
 import { buildSiteTokens } from '@/shared/config/theme/tokens'
 import { transformImageUrl } from '@/shared/services/imageTransform'
@@ -13,9 +13,17 @@ import type {
   PageBackgroundType,
 } from './block/schema'
 import { getGoogleFontFamilyCss } from '../../shared/fonts/googleFonts'
-import { isUserPageColorDark, resolveUserPageReadableAccent, resolveUserPageTextPalette } from './theme'
+import {
+  adaptUserPageBackgroundColor,
+  isUserPageColorDark,
+  resolveUserPageReadableAccent,
+  resolveUserPageTextColor,
+  resolveUserPageTextPalette,
+  type UserPageSurfaceReferenceOptions,
+} from './theme'
 import { normalizeUserPageColor, parseUserPageColor } from './themeColor'
 import { resolveUserPageAppearance } from './themeConfig'
+import type { UserPagesSettings } from './types'
 
 export interface ResolvedPageBackground {
   type: PageBackgroundType
@@ -151,74 +159,186 @@ function mixRgbColor(base: string, target: string, ratio: number, alpha?: number
   })
 }
 
-export function getUserPageThemeCssVars(theme: unknown, effectiveIsDark: boolean, canvasColor?: string) {
+export interface UserPageThemeCssVarsOptions {
+  /** 是否存在显式页面背景（图片或纯色壁纸）；无壁纸时以真实画布计算对比度并实色呈现背景 */
+  hasPageBackground?: boolean
+}
+
+export function resolveGlobalUserPageBackground(settings: UserPagesSettings | null | undefined) {
+  const globalRaw = settings?.background
+  if (globalRaw && typeof globalRaw.pageBackgroundType === 'string') {
+    return resolvePageBackground(globalRaw)
+  }
+  const home = settings?.home
+  return (
+    resolvePageBackground(home?.background) ??
+    (home?.mode === 'block' ? resolvePageBackground(home.block?.theme) : null)
+  )
+}
+
+export function getUserPageThemeCssVars(
+  theme: unknown,
+  effectiveIsDark: boolean,
+  canvasColor?: string,
+  options?: UserPageThemeCssVarsOptions,
+) {
   const primaryColor = readThemeColor(theme, 'primaryColor')
-  const backgroundColor = readThemeColor(theme, 'backgroundColor')
+  const rawBackgroundColor = readThemeColor(theme, 'backgroundColor')
+  const backgroundColor = adaptUserPageBackgroundColor(rawBackgroundColor, effectiveIsDark)
   const fontFamily = readThemeString(theme, 'fontFamily')
   const appearance = resolveUserPageAppearance(theme)
   const surfaceVars = getUserPageSurfaceCssVars(effectiveIsDark, theme)
   const siteTokens = buildSiteTokens(effectiveIsDark)
+  const hasPageBackground = options?.hasPageBackground ?? Boolean(canvasColor)
   const rawPrimary = primaryColor || siteTokens.primary
+
   const customSurface =
     backgroundColor && appearance.surfaceOpacity !== undefined
       ? applyColorOpacity(backgroundColor, appearance.surfaceOpacity)
       : ''
-  const contrastSurface = customSurface || (appearance.surfaceOpacity !== undefined ? surfaceVars.surfaceBg : undefined)
-  const textPalette = resolveUserPageTextPalette(asObject(theme) ?? undefined, effectiveIsDark, contrastSurface)
-  const canvasIsDark = canvasColor ? isUserPageColorDark(canvasColor) : effectiveIsDark
-  const canvasPalette = canvasColor
-    ? resolveUserPageTextPalette(asObject(theme) ?? undefined, canvasIsDark, canvasColor)
-    : textPalette
-  const surfaceText = textPalette.color
-  // 主色按当前明暗模式修正为可读色后再派生全部主色 token（如 #000 在暗色下会提亮），
-  // 否则文字、描边、浅色底都会与暗色表面糊在一起
-  const pagePrimary = resolveUserPageReadableAccent(rawPrimary, backgroundColor, effectiveIsDark, contrastSurface)
 
-  // 在用户展示页中，控件（Input、Select等）多承载于半透明磨砂卡片内。
-  // 若用户配置了 backgroundColor，但未指定透明度，不可直接把 100% 实色纯背景赋给控件底色 --background，
-  // 否则在半透明卡片内会呈现突兀的实心重色块；同时必须保持 backgroundColor 原色相，避免混入过多白色导致输入框变白。
-  const controlBg =
-    customSurface || (backgroundColor ? mixWithTransparent(backgroundColor, 0.52) : surfaceVars.surfaceBg)
+  // 无壁纸时实色铺开自定义底色并微提卡片层级，避免半透明直接透出宿主底色把主题色洗脏；
+  // 有壁纸时保留半透明磨砂底，让控件和卡片自然承载于壁纸之上。
+  const pageBg = customSurface
+    ? customSurface
+    : backgroundColor
+      ? hasPageBackground
+        ? mixWithTransparent(backgroundColor, 0.52)
+        : backgroundColor
+      : hasPageBackground || appearance.surfaceOpacity !== undefined
+        ? surfaceVars.surfaceBg
+        : siteTokens.canvas
 
-  const defaultCardSurface = applyColorOpacity(
-    siteTokens.surfaceHover,
-    appearance.surfaceOpacity ?? (effectiveIsDark ? 70 : 62),
-  )
-  const surfaceColor =
-    customSurface || (backgroundColor ? mixWithTransparent(backgroundColor, 0.32) : defaultCardSurface)
+  const controlBg = customSurface
+    ? customSurface
+    : backgroundColor
+      ? hasPageBackground
+        ? mixWithTransparent(backgroundColor, 0.52)
+        : mixRgbColor(backgroundColor, '#ffffff', effectiveIsDark ? 0.04 : 0.35, 1)
+      : hasPageBackground || appearance.surfaceOpacity !== undefined
+        ? surfaceVars.surfaceBg
+        : siteTokens.surface
+
+  const defaultCardSurface =
+    hasPageBackground || appearance.surfaceOpacity !== undefined
+      ? applyColorOpacity(siteTokens.surfaceHover, appearance.surfaceOpacity ?? (effectiveIsDark ? 70 : 62))
+      : siteTokens.surface
+
+  const surfaceColor = customSurface
+    ? customSurface
+    : backgroundColor
+      ? hasPageBackground
+        ? mixWithTransparent(backgroundColor, 0.32)
+        : mixRgbColor(backgroundColor, '#ffffff', effectiveIsDark ? 0.06 : 0.55, 1)
+      : defaultCardSurface
+
   const popoverColor = backgroundColor
     ? applyColorOpacity(backgroundColor, Math.max(92, appearance.surfaceOpacity ?? 92))
     : applyColorOpacity(siteTokens.elevated, effectiveIsDark ? 94 : 97)
-  // 次级表面（secondary / accent / muted）统一基于当前表面底色向前景色偏移，
-  // 避免默认亮色或自定义 backgroundColor 下次级按钮与弹窗/卡片底色融为一体。
-  const surfaceBase = backgroundColor || (effectiveIsDark ? siteTokens.surface : siteTokens.elevated)
-  const secondarySurface = mixRgbColor(surfaceBase, surfaceText, effectiveIsDark ? 0.14 : 0.12, 0.94)
-  const mutedSurface = mixRgbColor(surfaceBase, surfaceText, effectiveIsDark ? 0.09 : 0.06, 0.9)
+
+  const hostCanvasRgb = parseRgb(siteTokens.canvas)!
+  const effectivePageCanvas = hasPageBackground
+    ? canvasColor
+    : formatRgb(resolveOpaqueColor(pageBg, hostCanvasRgb) ?? hostCanvasRgb)
+
+  const cardSurfaceOptions: UserPageSurfaceReferenceOptions = {
+    backdropColor: effectivePageCanvas,
+    hasPageBackground,
+    surfaceOpacity: appearance.surfaceOpacity,
+  }
+  const fallbackBackdropRgb = parseRgb(
+    hasPageBackground ? (effectiveIsDark ? '#52525b' : '#a1a1aa') : siteTokens.canvas,
+  )!
+  const effectiveBackdropRgb = (effectivePageCanvas ? parseRgb(effectivePageCanvas) : undefined) ?? fallbackBackdropRgb
+  const effectiveCardSurface = formatRgb(resolveOpaqueColor(surfaceColor, effectiveBackdropRgb) ?? hostCanvasRgb)
+  const effectivePopoverSurface = formatRgb(resolveOpaqueColor(popoverColor, effectiveBackdropRgb) ?? hostCanvasRgb)
+
+  const themeObj = asObject(theme) ?? undefined
+  const textPalette = resolveUserPageTextPalette(themeObj, effectiveIsDark, effectiveCardSurface, cardSurfaceOptions)
+  const popoverIsDark = isUserPageColorDark(effectivePopoverSurface)
+  const popoverText = resolveUserPageTextColor(themeObj, popoverIsDark, effectivePopoverSurface, {
+    backdropColor: effectivePageCanvas,
+    hasPageBackground,
+  }).color
+  const canvasIsDark = effectivePageCanvas ? isUserPageColorDark(effectivePageCanvas) : effectiveIsDark
+  const canvasPalette = effectivePageCanvas
+    ? resolveUserPageTextPalette(themeObj, canvasIsDark, effectivePageCanvas, {
+        backdropColor: effectivePageCanvas,
+        hasPageBackground,
+      })
+    : textPalette
+
+  const surfaceText = textPalette.color
+  // 主色按当前实际表面修正为可读色后再派生文本/描边/激活态 token；
+  // 实心主色填充（--vtsuru-primary-fill）只要原主色与表面存在清晰区分（>= 1.5:1），保留原色并自动配高对比前景字。
+  const pagePrimary = resolveUserPageReadableAccent(
+    rawPrimary,
+    backgroundColor,
+    effectiveIsDark,
+    effectiveCardSurface,
+    cardSurfaceOptions,
+  )
+  const pagePrimaryForeground = resolveReadableForeground(pagePrimary, effectiveCardSurface, effectiveIsDark)
+  const canvasPrimary = effectivePageCanvas
+    ? resolveUserPageReadableAccent(rawPrimary, undefined, canvasIsDark, effectivePageCanvas, {
+        backdropColor: effectivePageCanvas,
+        hasPageBackground,
+      })
+    : pagePrimary
+  const canvasPrimaryForeground = resolveReadableForeground(
+    canvasPrimary,
+    effectivePageCanvas ?? effectiveCardSurface,
+    canvasIsDark,
+  )
+
+  const rawPrimaryRgb = parseRgb(rawPrimary)
+  const effectiveCardRgb = parseRgb(effectiveCardSurface)
+  const primaryFill =
+    rawPrimaryRgb && effectiveCardRgb && wcagContrast(rawPrimaryRgb, effectiveCardRgb) >= 1.5
+      ? formatRgb(rawPrimaryRgb)
+      : pagePrimary
+  const primaryFillForeground = resolveReadableForeground(primaryFill, effectiveCardSurface, effectiveIsDark)
+
+  // 次级表面（secondary / accent / muted）基于与实际卡片同极性的底色向前景色偏移，
+  // 避免默认亮色、自定义 backgroundColor 或低透明卡片遇反极性壁纸时出现前景与底色融为一体。
+  const defaultSurfaceBase = backgroundColor || (effectiveIsDark ? siteTokens.surface : siteTokens.elevated)
+  const cardIsDark = isUserPageColorDark(effectiveCardSurface)
+  const surfaceBase =
+    isUserPageColorDark(defaultSurfaceBase) === cardIsDark ? defaultSurfaceBase : effectiveCardSurface
+  const secondarySurface = mixRgbColor(surfaceBase, surfaceText, cardIsDark ? 0.14 : 0.12, 0.94)
+  const effectiveSecondarySurface = formatRgb(
+    resolveOpaqueColor(secondarySurface, effectiveBackdropRgb) ?? hostCanvasRgb,
+  )
+  const secondaryText = resolveUserPageTextColor(themeObj, cardIsDark, effectiveSecondarySurface, {
+    backdropColor: effectivePageCanvas,
+    hasPageBackground,
+  }).color
+  const mutedSurface = mixRgbColor(surfaceBase, surfaceText, cardIsDark ? 0.09 : 0.06, 0.9)
   const borderColor = surfaceVars.borderColor
   const { radii } = appearance
 
   return {
     ...getShadcnCssVars(siteTokens),
-    '--background': controlBg,
+    '--background': pageBg,
     '--foreground': surfaceText,
     '--card': surfaceColor,
     '--card-foreground': surfaceText,
     '--control': controlBg,
     '--inset': controlBg,
     '--popover': popoverColor,
-    '--popover-foreground': surfaceText,
+    '--popover-foreground': popoverText,
     '--primary': pagePrimary,
-    '--primary-foreground': resolveReadableForeground(pagePrimary, controlBg, effectiveIsDark),
+    '--primary-foreground': pagePrimaryForeground,
     '--brand': pagePrimary,
-    '--brand-foreground': resolveReadableForeground(pagePrimary, controlBg, effectiveIsDark),
+    '--brand-foreground': pagePrimaryForeground,
     '--brand-soft': `color-mix(in srgb, ${pagePrimary} 12%, transparent)`,
     '--brand-tint': `color-mix(in srgb, ${pagePrimary} 18%, transparent)`,
     '--secondary': secondarySurface,
-    '--secondary-foreground': surfaceText,
+    '--secondary-foreground': secondaryText,
     '--muted': mutedSurface,
     '--muted-foreground': textPalette.muted,
     '--accent': secondarySurface,
-    '--accent-foreground': surfaceText,
+    '--accent-foreground': secondaryText,
     '--border': borderColor,
     '--input': borderColor,
     '--ring': pagePrimary,
@@ -240,6 +360,12 @@ export function getUserPageThemeCssVars(theme: unknown, effectiveIsDark: boolean
     '--vtsuru-page-text': canvasPalette.color,
     '--vtsuru-page-text-muted': canvasPalette.muted,
     '--vtsuru-page-text-subtle': canvasPalette.subtle,
+    '--vtsuru-page-primary': canvasPrimary,
+    '--vtsuru-page-primary-foreground': canvasPrimaryForeground,
+    '--vtsuru-card-primary': pagePrimary,
+    '--vtsuru-card-primary-foreground': pagePrimaryForeground,
+    '--vtsuru-primary-fill': primaryFill,
+    '--vtsuru-primary-fill-foreground': primaryFillForeground,
   } as Record<string, string>
 }
 

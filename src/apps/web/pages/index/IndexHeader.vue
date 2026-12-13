@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { ArrowUpRight, BookOpen, Download, Radio } from 'lucide-vue-next'
+import { ArrowUpRight, BookOpen, Download, Layers, Radio } from 'lucide-vue-next'
 import { useRouter } from 'vue-router'
 
 import { ACCOUNT, isLoggedIn } from '@/api/account'
+import { useObsStoreNavigation } from '@/apps/obs-store/useObsStoreNavigation'
+import vtb from '@/assets/svgs/ic_vtuber.svg'
 import ThemeToggleButton from '@/shared/components/ThemeToggleButton.vue'
 import { Button } from '@/shared/ui/button'
-import vtb from '@/assets/svgs/ic_vtuber.svg'
 
 import type { IndexSectionId } from './useIndexMotion'
 
@@ -17,6 +18,7 @@ defineProps<{
 }>()
 
 const router = useRouter()
+const { openObsStore } = useObsStoreNavigation()
 
 const navAnchors = [
   { id: 'streamers', href: '#streamers', label: '正在开播' },
@@ -26,7 +28,8 @@ const navAnchors = [
 ] as const
 
 function scrollToTop() {
-  window.scrollTo({ top: 0, behavior: 'smooth' })
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' })
 }
 </script>
 
@@ -45,32 +48,32 @@ function scrollToTop() {
     >
       <button
         type="button"
-        class="group inline-flex items-center gap-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md px-1 py-0.5"
+        class="group inline-flex shrink-0 items-center gap-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md px-1 py-0.5 cursor-pointer"
         aria-label="返回顶部"
         @click="scrollToTop"
       >
         <span
-          class="flex size-8 items-center justify-center rounded-lg bg-brand/12 ring-1 ring-brand/25 transition-transform duration-200 group-hover:scale-105"
+          class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand/12 ring-1 ring-brand/25 transition-transform duration-200 group-hover:scale-105"
           :class="isScrolled ? 'scale-95' : 'scale-100'"
         >
           <vtb class="size-5" />
         </span>
-        <span class="flex flex-col leading-none">
+        <span class="flex flex-col leading-none whitespace-nowrap">
           <span class="text-sm font-bold tracking-tight text-foreground">VTSURU.LIVE</span>
-          <span class="text-[10px] text-muted-foreground mt-0.5">主播工具与互动工作台</span>
+          <span class="hidden xl:block text-[10px] text-muted-foreground mt-0.5">主播工具与互动工作台</span>
         </span>
       </button>
 
       <nav
         aria-label="页面导航"
-        class="hidden md:flex items-center gap-1 rounded-full p-1 transition-colors duration-200"
+        class="hidden xl:flex shrink-0 items-center gap-1 rounded-full p-1 transition-colors duration-200"
         :class="isScrolled ? 'bg-muted/55 ring-1 ring-border/70' : ''"
       >
         <a
           v-for="item in navAnchors"
           :key="item.href"
           :href="item.href"
-          class="rounded-full px-3 py-1 text-xs font-medium transition-all duration-200"
+          class="whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium transition-all duration-200"
           :class="
             activeSectionId === item.id
               ? 'bg-card text-brand shadow-xs ring-1 ring-border/70 font-semibold'
@@ -81,10 +84,19 @@ function scrollToTop() {
         </a>
       </nav>
 
-      <div class="flex items-center gap-2">
+      <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
         <Button
           variant="ghost"
-          class="hidden sm:inline-flex gap-1.5 text-muted-foreground hover:text-foreground"
+          class="hidden md:inline-flex whitespace-nowrap gap-1.5 text-muted-foreground hover:text-foreground"
+          @click="openObsStore()"
+        >
+          <Layers class="size-3.5" />
+          <span>OBS 组件</span>
+        </Button>
+
+        <Button
+          variant="ghost"
+          class="hidden md:inline-flex whitespace-nowrap gap-1.5 text-muted-foreground hover:text-foreground"
           @click="router.push({ name: 'client-download' })"
         >
           <Download class="size-3.5" />
@@ -93,7 +105,7 @@ function scrollToTop() {
 
         <Button
           variant="ghost"
-          class="hidden sm:inline-flex gap-1.5 text-muted-foreground hover:text-foreground"
+          class="hidden lg:inline-flex whitespace-nowrap gap-1.5 text-muted-foreground hover:text-foreground"
           @click="router.push({ name: 'docs-index' })"
         >
           <BookOpen class="size-3.5" />
@@ -102,7 +114,7 @@ function scrollToTop() {
 
         <Button
           variant="ghost"
-          class="hidden sm:inline-flex gap-1.5 text-muted-foreground hover:text-foreground"
+          class="hidden sm:inline-flex whitespace-nowrap gap-1.5 text-muted-foreground hover:text-foreground"
           @click="router.push({ name: 'live-directory' })"
         >
           <Radio class="size-3.5" />
@@ -113,13 +125,17 @@ function scrollToTop() {
 
         <Button
           :variant="isScrolled ? 'default' : 'outline'"
-          class="gap-1"
+          class="gap-1 whitespace-nowrap"
           @click="router.push({ name: 'manage-index' })"
         >
-          <span v-if="isLoggedIn">
-            进入工作台<span
+          <span
+            v-if="isLoggedIn"
+            class="inline-flex items-center gap-1"
+          >
+            <span>进入工作台</span>
+            <span
               v-if="ACCOUNT.name"
-              class="hidden sm:inline opacity-80 font-normal"
+              class="hidden md:inline max-w-[96px] truncate opacity-80 font-normal"
             >
               · {{ ACCOUNT.name }}
             </span>

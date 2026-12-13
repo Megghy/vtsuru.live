@@ -6,6 +6,7 @@ import { ThemeType } from '@/api/client-types'
 import {
   getPageBackgroundCssVars,
   getUserPageThemeCssVars,
+  resolveGlobalUserPageBackground,
   resolvePageBackground,
 } from '@/domains/user-page/background'
 import { isWidePageLayout } from '@/domains/user-page/block/pageLayout'
@@ -17,7 +18,7 @@ import {
   resolveSiteTemplateId,
 } from '@/domains/user-page/site-templates/registry'
 import { resolvePageThemeIsDark } from '@/domains/user-page/theme'
-import { getUserPageAppearanceOverrides } from '@/domains/user-page/themeConfig'
+import { pickUserPageThemeConfig, resolveGlobalUserPageTheme } from '@/domains/user-page/themeConfig'
 import type { UserPagesSettings } from '@/domains/user-page/types'
 import { provideThemeScope } from '@/shared/config/theme/scope'
 import { useGoogleFont } from '@/shared/fonts/googleFonts'
@@ -73,46 +74,28 @@ export function useUserLayoutTheme({
   const activeSiteTemplate = computed(() => getSiteTemplate(activeSiteTemplateId.value))
   const activeShellMode = computed(() => activeSiteTemplate.value.shellMode)
 
-  const templateDefaultThemeMode = computed<PageThemeMode>(() => {
-    const m = activeSiteTemplate.value.themeDefaults.pageThemeMode
-    return m === 'light' || m === 'dark' ? m : 'auto'
-  })
+  const globalTheme = computed(() => resolveGlobalUserPageTheme(userPagesSettings.value))
 
-  const globalThemeMode = computed<PageThemeMode>(() => {
-    const m = (userPagesSettings.value as any)?.theme?.pageThemeMode
-    return m === 'auto' || m === 'light' || m === 'dark' ? m : 'auto'
-  })
-
-  const pageOverrideThemeMode = computed<PageThemeMode>(() => {
-    const m = (currentUserPageConfig.value as any)?.theme?.pageThemeMode
-    return m === 'auto' || m === 'light' || m === 'dark' ? m : 'auto'
-  })
-
-  const blockThemeMode = computed<PageThemeMode>(() => {
-    const v = currentBlockValidation.value
-    const m = v && v.ok ? (v.project.theme as any)?.pageThemeMode : undefined
-    return m === 'auto' || m === 'light' || m === 'dark' ? m : 'auto'
+  const layoutTheme = computed(() => {
+    const isSubpage = route.name?.toString() === 'user-page'
+    const subpageBlockTheme =
+      isSubpage && currentBlockValidation.value?.ok
+        ? (pickUserPageThemeConfig(currentBlockValidation.value.project.theme) as Record<string, unknown>)
+        : undefined
+    const subpageTheme = isSubpage
+      ? (pickUserPageThemeConfig(currentUserPageConfig.value?.theme) as Record<string, unknown>)
+      : undefined
+    return mergeThemeWithSiteTemplate(
+      activeSiteTemplateId.value,
+      globalTheme.value as Record<string, unknown>,
+      subpageBlockTheme,
+      subpageTheme,
+    )
   })
 
   const pageThemeMode = computed<PageThemeMode>(() => {
-    if (blockThemeMode.value !== 'auto') return blockThemeMode.value
-    if (pageOverrideThemeMode.value !== 'auto') return pageOverrideThemeMode.value
-    if (globalThemeMode.value !== 'auto') return globalThemeMode.value
-    return templateDefaultThemeMode.value
-  })
-
-  const homeAppearanceTheme = computed(() => {
-    const home = userPagesSettings.value?.home
-    return home?.mode === 'block' ? getUserPageAppearanceOverrides(home.block?.theme) : {}
-  })
-
-  const layoutTheme = computed(() => {
-    const isBuiltInPage = !['user-index', 'user-page'].includes(route.name?.toString() ?? '')
-    return mergeThemeWithSiteTemplate(
-      activeSiteTemplateId.value,
-      (userPagesSettings.value as any)?.theme,
-      isBuiltInPage ? homeAppearanceTheme.value : (currentUserPageConfig.value as any)?.theme,
-    )
+    const m = layoutTheme.value.pageThemeMode
+    return m === 'light' || m === 'dark' ? m : 'auto'
   })
 
   useGoogleFont(
@@ -134,7 +117,7 @@ export function useUserLayoutTheme({
     return resolvePageBackground((currentUserPageConfig.value as any)?.background)
   })
 
-  const globalBg = computed(() => resolvePageBackground(userPagesSettings.value?.background))
+  const globalBg = computed(() => resolveGlobalUserPageBackground(userPagesSettings.value))
 
   const blockThemeBg = computed(() => {
     if (currentUserPageMode.value !== 'block') return null
@@ -180,7 +163,9 @@ export function useUserLayoutTheme({
   const layoutVisualBg = computed(() => layoutPageBg.value ?? layoutContentBg.value)
   const layoutCanvasColor = usePageCanvasColor(layoutVisualBg, effectiveIsDark)
   const layoutUiVars = computed(() =>
-    getUserPageThemeCssVars(layoutTheme.value, effectiveIsDark.value, layoutCanvasColor.value),
+    getUserPageThemeCssVars(layoutTheme.value, effectiveIsDark.value, layoutCanvasColor.value, {
+      hasPageBackground: Boolean(layoutVisualBg.value),
+    }),
   )
 
   const mergedLayoutVars = computed(() => ({ ...layoutUiVars.value, ...layoutPageBgVars.value }))

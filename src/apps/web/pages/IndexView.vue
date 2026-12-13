@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { getApiVtsuruGetIndexData } from '@/api/generated/vtsuru/vtsuru'
@@ -29,8 +29,11 @@ const streamers = computed(() => indexData.value?.streamers ?? [])
 const liveCount = computed(() => streamers.value.filter((room) => room.isStreaming).length)
 const userCount = computed(() => indexData.value?.userCount ?? 0)
 
+let isUnmounted = false
+
 async function openAudience() {
   await biliAuth.sessionReady
+  if (isUnmounted) return
   void router.push({ name: biliAuth.isAuthed ? 'bili-user-points' : 'bili-auth' })
 }
 
@@ -51,6 +54,10 @@ async function loadIndexData() {
 
 onMounted(() => {
   void loadIndexData()
+})
+
+onBeforeUnmount(() => {
+  isUnmounted = true
 })
 </script>
 
@@ -73,6 +80,7 @@ onMounted(() => {
       <IndexHeroSection
         :user-count="userCount"
         :live-count="liveCount"
+        :is-loading="isLoadingData"
         :exit-progress="parallax.heroExitProgress.value"
         :is-desktop="parallax.isDesktop.value"
         :is-reduced="parallax.isReduced.value"

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { useResizeObserver } from '@vueuse/core'
+import { useDocumentVisibility, useIntersectionObserver, useResizeObserver } from '@vueuse/core'
 import { ArrowUpRight, ChevronLeft, ChevronRight, ExternalLink, Info, Radio, RefreshCw } from 'lucide-vue-next'
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
 
 import { Button } from '@/shared/ui/button'
 import { Skeleton } from '@/shared/ui/skeleton'
@@ -64,15 +64,21 @@ function cardScrollStyle(index: number) {
   }
 }
 
-const brokenAvatars = ref<Record<number, boolean>>({})
+const brokenAvatars = ref<Record<string, boolean>>({})
+const docVisibility = useDocumentVisibility()
+const isInView = ref(true)
+const nowMs = ref(Date.now())
+let durationTicker: ReturnType<typeof setInterval> | null = null
 
 function getAvatarSrc(room: IndexStreamerModel) {
-  if (!room.avatar || brokenAvatars.value[room.roomId]) return ''
-  return `${room.avatar}@96w`
+  if (!room.avatar) return ''
+  const src = `${room.avatar}@96w`
+  return brokenAvatars.value[src] ? '' : src
 }
 
-function markAvatarBroken(roomId: number) {
-  brokenAvatars.value[roomId] = true
+function markAvatarBroken(room: IndexStreamerModel) {
+  if (!room.avatar) return
+  brokenAvatars.value[`${room.avatar}@96w`] = true
 }
 
 function getAvatarInitial(room: IndexStreamerModel) {
@@ -113,7 +119,7 @@ function getRoomTitle(room: IndexStreamerModel) {
 function getRoomSubline(room: IndexStreamerModel) {
   const area = [room.parentArea, room.area].filter(Boolean).join(' · ')
   if (room.isStreaming && room.liveStartedAt) {
-    const duration = formatDurationSeconds(Date.now() / 1000 - room.liveStartedAt)
+    const duration = formatDurationSeconds(nowMs.value / 1000 - room.liveStartedAt)
     return area ? `${area} · ${duration}` : duration
   }
   if (hasReserve(room)) {
@@ -121,6 +127,26 @@ function getRoomSubline(room: IndexStreamerModel) {
     return area ? `${area} · ${when}` : when
   }
   return area
+}
+
+function syncDurationTicker() {
+  const shouldTick =
+    isInView.value &&
+    docVisibility.value === 'visible' &&
+    props.streamers.some((item) => item.isStreaming && item.liveStartedAt > 0)
+  if (!shouldTick) {
+    if (durationTicker) {
+      clearInterval(durationTicker)
+      durationTicker = null
+    }
+    return
+  }
+  nowMs.value = Date.now()
+  if (!durationTicker) {
+    durationTicker = setInterval(() => {
+      nowMs.value = Date.now()
+    }, 1000)
+  }
 }
 
 function hasRealCover(room: IndexStreamerModel) {
@@ -133,7 +159,11 @@ function getRoomCoverSrc(room: IndexStreamerModel) {
 
 function updateScrollState() {
   const scroller = roomsScroller.value
-  if (!scroller) return
+  if (!scroller) {
+    canScrollLeft.value = false
+    canScrollRight.value = false
+    return
+  }
   canScrollLeft.value = scroller.scrollLeft > 2
   canScrollRight.value = scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 2
 }
@@ -147,7 +177,13 @@ function scrollRooms(direction: -1 | 1) {
   })
 }
 
+useIntersectionObserver(sectionEl, ([entry]) => {
+  isInView.value = entry?.isIntersecting ?? true
+})
+
 useResizeObserver(roomsScroller, updateScrollState)
+
+watch([isInView, docVisibility, liveCount], syncDurationTicker)
 
 watch(
   () => props.streamers,
@@ -155,8 +191,15 @@ watch(
     await nextTick()
     roomsScroller.value?.scrollTo({ left: 0, behavior: props.isReduced ? 'auto' : 'smooth' })
     updateScrollState()
+    syncDurationTicker()
   },
 )
+
+onMounted(syncDurationTicker)
+
+onBeforeUnmount(() => {
+  if (durationTicker) clearInterval(durationTicker)
+})
 </script>
 
 <template>
@@ -311,9 +354,39 @@ watch(
         </Button>
       </div>
 
+      <!-- 成功返回空列表 -->
+      <div
+        v-else-if="!streamers.length"
+        class="mt-8 flex flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-card/80 py-12 text-center"
+      >
+        <p class="text-sm text-muted-foreground">当前暂无公开展示中的主播，可前往直播目录查看全部开播动态。</p>
+        <Button
+          variant="outline"
+          as-child
+        >
+          <RouterLink :to="{ name: 'live-directory' }">浏览全部直播</RouterLink>
+        </Button>
+      </div>
+
+      <!-- 刷新失败内联提示（保留旧列表） -->
+      <div
+        v-if="hasError && streamers.length"
+        role="status"
+        class="mt-6 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/8 px-3 py-2 text-xs text-amber-700 dark:text-amber-300"
+      >
+        <span>列表刷新失败，当前展示上次同步的直播状态。</span>
+        <button
+          type="button"
+          class="font-semibold underline underline-offset-4 hover:opacity-80 cursor-pointer"
+          @click="emit('refresh')"
+        >
+          重试
+        </button>
+      </div>
+
       <!-- 大画幅主播卡片横向滚栏 -->
       <div
-        v-else-if="streamers.length"
+        v-if="streamers.length"
         class="mt-8"
       >
         <div
@@ -336,10 +409,8 @@ watch(
               class="shrink-0 will-change-transform"
               :style="cardScrollStyle(idx)"
             >
-              <div
-                role="link"
-                tabindex="0"
-                class="streamer-card group relative flex h-full w-[288px] sm:w-[312px] cursor-pointer flex-col overflow-hidden rounded-2xl border bg-card/95 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              <article
+                class="streamer-card group relative flex h-full w-[288px] sm:w-[312px] flex-col overflow-hidden rounded-2xl border bg-card/95 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
                 :class="
                   room.isStreaming
                     ? 'border-pink-400/55 hover:border-pink-400 shadow-sm shadow-pink-500/10'
@@ -347,121 +418,124 @@ watch(
                       ? 'border-amber-400/50 hover:border-amber-400 shadow-sm shadow-amber-500/10'
                       : 'border-border/90 hover:border-brand/60'
                 "
-                @click="router.push(`/@${room.name}`)"
-                @keydown.enter="router.push(`/@${room.name}`)"
               >
-              <!-- 16:9 清晰直播封面画幅 -->
-              <div class="relative aspect-[16/9] w-full overflow-hidden bg-muted">
-                <img
-                  v-if="getRoomCoverSrc(room)"
-                  class="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
-                  :class="hasRealCover(room) ? '' : 'scale-110 blur-[6px] brightness-[0.82]'"
-                  :src="getRoomCoverSrc(room)"
-                  referrerpolicy="no-referrer"
-                  loading="lazy"
-                  :alt="`${room.uname || room.name} 直播封面`"
-                />
-                <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-black/25" />
-
-                <!-- 左上角状态标签 -->
-                <div class="absolute top-3 left-3 flex items-center gap-1.5">
-                  <span
-                    class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold backdrop-blur-md"
-                    :class="
-                      room.isStreaming
-                        ? 'bg-pink-500/90 text-white shadow-sm'
-                        : hasReserve(room)
-                          ? 'bg-amber-500/90 text-white shadow-sm'
-                          : 'bg-black/55 text-white/85'
-                    "
-                  >
-                    <span
-                      v-if="room.isStreaming"
-                      class="size-1.5 rounded-full bg-white"
-                      :class="{ 'animate-pulse': !isReduced }"
+                <!-- 主链接：覆盖封面与资料区，不与右上角外链嵌套 -->
+                <RouterLink
+                  :to="`/@${room.name}`"
+                  class="flex flex-1 flex-col focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                >
+                  <!-- 16:9 清晰直播封面画幅 -->
+                  <div class="relative aspect-[16/9] w-full overflow-hidden bg-muted">
+                    <img
+                      v-if="getRoomCoverSrc(room)"
+                      class="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
+                      :class="hasRealCover(room) ? '' : 'scale-110 blur-[6px] brightness-[0.82]'"
+                      :src="getRoomCoverSrc(room)"
+                      referrerpolicy="no-referrer"
+                      loading="lazy"
+                      :alt="`${room.uname || room.name} 直播封面`"
                     />
-                    {{ getRoomStatus(room) }}
-                  </span>
-                </div>
+                    <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-black/25" />
 
-                <!-- 右上角直达 B 站直播间 -->
+                    <!-- 左上角状态标签 -->
+                    <div class="absolute top-3 left-3 flex items-center gap-1.5">
+                      <span
+                        class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold backdrop-blur-md"
+                        :class="
+                          room.isStreaming
+                            ? 'bg-pink-500/90 text-white shadow-sm'
+                            : hasReserve(room)
+                              ? 'bg-amber-500/90 text-white shadow-sm'
+                              : 'bg-black/55 text-white/85'
+                        "
+                      >
+                        <span
+                          v-if="room.isStreaming"
+                          class="size-1.5 rounded-full bg-white"
+                          :class="{ 'animate-pulse': !isReduced }"
+                        />
+                        {{ getRoomStatus(room) }}
+                      </span>
+                    </div>
+
+                    <!-- 封面底部分区/时长 -->
+                    <div
+                      v-if="getRoomSubline(room)"
+                      class="absolute right-3 bottom-2.5 left-3 truncate text-[11px] font-medium text-white/90 tabular-nums"
+                    >
+                      {{ getRoomSubline(room) }}
+                    </div>
+                  </div>
+
+                  <!-- 下半区：主播头像、昵称与标题 -->
+                  <div class="relative flex flex-1 items-start gap-3 p-4">
+                    <img
+                      v-if="getAvatarSrc(room)"
+                      class="size-11 shrink-0 rounded-full object-cover ring-2"
+                      :class="
+                        room.isStreaming
+                          ? 'ring-pink-400'
+                          : hasReserve(room)
+                            ? 'ring-amber-400'
+                            : 'ring-border'
+                      "
+                      :src="getAvatarSrc(room)"
+                      referrerpolicy="no-referrer"
+                      loading="lazy"
+                      :alt="`${room.uname || room.name} 头像`"
+                      @error="markAvatarBroken(room)"
+                    />
+                    <span
+                      v-else
+                      class="flex size-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand/20 via-pink-500/15 to-amber-500/20 text-sm font-bold text-foreground ring-2"
+                      :class="
+                        room.isStreaming
+                          ? 'ring-pink-400'
+                          : hasReserve(room)
+                            ? 'ring-amber-400'
+                            : 'ring-border'
+                      "
+                      aria-hidden="true"
+                    >
+                      {{ getAvatarInitial(room) }}
+                    </span>
+
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center justify-between gap-2">
+                        <div class="truncate text-sm font-bold text-foreground">
+                          {{ room.uname || room.name }}
+                        </div>
+                        <ArrowUpRight class="size-4 shrink-0 text-muted-foreground/50 transition-all duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-brand" />
+                      </div>
+                      <p class="mt-1 line-clamp-1 text-xs leading-relaxed text-muted-foreground">
+                        {{ getRoomTitle(room) }}
+                      </p>
+                    </div>
+
+                    <!-- 悬停底部温暖光条 -->
+                    <span
+                      class="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-left scale-x-0 bg-gradient-to-r from-brand via-pink-400 to-amber-400 transition-transform duration-300 group-hover:scale-x-100"
+                      aria-hidden="true"
+                    />
+                  </div>
+                </RouterLink>
+
+                <!-- 独立并列外链：直达 B 站直播间 -->
                 <Tooltip>
                   <TooltipTrigger as-child>
                     <a
-                      class="absolute top-3 right-3 flex size-8 items-center justify-center rounded-full bg-black/45 text-white/90 backdrop-blur-md transition-colors hover:bg-brand hover:text-brand-foreground"
+                      class="absolute top-3 right-3 z-10 flex size-8 items-center justify-center rounded-full bg-black/45 text-white/90 backdrop-blur-md transition-colors hover:bg-brand hover:text-brand-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                       :href="`https://live.bilibili.com/${room.roomId}`"
                       target="_blank"
                       rel="noreferrer"
-                      :aria-label="hasReserve(room) ? '打开直播间预告' : '打开 B 站直播间'"
-                      @click.stop
+                      :aria-label="`打开 ${room.uname || room.name} 的${hasReserve(room) ? '直播间预告' : ' B 站直播间'}`"
                     >
                       <ExternalLink class="size-3.5" />
                     </a>
                   </TooltipTrigger>
                   <TooltipContent>{{ hasReserve(room) ? '打开直播间预告' : '打开 B 站直播间' }}</TooltipContent>
                 </Tooltip>
-
-                <!-- 封面底部分区/时长 -->
-                <div
-                  v-if="getRoomSubline(room)"
-                  class="absolute right-3 bottom-2.5 left-3 truncate text-[11px] font-medium text-white/90 tabular-nums"
-                >
-                  {{ getRoomSubline(room) }}
-                </div>
-              </div>
-
-              <!-- 下半区：主播头像、昵称与标题 -->
-              <div class="relative flex flex-1 items-start gap-3 p-4">
-                <img
-                  v-if="getAvatarSrc(room)"
-                  class="size-11 shrink-0 rounded-full object-cover ring-2"
-                  :class="
-                    room.isStreaming
-                      ? 'ring-pink-400'
-                      : hasReserve(room)
-                        ? 'ring-amber-400'
-                        : 'ring-border'
-                  "
-                  :src="getAvatarSrc(room)"
-                  referrerpolicy="no-referrer"
-                  loading="lazy"
-                  :alt="`${room.uname || room.name} 头像`"
-                  @error="markAvatarBroken(room.roomId)"
-                />
-                <span
-                  v-else
-                  class="flex size-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand/20 via-pink-500/15 to-amber-500/20 text-sm font-bold text-foreground ring-2"
-                  :class="
-                    room.isStreaming
-                      ? 'ring-pink-400'
-                      : hasReserve(room)
-                        ? 'ring-amber-400'
-                        : 'ring-border'
-                  "
-                  aria-hidden="true"
-                >
-                  {{ getAvatarInitial(room) }}
-                </span>
-
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-center justify-between gap-2">
-                    <div class="truncate text-sm font-bold text-foreground">
-                      {{ room.uname || room.name }}
-                    </div>
-                    <ArrowUpRight class="size-4 shrink-0 text-muted-foreground/50 transition-all duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-brand" />
-                  </div>
-                  <p class="mt-1 line-clamp-1 text-xs leading-relaxed text-muted-foreground">
-                    {{ getRoomTitle(room) }}
-                  </p>
-                </div>
-
-                <!-- 悬停底部温暖光条 -->
-                <span
-                  class="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-left scale-x-0 bg-gradient-to-r from-brand via-pink-400 to-amber-400 transition-transform duration-300 group-hover:scale-x-100"
-                  aria-hidden="true"
-                />
-              </div>
-              </div>
+              </article>
             </div>
           </div>
         </div>
@@ -470,14 +544,12 @@ watch(
           <Info class="size-3.5 shrink-0" />
           <span>
             不想展示在首页？可前往
-            <Button
-              variant="link"
-              size="xs"
-              class="h-auto p-0 inline font-normal text-xs"
-              @click="router.push({ name: 'manage-userPageBuilder', query: { mode: 'legacy' } })"
+            <RouterLink
+              :to="{ name: 'manage-userPageBuilder', query: { mode: 'legacy' } }"
+              class="text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground"
             >
               主页设置（允许展示在主页）
-            </Button>
+            </RouterLink>
             随时关闭。
           </span>
         </div>

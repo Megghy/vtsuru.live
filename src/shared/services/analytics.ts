@@ -7,12 +7,27 @@ import { isTauri } from '@/shared/config'
 const POSTHOG_KEY =
   import.meta.env.VITE_POSTHOG_KEY?.trim() || 'phc_xoWy9iMXuhtqNAiw6hguyrjvGmy9KnXXSAWZpWBdpS76'
 const POSTHOG_HOST = import.meta.env.VITE_POSTHOG_HOST?.trim() || 'https://us.i.posthog.com'
+const UMAMI_SCRIPT_URL = import.meta.env.VITE_UMAMI_SCRIPT_URL?.trim() || ''
+const UMAMI_WEBSITE_ID = import.meta.env.VITE_UMAMI_WEBSITE_ID?.trim() || ''
+const ATTRIBUTION_STORAGE_KEY = 'vtsuru_growth_attribution_v1'
+
+interface UmamiTracker {
+  track: (event?: string | Record<string, unknown>, data?: Record<string, unknown>) => void
+}
+
+declare global {
+  interface Window {
+    umami?: UmamiTracker
+  }
+}
 
 type AnalyticsPropValue = string | number | boolean | null | string[]
 export type AnalyticsEventProps = Record<string, AnalyticsPropValue | undefined>
 
 let posthogClient: PostHog | null = null
 let initPromise: Promise<PostHog | null> | null = null
+let umamiScriptInjected = false
+let cachedAttribution: Record<string, string> | null = null
 let lastIdentifiedKey: string | null = null
 let pendingIdentifyAccount: ResponseAccountInfo | null = null
 let lastPageKey = ''
@@ -26,6 +41,7 @@ const ROUTE_FEATURE_MAP: Record<string, { feature: string; label: string; sectio
   'manage-userPageBuilder': { feature: 'user-page-builder', label: '主页装修', section: 'manage' },
   'manage-obsSceneEditor': { feature: 'obs-scene-editor', label: 'OBS 场景编辑器', section: 'manage' },
   'manage-obsStore': { feature: 'obs-store', label: 'OBS 组件库', section: 'manage' },
+  'obs-store-index': { feature: 'obs-store-public', label: 'OBS 组件商店（公开）', section: 'obs-store-public' },
   'manage-danmuji': { feature: 'danmuji', label: '弹幕机', section: 'manage' },
   'manage-questionBox': { feature: 'question-box', label: '提问箱', section: 'manage' },
   'manage-songList': { feature: 'song-list', label: '歌单', section: 'manage' },
@@ -51,13 +67,81 @@ const ROUTE_FEATURE_MAP: Record<string, { feature: string; label: string; sectio
   'org-detail': { feature: 'org', label: '组织', section: 'org' },
 }
 
-function canInitPostHog(): boolean {
-  if (typeof window === 'undefined' || !POSTHOG_KEY) return false
+function isAnalyticsHostAllowed(): boolean {
+  if (typeof window === 'undefined') return false
   if (import.meta.env.VITE_POSTHOG_ENABLE_DEV === 'true') return true
   if (import.meta.env.DEV || import.meta.env.MODE === 'development') return false
   const host = window.location.hostname
   if (host === 'localhost' || host === '127.0.0.1') return false
   return true
+}
+
+function canInitPostHog(): boolean {
+  return Boolean(POSTHOG_KEY) && isAnalyticsHostAllowed()
+}
+
+function canInitUmami(): boolean {
+  return Boolean(UMAMI_SCRIPT_URL && UMAMI_WEBSITE_ID) && isAnalyticsHostAllowed()
+}
+
+function ensureUmamiLoaded() {
+  if (umamiScriptInjected || !canInitUmami() || typeof document === 'undefined') return
+  umamiScriptInjected = true
+  const script = document.createElement('script')
+  script.defer = true
+  script.src = UMAMI_SCRIPT_URL
+  script.dataset.websiteId = UMAMI_WEBSITE_ID
+  script.dataset.autoTrack = 'false'
+  document.head.appendChild(script)
+}
+
+function readFirstTouchAttribution(): Record<string, string> {
+  if (cachedAttribution) return cachedAttribution
+  if (typeof window === 'undefined') return {}
+
+  let stored: Record<string, string> = {}
+  try {
+    const raw = window.sessionStorage.getItem(ATTRIBUTION_STORAGE_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (parsed && typeof parsed === 'object') stored = parsed as Record<string, string>
+    }
+  } catch {
+    // 忽略隐私模式下 sessionStorage 访问异常
+  }
+
+  const next: Record<string, string> = { ...stored }
+  const params = new URLSearchParams(window.location.search)
+  for (const key of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'] as const) {
+    if (next[key]) continue
+    const value = params.get(key)?.trim()
+    if (value) next[key] = value
+  }
+  if (!next.landing_path) {
+    next.landing_path = window.location.pathname
+  }
+  if (!next.referrer_domain && document.referrer) {
+    try {
+      const refUrl = new URL(document.referrer)
+      if (refUrl.hostname && refUrl.hostname !== window.location.hostname) {
+        next.referrer_domain = refUrl.hostname
+      }
+    } catch {
+      // 忽略非法 referrer URL
+    }
+  }
+
+  cachedAttribution = next
+  try {
+    window.sessionStorage.setItem(ATTRIBUTION_STORAGE_KEY, JSON.stringify(next))
+  } catch {
+    // 忽略存储配额或隐私模式异常
+  }
+  return next
+}
+
+export function getGrowthAttribution(): Record<string, string> {
+  return { ...readFirstTouchAttribution() }
 }
 
 function sanitizeProps(props: AnalyticsEventProps): Record<string, AnalyticsPropValue> {
@@ -87,6 +171,8 @@ function applyIdentify(client: PostHog, account: ResponseAccountInfo) {
 }
 
 export function initAnalytics(): Promise<PostHog | null> {
+  readFirstTouchAttribution()
+  ensureUmamiLoaded()
   if (posthogClient) return Promise.resolve(posthogClient)
   if (initPromise) return initPromise
   if (!canInitPostHog()) return Promise.resolve(null)
@@ -143,8 +229,15 @@ export function resetAnalyticsUser() {
 }
 
 export function captureAnalyticsEvent(event: string, props: AnalyticsEventProps = {}) {
-  if (!canInitPostHog()) return
   const cleanProps = sanitizeProps(props)
+  if (canInitUmami() && typeof window !== 'undefined' && window.umami && event !== '$pageview') {
+    try {
+      window.umami.track(event, cleanProps)
+    } catch {
+      // 忽略第三方脚本异常
+    }
+  }
+  if (!canInitPostHog()) return
   if (posthogClient) {
     posthogClient.capture(event, cleanProps)
     return
@@ -154,12 +247,35 @@ export function captureAnalyticsEvent(event: string, props: AnalyticsEventProps 
   }
 }
 
+export function trackGrowthEvent(event: string, props: AnalyticsEventProps = {}) {
+  captureAnalyticsEvent(event, {
+    ...readFirstTouchAttribution(),
+    ...props,
+  })
+}
+
+function getQueryComponentSlug(to: RouteLocationNormalized): string {
+  const raw = to.query.component ?? to.query.active
+  const value = Array.isArray(raw) ? raw[0] : raw
+  return typeof value === 'string' ? value.trim() : ''
+}
+
 function resolveRouteFeature(to: RouteLocationNormalized): {
   feature?: string
   label?: string
   section: string
 } {
   const routeName = to.name?.toString() ?? ''
+  if (routeName === 'obs-store-index' || routeName === 'manage-obsStore') {
+    const componentSlug = getQueryComponentSlug(to)
+    if (componentSlug) {
+      return {
+        feature: `obs-widget:${componentSlug}`,
+        label: componentSlug,
+        section: routeName === 'obs-store-index' ? 'obs-store-public' : 'manage',
+      }
+    }
+  }
   const parentName = typeof to.meta.parent === 'string' ? to.meta.parent : ''
   const matched = ROUTE_FEATURE_MAP[routeName] ?? ROUTE_FEATURE_MAP[parentName]
   if (matched) return matched
@@ -206,16 +322,34 @@ function resolveRouteFeature(to: RouteLocationNormalized): {
 }
 
 export function trackPageView(to: RouteLocationNormalized) {
-  if (typeof window === 'undefined' || !canInitPostHog()) return
+  if (typeof window === 'undefined') return
+  const attribution = readFirstTouchAttribution()
+  const hasPostHog = canInitPostHog()
+  const hasUmami = canInitUmami()
+  if (!hasPostHog && !hasUmami) return
 
-  const pageKey = `${to.path}|${to.name?.toString() ?? ''}`
+  const routeName = to.name?.toString() || undefined
+  const componentSlug =
+    routeName === 'obs-store-index' || routeName === 'manage-obsStore' ? getQueryComponentSlug(to) : ''
+  const pageKey = `${to.path}|${routeName ?? ''}|${componentSlug}`
   if (pageKey === lastPageKey) return
   lastPageKey = pageKey
 
   const resolved = resolveRouteFeature(to)
-  const routeName = to.name?.toString() || undefined
   const title = typeof to.meta.title === 'string' ? to.meta.title : undefined
   const tauri = isTauri()
+
+  if (hasUmami && window.umami) {
+    try {
+      const safeUrl = componentSlug ? `${to.path}?component=${encodeURIComponent(componentSlug)}` : to.path
+      window.umami.track({
+        url: safeUrl,
+        title: document.title || title || to.path,
+      })
+    } catch {
+      // 忽略第三方脚本异常
+    }
+  }
 
   captureAnalyticsEvent('$pageview', {
     $current_url: window.location.href,
@@ -224,6 +358,7 @@ export function trackPageView(to: RouteLocationNormalized) {
     section: resolved.section,
     feature: resolved.feature,
     is_tauri: tauri,
+    ...attribution,
   })
 
   if (resolved.feature) {
@@ -233,6 +368,7 @@ export function trackPageView(to: RouteLocationNormalized) {
       section: resolved.section,
       route_name: routeName,
       is_tauri: tauri,
+      ...attribution,
     })
   }
 }

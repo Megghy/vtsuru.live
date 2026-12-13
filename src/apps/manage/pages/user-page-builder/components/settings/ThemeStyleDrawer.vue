@@ -10,6 +10,7 @@ import {
   SITE_TEMPLATES,
   type SiteTemplateId,
 } from '@/domains/user-page/site-templates/registry'
+import { resolveGlobalUserPageTheme, USER_PAGE_THEME_KEYS } from '@/domains/user-page/themeConfig'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { ColorPicker } from '@/shared/ui/color-picker'
@@ -88,20 +89,26 @@ const PAGE_BG_LEGACY_KEYS = [
   'pageBackgroundScrimStrength',
 ] as const
 
-function cleanupLegacyProjectTheme() {
-  const project = editor.currentProject.value
+function cleanupLegacyProjectTheme(project = editor.currentProject.value) {
   if (project?.theme && Object.keys(project.theme).length === 0) {
     delete project.theme
   }
 }
 
-function stripLegacyProjectBackgroundKeys() {
-  const projectTheme = editor.currentProject.value?.theme as Record<string, any> | undefined
+function stripLegacyProjectBackgroundKeys(project = editor.currentProject.value) {
+  const projectTheme = project?.theme as Record<string, any> | undefined
   if (!projectTheme) return
   PAGE_BG_LEGACY_KEYS.forEach((key) => {
     delete projectTheme[key]
   })
-  cleanupLegacyProjectTheme()
+  cleanupLegacyProjectTheme(project)
+}
+
+function stripLegacyHomeBackgroundKeys() {
+  const home = editor.settings.value.home
+  if (!home) return
+  if (home.background) delete home.background
+  if (home.mode === 'block') stripLegacyProjectBackgroundKeys(home.block)
 }
 
 function readPageThemeObject() {
@@ -111,7 +118,33 @@ function readPageThemeObject() {
   return { ...projectTheme, ...pageTheme }
 }
 
-// --- 数据 Target 统一适配（页级统一写入 page.theme / page.background，兼容所有页面模式） ---
+function readGlobalThemeObject() {
+  const resolved = resolveGlobalUserPageTheme(editor.settings.value)
+  return Object.keys(resolved).length > 0 ? resolved : undefined
+}
+
+function migrateLegacyHomeThemeToGlobal(globalTheme: Record<string, any>) {
+  const home = editor.settings.value.home
+  if (!home) return
+  const homeTheme = home.theme as Record<string, any> | undefined
+  if (homeTheme) {
+    for (const key of USER_PAGE_THEME_KEYS) {
+      if (globalTheme[key] === undefined && homeTheme[key] !== undefined) globalTheme[key] = homeTheme[key]
+      delete homeTheme[key]
+    }
+    if (Object.keys(homeTheme).length === 0) delete home.theme
+  }
+  const homeBlockTheme = home.mode === 'block' ? (home.block?.theme as Record<string, any> | undefined) : undefined
+  if (homeBlockTheme) {
+    for (const key of USER_PAGE_THEME_KEYS) {
+      if (globalTheme[key] === undefined && homeBlockTheme[key] !== undefined) globalTheme[key] = homeBlockTheme[key]
+      delete homeBlockTheme[key]
+    }
+    cleanupLegacyProjectTheme(home.block)
+  }
+}
+
+// --- 数据 Target 统一适配（页级统一写入 page.theme / page.background，全局迁移清理旧版 home.block.theme） ---
 function ensureCurrentTheme(): Record<string, any> {
   if (isPageScope.value) {
     const pageTheme = (editor.currentPage.value.theme ??= {}) as Record<string, any>
@@ -126,7 +159,9 @@ function ensureCurrentTheme(): Record<string, any> {
     }
     return pageTheme
   }
-  return (editor.settings.value.theme ??= {}) as Record<string, any>
+  const globalTheme = (editor.settings.value.theme ??= {}) as Record<string, any>
+  migrateLegacyHomeThemeToGlobal(globalTheme)
+  return globalTheme
 }
 
 function cleanupCurrentTheme() {
@@ -142,6 +177,9 @@ function cleanupCurrentTheme() {
   if (theme && Object.keys(theme).length === 0) {
     delete editor.settings.value.theme
   }
+  const home = editor.settings.value.home
+  if (home?.theme && Object.keys(home.theme).length === 0) delete home.theme
+  if (home?.mode === 'block') cleanupLegacyProjectTheme(home.block)
 }
 
 function deleteThemeKey(key: string) {
@@ -152,6 +190,9 @@ function deleteThemeKey(key: string) {
     return
   }
   if (editor.settings.value.theme) delete (editor.settings.value.theme as Record<string, any>)[key]
+  const home = editor.settings.value.home
+  if (home?.theme) delete (home.theme as Record<string, any>)[key]
+  if (home?.mode === 'block' && home.block?.theme) delete (home.block.theme as Record<string, any>)[key]
   cleanupCurrentTheme()
 }
 
@@ -186,29 +227,61 @@ const backgroundTarget = computed<BackgroundSettingsTarget>(() => {
     }
   }
   return {
-    get: () => editor.settings.value.background as Record<string, any> | undefined,
-    ensure: () => (editor.settings.value.background ??= {}) as Record<string, any>,
-    uploadImage: editor.triggerUploadGlobalBackground,
-    clearImage: editor.clearGlobalBackgroundImageFile,
+    get: () => {
+      const globalBg = editor.settings.value.background as Record<string, any> | undefined
+      if (globalBg && typeof globalBg.pageBackgroundType === 'string') return globalBg
+      const home = editor.settings.value.home
+      const homeBg = home?.background as Record<string, any> | undefined
+      if (homeBg && typeof homeBg.pageBackgroundType === 'string') return homeBg
+      const legacyHomeBlock =
+        home?.mode === 'block' ? (home.block?.theme as Record<string, any> | undefined) : undefined
+      return legacyHomeBlock?.pageBackgroundType ? legacyHomeBlock : globalBg
+    },
+    ensure: () => {
+      const globalBg = (editor.settings.value.background ??= {}) as Record<string, any>
+      const home = editor.settings.value.home
+      const legacySources = [
+        home?.background as Record<string, any> | undefined,
+        home?.mode === 'block' ? (home.block?.theme as Record<string, any> | undefined) : undefined,
+      ]
+      for (const source of legacySources) {
+        if (!source) continue
+        PAGE_BG_LEGACY_KEYS.forEach((key) => {
+          if (globalBg[key] === undefined && source[key] !== undefined) globalBg[key] = source[key]
+        })
+      }
+      stripLegacyHomeBackgroundKeys()
+      return globalBg
+    },
+    uploadImage: () => {
+      stripLegacyHomeBackgroundKeys()
+      editor.triggerUploadGlobalBackground()
+    },
+    clearImage: () => {
+      editor.clearGlobalBackgroundImageFile()
+      stripLegacyHomeBackgroundKeys()
+    },
   }
 })
 
 const textColorTarget = computed<ThemeTextColorTarget>(() => ({
-  get: () => (isPageScope.value ? readPageThemeObject() : editor.settings.value.theme),
+  get: () => (isPageScope.value ? readPageThemeObject() : readGlobalThemeObject()),
   ensure: ensureCurrentTheme,
+  remove: deleteThemeKey,
   cleanup: cleanupCurrentTheme,
 }))
 
 const appearanceTarget = computed<ThemeAppearanceTarget>(() => ({
-  get: () => (isPageScope.value ? readPageThemeObject() : editor.settings.value.theme),
+  get: () => (isPageScope.value ? readPageThemeObject() : readGlobalThemeObject()),
   ensure: ensureCurrentTheme,
+  remove: deleteThemeKey,
   cleanup: cleanupCurrentTheme,
 }))
 
 function getThemeField(key: 'primaryColor' | 'backgroundColor') {
   return computed<string | undefined>({
     get: () => {
-      const theme = isPageScope.value ? readPageThemeObject() : editor.settings.value.theme
+      const theme = isPageScope.value ? readPageThemeObject() : readGlobalThemeObject()
       return typeof theme?.[key] === 'string' ? theme[key] : undefined
     },
     set: (value) => {
@@ -223,7 +296,7 @@ const backgroundColor = getThemeField('backgroundColor')
 
 const themeMode = computed<'auto' | 'light' | 'dark'>({
   get: () => {
-    const theme = isPageScope.value ? readPageThemeObject() : editor.settings.value.theme
+    const theme = isPageScope.value ? readPageThemeObject() : readGlobalThemeObject()
     const mode = theme?.pageThemeMode
     return mode === 'light' || mode === 'dark' ? mode : 'auto'
   },
@@ -381,6 +454,13 @@ function clearCurrentTheme() {
     return
   }
   delete editor.settings.value.theme
+  const home = editor.settings.value.home
+  if (home?.theme) delete home.theme
+  if (home?.mode === 'block' && home.block?.theme) {
+    const blockTheme = home.block.theme as Record<string, any>
+    for (const key of USER_PAGE_THEME_KEYS) delete blockTheme[key]
+    cleanupLegacyProjectTheme(home.block)
+  }
   message.success('已清空全局主题配置')
 }
 </script>

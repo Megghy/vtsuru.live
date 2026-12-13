@@ -1,2 +1,6 @@
 User-agent: *
-Disallow:
+Disallow: /manage/
+Disallow: /api/
+
+Sitemap: https://vtsuru.live/sitemap.xml
+

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useClipboard } from '@vueuse/core'
-import { ArrowLeft, Check, Copy, ExternalLink } from 'lucide-vue-next'
+import { ArrowLeft, Check, Copy, ExternalLink, LogIn } from 'lucide-vue-next'
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
@@ -19,6 +19,8 @@ import { getCategoryMeta } from '@/apps/obs-store/registry'
 import type { ObsComponentDefinition } from '@/apps/obs-store/registry'
 import { parseObsSyncChannel, resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
 import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
+import { trackGrowthEvent } from '@/shared/services/analytics'
+import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Separator } from '@/shared/ui/separator'
@@ -28,11 +30,13 @@ import { SimpleTooltip } from '@/shared/ui/tooltip'
 const props = defineProps<{
   component: ObsComponentDefinition
   channelId?: string
+  guestPreview?: boolean
 }>()
 
 const emit = defineEmits<{
   back: []
   changeChannel: [channel: string]
+  requestLogin: [reason?: string]
 }>()
 
 const activeComponentLoader = shallowRef<ReturnType<typeof defineAsyncComponent> | null>(null)
@@ -181,7 +185,7 @@ function createTestDispatcher(id: string): (kind: TestEvent) => boolean {
 
 const dispatchTest = createTestDispatcher(props.component.id)
 function testEvent(kind: TestEvent) {
-  if (!account.value.id) {
+  if (!account.value.id && !props.guestPreview) {
     toast.info('请登录后测试频道联动')
     return
   }
@@ -189,8 +193,14 @@ function testEvent(kind: TestEvent) {
     toast.info(props.component.id === 'goal' ? '此事件不推进当前目标' : '该组件未绑定此类直播事件')
     return
   }
+  if (props.guestPreview) {
+    toast.success(`已在本地预览中触发${events[kind].label.slice(2)}`)
+    return
+  }
   toast.success(`已向频道 ${channelId.value} 发送${events[kind].label.slice(2)}测试`)
 }
+
+const needsLoginForObsUrl = computed(() => Boolean(props.guestPreview && props.component.requiresAccount && !account.value.id))
 
 const absoluteObsUrl = computed(() => {
   if (!props.component.obsPath || typeof window === 'undefined') return ''
@@ -204,6 +214,15 @@ const absoluteObsUrl = computed(() => {
 })
 
 async function handleCopy() {
+  if (needsLoginForObsUrl.value) {
+    trackGrowthEvent('obs_store_auth_prompt', {
+      component: props.component.id,
+      trigger: 'workbench_copy',
+    })
+    emit('requestLogin', 'copy_url')
+    return
+  }
+
   if (!absoluteObsUrl.value) {
     toast.warning(props.component.requiresAccount ? '请登录后生成 OBS 浏览器源链接' : '当前组件暂不可用')
     return
@@ -217,6 +236,11 @@ async function handleCopy() {
   try {
     await copy(absoluteObsUrl.value)
     copied.value = true
+    trackGrowthEvent('obs_store_copy_url', {
+      component: props.component.id,
+      source: 'workbench',
+      is_logged_in: Boolean(account.value.id),
+    })
     toast.success(`已复制 ${props.component.name} 的 OBS 浏览器源链接`)
     setTimeout(() => {
       copied.value = false
@@ -284,7 +308,7 @@ async function handleCopy() {
       <!-- 右侧：快捷工具与 OBS 链接操作 -->
       <div class="flex items-center gap-2 shrink-0">
         <AssistantTriggerButton
-          v-if="supportsAiConfig"
+          v-if="supportsAiConfig && !guestPreview"
           label="AI 配组件"
           tooltip="让 AI 读取当前组件配置，直接生成奖池、盲盒或目标进度方案并一键更新"
           :prompt="`请先读取我当前的「${props.component.name}」（${props.component.id}）组件配置，我想按下面的主题和预算调整：`"
@@ -305,29 +329,33 @@ async function handleCopy() {
 
         <SimpleTooltip
           v-if="props.component.obsPath && !props.component.managesOwnObsUrl"
-          content="复制直接粘贴进 OBS 浏览器源的完整 URL"
+          :content="needsLoginForObsUrl ? '登录后可云端保存配置并生成专属 OBS 浏览器源链接' : '复制直接粘贴进 OBS 浏览器源的完整 URL'"
         >
           <Button
-            variant="secondary"
+            :variant="needsLoginForObsUrl ? 'default' : 'secondary'"
             class="gap-1.5"
-            :disabled="!absoluteObsUrl"
+            :disabled="!needsLoginForObsUrl && !absoluteObsUrl"
             @click="handleCopy"
           >
+            <LogIn
+              v-if="needsLoginForObsUrl"
+              class="size-4"
+            />
             <Check
-              v-if="copied"
+              v-else-if="copied"
               class="size-4"
             />
             <Copy
               v-else
               class="size-4"
             />
-            <span class="hidden sm:inline">复制 OBS 源链接</span>
-            <span class="sm:hidden">复制链接</span>
+            <span class="hidden sm:inline">{{ needsLoginForObsUrl ? '登录获取 OBS 链接' : '复制 OBS 源链接' }}</span>
+            <span class="sm:hidden">{{ needsLoginForObsUrl ? '登录复制' : '复制链接' }}</span>
           </Button>
         </SimpleTooltip>
 
         <SimpleTooltip
-          v-if="props.component.obsPath && !props.component.managesOwnObsUrl"
+          v-if="props.component.obsPath && !props.component.managesOwnObsUrl && !needsLoginForObsUrl"
           content="在新标签页打开 OBS 浏览器源渲染画面"
         >
           <Button
@@ -348,7 +376,7 @@ async function handleCopy() {
         </SimpleTooltip>
 
         <SimpleTooltip
-          v-if="props.component.managePath"
+          v-if="props.component.managePath && !guestPreview"
           content="在新标签页打开独立全屏控制台"
         >
           <Button
@@ -369,12 +397,37 @@ async function handleCopy() {
       </div>
     </div>
 
+    <Alert
+      v-if="guestPreview"
+      class="border-brand/25 bg-brand/5"
+    >
+      <AlertDescription class="flex flex-wrap items-center justify-between gap-2.5 text-xs">
+        <span class="text-foreground">
+          当前为免登录交互预览，可直接调整参数并触发模拟动效；登录后即可云端保存配置并生成专属 OBS 浏览器源链接。
+        </span>
+        <Button
+          size="xs"
+          class="gap-1.5 shrink-0"
+          @click="
+            () => {
+              trackGrowthEvent('obs_store_auth_prompt', { component: props.component.id, trigger: 'workbench_banner' })
+              emit('requestLogin', 'banner')
+            }
+          "
+        >
+          <LogIn class="size-3.5" />
+          登录 / 免费注册
+        </Button>
+      </AlertDescription>
+    </Alert>
+
     <section
       class="panel-surface flex flex-wrap items-center gap-2 p-3"
       aria-label="直播事件联动测试"
     >
       <h2 class="text-xs font-semibold">直播事件联动测试</h2>
       <ObsChannelSwitcher
+        v-if="!guestPreview"
         v-model="channelDraft"
         button-label="切换测试频道"
         @submit="changeChannel"

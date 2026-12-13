@@ -1,7 +1,12 @@
 import type { Ref } from 'vue'
 import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, toValue, watch } from 'vue'
 
-import { getPageBackgroundCssVars, getUserPageThemeCssVars, resolvePageBackground } from '@/domains/user-page/background'
+import {
+  getPageBackgroundCssVars,
+  getUserPageThemeCssVars,
+  resolveGlobalUserPageBackground,
+  resolvePageBackground,
+} from '@/domains/user-page/background'
 import type { CustomHtmlTheme } from '@/domains/user-page/block/customHtmlRuntime'
 import { inspectCustomCss } from '@/domains/user-page/block/customHtmlRuntime'
 import type { BlockPageProject } from '@/domains/user-page/block/schema'
@@ -13,6 +18,7 @@ import {
   resolveSiteTemplateId,
 } from '@/domains/user-page/site-templates/registry'
 import { resolvePageThemeIsDark, resolveUserPageReadableAccent } from '@/domains/user-page/theme'
+import { pickUserPageThemeConfig, resolveGlobalUserPageTheme } from '@/domains/user-page/themeConfig'
 import type { UserPageConfig, UserPagesSettings } from '@/domains/user-page/types'
 import { buildSiteTokens } from '@/shared/config/theme/tokens'
 import { isDarkMode } from '@/shared/utils'
@@ -33,11 +39,19 @@ export function usePreviewThemeContext(options: UsePreviewThemeContextOptions) {
     const settings = options.settings()
     const page = options.currentPage()
     const project = options.currentProject()
+    const isHome = Boolean(settings && page && page === settings.home)
+    if (isHome) {
+      return mergeThemeWithSiteTemplate(
+        siteTemplateId.value,
+        pickUserPageThemeConfig(project?.theme) as Record<string, unknown>,
+        resolveGlobalUserPageTheme(settings) as Record<string, unknown>,
+      )
+    }
     return mergeThemeWithSiteTemplate(
       siteTemplateId.value,
-      settings?.theme as Record<string, unknown> | undefined,
-      page?.theme as Record<string, unknown> | undefined,
-      project?.theme as Record<string, unknown> | undefined,
+      resolveGlobalUserPageTheme(settings) as Record<string, unknown>,
+      pickUserPageThemeConfig(project?.theme) as Record<string, unknown>,
+      pickUserPageThemeConfig(page?.theme) as Record<string, unknown>,
     )
   })
 
@@ -57,7 +71,7 @@ export function usePreviewThemeContext(options: UsePreviewThemeContextOptions) {
     const project = options.currentProject()
     return (
       resolvePageBackground(page?.background) ??
-      resolvePageBackground(settings?.background) ??
+      resolveGlobalUserPageBackground(settings) ??
       resolvePageBackground(project?.theme)
     )
   })
@@ -66,7 +80,11 @@ export function usePreviewThemeContext(options: UsePreviewThemeContextOptions) {
   const bgVars = computed(() =>
     resolvedBackground.value ? getPageBackgroundCssVars(resolvedBackground.value, effectiveIsDark.value) : {},
   )
-  const uiVars = computed(() => getUserPageThemeCssVars(mergedTheme.value, effectiveIsDark.value, canvasColor.value))
+  const uiVars = computed(() =>
+    getUserPageThemeCssVars(mergedTheme.value, effectiveIsDark.value, canvasColor.value, {
+      hasPageBackground: Boolean(resolvedBackground.value),
+    }),
+  )
 
   const customHtmlTheme = computed<CustomHtmlTheme>(() => {
     const tokens = buildSiteTokens(effectiveIsDark.value)
@@ -81,7 +99,12 @@ export function usePreviewThemeContext(options: UsePreviewThemeContextOptions) {
       bgElevated: vars['--popover'] || tokens.elevated,
       border: vars['--border'] || tokens.borderColor,
       primary: rawPrimary,
-      primaryReadable: resolveUserPageReadableAccent(rawPrimary, backgroundColor, effectiveIsDark.value),
+      primaryReadable:
+        vars['--primary'] ||
+        resolveUserPageReadableAccent(rawPrimary, backgroundColor, effectiveIsDark.value, undefined, {
+          backdropColor: canvasColor.value,
+          hasPageBackground: Boolean(resolvedBackground.value),
+        }),
       radius: vars['--radius'] || tokens.radiusSurface,
       colorScheme: effectiveIsDark.value ? 'dark' : 'light',
     }

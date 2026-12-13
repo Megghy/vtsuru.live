@@ -14,6 +14,7 @@ import type { ResponseAccountInfo } from '@/api/generated/model'
 import { QueryRequestError } from '@/api/query'
 import CaptchaWidget from '@/domains/auth/CaptchaWidget.vue'
 import { refreshCaptcha, requestWithCaptchaRetry } from '@/shared/captcha'
+import { trackGrowthEvent } from '@/shared/services/analytics'
 import { Button } from '@/shared/ui/button'
 import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
@@ -348,6 +349,9 @@ async function onRegisterButtonClick() {
     }
 
     await finalizeAuthenticatedSession(data.data, '注册成功，请查收验证邮件')
+    trackGrowthEvent('account_register_success', {
+      source_route: route.name?.toString() || route.path,
+    })
   } catch (error) {
     handleRequestError('注册', error)
   } finally {
@@ -390,6 +394,9 @@ async function onLoginButtonClick() {
     }
 
     await finalizeAuthenticatedSession(data.data.token, `成功登录为 ${data.data.account.name}`)
+    trackGrowthEvent('account_login_success', {
+      source_route: route.name?.toString() || route.path,
+    })
   } catch (error) {
     handleRequestError('登录', error)
   } finally {

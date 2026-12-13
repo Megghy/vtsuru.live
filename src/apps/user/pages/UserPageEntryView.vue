@@ -3,7 +3,12 @@ import { computed, defineAsyncComponent, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import type { ResponseUserInfo } from '@/api/generated/model'
-import { getPageBackgroundCssVars, getUserPageThemeCssVars, resolvePageBackground } from '@/domains/user-page/background'
+import {
+  getPageBackgroundCssVars,
+  getUserPageThemeCssVars,
+  resolveGlobalUserPageBackground,
+  resolvePageBackground,
+} from '@/domains/user-page/background'
 import { validateRenderableBlockPageProject } from '@/domains/user-page/block/schema'
 import { usePageCanvasColor } from '@/domains/user-page/canvasColor'
 import { useGoogleFont } from '@/shared/fonts/googleFonts'
@@ -15,6 +20,7 @@ import {
   resolveSiteTemplateId,
 } from '@/domains/user-page/site-templates/registry'
 import { resolvePageThemeIsDark } from '@/domains/user-page/theme'
+import { pickUserPageThemeConfig, resolveGlobalUserPageTheme } from '@/domains/user-page/themeConfig'
 import type { BiliProfile, BiliProfileStatus, UserPageConfig } from '@/domains/user-page/types'
 import { provideThemeScope } from '@/shared/config/theme/scope'
 import { Button } from '@/shared/ui/button'
@@ -61,30 +67,34 @@ watch(blockValidation, (validation) => {
 const activeSiteTemplateId = computed(() => resolveSiteTemplateId(settings.value?.siteTemplate))
 const activeSiteTemplate = computed(() => getSiteTemplate(activeSiteTemplateId.value))
 
+const globalTheme = computed(() => resolveGlobalUserPageTheme(settings.value))
+
+const contentTheme = computed(() => {
+  const isSubpage = Boolean(pageSlug.value)
+  const subpageBlockTheme =
+    isSubpage && blockValidation.value?.ok
+      ? (pickUserPageThemeConfig(blockValidation.value.project.theme) as Record<string, unknown>)
+      : undefined
+  const subpageTheme = isSubpage
+    ? (pickUserPageThemeConfig(pageConfig.value?.theme) as Record<string, unknown>)
+    : undefined
+  return mergeThemeWithSiteTemplate(
+    activeSiteTemplateId.value,
+    globalTheme.value as Record<string, unknown>,
+    subpageBlockTheme,
+    subpageTheme,
+  )
+})
+
 const mergedBlockProject = computed(() => {
   if (renderMode.value !== 'block') return null
   const validation = blockValidation.value
   if (!validation?.ok) return null
   return {
     ...validation.project,
-    theme: mergeThemeWithSiteTemplate(
-      activeSiteTemplateId.value,
-      settings.value?.theme as Record<string, unknown> | undefined,
-      pageConfig.value?.theme as Record<string, unknown> | undefined,
-      validation.project.theme as Record<string, unknown> | undefined,
-    ),
+    theme: contentTheme.value,
   }
 })
-
-const contentTheme = computed(
-  () =>
-    (mergedBlockProject.value?.theme as Record<string, unknown> | undefined) ??
-    mergeThemeWithSiteTemplate(
-      activeSiteTemplateId.value,
-      settings.value?.theme as Record<string, unknown> | undefined,
-      pageConfig.value?.theme as Record<string, unknown> | undefined,
-    ),
-)
 
 const effectiveIsDark = computed(() => {
   const mode = contentTheme.value.pageThemeMode
@@ -95,13 +105,17 @@ const effectiveIsDark = computed(() => {
 useGoogleFont(computed(() => (typeof contentTheme.value.fontFamily === 'string' ? contentTheme.value.fontFamily : undefined)))
 
 const pageBackground = computed(() => resolvePageBackground(pageConfig.value?.background))
-const globalBackground = computed(() => resolvePageBackground(settings.value?.background))
-const blockBackground = computed(() => resolvePageBackground(mergedBlockProject.value?.theme))
+const globalBackground = computed(() => resolveGlobalUserPageBackground(settings.value))
+const blockBackground = computed(() =>
+  blockValidation.value?.ok ? resolvePageBackground(blockValidation.value.project.theme) : null,
+)
 const visualBackground = computed(() => pageBackground.value ?? globalBackground.value ?? blockBackground.value)
 const contentBackground = computed(() => (visualBackground.value?.coverSidebar ? null : visualBackground.value))
 const canvasColor = usePageCanvasColor(visualBackground, effectiveIsDark)
 const contentThemeVars = computed(() =>
-  getUserPageThemeCssVars(contentTheme.value, effectiveIsDark.value, canvasColor.value),
+  getUserPageThemeCssVars(contentTheme.value, effectiveIsDark.value, canvasColor.value, {
+    hasPageBackground: Boolean(visualBackground.value),
+  }),
 )
 const contentBackgroundVars = computed(() => {
   return contentBackground.value ? getPageBackgroundCssVars(contentBackground.value, effectiveIsDark.value) : {}
@@ -150,6 +164,7 @@ const contentClass = computed(() => ({
         :bili-status="biliStatus"
         :is-dark="effectiveIsDark"
         :canvas-color="canvasColor"
+        :has-page-background="Boolean(visualBackground)"
       />
     </template>
 

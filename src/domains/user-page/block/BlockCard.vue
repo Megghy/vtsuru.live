@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import type { CSSProperties } from 'vue'
-import { computed } from 'vue'
+import type { ComputedRef, CSSProperties, InjectionKey } from 'vue'
+import { computed, inject, provide } from 'vue'
 
 import { provideThemeScope, type ThemeStyle } from '@/shared/config/theme/scope'
+
+const UnbackgroundedBlockKey: InjectionKey<ComputedRef<boolean>> = Symbol('vtsuru-unbackgrounded-block')
 
 const props = withDefaults(
   defineProps<{
@@ -35,6 +37,11 @@ const hasContentPadding = computed(() => {
 })
 const isUnframed = computed(() => props.framed === false)
 const isUnbackgrounded = computed(() => props.backgrounded === false)
+const parentIsUnbackgrounded = inject(
+  UnbackgroundedBlockKey,
+  computed(() => false),
+)
+provide(UnbackgroundedBlockKey, isUnbackgrounded)
 
 // 可见卡片且内容区存在内边距时，将槽内 --radius 自动下沉为同心内层圆角，
 // 避免内嵌子卡/Alert 继承外层 32px 大圆角；Portal 浮层经 cardStyle 仍保留外层 --radius。
@@ -50,7 +57,30 @@ const cardStyle = computed<ThemeStyle>(() =>
         '--foreground': 'var(--card-foreground)',
         '--muted-foreground': 'color-mix(in srgb, var(--card-foreground) 75%, transparent)',
         '--muted': 'var(--secondary)',
+        ...(parentIsUnbackgrounded.value
+          ? {
+              '--primary': 'var(--vtsuru-card-primary)',
+              '--primary-foreground': 'var(--vtsuru-card-primary-foreground)',
+              '--brand': 'var(--vtsuru-card-primary)',
+              '--brand-foreground': 'var(--vtsuru-card-primary-foreground)',
+            }
+          : {}),
       },
+)
+
+// 无底区块直接渲染在页面画布上：仅在 DOM 节点重映射画布文字/主色，不写入 provideThemeScope，
+// 避免弹窗/浮层（使用 --popover 底色）继承画布文字色导致对比反转。
+const unbackgroundedDomStyle = computed<ThemeStyle>(() =>
+  isUnbackgrounded.value
+    ? {
+        '--foreground': 'var(--vtsuru-page-text)',
+        '--muted-foreground': 'var(--vtsuru-page-text-muted)',
+        '--primary': 'var(--vtsuru-page-primary)',
+        '--primary-foreground': 'var(--vtsuru-page-primary-foreground)',
+        '--brand': 'var(--vtsuru-page-primary)',
+        '--brand-foreground': 'var(--vtsuru-page-primary-foreground)',
+      }
+    : {},
 )
 
 provideThemeScope(cardStyle)
@@ -76,7 +106,7 @@ const borderTitleAlignClass = computed(() => {
       '!border-0 !shadow-none': isUnframed,
       '!bg-transparent !shadow-none backdrop-blur-none': isUnbackgrounded,
     }"
-    :style="[props.wrapStyle, cardStyle]"
+    :style="[props.wrapStyle, cardStyle, unbackgroundedDomStyle]"
   >
     <div
       v-if="showBorderTitle"

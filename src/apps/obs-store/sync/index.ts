@@ -39,4 +39,5 @@ export interface ObsSyncMessage<TState = unknown, TAction = unknown> {
   action?: TAction
 }
 
+export { provideObsStoreLocalPreview, useObsStoreLocalPreview } from './previewContext'
 export { useObsBridge } from './useObsBridge'

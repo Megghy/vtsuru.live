@@ -14,21 +14,28 @@ import PropsGrid from '../editors/PropsGrid.vue'
 export interface ThemeTextColorTarget {
   get: () => UserPageTextTheme | undefined
   ensure: () => UserPageTextTheme
+  remove?: (key: string) => void
   cleanup?: () => void
 }
 
 const props = defineProps<{ target: ThemeTextColorTarget }>()
+
+function removeKey(key: keyof UserPageTextTheme) {
+  if (props.target.remove) {
+    props.target.remove(key)
+    return
+  }
+  const theme = props.target.get()
+  if (theme) delete theme[key]
+  props.target.cleanup?.()
+}
 
 function colorModel(key: 'textColor' | 'textColorLight' | 'textColorDark') {
   return computed<string | undefined>({
     get: () => props.target.get()?.[key],
     set(value) {
       if (value?.trim()) props.target.ensure()[key] = value
-      else {
-        const theme = props.target.get()
-        if (theme) delete theme[key]
-        props.target.cleanup?.()
-      }
+      else removeKey(key)
     },
   })
 }
@@ -40,22 +47,15 @@ const fontFamily = computed<string | null>({
   get: () => props.target.get()?.fontFamily ?? null,
   set(value) {
     if (value) props.target.ensure().fontFamily = value
-    else {
-      const theme = props.target.get()
-      if (theme) delete theme.fontFamily
-      props.target.cleanup?.()
-    }
+    else removeKey('fontFamily')
   },
 })
 
 const autoTextContrast = computed({
   get: () => props.target.get()?.autoTextContrast !== false,
   set(value: boolean) {
-    if (value) {
-      const theme = props.target.get()
-      if (theme) delete theme.autoTextContrast
-      props.target.cleanup?.()
-    } else props.target.ensure().autoTextContrast = false
+    if (value) removeKey('autoTextContrast')
+    else props.target.ensure().autoTextContrast = false
   },
 })
 const themeMode = computed(() => props.target.get()?.pageThemeMode ?? 'auto')

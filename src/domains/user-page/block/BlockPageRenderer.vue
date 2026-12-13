@@ -33,6 +33,7 @@ const props = defineProps<{
   biliStatus?: BiliProfileStatus
   isDark: boolean
   canvasColor?: string
+  hasPageBackground?: boolean
   highlightBlockId?: string | null
   selectedBlockIds?: string[]
   editorMode?: 'select' | 'interact'
@@ -47,7 +48,11 @@ const emit = defineEmits<{
   (event: 'quick-layout-action', payload: QuickLayoutActionPayload): void
 }>()
 
-const userThemeVars = computed(() => getUserPageThemeCssVars(props.project.theme, props.isDark, props.canvasColor))
+const userThemeVars = computed(() =>
+  getUserPageThemeCssVars(props.project.theme, props.isDark, props.canvasColor, {
+    hasPageBackground: props.hasPageBackground,
+  }),
+)
 provideThemeScope(userThemeVars)
 
 const isMobile = useMediaQuery('(max-width: 767px)')

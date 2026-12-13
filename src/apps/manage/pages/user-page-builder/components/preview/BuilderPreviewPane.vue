@@ -505,6 +505,7 @@ watch(
                       :bili-status="biliProfileStatus"
                       :is-dark="previewEffectiveIsDark"
                       :canvas-color="previewCanvasColor"
+                      :has-page-background="Boolean(previewBg)"
                       :highlight-block-id="previewHighlightBlockId"
                       :selected-block-ids="editor.selectedBlockIds.value"
                       :editor-mode="previewMode"

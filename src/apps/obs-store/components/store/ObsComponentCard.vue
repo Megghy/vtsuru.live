@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, Copy, ExternalLink, Settings } from 'lucide-vue-next'
+import { Check, Copy, ExternalLink, Play, Settings } from 'lucide-vue-next'
 import { useClipboard } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
@@ -8,16 +8,19 @@ import { useAccount } from '@/api/account'
 import { getCategoryMeta } from '@/apps/obs-store/registry'
 import type { ObsComponentDefinition } from '@/apps/obs-store/registry'
 import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
+import { trackGrowthEvent } from '@/shared/services/analytics'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 
 const props = defineProps<{
   item: ObsComponentDefinition
+  guestPreview?: boolean
 }>()
 
 const emit = defineEmits<{
   configure: [item: ObsComponentDefinition]
+  requestLogin: [reason?: string]
 }>()
 
 const account = useAccount()
@@ -27,6 +30,8 @@ const copied = ref(false)
 const isReady = computed(() => props.item.status === 'ready' || props.item.status === 'beta')
 const statusLabel = computed(() => (props.item.status === 'beta' ? '内测' : isReady.value ? '已就绪' : '规划中'))
 const categoryMeta = computed(() => getCategoryMeta(props.item.category))
+
+const needsLoginForObsUrl = computed(() => Boolean(props.guestPreview && props.item.requiresAccount && !account.value.id))
 
 const absoluteObsUrl = computed(() => {
   if (!props.item.obsPath || typeof window === 'undefined') return ''
@@ -40,6 +45,15 @@ const absoluteObsUrl = computed(() => {
 })
 
 async function handleCopy() {
+  if (needsLoginForObsUrl.value) {
+    trackGrowthEvent('obs_store_auth_prompt', {
+      component: props.item.id,
+      trigger: 'card_copy',
+    })
+    emit('requestLogin', 'card_copy')
+    return
+  }
+
   if (!absoluteObsUrl.value) {
     toast.warning(props.item.requiresAccount ? '请登录后生成 OBS 浏览器源链接' : '当前组件暂不可用')
     return
@@ -53,6 +67,11 @@ async function handleCopy() {
   try {
     await copy(absoluteObsUrl.value)
     copied.value = true
+    trackGrowthEvent('obs_store_copy_url', {
+      component: props.item.id,
+      source: 'card',
+      is_logged_in: Boolean(account.value.id),
+    })
     toast.success(`已复制 ${props.item.name} 的 OBS 浏览器源链接`)
     setTimeout(() => {
       copied.value = false
@@ -161,53 +180,56 @@ async function handleCopy() {
           class="flex-1 gap-1.5"
           @click="emit('configure', item)"
         >
-          <Settings class="size-4" />
-          配置与调试
+          <Play
+            v-if="guestPreview"
+            class="size-4"
+          />
+          <Settings
+            v-else
+            class="size-4"
+          />
+          {{ guestPreview ? '免登录试玩' : '配置与调试' }}
         </Button>
 
         <div class="flex items-center gap-1.5">
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <Button
-                  variant="secondary"
-                  class="w-8 p-0"
-                  @click="handleCopy"
-                >
-                  <Check
-                    v-if="copied"
-                    class="size-4"
-                  />
-                  <Copy
-                    v-else
-                    class="size-4"
-                  />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent> 复制默认 OBS 浏览器源链接 </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          <SimpleTooltip :content="needsLoginForObsUrl ? '登录后复制默认 OBS 浏览器源链接' : '复制默认 OBS 浏览器源链接'">
+            <Button
+              variant="secondary"
+              size="icon-sm"
+              :aria-label="needsLoginForObsUrl ? '登录后复制 OBS 链接' : '复制 OBS 链接'"
+              @click="handleCopy"
+            >
+              <Check
+                v-if="copied"
+                class="size-4"
+              />
+              <Copy
+                v-else
+                class="size-4"
+              />
+            </Button>
+          </SimpleTooltip>
 
-          <TooltipProvider v-if="item.obsPath">
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <Button
-                  variant="secondary"
-                  class="w-8 p-0"
-                  as-child
-                  :disabled="!absoluteObsUrl"
-                >
-                  <a
-                    :href="absoluteObsUrl || undefined"
-                    target="_blank"
-                  >
-                    <ExternalLink class="size-4" />
-                  </a>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent> 在新标签页预览 OBS 源 </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          <SimpleTooltip
+            v-if="item.obsPath && !needsLoginForObsUrl"
+            content="在新标签页预览 OBS 源"
+          >
+            <Button
+              variant="secondary"
+              size="icon-sm"
+              as-child
+              :disabled="!absoluteObsUrl"
+            >
+              <a
+                :href="absoluteObsUrl || undefined"
+                target="_blank"
+                rel="noopener"
+                aria-label="在新标签页预览 OBS 源"
+              >
+                <ExternalLink class="size-4" />
+              </a>
+            </Button>
+          </SimpleTooltip>
         </div>
       </template>
 

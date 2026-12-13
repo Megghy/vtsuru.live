@@ -15,16 +15,25 @@ import PropsGrid from '../editors/PropsGrid.vue'
 export interface ThemeAppearanceTarget {
   get: () => UserPageAppearanceTheme | undefined
   ensure: () => UserPageAppearanceTheme
+  remove?: (key: string) => void
   cleanup?: () => void
 }
 
 const props = defineProps<{ target: ThemeAppearanceTarget }>()
 
-function setOptional<K extends keyof UserPageAppearanceTheme>(key: K, value: UserPageAppearanceTheme[K] | undefined) {
+function removeKey(key: keyof UserPageAppearanceTheme) {
+  if (props.target.remove) {
+    props.target.remove(key)
+    return
+  }
   const theme = props.target.get()
+  if (theme) delete theme[key]
+  props.target.cleanup?.()
+}
+
+function setOptional<K extends keyof UserPageAppearanceTheme>(key: K, value: UserPageAppearanceTheme[K] | undefined) {
   if (value === undefined || value === '') {
-    if (theme) delete theme[key]
-    props.target.cleanup?.()
+    removeKey(key)
     return
   }
   Object.assign(props.target.ensure(), { [key]: value })
@@ -69,6 +78,10 @@ const customCount = computed(() => advancedKeys.filter((key) => props.target.get
 const hasAdvancedSettings = computed(() => customCount.value > 0)
 
 function clearAdvancedSettings() {
+  if (props.target.remove) {
+    advancedKeys.forEach((key) => props.target.remove?.(key))
+    return
+  }
   const theme = props.target.get()
   if (!theme) return
   advancedKeys.forEach((key) => delete theme[key])

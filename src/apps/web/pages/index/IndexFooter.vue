@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { ArrowUp, ArrowUpRight, Coins, ExternalLink, Sparkles } from 'lucide-vue-next'
 import { computed, useTemplateRef } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 
 import { isLoggedIn } from '@/api/account'
+import { useObsStoreNavigation } from '@/apps/obs-store/useObsStoreNavigation'
+import vtb from '@/assets/svgs/ic_vtuber.svg'
 import { Button } from '@/shared/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip'
-import vtb from '@/assets/svgs/ic_vtuber.svg'
 
 import { EXTERNAL_LINKS } from './indexData'
 import { lerp, useElementScrollProgress } from './useIndexMotion'
@@ -20,6 +21,8 @@ const emit = defineEmits<{
 }>()
 
 const router = useRouter()
+const { resolveObsStoreRoute } = useObsStoreNavigation()
+const obsStoreRoute = computed(() => resolveObsStoreRoute())
 const ctaCardEl = useTemplateRef<HTMLElement>('ctaCardEl')
 const wordmarkEl = useTemplateRef<HTMLElement>('wordmarkEl')
 const ctaScroll = useElementScrollProgress(ctaCardEl, {
@@ -148,59 +151,60 @@ function scrollToTop() {
           aria-label="页脚链接"
           class="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium text-muted-foreground"
         >
-          <button
-            type="button"
-            class="transition-colors hover:text-foreground"
-            @click="router.push({ name: 'docs-index' })"
+          <RouterLink
+            :to="{ name: 'docs-index' }"
+            class="text-muted-foreground transition-colors hover:text-foreground"
           >
             使用文档
-          </button>
-          <button
-            type="button"
-            class="transition-colors hover:text-foreground"
-            @click="router.push({ name: 'live-directory' })"
+          </RouterLink>
+          <RouterLink
+            :to="{ name: 'live-directory' }"
+            class="text-muted-foreground transition-colors hover:text-foreground"
           >
             直播与关注
-          </button>
-          <button
-            type="button"
-            class="transition-colors hover:text-foreground"
-            @click="router.push('/@Megghy')"
+          </RouterLink>
+          <RouterLink
+            :to="obsStoreRoute"
+            class="text-muted-foreground transition-colors hover:text-foreground"
+          >
+            OBS 组件库
+          </RouterLink>
+          <RouterLink
+            to="/@Megghy"
+            class="text-muted-foreground transition-colors hover:text-foreground"
           >
             示例主页
-          </button>
+          </RouterLink>
           <a
             :href="EXTERNAL_LINKS.huanxing"
             target="_blank"
             rel="noreferrer"
-            class="inline-flex items-center gap-1 transition-colors hover:text-foreground"
+            class="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
           >
             幻星平台
             <ExternalLink class="size-3 opacity-60" />
           </a>
-          <button
-            type="button"
-            class="transition-colors hover:text-foreground"
-            @click="router.push({ name: 'client-download' })"
+          <RouterLink
+            :to="{ name: 'client-download' }"
+            class="text-muted-foreground transition-colors hover:text-foreground"
           >
             下载客户端
-          </button>
+          </RouterLink>
           <a
             :href="EXTERNAL_LINKS.clientRepo"
             target="_blank"
             rel="noreferrer"
-            class="inline-flex items-center gap-1 transition-colors hover:text-foreground"
+            class="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
           >
             GitHub
             <ExternalLink class="size-3 opacity-60" />
           </a>
-          <button
-            type="button"
-            class="transition-colors hover:text-foreground"
-            @click="router.push({ name: 'about' })"
+          <RouterLink
+            :to="{ name: 'about' }"
+            class="text-muted-foreground transition-colors hover:text-foreground"
           >
             关于
-          </button>
+          </RouterLink>
         </nav>
       </div>
 
@@ -227,10 +231,11 @@ function scrollToTop() {
               <button
                 type="button"
                 aria-label="回到顶部"
-                class="inline-flex size-10 items-center justify-center rounded-xl bg-pink-500 text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-brand hover:text-brand-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-muted-foreground shadow-xs transition-colors duration-200 hover:border-foreground/30 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
                 @click="scrollToTop"
               >
-                <ArrowUp class="size-4" />
+                <span>回到顶部</span>
+                <ArrowUp class="size-3.5" />
               </button>
             </TooltipTrigger>
             <TooltipContent>回到顶部</TooltipContent>
@@ -248,7 +253,7 @@ function scrollToTop() {
 }
 
 .footer-wordmark {
-  font-size: calc(100cqi / 5.98);
+  font-size: calc(100cqi / 6.08);
   white-space: nowrap;
 }
 </style>

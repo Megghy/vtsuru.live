@@ -18,6 +18,7 @@ import PixelClock from './styles/PixelClock.vue'
 import SwissClock from './styles/SwissClock.vue'
 import TacticalClock from './styles/TacticalClock.vue'
 import VintageClock from './styles/VintageClock.vue'
+import { computeClockData, computeCountdownData, computeStopwatchData } from './clockPresentation'
 import { DEFAULT_CLOCK_STATE } from './types'
 import type { ClockAction, ClockState } from './types'
 
@@ -107,108 +108,9 @@ onUnmounted(() => {
   stopTicker()
 })
 
-// 计算时钟数据
-const clockData = computed(() => {
-  const d = new Date(now.value)
-  const rawHours = d.getHours()
-  const minutes = d.getMinutes().toString().padStart(2, '0')
-  const seconds = d.getSeconds().toString().padStart(2, '0')
-  const milliseconds = Math.floor(d.getMilliseconds() / 10)
-    .toString()
-    .padStart(2, '0')
-
-  let hoursStr = ''
-  let ampm = ''
-
-  if (state.value.is24Hour) {
-    hoursStr = rawHours.toString().padStart(2, '0')
-  } else {
-    ampm = rawHours >= 12 ? 'PM' : 'AM'
-    const h12 = rawHours % 12 || 12
-    hoursStr = h12.toString().padStart(2, '0')
-  }
-
-  const year = d.getFullYear()
-  const month = (d.getMonth() + 1).toString().padStart(2, '0')
-  const date = d.getDate().toString().padStart(2, '0')
-
-  const daysZh = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
-  const daysEn = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']
-  const dayOfWeekZh = daysZh[d.getDay()]
-  const dayOfWeekEn = daysEn[d.getDay()]
-
-  return {
-    hours: hoursStr,
-    minutes,
-    seconds,
-    milliseconds,
-    ampm,
-    dateStr: `${year}-${month}-${date}`,
-    dateShort: `${month}/${date}`,
-    dayOfWeekZh,
-    dayOfWeekEn,
-  }
-})
-
-// 计算倒计时数据
-const countdownData = computed(() => {
-  const totalMs = state.value.countdownDuration * 1000
-  let elapsed = state.value.timerElapsed
-
-  if (state.value.timerRunning && state.value.timerStartTime > 0) {
-    elapsed += Math.max(0, now.value - state.value.timerStartTime)
-  }
-
-  const remainMs = Math.max(0, totalMs - elapsed)
-  const isFinished = remainMs <= 0
-
-  const totalSec = Math.floor(remainMs / 1000)
-  const hours = Math.floor(totalSec / 3600)
-  const minutes = Math.floor((totalSec % 3600) / 60)
-    .toString()
-    .padStart(2, '0')
-  const seconds = (totalSec % 60).toString().padStart(2, '0')
-  const ms = Math.floor((remainMs % 1000) / 10)
-    .toString()
-    .padStart(2, '0')
-
-  const hoursStr = hours > 0 ? `${hours.toString().padStart(2, '0')}:` : ''
-  const percent = totalMs > 0 ? Math.min(100, Math.max(0, ((totalMs - remainMs) / totalMs) * 100)) : 100
-
-  return {
-    remainMs,
-    isFinished,
-    displayTime: `${hoursStr}${minutes}:${seconds}`,
-    ms,
-    percent,
-  }
-})
-
-// 计算正计时数据
-const stopwatchData = computed(() => {
-  let elapsed = state.value.timerElapsed
-  if (state.value.timerRunning && state.value.timerStartTime > 0) {
-    elapsed += Math.max(0, now.value - state.value.timerStartTime)
-  }
-
-  const totalSec = Math.floor(elapsed / 1000)
-  const hours = Math.floor(totalSec / 3600)
-  const minutes = Math.floor((totalSec % 3600) / 60)
-    .toString()
-    .padStart(2, '0')
-  const seconds = (totalSec % 60).toString().padStart(2, '0')
-  const ms = Math.floor((elapsed % 1000) / 10)
-    .toString()
-    .padStart(2, '0')
-
-  const hoursStr = hours > 0 ? `${hours.toString().padStart(2, '0')}:` : ''
-
-  return {
-    elapsed,
-    displayTime: `${hoursStr}${minutes}:${seconds}`,
-    ms,
-  }
-})
+const clockData = computed(() => computeClockData(state.value, now.value))
+const countdownData = computed(() => computeCountdownData(state.value, now.value))
+const stopwatchData = computed(() => computeStopwatchData(state.value, now.value))
 </script>
 
 <template>

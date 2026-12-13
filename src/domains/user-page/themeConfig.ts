@@ -1,3 +1,5 @@
+import type { UserPagesSettings } from './types'
+
 export const PAGE_BORDER_STRENGTHS = ['none', 'subtle', 'normal', 'strong'] as const
 export const PAGE_BORDER_STYLES = ['solid', 'dashed'] as const
 export const PAGE_SHADOW_LEVELS = ['none', 'subtle', 'normal', 'floating'] as const
@@ -43,8 +45,50 @@ const appearanceKeys = [
   'pageMaxWidth',
 ] as const satisfies readonly (keyof UserPageAppearanceTheme)[]
 
+const userPageThemeKeys = [
+  ...appearanceKeys,
+  'fontFamily',
+  'primaryColor',
+  'textColor',
+  'textColorLight',
+  'textColorDark',
+  'autoTextContrast',
+  'backgroundColor',
+  'pageThemeMode',
+] as const satisfies readonly (keyof UserPageThemeConfig)[]
+
+export const USER_PAGE_THEME_KEYS: readonly (keyof UserPageThemeConfig)[] = userPageThemeKeys
+
 export function getUserPageAppearanceOverrides(theme?: UserPageAppearanceTheme): UserPageAppearanceTheme {
   return Object.fromEntries(appearanceKeys.flatMap((key) => (theme?.[key] === undefined ? [] : [[key, theme[key]]])))
+}
+
+export function pickUserPageThemeConfig(theme?: unknown): UserPageThemeConfig {
+  if (!theme || typeof theme !== 'object' || Array.isArray(theme)) return {}
+  const record = theme as Record<string, unknown>
+  const result: Record<string, unknown> = {}
+  for (const key of userPageThemeKeys) {
+    const value = record[key]
+    if (value === undefined || value === null) continue
+    if (typeof value === 'string' && value.trim() === '') continue
+    result[key] = value
+  }
+  return result as UserPageThemeConfig
+}
+
+/**
+ * 解析全站生效的基础主题：以 settings.theme 为最高优先级，缺省字段兼容旧版 home.theme 与 home.block.theme。
+ */
+export function resolveGlobalUserPageTheme(settings?: UserPagesSettings | null): UserPageThemeConfig {
+  if (!settings) return {}
+  const legacyHomeBlock = settings.home?.mode === 'block' ? pickUserPageThemeConfig(settings.home.block?.theme) : {}
+  const legacyHome = pickUserPageThemeConfig(settings.home?.theme)
+  const explicitGlobal = pickUserPageThemeConfig(settings.theme)
+  return {
+    ...legacyHomeBlock,
+    ...legacyHome,
+    ...explicitGlobal,
+  }
 }
 
 export interface ResolvedUserPageRadii {

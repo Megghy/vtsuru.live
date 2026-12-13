@@ -2,21 +2,40 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import { useAccount } from '@/api/account'
 import AssistantTriggerButton from '@/domains/assistant/components/AssistantTriggerButton.vue'
 import ObsComponentCard from '@/apps/obs-store/components/store/ObsComponentCard.vue'
 import ObsComponentWorkbench from '@/apps/obs-store/components/store/ObsComponentWorkbench.vue'
 import ObsStoreHeader from '@/apps/obs-store/components/store/ObsStoreHeader.vue'
 import { OBS_CATEGORIES, filterObsComponents, getObsComponentById } from '@/apps/obs-store/registry'
 import type { ObsCategory, ObsComponentStatus, ObsComponentDefinition } from '@/apps/obs-store/registry'
-import { resolveObsSyncChannel } from '@/apps/obs-store/sync'
+import { provideObsStoreLocalPreview, resolveObsSyncChannel } from '@/apps/obs-store/sync'
 import { firstQueryValue } from '@/shared/obs/obsUrl'
+import { trackGrowthEvent } from '@/shared/services/analytics'
 import { Button } from '@/shared/ui/button'
 import { Empty } from '@/shared/ui/empty'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 
+const props = withDefaults(
+  defineProps<{
+    publicMode?: boolean
+  }>(),
+  {
+    publicMode: false,
+  },
+)
+
+const emit = defineEmits<{
+  requestLogin: [reason?: string]
+}>()
+
 const route = useRoute()
 const router = useRouter()
+const account = useAccount()
+
+const isGuestPreview = computed(() => props.publicMode && !account.value.id)
+provideObsStoreLocalPreview(isGuestPreview)
 
 const category = ref<ObsCategory>('all')
 const search = ref('')
@@ -60,6 +79,19 @@ function resetFilters() {
 }
 
 watch(
+  selectedComponent,
+  (item) => {
+    if (!item) return
+    trackGrowthEvent('obs_store_preview_open', {
+      component: item.id,
+      public_mode: props.publicMode,
+      is_logged_in: Boolean(account.value.id),
+    })
+  },
+  { immediate: true },
+)
+
+watch(
   queryComponentId,
   (id) => {
     if (id && !selectedComponent.value) void replaceQuery()
@@ -72,7 +104,10 @@ watch(
   <div
     class="min-h-[calc(100dvh-var(--vtsuru-header-height))] py-5 px-6 pb-7 box-border max-w-[1480px] mx-auto max-sm:py-3.5 max-sm:px-3 max-sm:pb-5.5"
   >
-    <div class="mb-3 flex justify-end">
+    <div
+      v-if="!isGuestPreview"
+      class="mb-3 flex justify-end"
+    >
       <AssistantTriggerButton
         label="AI 配转盘/盲盒/目标"
         tooltip="让 AI 直接设计大转盘奖池、盲盒价格表或目标进度并写入云端配置"
@@ -165,8 +200,10 @@ watch(
           :key="selectedComponent.id"
           :component="selectedComponent"
           :channel-id="resolveObsSyncChannel(route.query.channel)"
+          :guest-preview="isGuestPreview"
           @change-channel="(channel) => router.replace({ query: { ...route.query, channel } })"
           @back="closeConfig"
+          @request-login="emit('requestLogin', $event)"
         />
       </div>
     </div>
@@ -185,7 +222,13 @@ watch(
         class="flex-between gap-3 -mt-1 mb-3.5 text-xs text-muted-foreground max-sm:flex-col max-sm:items-start max-sm:gap-1"
       >
         <span class="text-foreground font-semibold">{{ components.length }} 个组件</span>
-        <span class="text-right max-sm:text-left">点击“配置与调试”进入控制台，OBS 源链接可直接复制</span>
+        <span class="text-right max-sm:text-left">
+          {{
+            isGuestPreview
+              ? '免登录即可交互试玩，登录后可云端保存并复制专属 OBS 源链接'
+              : '点击“配置与调试”进入控制台，OBS 源链接可直接复制'
+          }}
+        </span>
       </div>
 
       <div
@@ -196,7 +239,9 @@ watch(
           v-for="item in components"
           :key="item.id"
           :item="item"
+          :guest-preview="isGuestPreview"
           @configure="openConfig"
+          @request-login="emit('requestLogin', $event)"
         />
       </div>
 

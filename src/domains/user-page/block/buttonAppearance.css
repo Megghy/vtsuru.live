@@ -1,7 +1,14 @@
 .vtsuru-btn {
   --btn-radius: var(--radius-control, var(--radius));
-  --btn-border-width: 0px;
-  --btn-border-color: color-mix(in srgb, var(--primary) 28%, transparent);
+  --btn-accent: var(--foreground);
+  --btn-solid-bg: var(--secondary);
+  --btn-solid-fg: var(--secondary-foreground);
+  --btn-solid-border: var(--border);
+  --btn-variant-bg: var(--btn-solid-bg);
+  --btn-variant-fg: var(--btn-solid-fg);
+  --btn-variant-border-width: 1px;
+  --btn-variant-border-color: var(--btn-solid-border);
+  --btn-variant-hover-bg: color-mix(in srgb, var(--btn-solid-bg) 90%, var(--btn-solid-fg));
   --btn-opacity: 1;
   --btn-effect-scale: 1.03;
   --btn-effect-glow: 0.42;
@@ -9,23 +16,133 @@
   box-sizing: border-box;
   max-width: 100%;
   border-radius: var(--btn-radius);
+  border: var(--btn-border-width, var(--btn-variant-border-width)) solid
+    var(--btn-border-color, var(--btn-variant-border-color));
+  background: var(--btn-bg, var(--btn-variant-bg));
+  color: var(--btn-fg, var(--btn-variant-fg));
+  text-decoration: none;
   font-weight: 600;
   opacity: var(--btn-opacity);
   transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
     transform 0.12s ease,
     box-shadow 0.18s ease,
     filter 0.18s ease,
     opacity 0.18s ease;
 }
 
+.vtsuru-btn:hover {
+  background: var(--btn-bg, var(--btn-variant-hover-bg));
+  color: var(--btn-fg, var(--btn-variant-fg));
+  filter: brightness(0.97);
+}
+
+.vtsuru-btn:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.vtsuru-btn--type-default {
+  --btn-accent: var(--foreground);
+  --btn-solid-bg: var(--secondary);
+  --btn-solid-fg: var(--secondary-foreground);
+  --btn-solid-border: var(--border);
+}
+
+.vtsuru-btn--type-primary {
+  --btn-accent: var(--primary);
+  --btn-solid-bg: var(--vtsuru-primary-fill, var(--primary));
+  --btn-solid-fg: var(--vtsuru-primary-fill-foreground, var(--primary-foreground));
+  --btn-solid-border: color-mix(in srgb, var(--primary) 24%, transparent);
+}
+
+.vtsuru-btn--type-info {
+  --btn-accent: var(--vtsuru-info);
+  --btn-solid-bg: var(--vtsuru-info);
+  --btn-solid-fg: var(--vtsuru-info-foreground, #ffffff);
+  --btn-solid-border: transparent;
+}
+
+.vtsuru-btn--type-success {
+  --btn-accent: var(--vtsuru-success);
+  --btn-solid-bg: var(--vtsuru-success);
+  --btn-solid-fg: var(--vtsuru-success-foreground, #09090b);
+  --btn-solid-border: transparent;
+}
+
+.vtsuru-btn--type-warning {
+  --btn-accent: var(--vtsuru-warning);
+  --btn-solid-bg: var(--vtsuru-warning);
+  --btn-solid-fg: var(--vtsuru-warning-foreground, #09090b);
+  --btn-solid-border: transparent;
+}
+
+.vtsuru-btn--type-error {
+  --btn-accent: var(--vtsuru-error);
+  --btn-solid-bg: var(--vtsuru-error);
+  --btn-solid-fg: var(--vtsuru-error-foreground, #ffffff);
+  --btn-solid-border: transparent;
+}
+
+.vtsuru-btn--variant-solid {
+  --btn-variant-bg: var(--btn-solid-bg);
+  --btn-variant-fg: var(--btn-solid-fg);
+  --btn-variant-border-width: 1px;
+  --btn-variant-border-color: var(--btn-solid-border);
+  --btn-variant-hover-bg: color-mix(in srgb, var(--btn-solid-bg) 90%, var(--btn-solid-fg));
+}
+
+.vtsuru-btn--variant-secondary {
+  --btn-variant-bg: color-mix(in srgb, var(--btn-accent) 16%, transparent);
+  --btn-variant-fg: var(--btn-accent);
+  --btn-variant-border-width: 0px;
+  --btn-variant-border-color: transparent;
+  --btn-variant-hover-bg: color-mix(in srgb, var(--btn-accent) 24%, transparent);
+}
+
+.vtsuru-btn--type-default.vtsuru-btn--variant-secondary {
+  --btn-variant-bg: color-mix(in srgb, var(--secondary) 78%, transparent);
+  --btn-variant-hover-bg: var(--secondary);
+}
+
+.vtsuru-btn--variant-tertiary {
+  --btn-variant-bg: color-mix(in srgb, var(--btn-accent) 9%, transparent);
+  --btn-variant-fg: var(--btn-accent);
+  --btn-variant-border-width: 1px;
+  --btn-variant-border-color: color-mix(in srgb, var(--btn-accent) 32%, transparent);
+  --btn-variant-hover-bg: color-mix(in srgb, var(--btn-accent) 16%, transparent);
+}
+
+.vtsuru-btn--variant-quaternary {
+  --btn-variant-bg: transparent;
+  --btn-variant-fg: var(--btn-accent);
+  --btn-variant-border-width: 0px;
+  --btn-variant-border-color: transparent;
+  --btn-variant-hover-bg: color-mix(in srgb, var(--btn-accent) 10%, transparent);
+}
+
+.vtsuru-btn--variant-ghost {
+  --btn-variant-bg: transparent;
+  --btn-variant-fg: var(--btn-accent);
+  --btn-variant-border-width: 1px;
+  --btn-variant-border-color: color-mix(in srgb, var(--btn-accent) 70%, transparent);
+  --btn-variant-hover-bg: color-mix(in srgb, var(--btn-accent) 12%, transparent);
+}
+
+.vtsuru-btn--type-default.vtsuru-btn--variant-ghost {
+  --btn-variant-border-color: var(--border);
+}
+
 .vtsuru-btn.vtsuru-btn--bordered {
-  border: var(--btn-border-width) solid var(--btn-border-color) !important;
+  border: var(--btn-border-width) solid var(--btn-border-color, var(--btn-variant-border-color));
 }
 
 .vtsuru-btn.vtsuru-btn--custom {
-  color: var(--btn-fg, inherit) !important;
-  background: var(--btn-bg, inherit) !important;
-  border-color: var(--btn-border-color, var(--btn-bg, transparent)) !important;
+  color: var(--btn-fg, var(--btn-variant-fg));
+  background: var(--btn-bg, var(--btn-variant-bg));
+  border-color: var(--btn-border-color, var(--btn-variant-border-color));
 }
 
 .vtsuru-btn--size-sm {

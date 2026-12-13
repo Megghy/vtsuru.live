@@ -37,6 +37,7 @@ import { Empty } from '@/shared/ui/empty'
 import { Spin } from '@/shared/ui/spin'
 import { setForcedThemeMode } from '@/shared/utils'
 
+import PublicPagePromoFooter from './user-layout/PublicPagePromoFooter.vue'
 import UserLoginDialog from './user-layout/UserLoginDialog.vue'
 import UserSidebarContent from './user-layout/UserSidebarContent.vue'
 import { useUserLayoutNavigation } from './user-layout/useUserLayoutNavigation'
@@ -546,6 +547,12 @@ function scrollToTop() {
               </KeepAlive>
             </RouterView>
           </div>
+          <PublicPagePromoFooter
+            v-if="!isImmersiveCustomPage"
+            :streamer-id="userInfo?.id"
+            :is-owner="isOwner"
+            :is-logged-in="Boolean(accountInfo?.id)"
+          />
         </div>
       </div>
     </div>
@@ -600,7 +607,6 @@ function scrollToTop() {
   top: 0 !important;
   z-index: 40 !important;
   flex-shrink: 0;
-  transition: background-color 0.3s ease, border-color 0.3s ease;
 }
 
 .layout-header__inner {
@@ -645,7 +651,6 @@ function scrollToTop() {
 .page-root {
   min-height: 100vh;
   background-color: var(--background);
-  transition: background-color 0.3s ease;
 }
 
 .page-root.bg-host {
@@ -778,7 +783,6 @@ function scrollToTop() {
 
 .viewer-page-content {
   flex: 1 0 auto;
-  min-height: 100%;
   padding: var(--vtsuru-content-padding);
 }
 
