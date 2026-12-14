@@ -50,6 +50,7 @@ const baseSettings: SettingSongRequest = {
   showDescription: true,
   showPrice: true,
   hideWhenEmpty: false,
+  enableKaraokeWorkbench: false,
 }
 
 const streamer: ResponseUserInfo = {
