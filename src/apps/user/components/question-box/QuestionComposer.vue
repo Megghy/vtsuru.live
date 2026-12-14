@@ -271,7 +271,6 @@ async function submit() {
           <Transition name="topic-banner">
             <div
               v-if="draft.tag"
-              :key="draft.tag"
               class="topic-banner"
             >
               <span class="topic-banner-kicker">CURRENT TOPIC</span>
