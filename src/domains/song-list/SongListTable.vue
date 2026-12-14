@@ -2,17 +2,16 @@
 import {
   ArrowDownWideNarrow,
   ArrowUpNarrowWide,
+  Check,
+  Copy,
   ListPlus,
-  Pencil,
   Pin,
-  PinOff,
   Play,
   RotateCcw,
   Search,
-  Trash2,
 } from 'lucide-vue-next'
 import type { VNodeChild } from 'vue'
-import { computed, ref } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 
 import type { SongRequestInfo } from '@/api/client-types'
 import { postApiLiveRequestAdd } from '@/api/generated/live-request/live-request'
@@ -29,8 +28,18 @@ import {
 } from '@/domains/song-list/useSongList'
 import { addSongsToSongList } from '@/domains/song-list/useSongListAddSongs'
 import { usePersistedStorage } from '@/shared/storage/persist'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/shared/ui/alert-dialog'
 import { Badge } from '@/shared/ui/badge'
-import { Button } from '@/shared/ui/button'
+import { Button, buttonVariants } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
 import { Checkbox } from '@/shared/ui/checkbox'
 import { Input } from '@/shared/ui/input'
@@ -39,10 +48,12 @@ import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Switch } from '@/shared/ui/switch'
 import { TooltipProvider } from '@/shared/ui/tooltip'
-import { showUndoToast, toast } from '@/shared/utils'
+import { copyToClipboard, showUndoToast, toast } from '@/shared/utils'
 import { getPlayableAudioUrl, getSongExternalLink } from '@/shared/utils/songMedia'
 
+import { shouldOpenRowOnClick } from './song-list-table/rowClickGuard'
 import SongListDesktopTable from './song-list-table/SongListDesktopTable.vue'
+import SongRowMoreMenu from './song-list-table/SongRowMoreMenu.vue'
 
 const props = defineProps<{
   songs: ResponseSongModel[]
@@ -133,6 +144,25 @@ const showLinkButton = usePersistedStorage('SongList.ShowLinkButton', true)
 
 const editModalRef = ref<InstanceType<typeof SongEditModal>>()
 const batchModalRef = ref<InstanceType<typeof SongBatchModal>>()
+const pendingDeleteSong = ref<ResponseSongModel | null>(null)
+const isDeletingSong = ref(false)
+const copiedSongKey = ref<string | null>(null)
+let copiedResetTimer: ReturnType<typeof setTimeout> | null = null
+
+onUnmounted(() => {
+  if (copiedResetTimer) clearTimeout(copiedResetTimer)
+})
+
+async function copySongName(song: ResponseSongModel) {
+  const ok = await copyToClipboard(song.name, `已复制《${song.name}》`)
+  if (!ok) return
+  copiedSongKey.value = song.key
+  if (copiedResetTimer) clearTimeout(copiedResetTimer)
+  copiedResetTimer = setTimeout(() => {
+    if (copiedSongKey.value === song.key) copiedSongKey.value = null
+    copiedResetTimer = null
+  }, 1500)
+}
 
 defineExpose({ nextPage, prevPage, currentPage })
 
@@ -208,10 +238,10 @@ async function handleEditSave(song: ResponseSongModel) {
   else if (editModalRef.value) editModalRef.value.loading = false
 }
 
-async function handleDeleteSong(song: ResponseSongModel) {
+async function handleDeleteSong(song: ResponseSongModel): Promise<boolean> {
   const backup = JSON.parse(JSON.stringify(song)) as ResponseSongModel
   const ok = await deleteSong(song)
-  if (!ok) return
+  if (!ok) return false
 
   showUndoToast(`已删除《${backup.name}》`, async () => {
     const res = await addSongsToSongList([backup], backup.from)
@@ -224,6 +254,25 @@ async function handleDeleteSong(song: ResponseSongModel) {
     emit('update:songs', next)
     toast.success(`已恢复《${backup.name}》`)
   })
+  return true
+}
+
+async function confirmDeleteSong() {
+  const target = pendingDeleteSong.value
+  if (!target || isDeletingSong.value) return
+  isDeletingSong.value = true
+  try {
+    const ok = await handleDeleteSong(target)
+    if (ok) pendingDeleteSong.value = null
+  } finally {
+    isDeletingSong.value = false
+  }
+}
+
+function handleMobileCardClick(event: MouseEvent, song: ResponseSongModel) {
+  if (!props.isSelf) return
+  if (!shouldOpenRowOnClick(event)) return
+  editModalRef.value?.open(song)
 }
 
 async function handleBatchField(
@@ -467,7 +516,7 @@ async function handleBatchDelete() {
               </label>
             </div>
             <div
-              v-if="hasLinks"
+              v-if="hasLinks && !isSelf"
               class="flex items-center gap-1.5 text-xs text-muted-foreground"
             >
               <Switch
@@ -588,16 +637,26 @@ async function handleBatchDelete() {
         <div
           v-for="row in pagedSongs"
           :key="`mobile-${row.key}`"
-          class="rounded-lg border border-border/80 bg-card p-3 space-y-2"
-          :class="{ 'opacity-65': row.isDisabled }"
+          class="group rounded-lg border border-border/80 bg-card p-3 space-y-2"
+          :class="{
+            'opacity-65': row.isDisabled,
+            'cursor-pointer hover:bg-muted/30 transition-colors': isSelf,
+          }"
+          @click="handleMobileCardClick($event, row)"
         >
           <div class="flex items-start justify-between gap-2">
             <div class="flex items-center gap-2 min-w-0 flex-1">
-              <Checkbox
+              <div
                 v-if="isSelf"
-                :checked="selectedKeys.includes(row.key)"
-                @update:checked="toggleSelectRow(row.key, $event)"
-              />
+                class="inline-flex shrink-0"
+                data-row-click-ignore
+                @click.stop
+              >
+                <Checkbox
+                  :checked="selectedKeys.includes(row.key)"
+                  @update:checked="toggleSelectRow(row.key, $event)"
+                />
+              </div>
               <img
                 v-if="row.cover"
                 :src="row.cover"
@@ -608,11 +667,43 @@ async function handleBatchDelete() {
               />
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-1 flex-wrap">
-                  <Pin
-                    v-if="row.isPinned"
-                    class="size-3 text-primary shrink-0"
-                  />
-                  <span class="font-medium text-xs text-foreground truncate">{{ row.name }}</span>
+                  <div class="inline-flex items-center gap-1 min-w-0 max-w-full">
+                    <Pin
+                      v-if="row.isPinned"
+                      class="size-3 text-primary shrink-0"
+                    />
+                    <button
+                      v-if="isSelf"
+                      type="button"
+                      class="text-left font-medium text-xs text-foreground truncate group-hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-sm cursor-pointer transition-colors"
+                      @click.stop="editModalRef?.open(row)"
+                    >
+                      {{ row.name }}
+                    </button>
+                    <span
+                      v-else
+                      class="font-medium text-xs text-foreground truncate"
+                    >
+                      {{ row.name }}
+                    </span>
+                    <Button
+                      size="none"
+                      variant="ghost"
+                      class="p-0.5 shrink-0 text-muted-foreground/70 hover:text-foreground"
+                      data-row-click-ignore
+                      aria-label="复制歌名"
+                      @click.stop="copySongName(row)"
+                    >
+                      <Check
+                        v-if="copiedSongKey === row.key"
+                        class="size-3 text-emerald-600 dark:text-emerald-400"
+                      />
+                      <Copy
+                        v-else
+                        class="size-3"
+                      />
+                    </Button>
+                  </div>
                   <Badge
                     v-if="row.proficiency"
                     variant="secondary"
@@ -666,6 +757,8 @@ async function handleBatchDelete() {
           <div
             v-if="isSelf"
             class="flex items-center justify-end gap-1 pt-1 border-t border-border/50"
+            data-row-click-ignore
+            @click.stop
           >
             <Button
               v-if="showListenButton && getPlayableAudioUrl(row)"
@@ -686,45 +779,15 @@ async function handleBatchDelete() {
             >
               <ListPlus class="size-3.5" />
             </Button>
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              :class="row.isPinned ? 'text-primary' : 'text-muted-foreground'"
-              aria-label="置顶"
-              @click="batchUpdatePin(!row.isPinned, [row.key])"
-            >
-              <component
-                :is="row.isPinned ? PinOff : Pin"
-                class="size-3.5"
-              />
-            </Button>
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              class="text-muted-foreground"
-              aria-label="修改"
-              @click="editModalRef?.open(row)"
-            >
-              <Pencil class="size-3.5" />
-            </Button>
-            <Popconfirm
-              :title="`确认删除《${row.name}》？`"
-              positive-text="删除"
-              negative-text="取消"
-              @positive-click="handleDeleteSong(row)"
-            >
-              <template #trigger>
-                <Button
-                  size="icon-xs"
-                  variant="ghost"
-                  class="text-destructive"
-                  aria-label="删除"
-                >
-                  <Trash2 class="size-3.5" />
-                </Button>
-              </template>
-              确认删除《{{ row.name }}》？
-            </Popconfirm>
+            <SongRowMoreMenu
+              :song="row"
+              :can-drag-reorder="canDragReorder"
+              @edit="editModalRef?.open(row)"
+              @toggle-pin="batchUpdatePin(!row.isPinned, [row.key])"
+              @toggle-disabled="batchUpdateDisabled(!row.isDisabled, [row.key])"
+              @move-top="moveSongToPosition(row.key, 0)"
+              @delete="pendingDeleteSong = row"
+            />
           </div>
         </div>
       </div>
@@ -760,7 +823,9 @@ async function handleBatchDelete() {
         :filter-by-tag="(value) => (selectedTagFilter = value)"
         :filter-by-author="(value) => (selectedAuthorFilter = value)"
         :open-edit="(song) => editModalRef?.open(song)"
-        :handle-delete-song="handleDeleteSong"
+        :request-delete-song="(song) => (pendingDeleteSong = song)"
+        :copied-song-key="copiedSongKey"
+        :copy-song-name="copySongName"
         :platform-label="platformLabel"
         :format-last-requested="formatLastRequested"
       />
@@ -799,6 +864,30 @@ async function handleBatchDelete() {
         @update-pin="batchUpdatePin($event)"
         @update-disabled="batchUpdateDisabled($event)"
       />
+
+      <AlertDialog
+        :open="Boolean(pendingDeleteSong)"
+        @update:open="(val) => { if (!val && !isDeletingSong) pendingDeleteSong = null }"
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认删除歌曲？</AlertDialogTitle>
+            <AlertDialogDescription>
+              确认删除《{{ pendingDeleteSong?.name }}》？删除后可通过底部提示撤销。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel :disabled="isDeletingSong">取消</AlertDialogCancel>
+            <AlertDialogAction
+              :class="buttonVariants({ variant: 'destructive' })"
+              :disabled="isDeletingSong"
+              @click.prevent="confirmDeleteSong"
+            >
+              删除
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   </TooltipProvider>
 </template>

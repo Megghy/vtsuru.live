@@ -55,8 +55,16 @@ const quickSongName = ref('')
 const isAdding = ref(false)
 const isSwitching = ref(false)
 const showKaraokeWorkbench = ref(false)
+const karaokeEnabled = computed(() => Boolean(account.value?.settings?.songRequest?.enableKaraokeWorkbench))
+
+watch(karaokeEnabled, (enabled) => {
+  if (enabled) return
+  showKaraokeWorkbench.value = false
+  karaoke.resetSession()
+})
 
 function loadItemIntoKaraoke(item: SongRequestInfo) {
+  if (!karaokeEnabled.value) return
   showKaraokeWorkbench.value = true
   void karaoke.loadTargetSong({
     requestId: item.id,
@@ -194,6 +202,7 @@ onUnmounted(() => {
         {{ waiting.length }} 待唱
       </Badge>
       <IconAction
+        v-if="karaokeEnabled"
         :icon="AudioLines"
         :tip="showKaraokeWorkbench ? '收起伴奏演唱台' : '展开伴奏演唱台'"
         @click="showKaraokeWorkbench = !showKaraokeWorkbench"
@@ -273,7 +282,10 @@ onUnmounted(() => {
                 <Check class="size-3.5" />
               </Button>
             </SimpleTooltip>
-            <SimpleTooltip content="载入伴奏演唱台">
+            <SimpleTooltip
+              v-if="karaokeEnabled"
+              content="载入伴奏演唱台"
+            >
               <Button
                 size="icon-xs"
                 variant="outline"
@@ -338,7 +350,7 @@ onUnmounted(() => {
 
       <!-- 可折叠伴奏演唱台 -->
       <KaraokeWorkbenchPanel
-        v-if="showKaraokeWorkbench"
+        v-if="karaokeEnabled && showKaraokeWorkbench"
         compact
       />
 
@@ -415,7 +427,10 @@ onUnmounted(() => {
             </div>
 
             <div class="flex items-center gap-0.5 shrink-0">
-              <SimpleTooltip content="载入伴奏演唱台">
+              <SimpleTooltip
+                v-if="karaokeEnabled"
+                content="载入伴奏演唱台"
+              >
                 <Button
                   size="icon-xs"
                   variant="ghost"

@@ -8,8 +8,9 @@ import {
 } from 'lucide-vue-next'
 import { format, isSameDay } from 'date-fns'
 import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue'
+import { toast } from 'vue-sonner'
 
-import { useAccount } from '@/api/account'
+import { PatchSetting, useAccount } from '@/api/account'
 import type { AppStartData } from '@/api/generated/model'
 import { FunctionTypes, SongRequestStatus } from '@/api/generated/model'
 import { useObsRealtimeSync } from '@/domains/obs/useObsRealtimeSync'
@@ -35,6 +36,7 @@ import { useKaraokePlayer } from '@/domains/music/useKaraokePlayer'
 import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
+import { Switch } from '@/shared/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import ManagePointPrereqAlert from '@/apps/manage/components/ManagePointPrereqAlert.vue'
 import { normalizeTimestampMs } from '@/shared/utils/queue'
@@ -85,34 +87,66 @@ const lyricFrameOptions: StudioFrameOption[] = [
   { key: 'compact', label: '单行条 560×110', class: 'w-[560px] h-[110px]' },
 ]
 
-const headerLinks = computed<LiveConsoleHeaderLink[]>(() => [
-  {
-    label: '当前待唱 OBS 源',
-    openable: true,
-    value: obsUrl.value,
-    description: '在 OBS 中添加为浏览器源，展示正在演唱与等待队列',
-  },
-  {
-    label: '同步歌词 OBS 源',
-    openable: true,
-    value: lyricObsUrl.value,
-    description: '展示正在演唱曲目的实时双语滚动歌词（支持全平台自动匹配与伴奏进度同步）',
-  },
-  {
+const liveRequest = useLiveRequest()
+const karaoke = useKaraokePlayer()
+
+const ruleSummary = computed(() => accountInfo.value?.settings?.songRequest)
+const karaokeEnabled = computed(() => Boolean(ruleSummary.value?.enableKaraokeWorkbench))
+const isTogglingKaraoke = ref(false)
+
+async function handleToggleKaraoke(checked: boolean) {
+  if (!liveRequest.configCanEdit || isTogglingKaraoke.value) return
+  if (karaokeEnabled.value === checked) return
+  isTogglingKaraoke.value = true
+  try {
+    await PatchSetting('SongRequest', { enableKaraokeWorkbench: checked })
+    toast.success(checked ? '已开启伴奏演唱台' : '已关闭伴奏演唱台')
+  } catch (err) {
+    toast.error(`切换失败: ${err instanceof Error ? err.message : String(err)}`)
+  } finally {
+    isTogglingKaraoke.value = false
+  }
+}
+
+const headerLinks = computed<LiveConsoleHeaderLink[]>(() => {
+  const links: LiveConsoleHeaderLink[] = [
+    {
+      label: '当前待唱 OBS 源',
+      openable: true,
+      value: obsUrl.value,
+      description: '在 OBS 中添加为浏览器源，展示正在演唱与等待队列',
+    },
+  ]
+  if (karaokeEnabled.value) {
+    links.push({
+      label: '同步歌词 OBS 源',
+      openable: true,
+      value: lyricObsUrl.value,
+      description: '展示正在演唱曲目的实时双语滚动歌词（支持全平台自动匹配与伴奏进度同步）',
+    })
+  }
+  links.push({
     label: '今日已唱 OBS 源',
     openable: true,
     value: todayObsUrl.value,
     description: '在 OBS 中展示今日已完成点播的曲目列表',
-  },
-])
+  })
+  return links
+})
 
-const liveRequest = useLiveRequest()
-const karaoke = useKaraokePlayer()
+watch(karaokeEnabled, (enabled) => {
+  if (enabled) return
+  karaoke.resetSession()
+  liveRequest.selectedSong = undefined
+  if (obsPreviewMode.value === 'live-request-lyric') {
+    obsPreviewMode.value = 'live-request'
+  }
+})
 
 watch(
   () => liveRequest.selectedSong,
   (selected) => {
-    if (!selected) return
+    if (!karaokeEnabled.value || !selected) return
     void karaoke.loadTargetSong({
       songKey: selected.key ?? null,
       songName: selected.name,
@@ -124,9 +158,12 @@ watch(
 )
 
 watch(
-  () => liveRequest.unfilteredActiveSongs.find((s) => s.status === SongRequestStatus.Singing),
-  (singing) => {
-    if (!singing || karaoke.isPlaying || karaoke.targetSong) return
+  [
+    karaokeEnabled,
+    () => liveRequest.unfilteredActiveSongs.find((s) => s.status === SongRequestStatus.Singing),
+  ],
+  ([enabled, singing]) => {
+    if (!enabled || !singing || karaoke.isPlaying || karaoke.targetSong) return
     void karaoke.loadTargetSong({
       requestId: singing.id,
       songKey: singing.song?.key ?? null,
@@ -136,6 +173,7 @@ watch(
       song: singing.song ?? null,
     })
   },
+  { immediate: true },
 )
 
 // 订阅 SignalR 点播实时通道，收到变更立即同步当前活跃队列
@@ -171,8 +209,6 @@ const todayFinishedSongs = computed(() =>
         (normalizeTimestampMs(a.finishAt) || normalizeTimestampMs(a.createAt)),
     ),
 )
-
-const ruleSummary = computed(() => accountInfo.value?.settings?.songRequest)
 
 onMounted(() => {
   client.onEvent('danmaku', liveRequest.onGetDanmaku)
@@ -213,7 +249,7 @@ onUnmounted(() => {
       </template>
       <template #requests>
         <LiveConsoleCockpit
-          ratio="7-5"
+          :ratio="karaokeEnabled ? '7-5' : '8-4'"
           sticky-aside
         >
           <template #main>
@@ -243,14 +279,27 @@ onUnmounted(() => {
                   {{ ruleSummary?.allowPointPriority ? `${ruleSummary.pointPriorityCost ?? 0} 积分插队` : '未开启插队' }}
                 </Badge>
               </div>
-              <Button
-                size="xs"
-                variant="ghost"
-                class="shrink-0"
-                @click="activeMainTab = 'settings'"
-              >
-                调整规则
-              </Button>
+              <div class="flex items-center gap-2 shrink-0">
+                <label
+                  v-if="liveRequest.configCanEdit"
+                  class="inline-flex items-center gap-1.5 text-muted-foreground cursor-pointer select-none"
+                >
+                  <span>伴奏演唱台</span>
+                  <Switch
+                    :checked="karaokeEnabled"
+                    :disabled="isTogglingKaraoke"
+                    @update:checked="handleToggleKaraoke"
+                  />
+                </label>
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  class="shrink-0"
+                  @click="activeMainTab = 'settings'"
+                >
+                  调整规则
+                </Button>
+              </div>
             </div>
 
             <SongRequestList />
@@ -264,7 +313,7 @@ onUnmounted(() => {
           </template>
 
           <template #aside>
-            <KaraokeWorkbenchPanel />
+            <KaraokeWorkbenchPanel v-if="karaokeEnabled" />
 
             <LiveSideCard
               title="今日已唱"
@@ -342,7 +391,12 @@ onUnmounted(() => {
               size="xs"
             >
               <ToggleGroupItem value="live-request">待唱队列</ToggleGroupItem>
-              <ToggleGroupItem value="live-request-lyric">同步歌词</ToggleGroupItem>
+              <ToggleGroupItem
+                v-if="karaokeEnabled"
+                value="live-request-lyric"
+              >
+                同步歌词
+              </ToggleGroupItem>
               <ToggleGroupItem value="live-request-today">今日已唱</ToggleGroupItem>
             </ToggleGroup>
           </template>

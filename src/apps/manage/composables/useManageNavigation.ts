@@ -419,8 +419,8 @@ export function useManageNavigation(accountInfo: Ref<ResponseAccountInfo | null 
       },
       {
         key: 'manage-liveRequest',
-        label: '弹幕点唱',
-        description: '观众弹幕/SC/网页点唱队列与 KTV 播控',
+        label: '弹幕点播',
+        description: '观众弹幕、SC 与网页点播队列管理',
         icon: PlayCircleOutline,
         to: { name: 'manage-liveRequest' },
         disabled: biliDisabled,

@@ -1,19 +1,16 @@
 <script setup lang="ts">
 import {
-  ArrowUpToLine,
-  Ban,
-  CheckCircle2,
+  Check,
+  Copy,
   ExternalLink,
   GripVertical,
   ListPlus,
   Music2,
-  Pencil,
   Pin,
-  PinOff,
   Play,
-  Trash2,
 } from 'lucide-vue-next'
 import type { VNodeChild } from 'vue'
+import { onUnmounted } from 'vue'
 import { VueDraggable } from 'vue-draggable-plus'
 
 import type { ResponseSongModel } from '@/api/generated/model'
@@ -23,10 +20,12 @@ import { useSongList } from '@/domains/song-list/useSongList'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Checkbox } from '@/shared/ui/checkbox'
-import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Table, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip'
+import { SimpleTooltip, Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip'
 import { getPlayableAudioUrl, getSongExternalLink } from '@/shared/utils/songMedia'
+
+import { shouldOpenRowOnClick } from './rowClickGuard'
+import SongRowMoreMenu from './SongRowMoreMenu.vue'
 
 const {
   isSelf,
@@ -57,7 +56,9 @@ const {
   filterByTag,
   filterByAuthor,
   openEdit,
-  handleDeleteSong,
+  requestDeleteSong,
+  copiedSongKey,
+  copySongName,
   platformLabel,
   formatLastRequested,
 } = defineProps<{
@@ -89,12 +90,51 @@ const {
   filterByTag: (value: string[]) => void
   filterByAuthor: (value: string | null) => void
   openEdit: (song: ResponseSongModel) => void
-  handleDeleteSong: (song: ResponseSongModel) => Promise<void>
+  requestDeleteSong: (song: ResponseSongModel) => void
+  copiedSongKey: string | null
+  copySongName: (song: ResponseSongModel) => Promise<void>
   platformLabel: (from: SongPlatform) => string | undefined
   formatLastRequested: (ts?: number | null) => string
 }>()
 const playingSong = defineModel<ResponseSongModel>('playingSong')
 const draggablePagedSongs = defineModel<ResponseSongModel[]>('draggableSongs', { required: true })
+
+let isDragging = false
+let suppressPostDragClick = false
+let suppressResetTimer: ReturnType<typeof setTimeout> | null = null
+
+onUnmounted(() => {
+  if (suppressResetTimer) clearTimeout(suppressResetTimer)
+})
+
+function handleDragStart() {
+  isDragging = true
+  suppressPostDragClick = false
+  if (suppressResetTimer) {
+    clearTimeout(suppressResetTimer)
+    suppressResetTimer = null
+  }
+}
+
+function handleDragEnd() {
+  isDragging = false
+  // 仅抑制本次拖拽松手紧随其后的同步 click，避免误触行编辑
+  suppressPostDragClick = true
+  suppressResetTimer = setTimeout(() => {
+    suppressPostDragClick = false
+    suppressResetTimer = null
+  }, 0)
+}
+
+function handleRowClick(event: MouseEvent, song: ResponseSongModel) {
+  if (!isSelf) return
+  if (isDragging || suppressPostDragClick) {
+    suppressPostDragClick = false
+    return
+  }
+  if (!shouldOpenRowOnClick(event)) return
+  openEdit(song)
+}
 </script>
 
 <template>
@@ -119,7 +159,12 @@ const draggablePagedSongs = defineModel<ResponseSongModel[]>('draggableSongs', {
           <TableHead class="w-36">点歌要求</TableHead>
           <TableHead class="w-36">标签</TableHead>
           <TableHead class="w-20 text-right">热度</TableHead>
-          <TableHead class="w-40 text-right pr-3">操作</TableHead>
+          <TableHead
+            class="text-right pr-3"
+            :class="isSelf ? 'w-24' : 'w-28'"
+          >
+            操作
+          </TableHead>
         </TableRow>
       </TableHeader>
 
@@ -136,16 +181,21 @@ const draggablePagedSongs = defineModel<ResponseSongModel[]>('draggableSongs', {
         fallback-class="opacity-95"
         :disabled="!canDragReorder"
         class="[&_tr:last-child]:border-0"
+        @start="handleDragStart"
+        @end="handleDragEnd"
       >
         <TableRow
           v-for="row in draggablePagedSongs"
           :key="row.key"
-          class="song-drag-row border-b border-border/60 hover:bg-muted/40 transition-colors even:bg-muted/[0.14]"
-          :class="{ 'opacity-65': row.isDisabled }"
+          class="group song-drag-row border-b border-border/60 hover:bg-muted/40 transition-colors even:bg-muted/[0.14]"
+          :class="{ 'opacity-65': row.isDisabled, 'cursor-pointer': isSelf }"
+          @click="handleRowClick($event, row)"
         >
           <TableCell
             v-if="isSelf"
             class="px-2"
+            data-row-click-ignore
+            @click.stop
           >
             <div class="flex items-center gap-1.5">
               <span
@@ -180,14 +230,47 @@ const draggablePagedSongs = defineModel<ResponseSongModel[]>('draggableSongs', {
 
               <div class="flex flex-col min-w-0 flex-1">
                 <div class="flex items-center gap-1.5 flex-wrap">
-                  <Pin
-                    v-if="row.isPinned"
-                    class="size-3 text-primary shrink-0"
-                    aria-label="置顶"
-                  />
-                  <span class="font-medium text-xs text-foreground truncate max-w-[220px]">
-                    {{ row.name }}
-                  </span>
+                  <div class="inline-flex items-center gap-1 min-w-0 max-w-full">
+                    <Pin
+                      v-if="row.isPinned"
+                      class="size-3 text-primary shrink-0"
+                      aria-label="置顶"
+                    />
+                    <button
+                      v-if="isSelf"
+                      type="button"
+                      class="text-left font-medium text-xs text-foreground truncate max-w-[220px] group-hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-sm cursor-pointer transition-colors"
+                      @click.stop="openEdit(row)"
+                    >
+                      {{ row.name }}
+                    </button>
+                    <span
+                      v-else
+                      class="font-medium text-xs text-foreground truncate max-w-[220px]"
+                    >
+                      {{ row.name }}
+                    </span>
+                    <SimpleTooltip :content="copiedSongKey === row.key ? '已复制' : '复制歌名'">
+                      <Button
+                        size="none"
+                        variant="ghost"
+                        class="p-0.5 shrink-0 text-muted-foreground hover:text-foreground transition-opacity"
+                        :class="copiedSongKey === row.key ? 'opacity-100' : 'opacity-40 group-hover:opacity-100 focus-visible:opacity-100'"
+                        data-row-click-ignore
+                        aria-label="复制歌名"
+                        @click.stop="copySongName(row)"
+                      >
+                        <Check
+                          v-if="copiedSongKey === row.key"
+                          class="size-3 text-emerald-600 dark:text-emerald-400"
+                        />
+                        <Copy
+                          v-else
+                          class="size-3"
+                        />
+                      </Button>
+                    </SimpleTooltip>
+                  </div>
                   <Badge
                     v-if="row.isDisabled"
                     variant="secondary"
@@ -275,7 +358,7 @@ const draggablePagedSongs = defineModel<ResponseSongModel[]>('draggableSongs', {
                 size="xs"
                 class="px-1.5 py-0.5 rounded text-[11px] font-normal"
                 :class="selectedAuthorFilter === a ? 'bg-primary/10 text-primary' : 'bg-muted/60'"
-                @click="filterByAuthor(selectedAuthorFilter === a ? null : a)"
+                @click.stop="filterByAuthor(selectedAuthorFilter === a ? null : a)"
               >
                 {{ a }}
               </Button>
@@ -304,7 +387,7 @@ const draggablePagedSongs = defineModel<ResponseSongModel[]>('draggableSongs', {
                     ? 'text-primary font-medium'
                     : 'text-muted-foreground hover:text-foreground'
                 "
-                @click="filterByLanguage(selectedLanguageFilter[0] === l ? [] : [l])"
+                @click.stop="filterByLanguage(selectedLanguageFilter[0] === l ? [] : [l])"
               >
                 {{ l }}
               </button>
@@ -349,7 +432,7 @@ const draggablePagedSongs = defineModel<ResponseSongModel[]>('draggableSongs', {
                 :key="t"
                 type="button"
                 class="cursor-pointer"
-                @click="filterByTag(selectedTagFilter[0] === t ? [] : [t])"
+                @click.stop="filterByTag(selectedTagFilter[0] === t ? [] : [t])"
               >
                 <Badge
                   :variant="selectedTagFilter.includes(t) ? 'default' : 'secondary'"
@@ -391,7 +474,11 @@ const draggablePagedSongs = defineModel<ResponseSongModel[]>('draggableSongs', {
           </TableCell>
 
           <!-- 操作 -->
-          <TableCell class="text-right pr-3">
+          <TableCell
+            class="text-right pr-3"
+            data-row-click-ignore
+            @click.stop
+          >
             <div class="flex items-center justify-end gap-0.5">
               <Tooltip v-if="showListenButton && getPlayableAudioUrl(row)">
                 <TooltipTrigger as-child>
@@ -407,46 +494,6 @@ const draggablePagedSongs = defineModel<ResponseSongModel[]>('draggableSongs', {
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>试听</TooltipContent>
-              </Tooltip>
-
-              <Tooltip v-if="showLinkButton && getSongExternalLink(row)">
-                <TooltipTrigger as-child>
-                  <a
-                    :href="getSongExternalLink(row)!.url"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <Button
-                      size="icon-xs"
-                      variant="ghost"
-                      class="text-muted-foreground"
-                      :aria-label="getSongExternalLink(row)!.label"
-                    >
-                      <ExternalLink class="size-3.5" />
-                    </Button>
-                  </a>
-                </TooltipTrigger>
-                <TooltipContent>{{ getSongExternalLink(row)!.label }}</TooltipContent>
-              </Tooltip>
-
-              <Tooltip v-if="row.instrumentalUrl">
-                <TooltipTrigger as-child>
-                  <a
-                    :href="row.instrumentalUrl"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <Button
-                      size="icon-xs"
-                      variant="ghost"
-                      class="text-muted-foreground"
-                      aria-label="打开伴奏或乐谱"
-                    >
-                      <Music2 class="size-3.5" />
-                    </Button>
-                  </a>
-                </TooltipTrigger>
-                <TooltipContent>打开伴奏 / 乐谱</TooltipContent>
               </Tooltip>
 
               <template v-if="isSelf">
@@ -466,90 +513,57 @@ const draggablePagedSongs = defineModel<ResponseSongModel[]>('draggableSongs', {
                   <TooltipContent>加入今晚待唱队列</TooltipContent>
                 </Tooltip>
 
-                <Tooltip v-if="canDragReorder">
+                <SongRowMoreMenu
+                  :song="row"
+                  :can-drag-reorder="canDragReorder"
+                  @edit="openEdit(row)"
+                  @toggle-pin="batchUpdatePin(!row.isPinned, [row.key])"
+                  @toggle-disabled="batchUpdateDisabled(!row.isDisabled, [row.key])"
+                  @move-top="moveSongToPosition(row.key, 0)"
+                  @delete="requestDeleteSong(row)"
+                />
+              </template>
+
+              <template v-else>
+                <Tooltip v-if="showLinkButton && getSongExternalLink(row)">
                   <TooltipTrigger as-child>
-                    <Button
-                      size="icon-xs"
-                      variant="ghost"
-                      class="text-muted-foreground"
-                      aria-label="移至排序第 1 位"
-                      @click="moveSongToPosition(row.key, 0)"
+                    <a
+                      :href="getSongExternalLink(row)!.url"
+                      target="_blank"
+                      rel="noopener noreferrer"
                     >
-                      <ArrowUpToLine class="size-3.5" />
-                    </Button>
+                      <Button
+                        size="icon-xs"
+                        variant="ghost"
+                        class="text-muted-foreground"
+                        :aria-label="getSongExternalLink(row)!.label"
+                      >
+                        <ExternalLink class="size-3.5" />
+                      </Button>
+                    </a>
                   </TooltipTrigger>
-                  <TooltipContent>移至歌单最前（支持跨页调序）</TooltipContent>
+                  <TooltipContent>{{ getSongExternalLink(row)!.label }}</TooltipContent>
                 </Tooltip>
 
-                <Tooltip>
+                <Tooltip v-if="row.instrumentalUrl">
                   <TooltipTrigger as-child>
-                    <Button
-                      size="icon-xs"
-                      variant="ghost"
-                      :class="row.isPinned ? 'text-primary' : 'text-muted-foreground'"
-                      :aria-label="row.isPinned ? '取消置顶' : '置顶'"
-                      @click="batchUpdatePin(!row.isPinned, [row.key])"
+                    <a
+                      :href="row.instrumentalUrl"
+                      target="_blank"
+                      rel="noopener noreferrer"
                     >
-                      <component
-                        :is="row.isPinned ? PinOff : Pin"
-                        class="size-3.5"
-                      />
-                    </Button>
+                      <Button
+                        size="icon-xs"
+                        variant="ghost"
+                        class="text-muted-foreground"
+                        aria-label="打开伴奏或乐谱"
+                      >
+                        <Music2 class="size-3.5" />
+                      </Button>
+                    </a>
                   </TooltipTrigger>
-                  <TooltipContent>{{ row.isPinned ? '取消置顶' : '置顶招牌' }}</TooltipContent>
+                  <TooltipContent>打开伴奏 / 乐谱</TooltipContent>
                 </Tooltip>
-
-                <Tooltip>
-                  <TooltipTrigger as-child>
-                    <Button
-                      size="icon-xs"
-                      variant="ghost"
-                      :class="row.isDisabled ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground'"
-                      :aria-label="row.isDisabled ? '恢复可点' : '暂不接歌'"
-                      @click="batchUpdateDisabled(!row.isDisabled, [row.key])"
-                    >
-                      <component
-                        :is="row.isDisabled ? CheckCircle2 : Ban"
-                        class="size-3.5"
-                      />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>{{ row.isDisabled ? '恢复可点歌' : '设为暂不接歌' }}</TooltipContent>
-                </Tooltip>
-
-                <Tooltip>
-                  <TooltipTrigger as-child>
-                    <Button
-                      size="icon-xs"
-                      variant="ghost"
-                      class="text-muted-foreground"
-                      aria-label="修改"
-                      @click="openEdit(row)"
-                    >
-                      <Pencil class="size-3.5" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>修改</TooltipContent>
-                </Tooltip>
-
-                <Popconfirm
-                  :title="`确认删除《${row.name}》？`"
-                  positive-text="删除"
-                  negative-text="取消"
-                  @positive-click="handleDeleteSong(row)"
-                >
-                  <template #trigger>
-                    <Button
-                      size="icon-xs"
-                      variant="ghost"
-                      class="text-destructive hover:bg-destructive/10"
-                      aria-label="删除"
-                    >
-                      <Trash2 class="size-3.5" />
-                    </Button>
-                  </template>
-                  确认删除《{{ row.name }}》？
-                </Popconfirm>
               </template>
             </div>
           </TableCell>

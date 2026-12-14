@@ -145,8 +145,10 @@ const waitingSongs = computed(() => {
   return songRequest.activeSongs.filter((s) => s.status === SongRequestStatus.Waiting)
 })
 
+const karaokeEnabled = computed(() => Boolean(accountInfo.value?.settings?.songRequest?.enableKaraokeWorkbench))
+
 function previewSong(item: SongRequestInfo) {
-  if (item.song?.url) {
+  if (karaokeEnabled.value && item.song?.url) {
     songRequest.selectedSong = item.song
   }
 }
@@ -540,7 +542,7 @@ async function copyWaitingQueue() {
           编辑
         </Button>
         <Button
-          v-if="item.song?.url"
+          v-if="karaokeEnabled && item.song?.url"
           size="xs"
           variant="outline"
           :disabled="songRequest.isLrcLoading === item.song?.key"

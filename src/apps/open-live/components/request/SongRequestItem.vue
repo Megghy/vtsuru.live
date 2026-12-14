@@ -15,6 +15,7 @@ import { format, formatDistanceToNow } from 'date-fns'
 import { zhCN } from 'date-fns/locale'
 import { computed, ref } from 'vue'
 
+import { useAccount } from '@/api/account'
 import type { SongRequestInfo } from '@/api/client-types'
 import { SongRequestFrom, SongRequestStatus } from '@/api/generated/model'
 import LiveQueueRowShell from '@/apps/open-live/components/shared/LiveQueueRowShell.vue'
@@ -53,6 +54,7 @@ const emit = defineEmits<{
 }>()
 
 const songRequest = useLiveRequest()
+const accountInfo = useAccount()
 
 const showCancelDialog = ref(false)
 const showBlockDialog = ref(false)
@@ -60,6 +62,7 @@ const refundPointOnCancel = ref(false)
 
 const isSingingStatus = computed(() => props.song.status === SongRequestStatus.Singing)
 const isWaitingStatus = computed(() => props.song.status === SongRequestStatus.Waiting)
+const karaokeEnabled = computed(() => Boolean(accountInfo.value?.settings?.songRequest?.enableKaraokeWorkbench))
 const hasSong = computed(() => !!props.song.song?.url)
 const isItemBusy = computed(() => props.isLoading || songRequest.isSongOperating(props.song.id))
 
@@ -95,7 +98,7 @@ const indexBadgeClass = computed(() => {
 })
 
 function onSelectSong() {
-  if (hasSong.value && props.song.song) {
+  if (karaokeEnabled.value && hasSong.value && props.song.song) {
     songRequest.selectedSong = props.song.song
   }
 }
@@ -340,7 +343,7 @@ function formatTimeAbsolute(time: number | string | Date) {
           <TooltipContent>编辑歌名 / 绑定歌单</TooltipContent>
         </Tooltip>
 
-        <Tooltip v-if="hasSong">
+        <Tooltip v-if="karaokeEnabled && hasSong">
           <TooltipTrigger as-child>
             <Button
               size="icon-xs"

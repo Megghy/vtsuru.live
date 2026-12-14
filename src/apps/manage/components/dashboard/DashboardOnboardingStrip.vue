@@ -100,7 +100,7 @@ function openClientDownload() {
             <div class="min-w-0 space-y-0.5">
               <div class="text-xs font-medium text-foreground">1. 绑定 B 站身份码</div>
               <div class="text-[11px] text-muted-foreground">
-                {{ step1Done ? '已接入直播间' : '解锁弹幕点唱、排队、投票与中控台' }}
+                {{ step1Done ? '已接入直播间' : '解锁弹幕点播、排队、投票与中控台' }}
               </div>
             </div>
           </div>

@@ -75,6 +75,7 @@ function createDefaultSongRequestSetting(): SettingSongRequest {
     showDescription: false,
     showPrice: false,
     hideWhenEmpty: false,
+    enableKaraokeWorkbench: false,
   }
 }
 
@@ -452,6 +453,18 @@ async function saveSettings() {
               :disabled="!canEdit"
             />
           </div>
+        </div>
+
+        <!-- 伴奏演唱台 -->
+        <div class="pt-2 border-t border-border/60">
+          <SettingRow
+            v-model="draft.enableKaraokeWorkbench"
+            type="switch"
+            variant="card"
+            title="启用伴奏演唱台"
+            description="开启后在点播管理页与中控台显示伴奏播控、升降调及同步歌词 OBS 源"
+            :disabled="!canEdit"
+          />
         </div>
       </CardContent>
     </Card>

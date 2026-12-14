@@ -101,6 +101,7 @@ export const useKaraokePlayer = defineStore('karaokePlayer', () => {
   let sinkQueue: Promise<void> = Promise.resolve()
   let remoteSyncTimer: ReturnType<typeof setTimeout> | null = null
   let syncChannel: BroadcastChannel | null = null
+  let sessionSeq = 0
 
   const activeLyricIndex = computed(() => {
     const lines = lyricLines.value
@@ -304,6 +305,7 @@ export const useKaraokePlayer = defineStore('karaokePlayer', () => {
   }
 
   async function loadLyricsForTarget(target: KaraokeTargetSong) {
+    const seq = sessionSeq
     isLoadingLyrics.value = true
     lyricLines.value = []
     lyricSource.value = null
@@ -317,12 +319,14 @@ export const useKaraokePlayer = defineStore('karaokePlayer', () => {
         artist: target.artist ?? song?.author?.join(' ') ?? null,
         durationMs: song?.durationMs ?? null,
       })
-      if (targetSong.value?.songName === target.songName) {
+      if (seq === sessionSeq && targetSong.value?.songName === target.songName) {
         lyricLines.value = res.lines
         lyricSource.value = res.source ?? null
       }
     } finally {
-      isLoadingLyrics.value = false
+      if (seq === sessionSeq) {
+        isLoadingLyrics.value = false
+      }
     }
   }
 
@@ -384,6 +388,7 @@ export const useKaraokePlayer = defineStore('karaokePlayer', () => {
       candidates.value = []
       return
     }
+    const seq = sessionSeq
     searchKeyword.value = kw
     isSearching.value = true
     errorMessage.value = null
@@ -391,8 +396,10 @@ export const useKaraokePlayer = defineStore('karaokePlayer', () => {
       const bound = targetSong.value?.song ? buildBoundCandidate(targetSong.value.song) : null
 
       const bridgeReady = isDesktopBridgeAvailable.value || (await refreshDesktopBridgeAvailability(false))
+      if (seq !== sessionSeq) return
       if (bridgeReady) {
         await ensureLocalMediaBridgeReady()
+        if (seq !== sessionSeq) return
       }
       const localMatches = bridgeReady
         ? searchLocalAudioEntries(kw, 6).map<InstrumentalCandidateItem>((entry) => ({
@@ -410,6 +417,7 @@ export const useKaraokePlayer = defineStore('karaokePlayer', () => {
         artist: artist?.trim() || undefined,
         limit: 16,
       })
+      if (seq !== sessionSeq) return
 
       const onlineItems: InstrumentalCandidateItem[] =
         res.code === 200 && res.data
@@ -446,10 +454,13 @@ export const useKaraokePlayer = defineStore('karaokePlayer', () => {
         selectedCandidate.value = bound
       }
     } catch (err) {
+      if (seq !== sessionSeq) return
       console.error('[Karaoke] 伴奏搜索失败:', err)
       toast.error('伴奏搜索请求失败，请稍后重试')
     } finally {
-      isSearching.value = false
+      if (seq === sessionSeq) {
+        isSearching.value = false
+      }
     }
   }
 
@@ -476,11 +487,13 @@ export const useKaraokePlayer = defineStore('karaokePlayer', () => {
   }
 
   async function playCandidate(candidate: InstrumentalCandidateItem) {
+    const seq = sessionSeq
     selectedCandidate.value = candidate
     errorMessage.value = null
     isResolvingStream.value = true
     try {
       await ensureAudioGraph()
+      if (seq !== sessionSeq) return
       const resolved = await resolvePlayableAudio(
         {
           platform: candidate.platform,
@@ -493,6 +506,7 @@ export const useKaraokePlayer = defineStore('karaokePlayer', () => {
         },
         { requireCors: true, allowFallback: false },
       )
+      if (seq !== sessionSeq) return
       if (!resolved.url) {
         errorMessage.value = resolved.reason || '未能获取该伴奏的可播放音频流'
         toast.error(errorMessage.value)
@@ -507,11 +521,14 @@ export const useKaraokePlayer = defineStore('karaokePlayer', () => {
       durationSec.value = 0
       await el.play()
     } catch (err) {
+      if (seq !== sessionSeq) return
       console.error('[Karaoke] 起播伴奏失败:', err)
       errorMessage.value = err instanceof Error ? err.message : '伴奏播放失败'
       toast.error(errorMessage.value)
     } finally {
-      isResolvingStream.value = false
+      if (seq === sessionSeq) {
+        isResolvingStream.value = false
+      }
     }
   }
 
@@ -569,7 +586,34 @@ export const useKaraokePlayer = defineStore('karaokePlayer', () => {
     broadcastPlaybackState(true)
   }
 
+  function resetSession() {
+    sessionSeq += 1
+    if (remoteSyncTimer) {
+      clearTimeout(remoteSyncTimer)
+      remoteSyncTimer = null
+    }
+    if (isPlaying.value || targetSong.value) {
+      stopPlayback()
+    }
+    if (audioEl) {
+      audioEl.removeAttribute('src')
+      audioEl.load()
+    }
+    targetSong.value = null
+    searchKeyword.value = ''
+    candidates.value = []
+    selectedCandidate.value = null
+    lyricLines.value = []
+    lyricSource.value = null
+    errorMessage.value = null
+    durationSec.value = 0
+    isSearching.value = false
+    isResolvingStream.value = false
+    isLoadingLyrics.value = false
+  }
+
   async function loadTargetSong(target: KaraokeTargetSong, autoSearch = true) {
+    const seq = sessionSeq
     const isSameSong =
       targetSong.value?.songName === target.songName &&
       targetSong.value?.requestId === target.requestId &&
@@ -600,6 +644,7 @@ export const useKaraokePlayer = defineStore('karaokePlayer', () => {
       loadLyricsForTarget(target),
       autoSearch ? searchInstrumentalCandidates(target.songName, artist) : Promise.resolve(),
     ])
+    if (seq !== sessionSeq) return
     broadcastPlaybackState(true)
   }
 
@@ -724,6 +769,7 @@ export const useKaraokePlayer = defineStore('karaokePlayer', () => {
     restartFromBeginning,
     seekToSeconds,
     stopPlayback,
+    resetSession,
     setVolume,
     setKeyShift,
     adjustLyricOffset,
