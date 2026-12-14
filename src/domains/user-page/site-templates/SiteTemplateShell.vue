@@ -78,7 +78,7 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{
-  (e: 'toggle-theme'): void
+  (e: 'toggle-theme', event?: MouseEvent): void
   (e: 'open-login'): void
   (e: 'open-builder'): void
   (e: 'open-following'): void
@@ -228,7 +228,7 @@ function openBiliSpace() {
           variant="ghost"
           :disabled="preview || isLoading || themeLocked"
           :aria-label="themeSwitchTitle"
-          @click="emit('toggle-theme')"
+          @click="emit('toggle-theme', $event)"
         >
           <component
             :is="isDark ? Moon : Sun"
@@ -341,7 +341,7 @@ function openBiliSpace() {
           class="rounded-full"
           :disabled="preview || isLoading || themeLocked"
           :aria-label="themeSwitchTitle"
-          @click="emit('toggle-theme')"
+          @click="emit('toggle-theme', $event)"
         >
           <component
             :is="isDark ? Moon : Sun"
@@ -504,7 +504,7 @@ function openBiliSpace() {
           variant="ghost"
           :disabled="preview || isLoading || themeLocked"
           :aria-label="themeSwitchTitle"
-          @click="emit('toggle-theme')"
+          @click="emit('toggle-theme', $event)"
         >
           <component
             :is="isDark ? Moon : Sun"

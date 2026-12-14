@@ -6,6 +6,7 @@ import { RouterView, useRoute, useRouter } from 'vue-router'
 import { useAccount } from '@/api/account'
 import { createBiliAuthUrl, hasBiliAuthInUrl, readBiliAuthFromUrl } from '@/apps/account/components/biliAuthCredential'
 import { CURRENT_HOST } from '@/shared/config'
+import BrandLoader from '@/shared/components/BrandLoader.vue'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/shared/ui/card'
@@ -111,10 +112,12 @@ onMounted(async () => {
 <template>
   <div
     v-if="auth.isLoading && !isReady"
-    class="flex-col-center min-h-[280px] gap-3 text-muted-foreground"
+    class="flex-center min-h-[280px]"
   >
-    <Spin size="large" />
-    <span class="text-xs">正在载入 Bilibili 账户</span>
+    <BrandLoader
+      size="lg"
+      sublabel="正在载入 Bilibili 账户"
+    />
   </div>
 
   <RouterView

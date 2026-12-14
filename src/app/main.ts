@@ -29,6 +29,25 @@ if (isTauri()) {
   setBiliReserveHostLoader(() => import('@/apps/client/api/bili-auth-http'))
 }
 
+function dismissBootSplash() {
+  if (typeof document === 'undefined') return
+  const splash = document.getElementById('vtsuru-boot-splash')
+  if (!splash) return
+  if (
+    document.documentElement.classList.contains('transparent-shell') ||
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  ) {
+    splash.remove()
+    return
+  }
+  requestAnimationFrame(() => {
+    splash.classList.add('is-leaving')
+    const cleanup = () => splash.remove()
+    splash.addEventListener('transitionend', cleanup, { once: true })
+    window.setTimeout(cleanup, 320)
+  })
+}
+
 async function bootstrapApp() {
   // 与存储/API 初始化并行拉取 Sentry，既避免进入 /obs 包体又保证在 app.mount() 前完成初始化
   const sentryModulePromise =
@@ -49,6 +68,7 @@ async function bootstrapApp() {
   }
 
   app.mount('#app')
+  dismissBootSplash()
 
   void import('@/app/bootstrap').then((m) => m.InitVTsuru())
   if (isTauri()) {

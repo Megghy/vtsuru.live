@@ -80,6 +80,133 @@
       content="https://vtsuru.live/docs-images/obs-store.png"
     />
 
+    <script>
+      !(function () {
+        try {
+          var p = (location.pathname || '/').replace(/\/+$/, '') || '/';
+          var isObsOverlay =
+            p === '/obs' ||
+            p.indexOf('/obs/') === 0 ||
+            (p.indexOf('/obs-store/') === 0 && !/-manage$/.test(p));
+          var isTransparent = isObsOverlay || p === '/danmaku-window' || p === '/gift-window';
+          var root = document.documentElement;
+          if (isTransparent) {
+            root.classList.add('transparent-shell');
+            return;
+          }
+          var hint = localStorage.getItem('vtsuru:theme-hint');
+          var dark =
+            hint === 'dark' ||
+            (hint !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (dark) {
+            root.classList.add('dark');
+            root.style.setProperty('--background', '#18181b');
+            root.style.setProperty('--foreground', '#fafafa');
+          } else {
+            root.style.setProperty('--background', '#fafafa');
+            root.style.setProperty('--foreground', '#09090b');
+          }
+        } catch (_) {}
+      })();
+    </script>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background-color: var(--background, #fafafa);
+        color: var(--foreground, #09090b);
+      }
+      html.transparent-shell,
+      html.transparent-shell body {
+        background-color: transparent;
+      }
+      #vtsuru-boot-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9998;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        background-color: var(--background, #fafafa);
+        color: var(--foreground, #09090b);
+        pointer-events: none;
+        opacity: 1;
+        transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      #vtsuru-boot-splash.is-leaving {
+        opacity: 0;
+        transform: scale(1.015);
+      }
+      html.transparent-shell #vtsuru-boot-splash {
+        display: none !important;
+      }
+      .vtsuru-boot-orbit {
+        position: relative;
+        width: 44px;
+        height: 44px;
+      }
+      .vtsuru-boot-ring {
+        position: absolute;
+        inset: 0;
+        border-radius: 9999px;
+        border: 2px solid rgba(35, 173, 229, 0.16);
+        border-top-color: #23ade5;
+        animation: vtsuru-boot-spin 0.9s cubic-bezier(0.5, 0.15, 0.5, 0.85) infinite;
+      }
+      .vtsuru-boot-ring--inner {
+        inset: 7px;
+        border-color: rgba(35, 173, 229, 0.12);
+        border-bottom-color: rgba(95, 195, 227, 0.85);
+        animation-direction: reverse;
+        animation-duration: 1.35s;
+      }
+      .vtsuru-boot-core {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 8px;
+        height: 8px;
+        border-radius: 9999px;
+        background: #23ade5;
+        transform: translate(-50%, -50%);
+        animation: vtsuru-boot-pulse 1.6s ease-in-out infinite;
+      }
+      .vtsuru-boot-wordmark {
+        font-family: InterVariable, system-ui, -apple-system, 'Noto Sans SC', sans-serif;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.24em;
+        opacity: 0.55;
+        user-select: none;
+      }
+      @keyframes vtsuru-boot-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @keyframes vtsuru-boot-pulse {
+        0%,
+        100% {
+          opacity: 0.55;
+          transform: translate(-50%, -50%) scale(0.85);
+        }
+        50% {
+          opacity: 1;
+          transform: translate(-50%, -50%) scale(1.1);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #vtsuru-boot-splash {
+          transition: none;
+        }
+        .vtsuru-boot-ring,
+        .vtsuru-boot-core {
+          animation: none;
+        }
+      }
+    </style>
     <link
       rel="preconnect"
       href="https://rsms.me/"
@@ -90,6 +217,133 @@
       media="print"
       onload="this.media='all'"
     />
+    <script>
+      !(function () {
+        try {
+          var p = (location.pathname || '/').replace(/\/+$/, '') || '/';
+          var isObsOverlay =
+            p === '/obs' ||
+            p.indexOf('/obs/') === 0 ||
+            (p.indexOf('/obs-store/') === 0 && !/-manage$/.test(p));
+          var isTransparent = isObsOverlay || p === '/danmaku-window' || p === '/gift-window';
+          var root = document.documentElement;
+          if (isTransparent) {
+            root.classList.add('transparent-shell');
+            return;
+          }
+          var hint = localStorage.getItem('vtsuru:theme-hint');
+          var dark =
+            hint === 'dark' ||
+            (hint !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (dark) {
+            root.classList.add('dark');
+            root.style.setProperty('--background', '#18181b');
+            root.style.setProperty('--foreground', '#fafafa');
+          } else {
+            root.style.setProperty('--background', '#fafafa');
+            root.style.setProperty('--foreground', '#09090b');
+          }
+        } catch (_) {}
+      })();
+    </script>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background-color: var(--background, #fafafa);
+        color: var(--foreground, #09090b);
+      }
+      html.transparent-shell,
+      html.transparent-shell body {
+        background-color: transparent;
+      }
+      #vtsuru-boot-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9998;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        background-color: var(--background, #fafafa);
+        color: var(--foreground, #09090b);
+        pointer-events: none;
+        opacity: 1;
+        transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      #vtsuru-boot-splash.is-leaving {
+        opacity: 0;
+        transform: scale(1.015);
+      }
+      html.transparent-shell #vtsuru-boot-splash {
+        display: none !important;
+      }
+      .vtsuru-boot-orbit {
+        position: relative;
+        width: 44px;
+        height: 44px;
+      }
+      .vtsuru-boot-ring {
+        position: absolute;
+        inset: 0;
+        border-radius: 9999px;
+        border: 2px solid rgba(35, 173, 229, 0.16);
+        border-top-color: #23ade5;
+        animation: vtsuru-boot-spin 0.9s cubic-bezier(0.5, 0.15, 0.5, 0.85) infinite;
+      }
+      .vtsuru-boot-ring--inner {
+        inset: 7px;
+        border-color: rgba(35, 173, 229, 0.12);
+        border-bottom-color: rgba(95, 195, 227, 0.85);
+        animation-direction: reverse;
+        animation-duration: 1.35s;
+      }
+      .vtsuru-boot-core {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 8px;
+        height: 8px;
+        border-radius: 9999px;
+        background: #23ade5;
+        transform: translate(-50%, -50%);
+        animation: vtsuru-boot-pulse 1.6s ease-in-out infinite;
+      }
+      .vtsuru-boot-wordmark {
+        font-family: InterVariable, system-ui, -apple-system, 'Noto Sans SC', sans-serif;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.24em;
+        opacity: 0.55;
+        user-select: none;
+      }
+      @keyframes vtsuru-boot-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @keyframes vtsuru-boot-pulse {
+        0%,
+        100% {
+          opacity: 0.55;
+          transform: translate(-50%, -50%) scale(0.85);
+        }
+        50% {
+          opacity: 1;
+          transform: translate(-50%, -50%) scale(1.1);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #vtsuru-boot-splash {
+          transition: none;
+        }
+        .vtsuru-boot-ring,
+        .vtsuru-boot-core {
+          animation: none;
+        }
+      }
+    </style>
     <link
       rel="preconnect"
       href="https://fonts.bunny.net"
@@ -119,6 +373,17 @@
       </strong>
     </noscript>
     <div id="app"></div>
+    <div
+      id="vtsuru-boot-splash"
+      aria-hidden="true"
+    >
+      <div class="vtsuru-boot-orbit">
+        <span class="vtsuru-boot-ring"></span>
+        <span class="vtsuru-boot-ring vtsuru-boot-ring--inner"></span>
+        <span class="vtsuru-boot-core"></span>
+      </div>
+      <span class="vtsuru-boot-wordmark">VTSURU</span>
+    </div>
     <script
       type="module"
       src="/src/app/entry.ts"

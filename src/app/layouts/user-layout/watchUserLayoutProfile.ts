@@ -6,6 +6,11 @@ import type { ResponseUserInfo } from '@/api/generated/model'
 import { fetchBiliProfile, fetchPublicUserInfo, fetchUserPagesSettingsByUserId } from '@/domains/user-page/api'
 import { consumeDraftPreview } from '@/domains/user-page/runtime/draftPreview'
 import { reportPublicPageError } from '@/domains/user-page/runtime/observability'
+import {
+  preloadUserPageBackground,
+  preloadUserPageRenderer,
+  resolveTargetUserPageMode,
+} from '@/domains/user-page/runtime/preloadRenderer'
 import type { BiliProfile, BiliProfileStatus, UserPagesSettings } from '@/domains/user-page/types'
 export function watchUserLayoutProfile({
   route,
@@ -87,8 +92,13 @@ export function watchUserLayoutProfile({
     }
 
     userInfo.value = fetchedUserInfo
+    // 拿到基础用户信息后立即并行拉取 B 站资料与粉丝名片，避免串行等待页面配置
+    void requestBiliUserData(fetchedUserInfo, signal)
+    void loadFanCardConfig(fetchedUserInfo.id)
+
+    let resolvedSettings: UserPagesSettings | null
     try {
-      userPagesSettings.value =
+      resolvedSettings =
         consumeDraftPreview(route.query.draftPreview, fetchedUserInfo.id) ??
         (await fetchUserPagesSettingsByUserId(fetchedUserInfo.id, { signal }))
     } catch (cause) {
@@ -100,10 +110,21 @@ export function watchUserLayoutProfile({
     }
     if (signal.aborted) return
 
+    // 在进入 ready 揭幕前并发预加载异步渲染器与背景图，消除壳层切换后的二次白屏
+    const routeName = route.name?.toString()
+    const rawSlug = route.params.pageSlug
+    const pageSlug = typeof rawSlug === 'string' && rawSlug.length ? rawSlug : undefined
+    const targetMode = resolveTargetUserPageMode(resolvedSettings, routeName, pageSlug)
+    await Promise.all([
+      preloadUserPageRenderer(targetMode),
+      preloadUserPageBackground(resolvedSettings, routeName, pageSlug),
+    ])
+    if (signal.aborted) return
+
+    // 原子提交配置、导航与 ready 状态，使主题、壳层与页面内容在同一次揭幕中齐步呈现
+    userPagesSettings.value = resolvedSettings
     updateMenuOptions()
     loadStatus.value = 'ready'
-    void requestBiliUserData(fetchedUserInfo, signal)
-    void loadFanCardConfig(fetchedUserInfo.id)
   }
 
   watch(

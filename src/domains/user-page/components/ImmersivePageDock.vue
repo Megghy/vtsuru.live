@@ -37,7 +37,7 @@ const props = defineProps<{
   themeSwitchTitle: string
 }>()
 
-defineEmits<{ toggleTheme: [] }>()
+defineEmits<{ toggleTheme: [event?: MouseEvent] }>()
 
 const router = useRouter()
 const collapsed = ref(false)
@@ -99,7 +99,7 @@ function openEditor() {
         class="dock-button"
         :disabled="themeLocked"
         :aria-label="themeSwitchTitle"
-        @click="$emit('toggleTheme')"
+        @click="$emit('toggleTheme', $event)"
       >
         <Sun
           v-if="isDark"

@@ -35,6 +35,7 @@ import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/shared/ui/dialog'
 import { Input } from '@/shared/ui/input'
+import { toggleThemeWithTransition } from '@/shared/config/theme/transition'
 import { cycleThemeType, getThemeTypeLabel, themeType } from '@/shared/utils'
 
 const props = withDefaults(
@@ -444,7 +445,7 @@ const staticItems = computed<CommandItem[]>(() => {
     keywords: ['theme', 'dark', 'light', 'auto', '主题', '暗色', '浅色', '深色'],
     icon: Palette,
     run: () => {
-      themeType.value = cycleThemeType(themeType.value)
+      toggleThemeWithTransition()
     },
   })
 

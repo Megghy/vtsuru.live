@@ -8,7 +8,7 @@ import {
   PanelsTopLeft as WindowWrench20Filled,
   Sun as Sunny,
 } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useAccount } from '@/api/account'
@@ -31,10 +31,10 @@ import { usePublicPageSeo } from '@/domains/user-page/runtime/seo'
 import SiteTemplateEffects from '@/domains/user-page/site-templates/SiteTemplateEffects.vue'
 import SiteTemplateShell from '@/domains/user-page/site-templates/SiteTemplateShell.vue'
 import type { BiliProfile, BiliProfileStatus, UserPagesSettings } from '@/domains/user-page/types'
+import BrandLoader from '@/shared/components/BrandLoader.vue'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { Button } from '@/shared/ui/button'
 import { Empty } from '@/shared/ui/empty'
-import { Spin } from '@/shared/ui/spin'
 import { setForcedThemeMode } from '@/shared/utils'
 
 import PublicPagePromoFooter from './user-layout/PublicPagePromoFooter.vue'
@@ -223,6 +223,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  subpageAnim?.cancel()
+  subpageAnim = null
   document.documentElement.classList.remove(USERPAGE_HOST_CLASS)
   clearUserPageRuntimeCache()
   customCssElement?.remove()
@@ -267,6 +269,39 @@ watch(
   { deep: true },
 )
 
+const loadingLabel = computed(() => userInfo.value?.streamerInfo?.name || userInfo.value?.name || undefined)
+const loadingSublabel = computed(() => {
+  const raw = id.value
+  if (typeof raw === 'string' && raw.trim()) return `@${raw.trim()}`
+  return '正在载入主页'
+})
+const loadingAvatarUrl = computed(() => siderAvatarUrl.value || userInfo.value?.faceUrl || undefined)
+
+const viewerContentEl = useTemplateRef<HTMLElement>('viewerContentEl')
+let subpageAnim: Animation | null = null
+
+watch(
+  () => route.path,
+  async (nextPath, prevPath) => {
+    if (!prevPath || nextPath === prevPath || loadStatus.value !== 'ready') return
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    await nextTick()
+    const el = viewerContentEl.value
+    if (!el || typeof el.animate !== 'function') return
+    subpageAnim?.cancel()
+    subpageAnim = el.animate(
+      [
+        { opacity: 0, transform: 'translate3d(0, 6px, 0)' },
+        { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+      ],
+      {
+        duration: 190,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    )
+  },
+)
+
 function scrollToTop() {
   const container = isMobileNav.value ? window : document.querySelector('.viewer-scroll')
   if (container) {
@@ -278,7 +313,7 @@ function scrollToTop() {
 <template>
   <div
     v-if="loadStatus === 'not-found'"
-    class="center-container p-6"
+    class="center-container p-6 vtsuru-starting-fade"
   >
     <div class="flex-col-center gap-3">
       <Empty description="用户未找到或该用户暂未开启个人空间" />
@@ -288,7 +323,7 @@ function scrollToTop() {
 
   <div
     v-else-if="loadStatus === 'error'"
-    class="center-container p-6"
+    class="center-container p-6 vtsuru-starting-fade"
   >
     <div class="flex-col-center gap-3">
       <div class="text-base font-semibold">页面加载失败</div>
@@ -299,12 +334,32 @@ function scrollToTop() {
 
   <div
     v-else
-    class="page-root"
-    :class="[layoutPageBgClass, { 'page-root--immersive': isImmersiveCustomPage }]"
-    :data-site-template="activeSiteTemplateId"
-    :data-shell-mode="activeShellMode"
-    :style="[layoutUiVars, layoutPageBgVars]"
+    class="user-layout-stage"
   >
+    <Transition name="user-veil-fade">
+      <div
+        v-if="isLoading"
+        class="user-loading-veil"
+      >
+        <BrandLoader
+          size="lg"
+          :label="loadingLabel"
+          :sublabel="loadingSublabel"
+          :avatar-url="loadingAvatarUrl"
+          :avatar-fallback="loadingLabel"
+          show-wordmark
+        />
+      </div>
+    </Transition>
+
+    <div
+      v-if="loadStatus === 'ready' && userInfo"
+      class="page-root page-root--ready"
+      :class="[layoutPageBgClass, { 'page-root--immersive': isImmersiveCustomPage }]"
+      :data-site-template="activeSiteTemplateId"
+      :data-shell-mode="activeShellMode"
+      :style="[layoutUiVars, layoutPageBgVars]"
+    >
     <SiteTemplateEffects :template-id="activeSiteTemplateId" />
 
     <!-- 非经典侧栏整站模板导航壳 -->
@@ -382,10 +437,16 @@ function scrollToTop() {
             :aria-label="themeSwitchTitle"
             @click="toggleUserTheme"
           >
-            <component
-              :is="effectiveIsDark ? Moon : Sunny"
-              class="size-4"
-            />
+            <Transition
+              name="user-theme-icon"
+              mode="out-in"
+            >
+              <component
+                :is="effectiveIsDark ? Moon : Sunny"
+                :key="effectiveIsDark ? 'dark' : 'light'"
+                class="size-4"
+              />
+            </Transition>
           </Button>
 
           <!-- 已登录用户操作 -->
@@ -488,19 +549,10 @@ function scrollToTop() {
 
       <!-- 右侧内容区域布局容器 -->
       <div class="content-layout-container">
-        <!-- 全局加载动画 (覆盖内容区) -->
-        <div
-          v-if="isLoading"
-          class="loading-container flex justify-center items-center py-24"
-        >
-          <Spin />
-        </div>
         <!-- 实际内容区域 (加载完成且找到用户时显示) -->
-        <div
-          v-else-if="loadStatus === 'ready' && userInfo"
-          class="viewer-scroll"
-        >
+        <div class="viewer-scroll">
           <div
+            ref="viewerContentEl"
             class="viewer-page-content"
             :class="[
               layoutContentBgClass,
@@ -566,6 +618,7 @@ function scrollToTop() {
       :theme-switch-title="themeSwitchTitle"
       @toggle-theme="toggleUserTheme"
     />
+    </div>
   </div>
 
   <UserLoginDialog
@@ -646,6 +699,101 @@ function scrollToTop() {
 .layout-header__logo {
   height: 24px;
   width: 24px;
+}
+
+.user-layout-stage {
+  min-height: 100dvh;
+  position: relative;
+}
+
+.user-loading-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+.user-veil-fade-enter-active {
+  transition: opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.user-veil-fade-leave-active {
+  pointer-events: none;
+  transition:
+    opacity 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.user-veil-fade-enter-from {
+  opacity: 0;
+}
+
+.user-veil-fade-leave-to {
+  opacity: 0;
+  transform: scale(1.015);
+}
+
+.user-theme-icon-enter-active,
+.user-theme-icon-leave-active {
+  transition:
+    opacity 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.user-theme-icon-enter-from {
+  opacity: 0;
+  transform: rotate(-40deg) scale(0.7);
+}
+
+.user-theme-icon-leave-to {
+  opacity: 0;
+  transform: rotate(40deg) scale(0.7);
+}
+
+.page-root--ready .viewer-page-content {
+  animation: user-content-reveal 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.page-root--ready.bg-host::before {
+  animation: user-bg-reveal 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes user-content-reveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes user-bg-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .user-veil-fade-enter-active,
+  .user-veil-fade-leave-active,
+  .user-theme-icon-enter-active,
+  .user-theme-icon-leave-active {
+    transition: none;
+  }
+  .page-root--ready .viewer-page-content,
+  .page-root--ready.bg-host::before {
+    animation: none;
+  }
 }
 
 .page-root {

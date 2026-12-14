@@ -189,7 +189,10 @@ const formattedElapsed = computed(() => {
       class="pointer-events-none absolute inset-x-0 top-0 mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8 select-none overflow-hidden"
       aria-hidden="true"
     >
-      <div class="hero-watermark-wrap">
+      <div
+        class="hero-watermark-wrap"
+        :class="{ 'hero-enter-watermark': !isReduced }"
+      >
         <div
           class="hero-watermark font-black tracking-[0.03em] leading-[0.88] text-foreground/[0.032] dark:text-foreground/[0.042] will-change-transform"
           :style="heroWatermarkTopStyle"
@@ -205,7 +208,10 @@ const formattedElapsed = computed(() => {
         class="lg:col-span-6 flex flex-col items-start will-change-transform"
         :style="heroCopyStyle"
       >
-        <div class="inline-flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <div
+          class="inline-flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+          :class="{ 'hero-enter hero-enter--1': !isReduced }"
+        >
           <span class="relative flex size-2">
             <span
               class="absolute inline-flex size-full rounded-full bg-pink-400 opacity-75"
@@ -232,17 +238,26 @@ const formattedElapsed = computed(() => {
           </span>
         </div>
 
-        <h1 class="mt-5 text-[2.5rem] font-black tracking-[-0.035em] text-foreground leading-[1.08] sm:text-5xl lg:text-[54px] xl:text-[60px]">
+        <h1
+          class="mt-5 text-[2.5rem] font-black tracking-[-0.035em] text-foreground leading-[1.08] sm:text-5xl lg:text-[54px] xl:text-[60px]"
+          :class="{ 'hero-enter hero-enter--title': !isReduced }"
+        >
           直播互动、OBS 场景<br />
           与个人主页工作台
         </h1>
 
-        <p class="mt-5 max-w-[54ch] text-sm leading-relaxed text-muted-foreground sm:text-base sm:leading-[1.75]">
+        <p
+          class="mt-5 max-w-[54ch] text-sm leading-relaxed text-muted-foreground sm:text-base sm:leading-[1.75]"
+          :class="{ 'hero-enter hero-enter--2': !isReduced }"
+        >
           面向 B 站主播与虚拟主播的直播辅助平台：整合弹幕互动、单源 OBS 场景编排、积木式个人主页与桌面客户端，打开浏览器即可使用。
         </p>
 
         <!-- 主次分明的双角色入口：主播为首屏唯一高对比主操作，观众退为次级描边操作 -->
-        <div class="mt-8 flex w-full max-w-[520px] flex-col gap-3 sm:flex-row sm:items-stretch">
+        <div
+          class="mt-8 flex w-full max-w-[520px] flex-col gap-3 sm:flex-row sm:items-stretch"
+          :class="{ 'hero-enter hero-enter--3': !isReduced }"
+        >
           <Tooltip>
             <TooltipTrigger as-child>
               <button
@@ -287,7 +302,10 @@ const formattedElapsed = computed(() => {
         </div>
 
         <!-- 克制的次级快捷入口 -->
-        <div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
+        <div
+          class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground"
+          :class="{ 'hero-enter hero-enter--4': !isReduced }"
+        >
           <button
             type="button"
             class="inline-flex items-center gap-1.5 transition-colors hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded cursor-pointer"
@@ -309,7 +327,10 @@ const formattedElapsed = computed(() => {
         </div>
 
         <!-- 能力规模托底指标（收低字重与体量，不与标题抢焦） -->
-        <dl class="mt-9 grid w-full max-w-[480px] grid-cols-3 gap-6 border-t border-border/70 pt-5">
+        <dl
+          class="mt-9 grid w-full max-w-[480px] grid-cols-3 gap-6 border-t border-border/70 pt-5"
+          :class="{ 'hero-enter hero-enter--5': !isReduced }"
+        >
           <div>
             <dd class="text-xl font-bold tracking-tight text-foreground sm:text-2xl leading-none tabular-nums">
               44
@@ -334,6 +355,7 @@ const formattedElapsed = computed(() => {
       <!-- 右侧：干净的单体 Live Studio 场景预览舞台 -->
       <div
         class="lg:col-span-6 relative mx-auto w-full max-w-[580px] lg:max-w-none"
+        :class="{ 'hero-enter-stage': !isReduced }"
         @pointermove="handleStageMove"
         @pointerleave="resetStageTilt"
       >
@@ -432,13 +454,15 @@ const formattedElapsed = computed(() => {
                       v-for="(item, idx) in activeScene.danmaku"
                       :key="`${activeScene.id}-${idx}`"
                       class="rounded-lg border px-2.5 py-2 text-xs transition-colors"
-                      :class="
+                      :class="[
+                        { 'hero-danmaku-enter': !isReduced },
                         item.role === 'sc'
                           ? 'border-amber-400/35 bg-amber-500/[0.06]'
                           : item.role === 'guard'
                             ? 'border-brand/25 bg-brand/[0.05]'
-                            : 'border-border/70 bg-card/85'
-                      "
+                            : 'border-border/70 bg-card/85',
+                      ]"
+                      :style="!isReduced ? { '--danmaku-delay': `${idx * 45}ms` } : undefined"
                     >
                       <div class="flex items-center gap-1.5">
                         <span
@@ -524,8 +548,111 @@ const formattedElapsed = computed(() => {
   animation: hero-mascot-bob 4.8s ease-in-out infinite;
 }
 
+/* 非阻塞式首屏错峰开场入场（纯合成层属性，全程可交互） */
+@keyframes hero-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes hero-title-reveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0);
+  }
+}
+
+@keyframes hero-stage-reveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes hero-watermark-reveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes hero-danmaku-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.hero-enter-watermark {
+  animation: hero-watermark-reveal 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.hero-enter {
+  animation: hero-fade-up 440ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.hero-enter--1 {
+  animation-delay: 20ms;
+}
+
+.hero-enter--title {
+  animation: hero-title-reveal 500ms cubic-bezier(0.22, 1, 0.36, 1) 70ms both;
+}
+
+.hero-enter--2 {
+  animation-delay: 140ms;
+}
+
+.hero-enter--3 {
+  animation-delay: 210ms;
+}
+
+.hero-enter--4 {
+  animation-delay: 270ms;
+}
+
+.hero-enter--5 {
+  animation-delay: 320ms;
+}
+
+.hero-enter-stage {
+  animation: hero-stage-reveal 560ms cubic-bezier(0.22, 1, 0.36, 1) 170ms both;
+}
+
+.hero-danmaku-enter {
+  animation: hero-danmaku-in 240ms cubic-bezier(0.22, 1, 0.36, 1) var(--danmaku-delay, 0ms) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .hero-mascot-float {
+  .hero-mascot-float,
+  .hero-enter-watermark,
+  .hero-enter,
+  .hero-enter--title,
+  .hero-enter-stage,
+  .hero-danmaku-enter {
     animation: none;
   }
 }

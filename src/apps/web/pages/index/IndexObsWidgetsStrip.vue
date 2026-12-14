@@ -508,11 +508,17 @@ onBeforeUnmount(() => {
 
           <!-- 中央真实组件渲染区 -->
           <div class="relative flex min-h-[304px] flex-1 items-center justify-center bg-[#090B10] px-4 py-6 sm:px-6">
-            <!-- 1. 物理大转盘 -->
-            <div
-              v-if="activeWidget === 'wheel'"
-              class="flex flex-col items-center gap-5 sm:flex-row sm:gap-8"
+            <Transition
+              name="page-fade"
+              mode="out-in"
+              @enter="activeWidget === 'wheel' && drawWheelCanvas()"
             >
+              <!-- 1. 物理大转盘 -->
+              <div
+                v-if="activeWidget === 'wheel'"
+                key="wheel"
+                class="flex flex-col items-center gap-5 sm:flex-row sm:gap-8"
+              >
               <div class="relative flex items-center justify-center">
                 <span
                   class="pointer-events-none absolute -top-1 left-1/2 z-10 -translate-x-1/2 border-x-[7px] border-t-[13px] border-x-transparent border-t-rose-500 drop-shadow"
@@ -563,11 +569,12 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
-            <!-- 2. 耐久目标与加钟引擎 -->
-            <div
-              v-else-if="activeWidget === 'goal'"
-              class="w-full max-w-[460px] space-y-4"
-            >
+              <!-- 2. 耐久目标与加钟引擎 -->
+              <div
+                v-else-if="activeWidget === 'goal'"
+                key="goal"
+                class="w-full max-w-[460px] space-y-4"
+              >
               <div class="flex items-start justify-between gap-3">
                 <div>
                   <div class="text-sm font-bold text-white">{{ goalState.title }}</div>
@@ -638,19 +645,21 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
-            <!-- 3. 真实时钟样式 -->
-            <div
-              v-else
-              class="flex w-full flex-col items-center justify-center overflow-x-auto py-1"
-            >
-              <component
-                :is="activeClockComponent"
-                :state="clockState"
-                :clock-data="clockData"
-                :countdown-data="countdownData"
-                :stopwatch-data="stopwatchData"
-              />
-            </div>
+              <!-- 3. 真实时钟样式 -->
+              <div
+                v-else
+                key="clock"
+                class="flex w-full flex-col items-center justify-center overflow-x-auto py-1"
+              >
+                <component
+                  :is="activeClockComponent"
+                  :state="clockState"
+                  :clock-data="clockData"
+                  :countdown-data="countdownData"
+                  :stopwatch-data="stopwatchData"
+                />
+              </div>
+            </Transition>
           </div>
 
           <!-- 底部参数微调 + 商店跳转 -->

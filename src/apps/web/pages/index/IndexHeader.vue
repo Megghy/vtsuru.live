@@ -146,18 +146,40 @@ function scrollToTop() {
       </div>
     </div>
 
-    <!-- 顶部极细滚动进度条 -->
+    <!-- 顶部极细滚动进度条（现代浏览器走纯 CSS Scroll-Driven 合成线程，旧浏览器回退 JS 进度变量） -->
     <div
       class="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] overflow-hidden"
       aria-hidden="true"
     >
       <div
-        class="h-full origin-left bg-gradient-to-r from-brand via-sky-400 to-pink-400/90 transition-opacity duration-200"
+        class="header-scroll-bar h-full origin-left bg-gradient-to-r from-brand via-sky-400 to-pink-400/90 transition-opacity duration-200"
         :style="{
-          transform: `scaleX(${scrollProgress})`,
+          '--scroll-progress': String(scrollProgress),
           opacity: isScrolled ? 0.9 : 0,
         }"
       />
     </div>
   </header>
 </template>
+
+<style scoped>
+.header-scroll-bar {
+  transform: scaleX(var(--scroll-progress, 0));
+}
+
+@keyframes header-scroll-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  .header-scroll-bar {
+    animation: header-scroll-progress linear both;
+    animation-timeline: scroll(root block);
+  }
+}
+</style>

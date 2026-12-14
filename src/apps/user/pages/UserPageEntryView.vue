@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, watch } from 'vue'
+import { computed, defineAsyncComponent, defineComponent, h, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import type { ResponseUserInfo } from '@/api/generated/model'
@@ -15,6 +15,11 @@ import { useGoogleFont } from '@/shared/fonts/googleFonts'
 import { usePublicUserPageRuntime } from '@/domains/user-page/runtime/context'
 import { reportPublicPageError } from '@/domains/user-page/runtime/observability'
 import {
+  loadBlockPageRenderer,
+  loadContribPageRenderer,
+  loadCustomPageRenderer,
+} from '@/domains/user-page/runtime/preloadRenderer'
+import {
   getSiteTemplate,
   mergeThemeWithSiteTemplate,
   resolveSiteTemplateId,
@@ -22,13 +27,33 @@ import {
 import { resolvePageThemeIsDark } from '@/domains/user-page/theme'
 import { pickUserPageThemeConfig, resolveGlobalUserPageTheme } from '@/domains/user-page/themeConfig'
 import type { BiliProfile, BiliProfileStatus, UserPageConfig } from '@/domains/user-page/types'
+import BrandLoader from '@/shared/components/BrandLoader.vue'
 import { provideThemeScope } from '@/shared/config/theme/scope'
 import { Button } from '@/shared/ui/button'
 import { isDarkMode } from '@/shared/utils'
 
-const BlockPageRenderer = defineAsyncComponent(() => import('@/domains/user-page/block/BlockPageRenderer.vue'))
-const CustomPageRenderer = defineAsyncComponent(() => import('@/domains/user-page/components/CustomPageRenderer.vue'))
-const ContribPageRenderer = defineAsyncComponent(() => import('@/domains/user-page/contrib/ContribPageRenderer.vue'))
+const AsyncRendererLoading = defineComponent({
+  name: 'UserPageAsyncRendererLoading',
+  setup() {
+    return () => h('div', { class: 'flex-center min-h-[45vh] w-full' }, [h(BrandLoader, { size: 'md' })])
+  },
+})
+
+const BlockPageRenderer = defineAsyncComponent({
+  loader: loadBlockPageRenderer,
+  loadingComponent: AsyncRendererLoading,
+  delay: 120,
+})
+const CustomPageRenderer = defineAsyncComponent({
+  loader: loadCustomPageRenderer,
+  loadingComponent: AsyncRendererLoading,
+  delay: 120,
+})
+const ContribPageRenderer = defineAsyncComponent({
+  loader: loadContribPageRenderer,
+  loadingComponent: AsyncRendererLoading,
+  delay: 120,
+})
 
 const props = defineProps<{
   biliInfo: BiliProfile | undefined

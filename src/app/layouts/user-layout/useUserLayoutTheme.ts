@@ -21,6 +21,7 @@ import { resolvePageThemeIsDark } from '@/domains/user-page/theme'
 import { pickUserPageThemeConfig, resolveGlobalUserPageTheme } from '@/domains/user-page/themeConfig'
 import type { UserPagesSettings } from '@/domains/user-page/types'
 import { provideThemeScope } from '@/shared/config/theme/scope'
+import { toggleThemeWithTransition } from '@/shared/config/theme/transition'
 import { useGoogleFont } from '@/shared/fonts/googleFonts'
 import { cycleThemeType, getThemeTypeLabel, isDarkMode, setForcedThemeMode } from '@/shared/utils'
 export function useUserLayoutTheme({
@@ -185,8 +186,9 @@ export function useUserLayoutTheme({
     return `当前：${getThemeTypeLabel(themeType.value)}，点击切换为${getThemeTypeLabel(nextType)}`
   })
 
-  function toggleUserTheme() {
-    themeType.value = cycleThemeType(themeType.value)
+  function toggleUserTheme(event?: MouseEvent) {
+    if (isLoading.value || pageThemeMode.value !== 'auto') return
+    toggleThemeWithTransition(event)
   }
 
   return {

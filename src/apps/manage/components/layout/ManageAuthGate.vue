@@ -6,9 +6,9 @@ import { isLoadingAccount } from '@/api/account'
 import HomeEmojiBackdrop from '@/apps/web/components/HomeEmojiBackdrop.vue'
 import RegisterAndLogin from '@/domains/auth/RegisterAndLogin.vue'
 import { currentAPIKey, setSelectedAPIKey } from '@/shared/config'
+import BrandLoader from '@/shared/components/BrandLoader.vue'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
-import { Spin } from '@/shared/ui/spin'
 import { buildBiliAuthRoute } from '@/shared/utils/authRedirect'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 import VtsuruLogo from '@/assets/svgs/ic_vtuber.svg?component'
@@ -142,9 +142,11 @@ async function switchToBackupAPI() {
       class="relative z-1 w-[min(100%,520px)] min-w-0 grid justify-items-center gap-5 p-7 box-border border border-border rounded-lg bg-[color-mix(in_srgb,var(--popover)_94%,transparent)] shadow-[0_18px_52px_color-mix(in_srgb,var(--foreground)_10%,transparent)] backdrop-blur-md"
       aria-live="polite"
     >
-      <div class="flex flex-col items-center gap-3 py-6">
-        <Spin size="large" />
-        <span class="text-xs text-muted-foreground">正在请求账户数据...</span>
+      <div class="py-6">
+        <BrandLoader
+          size="lg"
+          sublabel="正在请求账户数据..."
+        />
       </div>
 
       <Alert

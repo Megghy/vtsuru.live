@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Info, Mail, MessageSquare } from 'lucide-vue-next'
-import { computed, onErrorCaptured, onUnmounted, ref, watch, watchEffect } from 'vue'
+import { computed, nextTick, onErrorCaptured, onUnmounted, ref, useTemplateRef, watch, watchEffect } from 'vue'
 import type { RouteLocationNormalizedLoadedGeneric } from 'vue-router'
 import { RouterView, useRoute } from 'vue-router'
 
@@ -10,12 +10,12 @@ import type { ResponseAccountInfo } from '@/api/generated/model'
 import AccountSecurityPanel from '@/apps/account/components/AccountSecurityPanel.vue'
 import ManageDanmakuStatusBanner from '@/apps/manage/components/event-fetcher/ManageDanmakuStatusBanner.vue'
 import { useManageWorkspace } from '@/apps/manage/composables/useManageWorkspace'
+import BrandLoader from '@/shared/components/BrandLoader.vue'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Separator } from '@/shared/ui/separator'
-import { Spin } from '@/shared/ui/spin'
 import { Tag } from '@/shared/ui/tag'
 import { useMessage } from '@/shared/utils'
 
@@ -31,6 +31,8 @@ const routeError = ref<string | null>(null)
 const renderEpoch = ref(0)
 const keepAliveNameSet = new Set<string>()
 const keepAliveNames = ref<string[]>([])
+const manageViewEl = useTemplateRef<HTMLElement>('manageViewEl')
+let routeEnterAnim: Animation | null = null
 let timer: ReturnType<typeof setInterval> | null = null
 
 function syncKeepAliveComponents() {
@@ -62,6 +64,28 @@ watch(
     syncKeepAliveComponents()
   },
   { immediate: true },
+)
+
+watch(
+  () => route.path,
+  async (nextPath, prevPath) => {
+    if (!prevPath || nextPath === prevPath) return
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    await nextTick()
+    const el = manageViewEl.value
+    if (!el || typeof el.animate !== 'function') return
+    routeEnterAnim?.cancel()
+    routeEnterAnim = el.animate(
+      [
+        { opacity: 0, transform: 'translate3d(0, 5px, 0)' },
+        { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+      ],
+      {
+        duration: 165,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    )
+  },
 )
 
 onErrorCaptured((err, _instance, info) => {
@@ -122,6 +146,8 @@ watchEffect(() => {
 })
 
 onUnmounted(() => {
+  routeEnterAnim?.cancel()
+  routeEnterAnim = null
   clearCountdownTimer()
 })
 
@@ -177,7 +203,10 @@ async function resendEmail() {
             </div>
           </AlertDescription>
         </Alert>
-        <div class="manage-page__view flex-1 min-w-0 flex flex-col">
+        <div
+          ref="manageViewEl"
+          class="manage-page__view flex-1 min-w-0 flex flex-col"
+        >
           <KeepAlive :include="keepAliveNames">
             <Suspense>
               <component
@@ -187,7 +216,7 @@ async function resendEmail() {
               />
               <template #fallback>
                 <div class="flex-center min-h-[40vh] w-full">
-                  <Spin size="large" />
+                  <BrandLoader size="md" />
                 </div>
               </template>
             </Suspense>
@@ -279,22 +308,3 @@ async function resendEmail() {
     </template>
   </div>
 </template>
-
-<style scoped>
-:deep(.page-fade-enter-active),
-:deep(.page-fade-leave-active) {
-  transition:
-    opacity 140ms cubic-bezier(0.4, 0, 0.2, 1),
-    transform 140ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-:deep(.page-fade-enter-from) {
-  opacity: 0;
-  transform: translateY(3px);
-}
-
-:deep(.page-fade-leave-to) {
-  opacity: 0;
-  transform: translateY(-3px);
-}
-</style>

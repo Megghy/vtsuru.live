@@ -7,12 +7,12 @@ import AppBootstrapGate from '@/app/components/AppBootstrapGate.vue'
 import AppDialogHost from '@/app/components/AppDialogHost.vue'
 import GlobalCommandPalette from '@/app/components/GlobalCommandPalette.vue'
 import GlobalLoadingBar from '@/app/components/GlobalLoadingBar.vue'
+import BrandLoader from '@/shared/components/BrandLoader.vue'
 import MessageLinkPreviewHost from '@/shared/components/MessageLinkPreviewHost.vue'
 import { useAssistantStore } from '@/domains/assistant/store/useAssistantStore'
 import { applyThemeCssVars, buildSiteTokens, getThemeCssVars } from '@/shared/config/theme'
 import { provideThemeScope } from '@/shared/config/theme/scope'
 import { Toaster } from '@/shared/ui/sonner'
-import { Spin } from '@/shared/ui/spin'
 import { TooltipProvider } from '@/shared/ui/tooltip'
 import { isDarkMode } from '@/shared/utils'
 
@@ -77,7 +77,7 @@ watchEffect(() => {
     :class="['app-root text-foreground antialiased', { 'bg-background': !isTransparentShell }]"
   >
     <TooltipProvider :delay-duration="200">
-      <GlobalLoadingBar />
+      <GlobalLoadingBar v-if="!isTransparentShell" />
       <Suspense>
         <AppBootstrapGate>
           <div
@@ -90,13 +90,38 @@ watchEffect(() => {
             <OBSLayout v-else-if="layout === 'obs'" />
             <ClientLayout v-else-if="layout === 'client'" />
             <template v-else>
-              <RouterView />
+              <RouterView v-slot="{ Component, route: viewRoute }">
+                <Transition
+                  v-if="!isTransparentShell"
+                  name="page-fade"
+                  mode="out-in"
+                >
+                  <div
+                    v-if="Component"
+                    :key="viewRoute.path"
+                    class="w-full"
+                    :class="viewRoute.name === 'live-dashboard' ? 'h-full' : 'min-h-full'"
+                  >
+                    <component :is="Component" />
+                  </div>
+                </Transition>
+                <component
+                  :is="Component"
+                  v-else
+                />
+              </RouterView>
             </template>
           </div>
         </AppBootstrapGate>
         <template #fallback>
-          <div class="flex-center min-h-screen">
-            <Spin size="large" />
+          <div
+            v-if="!isTransparentShell"
+            class="flex-center min-h-screen"
+          >
+            <BrandLoader
+              size="lg"
+              show-wordmark
+            />
           </div>
         </template>
       </Suspense>
@@ -289,5 +314,63 @@ a:hover {
 .slide-up-leave-from {
   position: absolute;
   bottom: 0;
+}
+
+/* 主题切换 View Transitions API 圆形扩散过渡（仅作用于 theme-transition 态） */
+html[data-theme-transition]::view-transition-old(root),
+html[data-theme-transition]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html[data-theme-transition]::view-transition-old(root) {
+  z-index: 1;
+}
+
+html[data-theme-transition]::view-transition-new(root) {
+  z-index: 9999;
+}
+
+/* 全站路由切换轻量过渡（GPU 合成层，遵循 prefers-reduced-motion） */
+.page-fade-enter-active,
+.page-fade-leave-active {
+  transition:
+    opacity 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.page-fade-enter-from {
+  opacity: 0;
+  transform: translate3d(0, 4px, 0);
+}
+
+.page-fade-leave-to {
+  opacity: 0;
+  transform: translate3d(0, -3px, 0);
+}
+
+/* 现代原生 @starting-style 浮层与渐显辅助 */
+@supports (transition-behavior: allow-discrete) {
+  .vtsuru-starting-fade {
+    transition:
+      opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    @starting-style {
+      opacity: 0;
+      transform: translate3d(0, 6px, 0);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-fade-enter-active,
+  .page-fade-leave-active,
+  .vtsuru-starting-fade {
+    transition: none;
+  }
+  .page-fade-enter-from,
+  .page-fade-leave-to {
+    transform: none;
+  }
 }
 </style>

@@ -1,7 +1,7 @@
 import { SquareArrowOutUpRight as SquareArrowForward24Filled } from 'lucide-vue-next'
 import { usePreferredDark } from '@vueuse/core'
 import type { Component, VNode } from 'vue'
-import { computed, h, reactive, ref } from 'vue'
+import { computed, h, reactive, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import type { ExternalToast } from 'vue-sonner'
 
@@ -11,14 +11,27 @@ import { ThemeType } from '@/api/client-types'
 import type { ResponseSongModel } from '@/api/generated/model'
 import { SongPlatform } from '@/api/generated/model'
 import { getVtsuruApiUrl } from '@/shared/config'
+import { syncThemeHintToStorage } from '@/shared/config/theme/hint'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { Button } from '@/shared/ui/button'
 import FiveSingIcon from '@/assets/svgs/fivesing.svg'
 import NeteaseIcon from '@/assets/svgs/netease.svg'
 
 const isPreferredDark = usePreferredDark()
-export const themeType = usePersistedStorage('Settings.Theme', ThemeType.Auto)
+let themeHintSynced = false
+export const themeType = usePersistedStorage('Settings.Theme', ThemeType.Auto, {
+  onReady: (resolved) => {
+    themeHintSynced = true
+    syncThemeHintToStorage(resolved)
+  },
+})
 export const forcedThemeOverride = ref<'dark' | 'light' | null>(null)
+
+if (typeof window !== 'undefined') {
+  watch(themeType, (next) => {
+    if (themeHintSynced) syncThemeHintToStorage(next)
+  })
+}
 
 export function setForcedThemeMode(mode: 'dark' | 'light' | null) {
   forcedThemeOverride.value = mode
@@ -159,14 +172,21 @@ export function useDialog() {
 
 export const loadingBarState = reactive({
   active: false,
+  visible: false,
+  finishing: false,
   status: 'idle' as 'idle' | 'loading' | 'error',
   progress: 0,
 })
 
+let loadingBarShowTimer: ReturnType<typeof setTimeout> | null = null
 let loadingBarTrickleTimer: ReturnType<typeof setInterval> | null = null
 let loadingBarHideTimer: ReturnType<typeof setTimeout> | null = null
 
 function clearLoadingBarTimers() {
+  if (loadingBarShowTimer) {
+    clearTimeout(loadingBarShowTimer)
+    loadingBarShowTimer = null
+  }
   if (loadingBarTrickleTimer) {
     clearInterval(loadingBarTrickleTimer)
     loadingBarTrickleTimer = null
@@ -181,8 +201,16 @@ export const loadingBar = {
   start: () => {
     clearLoadingBarTimers()
     loadingBarState.active = true
+    loadingBarState.finishing = false
     loadingBarState.status = 'loading'
-    loadingBarState.progress = 18
+    loadingBarState.progress = 14
+    // 延迟 100ms 显示，避免本地已缓存路由瞬间切页造成顶部闪烁
+    loadingBarShowTimer = setTimeout(() => {
+      loadingBarShowTimer = null
+      if (loadingBarState.active && loadingBarState.status === 'loading') {
+        loadingBarState.visible = true
+      }
+    }, 100)
     loadingBarTrickleTimer = setInterval(() => {
       if (loadingBarState.progress < 88) {
         loadingBarState.progress += Math.max(1.2, (90 - loadingBarState.progress) * 0.14)
@@ -192,23 +220,37 @@ export const loadingBar = {
   finish: () => {
     clearLoadingBarTimers()
     if (!loadingBarState.active) return
+    if (!loadingBarState.visible) {
+      loadingBarState.active = false
+      loadingBarState.finishing = false
+      loadingBarState.status = 'idle'
+      loadingBarState.progress = 0
+      return
+    }
     loadingBarState.status = 'idle'
+    loadingBarState.finishing = true
     loadingBarState.progress = 100
     loadingBarHideTimer = setTimeout(() => {
       loadingBarState.active = false
+      loadingBarState.visible = false
+      loadingBarState.finishing = false
       loadingBarState.progress = 0
-    }, 220)
+    }, 280)
   },
   error: () => {
     clearLoadingBarTimers()
     loadingBarState.active = true
+    loadingBarState.visible = true
+    loadingBarState.finishing = true
     loadingBarState.status = 'error'
     loadingBarState.progress = 100
     loadingBarHideTimer = setTimeout(() => {
       loadingBarState.active = false
+      loadingBarState.visible = false
+      loadingBarState.finishing = false
       loadingBarState.status = 'idle'
       loadingBarState.progress = 0
-    }, 400)
+    }, 450)
   },
 }
 
