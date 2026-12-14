@@ -69,7 +69,7 @@ function onInlineLinkClick(link: ExtractedLink) {
           <button
             v-else-if="isPreviewableBiliLink(seg.link)"
             type="button"
-            class="inline items-center gap-0.5 px-1 py-0 rounded bg-pink-500/10 text-pink-600 dark:text-pink-400 hover:bg-pink-500/20 hover:underline underline-offset-2 border-0 font-inherit text-left break-all cursor-pointer align-baseline transition-colors"
+            class="inline items-center gap-0.5 px-1 py-0.5 rounded bg-pink-500/12 text-pink-600 dark:text-pink-400 hover:bg-pink-500/20 hover:underline underline-offset-2 border-0 font-inherit leading-none text-left break-all cursor-pointer align-baseline transition-colors"
             @click.stop="onInlineLinkClick(seg.link)"
           >
             <Play class="inline size-3 mr-0.5 -mt-0.5 fill-current" />
@@ -88,6 +88,8 @@ function onInlineLinkClick(link: ExtractedLink) {
         </template>
       </template>
     </div>
+
+    <slot name="after-message" />
 
     <ExtractedLinksBar
       v-if="showLinksBar && !disabled && parsed.links.length > 0"

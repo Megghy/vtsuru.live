@@ -295,25 +295,27 @@ function formatExact(time: number) {
             cursor: isViolation && !showContent ? 'pointer' : '',
           }"
           @click="isViolation ? (showContent = !showContent) : null"
-        />
-
-        <Button
-          v-if="shouldClampMessage"
-          variant="link"
-          size="xs"
-          class="h-auto p-0 text-[11px] gap-1"
-          @click="showFullMessage = !showFullMessage"
         >
-          <ChevronUp
-            v-if="showFullMessage"
-            class="size-3"
-          />
-          <ChevronDown
-            v-else
-            class="size-3"
-          />
-          {{ showFullMessage ? '收起内容' : '展开全部' }}
-        </Button>
+          <template #after-message>
+            <Button
+              v-if="shouldClampMessage"
+              variant="link"
+              size="xs"
+              class="h-auto p-0 text-[11px] gap-1"
+              @click="showFullMessage = !showFullMessage"
+            >
+              <ChevronUp
+                v-if="showFullMessage"
+                class="size-3"
+              />
+              <ChevronDown
+                v-else
+                class="size-3"
+              />
+              {{ showFullMessage ? '收起内容' : '展开全部' }}
+            </Button>
+          </template>
+        </RichMessageText>
 
         <template v-if="item.answer">
           <Separator class="my-2" />
