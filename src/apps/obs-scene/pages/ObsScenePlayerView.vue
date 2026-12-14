@@ -50,6 +50,7 @@ async function ensureLocalRpcClient(): Promise<RpcClient | null> {
       () => {
         if (localRpcClient === client) localRpcClient = null
       },
+      health.port != null ? { port: health.port } : undefined,
     )
     localRpcClient = client
     return client

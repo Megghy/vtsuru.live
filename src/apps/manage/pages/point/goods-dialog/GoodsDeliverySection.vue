@@ -25,6 +25,9 @@ import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { copyToClipboard, objectsToCSV, toast } from '@/shared/utils'
 
 import ServiceGoodsConfig from '../ServiceGoodsConfig.vue'
+import { COLLECT_MODE_HINTS, KEY_SELECTION_MODE_HINTS } from './goodsFieldHints'
+import GoodsHintList from './GoodsHintList.vue'
+import GoodsInfoTooltip from './GoodsInfoTooltip.vue'
 
 const props = defineProps<{
   consumedVirtualKeys?: VirtualKeyUsageRecord[] | null
@@ -213,6 +216,9 @@ async function copyKey(key: string) {
       </div>
 
       <FormField label="卡密 / 密钥自动发放">
+        <template #hint>
+          <GoodsHintList :items="KEY_SELECTION_MODE_HINTS" />
+        </template>
         <ToggleGroup
           type="single"
           :model-value="String(goods.keySelectionMode)"
@@ -381,6 +387,9 @@ async function copyKey(key: string) {
     <!-- 实体商品 -->
     <template v-else-if="goods.type === GoodsTypes.Physical">
       <FormField label="收货地址收集方式">
+        <template #hint>
+          <GoodsHintList :items="COLLECT_MODE_HINTS" />
+        </template>
         <ToggleGroup
           type="single"
           :model-value="isDirectCollect ? 'direct' : 'external'"
@@ -432,6 +441,10 @@ async function copyKey(key: string) {
           >
             尝试将外部收集表单直接内嵌到网页中展示
           </label>
+          <GoodsInfoTooltip
+            label="内嵌展示说明"
+            content="开启后会在兑换结果页尝试以网页内嵌方式展示表单；若目标站点不允许嵌入，会自动回退为外部跳转链接"
+          />
         </div>
       </div>
     </template>

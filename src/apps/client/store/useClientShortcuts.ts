@@ -36,6 +36,7 @@ export type ClientShortcutActionType =
   | 'music_request_next'
   | 'queue_finish_and_next_batch'
   | 'queue_next_batch'
+  | 'auto_action_rule'
 
 export interface ClientShortcutItem {
   id: string
@@ -49,7 +50,7 @@ export interface ClientShortcutItem {
 
 export const CLIENT_SHORTCUT_ACTION_META: Record<
   ClientShortcutActionType,
-  { label: string; group: 'OBS' | 'VTS' | '浮窗' | 'TTS' | '点歌' | '排队'; needsTarget?: string }
+  { label: string; group: 'OBS' | 'VTS' | '浮窗' | 'TTS' | '点歌' | '排队' | '自动操作'; needsTarget?: string }
 > = {
   obs_switch_scene: { label: 'OBS：切换本地场景', group: 'OBS', needsTarget: 'OBS 场景名' },
   obs_scene_switch: { label: 'VTsuru 场景：切换子场景', group: 'OBS', needsTarget: 'VTsuru 子场景' },
@@ -73,6 +74,7 @@ export const CLIENT_SHORTCUT_ACTION_META: Record<
   music_request_next: { label: '点歌机：切下一首', group: '点歌' },
   queue_finish_and_next_batch: { label: '排队：结束本局并拉下一队', group: '排队' },
   queue_next_batch: { label: '排队：拉下一队上车', group: '排队' },
+  auto_action_rule: { label: '自动操作：触发指定规则', group: '自动操作', needsTarget: '自动操作规则' },
 }
 
 const STORAGE_KEY = 'client.globalShortcuts'
@@ -265,6 +267,15 @@ export const useClientShortcuts = defineStore('clientShortcuts', () => {
         const queue = useQueue()
         await queue.updateActive()
         await queue.nextBatch()
+        return
+      }
+      case 'auto_action_rule': {
+        if (!item.targetId) throw new Error('未选择要触发的自动操作规则')
+        const { useAutoAction } = await import('./useAutoAction')
+        const res = await useAutoAction().triggerManualRule(item.targetId, 'shortcut')
+        if (res.matchedCount === 0) {
+          toast.warning('未找到目标自动操作规则或自动操作已总暂停')
+        }
         return
       }
     }

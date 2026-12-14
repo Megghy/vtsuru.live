@@ -100,7 +100,18 @@ export function evaluateTemplateExpressions(template: string, context: Execution
     clearStorageData: context.clearStorageData,
   }
 
-  const scopeVariables = { ...variables, ...dataFunctions }
+  const varsProxy = new Proxy<Record<string, unknown>>(
+    {},
+    {
+      get: (_target, prop) => {
+        if (typeof prop !== 'string') return undefined
+        if (prop === '__proto__' || prop === 'constructor' || prop === 'prototype') return undefined
+        return context.getData(prop)
+      },
+    },
+  )
+
+  const scopeVariables = { ...variables, vars: varsProxy, ...dataFunctions }
   const scopeKeys = Object.keys(scopeVariables)
   const scopeValues = Object.values(scopeVariables)
 

@@ -31,7 +31,7 @@ import type {
   RpcVtsStatus,
   ServerFunctions,
 } from '@/shared/rpc/contract'
-import { DANMAKU_EVENT_NAMES } from '@/shared/rpc/contract'
+import { DANMAKU_EVENT_NAMES, RPC_PORT } from '@/shared/rpc/contract'
 import type { RpcConnection } from '@/apps/client/rpc/server'
 import { startRpcServer } from '@/apps/client/rpc/server'
 import { useMusicRequestProvider } from '@/domains/music/useMusicRequest'
@@ -60,6 +60,7 @@ export interface RpcConnectionInfo {
 
 export const useFetcherRpcServer = defineStore('FetcherRpcServer', () => {
   const running = ref(false)
+  const port = ref<number>(RPC_PORT)
   const lastError = ref<string | null>(null)
   // 连接列表 (响应式, 供 sidebar 展示来源/连接时间); connectionCount 由其长度派生
   const connections = ref<RpcConnectionInfo[]>([])
@@ -68,7 +69,10 @@ export const useFetcherRpcServer = defineStore('FetcherRpcServer', () => {
 
   async function refreshNativeStatus() {
     try {
-      const status = await invokeTauri<{ running: boolean; lastError?: string | null }>('rpc_server_status')
+      const status = await invokeTauri<{ running: boolean; port?: number; lastError?: string | null }>('rpc_server_status')
+      if (typeof status.port === 'number' && status.port > 0) {
+        port.value = status.port
+      }
       lastError.value = status.lastError ?? null
     } catch {
       // 旧壳版本可能未暴露该字段
@@ -514,5 +518,5 @@ export const useFetcherRpcServer = defineStore('FetcherRpcServer', () => {
 
   onScopeDispose(dispose)
 
-  return { running, lastError, connections, connectionCount, start, dispose, refreshNativeStatus }
+  return { running, port, lastError, connections, connectionCount, start, dispose, refreshNativeStatus }
 })

@@ -119,7 +119,7 @@ describe('localMusicBridge', () => {
       .mockResolvedValueOnce({ loggedIn: true, isValid: true, vipType: 0, redVipLevel: 0 })
       .mockResolvedValueOnce({
         url: 'https://m7.music.126.net/trial.mp3',
-        proxyUrl: 'http://127.0.0.1:29304/proxy?id=1',
+        proxyUrl: 'http://127.0.0.1:19304/proxy?id=1',
         br: 128000,
         size: 480000,
         isTrial: true,
@@ -134,7 +134,7 @@ describe('localMusicBridge', () => {
       .mockResolvedValueOnce({ loggedIn: true, isValid: true, vipType: 11, redVipLevel: 5 })
       .mockResolvedValueOnce({
         url: 'https://m7.music.126.net/full.mp3',
-        proxyUrl: 'http://127.0.0.1:29304/proxy?id=2',
+        proxyUrl: 'http://127.0.0.1:19304/proxy?id=2',
         br: 320000,
         size: 8_000_000,
         level: 'exhigh',
@@ -143,7 +143,7 @@ describe('localMusicBridge', () => {
 
     const resolved = await resolveNeteaseAudioOnDesktop(186016, { requireCors: true })
     expect(resolved).toEqual({
-      url: 'http://127.0.0.1:29304/proxy?id=2',
+      url: 'http://127.0.0.1:19304/proxy?id=2',
       corsSafe: true,
       level: 'exhigh',
       br: 320000,

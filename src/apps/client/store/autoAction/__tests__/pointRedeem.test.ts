@@ -1,29 +1,20 @@
 import { describe, expect, it } from 'vitest'
 
+import { matchPointRedeemRule } from '../flowEngine'
+import { createActionStep, createDefaultRule } from '../migration'
 import { resolveAudioPlayUrl } from '../modules/audioPlayer'
-import { matchesPointRedeemTrigger, normalizePointRedeemEvent } from '../modules/pointRedeem'
-import { ActionType, Priority, TriggerType, type AutoActionItem } from '../types'
+import { normalizePointRedeemEvent } from '../modules/pointRedeem'
+import { ActionType, TriggerType, type AutoActionRule } from '../types'
 
-function makePointAction(partial?: Partial<AutoActionItem['triggerConfig']>): AutoActionItem {
-  return {
-    id: 'p-1',
-    name: '积分兑换测试',
-    enabled: true,
-    triggerType: TriggerType.POINT_REDEEM,
-    actionType: ActionType.PLAY_AUDIO,
-    template: '',
-    priority: Priority.NORMAL,
-    logicalExpression: '',
-    ignoreCooldown: false,
-    executeCommand: '',
-    triggerConfig: {
-      ...partial,
-    },
-    actionConfig: {
-      audioSource: 'https://example.com/sfx.mp3',
-      audioVolume: 0.8,
-    },
-  }
+function makePointRule(partial?: Partial<AutoActionRule['triggerConfig']>): AutoActionRule {
+  const rule = createDefaultRule(TriggerType.POINT_REDEEM)
+  rule.id = 'p-1'
+  rule.name = '积分兑换测试'
+  rule.triggerConfig = { ...partial }
+  const step = createActionStep(ActionType.PLAY_AUDIO)
+  step.config = { audioSource: 'https://example.com/sfx.mp3', audioVolume: 0.8 }
+  rule.steps = [step]
+  return rule
 }
 
 describe('pointRedeem module', () => {
@@ -58,12 +49,12 @@ describe('pointRedeem module', () => {
       point: 0,
     })
 
-    expect(matchesPointRedeemTrigger(makePointAction({ pointGoodsIds: [10] }), paidOrder)).toBe(true)
-    expect(matchesPointRedeemTrigger(makePointAction({ pointGoodsIds: [99] }), paidOrder)).toBe(false)
-    expect(matchesPointRedeemTrigger(makePointAction({ pointGoodsNameKeywords: ['惩罚'] }), paidOrder)).toBe(true)
-    expect(matchesPointRedeemTrigger(makePointAction({ pointGoodsNameKeywords: ['音效'] }), paidOrder)).toBe(false)
-    expect(matchesPointRedeemTrigger(makePointAction({ pointIncludeFree: false }), freeOrder)).toBe(false)
-    expect(matchesPointRedeemTrigger(makePointAction({ pointIncludeFree: true }), freeOrder)).toBe(true)
+    expect(matchPointRedeemRule(makePointRule({ pointGoodsIds: [10] }), paidOrder)).toBe(true)
+    expect(matchPointRedeemRule(makePointRule({ pointGoodsIds: [99] }), paidOrder)).toBe(false)
+    expect(matchPointRedeemRule(makePointRule({ pointGoodsNameKeywords: ['惩罚'] }), paidOrder)).toBe(true)
+    expect(matchPointRedeemRule(makePointRule({ pointGoodsNameKeywords: ['音效'] }), paidOrder)).toBe(false)
+    expect(matchPointRedeemRule(makePointRule({ pointIncludeFree: false }), freeOrder)).toBe(false)
+    expect(matchPointRedeemRule(makePointRule({ pointIncludeFree: true }), freeOrder)).toBe(true)
   })
 })
 

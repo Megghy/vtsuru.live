@@ -3,31 +3,38 @@ import type { Ref } from 'vue'
 
 import { persistLoaded, usePersistedStorage } from '@/shared/storage/persist'
 
-import { executeActions } from './actionUtils'
-import type { AutoActionItem, RuntimeState } from './types.js'
-import { TriggerType } from './types.js'
+import { executeSingleRule } from './flowEngine'
+import type { ExecuteActionHandlers } from './stepExecutor'
+import type { AutoActionRule, RuntimeState } from './types'
+import { TriggerType } from './types'
+
 export function createScheduledActions({
   isLive,
   roomId,
   isTianXuanActive,
+  globalPaused,
+  activeProfileId,
   scheduledHandlers,
   autoActions,
   isActionsLoaded,
   runtimeState,
   enabledTriggerTypes,
   isTriggersLoaded,
+  buildLiveVariables,
 }: {
   isLive: Ref<boolean>
   roomId: Ref<number | undefined>
   isTianXuanActive: Ref<boolean>
-  scheduledHandlers: Parameters<typeof executeActions>[5]
+  globalPaused: Ref<boolean>
+  activeProfileId: Ref<string | null>
+  scheduledHandlers: ExecuteActionHandlers
   isActionsLoaded: Ref<boolean>
   isTriggersLoaded: Ref<boolean>
-  autoActions: Ref<AutoActionItem[]>
+  autoActions: Ref<AutoActionRule[]>
   runtimeState: Ref<RuntimeState>
   enabledTriggerTypes: Ref<Record<TriggerType, boolean>>
+  buildLiveVariables: () => Record<string, unknown>
 }) {
-  // 全局定时器设置
   const globalIntervalSeconds = usePersistedStorage<number>('autoAction.globalInterval', 300)
   const isIntervalLoaded = persistLoaded(globalIntervalSeconds)
   const globalSchedulingMode = usePersistedStorage<'random' | 'sequential'>('autoAction.globalMode', 'random')
@@ -35,93 +42,83 @@ export function createScheduledActions({
   const lastGlobalActionIndex = usePersistedStorage<number>('autoAction.lastGlobalIndex', -1)
   const isIndexLoaded = persistLoaded(lastGlobalActionIndex)
 
-  const globalTimer = ref<any | null>(null)
+  const globalTimer = ref<ReturnType<typeof setTimeout> | null>(null)
 
-  /**
-   * 全局定时器触发处理函数
-   */
-  function handleGlobalTimerTick() {
-    if (!roomId.value || !isActionsLoaded.value) {
-      console.warn('[AutoAction] 全局定时器触发跳过: 房间ID或操作项未就绪.')
-      return
-    }
-    if (!enabledTriggerTypes.value || !enabledTriggerTypes.value[TriggerType.SCHEDULED]) {
-      console.log('[AutoAction] 全局定时器触发跳过: 定时任务类型已禁用.')
-      return
-    }
-
-    const eligibleActions = autoActions.value.filter(
-      (action) =>
-        action.triggerType === TriggerType.SCHEDULED &&
-        action.enabled &&
-        action.triggerConfig.useGlobalTimer &&
-        (!action.triggerConfig.onlyDuringLive || isLive.value) &&
-        (!action.triggerConfig.ignoreTianXuan || !isTianXuanActive.value),
-    )
-
-    if (eligibleActions.length > 0) {
-      let actionToExecute: AutoActionItem | null = null
-      if (globalSchedulingMode.value === 'random') {
-        const randomIndex = Math.floor(Math.random() * eligibleActions.length)
-        actionToExecute = eligibleActions[randomIndex]
-      } else {
-        lastGlobalActionIndex.value = (lastGlobalActionIndex.value + 1) % eligibleActions.length
-        actionToExecute = eligibleActions[lastGlobalActionIndex.value]
-      }
-
-      if (actionToExecute) {
-        executeActions(
-          [actionToExecute],
-          null,
-          TriggerType.SCHEDULED,
-          roomId.value,
-          runtimeState.value,
-          scheduledHandlers,
-        )
-      }
-    } else {
-      console.log('[AutoAction] 当前没有符合条件的全局定时任务可执行，跳过本次执行。')
-    }
-
-    const intervalMs = globalIntervalSeconds.value * 1000
-    if (intervalMs > 0) {
-      if (globalTimer.value) {
-        clearTimeout(globalTimer.value)
-      }
-      globalTimer.value = setTimeout(handleGlobalTimerTick, intervalMs)
-      runtimeState.value.globalTimerStartTime = Date.now()
-    } else {
-      console.warn('[AutoAction] 全局定时器间隔无效，无法安排下一次触发。')
-    }
+  function matchesProfile(rule: AutoActionRule): boolean {
+    if (!activeProfileId.value) return true
+    if (!rule.profileId) return true
+    return rule.profileId === activeProfileId.value
   }
 
-  /**
-   * 启动全局定时器
-   */
-  function startGlobalTimer() {
-    if (globalTimer.value || !isActionsLoaded.value) return
-    if (!enabledTriggerTypes.value || !enabledTriggerTypes.value[TriggerType.SCHEDULED]) return
+  function isScheduledRuleEligible(rule: AutoActionRule, requireGlobal: boolean): boolean {
+    if (rule.triggerType !== TriggerType.SCHEDULED) return false
+    if (!rule.enabled) return false
+    if (!matchesProfile(rule)) return false
+    if (Boolean(rule.triggerConfig.useGlobalTimer) !== requireGlobal) return false
+    if (rule.policy.onlyDuringLive && !isLive.value) return false
+    if (rule.policy.pauseInTianXuan && isTianXuanActive.value) return false
+    return true
+  }
 
-    const needsGlobalTimer = autoActions.value.some(
-      (action) => action.triggerType === TriggerType.SCHEDULED && action.triggerConfig.useGlobalTimer,
-    )
+  function handleGlobalTimerTick() {
+    if (!roomId.value || !isActionsLoaded.value) return
+    if (globalPaused.value) {
+      rescheduleGlobalTimer()
+      return
+    }
+    if (!enabledTriggerTypes.value?.[TriggerType.SCHEDULED]) return
 
-    if (needsGlobalTimer && globalIntervalSeconds.value > 0) {
-      const intervalMs = globalIntervalSeconds.value * 1000
+    const eligible = autoActions.value.filter((rule) => isScheduledRuleEligible(rule, true))
+    if (eligible.length > 0) {
+      let ruleToRun: AutoActionRule | null = null
+      if (globalSchedulingMode.value === 'random') {
+        ruleToRun = eligible[Math.floor(Math.random() * eligible.length)]
+      } else {
+        lastGlobalActionIndex.value = (lastGlobalActionIndex.value + 1) % eligible.length
+        ruleToRun = eligible[lastGlobalActionIndex.value]
+      }
+
+      if (ruleToRun) {
+        void executeSingleRule(ruleToRun, {
+          event: null,
+          roomId: roomId.value,
+          runtimeState: runtimeState.value,
+          handlers: scheduledHandlers,
+          extraVars: { live: buildLiveVariables() },
+          skipUserFilters: true,
+        })
+      }
+    }
+
+    rescheduleGlobalTimer()
+  }
+
+  function rescheduleGlobalTimer() {
+    const intervalMs = globalIntervalSeconds.value * 1000
+    if (intervalMs > 0) {
       if (globalTimer.value) clearTimeout(globalTimer.value)
       globalTimer.value = setTimeout(handleGlobalTimerTick, intervalMs)
       runtimeState.value.globalTimerStartTime = Date.now()
+    }
+  }
+
+  function startGlobalTimer() {
+    if (globalTimer.value || !isActionsLoaded.value) return
+    if (!enabledTriggerTypes.value?.[TriggerType.SCHEDULED]) return
+
+    const needsGlobalTimer = autoActions.value.some(
+      (rule) => rule.triggerType === TriggerType.SCHEDULED && rule.enabled && rule.triggerConfig.useGlobalTimer,
+    )
+
+    if (needsGlobalTimer && globalIntervalSeconds.value > 0) {
+      rescheduleGlobalTimer()
     } else {
       stopGlobalTimer()
     }
   }
 
-  /**
-   * 停止全局定时器
-   */
   function stopGlobalTimer() {
     if (globalTimer.value) {
-      console.log('[AutoAction] 停止全局定时器.')
       clearTimeout(globalTimer.value)
       globalTimer.value = null
       lastGlobalActionIndex.value = -1
@@ -129,9 +126,6 @@ export function createScheduledActions({
     }
   }
 
-  /**
-   * 重启全局定时器
-   */
   function restartGlobalTimer() {
     stopGlobalTimer()
     if (isActionsLoaded.value) {
@@ -139,9 +133,6 @@ export function createScheduledActions({
     }
   }
 
-  /**
-   * 停止指定的独立定时器
-   */
   function stopIndividualTimer(actionId: string) {
     const timer = runtimeState.value.scheduledTimers[actionId]
     if (timer) {
@@ -151,75 +142,58 @@ export function createScheduledActions({
     }
   }
 
-  /**
-   * 为指定的独立定时任务启动定时器
-   */
-  function startIndividualTimer(action: AutoActionItem) {
-    if (runtimeState.value.scheduledTimers[action.id] || !action.enabled || action.triggerConfig.useGlobalTimer) return
+  function startIndividualTimer(rule: AutoActionRule) {
+    if (runtimeState.value.scheduledTimers[rule.id] || !rule.enabled || rule.triggerConfig.useGlobalTimer) return
 
-    const intervalSeconds = action.triggerConfig.intervalSeconds || 300
+    const intervalSeconds = rule.triggerConfig.intervalSeconds || 300
     if (intervalSeconds <= 0) return
 
-    const intervalMs = intervalSeconds * 1000
-
     const timerFunc = () => {
-      const currentAction = autoActions.value.find((a) => a.id === action.id)
-      if (!currentAction) {
-        stopIndividualTimer(action.id)
+      const currentRule = autoActions.value.find((a) => a.id === rule.id)
+      if (!currentRule) {
+        stopIndividualTimer(rule.id)
         return
       }
-      const shouldExecute =
-        currentAction.enabled &&
-        !currentAction.triggerConfig.useGlobalTimer &&
-        (!currentAction.triggerConfig.onlyDuringLive || isLive.value) &&
-        (!currentAction.triggerConfig.ignoreTianXuan || !isTianXuanActive.value)
 
-      if (shouldExecute && roomId.value) {
-        executeActions(
-          [currentAction],
-          null,
-          TriggerType.SCHEDULED,
-          roomId.value,
-          runtimeState.value,
-          scheduledHandlers,
-          {
-            useSequentialTemplate: currentAction.triggerConfig.schedulingMode === 'sequential',
-          },
-        )
+      if (!globalPaused.value && roomId.value && isScheduledRuleEligible(currentRule, false)) {
+        void executeSingleRule(currentRule, {
+          event: null,
+          roomId: roomId.value,
+          runtimeState: runtimeState.value,
+          handlers: scheduledHandlers,
+          extraVars: { live: buildLiveVariables() },
+          skipUserFilters: true,
+        })
       }
 
-      if (currentAction.enabled && !currentAction.triggerConfig.useGlobalTimer) {
-        const rescheduleIntervalMs = (currentAction.triggerConfig.intervalSeconds || 300) * 1000
-        runtimeState.value.scheduledTimers[action.id] = setTimeout(timerFunc, rescheduleIntervalMs)
-        runtimeState.value.timerStartTimes[action.id] = Date.now()
+      if (currentRule.enabled && !currentRule.triggerConfig.useGlobalTimer) {
+        const nextMs = (currentRule.triggerConfig.intervalSeconds || 300) * 1000
+        runtimeState.value.scheduledTimers[rule.id] = setTimeout(timerFunc, nextMs)
+        runtimeState.value.timerStartTimes[rule.id] = Date.now()
       } else {
-        stopIndividualTimer(action.id)
+        stopIndividualTimer(rule.id)
       }
     }
-    runtimeState.value.scheduledTimers[action.id] = setTimeout(timerFunc, intervalMs)
-    runtimeState.value.timerStartTimes[action.id] = Date.now()
+
+    runtimeState.value.scheduledTimers[rule.id] = setTimeout(timerFunc, intervalSeconds * 1000)
+    runtimeState.value.timerStartTimes[rule.id] = Date.now()
   }
 
-  /**
-   * 启动所有已启用的独立定时任务
-   */
   function startIndividualScheduledActions() {
     if (!roomId.value || !autoActions.value) return
-    if (!enabledTriggerTypes.value[TriggerType.SCHEDULED]) return
+    if (!enabledTriggerTypes.value?.[TriggerType.SCHEDULED]) return
 
-    const individualActions = autoActions.value.filter(
-      (action) =>
-        action.triggerType === TriggerType.SCHEDULED && action.enabled && !action.triggerConfig.useGlobalTimer,
-    )
-    individualActions.forEach((action) => startIndividualTimer(action))
+    for (const rule of autoActions.value) {
+      if (rule.triggerType === TriggerType.SCHEDULED && rule.enabled && !rule.triggerConfig.useGlobalTimer) {
+        startIndividualTimer(rule)
+      }
+    }
   }
 
-  /**
-   * 停止所有独立定时任务的定时器
-   */
   function stopAllIndividualScheduledActions() {
-    console.log('[AutoAction] 停止所有独立定时器.')
-    Object.keys(runtimeState.value.scheduledTimers).forEach(stopIndividualTimer)
+    for (const id of Object.keys(runtimeState.value.scheduledTimers)) {
+      stopIndividualTimer(id)
+    }
   }
 
   function syncScheduledTimers() {
@@ -232,31 +206,28 @@ export function createScheduledActions({
       return
     }
 
-    const scheduledActions = autoActions.value.filter((a) => a.triggerType === TriggerType.SCHEDULED)
+    const scheduledRules = autoActions.value.filter((a) => a.triggerType === TriggerType.SCHEDULED)
     const validIndividualIds = new Set<string>()
 
-    for (const action of scheduledActions) {
-      if (action.enabled && !action.triggerConfig.useGlobalTimer) {
-        validIndividualIds.add(action.id)
+    for (const rule of scheduledRules) {
+      if (rule.enabled && !rule.triggerConfig.useGlobalTimer) {
+        validIndividualIds.add(rule.id)
       }
     }
 
-    // 停掉已删除、已禁用或改用全局定时的独立定时器
     for (const runningId of Object.keys(runtimeState.value.scheduledTimers)) {
       if (!validIndividualIds.has(runningId)) {
         stopIndividualTimer(runningId)
       }
     }
 
-    // 启动未运行的独立定时器
-    for (const action of scheduledActions) {
-      if (validIndividualIds.has(action.id) && !runtimeState.value.scheduledTimers[action.id]) {
-        startIndividualTimer(action)
+    for (const rule of scheduledRules) {
+      if (validIndividualIds.has(rule.id) && !runtimeState.value.scheduledTimers[rule.id]) {
+        startIndividualTimer(rule)
       }
     }
 
-    // 同步全局定时器启停
-    const needsGlobal = scheduledActions.some((a) => a.enabled && a.triggerConfig.useGlobalTimer)
+    const needsGlobal = scheduledRules.some((a) => a.enabled && a.triggerConfig.useGlobalTimer)
     if (needsGlobal) {
       startGlobalTimer()
     } else {
@@ -264,7 +235,6 @@ export function createScheduledActions({
     }
   }
 
-  // 自动监听定时规则的关键配置变化，避免编辑器直接修改字段后与运行中定时器失步
   const scheduledConfigSnapshot = computed(() =>
     autoActions.value
       .filter((a) => a.triggerType === TriggerType.SCHEDULED)
@@ -283,7 +253,6 @@ export function createScheduledActions({
       const prevMap = new Map((prevList ?? []).map((item) => [item.id, item]))
       for (const item of nextList) {
         const prev = prevMap.get(item.id)
-        // 独立定时器间隔变化时重启对应定时器
         if (prev && !item.useGlobal && item.enabled && prev.interval !== item.interval) {
           stopIndividualTimer(item.id)
         }
@@ -293,18 +262,15 @@ export function createScheduledActions({
     { deep: true },
   )
 
-  /**
-   * 获取定时任务的计时器信息
-   */
   function getScheduledTimerInfo(
     actionId: string,
   ): { actionId: string; intervalMs: number; remainingMs: number } | null {
-    const action = autoActions.value.find((a) => a.id === actionId)
-    if (!action || action.triggerType !== TriggerType.SCHEDULED || !action.enabled) {
+    const rule = autoActions.value.find((a) => a.id === actionId)
+    if (!rule || rule.triggerType !== TriggerType.SCHEDULED || !rule.enabled) {
       return null
     }
 
-    const usingGlobal = action.triggerConfig.useGlobalTimer ?? false
+    const usingGlobal = rule.triggerConfig.useGlobalTimer ?? false
     let intervalSeconds: number
     let isActive = false
     let startTime: number | null = null
@@ -314,7 +280,7 @@ export function createScheduledActions({
       isActive = globalTimer.value !== null
       startTime = runtimeState.value.globalTimerStartTime
     } else {
-      intervalSeconds = action.triggerConfig.intervalSeconds || 300
+      intervalSeconds = rule.triggerConfig.intervalSeconds || 300
       isActive = !!runtimeState.value.scheduledTimers[actionId]
       startTime = runtimeState.value.timerStartTimes[actionId] ?? null
     }
@@ -324,87 +290,36 @@ export function createScheduledActions({
     }
 
     const intervalMs = intervalSeconds * 1000
-    const now = Date.now()
-    const remainingMs = Math.max(0, startTime + intervalMs - now)
-
-    return {
-      actionId,
-      intervalMs,
-      remainingMs,
-    }
+    const remainingMs = Math.max(0, startTime + intervalMs - Date.now())
+    return { actionId, intervalMs, remainingMs }
   }
 
-  /**
-   * 获取下一个将在全局顺序模式下执行的操作
-   */
-  const nextScheduledAction = computed<AutoActionItem | null>(() => {
-    if (globalSchedulingMode.value !== 'sequential' || !autoActions.value) {
-      return null
-    }
-
-    const eligibleActions = autoActions.value.filter(
-      (action) =>
-        action.triggerType === TriggerType.SCHEDULED &&
-        action.enabled &&
-        action.triggerConfig.useGlobalTimer &&
-        (!action.triggerConfig.onlyDuringLive || isLive.value) &&
-        (!action.triggerConfig.ignoreTianXuan || !isTianXuanActive.value),
-    )
-
-    if (eligibleActions.length === 0) {
-      return null
-    }
-
-    const nextIndex = (lastGlobalActionIndex.value + 1) % eligibleActions.length
-    return eligibleActions[nextIndex]
+  const nextScheduledAction = computed<AutoActionRule | null>(() => {
+    if (globalSchedulingMode.value !== 'sequential' || !autoActions.value) return null
+    const eligible = autoActions.value.filter((rule) => isScheduledRuleEligible(rule, true))
+    if (eligible.length === 0) return null
+    const nextIndex = (lastGlobalActionIndex.value + 1) % eligible.length
+    return eligible[nextIndex]
   })
 
-  /**
-   * 手动设置下一个在全局顺序模式下执行的操作
-   */
   function setNextGlobalAction(actionId: string) {
-    const targetAction = autoActions.value.find((a) => a.id === actionId)
-    if (
-      !targetAction ||
-      targetAction.triggerType !== TriggerType.SCHEDULED ||
-      !targetAction.triggerConfig.useGlobalTimer
-    ) {
-      console.warn(
-        `[AutoAction] setNextGlobalAction: 无法设置 ID 为 ${actionId} 的操作为下一个全局操作 (不存在、类型错误或未使用全局定时器)`,
-      )
+    const targetRule = autoActions.value.find((a) => a.id === actionId)
+    if (!targetRule || targetRule.triggerType !== TriggerType.SCHEDULED || !targetRule.triggerConfig.useGlobalTimer) {
       return
     }
-    if (globalSchedulingMode.value !== 'sequential') {
-      console.warn(
-        `[AutoAction] setNextGlobalAction: 只有在顺序模式下才能手动指定下一个操作。当前模式: ${globalSchedulingMode.value}`,
-      )
-      return
-    }
+    if (globalSchedulingMode.value !== 'sequential') return
 
-    const eligibleActions = autoActions.value.filter(
-      (action) =>
-        action.triggerType === TriggerType.SCHEDULED &&
-        action.enabled &&
-        action.triggerConfig.useGlobalTimer &&
-        (!action.triggerConfig.onlyDuringLive || isLive.value) &&
-        (!action.triggerConfig.ignoreTianXuan || !isTianXuanActive.value),
-    )
+    const eligible = autoActions.value.filter((rule) => isScheduledRuleEligible(rule, true))
+    const targetIndex = eligible.findIndex((a) => a.id === actionId)
+    if (targetIndex === -1) return
 
-    const targetIndex = eligibleActions.findIndex((a) => a.id === actionId)
-
-    if (targetIndex === -1) {
-      console.warn(`[AutoAction] setNextGlobalAction: 指定的操作 ID ${actionId} 当前不符合执行条件，无法设置为下一个。`)
-      return
-    }
-
-    lastGlobalActionIndex.value = (targetIndex - 1 + eligibleActions.length) % eligibleActions.length
+    lastGlobalActionIndex.value = (targetIndex - 1 + eligible.length) % eligible.length
     restartGlobalTimer()
   }
 
   function watchGlobalInterval() {
     watch(globalIntervalSeconds, (newInterval, oldInterval) => {
       if (newInterval !== oldInterval && newInterval > 0) {
-        console.log('[AutoAction] 全局间隔已更改, 重启全局定时器.')
         restartGlobalTimer()
       }
     })

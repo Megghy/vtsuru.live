@@ -66,4 +66,5 @@ export interface SettingSongRequest {
   showDescription: boolean
   showPrice: boolean
   hideWhenEmpty: boolean
+  enableKaraokeWorkbench: boolean
 }

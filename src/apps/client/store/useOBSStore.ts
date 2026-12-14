@@ -903,6 +903,15 @@ export const useOBSStore = defineStore('obs', () => {
     }
   }
 
+  async function setTextSourceText(inputName: string, text: string) {
+    if (!obs || !obsConnected.value) throw new Error('OBS 未连接')
+    await obs.call('SetInputSettings', {
+      inputName,
+      inputSettings: { text },
+      overlay: true,
+    })
+  }
+
   // 加载OBS配置
   async function loadObsConfig() {
     try {
@@ -989,6 +998,7 @@ export const useOBSStore = defineStore('obs', () => {
     setInputMute,
     toggleInputMute,
     setInputVolume,
+    setTextSourceText,
     setSceneItemEnabled,
     setSceneItemEnabledByName,
     getSourceFilters,

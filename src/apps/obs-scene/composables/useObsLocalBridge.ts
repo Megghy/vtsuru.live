@@ -33,7 +33,7 @@ export type ObsBridgeTransport = 'disconnected' | 'client-rpc' | 'direct-ws'
 
 /**
  * 统一本地 OBS 双向桥接：
- * 1. 优先复用桌面端 vtsuru-fetcher-client 的本地 RPC (ws://127.0.0.1:29304/rpc)，免二次配密码
+ * 1. 优先复用桌面端 vtsuru-fetcher-client 的本地 RPC (ws://127.0.0.1:19304/rpc)，免二次配密码
  * 2. 未开客户端时支持网页直接通过 obs-websocket-js 连接本地 ws://127.0.0.1:4455
  */
 export function useObsLocalBridge() {
@@ -147,6 +147,7 @@ export function useObsLocalBridge() {
           rpcClient = null
           resetState()
         },
+        health.port != null ? { port: health.port } : undefined,
       )
 
       rpcClient = client

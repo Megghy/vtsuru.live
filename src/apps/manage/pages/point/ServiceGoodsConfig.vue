@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Info, Plus, Trash2 } from 'lucide-vue-next'
+import { Plus, Trash2 } from 'lucide-vue-next'
 import { ref, watch } from 'vue'
 
 import { ServiceFieldType, type ServiceConfigData, type ServiceField } from '@/api/point-service'
@@ -13,7 +13,10 @@ import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { Tag } from '@/shared/ui/tag'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
+
+import { SERVICE_FIELD_TYPE_HINTS } from './goods-dialog/goodsFieldHints'
+import GoodsHintList from './goods-dialog/GoodsHintList.vue'
+import GoodsInfoTooltip from './goods-dialog/GoodsInfoTooltip.vue'
 
 const props = defineProps<{ modelValue?: ServiceConfigData }>()
 const emit = defineEmits<{ (event: 'update:modelValue', value: ServiceConfigData): void }>()
@@ -175,6 +178,7 @@ function removeOption(field: ServiceField, optIndex: number) {
         <FormField
           type="number"
           label="预计完成周期"
+          hint="在前台向观众展示的参考交付天数，仅作预期提示，不会自动关闭订单"
           extra="天"
           placeholder="可选，例如 7"
           :min="1"
@@ -186,6 +190,7 @@ function removeOption(field: ServiceField, optIndex: number) {
         <FormField
           type="number"
           label="最大未完成订单数"
+          hint="限制同时进行中的未完成订单数量，达到上限后将暂停新兑换，避免排单积压"
           placeholder="不限制"
           :min="1"
           :step="1"
@@ -211,16 +216,10 @@ function removeOption(field: ServiceField, optIndex: number) {
       <div class="flex-between">
         <div class="flex items-center gap-1.5">
           <h4 class="text-xs font-semibold text-muted-foreground uppercase tracking-wider">兑换时收集的需求</h4>
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <Info class="size-3.5 text-muted-foreground/70 cursor-help" />
-              </TooltipTrigger>
-              <TooltipContent>
-                <p class="text-xs">字段会保存到订单快照，系统会自动生成内部标识，修改字段标题不会影响已有订单。</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          <GoodsInfoTooltip
+            label="需求字段说明"
+            content="字段会保存到订单快照，系统会自动生成内部标识，修改字段标题不会影响已有订单。"
+          />
         </div>
 
         <div class="flex items-center gap-2">
@@ -280,6 +279,9 @@ function removeOption(field: ServiceField, optIndex: number) {
               label="字段类型"
               class="min-w-0"
             >
+              <template #hint>
+                <GoodsHintList :items="SERVICE_FIELD_TYPE_HINTS" />
+              </template>
               <div class="flex items-center gap-2">
                 <div class="flex-1">
                   <Select

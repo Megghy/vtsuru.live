@@ -34,6 +34,9 @@ import { Tag } from '@/shared/ui/tag'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 
 import GoodsDeliverySection from './goods-dialog/GoodsDeliverySection.vue'
+import { GOODS_TYPE_HINTS } from './goods-dialog/goodsFieldHints'
+import GoodsHintList from './goods-dialog/GoodsHintList.vue'
+import GoodsInfoTooltip from './goods-dialog/GoodsInfoTooltip.vue'
 import GoodsPreviewSection from './goods-dialog/GoodsPreviewSection.vue'
 import {
   buildGoodsSubmitPayload,
@@ -331,7 +334,10 @@ async function handleGoToGrants(action: 'create-rule' | 'manage') {
 
               <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                 <div id="goods-field-stock">
-                  <FormField label="库存设置">
+                  <FormField
+                    label="库存设置"
+                    hint="不限库存时不扣减数量；设为有限库存后售罄将停止兑换。若配置了多款式，库存改由各款式独立计算。"
+                  >
                     <div class="flex items-center gap-3 min-h-8">
                       <div class="flex items-center gap-1.5 shrink-0">
                         <Checkbox
@@ -376,6 +382,9 @@ async function handleGoToGrants(action: 'create-rule' | 'manage') {
 
               <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                 <FormField label="礼物类型">
+                  <template #hint>
+                    <GoodsHintList :items="GOODS_TYPE_HINTS" />
+                  </template>
                   <ToggleGroup
                     type="single"
                     :model-value="String(currentGoodsModel.goods.type)"
@@ -509,6 +518,11 @@ async function handleGoToGrants(action: 'create-rule' | 'manage') {
                       >
                         自动加水印
                       </label>
+                      <GoodsInfoTooltip
+                        label="自动加水印说明"
+                        content="仅对新上传的封面图叠加 vtsuru.live 斜向防盗水印，已上传封面不会重复处理"
+                        content-class="max-w-[280px] leading-relaxed"
+                      />
                     </div>
                   </div>
                 </FormField>

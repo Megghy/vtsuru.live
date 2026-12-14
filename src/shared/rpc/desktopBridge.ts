@@ -131,6 +131,7 @@ export async function refreshDesktopBridgeAvailability(force = false): Promise<b
           desktopCapabilities.value = null
           desktopMusicHostStatus.value = null
         },
+        health.port != null ? { port: health.port } : undefined,
       )
       rpcClientRef.value = client
       desktopBridgeHealth.value = health

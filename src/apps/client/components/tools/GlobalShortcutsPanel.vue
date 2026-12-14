@@ -10,6 +10,7 @@ import {
   type ClientShortcutItem,
   useClientShortcuts,
 } from '@/apps/client/store/useClientShortcuts'
+import { useAutoAction } from '@/apps/client/store/useAutoAction'
 import { useOBSStore } from '@/apps/client/store/useOBSStore'
 import { useObsSceneControl } from '@/apps/client/store/useObsSceneControl'
 import { useVtsStore } from '@/apps/client/store/useVtsStore'
@@ -24,6 +25,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/shared/ui/switch'
 
 const shortcuts = useClientShortcuts()
+const autoAction = useAutoAction()
 const obs = useOBSStore()
 const vts = useVtsStore()
 const sceneCtrl = useObsSceneControl()
@@ -65,6 +67,11 @@ function targetOptionsFor(item: ClientShortcutItem): Array<{ label: string; valu
       return vts.hotkeys.map((h) => ({ label: h.name || h.hotkeyID, value: h.hotkeyID }))
     case 'vts_macro':
       return vts.macros.map((m) => ({ label: m.name, value: m.id }))
+    case 'auto_action_rule':
+      return autoAction.autoActions.map((r) => ({
+        label: r.name || '未命名规则',
+        value: r.id,
+      }))
     default:
       return []
   }

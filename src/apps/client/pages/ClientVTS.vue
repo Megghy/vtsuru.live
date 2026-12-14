@@ -75,7 +75,22 @@ const status = computed(() => {
   return { class: 'border-destructive/40 text-destructive bg-destructive/10', text: '未连接' }
 })
 
-const linkedAutoActions = computed(() => autoAction.autoActions.filter((a) => VTS_ACTION_TYPES.has(a.actionType)))
+function hasVtsActionInSteps(steps: import('@/apps/client/store/autoAction/types').FlowStep[]): boolean {
+  for (const step of steps) {
+    if (step.kind === 'action' && VTS_ACTION_TYPES.has(step.actionType)) return true
+    if (step.kind === 'condition') {
+      if (step.branches.some((b) => hasVtsActionInSteps(b.steps))) return true
+      if (step.elseSteps && hasVtsActionInSteps(step.elseSteps)) return true
+    } else if (step.kind === 'random') {
+      if (step.branches.some((b) => hasVtsActionInSteps(b.steps))) return true
+    } else if (step.kind === 'repeat') {
+      if (hasVtsActionInSteps(step.steps)) return true
+    }
+  }
+  return false
+}
+
+const linkedAutoActions = computed(() => autoAction.autoActions.filter((a) => hasVtsActionInSteps(a.steps)))
 
 const macroProgress = computed(() => {
   const running = vts.macroRunning

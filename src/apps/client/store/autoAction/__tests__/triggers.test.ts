@@ -1,9 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ref } from 'vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { EventModel } from '@/api/client-types'
-
-import type { AutoActionItem, RuntimeState } from '../types'
 
 vi.mock('@/apps/client/store/useBiliCookie', () => ({
   useBiliCookie: () => ({ isCookieValid: true }),
@@ -11,57 +8,23 @@ vi.mock('@/apps/client/store/useBiliCookie', () => ({
 vi.mock('@/apps/client/store/useVtsStore', () => ({
   useVtsStore: () => ({ connected: false }),
 }))
-vi.mock('@/shared/config', () => ({ isTauri: () => false }))
+vi.mock('@/shared/config', () => ({ isTauri: () => false, canUseVts: () => false }))
 vi.mock('../utils/historyLogger', () => ({
   logCommandHistory: vi.fn(async () => {}),
   logDanmakuHistory: vi.fn(async () => {}),
   logPrivateMsgHistory: vi.fn(async () => {}),
-  HistoryType: { DANMAKU: 'danmaku', PRIVATE_MSG: 'private_msg', COMMAND: 'command' },
 }))
 
-const { useAutoReply } = await import('../modules/autoReply')
-const { useGiftThank } = await import('../modules/giftThank')
-const { useFollowThank } = await import('../modules/followThank')
-const { useEntryWelcome } = await import('../modules/entryWelcome')
-const { useSuperChatThank } = await import('../modules/superChatThank')
-const { ActionType, KeywordMatchType, Priority, TriggerType } = await import('../types')
-
-function makeAction(overrides: Partial<AutoActionItem> = {}): AutoActionItem {
-  return {
-    id: `action-${Math.random().toString(36).slice(2)}`,
-    name: 'test action',
-    enabled: true,
-    triggerType: TriggerType.DANMAKU,
-    actionType: ActionType.SEND_DANMAKU,
-    template: 'reply',
-    ignoreCooldown: true,
-    priority: Priority.NORMAL,
-    triggerConfig: {
-      keywordMatchType: KeywordMatchType.Contains,
-      blockwordMatchType: KeywordMatchType.Contains,
-    },
-    actionConfig: { delaySeconds: 0, cooldownSeconds: 0 },
-    logicalExpression: '',
-    executeCommand: '',
-    ...overrides,
-  }
-}
-
-function makeRuntimeState(): RuntimeState {
-  return {
-    lastExecutionTime: {},
-    scheduledTimers: {},
-    timerStartTimes: {},
-    globalTimerStartTime: null,
-    aggregatedEvents: {},
-    sentGuardPms: {},
-  } as RuntimeState
-}
+import { dispatchRulesForEvent } from '../flowEngine'
+import { createActionStep, createDefaultRule } from '../migration'
+import { resetRateLimiterForTest } from '../stepExecutor'
+import { ActionType, KeywordMatchType, TriggerType } from '../types'
+import { createDefaultRuntimeState } from '../utils'
 
 function makeEvent(overrides: Partial<EventModel> = {}): EventModel {
   return {
-    uid: 1,
-    uname: 'tester',
+    uid: 1001,
+    uname: '测试观众',
     msg: '',
     num: 1,
     price: 0,
@@ -72,329 +35,140 @@ function makeEvent(overrides: Partial<EventModel> = {}): EventModel {
   } as EventModel
 }
 
-const isLive = ref(true)
-const roomId = ref<number | undefined>(100)
-const isTianXuan = ref(false)
+function makeStep(type: ActionType, template: string) {
+  const s = createActionStep(type)
+  s.template = template
+  return s
+}
 
-describe('useAutoReply onDanmaku', () => {
-  let sentMessages: string[]
-  const sendDanmaku = vi.fn(async (_room: number, msg: string) => {
-    sentMessages.push(msg)
-    return true
-  })
-
-  beforeEach(() => {
-    sentMessages = []
-    sendDanmaku.mockClear()
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date(2030, 0, 1, 12))
-  })
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
-  it('triggers when keyword matches (Contains)', async () => {
-    const reply = useAutoReply(isLive, roomId, sendDanmaku)
-    const action = makeAction({
-      template: '收到！{{user.name}}',
-      triggerConfig: {
-        keywords: ['你好'],
-        keywordMatchType: KeywordMatchType.Contains,
-      },
-    })
-    reply.onDanmaku(makeEvent({ msg: '你好啊', uname: 'Alice' }), [action], makeRuntimeState())
-    await vi.advanceTimersByTimeAsync(10)
-    expect(sentMessages).toEqual(['收到！Alice'])
-  })
-
-  it('does not trigger when no keyword matches', async () => {
-    const reply = useAutoReply(isLive, roomId, sendDanmaku)
-    const action = makeAction({
-      template: 'hi',
-      triggerConfig: { keywords: ['特定词'], keywordMatchType: KeywordMatchType.Contains },
-    })
-    reply.onDanmaku(makeEvent({ msg: '随便聊聊' }), [action], makeRuntimeState())
-    await vi.advanceTimersByTimeAsync(10)
-    expect(sentMessages).toEqual([])
-  })
-
-  it('matches Full keyword type only on exact match', async () => {
-    const reply = useAutoReply(isLive, roomId, sendDanmaku)
-    const action = makeAction({
-      template: 'ok',
-      triggerConfig: { keywords: ['hi'], keywordMatchType: KeywordMatchType.Full },
-    })
-    reply.onDanmaku(makeEvent({ msg: 'hi there' }), [action], makeRuntimeState())
-    await vi.advanceTimersByTimeAsync(10)
-    expect(sentMessages).toEqual([])
-
-    reply.onDanmaku(makeEvent({ msg: 'hi' }), [action], makeRuntimeState())
-    await vi.advanceTimersByTimeAsync(10)
-    expect(sentMessages).toEqual(['ok'])
-  })
-
-  it('matches Regex keyword type', async () => {
-    const reply = useAutoReply(isLive, roomId, sendDanmaku)
-    const action = makeAction({
-      template: 'matched',
-      triggerConfig: { keywords: ['^早.*好$'], keywordMatchType: KeywordMatchType.Regex },
-    })
-    reply.onDanmaku(makeEvent({ msg: '早上好' }), [action], makeRuntimeState())
-    await vi.advanceTimersByTimeAsync(10)
-    expect(sentMessages).toEqual(['matched'])
-  })
-
-  it('blocks message when blockword matches', async () => {
-    const reply = useAutoReply(isLive, roomId, sendDanmaku)
-    const action = makeAction({
-      template: 'reply',
-      triggerConfig: {
-        keywords: ['hello'],
-        blockwords: ['ban'],
-        keywordMatchType: KeywordMatchType.Contains,
-        blockwordMatchType: KeywordMatchType.Contains,
-      },
-    })
-    reply.onDanmaku(makeEvent({ msg: 'hello ban' }), [action], makeRuntimeState())
-    await vi.advanceTimersByTimeAsync(10)
-    expect(sentMessages).toEqual([])
-  })
-
-  it('skips when user filter requires medal but user has none', async () => {
-    const reply = useAutoReply(isLive, roomId, sendDanmaku)
-    const action = makeAction({
-      template: 'medal-only',
-      triggerConfig: {
-        keywords: ['x'],
-        userFilterEnabled: true,
-        requireMedal: true,
-        keywordMatchType: KeywordMatchType.Contains,
-      },
-    })
-    reply.onDanmaku(makeEvent({ msg: 'x', fans_medal_wearing_status: false }), [action], makeRuntimeState())
-    await vi.advanceTimersByTimeAsync(10)
-    expect(sentMessages).toEqual([])
-  })
-
-  it('respects cooldown', async () => {
-    const reply = useAutoReply(isLive, roomId, sendDanmaku)
-    const action = makeAction({
-      template: 'reply',
-      ignoreCooldown: false,
-      actionConfig: { delaySeconds: 0, cooldownSeconds: 60 },
-      triggerConfig: { keywords: ['x'], keywordMatchType: KeywordMatchType.Contains },
-    })
-    const state = makeRuntimeState()
-
-    reply.onDanmaku(makeEvent({ msg: 'x' }), [action], state)
-    await vi.advanceTimersByTimeAsync(10)
-    expect(sentMessages.length).toBe(1)
-
-    reply.onDanmaku(makeEvent({ msg: 'x' }), [action], state)
-    await vi.advanceTimersByTimeAsync(10)
-    expect(sentMessages.length).toBe(1)
-
-    await vi.advanceTimersByTimeAsync(61_000)
-    reply.onDanmaku(makeEvent({ msg: 'x' }), [action], state)
-    await vi.advanceTimersByTimeAsync(10)
-    expect(sentMessages.length).toBe(2)
-  })
-
-  it('skips when not live and onlyDuringLive is true', async () => {
-    const offline = ref(false)
-    const reply = useAutoReply(offline, roomId, sendDanmaku)
-    const action = makeAction({
-      template: 'live-only',
-      triggerConfig: {
-        keywords: ['x'],
-        keywordMatchType: KeywordMatchType.Contains,
-        onlyDuringLive: true,
-      },
-    })
-    reply.onDanmaku(makeEvent({ msg: 'x' }), [action], makeRuntimeState())
-    await vi.advanceTimersByTimeAsync(10)
-    expect(sentMessages).toEqual([])
-  })
-
-  it('does nothing when roomId is undefined', async () => {
-    const noRoom = ref<number | undefined>(undefined)
-    const reply = useAutoReply(isLive, noRoom, sendDanmaku)
-    const action = makeAction({
-      template: 'reply',
-      triggerConfig: { keywords: ['x'], keywordMatchType: KeywordMatchType.Contains },
-    })
-    reply.onDanmaku(makeEvent({ msg: 'x' }), [action], makeRuntimeState())
-    await vi.advanceTimersByTimeAsync(10)
-    expect(sentMessages).toEqual([])
-  })
-})
-
-describe('useFollowThank', () => {
-  let sent: string[]
-  const sendDanmaku = vi.fn(async (_r: number, m: string) => {
-    sent.push(m)
-    return true
-  })
+describe('V2 unified trigger dispatch & bug fixes', () => {
+  const sendDanmaku = vi.fn(async () => true)
+  const sendPrivateMsg = vi.fn(async () => true)
 
   beforeEach(() => {
-    sent = []
     sendDanmaku.mockClear()
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date(2030, 0, 2, 12))
-  })
-  afterEach(() => {
-    vi.useRealTimers()
+    sendPrivateMsg.mockClear()
+    resetRateLimiterForTest()
   })
 
-  it('replies on follow event with user variable', async () => {
-    const mod = useFollowThank(isLive, roomId, isTianXuan, sendDanmaku)
-    const action = makeAction({
-      triggerType: TriggerType.FOLLOW,
-      template: '感谢{{user.name}}的关注',
+  it('danmaku: supports Contains, Full, Prefix (with cmd.args) and Regex (with match.1)', async () => {
+    const prefixRule = createDefaultRule(TriggerType.DANMAKU)
+    prefixRule.triggerConfig = { keywords: ['!点歌'], keywordMatchType: KeywordMatchType.Prefix }
+    prefixRule.steps = [makeStep(ActionType.SEND_DANMAKU, '{{user.name}} 点了《{{cmd.args}}》')]
+
+    const regexRule = createDefaultRule(TriggerType.DANMAKU)
+    regexRule.triggerConfig = { keywords: ['^抽签\\s+(\\S+)$'], keywordMatchType: KeywordMatchType.Regex }
+    regexRule.steps = [makeStep(ActionType.SEND_DANMAKU, '关键词={{match.1}}')]
+
+    const state = createDefaultRuntimeState()
+    await dispatchRulesForEvent({
+      rules: [prefixRule, regexRule],
+      triggerType: TriggerType.DANMAKU,
+      event: makeEvent({ msg: '!点歌 夜曲 周杰伦' }),
+      roomId: 100,
+      isLive: true,
+      isTianXuanActive: false,
+      runtimeState: state,
+      handlers: { sendLiveDanmaku: sendDanmaku, sendPrivateMessage: sendPrivateMsg },
     })
-    mod.processFollow(makeEvent({ uname: 'Bob' }), [action], makeRuntimeState())
-    await vi.advanceTimersByTimeAsync(10)
-    expect(sent).toEqual(['感谢Bob的关注'])
-  })
-})
+    expect(sendDanmaku).toHaveBeenCalledWith(100, '测试观众 点了《夜曲 周杰伦》', undefined)
 
-describe('useSuperChatThank', () => {
-  let sent: string[]
-  const sendDanmaku = vi.fn(async (_r: number, m: string) => {
-    sent.push(m)
-    return true
-  })
-
-  beforeEach(() => {
-    sent = []
-    sendDanmaku.mockClear()
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date(2030, 0, 3, 12))
-  })
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
-  it('replies when SC price meets minimum', async () => {
-    const mod = useSuperChatThank(isLive, roomId, isTianXuan, sendDanmaku)
-    const action = makeAction({
-      triggerType: TriggerType.SUPER_CHAT,
-      template: '感谢{{user.name}}的{{sc.price}}元SC',
-      triggerConfig: { scFilterMode: 'price', scMinPrice: 30 } as any,
+    await dispatchRulesForEvent({
+      rules: [prefixRule, regexRule],
+      triggerType: TriggerType.DANMAKU,
+      event: makeEvent({ msg: '抽签 恋爱运' }),
+      roomId: 100,
+      isLive: true,
+      isTianXuanActive: false,
+      runtimeState: state,
+      handlers: { sendLiveDanmaku: sendDanmaku, sendPrivateMessage: sendPrivateMsg },
     })
-    mod.processSuperChat(makeEvent({ uname: 'Carol', price: 50, msg: 'hello' }), [action], makeRuntimeState())
-    await vi.advanceTimersByTimeAsync(10)
-    expect(sent).toEqual(['感谢Carol的50元SC'])
+    expect(sendDanmaku).toHaveBeenCalledWith(100, '关键词=恋爱运', undefined)
   })
 
-  it('skips when SC price below minimum', async () => {
-    const mod = useSuperChatThank(isLive, roomId, isTianXuan, sendDanmaku)
-    const action = makeAction({
-      triggerType: TriggerType.SUPER_CHAT,
-      template: 'thanks',
-      triggerConfig: { scFilterMode: 'price', scMinPrice: 100 } as any,
+  it('all triggers (gift/follow/enter/sc/danmaku) now support SEND_PRIVATE_MSG handler', async () => {
+    const giftRule = createDefaultRule(TriggerType.GIFT)
+    giftRule.steps = [makeStep(ActionType.SEND_PRIVATE_MSG, '私信感谢 {{user.name}} 的 {{gift.name}}')]
+
+    await dispatchRulesForEvent({
+      rules: [giftRule],
+      triggerType: TriggerType.GIFT,
+      event: makeEvent({ uid: 777, uname: '老板', msg: 'B坷垃', price: 9.9, num: 1 }),
+      roomId: 100,
+      isLive: true,
+      isTianXuanActive: false,
+      runtimeState: createDefaultRuntimeState(),
+      handlers: { sendLiveDanmaku: sendDanmaku, sendPrivateMessage: sendPrivateMsg },
     })
-    mod.processSuperChat(makeEvent({ price: 30, msg: 'hi' }), [action], makeRuntimeState())
-    await vi.advanceTimersByTimeAsync(10)
-    expect(sent).toEqual([])
-  })
-})
 
-describe('useEntryWelcome', () => {
-  let sent: string[]
-  const sendDanmaku = vi.fn(async (_r: number, m: string) => {
-    sent.push(m)
-    return true
+    expect(sendPrivateMsg).toHaveBeenCalledWith(777, '私信感谢 老板 的 B坷垃', undefined)
   })
 
-  beforeEach(() => {
-    sent = []
-    sendDanmaku.mockClear()
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date(2030, 0, 4, 12))
-  })
-  afterEach(() => {
-    vi.useRealTimers()
+  it('guard trigger respects policy.onlyDuringLive (previously hardcoded true)', async () => {
+    const guardRule = createDefaultRule(TriggerType.GUARD)
+    guardRule.policy.onlyDuringLive = true
+    guardRule.steps = [makeStep(ActionType.SEND_DANMAKU, '感谢上舰')]
+
+    await dispatchRulesForEvent({
+      rules: [guardRule],
+      triggerType: TriggerType.GUARD,
+      event: makeEvent({ guard_level: 3 }),
+      roomId: 100,
+      isLive: false,
+      isTianXuanActive: false,
+      runtimeState: createDefaultRuntimeState(),
+      handlers: { sendLiveDanmaku: sendDanmaku, sendPrivateMessage: sendPrivateMsg },
+    })
+    expect(sendDanmaku).not.toHaveBeenCalled()
   })
 
-  it('welcomes entering user', async () => {
-    const mod = useEntryWelcome(isLive, roomId, isTianXuan, sendDanmaku)
-    const action = makeAction({
+  it('pauses rules when isTianXuanActive is true and policy.pauseInTianXuan is enabled', async () => {
+    const rule = createDefaultRule(TriggerType.DANMAKU)
+    rule.policy.pauseInTianXuan = true
+    rule.triggerConfig = { keywords: ['抽奖'] }
+    rule.steps = [makeStep(ActionType.SEND_DANMAKU, '收到')]
+
+    await dispatchRulesForEvent({
+      rules: [rule],
+      triggerType: TriggerType.DANMAKU,
+      event: makeEvent({ msg: '抽奖' }),
+      roomId: 100,
+      isLive: true,
+      isTianXuanActive: true,
+      runtimeState: createDefaultRuntimeState(),
+      handlers: { sendLiveDanmaku: sendDanmaku },
+    })
+    expect(sendDanmaku).not.toHaveBeenCalled()
+  })
+
+  it('enter trigger uses dedicated enterUserNames whitelist/blacklist cleanly', async () => {
+    const rule = createDefaultRule(TriggerType.ENTER)
+    rule.triggerConfig = { filterMode: 'whitelist', enterUserNames: ['VIP观众'] }
+    rule.steps = [makeStep(ActionType.SEND_DANMAKU, '欢迎 {{user.name}}')]
+
+    const state = createDefaultRuntimeState()
+    await dispatchRulesForEvent({
+      rules: [rule],
       triggerType: TriggerType.ENTER,
-      template: '欢迎{{user.name}}',
+      event: makeEvent({ uname: '路人甲' }),
+      roomId: 100,
+      isLive: true,
+      isTianXuanActive: false,
+      runtimeState: state,
+      handlers: { sendLiveDanmaku: sendDanmaku },
     })
-    mod.processEnter(makeEvent({ uname: 'Dave' }), [action], makeRuntimeState())
-    await vi.advanceTimersByTimeAsync(10)
-    expect(sent).toEqual(['欢迎Dave'])
-  })
-})
+    expect(sendDanmaku).not.toHaveBeenCalled()
 
-describe('useGiftThank', () => {
-  let sent: string[]
-  const sendDanmaku = vi.fn(async (_r: number, m: string) => {
-    sent.push(m)
-    return true
-  })
-
-  beforeEach(() => {
-    sent = []
-    sendDanmaku.mockClear()
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date(2030, 0, 5, 12))
-  })
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
-  it('thanks for gift with summary template', async () => {
-    const mod = useGiftThank(isLive, roomId, isTianXuan, sendDanmaku)
-    const action = makeAction({
-      triggerType: TriggerType.GIFT,
-      template: '感谢{{user.name}}的{{gift.summary}}',
+    await dispatchRulesForEvent({
+      rules: [rule],
+      triggerType: TriggerType.ENTER,
+      event: makeEvent({ uname: 'VIP观众' }),
+      roomId: 100,
+      isLive: true,
+      isTianXuanActive: false,
+      runtimeState: state,
+      handlers: { sendLiveDanmaku: sendDanmaku },
     })
-    mod.processGift(makeEvent({ uname: 'Eve', msg: '小心心', num: 3, price: 0 }), [action], makeRuntimeState())
-    await vi.advanceTimersByTimeAsync(10)
-    expect(sent).toEqual(['感谢Eve的3个小心心'])
-  })
-
-  it('respects minValue filter', async () => {
-    const mod = useGiftThank(isLive, roomId, isTianXuan, sendDanmaku)
-    const action = makeAction({
-      triggerType: TriggerType.GIFT,
-      template: 'thanks',
-      triggerConfig: { minValue: 50 },
-    })
-    mod.processGift(makeEvent({ msg: '小心心', num: 1, price: 10 }), [action], makeRuntimeState())
-    await vi.advanceTimersByTimeAsync(10)
-    expect(sent).toEqual([])
-  })
-
-  it('respects whitelist filter', async () => {
-    const mod = useGiftThank(isLive, roomId, isTianXuan, sendDanmaku)
-    const allowedAction = makeAction({
-      id: 'wl',
-      triggerType: TriggerType.GIFT,
-      template: 'allowed',
-      triggerConfig: { filterMode: 'whitelist', filterGiftNames: ['辣条'] } as any,
-    })
-    mod.processGift(makeEvent({ msg: '小心心' }), [allowedAction], makeRuntimeState())
-    await vi.advanceTimersByTimeAsync(10)
-    expect(sent).toEqual([])
-
-    mod.processGift(makeEvent({ msg: '辣条' }), [allowedAction], makeRuntimeState())
-    await vi.advanceTimersByTimeAsync(10)
-    expect(sent).toEqual(['allowed'])
-  })
-
-  it('respects blacklist filter', async () => {
-    const mod = useGiftThank(isLive, roomId, isTianXuan, sendDanmaku)
-    const action = makeAction({
-      triggerType: TriggerType.GIFT,
-      template: 'thanks',
-      triggerConfig: { filterMode: 'blacklist', filterGiftNames: ['小心心'] } as any,
-    })
-    mod.processGift(makeEvent({ msg: '小心心' }), [action], makeRuntimeState())
-    await vi.advanceTimersByTimeAsync(10)
-    expect(sent).toEqual([])
+    expect(sendDanmaku).toHaveBeenCalledWith(100, '欢迎 VIP观众', undefined)
   })
 })

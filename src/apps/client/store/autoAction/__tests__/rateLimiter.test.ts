@@ -2,59 +2,43 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { EventModel } from '@/api/client-types'
 
-import type { AutoActionItem, RuntimeState } from '../types'
-
 vi.mock('@/apps/client/store/useBiliCookie', () => ({
   useBiliCookie: () => ({ isCookieValid: true }),
 }))
 vi.mock('@/apps/client/store/useVtsStore', () => ({
   useVtsStore: () => ({ connected: false }),
 }))
-vi.mock('@/shared/config', () => ({ isTauri: () => false }))
+vi.mock('@/shared/config', () => ({ isTauri: () => false, canUseVts: () => false }))
 vi.mock('../utils/historyLogger', () => ({
   logCommandHistory: vi.fn(async () => {}),
   logDanmakuHistory: vi.fn(async () => {}),
   logPrivateMsgHistory: vi.fn(async () => {}),
-  HistoryType: { DANMAKU: 'danmaku', PRIVATE_MSG: 'private_msg', COMMAND: 'command' },
+  HistoryType: { DANMAKU: 'danmaku', PRIVATE_MSG: 'privateMsg', COMMAND: 'command' },
 }))
 
-const { executeActions } = await import('../actionUtils')
-const { ActionType, Priority, TriggerType } = await import('../types')
+const { executeSingleRule } = await import('../flowEngine')
+const { createActionStep, createDefaultRule } = await import('../migration')
+const { resetRateLimiterForTest, setAutoActionRateLimit } = await import('../stepExecutor')
+const { ActionType, TriggerType } = await import('../types')
+const { createDefaultRuntimeState } = await import('../utils')
 
-function makeAction(overrides: Partial<AutoActionItem> = {}): AutoActionItem {
-  return {
-    id: `action-${Math.random()}`,
-    name: 'rate-limit test',
-    enabled: true,
-    triggerType: TriggerType.DANMAKU,
-    actionType: ActionType.SEND_DANMAKU,
-    template: 'msg',
-    ignoreCooldown: true,
-    priority: Priority.NORMAL,
-    triggerConfig: {},
-    actionConfig: { delaySeconds: 0, cooldownSeconds: 0 },
-    logicalExpression: '',
-    executeCommand: '',
-    ...overrides,
-  }
-}
-
-function makeRuntimeState(): RuntimeState {
-  return {
-    lastExecutionTime: {},
-    scheduledTimers: {},
-    timerStartTimes: {},
-    globalTimerStartTime: null,
-    aggregatedEvents: {},
-    sentGuardPms: {},
-  } as RuntimeState
+function makeRule(id: string) {
+  const rule = createDefaultRule(TriggerType.DANMAKU)
+  rule.id = id
+  rule.name = 'rate-limit test'
+  rule.triggerConfig.keywords = ['hi']
+  rule.policy.cooldownMode = 'none'
+  const step = createActionStep(ActionType.SEND_DANMAKU)
+  step.template = 'msg'
+  rule.steps = [step]
+  return rule
 }
 
 function makeEvent(): EventModel {
   return { uid: 1, uname: 'test', msg: 'hi', num: 1, price: 0 } as EventModel
 }
 
-describe('rate limiter (via executeActions)', () => {
+describe('configurable rate limiter', () => {
   let sendCount = 0
   const sendHandler = vi.fn(async () => {
     sendCount++
@@ -64,29 +48,58 @@ describe('rate limiter (via executeActions)', () => {
   beforeEach(() => {
     sendCount = 0
     sendHandler.mockClear()
+    resetRateLimiterForTest()
+    setAutoActionRateLimit({ enabled: true, maxDanmakuPerMinute: 12 })
     vi.useFakeTimers()
   })
   afterEach(() => {
     vi.useRealTimers()
+    setAutoActionRateLimit({ enabled: true, maxDanmakuPerMinute: 12 })
   })
 
-  it('limits to 12 sends per minute and resets after window slides', async () => {
-    const state = makeRuntimeState()
-
+  it('defaults to 12 sends per minute and resets after window slides', async () => {
+    const state = createDefaultRuntimeState()
     for (let i = 0; i < 15; i++) {
-      executeActions([makeAction({ id: `a-${i}` })], makeEvent(), TriggerType.DANMAKU, 100, state, {
-        sendLiveDanmaku: sendHandler,
+      await executeSingleRule(makeRule(`a-${i}`), {
+        event: makeEvent(),
+        roomId: 100,
+        runtimeState: state,
+        handlers: { sendLiveDanmaku: sendHandler },
       })
-      await vi.advanceTimersByTimeAsync(0)
     }
     expect(sendCount).toBe(12)
 
     await vi.advanceTimersByTimeAsync(61_000)
 
-    executeActions([makeAction({ id: 'after' })], makeEvent(), TriggerType.DANMAKU, 100, state, {
-      sendLiveDanmaku: sendHandler,
+    await executeSingleRule(makeRule('after'), {
+      event: makeEvent(),
+      roomId: 100,
+      runtimeState: state,
+      handlers: { sendLiveDanmaku: sendHandler },
     })
-    await vi.advanceTimersByTimeAsync(0)
     expect(sendCount).toBe(13)
+  })
+
+  it('respects custom maxDanmakuPerMinute and disable flag', async () => {
+    const state = createDefaultRuntimeState()
+    setAutoActionRateLimit({ enabled: true, maxDanmakuPerMinute: 3 })
+    for (let i = 0; i < 5; i++) {
+      await executeSingleRule(makeRule(`c-${i}`), {
+        event: makeEvent(),
+        roomId: 100,
+        runtimeState: state,
+        handlers: { sendLiveDanmaku: sendHandler },
+      })
+    }
+    expect(sendCount).toBe(3)
+
+    setAutoActionRateLimit({ enabled: false, maxDanmakuPerMinute: 3 })
+    await executeSingleRule(makeRule('unlimited'), {
+      event: makeEvent(),
+      roomId: 100,
+      runtimeState: state,
+      handlers: { sendLiveDanmaku: sendHandler },
+    })
+    expect(sendCount).toBe(4)
   })
 })

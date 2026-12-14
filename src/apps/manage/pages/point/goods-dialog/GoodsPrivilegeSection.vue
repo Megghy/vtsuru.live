@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AlertTriangle, ArrowRight, CheckCircle2, Info, Info as Info24Regular, Send } from 'lucide-vue-next'
+import { AlertTriangle, ArrowRight, CheckCircle2, Info, Send } from 'lucide-vue-next'
 import { computed } from 'vue'
 
 import type { UploadPointGoodsModel } from '@/api/client-types'
@@ -12,8 +12,10 @@ import { FormField } from '@/shared/ui/form-field'
 import { NumberField } from '@/shared/ui/number-field'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
 
+import { GUARD_FREE_MIN_LEVEL_HINTS, GUARD_THRESHOLD_HINTS } from './goodsFieldHints'
+import GoodsHintList from './GoodsHintList.vue'
+import GoodsInfoTooltip from './GoodsInfoTooltip.vue'
 import GuardMonthRulePicker from './GuardMonthRulePicker.vue'
 
 const props = withDefaults(
@@ -266,18 +268,17 @@ const enabledRules = computed(() => props.relatedRules.filter((r) => r.enabled))
           specific-title="指定上舰月份（在以下任意月份有上舰记录即可免费兑换）："
         >
           <template #header-extra>
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <Info24Regular class="size-3.5 text-muted-foreground cursor-help" />
-                </TooltipTrigger>
-                <TooltipContent> 符合条件的舰长在兑换此礼物时无需消耗积分（仍受限购数量与库存限制） </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+            <GoodsInfoTooltip
+              label="舰长免费特权说明"
+              content="符合条件的舰长在兑换此礼物时无需消耗积分（仍受限购数量与库存限制）"
+            />
           </template>
 
           <template #before-months>
             <FormField label="最低免费兑换等级">
+              <template #hint>
+                <GoodsHintList :items="GUARD_FREE_MIN_LEVEL_HINTS" />
+              </template>
               <ToggleGroup
                 type="single"
                 size="xs"
@@ -302,6 +303,9 @@ const enabledRules = computed(() => props.relatedRules.filter((r) => r.enabled))
       <!-- 舰长门槛限制 -->
       <div class="rounded-md border p-3 bg-muted/20 space-y-3">
         <FormField label="兑换门槛 (最低舰长等级限制)">
+          <template #hint>
+            <GoodsHintList :items="GUARD_THRESHOLD_HINTS" />
+          </template>
           <ToggleGroup
             type="single"
             size="xs"

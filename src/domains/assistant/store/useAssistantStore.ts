@@ -490,13 +490,11 @@ export const useAssistantStore = defineStore('assistant', () => {
       const ruleJson = proposal.preview[0]?.note
       if (ruleJson) {
         try {
-          const rule = JSON.parse(ruleJson)
+          const parsed = JSON.parse(ruleJson)
           const { useAutoAction } = await import('@/apps/client/store/useAutoAction')
           const autoActionStore = useAutoAction()
-          rule.id = `ai_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
-          autoActionStore.autoActions.push(rule)
-          autoActionStore.syncScheduledTimers?.()
-          toast.success(`已导入本地自动操作规则「${rule.name || '未命名规则'}」`)
+          const imported = autoActionStore.importRuleDraft(parsed)
+          toast.success(`已导入本地自动操作规则「${imported.name || '未命名规则'}」`)
         } catch (err) {
           console.warn('[assistant] 导入自动操作规则失败', err)
           toast.error('写入本地自动操作规则失败，可复制规则 JSON 手动导入')

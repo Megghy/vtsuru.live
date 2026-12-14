@@ -27,6 +27,9 @@ import { Tag } from '@/shared/ui/tag'
 import { Textarea } from '@/shared/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 
+import { KEY_SELECTION_MODE_HINTS } from './goodsFieldHints'
+import GoodsHintList from './GoodsHintList.vue'
+import GoodsInfoTooltip from './GoodsInfoTooltip.vue'
 import GoodsPreviewSection from './GoodsPreviewSection.vue'
 import { nextTempSubItemId, type SubItemsSortMode } from './goodsFormHelpers'
 
@@ -206,6 +209,11 @@ function updateSubItemInheritFlag(
             @update:model-value="goods.maxSubItemSelections = $event ?? 0"
           />
           <span class="text-xs text-muted-foreground">种 (0为不限)</span>
+          <GoodsInfoTooltip
+            label="单次最多可选说明"
+            content="限制观众单次兑换最多可同时勾选几种款式；填 0 表示不限制"
+            content-class="max-w-[280px] leading-relaxed"
+          />
         </div>
 
         <Select
@@ -473,6 +481,12 @@ function updateSubItemInheritFlag(
                   </FormField>
 
                   <FormField label="款式独立卡密池">
+                    <template #hint>
+                      <GoodsHintList
+                        intro="勾选后仅对当前款式生效，不勾选则沿用主商品卡密池。"
+                        :items="KEY_SELECTION_MODE_HINTS"
+                      />
+                    </template>
                     <div class="space-y-2">
                       <div class="flex items-center gap-2 flex-wrap">
                         <Checkbox
@@ -583,7 +597,10 @@ function updateSubItemInheritFlag(
                 </template>
 
                 <!-- 款式独立大航海门槛 -->
-                <FormField label="款式独立大航海兑换门槛">
+                <FormField
+                  label="款式独立大航海兑换门槛"
+                  hint="勾选「沿用主商品」时同步主商品兑换门槛；取消后可单独指定此款式要求的大航海等级（无限制 / 舰长及以上 / 提督及以上 / 仅限总督）。"
+                >
                   <div class="flex flex-wrap items-center gap-3 min-h-8">
                     <div class="flex items-center gap-1.5 shrink-0">
                       <Checkbox

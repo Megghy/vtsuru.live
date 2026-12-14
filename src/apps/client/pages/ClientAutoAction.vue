@@ -1,165 +1,141 @@
 <script setup lang="ts">
 import {
-  ArrowLeft,
+  ArrowRight,
   Bot,
-  Check,
+  CalendarCheck,
+  ChevronDown,
+  ChevronRight,
   Copy,
-  ExternalLink,
   FlaskConical,
-  Gift,
   History,
-  KeyRound,
   LayoutGrid,
-  LogIn,
-  MessageSquare,
-  Mic,
-  Music2,
+  PauseCircle,
   Pencil,
-  PieChart,
+  PlayCircle,
   Plus,
-  Radio,
-  Receipt,
-  RotateCcw,
+  Search,
   Settings,
-  Shield,
-  SquarePower,
-  Star,
-  Target,
-  Timer,
+  Sparkles,
   Trash2,
-  Unplug,
   UserPlus,
-  Users,
-  UserCheck,
 } from 'lucide-vue-next'
-import type { Component } from 'vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
-import { useAccount } from '@/api/account'
-import AssistantTriggerButton from '@/domains/assistant/components/AssistantTriggerButton.vue'
+import AutoActionSettingsPanel from '@/apps/client/components/autoaction/AutoActionSettingsPanel.vue'
 import ActionHistoryViewer from '@/apps/client/components/autoaction/ActionHistoryViewer.vue'
-import ActionList from '@/apps/client/components/autoaction/ActionList.vue'
-import AutoActionEditor from '@/apps/client/components/autoaction/AutoActionEditor.vue'
-import DataManager from '@/apps/client/components/autoaction/DataManager.vue'
+import PresetGalleryDialog from '@/apps/client/components/autoaction/PresetGalleryDialog.vue'
+import RuleEditorView from '@/apps/client/components/autoaction/RuleEditorView.vue'
 import RuleTestDialog from '@/apps/client/components/autoaction/RuleTestDialog.vue'
+import TimerCountdown from '@/apps/client/components/autoaction/TimerCountdown.vue'
+import { ACTION_GROUP_BADGE_CLASS, getTriggerIcon } from '@/apps/client/components/autoaction/iconMap'
 import CheckInSettings from '@/apps/client/components/autoaction/settings/CheckInSettings.vue'
-import GlobalScheduledSettings from '@/apps/client/components/autoaction/settings/GlobalScheduledSettings.vue'
 import ClientPageHeader from '@/apps/client/components/ClientPageHeader.vue'
-import type { AutoActionItem } from '@/apps/client/store/autoAction/types'
+import type { ActionGroupId } from '@/apps/client/store/autoAction/registry'
+import {
+  ACTION_GROUPS,
+  getActionMeta,
+  getTriggerMeta,
+  TRIGGER_GROUPS,
+  TRIGGER_REGISTRY,
+} from '@/apps/client/store/autoAction/registry'
+import type { AutoActionRule, FlowStep, RuleExecutionResult } from '@/apps/client/store/autoAction/types'
 import { TriggerType, useAutoAction } from '@/apps/client/store/useAutoAction'
 import { useBiliAccountManager } from '@/apps/client/store/useBiliAccountManager'
 import { useBiliCookie } from '@/apps/client/store/useBiliCookie'
 import { useBiliFunction } from '@/apps/client/store/useBiliFunction'
-import BiliUserSelector from '@/shared/components/BiliUserSelector.vue'
+import AssistantTriggerButton from '@/domains/assistant/components/AssistantTriggerButton.vue'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card'
+import { Card } from '@/shared/ui/card'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
+import { Empty } from '@/shared/ui/empty'
 import { FormField } from '@/shared/ui/form-field'
-import { NumberField } from '@/shared/ui/number-field'
+import { Input } from '@/shared/ui/input'
 import { Popconfirm } from '@/shared/ui/popconfirm'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { SettingRow } from '@/shared/ui/setting-row'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/ui/select'
 import { Switch } from '@/shared/ui/switch'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
-import { useWebFetcher } from '@/domains/danmaku/useWebFetcher'
+import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 
 const autoActionStore = useAutoAction()
-const accountStore = useAccount()
 const biliCookieStore = useBiliCookie()
 const accountManager = useBiliAccountManager()
-const webFetcherStore = useWebFetcher()
 const biliFunc = useBiliFunction()
 const route = useRoute()
 const router = useRouter()
 
-interface MenuItem {
-  label: string
-  key: string
-  icon: Component
+// 导航视图键：'all' | TriggerType | 'action-history' | 'check-in-settings' | 'global-settings'
+const ALL_RULES_KEY = 'all'
+const SPECIAL_VIEWS = new Set([ALL_RULES_KEY, 'action-history', 'check-in-settings', 'global-settings'])
+
+function isValidTabKey(key: string): boolean {
+  return SPECIAL_VIEWS.has(key) || Object.values(TriggerType).includes(key as TriggerType)
 }
 
-interface MenuGroup {
-  label: string
-  key: string
-  children: MenuItem[]
+function normalizeLegacyTab(raw: string | undefined): string {
+  if (!raw) return ALL_RULES_KEY
+  if (raw === 'account-settings' || raw === 'queue-settings' || raw === 'data-manager') {
+    return 'global-settings'
+  }
+  return isValidTabKey(raw) ? raw : ALL_RULES_KEY
 }
 
-const menuGroups: MenuGroup[] = [
-  {
-    label: '自动操作',
-    key: 'group-actions',
-    children: [
-      { label: '自动回复', key: TriggerType.DANMAKU, icon: MessageSquare },
-      { label: '礼物感谢', key: TriggerType.GIFT, icon: Gift },
-      { label: '上舰感谢', key: TriggerType.GUARD, icon: Shield },
-      { label: '关注感谢', key: TriggerType.FOLLOW, icon: UserPlus },
-      { label: '入场欢迎', key: TriggerType.ENTER, icon: LogIn },
-      { label: '定时发送', key: TriggerType.SCHEDULED, icon: Timer },
-      { label: 'SC感谢', key: TriggerType.SUPER_CHAT, icon: Star },
-      { label: '积分兑换', key: TriggerType.POINT_REDEEM, icon: Receipt },
-      { label: '收到点歌', key: TriggerType.SONG_REQUEST, icon: Music2 },
-      { label: '开始演唱', key: TriggerType.SONG_START, icon: Mic },
-      { label: '观众入队', key: TriggerType.QUEUE_JOIN, icon: UserCheck },
-      { label: '新一队上车', key: TriggerType.QUEUE_NEXT_BATCH, icon: Users },
-    ],
-  },
-  {
-    label: '状态与告警',
-    key: 'group-lifecycle',
-    children: [
-      { label: '开播触发', key: TriggerType.LIVE_START, icon: Radio },
-      { label: '下播触发', key: TriggerType.LIVE_END, icon: SquarePower },
-      { label: '弹幕断连', key: TriggerType.DANMAKU_DISCONNECTED, icon: Unplug },
-      { label: 'Cookie 失效', key: TriggerType.COOKIE_INVALID, icon: KeyRound },
-    ],
-  },
-  {
-    label: '功能设置',
-    key: 'group-settings',
-    children: [
-      { label: '发送账号路由', key: 'account-settings', icon: Bot },
-      { label: '签到设置', key: 'check-in-settings', icon: LayoutGrid },
-      { label: '消息队列', key: 'queue-settings', icon: Settings },
-    ],
-  },
-  {
-    label: '数据与记录',
-    key: 'group-data',
-    children: [
-      { label: '执行历史', key: 'action-history', icon: History },
-      { label: '数据管理', key: 'data-manager', icon: PieChart },
-    ],
-  },
-]
+const settingsDefaultTab = ref<'account' | 'queue' | 'scheduled' | 'profiles' | 'data'>('account')
+const currentMenuKey = ref<string>(
+  normalizeLegacyTab(typeof route.query.tab === 'string' ? route.query.tab : undefined),
+)
+const editingRuleId = ref<string | null>(typeof route.query.edit === 'string' ? route.query.edit : null)
 
-const validMenuKeys = new Set(menuGroups.flatMap((g) => g.children.map((c) => c.key)))
-
-// 状态管理（与 URL query 双向同步）
-const initialTab =
-  typeof route.query.tab === 'string' && validMenuKeys.has(route.query.tab) ? route.query.tab : TriggerType.GIFT
-const currentMenuKey = ref<string>(initialTab)
-const editingActionId = ref<string | null>(typeof route.query.edit === 'string' ? route.query.edit : null)
+// 左侧分组折叠状态（简洁模式下默认仅展开高频互动分组，减少左侧长度）
+const collapsedGroups = ref<Record<string, boolean>>({
+  interaction: false,
+  interactive_tools: autoActionStore.uiMode === 'simple',
+  schedule_lifecycle: autoActionStore.uiMode === 'simple',
+  manual: autoActionStore.uiMode === 'simple',
+})
 
 watch(
-  () => [route.query.tab, route.query.edit],
-  ([tab, edit]) => {
-    if (route.name !== 'client-auto-action-manage') return
-    if (typeof tab === 'string' && validMenuKeys.has(tab) && currentMenuKey.value !== tab) {
-      currentMenuKey.value = tab
-    }
-    const nextEdit = typeof edit === 'string' ? edit : null
-    if (editingActionId.value !== nextEdit) {
-      editingActionId.value = nextEdit
+  () => autoActionStore.uiMode,
+  (mode) => {
+    if (mode === 'advanced') {
+      collapsedGroups.value.interactive_tools = false
+      collapsedGroups.value.schedule_lifecycle = false
+      collapsedGroups.value.manual = false
+    } else {
+      collapsedGroups.value.interactive_tools = true
+      collapsedGroups.value.schedule_lifecycle = true
+      collapsedGroups.value.manual = true
+      actionGroupFilter.value = 'all'
     }
   },
 )
 
 watch(
-  [currentMenuKey, editingActionId],
+  () => [route.query.tab, route.query.edit],
+  ([tab, edit]) => {
+    if (route.name !== 'client-auto-action-manage') return
+    if (typeof tab === 'string') {
+      const normalized = normalizeLegacyTab(tab)
+      if (currentMenuKey.value !== normalized) currentMenuKey.value = normalized
+    }
+    const nextEdit = typeof edit === 'string' ? edit : null
+    if (editingRuleId.value !== nextEdit) editingRuleId.value = nextEdit
+  },
+)
+
+watch(
+  [currentMenuKey, editingRuleId],
   ([tab, edit]) => {
     if (route.name !== 'client-auto-action-manage') return
     const nextQuery: Record<string, string> = { tab }
@@ -171,335 +147,423 @@ watch(
   { flush: 'post' },
 )
 
-// 编辑态打开快照（用于“还原本次修改”）
-const editingSnapshot = ref<string | null>(null)
+const isTriggerView = computed(() => Object.values(TriggerType).includes(currentMenuKey.value as TriggerType))
+const activeTriggerType = computed<TriggerType | null>(() =>
+  isTriggerView.value ? (currentMenuKey.value as TriggerType) : null,
+)
 
-const currentEditingAction = computed(() => {
-  if (!editingActionId.value) return null
-  return autoActionStore.autoActions.find((a) => a.id === editingActionId.value) ?? null
+// 编辑态与快照还原
+const editingSnapshot = ref<string | null>(null)
+const lastRuleTestResult = ref<RuleExecutionResult | null>(null)
+const currentEditingRule = computed(() => {
+  if (!editingRuleId.value) return null
+  return autoActionStore.autoActions.find((r) => r.id === editingRuleId.value) ?? null
 })
 
 watch(
-  editingActionId,
+  editingRuleId,
   (id) => {
+    lastRuleTestResult.value = null
     if (!id) {
       editingSnapshot.value = null
       return
     }
-    const target = autoActionStore.autoActions.find((a) => a.id === id)
+    const target = autoActionStore.autoActions.find((r) => r.id === id)
     editingSnapshot.value = target ? JSON.stringify(target) : null
   },
   { immediate: true },
 )
 
 const hasUnsavedChanges = computed(() => {
-  if (!currentEditingAction.value || !editingSnapshot.value) return false
-  return JSON.stringify(currentEditingAction.value) !== editingSnapshot.value
+  if (!currentEditingRule.value || !editingSnapshot.value) return false
+  return JSON.stringify(currentEditingRule.value) !== editingSnapshot.value
 })
 
 function revertEditingChanges() {
-  if (!currentEditingAction.value || !editingSnapshot.value) return
-  const restored = JSON.parse(editingSnapshot.value) as AutoActionItem
-  Object.assign(currentEditingAction.value, restored)
+  if (!currentEditingRule.value || !editingSnapshot.value) return
+  const idx = autoActionStore.autoActions.findIndex((r) => r.id === currentEditingRule.value?.id)
+  if (idx === -1) return
+  const restored = JSON.parse(editingSnapshot.value) as AutoActionRule
+  autoActionStore.autoActions.splice(idx, 1, restored)
   autoActionStore.syncScheduledTimers()
   toast.success('已还原本次编辑的所有修改')
 }
 
-function duplicateEditingAction() {
-  if (!currentEditingAction.value) return
-  const cloned = autoActionStore.duplicateAutoAction(currentEditingAction.value.id)
-  if (cloned) {
-    editingActionId.value = cloned.id
-    toast.success(`已复制规则「${cloned.name}」并切换至编辑`)
+// 规则筛选状态
+const searchQuery = ref('')
+const statusFilter = ref<'all' | 'enabled' | 'disabled'>('all')
+const actionGroupFilter = ref<'all' | ActionGroupId>('all')
+
+const groupedTriggers = computed(() =>
+  TRIGGER_GROUPS.map((group) => ({
+    ...group,
+    items: Object.values(TRIGGER_REGISTRY).filter((t) => t.group === group.id),
+  })),
+)
+
+function getTriggerStats(type: TriggerType) {
+  const isEnabled = autoActionStore.enabledTriggerTypes?.[type] ?? true
+  const enabledCount = autoActionStore.autoActions.filter((r) => r.triggerType === type && r.enabled).length
+  const totalCount = autoActionStore.autoActions.filter((r) => r.triggerType === type).length
+  return { isEnabled, enabledCount, totalCount }
+}
+
+const effectiveActiveRulesCount = computed(() => {
+  if (autoActionStore.globalPaused) return 0
+  const profileId = autoActionStore.activeProfileId || 'all'
+  return autoActionStore.autoActions.filter((r) => {
+    if (!r.enabled) return false
+    if (autoActionStore.enabledTriggerTypes?.[r.triggerType] === false) return false
+    if (profileId !== 'all' && r.profileId && r.profileId !== 'all' && r.profileId !== profileId) return false
+    return true
+  }).length
+})
+
+function ruleHasActionGroup(steps: FlowStep[], groupId: ActionGroupId): boolean {
+  for (const step of steps) {
+    if (step.kind === 'action') {
+      if (getActionMeta(step.actionType).group === groupId) return true
+    } else if (step.kind === 'condition') {
+      if (step.branches.some((b) => ruleHasActionGroup(b.steps, groupId))) return true
+      if (step.elseSteps && ruleHasActionGroup(step.elseSteps, groupId)) return true
+    } else if (step.kind === 'random') {
+      if (step.branches.some((b) => ruleHasActionGroup(b.steps, groupId))) return true
+    } else if (step.kind === 'repeat') {
+      if (ruleHasActionGroup(step.steps, groupId)) return true
+    }
+  }
+  return false
+}
+
+const filteredRules = computed(() => {
+  const activeProfile = autoActionStore.activeProfileId || 'all'
+  const q = searchQuery.value.trim().toLowerCase()
+
+  return autoActionStore.autoActions.filter((rule) => {
+    if (activeTriggerType.value && rule.triggerType !== activeTriggerType.value) return false
+    if (activeProfile !== 'all' && rule.profileId && rule.profileId !== 'all' && rule.profileId !== activeProfile) {
+      return false
+    }
+    if (statusFilter.value === 'enabled' && !rule.enabled) return false
+    if (statusFilter.value === 'disabled' && rule.enabled) return false
+    if (actionGroupFilter.value !== 'all' && !ruleHasActionGroup(rule.steps, actionGroupFilter.value)) {
+      return false
+    }
+    if (q) {
+      const triggerLabel = getTriggerMeta(rule.triggerType).label.toLowerCase()
+      const keywordsText = (rule.triggerConfig.keywords ?? []).join(' ').toLowerCase()
+      const hitName = (rule.name || '').toLowerCase().includes(q)
+      const hitTrigger = triggerLabel.includes(q)
+      const hitKw = keywordsText.includes(q)
+      if (!hitName && !hitTrigger && !hitKw) return false
+    }
+    return true
+  })
+})
+
+// 规则条件摘要
+function getRuleConditionSummary(rule: AutoActionRule): string {
+  const cfg = rule.triggerConfig
+  switch (rule.triggerType) {
+    case TriggerType.DANMAKU: {
+      const kws = cfg.keywords ?? []
+      if (kws.length === 0) return '未设置关键词'
+      const preview = kws.slice(0, 3).join(' / ')
+      return kws.length > 3 ? `关键词：${preview} 等 ${kws.length} 个` : `关键词：${preview}`
+    }
+    case TriggerType.GIFT:
+      if (cfg.filterMode === 'free') return '仅付费礼物'
+      if (cfg.filterMode === 'value') {
+        return cfg.maxValue ? `${cfg.minValue ?? 0}~${cfg.maxValue} 元` : `≥ ${cfg.minValue ?? 0} 元`
+      }
+      if (cfg.filterMode === 'whitelist') return `仅指定 ${(cfg.filterGiftNames ?? []).length} 种礼物`
+      if (cfg.filterMode === 'blacklist') return `排除 ${(cfg.filterGiftNames ?? []).length} 种礼物`
+      return '全部礼物'
+    case TriggerType.GUARD: {
+      const levels = cfg.guardLevels ?? []
+      if (levels.length === 0) return '全部大航海等级'
+      const names = levels.map((l) => (l === 1 ? '总督' : l === 2 ? '提督' : '舰长'))
+      return names.join(' / ')
+    }
+    case TriggerType.SUPER_CHAT:
+      if (cfg.scFilterMode === 'price') {
+        return cfg.scMaxPrice ? `${cfg.scMinPrice ?? 0}~${cfg.scMaxPrice} 元 SC` : `≥ ${cfg.scMinPrice ?? 0} 元 SC`
+      }
+      return '全部 SC'
+    case TriggerType.SCHEDULED:
+      return cfg.useGlobalTimer ? `全局定时 (${autoActionStore.globalIntervalSeconds}s)` : `每 ${cfg.intervalSeconds ?? 300}s`
+    case TriggerType.MANUAL_SHORTCUT:
+      return cfg.rpcEventKey ? `RPC: ${cfg.rpcEventKey}` : '快捷键 / 命令面板手动触发'
+    default:
+      return getTriggerMeta(rule.triggerType).description
   }
 }
 
-function deleteEditingAction() {
-  if (!currentEditingAction.value) return
-  const name = currentEditingAction.value.name || '未命名规则'
-  autoActionStore.removeAutoAction(currentEditingAction.value.id)
-  editingActionId.value = null
-  toast.success(`已删除规则「${name}」`)
+interface FlowChainChip {
+  label: string
+  badgeClass: string
+}
+
+function getFlowChainChips(steps: FlowStep[]): FlowChainChip[] {
+  const chips: FlowChainChip[] = []
+  for (const step of steps) {
+    if (!step.enabled) continue
+    if (step.kind === 'action') {
+      const meta = getActionMeta(step.actionType)
+      chips.push({
+        label: meta.label,
+        badgeClass: ACTION_GROUP_BADGE_CLASS[meta.group] ?? '',
+      })
+    } else if (step.kind === 'condition') {
+      const total = step.branches.length + (step.elseSteps?.length ? 1 : 0)
+      chips.push({
+        label: `如果 (${total}分支)`,
+        badgeClass: 'border-violet-500/40 text-violet-600 dark:text-violet-400 bg-violet-500/10',
+      })
+    } else if (step.kind === 'wait') {
+      chips.push({
+        label: `等待 ${step.seconds}s`,
+        badgeClass: 'border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10',
+      })
+    } else if (step.kind === 'random') {
+      chips.push({
+        label: `随机 (${step.branches.length})`,
+        badgeClass: 'border-pink-500/40 text-pink-600 dark:text-pink-400 bg-pink-500/10',
+      })
+    } else if (step.kind === 'repeat') {
+      chips.push({
+        label: `重复 ${step.times} 次`,
+        badgeClass: 'border-teal-500/40 text-teal-600 dark:text-teal-400 bg-teal-500/10',
+      })
+    } else if (step.kind === 'set_var') {
+      chips.push({
+        label: `变量 ${step.key || '...'}`,
+        badgeClass: 'border-teal-500/40 text-teal-600 dark:text-teal-400 bg-teal-500/10',
+      })
+    } else {
+      chips.push({
+        label: '终止',
+        badgeClass: 'border-destructive/40 text-destructive bg-destructive/10',
+      })
+    }
+    if (chips.length >= 4) break
+  }
+  return chips
+}
+
+function getProfileName(profileId?: string): string | null {
+  if (!profileId || profileId === 'all') return null
+  return autoActionStore.profiles.find((p) => p.id === profileId)?.name ?? null
 }
 
 // 弹窗状态
 const showAddModal = ref(false)
-const selectedTriggerType = ref<TriggerType>(TriggerType.GIFT)
-const showSetNextModal = ref(false)
-const targetNextActionId = ref<string | null>(null)
-const showTestModal = ref(false)
-const testUid = ref<number | undefined>(10004)
-const currentTestType = ref<TriggerType | null>(null)
-
-// 单条规则沙盒测试弹窗
+const newRuleTriggerType = ref<TriggerType>(TriggerType.GIFT)
+const showPresetDialog = ref(false)
 const showRuleTestDialog = ref(false)
-const ruleTestTarget = ref<AutoActionItem | null>(null)
+const ruleTestTarget = ref<AutoActionRule | null>(null)
 
-function openRuleTest(action: AutoActionItem) {
-  ruleTestTarget.value = action
-  showRuleTestDialog.value = true
-}
-
-function getMenuItemStatus(key: string) {
-  const isTriggerType = Object.values(TriggerType).includes(key as TriggerType)
-  const isCheckIn = key === 'check-in-settings'
-
-  if (!isTriggerType && !isCheckIn) return { isEnabled: false, count: 0, isTriggerType: false }
-
-  if (isTriggerType) {
-    const type = key as TriggerType
-    const isEnabled = autoActionStore.enabledTriggerTypes?.[type] ?? false
-    const count = autoActionStore.autoActions.filter((a) => a.triggerType === type && a.enabled).length
-    return { isEnabled, count, isTriggerType: true }
-  }
-
-  const isEnabled = accountStore.value?.settings?.point?.enableCheckIn ?? false
-  return { isEnabled, count: isEnabled ? 1 : 0, isTriggerType: false }
-}
-
-const typeMap: Record<string, string> = {
-  [TriggerType.DANMAKU]: '自动回复',
-  [TriggerType.GIFT]: '礼物感谢',
-  [TriggerType.GUARD]: '上舰感谢',
-  [TriggerType.FOLLOW]: '关注感谢',
-  [TriggerType.ENTER]: '入场欢迎',
-  [TriggerType.SCHEDULED]: '定时发送',
-  [TriggerType.SUPER_CHAT]: 'SC感谢',
-  [TriggerType.POINT_REDEEM]: '积分兑换',
-  [TriggerType.SONG_REQUEST]: '收到点歌',
-  [TriggerType.SONG_START]: '开始演唱',
-  [TriggerType.QUEUE_JOIN]: '观众入队',
-  [TriggerType.QUEUE_NEXT_BATCH]: '新一队上车',
-  [TriggerType.LIVE_START]: '开播触发',
-  [TriggerType.LIVE_END]: '下播触发',
-  [TriggerType.DANMAKU_DISCONNECTED]: '弹幕断连',
-  [TriggerType.COOKIE_INVALID]: 'Cookie 失效',
-}
-
-const enabledTriggerTypes = computed(() => autoActionStore.enabledTriggerTypes)
-
-const eligibleGlobalActions = computed(() => {
-  if (!enabledTriggerTypes.value) return []
-  return autoActionStore.autoActions
-    .filter(
-      (action) =>
-        action.triggerType === TriggerType.SCHEDULED &&
-        enabledTriggerTypes.value[TriggerType.SCHEDULED] &&
-        action.enabled &&
-        action.triggerConfig.useGlobalTimer &&
-        (!action.triggerConfig.onlyDuringLive || autoActionStore.isLive) &&
-        (!action.triggerConfig.ignoreTianXuan || !autoActionStore.isTianXuanActive),
-    )
-    .map((action) => ({
-      label: action.name || '未命名操作',
-      value: action.id,
-    }))
-})
-
-// 仅统计「规则本身已启用且所属分类总开关也开启」的真正生效规则数
-const effectiveActiveRulesCount = computed(
-  () =>
-    autoActionStore.autoActions.filter((a) => a.enabled && autoActionStore.enabledTriggerTypes?.[a.triggerType]).length,
-)
-const totalEnabledRulesCount = computed(() => autoActionStore.autoActions.filter((a) => a.enabled).length)
-
-function handleMenuUpdate(key: string) {
+function handleMenuSelect(key: string) {
   currentMenuKey.value = key
-  editingActionId.value = null
+  editingRuleId.value = null
 }
 
-function openQuickAddModal() {
-  if (Object.values(TriggerType).includes(currentMenuKey.value as TriggerType)) {
-    selectedTriggerType.value = currentMenuKey.value as TriggerType
+function openSettingsTab(tab: 'account' | 'queue' | 'scheduled' | 'profiles' | 'data') {
+  settingsDefaultTab.value = tab
+  currentMenuKey.value = 'global-settings'
+  editingRuleId.value = null
+}
+
+function openAddDialog() {
+  if (activeTriggerType.value) {
+    newRuleTriggerType.value = activeTriggerType.value
   }
   showAddModal.value = true
 }
 
-function handleAddAction() {
-  if (Object.values(TriggerType).includes(currentMenuKey.value as TriggerType)) {
-    selectedTriggerType.value = currentMenuKey.value as TriggerType
-    addAutoAction()
-  } else {
-    showAddModal.value = true
+function confirmCreateRule() {
+  const created = autoActionStore.addAutoAction(newRuleTriggerType.value)
+  if (autoActionStore.activeProfileId && autoActionStore.activeProfileId !== 'all') {
+    created.profileId = autoActionStore.activeProfileId
   }
-}
-
-function addAutoAction() {
-  const newAction = autoActionStore.addAutoAction(selectedTriggerType.value)
   showAddModal.value = false
-  currentMenuKey.value = selectedTriggerType.value
-  editingActionId.value = newAction.id
-  toast.success('已创建新规则')
+  editingRuleId.value = created.id
+  toast.success(`已创建规则「${created.name}」`)
 }
 
-function handleEdit(id: string) {
-  editingActionId.value = id
+function handlePresetCreated(rule: AutoActionRule) {
+  editingRuleId.value = rule.id
 }
 
-function backToOverview() {
-  editingActionId.value = null
+function openRuleTest(rule: AutoActionRule) {
+  ruleTestTarget.value = rule
+  showRuleTestDialog.value = true
 }
 
-function handleTestClick(type: TriggerType) {
-  if (type === TriggerType.GUARD) {
-    currentTestType.value = type
-    testUid.value = 10004
-    showTestModal.value = true
-  } else {
-    autoActionStore.triggerTestActionByType(type)
+function handleDuplicateRule(rule: AutoActionRule, openAfter = false) {
+  const cloned = autoActionStore.duplicateAutoAction(rule.id)
+  if (!cloned) return
+  if (openAfter) {
+    editingRuleId.value = cloned.id
   }
+  toast.success(`已复制规则「${cloned.name}」`)
 }
 
-function confirmTest() {
-  if (currentTestType.value === TriggerType.GUARD) {
-    const uid = Number(testUid.value)
-    if (!Number.isFinite(uid) || uid <= 0) {
-      toast.error('请输入有效的 UID')
-      return
-    }
-    autoActionStore.triggerTestActionByType(currentTestType.value, uid)
+function handleDeleteRule(rule: AutoActionRule) {
+  const name = rule.name || '未命名规则'
+  autoActionStore.removeAutoAction(rule.id)
+  if (editingRuleId.value === rule.id) {
+    editingRuleId.value = null
   }
-  showTestModal.value = false
+  toast.success(`已删除规则「${name}」`)
 }
 
-function openSetNextModal() {
-  targetNextActionId.value = autoActionStore.nextScheduledAction?.id ?? null
-  showSetNextModal.value = true
+function handleEditFromHistory(ruleId: string) {
+  currentMenuKey.value = ALL_RULES_KEY
+  editingRuleId.value = ruleId
 }
 
-function confirmSetNextAction() {
-  if (targetNextActionId.value) {
-    autoActionStore.setNextGlobalAction(targetNextActionId.value)
-    toast.success('已指定下一条执行的定时规则')
-  }
-  showSetNextModal.value = false
-}
-
-const triggerTypeOptions = [
-  { label: '自动回复', value: TriggerType.DANMAKU },
-  { label: '礼物感谢', value: TriggerType.GIFT },
-  { label: '上舰感谢', value: TriggerType.GUARD },
-  { label: '关注感谢', value: TriggerType.FOLLOW },
-  { label: '入场欢迎', value: TriggerType.ENTER },
-  { label: '定时发送', value: TriggerType.SCHEDULED },
-  { label: 'SC感谢', value: TriggerType.SUPER_CHAT },
-  { label: '积分兑换', value: TriggerType.POINT_REDEEM },
-  { label: '收到点歌', value: TriggerType.SONG_REQUEST },
-  { label: '开始演唱', value: TriggerType.SONG_START },
-  { label: '观众入队', value: TriggerType.QUEUE_JOIN },
-  { label: '新一队上车', value: TriggerType.QUEUE_NEXT_BATCH },
-  { label: '开播触发', value: TriggerType.LIVE_START },
-  { label: '下播触发', value: TriggerType.LIVE_END },
-  { label: '弹幕断连', value: TriggerType.DANMAKU_DISCONNECTED },
-  { label: 'Cookie 失效', value: TriggerType.COOKIE_INVALID },
-]
-
-async function handleDanmakuAccountChange(value: string) {
-  await accountManager.setDanmakuAccount(value)
-  toast.success('已切换自动操作发弹幕/私信账号')
-}
-
-async function handleFallbackChange(value: boolean) {
-  await accountManager.setFallbackToMain(value)
+function handleJumpToCheckInRules(trigger: TriggerType) {
+  currentMenuKey.value = trigger
+  editingRuleId.value = null
 }
 </script>
 
 <template>
-  <div class="auto-action-page flex flex-col gap-3 flex-1 min-h-0">
-    <!-- 标准管理页标头 -->
-    <ClientPageHeader
-      title="自动操作"
-      description="管理自动回复、礼物感谢、入场欢迎、定时发送、音效与 VTS/PNGtuber 联动规则"
-    >
+  <div class="auto-action-page flex flex-col h-full gap-3">
+    <ClientPageHeader title="自动操作">
       <template #actions>
-        <div class="flex items-center gap-2">
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <Badge
-                  variant="outline"
-                  class="cursor-pointer gap-1.5"
-                  :class="
-                    biliFunc.activeDanmakuAccountType === 'bot'
-                      ? 'border-sky-500/40 text-sky-600 dark:text-sky-400 bg-sky-500/10'
-                      : ''
-                  "
-                  @click="handleMenuUpdate('account-settings')"
-                >
-                  <component
-                    :is="biliFunc.activeDanmakuAccountType === 'bot' ? Bot : UserPlus"
-                    class="size-3.5"
-                  />
-                  <span>
-                    {{
-                      `发弹幕: ${accountManager.danmakuAccount?.name || '未设置'}${
-                        accountManager.danmakuAccount?.alias ? ` (${accountManager.danmakuAccount?.alias})` : ''
-                      }`
-                    }}
-                  </span>
-                </Badge>
-              </TooltipTrigger>
-              <TooltipContent>点击快速切换自动操作发弹幕/私信所使用的 B 站账号</TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <Badge
-                  variant="secondary"
-                  class="tabular-nums"
-                  :class="
-                    effectiveActiveRulesCount > 0 ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : ''
-                  "
-                >
-                  {{ `${effectiveActiveRulesCount} 条生效中` }}
-                </Badge>
-              </TooltipTrigger>
-              <TooltipContent>
-                当前共有 {{ effectiveActiveRulesCount }} 条规则处于生效状态（共
-                {{ totalEnabledRulesCount }} 条规则开启，部分可能受分类总开关关闭影响）
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-
-          <AssistantTriggerButton
-            label="AI 生成规则"
-            tooltip="用一句话描述触发条件和执行动作，生成可直接导入本地的自动操作规则"
-            prompt="请帮我生成一条客户端自动操作规则，我想实现的效果是："
-            entity-type="auto_action"
-            :entity-id="currentMenuKey"
-            entity-label="自动操作规则"
-          />
-
-          <Button
-            class="gap-1.5"
-            @click="openQuickAddModal"
+        <div class="flex items-center gap-2 flex-wrap">
+          <!-- 全局总闸 -->
+          <div
+            class="flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs"
+            :class="
+              autoActionStore.globalPaused
+                ? 'border-destructive/50 bg-destructive/10 text-destructive'
+                : 'border-border bg-card text-foreground'
+            "
           >
-            <Plus class="size-3.5" />
-            新建规则
-          </Button>
+            <component
+              :is="autoActionStore.globalPaused ? PauseCircle : PlayCircle"
+              class="size-3.5"
+            />
+            <span class="font-medium">{{ autoActionStore.globalPaused ? '已暂停' : '运行中' }}</span>
+            <Switch
+              :checked="!autoActionStore.globalPaused"
+              aria-label="全局自动操作总开关"
+              @update:checked="(active) => (autoActionStore.globalPaused = !active)"
+            />
+          </div>
+
+          <!-- 简洁 / 高级模式切换 -->
+          <ToggleGroup
+            type="single"
+            :model-value="autoActionStore.uiMode"
+            @update:model-value="(v) => v && (autoActionStore.uiMode = v as 'simple' | 'advanced')"
+          >
+            <ToggleGroupItem value="simple">简洁</ToggleGroupItem>
+            <ToggleGroupItem value="advanced">高级</ToggleGroupItem>
+          </ToggleGroup>
+
+          <!-- 场景方案切换（仅高级模式显示） -->
+          <Select
+            v-if="autoActionStore.uiMode === 'advanced'"
+            :model-value="autoActionStore.activeProfileId || 'all'"
+            @update:model-value="autoActionStore.activeProfileId = String($event)"
+          >
+            <SelectTrigger class="w-28">
+              <SelectValue placeholder="场景方案" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">全部场景</SelectItem>
+              <SelectItem
+                v-for="p in autoActionStore.profiles"
+                :key="p.id"
+                :value="p.id"
+              >
+                {{ p.name }}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+
+          <template v-if="!currentEditingRule">
+            <AssistantTriggerButton
+              label="AI 生成"
+              tooltip="用自然语言描述触发条件、分支逻辑和执行动作，生成 V2 自动操作规则"
+              prompt="请帮我生成一条客户端自动操作规则（支持条件分支、等待与多步动作），我想实现的效果是："
+              entity-type="auto_action"
+              :entity-id="currentMenuKey"
+              entity-label="自动操作规则"
+            />
+
+            <Button
+              type="button"
+              variant="outline"
+              class="gap-1.5"
+              @click="showPresetDialog = true"
+            >
+              <Sparkles class="size-3.5" />
+              预设库
+            </Button>
+
+            <Button
+              type="button"
+              class="gap-1.5"
+              @click="openAddDialog"
+            >
+              <Plus class="size-3.5" />
+              新建规则
+            </Button>
+          </template>
         </div>
       </template>
     </ClientPageHeader>
 
+    <!-- 全局暂停告警条 -->
     <Alert
+      v-if="autoActionStore.globalPaused"
       size="sm"
-      variant="warning"
-      v-if="!biliCookieStore.isCookieValid"
+      variant="destructive"
       class="shrink-0"
     >
-      <div class="flex items-center justify-between w-full">
+      <div class="flex items-center justify-between w-full gap-3">
         <div>
-          <AlertTitle>B站账号凭据未就绪</AlertTitle>
+          <AlertTitle>所有自动操作已全局暂停</AlertTitle>
           <AlertDescription class="mt-0.5">
-            发弹幕或私信类规则暂无法发送；本地音效、PNGtuber 与 VTS 联动规则不受影响。
+            当前所有实时事件触发、定时发送与快捷键规则均不会自动执行（沙盒测试不受影响）。
           </AlertDescription>
         </div>
         <Button
+          type="button"
+          size="xs"
+          variant="outline"
+          class="shrink-0"
+          @click="autoActionStore.globalPaused = false"
+        >
+          恢复运行
+        </Button>
+      </div>
+    </Alert>
+
+    <!-- B站凭据未就绪提示 -->
+    <Alert
+      v-if="!biliCookieStore.isCookieValid"
+      size="sm"
+      variant="warning"
+      class="shrink-0"
+    >
+      <div class="flex items-center justify-between w-full gap-3">
+        <div>
+          <AlertTitle>B站账号凭据未就绪</AlertTitle>
+          <AlertDescription class="mt-0.5">
+            发弹幕、私信与禁言动作暂无法执行；本地音效、PNGtuber、OBS 与 VTS 联动规则不受影响。
+          </AlertDescription>
+        </div>
+        <Button
+          type="button"
           variant="outline"
           size="xs"
-          class="shrink-0 ml-3"
+          class="shrink-0"
           @click="router.push({ name: 'client-account-manage' })"
         >
           前往账号池
@@ -507,493 +571,566 @@ async function handleFallbackChange(value: boolean) {
       </div>
     </Alert>
 
-    <!-- 双栏全高工作台 -->
-    <Card class="auto-action-workbench flex-1 min-h-0 overflow-hidden flex flex-col">
+    <!-- 双栏全高工作台（编辑规则时自动收起左侧栏，释放 100% 编排宽度） -->
+    <Card class="flex-1 min-h-0 overflow-hidden flex flex-col">
       <div class="flex flex-1 min-h-0">
-        <!-- 左侧二级菜单 -->
-        <div class="w-48 border-r bg-muted/10 p-2 flex flex-col gap-3.5 shrink-0 overflow-y-auto scrollbar-thin">
-          <div
-            v-for="group in menuGroups"
-            :key="group.key"
-            class="space-y-1"
-          >
-            <span class="text-[11px] font-semibold text-muted-foreground px-2 tracking-wider">
-              {{ group.label }}
-            </span>
-            <div class="space-y-0.5">
-              <Button
-                v-for="item in group.children"
-                :key="item.key"
-                :variant="currentMenuKey === item.key ? 'default' : 'ghost'"
-                class="w-full justify-between px-2.5"
-                @click="handleMenuUpdate(item.key)"
-              >
-                <div class="flex items-center gap-2 truncate">
-                  <component
-                    :is="item.icon"
-                    class="size-4 shrink-0"
-                  />
-                  <span class="truncate">{{ item.label }}</span>
-                </div>
-
-                <TooltipProvider v-if="getMenuItemStatus(item.key).isTriggerType || item.key === 'check-in-settings'">
-                  <Tooltip>
-                    <TooltipTrigger as-child>
-                      <div class="flex items-center gap-1.5 shrink-0 pl-1">
-                        <span
-                          v-if="getMenuItemStatus(item.key).count > 0 && getMenuItemStatus(item.key).isTriggerType"
-                          class="text-[10px] px-1 rounded font-semibold tabular-nums"
-                          :class="[
-                            currentMenuKey === item.key
-                              ? 'bg-primary-foreground text-primary'
-                              : 'bg-muted text-muted-foreground',
-                            !getMenuItemStatus(item.key).isEnabled ? 'opacity-50 line-through' : '',
-                          ]"
-                        >
-                          {{ getMenuItemStatus(item.key).count }}
-                        </span>
-                        <div
-                          class="size-1.5 rounded-full"
-                          :class="
-                            getMenuItemStatus(item.key).isEnabled
-                              ? 'bg-emerald-500 shadow-[0_0_4px_#10b981]'
-                              : 'bg-muted-foreground/40'
-                          "
-                        />
-                      </div>
-                    </TooltipTrigger>
-                    <TooltipContent side="right">
-                      {{
-                        getMenuItemStatus(item.key).isEnabled
-                          ? `总开关已开启（${getMenuItemStatus(item.key).count} 条已启用）`
-                          : '总开关已关闭（该分类规则暂不触发）'
-                      }}
-                    </TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-              </Button>
-            </div>
-          </div>
-        </div>
-
-        <!-- 右侧独立滚动内容区 -->
-        <div class="flex-1 min-w-0 p-4 overflow-y-auto scrollbar-thin">
-          <!-- 编辑模式 -->
-          <div
-            v-if="editingActionId && currentEditingAction"
-            class="space-y-3.5 max-w-4xl mx-auto pb-4"
-          >
-            <div
-              class="flex-between gap-3 flex-wrap pb-2.5 border-b sticky top-0 bg-card/95 backdrop-blur z-10 -mx-1 px-1 pt-0.5"
+        <!-- 左侧收敛导航栏 -->
+        <aside
+          v-if="!currentEditingRule"
+          class="w-48 border-r bg-muted/10 flex flex-col shrink-0 overflow-hidden"
+        >
+          <div class="flex-1 min-h-0 overflow-y-auto scrollbar-thin p-2 space-y-3">
+          <!-- 总览与快捷功能 -->
+          <div class="space-y-0.5">
+            <Button
+              type="button"
+              :variant="currentMenuKey === ALL_RULES_KEY && !editingRuleId ? 'default' : 'ghost'"
+              class="w-full justify-between px-2.5"
+              @click="handleMenuSelect(ALL_RULES_KEY)"
             >
-              <div class="flex items-center gap-2.5 min-w-0">
-                <Button
-                  variant="secondary"
-                  class="gap-1.5 shrink-0"
-                  @click="backToOverview"
-                >
-                  <ArrowLeft class="size-3.5" />
-                  返回列表
-                </Button>
-                <div class="flex items-center gap-2 min-w-0">
-                  <span class="font-semibold text-sm text-foreground truncate">
-                    {{ currentEditingAction.name || '未命名规则' }}
-                  </span>
-                  <Badge
-                    variant="outline"
-                    size="xs"
-                    class="gap-1 text-muted-foreground shrink-0"
-                  >
-                    <Check class="size-3 text-emerald-500" />
-                    {{ hasUnsavedChanges ? '已自动保存修改' : '实时自动保存' }}
-                  </Badge>
-                </div>
-              </div>
+              <span class="flex items-center gap-2 truncate">
+                <LayoutGrid class="size-4 shrink-0" />
+                <span>全部规则</span>
+              </span>
+              <span
+                class="text-[10px] px-1.5 rounded font-semibold tabular-nums"
+                :class="
+                  currentMenuKey === ALL_RULES_KEY && !editingRuleId
+                    ? 'bg-primary-foreground text-primary'
+                    : 'bg-muted text-muted-foreground'
+                "
+              >
+                {{ autoActionStore.autoActions.length }}
+              </span>
+            </Button>
 
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <Button
-                  v-if="hasUnsavedChanges"
-                  variant="ghost"
-                  size="xs"
-                  class="gap-1"
-                  @click="revertEditingChanges"
-                >
-                  <RotateCcw class="size-3.5" />
-                  还原修改
-                </Button>
+            <Button
+              type="button"
+              :variant="currentMenuKey === 'action-history' ? 'default' : 'ghost'"
+              class="w-full justify-start gap-2 px-2.5"
+              @click="handleMenuSelect('action-history')"
+            >
+              <History class="size-4 shrink-0" />
+              <span>执行日志</span>
+            </Button>
 
-                <Button
-                  variant="secondary"
-                  size="xs"
-                  class="gap-1 text-amber-600 dark:text-amber-400"
-                  @click="openRuleTest(currentEditingAction)"
-                >
-                  <FlaskConical class="size-3.5" />
-                  测试此规则
-                </Button>
+            <Button
+              type="button"
+              :variant="currentMenuKey === 'check-in-settings' ? 'default' : 'ghost'"
+              class="w-full justify-start gap-2 px-2.5"
+              @click="handleMenuSelect('check-in-settings')"
+            >
+              <CalendarCheck class="size-4 shrink-0" />
+              <span>签到积分与排行</span>
+            </Button>
 
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  class="gap-1"
-                  @click="duplicateEditingAction"
-                >
-                  <Copy class="size-3.5" />
-                  复制
-                </Button>
-
-                <Popconfirm
-                  :title="`确定删除规则「${currentEditingAction.name || '未命名规则'}」吗？`"
-                  @confirm="deleteEditingAction"
-                >
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    class="gap-1 text-destructive hover:text-destructive"
-                  >
-                    <Trash2 class="size-3.5" />
-                    删除
-                  </Button>
-                </Popconfirm>
-              </div>
-            </div>
-
-            <AutoActionEditor :action="currentEditingAction" />
+            <Button
+              type="button"
+              :variant="currentMenuKey === 'global-settings' ? 'default' : 'ghost'"
+              class="w-full justify-start gap-2 px-2.5"
+              @click="handleMenuSelect('global-settings')"
+            >
+              <Settings class="size-4 shrink-0" />
+              <span>全局设置</span>
+            </Button>
           </div>
 
-          <!-- 列表模式 / 功能页面 -->
+          <div class="border-t pt-2.5 space-y-2.5">
+            <div
+              v-for="group in groupedTriggers"
+              :key="group.id"
+              class="space-y-0.5"
+            >
+              <button
+                type="button"
+                class="w-full flex items-center justify-between px-2 py-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
+                @click="collapsedGroups[group.id] = !collapsedGroups[group.id]"
+              >
+                <span>{{ group.label }}</span>
+                <component
+                  :is="collapsedGroups[group.id] ? ChevronRight : ChevronDown"
+                  class="size-3.5"
+                />
+              </button>
+
+              <div
+                v-if="!collapsedGroups[group.id]"
+                class="space-y-0.5"
+              >
+                <Button
+                  v-for="item in group.items"
+                  :key="item.type"
+                  type="button"
+                  :variant="currentMenuKey === item.type ? 'default' : 'ghost'"
+                  class="w-full justify-between px-2.5"
+                  @click="handleMenuSelect(item.type)"
+                >
+                  <span class="flex items-center gap-2 truncate">
+                    <component
+                      :is="getTriggerIcon(item.type)"
+                      class="size-3.5 shrink-0"
+                    />
+                    <span class="truncate">{{ item.label }}</span>
+                  </span>
+
+                  <span class="flex items-center gap-1.5 shrink-0 pl-1">
+                    <span
+                      v-if="getTriggerStats(item.type).totalCount > 0"
+                      class="text-[10px] px-1 rounded font-semibold tabular-nums"
+                      :class="[
+                        currentMenuKey === item.type
+                          ? 'bg-primary-foreground text-primary'
+                          : 'bg-muted text-muted-foreground',
+                        !getTriggerStats(item.type).isEnabled ? 'opacity-50 line-through' : '',
+                      ]"
+                    >
+                      {{ getTriggerStats(item.type).enabledCount }}/{{ getTriggerStats(item.type).totalCount }}
+                    </span>
+                    <span
+                      class="size-1.5 rounded-full"
+                      :class="
+                        getTriggerStats(item.type).isEnabled
+                          ? 'bg-emerald-500'
+                          : 'bg-muted-foreground/40'
+                      "
+                    />
+                  </span>
+                </Button>
+              </div>
+            </div>
+          </div>
+          </div>
+
+          <!-- 侧栏底部运行状态与默认账号入口 -->
+          <div class="shrink-0 border-t bg-muted/20 p-2 space-y-1.5">
+            <div class="flex items-center justify-between px-1 text-[11px] text-muted-foreground">
+              <span>当前生效规则</span>
+              <span
+                class="font-semibold tabular-nums"
+                :class="effectiveActiveRulesCount > 0 ? 'text-emerald-600 dark:text-emerald-400' : ''"
+              >
+                {{ effectiveActiveRulesCount }} 条
+              </span>
+            </div>
+            <SimpleTooltip content="点击配置发弹幕与私信的默认 B 站账号">
+              <button
+                type="button"
+                class="w-full flex items-center gap-1.5 px-2 py-1.5 rounded-md border text-xs transition-colors hover:bg-muted/60"
+                :class="
+                  biliFunc.activeDanmakuAccountType === 'bot'
+                    ? 'border-sky-500/40 text-sky-600 dark:text-sky-400 bg-sky-500/5'
+                    : 'border-border bg-card text-foreground'
+                "
+                @click="openSettingsTab('account')"
+              >
+                <component
+                  :is="biliFunc.activeDanmakuAccountType === 'bot' ? Bot : UserPlus"
+                  class="size-3.5 shrink-0"
+                />
+                <span class="truncate flex-1 text-left">
+                  {{ accountManager.danmakuAccount?.name || '未设弹幕账号' }}
+                </span>
+              </button>
+            </SimpleTooltip>
+          </div>
+        </aside>
+
+        <!-- 右侧主内容区 -->
+        <main
+          class="flex-1 min-w-0 min-h-0"
+          :class="currentEditingRule ? 'flex flex-col overflow-hidden' : 'overflow-y-auto scrollbar-thin p-4'"
+        >
+          <!-- 编辑单条规则 -->
+          <RuleEditorView
+            v-if="currentEditingRule"
+            :rule="currentEditingRule"
+            :has-unsaved-changes="hasUnsavedChanges"
+            :test-result="lastRuleTestResult"
+            @back="editingRuleId = null"
+            @revert="revertEditingChanges"
+            @test="openRuleTest"
+            @clear-trace="lastRuleTestResult = null"
+            @duplicate="handleDuplicateRule($event, true)"
+            @delete="handleDeleteRule"
+          />
+
+          <!-- 执行日志 -->
+          <ActionHistoryViewer
+            v-else-if="currentMenuKey === 'action-history'"
+            @edit-rule="handleEditFromHistory"
+          />
+
+          <!-- 签到积分与排行 -->
+          <CheckInSettings
+            v-else-if="currentMenuKey === 'check-in-settings'"
+            @manage-checkin-rules="handleJumpToCheckInRules"
+          />
+
+          <!-- 全局设置 -->
+          <AutoActionSettingsPanel
+            v-else-if="currentMenuKey === 'global-settings'"
+            v-model:active-tab="settingsDefaultTab"
+          />
+
+          <!-- 规则列表视图（全部规则 或 按触发器筛选） -->
           <div
             v-else
-            class="h-full"
+            class="space-y-3"
           >
-            <!-- 自动操作列表 -->
-            <ActionList
-              v-if="Object.values(TriggerType).includes(currentMenuKey as TriggerType)"
-              :trigger-type="currentMenuKey as TriggerType"
-              :title="typeMap[currentMenuKey]"
-              @edit="handleEdit"
-              @add="handleAddAction"
-              @test="() => handleTestClick(currentMenuKey as TriggerType)"
-              @test-action="openRuleTest"
+            <!-- 特定触发器分类总开关横条 -->
+            <div
+              v-if="activeTriggerType"
+              class="flex items-center justify-between gap-3 flex-wrap rounded-lg border bg-muted/20 px-3.5 py-2.5"
             >
-              <template #header-content>
-                <!-- 定时发送专属设置 -->
-                <div
-                  v-if="currentMenuKey === TriggerType.SCHEDULED"
-                  class="mt-3 space-y-2.5"
-                >
-                  <GlobalScheduledSettings />
-                  <div
-                    v-if="
-                      enabledTriggerTypes &&
-                      enabledTriggerTypes[TriggerType.SCHEDULED] &&
-                      autoActionStore.globalSchedulingMode === 'sequential' &&
-                      autoActionStore.nextScheduledAction
-                    "
-                    class="next-action-display flex-between p-2.5 rounded-md border border-l-4 border-l-primary bg-card"
-                  >
-                    <div class="flex items-center gap-2 text-xs text-foreground">
-                      <Target class="size-4 text-primary" />
-                      <span>下一个执行:</span>
-                      <Badge
-                        variant="secondary"
-                        size="sm"
-                      >
-                        {{ autoActionStore.nextScheduledAction?.name || '未命名操作' }}
-                      </Badge>
-                    </div>
-                    <Button
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="size-8 rounded-md bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                  <component
+                    :is="getTriggerIcon(activeTriggerType)"
+                    class="size-4"
+                  />
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span class="text-sm font-semibold text-foreground">
+                      {{ getTriggerMeta(activeTriggerType).label }}
+                    </span>
+                    <Badge
+                      v-if="activeTriggerType === TriggerType.SCHEDULED"
+                      variant="secondary"
                       size="xs"
-                      variant="ghost"
-                      class="gap-1 text-primary hover:text-primary"
-                      @click="openSetNextModal"
+                      class="tabular-nums"
                     >
-                      <Pencil class="size-3.5" />
-                      手动指定
-                    </Button>
+                      全局间隔 {{ autoActionStore.globalIntervalSeconds }}s
+                    </Badge>
+                  </div>
+                  <p class="text-xs text-muted-foreground truncate">
+                    {{ getTriggerMeta(activeTriggerType).description }}
+                  </p>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="text-xs text-muted-foreground">
+                  {{ autoActionStore.enabledTriggerTypes?.[activeTriggerType] ? '分类总开关已开启' : '分类总开关已关闭' }}
+                </span>
+                <Switch
+                  :checked="Boolean(autoActionStore.enabledTriggerTypes?.[activeTriggerType])"
+                  @update:checked="(v) => autoActionStore.setTriggerTypeEnabled(activeTriggerType!, v)"
+                />
+              </div>
+            </div>
+
+            <!-- 搜索与筛选工具栏 -->
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2 flex-wrap flex-1 min-w-[260px]">
+                <div class="relative w-56">
+                  <Search class="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground pointer-events-none" />
+                  <Input
+                    v-model="searchQuery"
+                    placeholder="搜索规则名、关键词..."
+                    class="pl-8 pr-2"
+                  />
+                </div>
+
+                <Select
+                  v-if="autoActionStore.uiMode === 'advanced'"
+                  v-model="actionGroupFilter"
+                >
+                  <SelectTrigger class="w-36">
+                    <SelectValue placeholder="动作类别" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">全部动作类别</SelectItem>
+                    <SelectItem
+                      v-for="group in ACTION_GROUPS"
+                      :key="group.id"
+                      :value="group.id"
+                    >
+                      {{ group.label }}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <Select v-model="statusFilter">
+                  <SelectTrigger class="w-28">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">全部状态</SelectItem>
+                    <SelectItem value="enabled">仅启用</SelectItem>
+                    <SelectItem value="disabled">仅停用</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <span class="text-xs text-muted-foreground tabular-nums">
+                显示 {{ filteredRules.length }} 条规则
+              </span>
+            </div>
+
+            <!-- 规则列表 -->
+            <div
+              v-if="filteredRules.length > 0"
+              class="space-y-2"
+            >
+              <div
+                v-for="rule in filteredRules"
+                :key="rule.id"
+                class="group rounded-lg border bg-card px-3.5 py-2.5 flex items-center justify-between gap-3 hover:border-primary/40 transition-colors"
+                :class="{
+                  'opacity-60':
+                    !rule.enabled || autoActionStore.enabledTriggerTypes?.[rule.triggerType] === false,
+                }"
+              >
+                <!-- 左侧：行内开关 + 触发/条件/步骤链路 -->
+                <div class="flex items-start gap-3 min-w-0 flex-1">
+                  <div class="pt-0.5 shrink-0">
+                    <Switch
+                      :checked="rule.enabled"
+                      :aria-label="`切换规则 ${rule.name || '未命名'} 启用状态`"
+                      @update:checked="(v) => { rule.enabled = v; autoActionStore.syncScheduledTimers() }"
+                    />
+                  </div>
+
+                  <div
+                    class="min-w-0 flex-1 space-y-1.5 cursor-pointer"
+                    @click="editingRuleId = rule.id"
+                  >
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="text-sm font-semibold text-foreground group-hover:text-primary transition-colors truncate max-w-[260px]">
+                        {{ rule.name || '未命名规则' }}
+                      </span>
+
+                      <Badge
+                        v-if="!activeTriggerType"
+                        variant="outline"
+                        size="xs"
+                        class="gap-1 shrink-0"
+                      >
+                        <component
+                          :is="getTriggerIcon(rule.triggerType)"
+                          class="size-3"
+                        />
+                        {{ getTriggerMeta(rule.triggerType).label }}
+                      </Badge>
+
+                      <Badge
+                        v-if="getProfileName(rule.profileId)"
+                        variant="secondary"
+                        size="xs"
+                      >
+                        {{ getProfileName(rule.profileId) }}
+                      </Badge>
+
+                      <Badge
+                        v-if="autoActionStore.enabledTriggerTypes?.[rule.triggerType] === false"
+                        variant="outline"
+                        size="xs"
+                        class="border-amber-500/40 text-amber-600 dark:text-amber-400"
+                      >
+                        分类已关闭
+                      </Badge>
+
+                      <span class="text-xs text-muted-foreground truncate">
+                        {{ getRuleConditionSummary(rule) }}
+                      </span>
+                    </div>
+
+                    <!-- 视觉步骤链路 -->
+                    <div class="flex items-center gap-1 flex-wrap">
+                      <template
+                        v-for="(chip, idx) in getFlowChainChips(rule.steps)"
+                        :key="`${rule.id}-chip-${idx}`"
+                      >
+                        <ArrowRight
+                          v-if="idx > 0"
+                          class="size-3 text-muted-foreground/60 shrink-0"
+                        />
+                        <Badge
+                          variant="outline"
+                          size="xs"
+                          :class="chip.badgeClass"
+                        >
+                          {{ chip.label }}
+                        </Badge>
+                      </template>
+                      <span
+                        v-if="rule.steps.length === 0"
+                        class="text-xs italic text-amber-600 dark:text-amber-400"
+                      >
+                        尚未配置执行步骤
+                      </span>
+                      <span
+                        v-else-if="rule.steps.length > 4"
+                        class="text-[11px] text-muted-foreground pl-1"
+                      >
+                        等 {{ rule.steps.length }} 步
+                      </span>
+                    </div>
                   </div>
                 </div>
 
-                <!-- 舰长专属提示 -->
-                <Alert
-                  size="sm"
-                  variant="warning"
-                  v-if="currentMenuKey === TriggerType.GUARD && webFetcherStore.webfetcherType === 'openlive'"
-                  class="mt-3"
-                >
-                  <AlertTitle>功能限制提醒</AlertTitle>
-                  <AlertDescription class="mt-0.5">
-                    当前连接模式 (OpenLive) 无法获取用户
-                    UID，因此无法执行【发送私信】操作。如需使用私信功能，请切换至直连模式。
-                  </AlertDescription>
-                </Alert>
-              </template>
-            </ActionList>
+                <!-- 右侧：倒计时 / 命中次数 / 快捷操作 -->
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <TimerCountdown
+                    v-if="rule.triggerType === TriggerType.SCHEDULED && rule.enabled"
+                    :action-id="rule.id"
+                  />
 
-            <!-- 发送账号路由快捷卡片（不再重复嵌入整页多账号管理器） -->
-            <div
-              v-else-if="currentMenuKey === 'account-settings'"
-              class="space-y-4 max-w-2xl"
-            >
-              <Card>
-                <CardHeader class="p-3.5 border-b flex-row items-center justify-between space-y-0">
-                  <div>
-                    <CardTitle class="text-xs font-semibold">自动操作发送账号路由</CardTitle>
-                    <CardDescription class="text-[11px] mt-0.5">
-                      决定自动回复、礼物感谢、上舰私信与定时弹幕使用账号池中的哪一个 B 站账号发送。
-                    </CardDescription>
-                  </div>
-                  <Button
-                    variant="outline"
+                  <Badge
+                    v-if="(autoActionStore.runtimeState.sessionHitCounts[rule.id] ?? 0) > 0"
+                    variant="secondary"
                     size="xs"
-                    class="gap-1.5 shrink-0"
-                    @click="router.push({ name: 'client-account-manage' })"
+                    class="tabular-nums"
                   >
-                    <ExternalLink class="size-3.5" />
-                    管理账号池
-                  </Button>
-                </CardHeader>
-                <CardContent class="p-3.5 space-y-3">
-                  <Alert
-                    v-if="accountManager.accounts.length === 0"
-                    size="sm"
-                    variant="warning"
+                    本场 {{ autoActionStore.runtimeState.sessionHitCounts[rule.id] }} 次
+                  </Badge>
+
+                  <SimpleTooltip content="沙盒测试">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label="沙盒测试"
+                      @click="openRuleTest(rule)"
+                    >
+                      <FlaskConical class="size-3.5" />
+                    </Button>
+                  </SimpleTooltip>
+
+                  <SimpleTooltip content="编辑规则">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label="编辑规则"
+                      @click="editingRuleId = rule.id"
+                    >
+                      <Pencil class="size-3.5" />
+                    </Button>
+                  </SimpleTooltip>
+
+                  <SimpleTooltip content="复制规则">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label="复制规则"
+                      @click="handleDuplicateRule(rule, false)"
+                    >
+                      <Copy class="size-3.5" />
+                    </Button>
+                  </SimpleTooltip>
+
+                  <Popconfirm
+                    :title="`确定删除规则「${rule.name || '未命名规则'}」吗？`"
+                    @confirm="handleDeleteRule(rule)"
                   >
-                    <AlertTitle>尚未添加任何 B 站账号</AlertTitle>
-                    <AlertDescription class="mt-0.5">
-                      请前往【账号与凭据】添加主账号或房管小号后，再回到此处指定发送路由。
-                    </AlertDescription>
-                  </Alert>
-
-                  <template v-else>
-                    <SettingRow
-                      variant="compact"
-                      title="当前主账号（直播管理 / 房管）"
-                      :description="
-                        accountManager.mainAccount
-                          ? `UID ${accountManager.mainAccount.mid}${accountManager.mainAccount.alias ? ` · ${accountManager.mainAccount.alias}` : ''}`
-                          : '未指定'
-                      "
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      class="text-muted-foreground hover:text-destructive"
+                      aria-label="删除规则"
                     >
-                      <Badge
-                        variant="outline"
-                        size="xs"
-                        :class="
-                          accountManager.mainAccount?.isValid
-                            ? 'border-emerald-500/40 text-emerald-600 bg-emerald-500/10'
-                            : 'border-destructive/40 text-destructive bg-destructive/10'
-                        "
-                      >
-                        {{ accountManager.mainAccount?.name || '未设置' }}
-                        ({{ accountManager.mainAccount?.isValid ? '有效' : '失效' }})
-                      </Badge>
-                    </SettingRow>
-
-                    <SettingRow
-                      variant="compact"
-                      title="自动发弹幕 / 私信账号"
-                      description="可指定专用机器人小号发言，避免占用主播本人账号频率。"
-                    >
-                      <div class="w-56">
-                        <Select
-                          :model-value="accountManager.routing.danmakuAccountId || 'main'"
-                          @update:model-value="handleDanmakuAccountChange(String($event))"
-                        >
-                          <SelectTrigger class="w-full">
-                            <SelectValue placeholder="选择发送账号" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="main">
-                              跟随主账号 ({{ accountManager.mainAccount?.name || '未设置' }})
-                            </SelectItem>
-                            <SelectItem
-                              v-for="acc in accountManager.accounts"
-                              :key="acc.id"
-                              :value="acc.id"
-                            >
-                              {{ acc.name }}{{ acc.alias ? ` (${acc.alias})` : '' }}{{ acc.isValid ? '' : ' [已失效]' }}
-                            </SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </SettingRow>
-
-                    <SettingRow
-                      variant="compact"
-                      title="小号失效时自动回退主账号"
-                      description="当指定的发弹幕小号 Cookie 过期时，自动使用主账号继续发送，防止自动化中断。"
-                    >
-                      <Switch
-                        :checked="accountManager.routing.fallbackToMain"
-                        @update:checked="handleFallbackChange"
-                      />
-                    </SettingRow>
-                  </template>
-                </CardContent>
-              </Card>
+                      <Trash2 class="size-3.5" />
+                    </Button>
+                  </Popconfirm>
+                </div>
+              </div>
             </div>
 
-            <!-- 签到设置 -->
-            <CheckInSettings v-else-if="currentMenuKey === 'check-in-settings'" />
-
-            <!-- 消息队列设置 -->
+            <!-- 空态 -->
             <div
-              v-else-if="currentMenuKey === 'queue-settings'"
-              class="space-y-4 max-w-2xl"
+              v-else
+              class="rounded-lg border border-dashed py-12 text-center space-y-3"
             >
-              <Card>
-                <CardHeader class="p-3 border-b">
-                  <CardTitle class="text-xs font-semibold">全局消息队列频率</CardTitle>
-                </CardHeader>
-                <CardContent class="p-3 space-y-3">
-                  <SettingRow
-                    variant="compact"
-                    title="弹幕队列最小间隔 (ms)"
-                    description="两条弹幕之间的最小发送间隔，过短可能导致被 B 站吞弹幕。建议 1000ms 以上。"
-                  >
-                    <NumberField
-                      :model-value="biliFunc.danmakuInterval"
-                      :min="100"
-                      :step="100"
-                      class="w-32"
-                      @update:model-value="biliFunc.setDanmakuInterval($event || 1000)"
-                    />
-                  </SettingRow>
-
-                  <SettingRow
-                    variant="compact"
-                    title="私信队列最小间隔 (ms)"
-                    description="私信发送频率限制，建议保持默认 1000ms 或更高以避免触发 B 站频控。"
-                  >
-                    <NumberField
-                      :model-value="biliFunc.pmInterval"
-                      :min="1000"
-                      :step="500"
-                      class="w-32"
-                      @update:model-value="biliFunc.setPmInterval($event || 1000)"
-                    />
-                  </SettingRow>
-                </CardContent>
-              </Card>
+              <Empty description="当前条件下暂无自动操作规则" />
+              <div class="flex items-center justify-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  class="gap-1.5"
+                  @click="showPresetDialog = true"
+                >
+                  <Sparkles class="size-3.5" />
+                  浏览预设模板
+                </Button>
+                <Button
+                  type="button"
+                  class="gap-1.5"
+                  @click="openAddDialog"
+                >
+                  <Plus class="size-3.5" />
+                  新建空白规则
+                </Button>
+              </div>
             </div>
-
-            <!-- 执行历史 -->
-            <ActionHistoryViewer v-else-if="currentMenuKey === 'action-history'" />
-
-            <!-- 数据管理 -->
-            <DataManager v-else-if="currentMenuKey === 'data-manager'" />
           </div>
-        </div>
+        </main>
       </div>
     </Card>
 
-    <!-- 弹窗：新建规则 -->
+    <!-- 新建规则弹窗 -->
     <Dialog v-model:open="showAddModal">
-      <DialogContent class="sm:max-w-[420px]">
+      <DialogContent class="sm:max-w-[440px]">
         <DialogHeader>
-          <DialogTitle class="text-sm">新建自动操作规则</DialogTitle>
+          <DialogTitle class="text-sm">新建空白自动操作规则</DialogTitle>
         </DialogHeader>
         <FormField
-          label="触发类型"
+          label="选择触发时机"
           class="pt-2"
         >
-          <Select v-model="selectedTriggerType">
+          <Select v-model="newRuleTriggerType">
             <SelectTrigger class="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem
-                v-for="opt in triggerTypeOptions"
-                :key="opt.value"
-                :value="opt.value"
+              <SelectGroup
+                v-for="group in groupedTriggers"
+                :key="group.id"
               >
-                {{ opt.label }}
-              </SelectItem>
+                <SelectLabel>{{ group.label }}</SelectLabel>
+                <SelectItem
+                  v-for="item in group.items"
+                  :key="item.type"
+                  :value="item.type"
+                >
+                  {{ item.label }}
+                </SelectItem>
+              </SelectGroup>
             </SelectContent>
           </Select>
         </FormField>
         <DialogFooter class="pt-3">
           <Button
+            type="button"
             variant="secondary"
             @click="showAddModal = false"
           >
             取消
           </Button>
-          <Button @click="addAutoAction"> 创建并编辑 </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-
-    <!-- 弹窗：手动指定下一条 (顺序模式) -->
-    <Dialog v-model:open="showSetNextModal">
-      <DialogContent class="sm:max-w-[440px]">
-        <DialogHeader>
-          <DialogTitle class="text-sm">手动指定下一条 (顺序模式)</DialogTitle>
-        </DialogHeader>
-        <FormField
-          label="目标规则"
-          description="仅列出当前已启用、类型也已启用且使用全局定时器的规则。"
-          class="pt-2"
-        >
-          <Select v-model="targetNextActionId">
-            <SelectTrigger class="w-full">
-              <SelectValue placeholder="选择规则" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem
-                v-for="opt in eligibleGlobalActions"
-                :key="opt.value"
-                :value="opt.value"
-              >
-                {{ opt.label }}
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </FormField>
-        <DialogFooter class="pt-3">
           <Button
-            variant="secondary"
-            @click="showSetNextModal = false"
+            type="button"
+            @click="confirmCreateRule"
           >
-            取消
+            创建并编辑
           </Button>
-          <Button @click="confirmSetNextAction"> 确认指定 </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
 
-    <!-- 弹窗：批量测试上舰感谢 -->
-    <Dialog v-model:open="showTestModal">
-      <DialogContent class="sm:max-w-[420px]">
-        <DialogHeader>
-          <DialogTitle class="text-sm">批量测试上舰感谢</DialogTitle>
-        </DialogHeader>
-        <FormField
-          label="测试接收者 UID"
-          description="将向上舰分类下所有已启用规则广播一次模拟上舰事件。"
-          class="pt-2"
-        >
-          <BiliUserSelector
-            v-model:value="testUid"
-            placeholder="请输入 B 站用户 UID"
-          />
-        </FormField>
-        <DialogFooter class="pt-3">
-          <Button
-            variant="secondary"
-            @click="showTestModal = false"
-          >
-            取消
-          </Button>
-          <Button @click="confirmTest"> 确认测试 </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <!-- 预设模板库 -->
+    <PresetGalleryDialog
+      v-model:open="showPresetDialog"
+      @created="handlePresetCreated"
+    />
 
-    <!-- 弹窗：单条规则沙盒测试 -->
+    <!-- 步骤轨迹沙盒测试弹窗 -->
     <RuleTestDialog
       v-model:open="showRuleTestDialog"
-      :action="ruleTestTarget"
+      :rule="ruleTestTarget"
+      @tested="(res) => { if (currentEditingRule?.id === res.ruleId) lastRuleTestResult = res }"
     />
   </div>
 </template>

@@ -234,7 +234,7 @@ onUnmounted(() => {
               {{ rpcBadge.label }}
             </Badge>
           </div>
-          <div class="text-xs font-mono text-foreground tabular-nums">127.0.0.1:29304</div>
+          <div class="text-xs font-mono text-foreground tabular-nums">127.0.0.1:{{ rpcServer.port }}</div>
           <div class="text-[11px] text-muted-foreground truncate">
             {{ rpcServer.lastError || (rpcServer.running ? '向外部网页/插件提供本地事件分发' : '当前未启用 RPC 监听') }}
           </div>

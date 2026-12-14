@@ -1068,6 +1068,18 @@ export function ensureBuiltinActionsRegistered(): void {
       return invoke(cmd, payload.args ?? {})
     },
   })
+
+  registerClientInternalAction<{ ruleId?: string; eventKey?: string; vars?: Record<string, unknown> }>(
+    'autoAction.trigger',
+    {
+      handler: async (payload) => {
+        const key = (payload?.ruleId || payload?.eventKey || '').trim()
+        if (!key) throw new Error('请提供 ruleId 或 eventKey')
+        const { useAutoAction } = await import('@/apps/client/store/useAutoAction')
+        return useAutoAction().triggerManualRule(key, 'rpc', payload?.vars)
+      },
+    },
+  )
 }
 
 export function registerClientInternalAction<TPayload = unknown, TResult = unknown>(

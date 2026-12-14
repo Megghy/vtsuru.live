@@ -44,6 +44,7 @@ import { useSettings } from '../store/useSettings'
 import { useTranscription } from '../store/useTranscription'
 import { useVtsStore } from '../store/useVtsStore'
 import { stopClientIdleReload } from './clientIdleReload'
+import { startHistoryDailySyncScheduler } from '../services/historySync'
 import { initInfo, isLiveStreaming, roomInfo } from './info'
 import { notifyBootMinimized, notifyClientUpdate, onBiliCookieInvalid, onLiveStatusChanged } from './notification'
 import { getBuvid, getDirectDanmakuInfo } from './utils'
@@ -546,6 +547,7 @@ export async function initAll(_isOnBoot?: boolean) {
   }
 
   initClientLifecycleMonitors()
+  startHistoryDailySyncScheduler()
 
   clientInited.value = true
   clientInitStage.value = '启动完成'

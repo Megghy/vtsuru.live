@@ -3,9 +3,11 @@ import { AlertCircle, CheckCircle2, FlaskConical, Play, Send } from 'lucide-vue-
 import { computed, reactive, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
-import type { AutoActionItem, SingleActionTestResult } from '@/apps/client/store/autoAction/types'
-import { LIFECYCLE_TRIGGER_TYPES, OBS_ACTION_TYPES } from '@/apps/client/store/autoAction/types'
-import { ActionType, TriggerType, useAutoAction } from '@/apps/client/store/useAutoAction'
+import type { TestSingleActionOptions } from '@/apps/client/store/autoAction/actionTesting'
+import { getTriggerMeta } from '@/apps/client/store/autoAction/registry'
+import type { AutoActionRule, RuleExecutionResult } from '@/apps/client/store/autoAction/types'
+import { TriggerType } from '@/apps/client/store/autoAction/types'
+import { useAutoAction } from '@/apps/client/store/useAutoAction'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -13,23 +15,27 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { NumberField } from '@/shared/ui/number-field'
+import { ScrollArea } from '@/shared/ui/scroll-area'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { Switch } from '@/shared/ui/switch'
 
+import StepTraceNode from './StepTraceNode.vue'
+
 const props = defineProps<{
   open: boolean
-  action: AutoActionItem | null
+  rule: AutoActionRule | null
 }>()
 
 const emit = defineEmits<{
   (e: 'update:open', value: boolean): void
+  (e: 'tested', result: RuleExecutionResult): void
 }>()
 
 const autoActionStore = useAutoAction()
 
 const mock = reactive({
-  uname: '测试用户',
+  uname: '测试观众',
   uid: 10004,
   msg: '测试弹幕消息',
   giftName: '小花花',
@@ -37,7 +43,7 @@ const mock = reactive({
   giftPrice: 10,
   guardLevel: '3',
   scPrice: 50,
-  scMsg: '主播加油！',
+  scMsg: '主播加油',
   hasMedal: true,
   medalLevel: 12,
   goodsId: 1,
@@ -45,113 +51,145 @@ const mock = reactive({
   point: 100,
   count: 1,
   isFree: false,
+  checkInPoints: 20,
+  consecutiveDays: 5,
+  todayRank: 3,
+  elapsedMinutes: 15,
+  songName: '晴天',
+  singer: '周杰伦',
+  queueCount: 4,
 })
 
-const lastResult = ref<SingleActionTestResult | null>(null)
+const running = ref(false)
+const lastResult = ref<RuleExecutionResult | null>(null)
+const lastWasDryRun = ref(true)
+let testRunSeq = 0
 
-const actionTypeLabel = computed(() => {
-  if (!props.action) return ''
-  switch (props.action.actionType) {
-    case ActionType.SEND_DANMAKU:
-      return '发送弹幕'
-    case ActionType.SEND_PRIVATE_MSG:
-      return '发送私信'
-    case ActionType.SEND_NOTIFICATION:
-      return '客户端通知'
-    case ActionType.OBS_NOTIFY:
-      return 'OBS 浮窗通知'
-    case ActionType.SPEAK_TTS:
-      return 'TTS 语音播报'
-    case ActionType.SEND_WEBHOOK:
-      return 'Webhook 请求'
-    case ActionType.PLAY_AUDIO:
-      return '播放音效'
-    case ActionType.PNGTUBER_EXPRESSION:
-      return 'PNGtuber 表情'
-    default:
-      if (OBS_ACTION_TYPES.has(props.action.actionType)) return 'OBS 联动'
-      return 'VTS 联动'
-  }
-})
+const triggerMeta = computed(() => (props.rule ? getTriggerMeta(props.rule.triggerType) : null))
 
 watch(
-  () => [props.open, props.action?.id],
+  () => [props.open, props.rule?.id],
   ([isOpen]) => {
-    if (isOpen && props.action) {
-      // 为弹幕规则预填第一条非正则关键词，方便直接验证命中
+    testRunSeq++
+    running.value = false
+    if (isOpen && props.rule) {
       if (
-        props.action.triggerType === TriggerType.DANMAKU &&
-        props.action.triggerConfig.keywords &&
-        props.action.triggerConfig.keywords.length > 0
+        props.rule.triggerType === TriggerType.DANMAKU &&
+        props.rule.triggerConfig.keywords &&
+        props.rule.triggerConfig.keywords.length > 0
       ) {
-        mock.msg = props.action.triggerConfig.keywords[0]
+        mock.msg = props.rule.triggerConfig.keywords[0]
       } else {
         mock.msg = '测试弹幕消息'
       }
-      runTest(true)
+      void runTest(true)
     } else {
       lastResult.value = null
     }
   },
 )
 
-function buildTestPayload() {
-  if (!props.action) return {}
-  const tt = props.action.triggerType
-  if (tt === TriggerType.POINT_REDEEM) {
-    return {
-      mockEvent: {
-        uname: mock.uname,
-        uid: mock.uid,
-        fans_medal_wearing_status: mock.hasMedal,
-        fans_medal_level: mock.medalLevel,
-        guard_level: Number(mock.guardLevel),
-      },
-      mockPointOrder: {
-        GoodsId: mock.goodsId,
-        GoodsName: mock.goodsName,
-        Point: mock.isFree ? 0 : mock.point,
-        Count: mock.count,
-        IsFree: mock.isFree,
-        BuyerName: mock.uname,
-        BuyerUid: mock.uid,
-      },
-    }
+function buildTestPayload(): Omit<TestSingleActionOptions, 'dryRun'> {
+  if (!props.rule) return {}
+  const tt = props.rule.triggerType
+  const baseEvent = {
+    uname: mock.uname,
+    uid: mock.uid,
+    ouid: String(mock.uid),
+    fans_medal_wearing_status: mock.hasMedal,
+    fans_medal_level: mock.hasMedal ? mock.medalLevel : 0,
+    fans_medal_name: mock.hasMedal ? '粉丝牌' : '',
+    guard_level: tt === TriggerType.GUARD ? Number(mock.guardLevel) : 0,
   }
 
-  return {
-    mockEvent: {
-      uname: mock.uname,
-      uid: mock.uid,
-      fans_medal_wearing_status: mock.hasMedal,
-      fans_medal_level: mock.medalLevel,
-      guard_level: Number(mock.guardLevel),
-      ...(tt === TriggerType.DANMAKU ? { msg: mock.msg } : {}),
-      ...(tt === TriggerType.GIFT ? { msg: mock.giftName, num: mock.giftNum, price: mock.giftPrice } : {}),
-      ...(tt === TriggerType.SUPER_CHAT ? { msg: mock.scMsg, price: mock.scPrice } : {}),
-      ...(tt === TriggerType.GUARD
-        ? {
-            msg: mock.guardLevel === '1' ? '总督' : mock.guardLevel === '2' ? '提督' : '舰长',
-            price: mock.guardLevel === '1' ? 19998 : mock.guardLevel === '2' ? 1998 : 198,
-          }
-        : {}),
-    },
+  switch (tt) {
+    case TriggerType.DANMAKU:
+      return { mockEvent: { ...baseEvent, msg: mock.msg } }
+    case TriggerType.GIFT:
+      return { mockEvent: { ...baseEvent, msg: mock.giftName, num: mock.giftNum, price: mock.giftPrice } }
+    case TriggerType.GUARD:
+      return { mockEvent: { ...baseEvent, guard_level: Number(mock.guardLevel), num: 1, price: 198 } }
+    case TriggerType.SUPER_CHAT:
+      return { mockEvent: { ...baseEvent, price: mock.scPrice, msg: mock.scMsg } }
+    case TriggerType.POINT_REDEEM:
+      return {
+        mockEvent: baseEvent,
+        mockPointOrder: {
+          OrderId: 9999,
+          GoodsId: mock.goodsId,
+          GoodsName: mock.goodsName,
+          Point: mock.isFree ? 0 : mock.point,
+          Count: mock.count,
+          IsFree: mock.isFree,
+          BuyerName: mock.uname,
+          BuyerUid: mock.uid,
+          Remark: '测试备注',
+        },
+      }
+    case TriggerType.CHECK_IN_SUCCESS:
+    case TriggerType.CHECK_IN_DUPLICATE:
+      return {
+        mockEvent: baseEvent,
+        mockCheckIn: {
+          points: mock.checkInPoints,
+          consecutiveDays: mock.consecutiveDays,
+          todayRank: mock.todayRank,
+          elapsedMinutes: mock.elapsedMinutes,
+        },
+      }
+    case TriggerType.SONG_REQUEST:
+    case TriggerType.SONG_START:
+      return {
+        mockEvent: baseEvent,
+        mockSong: {
+          name: mock.songName,
+          author: mock.singer,
+          queueCount: 1,
+        },
+      }
+    case TriggerType.QUEUE_JOIN:
+    case TriggerType.QUEUE_NEXT_BATCH:
+      return {
+        mockEvent: baseEvent,
+        mockQueue: {
+          names: `${mock.uname}、观众B`,
+          count: mock.queueCount,
+          waitingCount: mock.queueCount,
+        },
+      }
+    default:
+      return { mockEvent: baseEvent }
   }
 }
 
-function runTest(dryRun: boolean) {
-  if (!props.action) return
-  const payload = buildTestPayload()
-  const res = autoActionStore.testSingleAction(props.action, {
-    dryRun,
-    ...payload,
-  })
-  lastResult.value = res
-  if (!dryRun) {
-    if (res.executed) {
-      toast.success('已真实触发该规则（请留意直播间/私信或执行历史）')
-    } else {
-      toast.warning(res.error || res.reason || '未能执行该规则')
+async function runTest(dryRun: boolean) {
+  if (!props.rule) return
+  const seq = ++testRunSeq
+  const targetRule = props.rule
+  running.value = true
+  lastWasDryRun.value = dryRun
+  try {
+    const payload = buildTestPayload()
+    const result = await autoActionStore.testSingleAction(targetRule, {
+      ...payload,
+      dryRun,
+    })
+    if (seq !== testRunSeq || !props.open || props.rule?.id !== targetRule.id) return
+    lastResult.value = result
+    emit('tested', result)
+    if (!dryRun) {
+      if (result.executed) {
+        toast.success('真实执行已完成')
+      } else {
+        toast.warning(result.reason || result.error || '规则未命中或未执行任何动作')
+      }
+    }
+  } catch (err) {
+    if (seq !== testRunSeq) return
+    toast.error(`测试失败：${err instanceof Error ? err.message : String(err)}`)
+  } finally {
+    if (seq === testRunSeq) {
+      running.value = false
     }
   }
 }
@@ -159,187 +197,100 @@ function runTest(dryRun: boolean) {
 
 <template>
   <Dialog
-    :open="open"
+    :open="props.open"
     @update:open="emit('update:open', $event)"
   >
-    <DialogContent class="sm:max-w-[540px]">
-      <DialogHeader>
-        <div class="flex items-center gap-2">
+    <DialogContent class="sm:max-w-[680px] p-0 gap-0 overflow-hidden">
+      <DialogHeader class="px-5 pt-4 pb-3 border-b">
+        <DialogTitle class="flex items-center gap-2 text-base">
           <FlaskConical class="size-4 text-primary" />
-          <DialogTitle class="text-sm">单条规则沙盒测试</DialogTitle>
+          <span>步骤轨迹沙盒测试</span>
           <Badge
-            v-if="action"
+            v-if="rule"
             variant="secondary"
             size="xs"
+            class="max-w-[220px] truncate"
           >
-            {{ actionTypeLabel }}
+            {{ rule.name || '未命名规则' }}
           </Badge>
-        </div>
-        <DialogDescription class="text-xs">
-          {{ action?.name || '未命名规则' }} — 模拟匹配使用只读隔离沙盒，不会发送消息或污染本地数据。
+        </DialogTitle>
+        <DialogDescription>
+          「干跑模拟」会完整评估触发条件、控制流分支与模板变量但不产生真实副作用；「真实执行」将触发实际动作。
         </DialogDescription>
       </DialogHeader>
 
-      <div
-        v-if="action"
-        class="space-y-3 py-1 -my-1 -mx-1 pl-1 pr-2 max-h-[65vh] overflow-y-auto scrollbar-thin"
+      <ScrollArea
+        v-if="rule && triggerMeta"
+        class="max-h-[68vh] [&_[data-reka-scroll-area-viewport]>div]:!block"
       >
-        <!-- 定时任务 / 状态触发器无事件字段 -->
-        <Alert
-          v-if="action.triggerType === TriggerType.SCHEDULED || LIFECYCLE_TRIGGER_TYPES.has(action.triggerType)"
-          size="sm"
-        >
-          <AlertDescription>
-            {{
-              action.triggerType === TriggerType.SCHEDULED
-                ? '定时发送规则不依赖观众事件，可直接预览当前模板渲染结果或真实触发一次。'
-                : '状态与告警规则由客户端运行状态变化触发，可直接预览模板渲染结果或真实模拟触发一次。'
-            }}
-          </AlertDescription>
-        </Alert>
+        <div class="p-5 space-y-4">
+          <!-- 模拟事件参数 -->
+          <div class="rounded-md border bg-muted/20 p-3.5 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-foreground">
+                模拟事件输入（{{ triggerMeta.label }}）
+              </span>
+            </div>
 
-        <!-- 事件模拟输入 -->
-        <div
-          v-else
-          class="space-y-2.5 p-3 rounded-md border bg-muted/20"
-        >
-          <span class="text-xs font-semibold text-foreground block">模拟事件参数</span>
-
-          <div class="grid grid-cols-2 gap-2.5">
-            <FormField
-              label="模拟用户名"
-              class="min-w-0"
+            <div
+              v-if="triggerMeta.hasUser"
+              class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
             >
-              <Input v-model="mock.uname" />
-            </FormField>
-
-            <FormField
-              label="用户 UID"
-              class="min-w-0"
-            >
-              <NumberField
-                v-model="mock.uid"
-                :min="1"
-                :show-buttons="false"
-              />
-            </FormField>
-          </div>
-
-          <FormField
-            v-if="action.triggerType === TriggerType.DANMAKU"
-            label="模拟弹幕内容"
-          >
-            <Input
-              v-model="mock.msg"
-              placeholder="输入用于测试关键词/正则的弹幕..."
-            />
-          </FormField>
-
-          <div
-            v-if="action.triggerType === TriggerType.GIFT"
-            class="grid grid-cols-3 gap-2"
-          >
-            <FormField
-              label="礼物名称"
-              class="min-w-0"
-            >
-              <Input v-model="mock.giftName" />
-            </FormField>
-            <FormField
-              label="数量"
-              class="min-w-0"
-            >
-              <NumberField
-                v-model="mock.giftNum"
-                :min="1"
-              />
-            </FormField>
-            <FormField
-              label="总价值 (元，0=免费)"
-              class="min-w-0"
-            >
-              <NumberField
-                v-model="mock.giftPrice"
-                :min="0"
-              />
-            </FormField>
-          </div>
-
-          <div
-            v-if="action.triggerType === TriggerType.SUPER_CHAT"
-            class="grid grid-cols-3 gap-2"
-          >
-            <FormField
-              label="SC 金额 (元)"
-              class="min-w-0"
-            >
-              <NumberField
-                v-model="mock.scPrice"
-                :min="1"
-              />
-            </FormField>
-            <FormField
-              label="SC 留言"
-              class="col-span-2 min-w-0"
-            >
-              <Input v-model="mock.scMsg" />
-            </FormField>
-          </div>
-
-          <div
-            v-if="action.triggerType === TriggerType.POINT_REDEEM"
-            class="space-y-2"
-          >
-            <div class="grid grid-cols-3 gap-2">
-              <FormField
-                label="商品 ID"
-                class="min-w-0"
-              >
+              <FormField label="观众昵称">
+                <Input v-model="mock.uname" />
+              </FormField>
+              <FormField label="观众 UID">
                 <NumberField
-                  v-model="mock.goodsId"
+                  :model-value="mock.uid"
                   :min="1"
-                  :show-buttons="false"
+                  @update:model-value="mock.uid = Number($event ?? 10004)"
                 />
               </FormField>
-              <FormField
-                label="商品名称"
-                class="col-span-2 min-w-0"
-              >
-                <Input v-model="mock.goodsName" />
-              </FormField>
             </div>
-            <div class="grid grid-cols-2 gap-2">
-              <FormField
-                label="消耗积分"
-                class="min-w-0"
-              >
-                <NumberField
-                  v-model="mock.point"
-                  :min="0"
-                />
-              </FormField>
-              <SettingRow
-                variant="compact"
-                title="免费商品"
-                class="self-end"
-              >
-                <Switch v-model:checked="mock.isFree" />
-              </SettingRow>
-            </div>
-          </div>
 
-          <!-- 通用身份属性（舰队等级 & 粉丝勋章） -->
-          <div class="grid grid-cols-3 gap-2 pt-1 border-t border-border/60">
             <FormField
-              label="大航海身份"
-              class="min-w-0"
+              v-if="rule.triggerType === TriggerType.DANMAKU"
+              label="模拟弹幕内容"
+            >
+              <Input
+                v-model="mock.msg"
+                placeholder="输入测试弹幕..."
+              />
+            </FormField>
+
+            <div
+              v-else-if="rule.triggerType === TriggerType.GIFT"
+              class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"
+            >
+              <FormField label="礼物名称">
+                <Input v-model="mock.giftName" />
+              </FormField>
+              <FormField label="数量">
+                <NumberField
+                  :model-value="mock.giftNum"
+                  :min="1"
+                  @update:model-value="mock.giftNum = Math.max(1, Number($event ?? 1))"
+                />
+              </FormField>
+              <FormField label="总价 (元)">
+                <NumberField
+                  :model-value="mock.giftPrice"
+                  :min="0"
+                  :step="0.1"
+                  @update:model-value="mock.giftPrice = Math.max(0, Number($event ?? 0))"
+                />
+              </FormField>
+            </div>
+
+            <FormField
+              v-else-if="rule.triggerType === TriggerType.GUARD"
+              label="大航海等级"
             >
               <Select v-model="mock.guardLevel">
                 <SelectTrigger class="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="0">普通观众</SelectItem>
                   <SelectItem value="3">舰长</SelectItem>
                   <SelectItem value="2">提督</SelectItem>
                   <SelectItem value="1">总督</SelectItem>
@@ -347,78 +298,205 @@ function runTest(dryRun: boolean) {
               </Select>
             </FormField>
 
-            <FormField
-              label="粉丝勋章等级"
-              class="min-w-0"
+            <div
+              v-else-if="rule.triggerType === TriggerType.SUPER_CHAT"
+              class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"
             >
-              <NumberField
-                v-model="mock.medalLevel"
-                :min="0"
-                :max="40"
-                :disabled="!mock.hasMedal"
-              />
-            </FormField>
+              <FormField label="SC 金额 (元)">
+                <NumberField
+                  :model-value="mock.scPrice"
+                  :min="1"
+                  @update:model-value="mock.scPrice = Math.max(1, Number($event ?? 30))"
+                />
+              </FormField>
+              <FormField
+                label="SC 留言"
+                class="sm:col-span-2"
+              >
+                <Input v-model="mock.scMsg" />
+              </FormField>
+            </div>
 
-            <SettingRow
-              variant="compact"
-              title="佩戴勋章"
-              class="self-end"
+            <div
+              v-else-if="rule.triggerType === TriggerType.POINT_REDEEM"
+              class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"
             >
-              <Switch v-model:checked="mock.hasMedal" />
-            </SettingRow>
+              <FormField label="商品 ID">
+                <NumberField
+                  :model-value="mock.goodsId"
+                  :min="1"
+                  @update:model-value="mock.goodsId = Math.max(1, Number($event ?? 1))"
+                />
+              </FormField>
+              <FormField label="商品名称">
+                <Input v-model="mock.goodsName" />
+              </FormField>
+              <FormField label="消耗积分">
+                <NumberField
+                  :model-value="mock.point"
+                  :min="0"
+                  @update:model-value="mock.point = Math.max(0, Number($event ?? 0))"
+                />
+              </FormField>
+              <div class="sm:col-span-3">
+                <SettingRow
+                  variant="compact"
+                  title="作为 0 积分免费兑换"
+                >
+                  <Switch v-model:checked="mock.isFree" />
+                </SettingRow>
+              </div>
+            </div>
+
+            <div
+              v-else-if="rule.triggerType === TriggerType.CHECK_IN_SUCCESS || rule.triggerType === TriggerType.CHECK_IN_DUPLICATE"
+              class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"
+            >
+              <FormField label="获得积分">
+                <NumberField
+                  :model-value="mock.checkInPoints"
+                  :min="0"
+                  @update:model-value="mock.checkInPoints = Math.max(0, Number($event ?? 0))"
+                />
+              </FormField>
+              <FormField label="连续天数">
+                <NumberField
+                  :model-value="mock.consecutiveDays"
+                  :min="1"
+                  @update:model-value="mock.consecutiveDays = Math.max(1, Number($event ?? 1))"
+                />
+              </FormField>
+              <FormField label="今日排名">
+                <NumberField
+                  :model-value="mock.todayRank"
+                  :min="1"
+                  @update:model-value="mock.todayRank = Math.max(1, Number($event ?? 1))"
+                />
+              </FormField>
+              <FormField label="开播时长 (分)">
+                <NumberField
+                  :model-value="mock.elapsedMinutes"
+                  :min="0"
+                  @update:model-value="mock.elapsedMinutes = Math.max(0, Number($event ?? 0))"
+                />
+              </FormField>
+            </div>
+
+            <div
+              v-else-if="rule.triggerType === TriggerType.SONG_REQUEST || rule.triggerType === TriggerType.SONG_START"
+              class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
+            >
+              <FormField label="歌曲名">
+                <Input v-model="mock.songName" />
+              </FormField>
+              <FormField label="歌手">
+                <Input v-model="mock.singer" />
+              </FormField>
+            </div>
+
+            <div
+              v-if="triggerMeta.hasUser"
+              class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 border-t border-border/60"
+            >
+              <SettingRow
+                variant="compact"
+                title="佩戴粉丝牌"
+              >
+                <Switch v-model:checked="mock.hasMedal" />
+              </SettingRow>
+              <FormField label="牌子等级">
+                <NumberField
+                  :model-value="mock.medalLevel"
+                  :min="0"
+                  :max="40"
+                  :disabled="!mock.hasMedal"
+                  @update:model-value="mock.medalLevel = Math.max(0, Number($event ?? 0))"
+                />
+              </FormField>
+            </div>
+          </div>
+
+          <!-- 执行结果与步骤轨迹 -->
+          <div
+            v-if="lastResult"
+            class="space-y-3"
+          >
+            <Alert :variant="lastResult.matched ? (lastResult.error ? 'destructive' : 'success') : 'warning'">
+              <component
+                :is="lastResult.matched && !lastResult.error ? CheckCircle2 : AlertCircle"
+                class="size-4"
+              />
+              <AlertTitle class="flex items-center gap-2">
+                <span>
+                  {{
+                    !lastResult.matched
+                      ? '规则未命中'
+                      : lastWasDryRun
+                        ? '干跑命中（未产生真实副作用）'
+                        : '规则已执行'
+                  }}
+                </span>
+                <Badge
+                  v-if="lastResult.stoppedPropagation"
+                  variant="outline"
+                  size="xs"
+                >
+                  已阻断低优规则
+                </Badge>
+              </AlertTitle>
+              <AlertDescription
+                v-if="lastResult.reason || lastResult.error"
+                class="mt-1"
+              >
+                {{ lastResult.error || lastResult.reason }}
+              </AlertDescription>
+            </Alert>
+
+            <div
+              v-if="lastResult.traces.length > 0"
+              class="space-y-2"
+            >
+              <div class="text-xs font-semibold text-foreground">
+                步骤执行轨迹 ({{ lastResult.traces.length }})
+              </div>
+              <div class="space-y-2">
+                <StepTraceNode
+                  v-for="(trace, idx) in lastResult.traces"
+                  :key="`${trace.stepId}-${idx}`"
+                  :trace="trace"
+                />
+              </div>
+            </div>
           </div>
         </div>
+      </ScrollArea>
 
-        <!-- 测试结果展示 -->
-        <div
-          v-if="lastResult"
-          class="space-y-2"
-        >
-          <Alert
-            v-if="lastResult.matched && !lastResult.error"
-            size="sm"
-            class="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-          >
-            <CheckCircle2 class="size-4" />
-            <AlertTitle>
-              {{ lastResult.executed ? '匹配通过并已真实触发' : '匹配通过（模拟预览）' }}
-            </AlertTitle>
-            <AlertDescription class="mt-1 space-y-1">
-              <div class="text-xs font-mono p-2 rounded bg-background/80 border text-foreground break-all">
-                {{ lastResult.renderedText }}
-              </div>
-            </AlertDescription>
-          </Alert>
-
-          <Alert
-            v-else
-            size="sm"
-            :variant="lastResult.error ? 'destructive' : 'warning'"
-          >
-            <AlertCircle class="size-4" />
-            <AlertTitle>{{ lastResult.error ? '执行被拦截' : '当前模拟条件未命中规则' }}</AlertTitle>
-            <AlertDescription class="mt-0.5">
-              {{ lastResult.error || lastResult.reason }}
-            </AlertDescription>
-          </Alert>
-        </div>
-      </div>
-
-      <DialogFooter class="gap-2 pt-2">
+      <DialogFooter class="px-5 py-3 border-t bg-muted/10 gap-2">
         <Button
+          type="button"
+          variant="ghost"
+          @click="emit('update:open', false)"
+        >
+          关闭
+        </Button>
+        <Button
+          type="button"
           variant="secondary"
           class="gap-1.5"
+          :disabled="running || !rule"
           @click="runTest(true)"
         >
           <Play class="size-3.5" />
-          模拟匹配与渲染
+          {{ running && lastWasDryRun ? '模拟中...' : '干跑模拟' }}
         </Button>
         <Button
+          type="button"
           class="gap-1.5"
+          :disabled="running || !rule"
           @click="runTest(false)"
         >
           <Send class="size-3.5" />
-          真实触发执行
+          {{ running && !lastWasDryRun ? '执行中...' : '真实执行一次' }}
         </Button>
       </DialogFooter>
     </DialogContent>

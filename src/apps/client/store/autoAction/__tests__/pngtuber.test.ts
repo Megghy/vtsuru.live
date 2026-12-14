@@ -1,43 +1,42 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ref } from 'vue'
 
 import type { EventModel } from '@/api/client-types'
+
 const mocks = vi.hoisted(() => ({ switchExpression: vi.fn(), history: vi.fn() }))
 vi.mock('../../usePngtuberDriver', () => ({ usePngtuberDriver: () => ({ switchExpression: mocks.switchExpression }) }))
 vi.mock('../../useBiliCookie', () => ({ useBiliCookie: () => ({ isCookieValid: false }) }))
 vi.mock('../../useVtsStore', () => ({ useVtsStore: () => ({}) }))
-vi.mock('@/shared/config', () => ({ isTauri: () => false }))
+vi.mock('@/shared/config', () => ({ isTauri: () => false, canUseVts: () => false }))
 vi.mock('../utils/historyLogger', () => ({
   logCommandHistory: mocks.history,
   logDanmakuHistory: vi.fn(),
   logPrivateMsgHistory: vi.fn(),
 }))
-import { executeActions } from '../actionUtils'
-import { useAutoReply } from '../modules/autoReply'
-import { useEntryWelcome } from '../modules/entryWelcome'
-import { useFollowThank } from '../modules/followThank'
-import { useGiftThank } from '../modules/giftThank'
-import { useGuardPm } from '../modules/guardPm'
-import { useSuperChatThank } from '../modules/superChatThank'
+
+import { dispatchRulesForEvent, executeSingleRule } from '../flowEngine'
+import { createActionStep, createDefaultRule, createWaitStep } from '../migration'
 import { ActionType, TriggerType } from '../types'
-import { createDefaultAutoAction, createDefaultRuntimeState } from '../utils'
+import { createDefaultRuntimeState } from '../utils'
 
 const event = { uid: 123, uname: 'test', msg: 'hello', price: 100, num: 1, guard_level: 3 } as EventModel
 const send = vi.fn(async () => true)
-function action(type: TriggerType) {
-  const value = createDefaultAutoAction(type)
-  value.enabled = true
-  value.actionType = ActionType.PNGTUBER_EXPRESSION
-  value.triggerConfig = { keywords: ['hello'] }
-  value.actionConfig = {
+
+function makePngtuberRule(type: TriggerType) {
+  const rule = createDefaultRule(type)
+  rule.enabled = true
+  rule.triggerConfig = { keywords: ['hello'] }
+  rule.policy.cooldownMode = 'rule'
+  rule.policy.cooldownSeconds = 10
+  const step = createActionStep(ActionType.PNGTUBER_EXPRESSION)
+  step.config = {
     pngtuberExpressionId: 'happy',
     pngtuberDurationMs: 1200,
     pngtuberChannel: 'main',
-    cooldownSeconds: 10,
   }
-  value.ignoreCooldown = false
-  return value
+  rule.steps = [step]
+  return rule
 }
+
 beforeEach(() => {
   vi.useFakeTimers()
   vi.clearAllMocks()
@@ -46,7 +45,7 @@ beforeEach(() => {
 })
 afterEach(() => vi.useRealTimers())
 
-describe('PNGtuber existing event engine integration', () => {
+describe('PNGtuber V2 flow engine integration', () => {
   it.each([
     TriggerType.DANMAKU,
     TriggerType.GIFT,
@@ -56,61 +55,76 @@ describe('PNGtuber existing event engine integration', () => {
     TriggerType.ENTER,
     TriggerType.SCHEDULED,
   ])('executes %s with channel/duration and records history without Bili cookie', async (type) => {
-    const item = action(type),
-      state = createDefaultRuntimeState(),
-      room = ref(100)
-    if (type === TriggerType.DANMAKU) useAutoReply(ref(true), room, send).onDanmaku(event, [item], state)
-    if (type === TriggerType.GIFT) useGiftThank(ref(true), room, ref(false), send).processGift(event, [item], state)
-    if (type === TriggerType.GUARD) useGuardPm(room, send, send).handleGuardBuy([item], event, state)
-    if (type === TriggerType.SUPER_CHAT)
-      useSuperChatThank(ref(true), room, ref(false), send).processSuperChat(event, [item], state)
-    if (type === TriggerType.FOLLOW)
-      useFollowThank(ref(true), room, ref(false), send).processFollow(event, [item], state)
-    if (type === TriggerType.ENTER)
-      useEntryWelcome(ref(true), room, ref(false), send).processEnter(event, [item], state)
-    if (type === TriggerType.SCHEDULED) executeActions([item], null, type, room.value, state, {})
-    await vi.dynamicImportSettled()
+    const rule = makePngtuberRule(type)
+    const state = createDefaultRuntimeState()
+    await dispatchRulesForEvent({
+      rules: [rule],
+      triggerType: type,
+      event: type === TriggerType.SCHEDULED ? null : event,
+      roomId: 100,
+      isLive: true,
+      isTianXuanActive: false,
+      runtimeState: state,
+      handlers: { sendLiveDanmaku: send, sendPrivateMessage: send },
+      skipUserFilters: type === TriggerType.SCHEDULED,
+    })
+
     expect(mocks.switchExpression).toHaveBeenCalledWith('happy', 1200, 'main')
     expect(mocks.history).toHaveBeenCalledWith(
-      item.id,
+      rule.id,
       expect.any(String),
       expect.stringContaining('main'),
       true,
       undefined,
       ActionType.PNGTUBER_EXPRESSION,
+      type,
     )
     expect(send).not.toHaveBeenCalled()
   })
-  it('applies conditions and reserves cooldown during delay', async () => {
-    const item = action(TriggerType.GIFT),
-      state = createDefaultRuntimeState()
-    item.logicalExpression = 'false'
-    executeActions([item], event, item.triggerType, 100, state, {})
-    await vi.dynamicImportSettled()
+
+  it('applies logicalExpression and reserves cooldown before wait step', async () => {
+    const rule = makePngtuberRule(TriggerType.GIFT)
+    const state = createDefaultRuntimeState()
+    rule.policy.logicalExpression = 'false'
+    const skipped = await executeSingleRule(rule, {
+      event,
+      roomId: 100,
+      runtimeState: state,
+      handlers: {},
+    })
+    expect(skipped.matched).toBe(false)
     expect(mocks.switchExpression).not.toHaveBeenCalled()
-    item.logicalExpression = ''
-    item.actionConfig.delaySeconds = 1
-    executeActions([item], event, item.triggerType, 100, state, {})
-    executeActions([item], event, item.triggerType, 100, state, {})
+
+    rule.policy.logicalExpression = ''
+    rule.steps = [createWaitStep(1), ...rule.steps]
+    const p1 = executeSingleRule(rule, { event, roomId: 100, runtimeState: state, handlers: {} })
+    const p2 = executeSingleRule(rule, { event, roomId: 100, runtimeState: state, handlers: {} })
     await vi.advanceTimersByTimeAsync(1000)
-    await vi.dynamicImportSettled()
+    await Promise.all([p1, p2])
     expect(mocks.switchExpression).toHaveBeenCalledTimes(1)
   })
-  it('test execution bypasses conditions and records driver failures', async () => {
-    const item = action(TriggerType.GIFT),
-      onError = vi.fn()
-    item.logicalExpression = 'false'
+
+  it('records driver failure in trace and history', async () => {
+    const rule = makePngtuberRule(TriggerType.GIFT)
     mocks.switchExpression.mockRejectedValue(new Error('驱动未启动'))
-    executeActions([item], null, item.triggerType, 1, createDefaultRuntimeState(), {}, { isTest: true, onError })
-    await vi.dynamicImportSettled()
-    expect(onError).toHaveBeenCalledOnce()
+    const result = await executeSingleRule(rule, {
+      event,
+      roomId: 1,
+      runtimeState: createDefaultRuntimeState(),
+      handlers: {},
+      isTest: true,
+    })
+    expect(result.error).toContain('驱动未启动')
+    expect(result.traces[0]?.status).toBe('failed')
+    expect(result.traces[0]?.error).toContain('驱动未启动')
     expect(mocks.history).toHaveBeenCalledWith(
-      item.id,
+      rule.id,
       expect.any(String),
       expect.any(String),
       false,
       expect.stringContaining('驱动未启动'),
       ActionType.PNGTUBER_EXPRESSION,
+      TriggerType.GIFT,
     )
   })
 })

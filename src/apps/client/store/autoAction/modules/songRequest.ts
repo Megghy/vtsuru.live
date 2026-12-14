@@ -1,13 +1,5 @@
-import type { Ref } from 'vue'
-
-import type { EventModel, SongRequestInfo } from '@/api/client-types'
-import { EventDataTypes, SongRequestFrom } from '@/api/generated/model'
-
-import type { SendActionResult } from '../actionUtils'
-import { executeActions, filterValidActions } from '../actionUtils'
-import type { AutoActionItem, RuntimeState } from '../types'
-import { TriggerType } from '../types'
-import { buildExecutionContext } from '../utils'
+import type { SongRequestInfo } from '@/api/client-types'
+import { SongRequestFrom } from '@/api/generated/model'
 
 export interface NormalizedSongRequestEvent {
   id: number
@@ -74,69 +66,5 @@ export function buildMockSongRequestEvent(overrides?: Partial<NormalizedSongRequ
     queueCount: 3,
     timestamp: Date.now(),
     ...overrides,
-  }
-}
-
-export function useSongRequestAutoAction(
-  isLive: Ref<boolean>,
-  roomId: Ref<number | undefined>,
-  isTianXuanActive: Ref<boolean>,
-  sendDanmaku: (roomId: number, message: string) => Promise<SendActionResult>,
-  sendPrivateMessage: (userId: number, message: string) => Promise<SendActionResult>,
-) {
-  function processSongRequestTrigger(
-    triggerType: TriggerType.SONG_REQUEST | TriggerType.SONG_START,
-    songEvent: NormalizedSongRequestEvent,
-    allActions: AutoActionItem[],
-    runtimeState: RuntimeState,
-    isTest = false,
-  ) {
-    if (!roomId.value && !isTest) return
-
-    const validActions = filterValidActions(allActions, triggerType, isLive, isTianXuanActive, {
-      isTest,
-    })
-    if (validActions.length === 0) return
-
-    const syntheticEvent: EventModel = {
-      type: EventDataTypes.Message,
-      uname: songEvent.requester,
-      uface: '',
-      uid: songEvent.requesterUid,
-      open_id: songEvent.requesterOpenId,
-      ouid: songEvent.requesterOpenId || String(songEvent.requesterUid || ''),
-      msg: songEvent.name,
-      time: Math.floor(songEvent.timestamp / 1000),
-      num: 1,
-      price: songEvent.price,
-      guard_level: 0,
-      fans_medal_level: 0,
-      fans_medal_name: '',
-      fans_medal_wearing_status: false,
-    }
-
-    executeActions(
-      validActions,
-      syntheticEvent,
-      triggerType,
-      roomId.value || 10000,
-      runtimeState,
-      {
-        sendLiveDanmaku: sendDanmaku,
-        sendPrivateMessage,
-      },
-      {
-        isTest,
-        skipUserFilters: songEvent.requesterUid <= 0,
-        customContextBuilder: (ev, rid, tt) =>
-          buildExecutionContext(ev, rid, tt, {
-            song: songEvent,
-          }),
-      },
-    )
-  }
-
-  return {
-    processSongRequestTrigger,
   }
 }

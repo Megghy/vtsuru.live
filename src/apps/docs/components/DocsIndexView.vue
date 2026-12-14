@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRight, BookOpen, Compass, Cpu, Layers, LayoutGrid, Radio, Search, Sparkles, TrendingUp } from 'lucide-vue-next'
+import { ArrowRight, BookOpen, Code2, Compass, Cpu, Layers, LayoutGrid, Radio, Search, Sparkles, TrendingUp } from 'lucide-vue-next'
 import type { Component } from 'vue'
 import { ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
@@ -22,6 +22,7 @@ const categoryIcons: Record<DocCategoryId, Component> = {
   client: Cpu,
   page: LayoutGrid,
   ops: TrendingUp,
+  dev: Code2,
 }
 </script>
 

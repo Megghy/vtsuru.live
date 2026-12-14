@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { Info, RotateCw, Search, Settings, Trash2, Users, Zap } from 'lucide-vue-next'
+import { ArrowRight, Info, RotateCw, Search, Settings, Trash2, Users, Zap } from 'lucide-vue-next'
 import { formatDistanceToNow } from 'date-fns'
 import { zhCN } from 'date-fns/locale'
 import { computed, onMounted, ref, watch } from 'vue'
@@ -13,7 +13,7 @@ import {
 } from '@/api/generated/check-in/check-in'
 import type { ResponseUserCheckInModel, SettingPoint } from '@/api/generated/model'
 import { FunctionTypes } from '@/api/generated/model'
-import { useAutoAction } from '@/apps/client/store/useAutoAction'
+import { TriggerType, useAutoAction } from '@/apps/client/store/useAutoAction'
 import BiliUserSelector from '@/shared/components/BiliUserSelector.vue'
 import { useSettingDraft } from '@/shared/composables/useSettingDraft'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
@@ -27,28 +27,23 @@ import { Pagination } from '@/shared/ui/pagination'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { SettingRow } from '@/shared/ui/setting-row'
-import { Spin } from '@/shared/ui/spin'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 
-import AutoActionEditor from '../AutoActionEditor.vue'
-import { CHECKIN_PLACEHOLDERS } from '../placeholders'
+const emit = defineEmits<{
+  (e: 'manage-checkin-rules', trigger: TriggerType): void
+}>()
 
 const autoActionStore = useAutoAction()
-const config = autoActionStore.checkInModule.checkInConfig
 const accountInfo = useAccount()
 
-const customTestContext = ref({
-  checkin: {
-    points: 20,
-    consecutiveDays: 5,
-    todayRank: 3,
-    time: new Date(),
-  },
-})
-
-const checkInPlaceholders = CHECKIN_PLACEHOLDERS
+const checkInSuccessRuleCount = computed(
+  () => autoActionStore.autoActions.filter((r) => r.triggerType === TriggerType.CHECK_IN_SUCCESS).length,
+)
+const checkInDuplicateRuleCount = computed(
+  () => autoActionStore.autoActions.filter((r) => r.triggerType === TriggerType.CHECK_IN_DUPLICATE).length,
+)
 
 const defaultPointSetting: SettingPoint = {
   allowType: [],
@@ -313,7 +308,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <Card v-if="config">
+  <Card>
     <CardHeader class="p-3 border-b">
       <CardTitle class="text-xs font-semibold">弹幕签到设置</CardTitle>
     </CardHeader>
@@ -481,80 +476,47 @@ onMounted(() => {
               </div>
             </div>
 
-            <!-- 客户端本地回复模板区 -->
+            <!-- 签到自动回复已并入统一自动操作规则 -->
             <div
               v-if="serverSetting.enableCheckIn"
-              class="border rounded-md p-3 bg-muted/10 space-y-3"
+              class="border rounded-md p-3 bg-muted/10 space-y-2.5"
             >
-              <div class="flex items-center gap-2">
-                <span class="font-semibold text-xs text-foreground">客户端自动回复模板</span>
-                <Badge
-                  variant="secondary"
-                  size="xs"
-                >
-                  本地实时保存
-                </Badge>
-              </div>
-
-              <SettingRow
-                type="switch"
-                variant="compact"
-                title="发送签到回复"
-                hint="关闭后仍记录积分，但客户端不向直播间或私信发送回复"
-                v-model="config.sendReply"
-              />
-
-              <div
-                v-if="config.sendReply"
-                class="space-y-3.5 pt-1"
-              >
-                <div class="space-y-2 p-3 rounded-md border bg-card">
-                  <span class="font-semibold text-xs text-foreground block">签到成功回复</span>
-                  <AutoActionEditor
-                    :action="config.successAction"
-                    :hide-name="true"
-                    :hide-enabled="true"
-                    :hide-user-filter="true"
-                    :hide-trigger-settings="true"
-                    :custom-test-context="customTestContext"
-                    :extra-placeholders="checkInPlaceholders"
-                  />
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-2">
+                  <span class="font-semibold text-xs text-foreground">签到自动回复规则</span>
+                  <Badge
+                    variant="secondary"
+                    size="xs"
+                    class="tabular-nums"
+                  >
+                    成功 {{ checkInSuccessRuleCount }} 条 · 重复 {{ checkInDuplicateRuleCount }} 条
+                  </Badge>
                 </div>
-
-                <!-- 早鸟签到（开播前 30 分钟内） -->
-                <div class="space-y-2.5 p-3 rounded-md border bg-card">
-                  <SettingRow
-                    type="switch"
-                    variant="compact"
-                    title="启用早鸟签到专属回复"
-                    hint="开播后 30 分钟内完成签到时，优先使用下方专属回复替代普通签到回复"
-                    v-model="config.earlyBird.enabled"
-                  />
-                  <AutoActionEditor
-                    v-if="config.earlyBird.enabled"
-                    :action="config.earlyBird.successAction"
-                    :hide-name="true"
-                    :hide-enabled="true"
-                    :hide-user-filter="true"
-                    :hide-trigger-settings="true"
-                    :custom-test-context="customTestContext"
-                    :extra-placeholders="checkInPlaceholders"
-                  />
-                </div>
-
-                <div class="space-y-2 p-3 rounded-md border bg-card">
-                  <span class="font-semibold text-xs text-foreground block">重复签到回复</span>
-                  <AutoActionEditor
-                    :action="config.cooldownAction"
-                    :hide-name="true"
-                    :hide-enabled="true"
-                    :hide-user-filter="true"
-                    :hide-trigger-settings="true"
-                    :custom-test-context="customTestContext"
-                    :extra-placeholders="checkInPlaceholders"
-                  />
+                <div class="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    class="gap-1"
+                    @click="emit('manage-checkin-rules', TriggerType.CHECK_IN_SUCCESS)"
+                  >
+                    管理签到成功规则
+                    <ArrowRight class="size-3.5" />
+                  </Button>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="ghost"
+                    class="gap-1"
+                    @click="emit('manage-checkin-rules', TriggerType.CHECK_IN_DUPLICATE)"
+                  >
+                    重复签到规则
+                  </Button>
                 </div>
               </div>
+              <p class="text-xs text-muted-foreground">
+                签到成功、早鸟签到（使用条件 <code class="font-mono">live.elapsedMinutes &lt;= 30</code>）与重复签到回复已统一纳入自动操作规则流，支持条件分支、OBS/VTS 联动与沙盒测试。
+              </p>
             </div>
           </div>
         </TabsContent>
@@ -679,16 +641,9 @@ onMounted(() => {
                     </TableCell>
 
                     <TableCell class="text-muted-foreground whitespace-nowrap">
-                      <TooltipProvider>
-                        <Tooltip>
-                          <TooltipTrigger as-child>
-                            <span class="cursor-help">{{ formatRelativeTime(row.lastCheckInTime) }}</span>
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            {{ new Date(row.lastCheckInTime).toLocaleString() }}
-                          </TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
+                      <SimpleTooltip :content="new Date(row.lastCheckInTime).toLocaleString()">
+                        <span class="cursor-help">{{ formatRelativeTime(row.lastCheckInTime) }}</span>
+                      </SimpleTooltip>
                     </TableCell>
 
                     <TableCell class="text-center">
@@ -815,13 +770,5 @@ onMounted(() => {
       <Info class="size-4 shrink-0 text-muted-foreground" />
       <span>提示：签到回复消息会遵循全局消息队列间隔与弹幕限流保护。</span>
     </div>
-  </Card>
-
-  <Card
-    v-else
-    class="p-12 text-center"
-  >
-    <Spin size="medium" />
-    <span class="text-xs text-muted-foreground block mt-2">正在加载设置...</span>
   </Card>
 </template>

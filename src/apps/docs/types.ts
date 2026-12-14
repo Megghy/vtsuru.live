@@ -1,6 +1,6 @@
 import type { Component } from 'vue'
 
-export type DocCategoryId = 'getting-started' | 'obs' | 'live' | 'client' | 'page' | 'ops'
+export type DocCategoryId = 'getting-started' | 'obs' | 'live' | 'client' | 'page' | 'ops' | 'dev'
 
 export interface DocFrontmatter {
   title: string

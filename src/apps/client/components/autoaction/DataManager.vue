@@ -381,7 +381,6 @@ onMounted(() => {
                   <TableCell>
                     <pre
                       class="font-mono text-xs max-h-14 overflow-hidden text-ellipsis whitespace-pre-wrap cursor-pointer hover:text-primary"
-                      title="点击查看或编辑完整 JSON"
                       @click="openInspect(row)"
                     >{{ row.valueDisplay }}</pre>
                   </TableCell>
@@ -390,7 +389,7 @@ onMounted(() => {
                       <Button
                         size="icon-xs"
                         variant="ghost"
-                        title="查看 / 编辑"
+                        aria-label="查看或编辑"
                         @click="openInspect(row)"
                       >
                         <Eye class="size-3.5" />
@@ -398,7 +397,7 @@ onMounted(() => {
                       <Button
                         size="icon-xs"
                         variant="ghost"
-                        title="复制值"
+                        aria-label="复制值"
                         @click="copyToClipboard(row.valueDisplay)"
                       >
                         <Copy class="size-3.5" />
@@ -411,7 +410,7 @@ onMounted(() => {
                           size="icon-xs"
                           variant="ghost"
                           class="text-destructive hover:bg-destructive/10"
-                          title="删除"
+                          aria-label="删除"
                         >
                           <Trash2 class="size-3.5" />
                         </Button>
@@ -555,7 +554,6 @@ onMounted(() => {
                   <TableCell>
                     <pre
                       class="font-mono text-xs max-h-14 overflow-hidden text-ellipsis whitespace-pre-wrap cursor-pointer hover:text-primary"
-                      title="点击查看或编辑完整 JSON"
                       @click="openInspect(row)"
                     >{{ row.valueDisplay }}</pre>
                   </TableCell>
@@ -564,7 +562,7 @@ onMounted(() => {
                       <Button
                         size="icon-xs"
                         variant="ghost"
-                        title="查看 / 编辑"
+                        aria-label="查看或编辑"
                         @click="openInspect(row)"
                       >
                         <Eye class="size-3.5" />
@@ -572,7 +570,7 @@ onMounted(() => {
                       <Button
                         size="icon-xs"
                         variant="ghost"
-                        title="复制值"
+                        aria-label="复制值"
                         @click="copyToClipboard(row.valueDisplay)"
                       >
                         <Copy class="size-3.5" />
@@ -585,7 +583,7 @@ onMounted(() => {
                           size="icon-xs"
                           variant="ghost"
                           class="text-destructive hover:bg-destructive/10"
-                          title="删除"
+                          aria-label="删除"
                         >
                           <Trash2 class="size-3.5" />
                         </Button>

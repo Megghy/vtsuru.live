@@ -77,6 +77,7 @@ interface DanmakuQueueItem {
   color?: string
   fontsize?: number
   mode?: number
+  accountId?: string
   resolve: (result: BiliSendResult) => void
   reject: (error: unknown) => void
 }
@@ -84,6 +85,7 @@ interface DanmakuQueueItem {
 interface PrivateMessageQueueItem {
   receiverId: number
   message: string
+  accountId?: string
   resolve: (result: BiliSendResult) => void
   reject: (error: unknown) => void
 }
@@ -166,6 +168,51 @@ export const useBiliFunction = defineStore('biliFunction', () => {
     await settingsStore.save()
   }
 
+  // 按可选账号 ID 解析发送凭证（未指定或 'global' 时走全局路由）
+  function resolveSendCredentials(accountId?: string) {
+    if (!accountId || accountId === 'global') {
+      return {
+        cookie: activeDanmakuCookie.value,
+        csrf: activeDanmakuCsrf.value,
+        uid: activeDanmakuUid.value,
+        issue: danmakuCredentialIssue.value,
+        label: activeDanmakuAccountType.value === 'bot' ? '机器人小号' : '主播号',
+      }
+    }
+    if (accountId === 'main') {
+      const acc = mainAccount.value
+      const cookie = normalizeBiliCookie(acc?.cookie || biliCookieStore.cookie)
+      const csrfVal = extractBiliCsrf(cookie)
+      const uidVal = acc?.mid || account.value.biliId || 0
+      const issue = !cookie ? '主播账号未配置 Cookie' : acc && !acc.isValid ? '主播账号 Cookie 已失效' : null
+      return { cookie, csrf: csrfVal, uid: uidVal, issue, label: acc?.name ? `主播号(${acc.name})` : '主播号' }
+    }
+    const targetAcc = accountManager.accounts.find((a) => a.id === accountId)
+    if (!targetAcc) {
+      return {
+        cookie: '',
+        csrf: '',
+        uid: 0,
+        issue: `指定的发送账号不存在 (${accountId})`,
+        label: accountId,
+      }
+    }
+    const cookie = normalizeBiliCookie(targetAcc.cookie)
+    const csrfVal = extractBiliCsrf(cookie)
+    const issue = !cookie
+      ? `账号「${targetAcc.name || targetAcc.id}」未配置 Cookie`
+      : !targetAcc.isValid
+        ? `账号「${targetAcc.name || targetAcc.id}」Cookie 已失效`
+        : null
+    return {
+      cookie,
+      csrf: csrfVal,
+      uid: targetAcc.mid || 0,
+      issue,
+      label: targetAcc.alias || targetAcc.name || targetAcc.id,
+    }
+  }
+
   // 处理弹幕队列
   async function processDanmakuQueue() {
     if (isDanmakuProcessing.value || danmakuQueue.value.length === 0) return
@@ -173,7 +220,14 @@ export const useBiliFunction = defineStore('biliFunction', () => {
     console.log('[BiliFunction] 处理弹幕队列', danmakuQueue.value)
     try {
       const item = danmakuQueue.value[0]
-      const result = await _sendLiveDanmaku(item.roomId, item.message, item.color, item.fontsize, item.mode)
+      const result = await _sendLiveDanmaku(
+        item.roomId,
+        item.message,
+        item.color,
+        item.fontsize,
+        item.mode,
+        item.accountId,
+      )
       item.resolve(result)
       danmakuQueue.value.shift()
     } catch (error) {
@@ -194,7 +248,7 @@ export const useBiliFunction = defineStore('biliFunction', () => {
 
     try {
       const item = pmQueue.value[0]
-      const result = await _sendPrivateMessage(item.receiverId, item.message)
+      const result = await _sendPrivateMessage(item.receiverId, item.message, item.accountId)
       item.resolve(result)
       pmQueue.value.shift()
     } catch (error) {
@@ -289,10 +343,11 @@ export const useBiliFunction = defineStore('biliFunction', () => {
     color: string = 'ffffff',
     fontsize: number = 25,
     mode: number = 1,
+    accountId?: string,
   ): Promise<BiliSendResult> {
-    const credentialIssue = danmakuCredentialIssue.value
-    if (credentialIssue || !activeDanmakuCsrf.value || !activeDanmakuCookie.value) {
-      const reason = credentialIssue || '缺少 cookie 或 csrf token'
+    const creds = resolveSendCredentials(accountId)
+    if (creds.issue || !creds.csrf || !creds.cookie) {
+      const reason = creds.issue || '缺少 cookie 或 csrf token'
       reportBiliFunctionError(`[BiliFunction] 发送弹幕失败 to: ${roomId} [${message}] - ${reason}`)
       onSendLiveDanmakuFailed(roomId, message, reason)
       return { ok: false, error: reason }
@@ -304,9 +359,8 @@ export const useBiliFunction = defineStore('biliFunction', () => {
 
     // 开发环境下只显示通知，不实际发送
     if (isDev) {
-      const accountLabel = activeDanmakuAccountType.value === 'bot' ? '机器人小号' : '主播号'
-      console.log(`[开发环境] 模拟发送弹幕 [${accountLabel}] 到房间 ${roomId}: ${message}`)
-      toast.info(`开发环境 - 弹幕未实际发送 (${accountLabel})`, {
+      console.log(`[开发环境] 模拟发送弹幕 [${creds.label}] 到房间 ${roomId}: ${message}`)
+      toast.info(`开发环境 - 弹幕未实际发送 (${creds.label})`, {
         description: `房间: ${roomId}, 内容: ${message}`,
       })
       return { ok: true }
@@ -322,8 +376,8 @@ export const useBiliFunction = defineStore('biliFunction', () => {
       mode: mode.toString(),
       roomid: roomId.toString(),
       rnd: rnd.toString(),
-      csrf: activeDanmakuCsrf.value,
-      csrf_token: activeDanmakuCsrf.value,
+      csrf: creds.csrf,
+      csrf_token: creds.csrf,
     }
     const params = new URLSearchParams(data)
     try {
@@ -331,7 +385,7 @@ export const useBiliFunction = defineStore('biliFunction', () => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
-          Cookie: activeDanmakuCookie.value,
+          Cookie: creds.cookie,
           'User-Agent': BILI_CHROME_UA,
           Origin: 'https://live.bilibili.com',
           Referer: `https://live.bilibili.com/${roomId}`,
@@ -433,10 +487,10 @@ export const useBiliFunction = defineStore('biliFunction', () => {
   }
 
   // 原始发送私信方法（重命名为_sendPrivateMessage）
-  async function _sendPrivateMessage(receiverId: number, message: string): Promise<BiliSendResult> {
-    const credentialIssue = danmakuCredentialIssue.value
-    if (credentialIssue || !activeDanmakuCsrf.value || !activeDanmakuCookie.value || !activeDanmakuUid.value) {
-      const reason = credentialIssue || '缺少 cookie、csrf token 或 uid'
+  async function _sendPrivateMessage(receiverId: number, message: string, accountId?: string): Promise<BiliSendResult> {
+    const creds = resolveSendCredentials(accountId)
+    if (creds.issue || !creds.csrf || !creds.cookie || !creds.uid) {
+      const reason = creds.issue || '缺少 cookie、csrf token 或 uid'
       reportBiliFunctionError(`[BiliFunction] 发送私信失败 to: ${receiverId} - ${reason}`)
       onSendPrivateMessageFailed(receiverId, message, reason)
       return { ok: false, error: reason }
@@ -449,9 +503,8 @@ export const useBiliFunction = defineStore('biliFunction', () => {
 
     // 开发环境下只显示通知，不实际发送
     if (isDev) {
-      const accountLabel = activeDanmakuAccountType.value === 'bot' ? '机器人小号' : '主播号'
-      console.log(`[开发环境] 模拟发送私信 [${accountLabel}] 到用户 ${receiverId}: ${message}`)
-      toast.info(`开发环境 - 私信未实际发送 (${accountLabel})`, {
+      console.log(`[开发环境] 模拟发送私信 [${creds.label}] 到用户 ${receiverId}: ${message}`)
+      toast.info(`开发环境 - 私信未实际发送 (${creds.label})`, {
         description: `接收者: ${receiverId}, 内容: ${message}`,
       })
       return { ok: true }
@@ -469,7 +522,7 @@ export const useBiliFunction = defineStore('biliFunction', () => {
 
       // 准备URL参数(需要WBI签名的参数)
       const urlParams = {
-        w_sender_uid: activeDanmakuUid.value.toString(),
+        w_sender_uid: creds.uid.toString(),
         w_receiver_id: receiverId.toString(),
         w_dev_id: dev_id,
       }
@@ -482,7 +535,7 @@ export const useBiliFunction = defineStore('biliFunction', () => {
 
       // 准备表单数据
       const formData = {
-        'msg[sender_uid]': activeDanmakuUid.value.toString(),
+        'msg[sender_uid]': creds.uid.toString(),
         'msg[receiver_id]': receiverId.toString(),
         'msg[receiver_type]': '1',
         'msg[msg_type]': '1',
@@ -493,8 +546,8 @@ export const useBiliFunction = defineStore('biliFunction', () => {
         'msg[dev_id]': dev_id,
         build: '0',
         mobi_app: 'web',
-        csrf: activeDanmakuCsrf.value,
-        csrf_token: activeDanmakuCsrf.value,
+        csrf: creds.csrf,
+        csrf_token: creds.csrf,
       }
 
       const params = new URLSearchParams(formData)
@@ -502,7 +555,7 @@ export const useBiliFunction = defineStore('biliFunction', () => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
-          Cookie: activeDanmakuCookie.value,
+          Cookie: creds.cookie,
           'User-Agent': BILI_CHROME_UA,
           Origin: 'https://message.bilibili.com',
           Referer: 'https://message.bilibili.com/',
@@ -546,16 +599,21 @@ export const useBiliFunction = defineStore('biliFunction', () => {
     color: string = 'ffffff',
     fontsize: number = 25,
     mode: number = 1,
+    accountId?: string,
   ): Promise<BiliSendResult> {
     return new Promise((resolve, reject) => {
-      danmakuQueue.value.push({ roomId, message, color, fontsize, mode, resolve, reject })
+      danmakuQueue.value.push({ roomId, message, color, fontsize, mode, accountId, resolve, reject })
       processDanmakuQueue()
     })
   }
 
-  async function sendPrivateMessageWithResult(receiverId: number, message: string): Promise<BiliSendResult> {
+  async function sendPrivateMessageWithResult(
+    receiverId: number,
+    message: string,
+    accountId?: string,
+  ): Promise<BiliSendResult> {
     return new Promise((resolve, reject) => {
-      pmQueue.value.push({ receiverId, message, resolve, reject })
+      pmQueue.value.push({ receiverId, message, accountId, resolve, reject })
       processPmQueue()
     })
   }

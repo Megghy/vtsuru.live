@@ -46,6 +46,12 @@ export const DOC_CATEGORIES: readonly DocCategoryMeta[] = [
     description: '积分兑换商城、直播收益统计、场次语音复盘与实用工具箱',
     order: 50,
   },
+  {
+    id: 'dev',
+    title: '开发者与开放集成',
+    description: '个人 API Key、开放接口、SignalR 实时网关与桌面客户端本地 RPC 简介',
+    order: 60,
+  },
 ]
 
 const CATEGORY_MAP = new Map<DocCategoryId, DocCategoryMeta>(DOC_CATEGORIES.map((c) => [c.id, c]))

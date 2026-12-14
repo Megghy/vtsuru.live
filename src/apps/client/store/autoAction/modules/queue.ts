@@ -1,13 +1,5 @@
-import type { Ref } from 'vue'
-
-import type { EventModel, ResponseQueueModel } from '@/api/client-types'
-import { EventDataTypes, QueueFrom } from '@/api/generated/model'
-
-import type { SendActionResult } from '../actionUtils'
-import { executeActions, filterValidActions } from '../actionUtils'
-import type { AutoActionItem, RuntimeState } from '../types'
-import { TriggerType } from '../types'
-import { buildExecutionContext } from '../utils'
+import type { ResponseQueueModel } from '@/api/client-types'
+import { QueueFrom } from '@/api/generated/model'
 
 export interface NormalizedQueueEvent {
   id: number
@@ -110,69 +102,5 @@ export function buildMockQueueEvent(overrides?: Partial<NormalizedQueueEvent>): 
     nextNames: '测试观众E、测试观众F',
     timestamp: Date.now(),
     ...overrides,
-  }
-}
-
-export function useQueueAutoAction(
-  isLive: Ref<boolean>,
-  roomId: Ref<number | undefined>,
-  isTianXuanActive: Ref<boolean>,
-  sendDanmaku: (roomId: number, message: string) => Promise<SendActionResult>,
-  sendPrivateMessage: (userId: number, message: string) => Promise<SendActionResult>,
-) {
-  function processQueueTrigger(
-    triggerType: TriggerType.QUEUE_JOIN | TriggerType.QUEUE_NEXT_BATCH,
-    queueEvent: NormalizedQueueEvent,
-    allActions: AutoActionItem[],
-    runtimeState: RuntimeState,
-    isTest = false,
-  ) {
-    if (!roomId.value && !isTest) return
-
-    const validActions = filterValidActions(allActions, triggerType, isLive, isTianXuanActive, {
-      isTest,
-    })
-    if (validActions.length === 0) return
-
-    const syntheticEvent: EventModel = {
-      type: EventDataTypes.Message,
-      uname: queueEvent.userName,
-      uface: '',
-      uid: queueEvent.uid,
-      open_id: queueEvent.openId,
-      ouid: queueEvent.openId || String(queueEvent.uid || ''),
-      msg: queueEvent.content || queueEvent.names,
-      time: Math.floor(queueEvent.timestamp / 1000),
-      num: queueEvent.count,
-      price: 0,
-      guard_level: 0,
-      fans_medal_level: 0,
-      fans_medal_name: '',
-      fans_medal_wearing_status: false,
-    }
-
-    executeActions(
-      validActions,
-      syntheticEvent,
-      triggerType,
-      roomId.value || 10000,
-      runtimeState,
-      {
-        sendLiveDanmaku: sendDanmaku,
-        sendPrivateMessage,
-      },
-      {
-        isTest,
-        skipUserFilters: triggerType === TriggerType.QUEUE_NEXT_BATCH || queueEvent.uid <= 0,
-        customContextBuilder: (ev, rid, tt) =>
-          buildExecutionContext(ev, rid, tt, {
-            queue: queueEvent,
-          }),
-      },
-    )
-  }
-
-  return {
-    processQueueTrigger,
   }
 }

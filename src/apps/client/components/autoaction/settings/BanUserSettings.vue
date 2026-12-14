@@ -1,63 +1,79 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { AutoActionItem } from '@/apps/client/store/useAutoAction'
-import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
-import { FormField } from '@/shared/ui/form-field'
+import type { ActionStep } from '@/apps/client/store/autoAction/types'
+import { NumberField } from '@/shared/ui/number-field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { SettingRow } from '@/shared/ui/setting-row'
 
 const props = defineProps<{
-  action: AutoActionItem
+  step: ActionStep
 }>()
 
-const banHoursModel = computed({
-  get: () => String(props.action.actionConfig.banHours ?? 1),
+const durationMode = computed({
+  get: () => {
+    const h = props.step.config.banHours ?? 1
+    if (h === -1) return 'permanent'
+    if (h === 0) return 'session'
+    return 'hours'
+  },
   set: (v: string) => {
-    props.action.actionConfig.banHours = Number(v)
+    if (v === 'permanent') props.step.config.banHours = -1
+    else if (v === 'session') props.step.config.banHours = 0
+    else props.step.config.banHours = Math.max(1, props.step.config.banHours ?? 1)
   },
 })
 
-const skipGuardModel = computed({
-  get: () => props.action.actionConfig.banSkipGuard !== false,
+const customHours = computed({
+  get: () => Math.max(1, props.step.config.banHours ?? 1),
+  set: (v: number | undefined) => {
+    props.step.config.banHours = Math.min(720, Math.max(1, Math.round(Number(v ?? 1))))
+  },
+})
+
+const skipGuard = computed({
+  get: () => props.step.config.banSkipGuard ?? true,
   set: (v: boolean) => {
-    props.action.actionConfig.banSkipGuard = v
+    props.step.config.banSkipGuard = v
   },
 })
 </script>
 
 <template>
-  <Card>
-    <CardHeader class="p-3 border-b">
-      <CardTitle class="text-xs font-semibold">直播间禁言设置</CardTitle>
-    </CardHeader>
-    <CardContent class="p-3 space-y-3">
-      <FormField
-        label="禁言时长"
-        description="使用主播主账号 Cookie 对触发事件的用户执行 B 站直播间禁言"
-      >
-        <Select v-model="banHoursModel">
-          <SelectTrigger class="w-full">
+  <div class="space-y-2.5">
+    <SettingRow
+      variant="compact"
+      title="禁言时长"
+      hint="使用主播主号执行，需具备主播或房管权限"
+    >
+      <div class="flex items-center gap-2">
+        <Select v-model="durationMode">
+          <SelectTrigger class="w-32">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="0">本场直播</SelectItem>
-            <SelectItem value="1">1 小时</SelectItem>
-            <SelectItem value="24">24 小时</SelectItem>
-            <SelectItem value="168">7 天</SelectItem>
-            <SelectItem value="720">30 天</SelectItem>
-            <SelectItem value="-1">永久禁言</SelectItem>
+            <SelectItem value="session">本场直播</SelectItem>
+            <SelectItem value="hours">自定义小时</SelectItem>
+            <SelectItem value="permanent">永久禁言</SelectItem>
           </SelectContent>
         </Select>
-      </FormField>
+        <NumberField
+          v-if="durationMode === 'hours'"
+          v-model="customHours"
+          :min="1"
+          :max="720"
+          :step="1"
+          class="w-24"
+        />
+      </div>
+    </SettingRow>
 
-      <SettingRow
-        type="switch"
-        variant="compact"
-        title="跳过大航海成员（舰长/提督/总督）"
-        hint="开启后不会自动禁言在舰观众，避免误伤"
-        v-model="skipGuardModel"
-      />
-    </CardContent>
-  </Card>
+    <SettingRow
+      type="switch"
+      variant="compact"
+      title="自动跳过大航海用户"
+      hint="开启后舰长 / 提督 / 总督触发本步骤时不会被禁言"
+      v-model="skipGuard"
+    />
+  </div>
 </template>

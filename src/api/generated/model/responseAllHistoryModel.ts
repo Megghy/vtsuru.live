@@ -7,10 +7,18 @@
  */
 import type { ResponseAllHistorySingleModel } from './responseAllHistorySingleModel'
 import type { ResponseAllHistoryUpstatSingleModel } from './responseAllHistoryUpstatSingleModel'
+import type { ResponseDailySnapshotModel } from './responseDailySnapshotModel'
+import type { ResponseHistoryLiveEventModel } from './responseHistoryLiveEventModel'
+import type { ResponseReservationTrendModel } from './responseReservationTrendModel'
 
 export interface ResponseAllHistoryModel {
   fan: ResponseAllHistorySingleModel
   guard: ResponseAllHistorySingleModel
   upstat: ResponseAllHistoryUpstatSingleModel
   like: ResponseAllHistorySingleModel
+  dailySnapshots: ResponseDailySnapshotModel[]
+  liveEvents: ResponseHistoryLiveEventModel[]
+  reservations: ResponseReservationTrendModel[]
+  dailySnapshotUpdateAt: number
+  creatorSyncAt: number
 }

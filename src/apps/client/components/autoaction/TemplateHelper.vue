@@ -36,22 +36,23 @@ function handleInsert(text: string) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-2 p-2 bg-muted/40 rounded-md border border-border">
+  <div class="flex flex-col gap-1.5 p-2 bg-muted/20 rounded-md border border-border/70">
     <div class="relative">
       <Search class="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground pointer-events-none" />
       <Input
         v-model="searchText"
+        size="xs"
         placeholder="搜索变量..."
         class="pl-8"
       />
     </div>
 
-    <ScrollArea class="h-[200px] [&_[data-reka-scroll-area-viewport]>div]:!block">
-      <div class="flex flex-col gap-1 pr-2">
+    <ScrollArea class="h-[144px] [&_[data-reka-scroll-area-viewport]>div]:!block">
+      <div class="flex flex-col gap-0.5 pr-2">
         <div
           v-for="item in filteredPlaceholders"
           :key="item.name"
-          class="group flex-between py-1.5 px-2 rounded-md cursor-pointer transition-colors hover:bg-muted"
+          class="group flex-between py-1 px-2 rounded cursor-pointer transition-colors hover:bg-muted"
           @click="handleInsert(item.name)"
         >
           <div class="min-w-0 pr-2">

@@ -1,47 +1,49 @@
 import type { Ref } from 'vue'
 
 import { useAccount } from '@/api/account.js'
-import type { ResponseQueueModel, SongRequestInfo } from '@/api/client-types'
+import type { EventModel, ResponseQueueModel, SongRequestInfo } from '@/api/client-types'
 import { getApiLiveRequestGetActive } from '@/api/generated/live-request/live-request'
-import { QueueStatus, SongRequestStatus } from '@/api/generated/model'
+import { EventDataTypes, QueueStatus, SongRequestStatus } from '@/api/generated/model'
 import { getApiQueueGetActiveAndSettings } from '@/api/generated/queue/queue'
 import { useRealtimeTopic } from '@/shared/realtime'
 
 import { syncNowPlayingFile, useNowPlayingSettings } from '../../utils/nowPlayingWriter'
 import type { CheckInHubEvent } from './modules/checkin'
-import { useCheckIn } from './modules/checkin'
+import { normalizeCheckInHubEvent } from './modules/checkin'
 import type { PointOrderRedeemedHubEvent } from './modules/pointRedeem'
-import { usePointRedeem } from './modules/pointRedeem'
-import { normalizeQueueBatchEvent, normalizeQueueJoinEvent, useQueueAutoAction } from './modules/queue'
-import { normalizeSongRequestEvent, useSongRequestAutoAction } from './modules/songRequest'
-import type { AutoActionItem, RuntimeState } from './types.js'
-import { TriggerType } from './types.js'
+import { normalizePointRedeemEvent } from './modules/pointRedeem'
+import { normalizeQueueBatchEvent, normalizeQueueJoinEvent } from './modules/queue'
+import { normalizeSongRequestEvent } from './modules/songRequest'
+import type { AutoActionRule } from './types'
+import { TriggerType } from './types'
+
+export interface RealtimeDispatchFn {
+  (
+    triggerType: TriggerType,
+    event: EventModel | null,
+    extraVars?: Record<string, unknown>,
+    options?: { skipUserFilters?: boolean; isTest?: boolean },
+  ): Promise<void>
+}
+
 export function createRealtimeActions({
   account,
   autoActions,
-  runtimeState,
   enabledTriggerTypes,
-  checkInModule,
-  pointRedeemModule,
-  songRequestModule,
-  queueAutoActionModule,
+  dispatchTrigger,
   onUserEvent,
   onLiveRequestEvent,
   onQueueEvent,
   nowPlayingSettings,
 }: {
   account: ReturnType<typeof useAccount>
-  checkInModule: ReturnType<typeof useCheckIn>
-  pointRedeemModule: ReturnType<typeof usePointRedeem>
-  songRequestModule: ReturnType<typeof useSongRequestAutoAction>
-  queueAutoActionModule: ReturnType<typeof useQueueAutoAction>
+  autoActions: Ref<AutoActionRule[]>
+  enabledTriggerTypes: Ref<Record<TriggerType, boolean>>
+  dispatchTrigger: RealtimeDispatchFn
   onUserEvent: ReturnType<typeof useRealtimeTopic>['on']
   onLiveRequestEvent: ReturnType<typeof useRealtimeTopic>['on']
   onQueueEvent: ReturnType<typeof useRealtimeTopic>['on']
   nowPlayingSettings: ReturnType<typeof useNowPlayingSettings>
-  autoActions: Ref<AutoActionItem[]>
-  runtimeState: Ref<RuntimeState>
-  enabledTriggerTypes: Ref<Record<TriggerType, boolean>>
 }) {
   let userEventsRegistered = false
   let hasHydratedSongRequests = false
@@ -50,6 +52,7 @@ export function createRealtimeActions({
   let hasHydratedQueue = false
   let knownQueueIds = new Set<number>()
   let knownProgressingQueueIds = new Set<number>()
+
   async function syncSongRequestChanges() {
     const uid = account.value.id
     if (!uid) return
@@ -80,22 +83,26 @@ export function createRealtimeActions({
       if (enabledTriggerTypes.value?.[TriggerType.SONG_REQUEST]) {
         for (const item of activeList) {
           if (!knownSongRequestIds.has(item.id)) {
-            songRequestModule.processSongRequestTrigger(
+            const songEvent = normalizeSongRequestEvent(item, waiting.length)
+            const syntheticEvent = buildSongSyntheticEvent(songEvent)
+            void dispatchTrigger(
               TriggerType.SONG_REQUEST,
-              normalizeSongRequestEvent(item, waiting.length),
-              autoActions.value,
-              runtimeState.value,
+              syntheticEvent,
+              { song: songEvent },
+              { skipUserFilters: songEvent.requesterUid <= 0 },
             )
           }
         }
       }
 
       if (singing && singing.id !== lastSingingRequestId && enabledTriggerTypes.value?.[TriggerType.SONG_START]) {
-        songRequestModule.processSongRequestTrigger(
+        const songEvent = normalizeSongRequestEvent(singing, waiting.length)
+        const syntheticEvent = buildSongSyntheticEvent(songEvent)
+        void dispatchTrigger(
           TriggerType.SONG_START,
-          normalizeSongRequestEvent(singing, waiting.length),
-          autoActions.value,
-          runtimeState.value,
+          syntheticEvent,
+          { song: songEvent },
+          { skipUserFilters: songEvent.requesterUid <= 0 },
         )
       }
 
@@ -135,11 +142,12 @@ export function createRealtimeActions({
       if (enabledTriggerTypes.value?.[TriggerType.QUEUE_JOIN]) {
         for (const item of activeList) {
           if (!knownQueueIds.has(item.id)) {
-            queueAutoActionModule.processQueueTrigger(
+            const queueEvent = normalizeQueueJoinEvent(item, waiting.length, teamSize)
+            void dispatchTrigger(
               TriggerType.QUEUE_JOIN,
-              normalizeQueueJoinEvent(item, waiting.length, teamSize),
-              autoActions.value,
-              runtimeState.value,
+              buildQueueSyntheticEvent(queueEvent),
+              { queue: queueEvent },
+              { skipUserFilters: queueEvent.uid <= 0 },
             )
           }
         }
@@ -147,11 +155,12 @@ export function createRealtimeActions({
 
       const newlyStarted = progressing.filter((q) => !knownProgressingQueueIds.has(q.id))
       if (newlyStarted.length > 0 && enabledTriggerTypes.value?.[TriggerType.QUEUE_NEXT_BATCH]) {
-        queueAutoActionModule.processQueueTrigger(
+        const queueEvent = normalizeQueueBatchEvent(newlyStarted, waiting, teamSize)
+        void dispatchTrigger(
           TriggerType.QUEUE_NEXT_BATCH,
-          normalizeQueueBatchEvent(newlyStarted, waiting, teamSize),
-          autoActions.value,
-          runtimeState.value,
+          buildQueueSyntheticEvent(queueEvent),
+          { queue: queueEvent },
+          { skipUserFilters: true },
         )
       }
 
@@ -162,7 +171,61 @@ export function createRealtimeActions({
     }
   }
 
-  async function registerCheckInResultListener() {
+  function onCheckInResult(payload: CheckInHubEvent) {
+    const data = normalizeCheckInHubEvent(payload)
+    if (!data.event) return
+
+    const triggerType = data.success
+      ? TriggerType.CHECK_IN_SUCCESS
+      : data.isDuplicate
+        ? TriggerType.CHECK_IN_DUPLICATE
+        : null
+    if (!triggerType) return
+
+    void dispatchTrigger(
+      triggerType,
+      data.event,
+      {
+        checkin: {
+          points: data.points,
+          consecutiveDays: data.consecutiveDays,
+          todayRank: data.todayRank,
+          time: data.time,
+          message: data.message,
+        },
+      },
+      { skipUserFilters: true },
+    )
+  }
+
+  function onPointOrderRedeemed(payload: PointOrderRedeemedHubEvent) {
+    if (!enabledTriggerTypes.value?.[TriggerType.POINT_REDEEM]) return
+    const order = normalizePointRedeemEvent(payload)
+    const syntheticEvent: EventModel = {
+      type: EventDataTypes.Gift,
+      uname: order.buyerName,
+      uface: '',
+      uid: order.buyerUid,
+      open_id: order.buyerOpenId,
+      ouid: order.buyerOpenId || String(order.buyerUid || ''),
+      msg: order.goodsName,
+      time: Math.floor(order.timestamp / 1000),
+      num: order.count,
+      price: order.point,
+      guard_level: 0,
+      fans_medal_level: 0,
+      fans_medal_name: '',
+      fans_medal_wearing_status: false,
+    }
+    void dispatchTrigger(
+      TriggerType.POINT_REDEEM,
+      syntheticEvent,
+      { pointOrder: order },
+      { skipUserFilters: order.buyerUid <= 0 },
+    )
+  }
+
+  async function registerRealtimeListeners() {
     if (userEventsRegistered) return
     userEventsRegistered = true
     onUserEvent<CheckInHubEvent>('CheckInResult', onCheckInResult)
@@ -175,21 +238,54 @@ export function createRealtimeActions({
     })
     void syncSongRequestChanges()
     void syncQueueChanges()
-    console.log('[AutoAction] Hub 事件监听器已注册.')
-  }
-
-  function onCheckInResult(payload: CheckInHubEvent) {
-    checkInModule.processCheckInResult(payload, runtimeState.value)
-  }
-
-  function onPointOrderRedeemed(payload: PointOrderRedeemedHubEvent) {
-    if (!enabledTriggerTypes.value?.[TriggerType.POINT_REDEEM]) return
-    pointRedeemModule.processPointRedeem(payload, autoActions.value, runtimeState.value)
   }
 
   function resetRealtimeRegistration() {
     userEventsRegistered = false
   }
 
-  return { registerCheckInResultListener, resetRealtimeRegistration }
+  return {
+    registerRealtimeListeners,
+    resetRealtimeRegistration,
+    onCheckInResult,
+    onPointOrderRedeemed,
+  }
+}
+
+function buildSongSyntheticEvent(songEvent: ReturnType<typeof normalizeSongRequestEvent>): EventModel {
+  return {
+    type: EventDataTypes.Message,
+    uname: songEvent.requester,
+    uface: '',
+    uid: songEvent.requesterUid,
+    open_id: songEvent.requesterOpenId,
+    ouid: songEvent.requesterOpenId || String(songEvent.requesterUid || ''),
+    msg: songEvent.name,
+    time: Math.floor(songEvent.timestamp / 1000),
+    num: 1,
+    price: songEvent.price,
+    guard_level: 0,
+    fans_medal_level: 0,
+    fans_medal_name: '',
+    fans_medal_wearing_status: false,
+  }
+}
+
+function buildQueueSyntheticEvent(queueEvent: ReturnType<typeof normalizeQueueJoinEvent>): EventModel {
+  return {
+    type: EventDataTypes.Message,
+    uname: queueEvent.userName,
+    uface: '',
+    uid: queueEvent.uid,
+    open_id: queueEvent.openId,
+    ouid: queueEvent.openId || String(queueEvent.uid || ''),
+    msg: queueEvent.content || queueEvent.names,
+    time: Math.floor(queueEvent.timestamp / 1000),
+    num: queueEvent.count,
+    price: 0,
+    guard_level: 0,
+    fans_medal_level: 0,
+    fans_medal_name: '',
+    fans_medal_wearing_status: false,
+  }
 }

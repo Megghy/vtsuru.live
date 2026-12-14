@@ -10,6 +10,7 @@ import {
   createTianxuanLottery,
   type TianxuanStatusInfo,
 } from '@/apps/client/api/bili-tianxuan'
+import { useAutoAction } from '@/apps/client/store/useAutoAction'
 import { useBatchPrivateMessageQueue } from '@/apps/client/store/useBatchPrivateMessageQueue'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { Badge } from '@/shared/ui/badge'
@@ -33,6 +34,7 @@ interface TianxuanPreset {
 }
 
 const account = useAccount()
+const autoAction = useAutoAction()
 const pmQueue = useBatchPrivateMessageQueue()
 const roomId = computed(() => account.value?.biliRoomId ?? 0)
 
@@ -98,6 +100,9 @@ async function refreshStatus() {
   checking.value = true
   try {
     activeStatus.value = await checkTianxuanStatus(roomId.value)
+    const st = activeStatus.value
+    const isRunning = Boolean(st && st.status === 1 && (st.timeLeft ?? 0) > 0)
+    autoAction.setTianXuanActive(isRunning, st?.timeLeft)
   } catch (err) {
     toast.error('查询天选状态失败', { description: err instanceof Error ? err.message : String(err) })
   } finally {

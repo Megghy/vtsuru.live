@@ -35,6 +35,7 @@ export default class LocalRpcClient extends DanmakuEventEmitter {
       this.rpcClient = await connectLocalFetcher(
         { onDanmakuEvent: (eventName, data) => this.emitModel(eventName, data) },
         () => this.onDisconnected(),
+        health.port != null ? { port: health.port } : undefined,
       )
       await this.rpcClient.rpc.danmakuSubscribe([...DANMAKU_EVENT_NAMES])
       this.state = 'connected'

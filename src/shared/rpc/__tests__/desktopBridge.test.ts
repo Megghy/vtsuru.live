@@ -177,7 +177,7 @@ describe('internalActionRegistry & desktopBridge', () => {
         json: { ok: true },
       })),
       createStreamProxy: vi.fn(async () => ({
-        url: 'http://127.0.0.1:29304/proxy?sid=abc&token=tok',
+        url: 'http://127.0.0.1:19304/proxy?sid=abc&token=tok',
         expiresAt: Date.now() + 60_000,
       })),
       fsGetAuthorizedDirs: vi.fn(async () => ['D:\\Music']),
@@ -207,7 +207,7 @@ describe('internalActionRegistry & desktopBridge', () => {
     expect(rpcStub.httpRequest).toHaveBeenCalledTimes(1)
 
     const proxyRes = await desktopCreateStreamProxy({ biliDash: { bvid: 'BV1xx411c7mD', cid: 123 } })
-    expect(proxyRes.url).toContain('127.0.0.1:29304')
+    expect(proxyRes.url).toContain('127.0.0.1:19304')
 
     expect(await desktopFsGetDirs('music')).toEqual(['D:\\Music'])
     expect(await desktopInvokeInternal('bili.getJson', { url: 'https://api.bilibili.com/x/test' })).toEqual({ live: 1 })

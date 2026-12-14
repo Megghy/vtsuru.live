@@ -46,6 +46,9 @@ const TRIGGER_LABELS: Partial<Record<TriggerType, string>> = {
   [TriggerType.SONG_START]: '开始演唱',
   [TriggerType.QUEUE_JOIN]: '观众入队',
   [TriggerType.QUEUE_NEXT_BATCH]: '新一队上车',
+  [TriggerType.CHECK_IN_SUCCESS]: '签到成功',
+  [TriggerType.CHECK_IN_DUPLICATE]: '重复签到',
+  [TriggerType.MANUAL_SHORTCUT]: '手动 / 快捷键',
   [TriggerType.LIVE_START]: '开播触发',
   [TriggerType.LIVE_END]: '下播触发',
   [TriggerType.DANMAKU_DISCONNECTED]: '弹幕断连',
@@ -374,6 +377,9 @@ const clientDynamicItems = computed<CommandItem[]>(() => {
   for (const action of autoActionStore.autoActions) {
     const triggerLabel = TRIGGER_LABELS[action.triggerType] ?? action.triggerType
     const ruleKeywords = action.triggerConfig?.keywords ?? []
+    const stepTemplates = (action.steps ?? [])
+      .map((s) => (s.kind === 'action' ? s.template ?? '' : ''))
+      .filter(Boolean)
     const descParts = [triggerLabel]
     if (ruleKeywords.length > 0) {
       descParts.push(`关键词: ${ruleKeywords.slice(0, 3).join(', ')}`)
@@ -395,16 +401,32 @@ const clientDynamicItems = computed<CommandItem[]>(() => {
         triggerLabel,
         action.name,
         action.description ?? '',
-        action.template ?? '',
+        ...stepTemplates,
         ...ruleKeywords,
       ].filter(Boolean),
       icon: Zap,
       run: () =>
         router.push({
           name: 'client-auto-action-manage',
-          query: { tab: action.triggerType, edit: action.id },
+          query: { edit: action.id },
         }),
     })
+    if (action.enabled && action.triggerType === TriggerType.MANUAL_SHORTCUT) {
+      items.push({
+        id: `auto-action-run-${action.id}`,
+        group: '立即执行自动操作',
+        scope: 'dynamic',
+        label: `立即执行：${action.name || '未命名规则'}`,
+        description: action.description || '手动触发自动操作规则',
+        keywords: ['run', 'trigger', '执行', '自动操作', action.name, action.triggerConfig?.rpcEventKey ?? ''].filter(
+          Boolean,
+        ),
+        icon: Zap,
+        run: () => {
+          void autoActionStore.triggerManualRule(action.id, 'command')
+        },
+      })
+    }
   }
 
   return items

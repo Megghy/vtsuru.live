@@ -227,7 +227,7 @@ const rpcMethodsSummary = [
           <CardHeader class="p-3 border-b flex flex-row items-center justify-between gap-2">
             <div class="flex items-center gap-2">
               <Plug class="size-4 text-primary" />
-              <CardTitle>本地 RPC 桥接能力 (127.0.0.1:29304)</CardTitle>
+              <CardTitle>本地 RPC 桥接能力 (127.0.0.1:{{ rpcServer.port }})</CardTitle>
             </div>
             <Badge
               :variant="rpcServer.running ? 'success' : 'secondary'"

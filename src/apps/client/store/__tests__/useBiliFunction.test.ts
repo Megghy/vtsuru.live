@@ -93,38 +93,23 @@ vi.mock('../autoAction/utils/historyLogger', () => ({
   HistoryType: { DANMAKU: 'danmaku', PRIVATE_MSG: 'private_msg', COMMAND: 'command' },
 }))
 
-import { executeActions } from '../autoAction/actionUtils'
-import { ActionType, Priority, TriggerType } from '../autoAction/types'
-import type { AutoActionItem, RuntimeState } from '../autoAction/types'
+import { executeSingleRule } from '../autoAction/flowEngine'
+import { createActionStep, createDefaultRule } from '../autoAction/migration'
+import { ActionType, TriggerType } from '../autoAction/types'
+import { createDefaultRuntimeState } from '../autoAction/utils'
 import { useBiliAccountManager } from '../useBiliAccountManager'
 import { formatDanmakuSoftReject, useBiliFunction } from '../useBiliFunction'
 
-function makeDanmakuAction(): AutoActionItem {
-  return {
-    id: 'checkin-dup',
-    name: '重复签到回复',
-    enabled: true,
-    triggerType: TriggerType.DANMAKU,
-    actionType: ActionType.SEND_DANMAKU,
-    template: '@测试用户 你今天已经签到过了！',
-    ignoreCooldown: true,
-    priority: Priority.NORMAL,
-    triggerConfig: {},
-    actionConfig: { delaySeconds: 0, cooldownSeconds: 0 },
-    logicalExpression: '',
-    executeCommand: '',
-  }
-}
-
-function makeRuntimeState(): RuntimeState {
-  return {
-    lastExecutionTime: {},
-    scheduledTimers: {},
-    timerStartTimes: {},
-    globalTimerStartTime: null,
-    aggregatedEvents: {},
-    sentGuardPms: {},
-  } as RuntimeState
+function makeDanmakuRule() {
+  const rule = createDefaultRule(TriggerType.DANMAKU)
+  rule.id = 'checkin-dup'
+  rule.name = '重复签到回复'
+  rule.enabled = true
+  rule.triggerConfig.keywords = ['签到']
+  const step = createActionStep(ActionType.SEND_DANMAKU)
+  step.template = '@测试用户 你今天已经签到过了！'
+  rule.steps = [step]
+  return rule
 }
 
 describe('useBiliFunction 弹幕发送与错误透传', () => {
@@ -236,7 +221,7 @@ describe('useBiliFunction 弹幕发送与错误透传', () => {
     expect(mocks.tauriFetch).not.toHaveBeenCalled()
   })
 
-  it('executeActions 应把底层真实失败原因写入历史记录与错误提示，而非硬编码发送失败', async () => {
+  it('executeSingleRule 应把底层真实失败原因写入历史记录与错误提示，而非硬编码发送失败', async () => {
     const accountManager = useBiliAccountManager()
     await accountManager.init()
     await accountManager.addOrUpdateAccount('DedeUserID=10001; SESSDATA=sess1; bili_jct=csrf1')
@@ -248,31 +233,52 @@ describe('useBiliFunction 弹幕发送与错误透传', () => {
     })
 
     const biliFunc = useBiliFunction()
-    executeActions(
-      [makeDanmakuAction()],
-      { uid: 99, uname: '测试用户', msg: '签到' } as EventModel,
-      TriggerType.DANMAKU,
-      21452505,
-      makeRuntimeState(),
-      { sendLiveDanmaku: biliFunc.sendLiveDanmakuWithResult },
-    )
-
-    await vi.waitFor(() => {
-      expect(mocks.logDanmakuHistory).toHaveBeenCalledWith(
-        'checkin-dup',
-        '重复签到回复',
-        '@测试用户 你今天已经签到过了！',
-        21452505,
-        false,
-        'HTTP 412 (-412 - request was banned)',
-      )
+    await executeSingleRule(makeDanmakuRule(), {
+      event: { uid: 99, uname: '测试用户', msg: '签到' } as EventModel,
+      roomId: 21452505,
+      runtimeState: createDefaultRuntimeState(),
+      handlers: {
+        sendLiveDanmaku: (rid, msg, accountId) =>
+          biliFunc.sendLiveDanmakuWithResult(rid, msg, undefined, undefined, undefined, accountId),
+      },
     })
 
+    expect(mocks.logDanmakuHistory).toHaveBeenCalledWith(
+      'checkin-dup',
+      '重复签到回复',
+      '@测试用户 你今天已经签到过了！',
+      21452505,
+      false,
+      'HTTP 412 (-412 - request was banned)',
+      TriggerType.DANMAKU,
+    )
+
     expect(mocks.toastError).toHaveBeenCalledWith(
-      '自动回复发送失败',
+      '自动弹幕发送失败',
       expect.objectContaining({
         description: 'HTTP 412 (-412 - request was banned)｜@测试用户 你今天已经签到过了！',
       }),
     )
+  })
+
+  it('sendLiveDanmakuWithResult 支持通过 accountId 参数按步覆盖发送账号', async () => {
+    const accountManager = useBiliAccountManager()
+    await accountManager.init()
+    await accountManager.addOrUpdateAccount('DedeUserID=10001; SESSDATA=main_sess; bili_jct=main_csrf')
+    await accountManager.addOrUpdateAccount('DedeUserID=20002; SESSDATA=bot_sess; bili_jct=bot_csrf')
+    await accountManager.setDanmakuAccount('20002')
+
+    mocks.tauriFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ code: 0, msg: '', message: '' }),
+    })
+
+    const biliFunc = useBiliFunction()
+    const res = await biliFunc.sendLiveDanmakuWithResult(21452505, '主号直发', undefined, undefined, undefined, 'main')
+    expect(res).toEqual({ ok: true })
+    const [, init] = mocks.tauriFetch.mock.calls[0]
+    expect(init.headers.Cookie).toBe('DedeUserID=10001; SESSDATA=main_sess; bili_jct=main_csrf')
+    expect(init.body).toContain('csrf=main_csrf')
   })
 })

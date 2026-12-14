@@ -1,6 +1,6 @@
 import { isTauri } from '@/shared/config'
 
-import type { AutoActionItem } from '../types'
+import type { ActionStepConfig } from '../types'
 
 const REMOTE_OR_VIRTUAL_SCHEME = /^(?:https?:|blob:|data:|asset:|tauri:)/i
 
@@ -15,16 +15,16 @@ export async function resolveAudioPlayUrl(source: string): Promise<string> {
   return trimmed
 }
 
-export async function executePlayAudio(action: AutoActionItem): Promise<string> {
-  const source = action.actionConfig.audioSource?.trim()
+export async function executePlayAudioConfig(cfg: ActionStepConfig): Promise<string> {
+  const source = cfg.audioSource?.trim()
   if (!source) {
-    throw new Error(`PLAY_AUDIO 缺少音效地址: ${action.name || action.id}`)
+    throw new Error('PLAY_AUDIO 缺少音效地址')
   }
 
   const resolvedUrl = await resolveAudioPlayUrl(source)
-  const rawVolume = action.actionConfig.audioVolume ?? 0.8
+  const rawVolume = cfg.audioVolume ?? 0.8
   const volume = Number.isFinite(rawVolume) ? Math.min(1, Math.max(0, rawVolume)) : 0.8
-  const waitForEnd = action.actionConfig.audioWaitForEnd ?? false
+  const waitForEnd = cfg.audioWaitForEnd ?? false
 
   const audio = new Audio(resolvedUrl)
   audio.volume = volume

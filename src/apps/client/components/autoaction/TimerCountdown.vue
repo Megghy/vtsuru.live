@@ -4,7 +4,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
 import { TriggerType, useAutoAction } from '@/apps/client/store/useAutoAction'
 import { Badge } from '@/shared/ui/badge'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 
 const props = defineProps<{
   actionId: string
@@ -111,29 +111,22 @@ const isCountingDown = computed(() => {
   const timerInfo = getTimerInfo()
   return Boolean(timerInfo && timerInfo.remainingMs > 0)
 })
+
+const tooltipText = computed(() => {
+  if (isCountingDown.value) return `距离下次触发还剩 ${remainingSecondsDisplay.value}`
+  return targetAction.value?.triggerConfig.useGlobalTimer ? '等待全局计时器触发' : '独立计时器未启动'
+})
 </script>
 
 <template>
-  <div class="timer-countdown inline-flex items-center">
-    <TooltipProvider>
-      <Tooltip>
-        <TooltipTrigger as-child>
-          <Badge
-            :variant="isCountingDown ? 'default' : 'secondary'"
-            size="sm"
-            class="min-w-[78px] font-mono tabular-nums flex-center gap-1 cursor-default"
-          >
-            <Clock class="size-3.5" />
-            <span class="font-bold">{{ remainingSecondsDisplay }}</span>
-          </Badge>
-        </TooltipTrigger>
-        <TooltipContent>
-          <div v-if="isCountingDown">距离下次触发还剩 {{ remainingSecondsDisplay }}</div>
-          <div v-else>
-            {{ targetAction?.triggerConfig.useGlobalTimer ? '正在等待全局计时器触发' : '独立计时器未启动或已停止' }}
-          </div>
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
-  </div>
+  <SimpleTooltip :content="tooltipText">
+    <Badge
+      :variant="isCountingDown ? 'default' : 'secondary'"
+      size="xs"
+      class="font-mono tabular-nums inline-flex items-center gap-1 cursor-default"
+    >
+      <Clock class="size-3" />
+      <span>{{ remainingSecondsDisplay }}</span>
+    </Badge>
+  </SimpleTooltip>
 </template>

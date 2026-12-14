@@ -8488,6 +8488,58 @@
         ]
       }
     },
+    "/api/history/client-sync": {
+      "post": {
+        "tags": [
+          "History"
+        ],
+        "operationId": "postApiHistoryClientSync",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientHistorySyncRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientHistorySyncRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientHistorySyncRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfInt32"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfInt32"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfInt32"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
     "/api/history/fans": {
       "get": {
         "tags": [
@@ -32033,6 +32085,147 @@
         },
         "additionalProperties": false
       },
+      "ClientHistorySyncRequest": {
+        "type": "object",
+        "properties": {
+          "biliUid": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "videoViews": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "articleViews": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "videoLikes": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "spaceLikeNum": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "videoCoins": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "videoFavs": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "videoReplies": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "videoDanmaku": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "videoShares": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "elecMonthCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "elecTotalCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "fansClubCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "fansClubMedalStatus": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "guardExpiring7dCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "guardExpiring30dCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "pandect": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClientPandectPoint"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ClientPandectPoint": {
+        "required": [
+          "dateKey"
+        ],
+        "type": "object",
+        "properties": {
+          "dateKey": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "views": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "likes": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "coins": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "favs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "replies": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "shares": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "elec": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "CompleteAccountBiliAuthRequest": {
         "required": [
           "proof",
@@ -42125,7 +42318,12 @@
           "fan",
           "guard",
           "upstat",
-          "like"
+          "like",
+          "dailySnapshots",
+          "liveEvents",
+          "reservations",
+          "dailySnapshotUpdateAt",
+          "creatorSyncAt"
         ],
         "type": "object",
         "properties": {
@@ -42140,6 +42338,32 @@
           },
           "like": {
             "$ref": "#/components/schemas/ResponseAllHistorySingleModel"
+          },
+          "dailySnapshots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResponseDailySnapshotModel"
+            }
+          },
+          "liveEvents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResponseHistoryLiveEventModel"
+            }
+          },
+          "reservations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResponseReservationTrendModel"
+            }
+          },
+          "dailySnapshotUpdateAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "creatorSyncAt": {
+            "type": "integer",
+            "format": "int64"
           }
         },
         "additionalProperties": false
@@ -42909,6 +43133,174 @@
         },
         "additionalProperties": false
       },
+      "ResponseDailySnapshotModel": {
+        "required": [
+          "time"
+        ],
+        "type": "object",
+        "properties": {
+          "time": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "likeNum": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "archiveCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "articleCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "guardTotal": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "governorCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "admiralCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "captainCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "guardJoinedCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "guardLeftCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "guardAvgAccompanyDays": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "guardExpiring7dCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "guardExpiring30dCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "fansClubCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "fansClubMedalStatus": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "elecMonthCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "elecTotalCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "videoViews": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "articleViews": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "videoLikes": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "videoCoins": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "videoFavs": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "videoReplies": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "videoDanmaku": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "videoShares": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "creatorIncrViews": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "creatorIncrLikes": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "creatorIncrCoins": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "creatorIncrFavs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "creatorIncrReplies": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "creatorIncrShares": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "creatorIncrElec": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "ResponseDeleteGoodsCategoryResult": {
         "required": [
           "deletedCategoryIds",
@@ -43447,6 +43839,52 @@
             "type": "integer",
             "format": "int32",
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResponseHistoryLiveEventModel": {
+        "required": [
+          "id",
+          "startTime",
+          "title",
+          "area",
+          "durationMinutes",
+          "danmakuCount",
+          "totalIncome"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startTime": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "stopTime": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "title": {
+            "type": "string"
+          },
+          "area": {
+            "type": "string"
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "danmakuCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalIncome": {
+            "type": "number",
+            "format": "double"
           }
         },
         "additionalProperties": false
@@ -46788,6 +47226,53 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/QueueRankItem"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResponseReservationPointModel": {
+        "required": [
+          "time",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "time": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResponseReservationTrendModel": {
+        "required": [
+          "sid",
+          "title",
+          "planStart",
+          "points"
+        ],
+        "type": "object",
+        "properties": {
+          "sid": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          },
+          "planStart": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResponseReservationPointModel"
             }
           }
         },
@@ -55459,7 +55944,8 @@
           "showAuthor",
           "showDescription",
           "showPrice",
-          "hideWhenEmpty"
+          "hideWhenEmpty",
+          "enableKaraokeWorkbench"
         ],
         "type": "object",
         "properties": {
@@ -55639,6 +56125,9 @@
             "type": "boolean"
           },
           "hideWhenEmpty": {
+            "type": "boolean"
+          },
+          "enableKaraokeWorkbench": {
             "type": "boolean"
           }
         },

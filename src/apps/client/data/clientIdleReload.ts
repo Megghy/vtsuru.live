@@ -23,7 +23,7 @@ import {
 import { setStaleChunkReloadGuard } from '@/shared/services/staleChunkReload'
 import { persistedFlush } from '@/shared/storage/persist'
 
-import { getPendingDelayedAutoActionCount } from '../store/autoAction/actionUtils'
+import { getPendingDelayedAutoActionCount } from '../store/autoAction/stepExecutor'
 import { useBatchPrivateMessageQueue } from '../store/useBatchPrivateMessageQueue'
 import { useClientBackup } from '../store/useClientBackup'
 import { useLiveRoutine } from '../store/useLiveRoutine'

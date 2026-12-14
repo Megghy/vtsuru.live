@@ -379,7 +379,20 @@ export const CLIENT_EVENT_NAMES = [
   'onMusicHostChanged',
 ] as const
 
-/** 本地 RPC 服务监听端口 (须与 Rust rpc_server.rs 的 RPC_PORT 保持一致) */
-export const RPC_PORT = 29304
-export const RPC_HEALTH_URL = `http://127.0.0.1:${RPC_PORT}/health`
-export const RPC_WS_URL = `ws://127.0.0.1:${RPC_PORT}/rpc`
+/** 本地 RPC 服务主监听端口 (须与 Rust rpc_server.rs 的 RPC_PORT 保持一致) */
+export const RPC_PORT = 19304
+/** 旧版客户端历史 RPC 监听端口 (未升级客户端时自动回退兼容) */
+export const LEGACY_RPC_PORT = 29304
+/** 前端按优先级探测与连接的本地 RPC 端口列表 */
+export const RPC_PORTS = [RPC_PORT, LEGACY_RPC_PORT] as const
+
+export function getRpcHealthUrl(port: number = RPC_PORT): string {
+  return `http://127.0.0.1:${port}/health`
+}
+
+export function getRpcWsUrl(port: number = RPC_PORT): string {
+  return `ws://127.0.0.1:${port}/rpc`
+}
+
+export const RPC_HEALTH_URL = getRpcHealthUrl(RPC_PORT)
+export const RPC_WS_URL = getRpcWsUrl(RPC_PORT)

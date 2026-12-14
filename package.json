@@ -23,6 +23,7 @@
     "build:emails": "bun scripts/build-emails.mjs"
   },
   "dependencies": {
+    "@dagrejs/dagre": "^3.1.5",
     "@ffmpeg/ffmpeg": "^0.12.15",
     "@ffmpeg/util": "^0.12.2",
     "@fingerprintjs/fingerprintjs": "^5.3.0",
@@ -67,6 +68,7 @@
     "@vue/typescript-plugin": "^3.3.14",
     "@vueuse/core": "^15.0.0",
     "@vueuse/router": "^15.0.0",
+    "@xyflow/vue": "^2.1.0",
     "@zumer/snapdom": "^3.3.6",
     "birpc": "^4.2.0",
     "cap-widget": "^0.1.58",
