@@ -6,6 +6,7 @@ import { useRouter } from 'vue-router'
 
 import AccountPageHeader from '@/apps/account/components/AccountPageHeader.vue'
 import QuestionBoxFollowUpComposer from '@/apps/manage/components/question-box/QuestionBoxFollowUpComposer.vue'
+import RichMessageText from '@/shared/components/RichMessageText.vue'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader } from '@/shared/ui/card'
@@ -270,9 +271,10 @@ onMounted(() => {
               </SimpleTooltip>
             </div>
 
-            <p class="text-sm text-foreground leading-relaxed m-0 whitespace-pre-wrap break-words">
-              {{ entry.question?.message }}
-            </p>
+            <RichMessageText
+              :text="entry.question?.message"
+              message-class="text-sm text-foreground leading-relaxed"
+            />
 
             <div
               v-if="entry.questionImages && entry.questionImages.length > 0"
@@ -313,9 +315,10 @@ onMounted(() => {
                   </span>
                 </SimpleTooltip>
               </div>
-              <p class="text-xs text-foreground leading-relaxed m-0 whitespace-pre-wrap break-words">
-                {{ entry.answer.message }}
-              </p>
+              <RichMessageText
+                :text="entry.answer.message"
+                message-class="text-xs text-foreground leading-relaxed"
+              />
               <div
                 v-if="entry.answerImages && entry.answerImages.length > 0"
                 class="flex items-center gap-2 flex-wrap pt-1"

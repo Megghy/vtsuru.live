@@ -6,6 +6,7 @@ import { computed, ref } from 'vue'
 
 import type { ResponseQAInfoToTarget } from '@/api/generated/model'
 import QuestionThreadContext from '@/domains/question-box/QuestionThreadContext.vue'
+import RichMessageText from '@/shared/components/RichMessageText.vue'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardFooter, CardHeader } from '@/shared/ui/card'
@@ -281,17 +282,20 @@ function formatExact(time: number) {
           />
         </div>
 
-        <div
-          class="question-item__message text-foreground leading-relaxed whitespace-pre-wrap break-words"
-          :class="{ 'line-clamp-4': shouldClampMessage && !showFullMessage }"
-          :style="{
+        <RichMessageText
+          :text="message"
+          :disabled="isViolation && !showContent"
+          :message-class="
+            shouldClampMessage && !showFullMessage
+              ? 'question-item__message text-foreground leading-relaxed line-clamp-4'
+              : 'question-item__message text-foreground leading-relaxed'
+          "
+          :message-style="{
             filter: isViolation && !showContent ? 'blur(3.7px)' : '',
             cursor: isViolation && !showContent ? 'pointer' : '',
           }"
           @click="isViolation ? (showContent = !showContent) : null"
-        >
-          {{ message }}
-        </div>
+        />
 
         <Button
           v-if="shouldClampMessage"
@@ -323,9 +327,10 @@ function formatExact(time: number) {
                 已编辑
               </span>
             </div>
-            <p class="m-0 text-xs text-foreground leading-relaxed whitespace-pre-wrap break-words">
-              {{ item.answer.message }}
-            </p>
+            <RichMessageText
+              :text="item.answer.message"
+              message-class="text-xs text-foreground leading-relaxed"
+            />
             <div
               v-if="item.answerImages && item.answerImages.length > 0"
               class="flex items-center gap-2 flex-wrap pt-1"

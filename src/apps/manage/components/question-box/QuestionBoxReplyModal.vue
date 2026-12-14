@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import QuestionThreadContext from '@/domains/question-box/QuestionThreadContext.vue'
 import AssistantTriggerButton from '@/domains/assistant/components/AssistantTriggerButton.vue'
+import RichMessageText from '@/shared/components/RichMessageText.vue'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { ImagePreview } from '@/shared/ui/image-preview'
@@ -179,9 +180,13 @@ onBeforeUnmount(revokePendingImages)
           />
 
           <div
-            class="p-3 rounded-lg bg-muted/40 text-xs text-foreground whitespace-pre-wrap break-words max-h-36 overflow-y-auto scrollbar-thin border border-border"
+            class="p-3 rounded-lg bg-muted/40 text-xs text-foreground max-h-44 overflow-y-auto scrollbar-thin border border-border"
           >
-            {{ useQB.currentQuestion.question?.message }}
+            <RichMessageText
+              :text="useQB.currentQuestion.question?.message"
+              compact-links
+              message-class="text-xs text-foreground leading-relaxed"
+            />
           </div>
 
           <div

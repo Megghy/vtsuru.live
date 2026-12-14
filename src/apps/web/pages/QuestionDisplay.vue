@@ -25,7 +25,9 @@ import type { ResponseQAInfoToTarget, SettingQuestionDisplay } from '@/api/gener
 import QuestionBoxReplyModal from '@/apps/manage/components/question-box/QuestionBoxReplyModal.vue'
 import QuestionDisplayQueue from '@/apps/web/components/question-display/QuestionDisplayQueue.vue'
 import QuestionDisplayStylePanel from '@/apps/web/components/question-display/QuestionDisplayStylePanel.vue'
+import ExtractedLinksBar from '@/shared/components/ExtractedLinksBar.vue'
 import QuestionDisplayCard from '@/shared/components/QuestionDisplayCard.vue'
+import { extractMessageLinks } from '@/shared/utils/messageLinks'
 import { useUnsavedChangesGuard } from '@/shared/composables/useUnsavedChangesGuard'
 import { CURRENT_HOST } from '@/shared/config'
 import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
@@ -154,6 +156,9 @@ const filteredQuestions = computed(() => {
 
 const currentImages = computed(() =>
   (questionBox.displayQuestion?.questionImages ?? []).filter((img) => Boolean(img?.path)),
+)
+const currentQuestionLinks = computed(() =>
+  extractMessageLinks(questionBox.displayQuestion?.question?.message),
 )
 
 const syncStatusText = computed(() => {
@@ -713,6 +718,17 @@ onBeforeUnmount(() => {
               <TooltipContent>拖动调整 OBS 画布大小</TooltipContent>
             </Tooltip>
           </div>
+        </div>
+
+        <div
+          v-if="currentQuestionLinks.length > 0"
+          class="flex items-center gap-2 flex-wrap px-3 py-2 bg-card/85 border-t border-border/80 text-xs"
+        >
+          <span class="text-[11px] text-muted-foreground shrink-0">提问中的链接（仅本地操作，不投屏）：</span>
+          <ExtractedLinksBar
+            :links="currentQuestionLinks"
+            compact
+          />
         </div>
 
         <footer class="stage-actions flex-between gap-2 flex-wrap p-3 bg-card border-t border-border text-xs">

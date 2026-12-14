@@ -18,6 +18,7 @@ import { computed, onMounted, ref } from 'vue'
 
 import { useAccount } from '@/api/account'
 import type { ResponseQAInfoToTarget } from '@/api/generated/model'
+import RichMessageText from '@/shared/components/RichMessageText.vue'
 import { CURRENT_HOST } from '@/shared/config'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -201,9 +202,11 @@ onMounted(() => {
             <span class="ml-auto tabular-nums shrink-0">{{ formatTime(item.sendAt) }}</span>
           </div>
 
-          <div class="text-xs text-foreground leading-relaxed whitespace-pre-wrap break-words">
-            {{ item.question?.message }}
-          </div>
+          <RichMessageText
+            :text="item.question?.message"
+            compact-links
+            message-class="text-xs text-foreground leading-relaxed"
+          />
 
           <div class="flex items-center gap-1 pt-1 border-t border-border/60">
             <Button

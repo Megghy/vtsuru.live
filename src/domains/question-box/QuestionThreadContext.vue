@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ResponseQAInfo } from '@/api/generated/model'
+import RichMessageText from '@/shared/components/RichMessageText.vue'
 
 defineProps<{
   items: ResponseQAInfo[]
@@ -14,15 +15,25 @@ defineProps<{
       :key="entry.id"
       class="space-y-1"
     >
-      <p class="m-0 text-muted-foreground whitespace-pre-wrap break-words">
-        <span class="font-medium">{{ index === 0 ? '原提问' : `追问 ${index}` }}：</span>{{ entry.question.message }}
-      </p>
-      <p
+      <div class="space-y-0.5 text-muted-foreground">
+        <span class="font-medium">{{ index === 0 ? '原提问' : `追问 ${index}` }}：</span>
+        <RichMessageText
+          :text="entry.question.message"
+          compact-links
+          message-class="text-muted-foreground"
+        />
+      </div>
+      <div
         v-if="entry.answer"
-        class="m-0 text-foreground/80 whitespace-pre-wrap break-words"
+        class="space-y-0.5 text-foreground/80"
       >
-        <span class="font-medium">{{ answerLabel }}：</span>{{ entry.answer.message }}
-      </p>
+        <span class="font-medium">{{ answerLabel }}：</span>
+        <RichMessageText
+          :text="entry.answer.message"
+          compact-links
+          message-class="text-foreground/80"
+        />
+      </div>
     </li>
   </ol>
 </template>

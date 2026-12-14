@@ -7,6 +7,7 @@ import { ref, watch } from 'vue'
 import type { ResponseQAInfo, ResponseUserInfo } from '@/api/generated/model'
 import { postApiQaLike } from '@/api/generated/qa/qa'
 import { AVATAR_URL } from '@/shared/config'
+import RichMessageText from '@/shared/components/RichMessageText.vue'
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -118,9 +119,11 @@ async function toggleLike() {
       </Button>
     </div>
 
-    <p class="m-0 mt-2 text-[15px] leading-relaxed break-words whitespace-pre-wrap">
-      {{ item.question.message }}
-    </p>
+    <RichMessageText
+      :text="item.question.message"
+      class="mt-2"
+      message-class="text-[15px] leading-relaxed"
+    />
 
     <div
       v-if="item.questionImages?.length"
@@ -173,9 +176,11 @@ async function toggleLike() {
           {{ formatRelativeTime(item.answer.createdAt) }}
         </span>
       </div>
-      <p class="m-0 mt-2 text-sm leading-relaxed break-words whitespace-pre-wrap">
-        {{ item.answer.message }}
-      </p>
+      <RichMessageText
+        :text="item.answer.message"
+        class="mt-2"
+        message-class="text-sm leading-relaxed"
+      />
       <div
         v-if="item.answerImages?.length"
         class="grid grid-cols-[repeat(auto-fill,minmax(110px,1fr))] gap-2 mt-2.5 @[max-width:480px]:grid-cols-2"

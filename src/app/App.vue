@@ -7,6 +7,7 @@ import AppBootstrapGate from '@/app/components/AppBootstrapGate.vue'
 import AppDialogHost from '@/app/components/AppDialogHost.vue'
 import GlobalCommandPalette from '@/app/components/GlobalCommandPalette.vue'
 import GlobalLoadingBar from '@/app/components/GlobalLoadingBar.vue'
+import MessageLinkPreviewHost from '@/shared/components/MessageLinkPreviewHost.vue'
 import { useAssistantStore } from '@/domains/assistant/store/useAssistantStore'
 import { applyThemeCssVars, buildSiteTokens, getThemeCssVars } from '@/shared/config/theme'
 import { provideThemeScope } from '@/shared/config/theme/scope'
@@ -100,6 +101,7 @@ watchEffect(() => {
         </template>
       </Suspense>
       <AppDialogHost />
+      <MessageLinkPreviewHost v-if="layout !== 'obs'" />
       <GlobalCommandPalette :disabled="layout === 'obs'" />
       <AssistantModal v-if="layout !== 'obs' && isLoggedIn && assistantStore.hasOpened" />
       <Toaster
