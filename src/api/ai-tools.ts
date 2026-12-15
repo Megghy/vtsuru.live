@@ -240,6 +240,38 @@ export function getLiveTranscriptStatus(
   )
 }
 
+export interface LiveTranscriptActiveSegmentItem {
+  index: number
+  startMs: number
+  endMs: number
+  text: string
+  language: string | null
+}
+
+export interface LiveTranscriptActiveSegmentsView extends LiveTranscriptTaskStatusView {
+  lastIndex: number
+  segments: LiveTranscriptActiveSegmentItem[]
+}
+
+export function getLiveTranscriptActiveSegments(
+  liveId: string,
+  options?: { jobId?: string | null; sinceIndex?: number },
+  signal?: AbortSignal,
+): Promise<LiveTranscriptActiveSegmentsView> {
+  const qs = new URLSearchParams({ liveId })
+  if (options?.jobId) {
+    qs.set('jobId', options.jobId)
+  }
+  if (options?.sinceIndex && options.sinceIndex > 0) {
+    qs.set('sinceIndex', String(Math.floor(options.sinceIndex)))
+  }
+  return fetchEnvelope<LiveTranscriptActiveSegmentsView>(
+    `/api/live/transcript/active-segments?${qs.toString()}`,
+    { method: 'GET', signal },
+    '获取转写增量字幕失败',
+  )
+}
+
 export interface SentimentSummary {
   positive: number
   neutral: number

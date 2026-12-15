@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  ArrowDown,
   Copy as Copy24Regular,
   FileDown as DocumentArrowDown20Regular,
   FileText as DocumentText24Regular,
@@ -10,11 +11,13 @@ import {
 } from 'lucide-vue-next'
 import { useFileDialog } from '@vueuse/core'
 import { saveAs } from 'file-saver'
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 
 import {
+  getLiveTranscriptActiveSegments,
   getLiveTranscriptStatus,
-  getOfflineTranscriptJob,
+  type LiveTranscriptActiveSegmentItem,
+  type LiveTranscriptActiveSegmentsView,
   type LiveTranscriptTaskStatusView,
   type OfflineTranscriptJobView,
   submitOfflineTranscriptJob,
@@ -22,6 +25,7 @@ import {
 import { getApiLiveGetTranscriptSegments, getApiLiveGetTranscriptSessions } from '@/api/generated/live/live'
 import type { ResponseLiveTranscriptSegmentModel, ResponseLiveTranscriptSessionModel } from '@/api/generated/model'
 import { unwrapOk } from '@/api/query'
+import { getRealtimeBus, useRealtimeTopic } from '@/shared/realtime'
 import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
 import { Empty } from '@/shared/ui/empty'
@@ -34,15 +38,40 @@ import { Tag } from '@/shared/ui/tag'
 import { useMessage } from '@/shared/utils'
 
 import {
+  ACTIVE_TASK_PREVIEW_TRACK_ID,
+  applyTranscriptSegmentCorrections,
   buildTranscriptTracks,
   formatTranscriptProviderName,
+  markTranscriptSessionEnded,
+  mergeIncrementalSessionSegments,
   mergeTrackSegments,
   selectDefaultTranscriptTrack,
+  type TranscriptSegmentCorrectionItem,
   type TranscriptTrack,
+  upsertTranscriptSession,
 } from './transcriptTracks'
+
+interface TranscriptSegmentsAddedEvent {
+  liveId: string
+  sessionId: string
+  segments: ResponseLiveTranscriptSegmentModel[]
+}
+
+interface TranscriptSegmentsCorrectedEvent {
+  liveId: string
+  sessionId: string
+  segments: TranscriptSegmentCorrectionItem[]
+}
+
+interface TranscriptSessionEndedEvent {
+  liveId: string
+  sessionId: string
+  endedAt: number
+}
 
 const props = defineProps<{
   liveId: string
+  isLiveFinished?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -56,6 +85,12 @@ const error = ref<string>()
 const sessions = ref<ResponseLiveTranscriptSessionModel[]>([])
 const segments = ref<ResponseLiveTranscriptSegmentModel[]>([])
 const selectedTrackId = ref<string>()
+const rawSegmentsBySession = new Map<string, ResponseLiveTranscriptSegmentModel[]>()
+
+// 滚动容器与贴底自动跟随
+const scrollContainerRef = ref<HTMLElement | null>(null)
+const autoFollow = ref(true)
+const AUTO_FOLLOW_THRESHOLD_PX = 48
 
 // 搜索与说话人过滤
 const searchKeyword = ref('')
@@ -69,6 +104,7 @@ const offlinePollFailed = ref(false)
 let offlinePollTimer: number | undefined
 let offlineAbort: AbortController | null = null
 let offlinePollRetries = 0
+let offlinePollGen = 0
 const MAX_OFFLINE_POLL_RETRIES = 3
 
 const serverTask = ref<LiveTranscriptTaskStatusView | null>(null)
@@ -76,6 +112,163 @@ let serverTaskPollTimer: number | undefined
 let serverTaskAbort: AbortController | null = null
 let serverTaskPollRetries = 0
 let serverTaskPollGen = 0
+
+// HTTP 刷新飞行期间的实时事件缓冲，防止旧快照覆盖期间到达的 WS 增量与纠错
+type BufferedRealtimeOp =
+  | { seq: number; kind: 'session-started'; payload: ResponseLiveTranscriptSessionModel }
+  | { seq: number; kind: 'segments-added'; payload: TranscriptSegmentsAddedEvent }
+  | { seq: number; kind: 'segments-corrected'; payload: TranscriptSegmentsCorrectedEvent }
+  | { seq: number; kind: 'session-ended'; payload: TranscriptSessionEndedEvent }
+
+let inFlightLoadCount = 0
+let realtimeOpSeq = 0
+let pendingUnknownSessionId: string | null = null
+const inFlightRealtimeOps: BufferedRealtimeOp[] = []
+
+function recordInFlightOp(op: BufferedRealtimeOp) {
+  if (inFlightLoadCount <= 0) return
+  inFlightRealtimeOps.push(op)
+  if (inFlightRealtimeOps.length > 500) {
+    inFlightRealtimeOps.splice(0, inFlightRealtimeOps.length - 500)
+  }
+}
+
+function replayInFlightOpsSince(sinceSeq: number) {
+  for (const op of inFlightRealtimeOps) {
+    if (op.seq <= sinceSeq) continue
+    if (op.kind === 'session-started') {
+      applySessionStarted(op.payload)
+    } else if (op.kind === 'segments-added') {
+      const existed = sessions.value.some((s) => s.id === op.payload.sessionId)
+      if (!existed) {
+        pendingUnknownSessionId = op.payload.sessionId
+      } else {
+        applySegmentsAdded(op.payload, { allowSilentReload: false })
+      }
+    } else if (op.kind === 'segments-corrected') {
+      applySegmentsCorrected(op.payload)
+    } else if (op.kind === 'session-ended') {
+      applySessionEnded(op.payload)
+    }
+  }
+}
+
+function beginLoadFlight(): number {
+  inFlightLoadCount++
+  return realtimeOpSeq
+}
+
+function endLoadFlight() {
+  inFlightLoadCount = Math.max(0, inFlightLoadCount - 1)
+  if (inFlightLoadCount === 0) {
+    inFlightRealtimeOps.length = 0
+    const unknownSid = pendingUnknownSessionId
+    pendingUnknownSessionId = null
+    if (unknownSid && props.liveId && !sessions.value.some((s) => s.id === unknownSid)) {
+      void load(unknownSid, true, { silent: true })
+    }
+  }
+}
+
+// 后台离线/自动回放转写进行中的增量预览字幕
+const activePreviewJobId = ref<string | null>(null)
+const activePreviewLastIndex = ref(0)
+const activePreviewSegments = ref<ResponseLiveTranscriptSegmentModel[]>([])
+const activePreviewStartedAt = ref<number>(Date.now())
+
+// 实时 WebSocket 订阅（支持本人与管理员跨号查看）
+const transcriptTopic = computed(() => (props.liveId ? `live:transcript:${props.liveId.toLowerCase()}` : ''))
+const { on: onTranscriptEvent, status: realtimeStatus } = useRealtimeTopic(transcriptTopic)
+const realtimeBus = getRealtimeBus()
+
+function isSameLiveId(targetId: string | null | undefined): boolean {
+  return Boolean(targetId && props.liveId && targetId.toLowerCase() === props.liveId.toLowerCase())
+}
+
+function resetActivePreview() {
+  activePreviewJobId.value = null
+  activePreviewLastIndex.value = 0
+  activePreviewSegments.value = []
+}
+
+function appendActivePreviewSegments(jobId: string | null | undefined, incoming: LiveTranscriptActiveSegmentItem[], nextLastIndex: number) {
+  if (jobId && activePreviewJobId.value !== jobId) {
+    activePreviewJobId.value = jobId
+    activePreviewSegments.value = []
+    activePreviewLastIndex.value = 0
+    activePreviewStartedAt.value = Date.now()
+  }
+
+  if (nextLastIndex > activePreviewLastIndex.value) {
+    activePreviewLastIndex.value = nextLastIndex
+  }
+
+  if (!incoming.length) return false
+
+  const mapped: ResponseLiveTranscriptSegmentModel[] = incoming.map((item) => ({
+    sessionId: ACTIVE_TASK_PREVIEW_TRACK_ID,
+    sequence: item.index,
+    startMs: item.startMs,
+    endMs: item.endMs,
+    text: item.text,
+    speaker: null,
+  }))
+  const prevLen = activePreviewSegments.value.length
+  activePreviewSegments.value = mergeIncrementalSessionSegments(activePreviewSegments.value, mapped)
+
+  if (!selectedTrackId.value && activePreviewSegments.value.length > 0) {
+    selectedTrackId.value = ACTIVE_TASK_PREVIEW_TRACK_ID
+  }
+
+  return activePreviewSegments.value.length > prevLen
+}
+
+function toTaskStatusView(res: LiveTranscriptActiveSegmentsView): LiveTranscriptTaskStatusView {
+  return {
+    liveId: res.liveId,
+    hasActiveTask: res.hasActiveTask,
+    source: res.source,
+    status: res.status,
+    jobId: res.jobId,
+    model: res.model,
+    title: res.title,
+    matchedBvid: res.matchedBvid,
+    audioDurationMs: res.audioDurationMs,
+    processedMs: res.processedMs,
+    progress: res.progress,
+    segmentCount: res.segmentCount,
+    processingMs: res.processingMs,
+    sessionId: res.sessionId,
+    nextCheckAtMs: res.nextCheckAtMs,
+    error: res.error,
+  }
+}
+
+function isNearBottom(el: HTMLElement): boolean {
+  return el.scrollHeight - el.scrollTop - el.clientHeight <= AUTO_FOLLOW_THRESHOLD_PX
+}
+
+function handleTableScroll() {
+  const el = scrollContainerRef.value
+  if (!el) return
+  autoFollow.value = isNearBottom(el)
+}
+
+function canAutoScrollNow(): boolean {
+  return autoFollow.value && !searchKeyword.value.trim() && selectedSpeaker.value === 'all'
+}
+
+async function scrollToBottom(force = false) {
+  if (force) {
+    autoFollow.value = true
+  }
+  await nextTick()
+  const el = scrollContainerRef.value
+  if (!el) return
+  if (force || canAutoScrollNow()) {
+    el.scrollTop = el.scrollHeight
+  }
+}
 
 const showServerTaskCard = computed(
   () => Boolean(serverTask.value?.hasActiveTask) && !offlineUploading.value && !offlineJob.value,
@@ -134,6 +327,7 @@ onOfflineFileSelected((files) => {
 })
 
 function stopOfflinePoll() {
+  offlinePollGen++
   if (offlinePollTimer !== undefined) {
     window.clearTimeout(offlinePollTimer)
     offlinePollTimer = undefined
@@ -152,7 +346,41 @@ function stopServerTaskPoll() {
   serverTaskAbort = null
 }
 
-function scheduleServerTaskPoll(liveId: string, delayMs = 4000) {
+async function handleActiveTaskTerminal(params: {
+  status: 'completed' | 'failed'
+  sessionId?: string | null
+  successMessage?: string
+  errorMessage?: string
+}) {
+  const wasViewingPreview = selectedTrackId.value === ACTIVE_TASK_PREVIEW_TRACK_ID
+  if (params.status === 'completed') {
+    if (params.successMessage) {
+      message.success(params.successMessage)
+    }
+    const preferId = wasViewingPreview || !selectedTrackId.value ? (params.sessionId ?? undefined) : selectedTrackId.value
+    const ok = await load(preferId, true, { silent: true })
+    if (ok) {
+      resetActivePreview()
+    }
+    return
+  }
+
+  if (params.errorMessage) {
+    message.error(params.errorMessage)
+  }
+  resetActivePreview()
+  if (wasViewingPreview) {
+    const fallbackTrack = selectDefaultTranscriptTrack(tracks.value)
+    selectedTrackId.value = fallbackTrack?.id
+    if (fallbackTrack) {
+      void loadTrackSegments(fallbackTrack)
+    } else {
+      segments.value = []
+    }
+  }
+}
+
+function scheduleServerTaskPoll(liveId: string, delayMs = 2500) {
   stopServerTaskPoll()
   const gen = serverTaskPollGen
   serverTaskPollTimer = window.setTimeout(() => {
@@ -169,21 +397,42 @@ async function pollServerTask(liveId: string) {
   serverTaskAbort = abort
   const wasActive = serverTask.value?.hasActiveTask === true
   try {
-    const next = await getLiveTranscriptStatus(liveId, abort.signal)
+    const res = await getLiveTranscriptActiveSegments(
+      liveId,
+      {
+        jobId: activePreviewJobId.value ?? serverTask.value?.jobId ?? null,
+        sinceIndex: activePreviewLastIndex.value,
+      },
+      abort.signal,
+    )
     if (gen !== serverTaskPollGen || props.liveId !== liveId) return
     serverTaskPollRetries = 0
+    const next = toTaskStatusView(res)
     serverTask.value = next
     emit('task-status-change', next)
 
     if (next.hasActiveTask) {
-      scheduleServerTaskPoll(liveId, 4000)
+      const added = appendActivePreviewSegments(res.jobId, res.segments ?? [], res.lastIndex ?? activePreviewLastIndex.value)
+      if (added && selectedTrackId.value === ACTIVE_TASK_PREVIEW_TRACK_ID) {
+        void scrollToBottom()
+      }
+      scheduleServerTaskPoll(liveId, next.status === 'processing' ? 2500 : 4000)
       return
     }
+
     if (wasActive && next.status === 'completed') {
-      message.success(`语音转写已完成${next.segmentCount > 0 ? `，共识别 ${next.segmentCount} 段` : ''}`)
-      await load(next.sessionId ?? undefined, true)
+      await handleActiveTaskTerminal({
+        status: 'completed',
+        sessionId: next.sessionId,
+        successMessage: `语音转写已完成${next.segmentCount > 0 ? `，共识别 ${next.segmentCount} 段` : ''}`,
+      })
     } else if (wasActive && next.status === 'failed') {
-      message.error(`离线转写失败: ${next.error || '未知错误'}`)
+      await handleActiveTaskTerminal({
+        status: 'failed',
+        errorMessage: `离线转写失败: ${next.error || '未知错误'}`,
+      })
+    } else {
+      resetActivePreview()
     }
   } catch (err) {
     if (gen !== serverTaskPollGen || props.liveId !== liveId) return
@@ -200,7 +449,11 @@ async function startOfflineTranscription(file: File) {
     message.error('录播文件不能超过 512 MB')
     return
   }
+  const targetLiveId = props.liveId
   stopOfflinePoll()
+  stopServerTaskPoll()
+  resetActivePreview()
+  const gen = ++offlinePollGen
   offlineUploading.value = true
   offlinePollFailed.value = false
   offlinePollRetries = 0
@@ -208,56 +461,102 @@ async function startOfflineTranscription(file: File) {
   const abort = new AbortController()
   offlineAbort = abort
   try {
-    const job = await submitOfflineTranscriptJob(props.liveId, file, offlineLanguage.value, abort.signal)
+    const job = await submitOfflineTranscriptJob(targetLiveId, file, offlineLanguage.value, abort.signal)
+    if (gen !== offlinePollGen || props.liveId !== targetLiveId) return
     offlineJob.value = job
+    activePreviewJobId.value = job.jobId
+    activePreviewStartedAt.value = Date.now()
     message.info('录播文件已提交，后台正在离线转写')
-    scheduleOfflinePoll(job.jobId)
+    scheduleOfflinePoll(targetLiveId, job.jobId, gen)
   } catch (err) {
+    if (gen !== offlinePollGen || props.liveId !== targetLiveId) return
     if (err instanceof DOMException && err.name === 'AbortError') return
     message.error(`提交离线转写失败: ${err instanceof Error ? err.message : String(err)}`)
   } finally {
-    offlineUploading.value = false
+    if (gen === offlinePollGen) {
+      offlineUploading.value = false
+    }
   }
 }
 
-function scheduleOfflinePoll(jobId: string, delayMs = 2000) {
+function scheduleOfflinePoll(liveId: string, jobId: string, gen = offlinePollGen, delayMs = 2000) {
+  if (offlinePollTimer !== undefined) {
+    window.clearTimeout(offlinePollTimer)
+    offlinePollTimer = undefined
+  }
   offlinePollTimer = window.setTimeout(() => {
-    void pollOfflineJob(jobId)
+    if (gen !== offlinePollGen || props.liveId !== liveId) return
+    void pollOfflineJob(liveId, jobId)
   }, delayMs)
 }
 
 function resumeOfflinePoll() {
-  if (!offlineJob.value?.jobId) return
+  if (!offlineJob.value?.jobId || !props.liveId) return
   offlinePollFailed.value = false
   offlinePollRetries = 0
-  void pollOfflineJob(offlineJob.value.jobId)
+  void pollOfflineJob(props.liveId, offlineJob.value.jobId)
 }
 
-async function pollOfflineJob(jobId: string) {
+async function pollOfflineJob(targetLiveId: string, jobId: string) {
+  if (!targetLiveId || props.liveId !== targetLiveId) return
+  stopOfflinePoll()
+  const gen = ++offlinePollGen
   const abort = new AbortController()
   offlineAbort = abort
   try {
-    const status = await getOfflineTranscriptJob(jobId, abort.signal)
+    const res = await getLiveTranscriptActiveSegments(
+      targetLiveId,
+      {
+        jobId,
+        sinceIndex: activePreviewLastIndex.value,
+      },
+      abort.signal,
+    )
+    if (gen !== offlinePollGen || props.liveId !== targetLiveId) return
     offlinePollRetries = 0
     offlinePollFailed.value = false
-    offlineJob.value = status
-    if (status.status === 'completed') {
+    offlineJob.value = {
+      jobId: res.jobId ?? jobId,
+      liveId: res.liveId,
+      status: res.status,
+      fileName: res.title ?? offlineJob.value?.fileName ?? '',
+      language: offlineJob.value?.language ?? offlineLanguage.value,
+      audioDurationMs: res.audioDurationMs,
+      processedMs: res.processedMs,
+      progress: res.progress,
+      segmentCount: res.segmentCount,
+      processingMs: res.processingMs,
+      sessionId: res.sessionId,
+      error: res.error,
+    }
+    if (res.status === 'completed') {
       stopOfflinePoll()
-      message.success(`离线转写完成，共识别 ${status.segmentCount} 条字幕`)
-      await load(status.sessionId ?? undefined, true)
+      await handleActiveTaskTerminal({
+        status: 'completed',
+        sessionId: res.sessionId,
+        successMessage: `离线转写完成，共识别 ${res.segmentCount} 条字幕`,
+      })
       return
     }
-    if (status.status === 'failed') {
+    if (res.status === 'failed') {
       stopOfflinePoll()
-      message.error(`离线转写失败: ${status.error || '未知错误'}`)
+      await handleActiveTaskTerminal({
+        status: 'failed',
+        errorMessage: `离线转写失败: ${res.error || '未知错误'}`,
+      })
       return
     }
-    scheduleOfflinePoll(jobId)
+    const added = appendActivePreviewSegments(res.jobId ?? jobId, res.segments ?? [], res.lastIndex ?? activePreviewLastIndex.value)
+    if (added && selectedTrackId.value === ACTIVE_TASK_PREVIEW_TRACK_ID) {
+      void scrollToBottom()
+    }
+    scheduleOfflinePoll(targetLiveId, jobId, gen)
   } catch (err) {
+    if (gen !== offlinePollGen || props.liveId !== targetLiveId) return
     if (err instanceof DOMException && err.name === 'AbortError') return
     offlinePollRetries++
     if (offlinePollRetries <= MAX_OFFLINE_POLL_RETRIES) {
-      scheduleOfflinePoll(jobId, 3000)
+      scheduleOfflinePoll(targetLiveId, jobId, gen, 3000)
       return
     }
     stopOfflinePoll()
@@ -273,7 +572,49 @@ onUnmounted(() => {
   stopServerTaskPoll()
 })
 
-const tracks = computed(() => buildTranscriptTracks(sessions.value))
+const activePreviewTrack = computed<TranscriptTrack | null>(() => {
+  if (activePreviewSegments.value.length === 0) {
+    return null
+  }
+  const manualActive =
+    !offlinePollFailed.value &&
+    offlineJob.value !== null &&
+    (offlineJob.value.status === 'queued' || offlineJob.value.status === 'processing')
+  const serverActive = Boolean(serverTask.value?.hasActiveTask)
+  const holdingForTransition = selectedTrackId.value === ACTIVE_TASK_PREVIEW_TRACK_ID
+  if (!manualActive && !serverActive && !holdingForTransition) {
+    return null
+  }
+
+  const source = manualActive ? 'manual' : (serverTask.value?.source ?? 'auto-replay')
+  const model = manualActive ? 'sense-voice' : (serverTask.value?.model || 'sense-voice')
+  const language = manualActive ? (offlineJob.value?.language || offlineLanguage.value) : 'auto'
+  const count = Math.max(
+    activePreviewSegments.value.length,
+    manualActive ? (offlineJob.value?.segmentCount ?? 0) : (serverTask.value?.segmentCount ?? 0),
+  )
+
+  return {
+    id: ACTIVE_TASK_PREVIEW_TRACK_ID,
+    kind: 'active-preview',
+    sessions: [],
+    provider: source === 'auto-replay' ? 'vtsuru-replay-auto' : 'vtsuru-offline',
+    model,
+    language,
+    startedAt: activePreviewStartedAt.value,
+    latestStartedAt: activePreviewStartedAt.value,
+    utteranceCount: count,
+    hasOpenSession: true,
+  }
+})
+
+const tracks = computed(() => {
+  const persisted = buildTranscriptTracks(sessions.value)
+  if (activePreviewTrack.value) {
+    return [activePreviewTrack.value, ...persisted]
+  }
+  return persisted
+})
 
 const trackOptions = computed(() =>
   tracks.value.map((track) => ({
@@ -284,7 +625,25 @@ const trackOptions = computed(() =>
 
 const selectedTrack = computed(() => tracks.value.find((track) => track.id === selectedTrackId.value))
 
+const displayedSegments = computed(() =>
+  selectedTrackId.value === ACTIVE_TASK_PREVIEW_TRACK_ID ? activePreviewSegments.value : segments.value,
+)
+
+const hasOpenRealtimeSession = computed(() =>
+  tracks.value.some((track) => track.kind === 'live' && track.hasOpenSession),
+)
+
+const isActivelySyncing = computed(() => {
+  const track = selectedTrack.value
+  if (!track) return false
+  if (track.kind === 'active-preview') return true
+  return track.kind === 'live' && (track.hasOpenSession || props.isLiveFinished === false)
+})
+
 function formatTrackOptionLabel(track: TranscriptTrack) {
+  if (track.kind === 'active-preview') {
+    return `识别中实时同步 · ${formatTranscriptProviderName(track.provider)} (${track.model})`
+  }
   if (track.kind === 'live') {
     return `直播实时转写 · ${formatTranscriptProviderName(track.provider)} (${track.model})`
   }
@@ -294,7 +653,7 @@ function formatTrackOptionLabel(track: TranscriptTrack) {
 // 说话人列表选项
 const speakerOptions = computed(() => {
   const set = new Set<string>()
-  for (const s of segments.value) {
+  for (const s of displayedSegments.value) {
     if (s.speaker && s.speaker.trim()) {
       set.add(s.speaker.trim())
     }
@@ -308,7 +667,7 @@ const speakerOptions = computed(() => {
 
 // 过滤后的分段
 const filteredSegments = computed(() => {
-  let list = segments.value
+  let list = displayedSegments.value
 
   if (selectedSpeaker.value !== 'all') {
     list = list.filter((s) => s.speaker === selectedSpeaker.value)
@@ -333,45 +692,74 @@ function copySegment(segment: ResponseLiveTranscriptSegmentModel) {
 
 let loadGeneration = 0
 
-async function load(preferSessionId?: string, force = false) {
-  if (!props.liveId || (!force && (loaded.value || loading.value))) return
-  if (force) {
+async function load(preferSessionId?: string, force = false, options?: { silent?: boolean }): Promise<boolean> {
+  const silent = options?.silent === true
+  if (!props.liveId || (!force && (loaded.value || loading.value))) return false
+  if (force && !silent) {
     loaded.value = false
   }
   const targetLiveId = props.liveId
   const gen = ++loadGeneration
-  loading.value = true
-  error.value = undefined
+  const flightStartSeq = beginLoadFlight()
+  if (!silent) {
+    loading.value = true
+    error.value = undefined
+  }
   try {
     const [response, taskStatus] = await Promise.all([
       getApiLiveGetTranscriptSessions({ liveId: targetLiveId }),
       getLiveTranscriptStatus(targetLiveId).catch(() => null),
     ])
-    if (gen !== loadGeneration || props.liveId !== targetLiveId) return
+    if (gen !== loadGeneration || props.liveId !== targetLiveId) return false
     serverTaskPollRetries = 0
     serverTask.value = taskStatus
     emit('task-status-change', taskStatus)
-    if (taskStatus?.hasActiveTask) {
-      scheduleServerTaskPoll(targetLiveId, 4000)
-    } else {
+    if (taskStatus?.hasActiveTask && !offlineJob.value) {
+      if (taskStatus.status === 'processing' && taskStatus.segmentCount > 0) {
+        void pollServerTask(targetLiveId)
+      } else {
+        scheduleServerTaskPoll(targetLiveId, 4000)
+      }
+    } else if (!offlineJob.value) {
       stopServerTaskPoll()
     }
     sessions.value = unwrapOk(response, '无法获取直播转写会话')
-    const defaultTrack = selectDefaultTranscriptTrack(tracks.value, preferSessionId)
-    selectedTrackId.value = defaultTrack?.id
-    if (defaultTrack) {
-      await loadTrackSegments(defaultTrack, gen, targetLiveId)
-      if (gen !== loadGeneration || props.liveId !== targetLiveId) return
+
+    const persistedTracks = buildTranscriptTracks(sessions.value)
+    if (preferSessionId === ACTIVE_TASK_PREVIEW_TRACK_ID && activePreviewTrack.value) {
+      selectedTrackId.value = ACTIVE_TASK_PREVIEW_TRACK_ID
+      replayInFlightOpsSince(flightStartSeq)
     } else {
-      segments.value = []
+      const defaultTrack = selectDefaultTranscriptTrack(persistedTracks, preferSessionId)
+      if (defaultTrack) {
+        // 先完成正式字幕加载再原子切换 selectedTrackId，避免预览到正式轨道切换时出现短暂空白或失败丢失预览
+        const segOk = await loadTrackSegments(defaultTrack, gen, targetLiveId, {
+          silent,
+          replayFromSeq: flightStartSeq,
+          commitTrackId: defaultTrack.id,
+        })
+        if (!segOk || gen !== loadGeneration || props.liveId !== targetLiveId) return false
+      } else if (activePreviewTrack.value) {
+        selectedTrackId.value = ACTIVE_TASK_PREVIEW_TRACK_ID
+        replayInFlightOpsSince(flightStartSeq)
+      } else {
+        selectedTrackId.value = undefined
+        segments.value = []
+        replayInFlightOpsSince(flightStartSeq)
+      }
     }
     if (!error.value) {
       loaded.value = true
     }
+    return true
   } catch (loadError) {
-    if (gen !== loadGeneration || props.liveId !== targetLiveId) return
-    error.value = loadError instanceof Error ? loadError.message : String(loadError)
+    if (gen !== loadGeneration || props.liveId !== targetLiveId) return false
+    if (!silent) {
+      error.value = loadError instanceof Error ? loadError.message : String(loadError)
+    }
+    return false
   } finally {
+    endLoadFlight()
     if (gen === loadGeneration) {
       loading.value = false
     }
@@ -402,9 +790,20 @@ async function fetchSessionSegments(
   return result
 }
 
-async function loadTrackSegments(track: TranscriptTrack, gen = ++loadGeneration, targetLiveId = props.liveId) {
-  loading.value = true
-  error.value = undefined
+async function loadTrackSegments(
+  track: TranscriptTrack,
+  gen = ++loadGeneration,
+  targetLiveId = props.liveId,
+  options?: { silent?: boolean; replayFromSeq?: number; commitTrackId?: string },
+): Promise<boolean> {
+  if (track.kind === 'active-preview') return true
+  const silent = options?.silent === true
+  const ownFlight = options?.replayFromSeq === undefined
+  const flightStartSeq = ownFlight ? beginLoadFlight() : options.replayFromSeq!
+  if (!silent) {
+    loading.value = true
+    error.value = undefined
+  }
   try {
     const entries = await Promise.all(
       track.sessions.map(async (session) => {
@@ -412,25 +811,41 @@ async function loadTrackSegments(track: TranscriptTrack, gen = ++loadGeneration,
         return [session.id, list] as const
       }),
     )
-    if (gen !== loadGeneration || props.liveId !== targetLiveId) return
+    if (gen !== loadGeneration || props.liveId !== targetLiveId) return false
     const segmentsBySession = new Map<string, ResponseLiveTranscriptSegmentModel[]>()
     for (const [sid, list] of entries) {
-      if (list === null) return
+      if (list === null) return false
       segmentsBySession.set(sid, list)
+      rawSegmentsBySession.set(sid, list)
+    }
+    const prevCount = segments.value.length
+    if (options?.commitTrackId) {
+      selectedTrackId.value = options.commitTrackId
     }
     segments.value = mergeTrackSegments(track, segmentsBySession)
+    replayInFlightOpsSince(flightStartSeq)
     if (
       selectedSpeaker.value !== 'all' &&
       !segments.value.some((segment) => segment.speaker?.trim() === selectedSpeaker.value)
     ) {
       selectedSpeaker.value = 'all'
     }
+    if (silent && segments.value.length > prevCount && isActivelySyncing.value) {
+      void scrollToBottom()
+    }
+    return true
   } catch (loadError) {
-    if (gen !== loadGeneration || props.liveId !== targetLiveId) return
-    const errMsg = loadError instanceof Error ? loadError.message : String(loadError)
-    error.value = errMsg
-    message.error(`加载转写字幕失败: ${errMsg}`)
+    if (gen !== loadGeneration || props.liveId !== targetLiveId) return false
+    if (!silent) {
+      const errMsg = loadError instanceof Error ? loadError.message : String(loadError)
+      error.value = errMsg
+      message.error(`加载转写字幕失败: ${errMsg}`)
+    }
+    return false
   } finally {
+    if (ownFlight) {
+      endLoadFlight()
+    }
     if (gen === loadGeneration) {
       loading.value = false
     }
@@ -443,8 +858,121 @@ function handleTrackSelect(val: unknown) {
   selectedTrackId.value = id
   selectedSpeaker.value = 'all'
   const target = tracks.value.find((track) => track.id === id)
-  if (target) void loadTrackSegments(target)
+  if (target && target.kind !== 'active-preview') {
+    void loadTrackSegments(target)
+  }
 }
+
+function applySessionStarted(payload: ResponseLiveTranscriptSessionModel) {
+  const wasWatchingLive = selectedTrack.value?.kind === 'live'
+  const hadNoTrack = !selectedTrackId.value
+  sessions.value = upsertTranscriptSession(sessions.value, payload)
+  if (!rawSegmentsBySession.has(payload.id)) {
+    rawSegmentsBySession.set(payload.id, [])
+  }
+  const liveTrack = tracks.value.find((t) => t.kind === 'live')
+  if (liveTrack && (wasWatchingLive || hadNoTrack)) {
+    selectedTrackId.value = liveTrack.id
+    segments.value = mergeTrackSegments(liveTrack, rawSegmentsBySession)
+  }
+}
+
+function applySegmentsAdded(payload: TranscriptSegmentsAddedEvent, options?: { allowSilentReload?: boolean }) {
+  const sessionExists = sessions.value.some((s) => s.id === payload.sessionId)
+  if (!sessionExists) {
+    if (options?.allowSilentReload !== false && inFlightLoadCount === 0) {
+      void load(payload.sessionId, true, { silent: true })
+    }
+    return
+  }
+
+  const mergedSessionSegs = mergeIncrementalSessionSegments(
+    rawSegmentsBySession.get(payload.sessionId),
+    payload.segments,
+  )
+  rawSegmentsBySession.set(payload.sessionId, mergedSessionSegs)
+
+  const targetIdx = sessions.value.findIndex((s) => s.id === payload.sessionId)
+  if (targetIdx !== -1) {
+    const existing = sessions.value[targetIdx]
+    const nextCount = Math.max(existing.utteranceCount ?? 0, mergedSessionSegs.length)
+    if (nextCount !== existing.utteranceCount) {
+      const nextSessions = [...sessions.value]
+      nextSessions[targetIdx] = { ...existing, utteranceCount: nextCount }
+      sessions.value = nextSessions
+    }
+  }
+
+  if (!selectedTrackId.value) {
+    const ownerTrack = tracks.value.find((t) => t.sessions.some((s) => s.id === payload.sessionId))
+    if (ownerTrack) {
+      selectedTrackId.value = ownerTrack.id
+    }
+  }
+
+  const activeTrack = selectedTrack.value
+  if (activeTrack && activeTrack.kind !== 'active-preview' && activeTrack.sessions.some((s) => s.id === payload.sessionId)) {
+    const prevCount = segments.value.length
+    segments.value = mergeTrackSegments(activeTrack, rawSegmentsBySession)
+    if (segments.value.length > prevCount) {
+      void scrollToBottom()
+    }
+  }
+}
+
+function applySegmentsCorrected(payload: TranscriptSegmentsCorrectedEvent) {
+  const existing = rawSegmentsBySession.get(payload.sessionId)
+  if (existing) {
+    rawSegmentsBySession.set(
+      payload.sessionId,
+      applyTranscriptSegmentCorrections(existing, payload.sessionId, payload.segments),
+    )
+  }
+  const activeTrack = selectedTrack.value
+  if (activeTrack && activeTrack.kind !== 'active-preview' && activeTrack.sessions.some((s) => s.id === payload.sessionId)) {
+    segments.value = applyTranscriptSegmentCorrections(segments.value, payload.sessionId, payload.segments)
+  }
+}
+
+function applySessionEnded(payload: TranscriptSessionEndedEvent) {
+  sessions.value = markTranscriptSessionEnded(sessions.value, payload.sessionId, payload.endedAt)
+}
+
+// 实时 WebSocket 事件处理：会话开启、字幕追加、异步纠错更新、会话结束
+onTranscriptEvent<ResponseLiveTranscriptSessionModel>('SessionStarted', (payload) => {
+  if (!payload || !isSameLiveId(payload.liveId)) return
+  recordInFlightOp({ seq: ++realtimeOpSeq, kind: 'session-started', payload })
+  applySessionStarted(payload)
+})
+
+onTranscriptEvent<TranscriptSegmentsAddedEvent>('SegmentsAdded', (payload) => {
+  if (!payload || !isSameLiveId(payload.liveId) || !payload.segments?.length) return
+  recordInFlightOp({ seq: ++realtimeOpSeq, kind: 'segments-added', payload })
+  applySegmentsAdded(payload)
+})
+
+onTranscriptEvent<TranscriptSegmentsCorrectedEvent>('SegmentsCorrected', (payload) => {
+  if (!payload || !isSameLiveId(payload.liveId) || !payload.segments?.length) return
+  recordInFlightOp({ seq: ++realtimeOpSeq, kind: 'segments-corrected', payload })
+  applySegmentsCorrected(payload)
+})
+
+onTranscriptEvent<TranscriptSessionEndedEvent>('SessionEnded', (payload) => {
+  if (!payload || !isSameLiveId(payload.liveId)) return
+  recordInFlightOp({ seq: ++realtimeOpSeq, kind: 'session-ended', payload })
+  applySessionEnded(payload)
+})
+
+// SignalR 重连后补拉差量，防止断线期间漏句
+watch(
+  () => realtimeBus.getReconnectedCount().value,
+  (count, prev) => {
+    if (!count || count === prev || !loaded.value || !props.liveId) return
+    if (hasOpenRealtimeSession.value || props.isLiveFinished === false) {
+      void load(selectedTrackId.value, true, { silent: true })
+    }
+  },
+)
 
 watch(
   () => props.liveId,
@@ -452,6 +980,7 @@ watch(
     if (nextId === prevId) return
     stopOfflinePoll()
     stopServerTaskPoll()
+    resetActivePreview()
     offlineJob.value = null
     offlinePollFailed.value = false
     offlinePollRetries = 0
@@ -465,9 +994,13 @@ watch(
     emit('task-status-change', null)
     sessions.value = []
     segments.value = []
+    rawSegmentsBySession.clear()
+    inFlightRealtimeOps.length = 0
+    pendingUnknownSessionId = null
     selectedTrackId.value = undefined
     searchKeyword.value = ''
     selectedSpeaker.value = 'all'
+    autoFollow.value = true
     if (nextId) void load()
   },
 )
@@ -649,7 +1182,7 @@ defineExpose({ load })
     </div>
 
     <div
-      v-else-if="!sessions.length && loaded && !showServerTaskCard"
+      v-else-if="!tracks.length && loaded && !showServerTaskCard"
       class="py-12 flex-col-center gap-3"
     >
       <component
@@ -694,7 +1227,7 @@ defineExpose({ load })
     </div>
 
     <div
-      v-else-if="sessions.length > 0"
+      v-else-if="tracks.length > 0"
       class="transcript-main flex flex-col gap-3"
     >
       <!-- 转写工具卡片 -->
@@ -729,7 +1262,7 @@ defineExpose({ load })
             </div>
             <div
               v-else-if="selectedTrack"
-              class="flex items-center gap-2 text-xs"
+              class="flex items-center gap-2 text-xs flex-wrap"
             >
               <Tag
                 variant="outline"
@@ -739,6 +1272,16 @@ defineExpose({ load })
               </Tag>
               <span class="text-muted-foreground">
                 模型: {{ selectedTrack.model }} · 语言: {{ selectedTrack.language }}
+              </span>
+              <span
+                v-if="isActivelySyncing"
+                class="inline-flex items-center gap-1.5 text-[11px] text-emerald-600 dark:text-emerald-400"
+              >
+                <span
+                  class="size-1.5 rounded-full"
+                  :class="selectedTrack.kind === 'active-preview' || realtimeStatus.connected ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'"
+                />
+                {{ selectedTrack.kind === 'active-preview' ? '识别中同步' : realtimeStatus.connected ? '实时同步中' : '连接同步中' }}
               </span>
             </div>
 
@@ -813,7 +1356,7 @@ defineExpose({ load })
 
             <div
               v-if="tracks.length > 1 && selectedTrack"
-              class="flex items-center gap-2 text-xs"
+              class="flex items-center gap-2 text-xs flex-wrap"
             >
               <Tag
                 variant="outline"
@@ -824,20 +1367,41 @@ defineExpose({ load })
               <span class="text-muted-foreground">
                 模型: {{ selectedTrack.model }} · 语言: {{ selectedTrack.language }}
               </span>
+              <span
+                v-if="isActivelySyncing"
+                class="inline-flex items-center gap-1.5 text-[11px] text-emerald-600 dark:text-emerald-400"
+              >
+                <span
+                  class="size-1.5 rounded-full"
+                  :class="selectedTrack.kind === 'active-preview' || realtimeStatus.connected ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'"
+                />
+                {{ selectedTrack.kind === 'active-preview' ? '识别中同步' : realtimeStatus.connected ? '实时同步中' : '连接同步中' }}
+              </span>
             </div>
           </div>
         </div>
 
         <div
-          class="mt-2.5 pt-2 border-t border-border flex justify-between items-center text-xs text-muted-foreground font-mono"
+          class="mt-2.5 pt-2 border-t border-border flex justify-between items-center gap-2 text-xs text-muted-foreground font-mono"
         >
           <span>
-            已加载 <strong class="text-foreground">{{ segments.length.toLocaleString() }}</strong> 条分段
+            已加载 <strong class="text-foreground">{{ displayedSegments.length.toLocaleString() }}</strong> 条分段
             <template v-if="searchKeyword || selectedSpeaker !== 'all'">
               （匹配到 <strong class="text-foreground">{{ filteredSegments.length.toLocaleString() }}</strong> 条）
             </template>
           </span>
-          <span class="text-[11px] text-muted-foreground">支持点击单句末尾图标快捷复制时间戳与字幕</span>
+          <div class="flex items-center gap-2">
+            <Button
+              v-if="isActivelySyncing && !autoFollow && filteredSegments.length > 0"
+              size="xs"
+              variant="outline"
+              @click="scrollToBottom(true)"
+            >
+              <ArrowDown class="size-3 mr-1" />
+              回到底部
+            </Button>
+            <span class="text-[11px] text-muted-foreground">点击单句末尾图标复制时间戳与字幕</span>
+          </div>
         </div>
       </Card>
 
@@ -845,7 +1409,9 @@ defineExpose({ load })
       <Card class="p-0 overflow-hidden">
         <div
           v-if="filteredSegments.length"
+          ref="scrollContainerRef"
           class="max-h-[580px] overflow-y-auto"
+          @scroll="handleTableScroll"
         >
           <Table class="text-xs">
             <TableHeader class="bg-muted uppercase text-[11px] sticky top-0 z-10">
@@ -902,7 +1468,13 @@ defineExpose({ load })
           v-else
           class="py-12 flex justify-center"
         >
-          <Empty description="未找到匹配的转写分段" />
+          <Empty
+            :description="
+              isActivelySyncing && !searchKeyword && selectedSpeaker === 'all'
+                ? '正在等待语音识别字幕...'
+                : '未找到匹配的转写分段'
+            "
+          />
         </div>
       </Card>
     </div>

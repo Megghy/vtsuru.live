@@ -9,6 +9,7 @@ import { withdrawMyVideoCollectSubmission } from '@/api/video-collect-extra'
 import { fetchMyAllVideoSubmissions, type MyVideoSubmissionItem } from '@/api/viewer-records'
 import AccountPageHeader from '@/apps/account/components/AccountPageHeader.vue'
 import BiliVideoPreviewDialog from '@/shared/components/BiliVideoPreviewDialog.vue'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -18,7 +19,6 @@ import { Input } from '@/shared/ui/input'
 import { Pagination } from '@/shared/ui/pagination'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { Skeleton } from '@/shared/ui/skeleton'
 import { toast } from '@/shared/utils'
 import {
   formatVideoDuration,
@@ -147,7 +147,10 @@ onMounted(() => {
       </template>
     </AccountPageHeader>
 
-    <Card class="p-3 flex flex-col sm:flex-row sm:items-center gap-2.5">
+    <Card
+      v-reveal="'section'"
+      class="p-3 flex flex-col sm:flex-row sm:items-center gap-2.5"
+    >
       <div class="relative flex-1 min-w-0">
         <Search class="size-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
         <Input
@@ -174,20 +177,18 @@ onMounted(() => {
       </div>
     </Card>
 
-    <div
-      v-if="isLoading && items.length === 0"
-      class="space-y-3"
+    <MotionContentSwap
+      :swap-key="isLoading && items.length === 0 ? 'loading' : filteredItems.length === 0 ? 'empty' : 'ready'"
+      variant="fade"
     >
-      <Skeleton
-        v-for="i in 3"
-        :key="i"
-        class="h-28 rounded-lg"
+      <PageSkeleton
+        v-if="isLoading && items.length === 0"
+        variant="rows"
+        :count="3"
       />
-    </div>
 
-    <template v-else>
       <Empty
-        v-if="filteredItems.length === 0"
+        v-else-if="filteredItems.length === 0"
         :description="items.length === 0 ? '暂无视频投稿记录' : '当前页没有匹配的投稿记录'"
         class="py-12 rounded-lg border border-dashed border-border"
       />
@@ -196,11 +197,12 @@ onMounted(() => {
         v-else
         class="space-y-3"
       >
-      <Card
-        v-for="item in filteredItems"
-        :key="`${item.tableId}-${item.video.info.bvid}`"
-        class="p-3.5 flex flex-col sm:flex-row gap-3.5"
-      >
+        <Card
+          v-for="item in filteredItems"
+          :key="`${item.tableId}-${item.video.info.bvid}`"
+          v-reveal="'card'"
+          class="p-3.5 flex flex-col sm:flex-row gap-3.5"
+        >
         <!-- 视频封面 -->
         <div
           class="relative w-full sm:w-40 aspect-video rounded-md overflow-hidden bg-muted shrink-0 cursor-pointer group"
@@ -346,7 +348,6 @@ onMounted(() => {
           </div>
         </div>
       </Card>
-      </div>
 
       <div
         v-if="total > pageSize"
@@ -359,7 +360,8 @@ onMounted(() => {
           @update:page="loadSubmissions"
         />
       </div>
-    </template>
+      </div>
+    </MotionContentSwap>
 
     <BiliVideoPreviewDialog
       v-model:open="previewOpen"

@@ -168,6 +168,7 @@ function navigateToTool(key: ToolKey) {
         <Card
           v-for="tool in cat.tools"
           :key="tool.name"
+          v-reveal="'card'"
           class="p-3.5 hover:border-brand/40 hover:bg-muted/30 cursor-pointer transition-all flex flex-col justify-between space-y-2 group"
           @click="navigateToTool(tool.name)"
         >

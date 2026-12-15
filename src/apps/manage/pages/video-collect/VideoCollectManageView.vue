@@ -56,7 +56,7 @@ import { Empty } from '@/shared/ui/empty'
 import { Input } from '@/shared/ui/input'
 import { Progress } from '@/shared/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { Skeleton } from '@/shared/ui/skeleton'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { copyToClipboard, useMessage } from '@/shared/utils'
 import {
@@ -294,6 +294,7 @@ async function confirmDelete() {
       <button
         v-for="metric in metrics"
         :key="metric.label"
+        v-reveal="'pop'"
         type="button"
         class="rounded-lg border bg-card p-3 text-left shadow-sm transition-colors hover:border-brand/40 focus-visible:outline-brand"
         :class="{ 'border-brand bg-brand-soft/20': metric.selected }"
@@ -310,7 +311,10 @@ async function confirmDelete() {
     </div>
 
     <!-- 工具栏 -->
-    <Card class="p-3 flex-between flex-wrap gap-2.5">
+    <Card
+      v-reveal="'section'"
+      class="p-3 flex-between flex-wrap gap-2.5"
+    >
       <div class="relative w-full sm:w-72">
         <Search class="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
         <Input
@@ -335,41 +339,41 @@ async function confirmDelete() {
     </Card>
 
     <!-- 列表区 -->
-    <div
-      v-if="isLoading && !videoTables.length"
-      class="space-y-3"
+    <MotionContentSwap
+      :swap-key="isLoading && !videoTables.length ? 'loading' : !filteredTables.length ? 'empty' : 'ready'"
+      variant="fade"
     >
-      <Skeleton
-        v-for="i in 3"
-        :key="i"
-        class="h-24 rounded-lg"
+      <PageSkeleton
+        v-if="isLoading && !videoTables.length"
+        variant="rows"
+        :count="3"
       />
-    </div>
 
-    <Card
-      v-else-if="!filteredTables.length"
-      class="p-10"
-    >
-      <Empty :description="videoTables.length === 0 ? '暂无视频征集活动' : '没有符合条件的征集'">
-        <Button
-          v-if="videoTables.length === 0"
-          variant="brand"
-          class="mt-2"
-          @click="createModalVisible = true"
-        >
-          立即创建第一个征集
-        </Button>
-      </Empty>
-    </Card>
+      <Card
+        v-else-if="!filteredTables.length"
+        class="p-10"
+      >
+        <Empty :description="videoTables.length === 0 ? '暂无视频征集活动' : '没有符合条件的征集'">
+          <Button
+            v-if="videoTables.length === 0"
+            variant="brand"
+            class="mt-2"
+            @click="createModalVisible = true"
+          >
+            立即创建第一个征集
+          </Button>
+        </Empty>
+      </Card>
 
-    <div
-      v-else
-      class="space-y-2.5"
-    >
       <div
-        v-for="table in filteredTables"
-        :key="table.id"
-        class="p-3 rounded-lg border border-border bg-card/60 hover:bg-muted/40 cursor-pointer transition-colors flex-between flex-wrap gap-3"
+        v-else
+        class="space-y-2.5"
+      >
+        <div
+          v-for="table in filteredTables"
+          :key="table.id"
+          v-reveal="'row'"
+          class="p-3 rounded-lg border border-border bg-card/60 hover:bg-muted/40 cursor-pointer transition-colors flex-between flex-wrap gap-3"
         @click="router.push({ name: 'manage-videoCollect-Detail', params: { id: table.id } })"
       >
         <!-- 主体信息 -->
@@ -487,6 +491,7 @@ async function confirmDelete() {
         </div>
       </div>
     </div>
+    </MotionContentSwap>
 
     <!-- 新建弹窗 -->
     <VideoCollectFormModal

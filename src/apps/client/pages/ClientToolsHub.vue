@@ -82,6 +82,7 @@ const rpcMethodsSummary = [
 <template>
   <div class="w-full flex flex-col gap-3.5">
     <ClientPageHeader
+      v-reveal="'section'"
       title="工具中心"
       description="统一托管 VTube Studio、OBS Studio、语音转写与周边工具，支持一键开播编排与全局热键"
     >
@@ -150,21 +151,21 @@ const rpcMethodsSummary = [
         value="overview"
         class="pt-3"
       >
-        <ToolOverviewPanel />
+        <ToolOverviewPanel v-reveal="'section'" />
       </TabsContent>
 
       <TabsContent
         value="routine"
         class="pt-3"
       >
-        <LiveRoutinePanel />
+        <LiveRoutinePanel v-reveal="'section'" />
       </TabsContent>
 
       <TabsContent
         value="shortcuts"
         class="pt-3"
       >
-        <GlobalShortcutsPanel />
+        <GlobalShortcutsPanel v-reveal="'section'" />
       </TabsContent>
 
       <TabsContent
@@ -172,7 +173,7 @@ const rpcMethodsSummary = [
         class="pt-3 space-y-3.5"
       >
         <!-- 原生能力最低版本检查矩阵 -->
-        <Card>
+        <Card v-reveal="'section'">
           <CardHeader class="p-3 border-b flex flex-row items-center justify-between gap-2 flex-wrap">
             <div class="flex items-center gap-2">
               <ShieldCheck class="size-4 text-primary" />
@@ -187,6 +188,7 @@ const rpcMethodsSummary = [
             <div
               v-for="item in featureMatrix"
               :key="item.key"
+              v-reveal="'row'"
               class="flex-between gap-3 flex-wrap p-2.5 rounded-md border border-border bg-muted/20"
             >
               <div class="space-y-0.5 min-w-0">
@@ -223,7 +225,7 @@ const rpcMethodsSummary = [
         </Card>
 
         <!-- 本地 RPC 接口开放清单 -->
-        <Card>
+        <Card v-reveal="'section'">
           <CardHeader class="p-3 border-b flex flex-row items-center justify-between gap-2">
             <div class="flex items-center gap-2">
               <Plug class="size-4 text-primary" />
@@ -240,6 +242,7 @@ const rpcMethodsSummary = [
             <div
               v-for="m in rpcMethodsSummary"
               :key="m.name"
+              v-reveal="'row'"
               class="flex-between gap-2 flex-wrap px-2.5 py-2 rounded-md border border-border bg-muted/20 text-xs"
             >
               <span class="font-mono font-medium text-foreground">{{ m.name }}</span>

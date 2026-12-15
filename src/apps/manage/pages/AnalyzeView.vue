@@ -29,10 +29,10 @@ import {
 } from '@/apps/manage/composables/analyzeRange'
 import { formatDate } from '@/apps/manage/composables/formatters'
 import { useAnalyzeStore } from '@/apps/manage/composables/useAnalyzeStore'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
 import { DateRangePicker } from '@/shared/ui/date-picker'
-import { Skeleton } from '@/shared/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { toast } from '@/shared/utils'
 
@@ -317,63 +317,67 @@ onMounted(() => {
 
     <EventFetcherStatusCard />
 
-    <div
-      v-if="loading"
-      class="space-y-4"
+    <MotionContentSwap
+      :swap-key="loading && !hasData ? 'loading' : !hasData ? 'empty' : 'ready'"
+      variant="fade"
     >
-      <div class="flex items-center gap-2 text-xs text-muted-foreground">
-        <div class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />
-        <span>正在盘点过去 60 天直播战报与全盘指标…</span>
+      <div
+        v-if="loading && !hasData"
+        class="space-y-3"
+      >
+        <div class="flex items-center gap-2 text-xs text-muted-foreground">
+          <div class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />
+          <span>正在盘点过去 60 天直播战报与全盘指标…</span>
+        </div>
+        <PageSkeleton variant="stats" />
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <Skeleton
-          v-for="i in 4"
-          :key="i"
-          class="h-40 rounded-xl"
-        />
+      <Card
+        v-else-if="!hasData"
+        class="p-12 text-center"
+      >
+        <div class="text-muted-foreground text-sm">暂无直播分析数据</div>
+        <div class="text-xs text-muted-foreground/70 mt-1">
+          系统会自动采集并维护你的直播数据，开播后将在此生成全景图表与复盘洞察。
+        </div>
+      </Card>
+
+      <div
+        v-else
+        class="space-y-4"
+      >
+        <div v-reveal="'section'" class="space-y-4">
+          <AnalyzeSummaryCards
+            :summary="currentSummary"
+            :milestones="currentMilestones"
+            :total-day-count="filteredChartData.length"
+          />
+        </div>
+
+        <div v-reveal="'section'">
+          <AnalyzeTrendChart
+            :chart-data="filteredChartData"
+            :title-prefix="currentSummary.titlePrefix"
+          />
+        </div>
+
+        <div v-reveal="'section'">
+          <AnalyzeInsightsGrid
+            :summary="currentSummary"
+            :day-of-week-stats="currentDayOfWeekStats"
+            :area-stats="currentAreaStats"
+            :sessions="currentFilteredSessions"
+          />
+        </div>
+
+        <div v-reveal="'section'">
+          <AnalyzeDailyTable
+            :chart-data="filteredChartData"
+            :title-prefix="currentSummary.titlePrefix"
+          />
+        </div>
       </div>
-
-      <Skeleton class="h-96 rounded-xl" />
-    </div>
-
-    <Card
-      v-else-if="!hasData"
-      class="p-12 text-center"
-    >
-      <div class="text-muted-foreground text-sm">暂无直播分析数据</div>
-      <div class="text-xs text-muted-foreground/70 mt-1">
-        系统会自动采集并维护你的直播数据，开播后将在此生成全景图表与复盘洞察。
-      </div>
-    </Card>
-
-    <div
-      v-else
-      class="space-y-4"
-    >
-      <AnalyzeSummaryCards
-        :summary="currentSummary"
-        :milestones="currentMilestones"
-        :total-day-count="filteredChartData.length"
-      />
-
-      <AnalyzeTrendChart
-        :chart-data="filteredChartData"
-        :title-prefix="currentSummary.titlePrefix"
-      />
-
-      <AnalyzeInsightsGrid
-        :summary="currentSummary"
-        :day-of-week-stats="currentDayOfWeekStats"
-        :area-stats="currentAreaStats"
-        :sessions="currentFilteredSessions"
-      />
-
-      <AnalyzeDailyTable
-        :chart-data="filteredChartData"
-        :title-prefix="currentSummary.titlePrefix"
-      />
-    </div>
+    </MotionContentSwap>
 
     <ThankYouGeneratorDialog
       v-model:open="thankYouDialogOpen"

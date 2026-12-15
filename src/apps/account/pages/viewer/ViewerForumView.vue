@@ -7,13 +7,13 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAccount } from '@/api/account'
 import { fetchMyForumActivity, type MyForumActivityItem } from '@/api/viewer-records'
 import AccountPageHeader from '@/apps/account/components/AccountPageHeader.vue'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
 import { Empty } from '@/shared/ui/empty'
 import { Pagination } from '@/shared/ui/pagination'
-import { Skeleton } from '@/shared/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { toast } from '@/shared/utils'
 import { buildBiliAuthRoute } from '@/shared/utils/authRedirect'
@@ -120,32 +120,32 @@ onMounted(() => {
         </TabsList>
       </Tabs>
 
-      <div
-        v-if="isLoading && items.length === 0"
-        class="space-y-2.5"
+      <MotionContentSwap
+        :swap-key="isLoading && items.length === 0 ? 'loading' : items.length === 0 ? 'empty' : 'ready'"
+        variant="fade"
       >
-        <Skeleton
-          v-for="i in 4"
-          :key="i"
-          class="h-24 rounded-lg"
+        <PageSkeleton
+          v-if="isLoading && items.length === 0"
+          variant="forum"
+          :count="4"
         />
-      </div>
 
-      <Empty
-        v-else-if="items.length === 0"
-        :description="activeType === 'topics' ? '还没有发布过主题帖' : '还没有发表过评论或回复'"
-        class="py-12 rounded-lg border border-dashed border-border"
-      />
+        <Empty
+          v-else-if="items.length === 0"
+          :description="activeType === 'topics' ? '还没有发布过主题帖' : '还没有发表过评论或回复'"
+          class="py-12 rounded-lg border border-dashed border-border"
+        />
 
-      <div
-        v-else
-        class="space-y-2.5"
-      >
-        <Card
-          v-for="item in items"
-          :key="`${item.kind}-${item.id}`"
-          class="p-3.5 space-y-2 hover:border-primary/30 transition-colors"
+        <div
+          v-else
+          class="space-y-2.5"
         >
+          <Card
+            v-for="item in items"
+            :key="`${item.kind}-${item.id}`"
+            v-reveal="'card'"
+            class="p-3.5 space-y-2 hover:border-primary/30 transition-colors"
+          >
           <div class="flex-between gap-2 flex-wrap">
             <div class="flex items-center gap-2 min-w-0">
               <Avatar class="size-5 shrink-0">
@@ -229,18 +229,19 @@ onMounted(() => {
           </div>
         </Card>
 
-        <div
-          v-if="total > pageSize"
-          class="flex justify-center pt-2"
-        >
-          <Pagination
-            v-model:page="page"
-            :total="total"
-            :page-size="pageSize"
-            @update:page="loadActivity"
-          />
+          <div
+            v-if="total > pageSize"
+            class="flex justify-center pt-2"
+          >
+            <Pagination
+              v-model:page="page"
+              :total="total"
+              :page-size="pageSize"
+              @update:page="loadActivity"
+            />
+          </div>
         </div>
-      </div>
+      </MotionContentSwap>
     </template>
   </div>
 </template>

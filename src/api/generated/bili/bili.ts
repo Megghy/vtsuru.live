@@ -9,6 +9,7 @@ import { vtsuruMutator } from '../../orval-mutator'
 import type {
   GetApiBiliGiftConfigParams,
   GetApiBiliImageProxyParams,
+  GetApiBiliResolveVideoParams,
   GetApiBiliRoomEmoticonsParams,
   GetApiBiliRoomStatsParams,
   GetApiBiliSpaceDynamicsParams,
@@ -22,6 +23,7 @@ import type {
   ResponseResultOfIReadOnlyListOfBiliSpaceVideoItem,
   ResponseResultOfListOfBiliTianxuanRecord,
   ResponseResultOfObject,
+  ResponseResultOfResponseBiliVideoResolve,
   ResponseResultOfResponseLiveRoomStats,
 } from '../model'
 
@@ -100,6 +102,30 @@ export const postApiBiliParseCollection = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(parseCollectionRequest),
+  })
+}
+
+export const getGetApiBiliResolveVideoUrl = (params?: GetApiBiliResolveVideoParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0 ? `/api/bili/resolve-video?${stringifiedParams}` : `/api/bili/resolve-video`
+}
+
+export const getApiBiliResolveVideo = async (
+  params?: GetApiBiliResolveVideoParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseBiliVideoResolve> => {
+  return vtsuruMutator<ResponseResultOfResponseBiliVideoResolve>(getGetApiBiliResolveVideoUrl(params), {
+    ...options,
+    method: 'GET',
   })
 }
 

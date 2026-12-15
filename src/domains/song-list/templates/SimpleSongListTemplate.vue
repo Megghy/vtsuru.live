@@ -141,7 +141,10 @@ function handleRandomPick() {
   <div class="w-full max-w-[var(--vtsuru-page-max-width,1200px)] mx-auto p-[clamp(12px,2vw,24px)] space-y-5">
     <div class="simple-layout grid grid-cols-1 md:grid-cols-[280px_1fr] gap-5 items-start">
       <!-- 侧边筛选栏（桌面 sticky，移动端紧凑可折叠） -->
-      <aside class="filter-panel md:sticky md:top-4 md:self-start">
+      <aside
+        v-reveal="'fade'"
+        class="filter-panel md:sticky md:top-4 md:self-start"
+      >
         <div
           data-site-surface="card"
           class="rounded-[var(--vtsuru-page-radius,var(--radius))] border border-border/80 bg-card/85 p-3.5 space-y-3 md:max-h-[85vh] md:overflow-y-auto scrollbar-thin"
@@ -406,7 +409,8 @@ function handleRandomPick() {
             <article
               v-for="item in visibleItems"
               :key="item.key"
-              class="song-card p-3 rounded-[var(--vtsuru-page-radius,var(--radius))] border border-border/80 bg-card flex flex-col justify-between gap-2.5 transition hover:border-primary/50"
+              v-reveal="'card'"
+              class="song-card p-3 rounded-[var(--vtsuru-page-radius,var(--radius))] border border-border/80 bg-card flex flex-col justify-between gap-2.5 transition-[border-color,box-shadow] duration-200 hover:border-primary/50 hover:shadow-sm"
               :class="{
                 'is-singing': singingKeys.has(item.key),
                 'is-queued': queuedKeys.has(item.key),
@@ -587,6 +591,7 @@ function handleRandomPick() {
     <!-- 移动端把当前点歌队列放在主要曲库之后 -->
     <section
       v-if="showRequestQueue"
+      v-reveal="'section'"
       class="md:hidden p-3 rounded-[var(--vtsuru-page-radius,var(--radius))] border border-border/80 bg-card/85 space-y-2"
     >
       <small class="text-[11px] text-muted-foreground block">点歌队列</small>

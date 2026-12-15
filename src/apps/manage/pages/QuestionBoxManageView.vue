@@ -19,12 +19,12 @@ import QuestionExportCardModal from '@/apps/manage/components/question-box/Quest
 import ManagePageHeader from '@/apps/manage/components/ManagePageHeader.vue'
 import QuestionItem from '@/domains/question-box/QuestionItem.vue'
 import { buildUserPublicUrl, resolveAccountPublicRouteId } from '@/domains/user-page/publicLinks'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Empty } from '@/shared/ui/empty'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { Skeleton } from '@/shared/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { copyToClipboard, useMessage } from '@/shared/utils'
 import { useQuestionBox } from '@/domains/question-box/useQuestionBox'
@@ -92,10 +92,19 @@ onUnmounted(() => {
 
 <template>
   <div class="question-box-manage w-full min-w-0">
-    <div
-      v-if="accountInfo"
-      class="space-y-4 w-full"
+    <MotionContentSwap
+      :swap-key="!accountInfo ? 'loading' : 'ready'"
+      variant="fade"
     >
+      <PageSkeleton
+        v-if="!accountInfo"
+        variant="rows"
+        :count="4"
+      />
+      <div
+        v-else
+        class="space-y-4 w-full"
+      >
       <ManagePageHeader
         title="提问箱管理"
         subtitle="收集观众提问并互动回复，支持话题标签分类、公开展示与 OBS 弹幕投屏"
@@ -225,32 +234,32 @@ onUnmounted(() => {
           value="2"
           class="mt-3 space-y-3"
         >
-          <div
-            v-if="useQB.isLoading && useQB.recieveQuestions.length === 0"
-            class="space-y-3"
+          <MotionContentSwap
+            :swap-key="useQB.isLoading && useQB.recieveQuestions.length === 0 ? 'loading' : 'ready'"
+            variant="fade"
           >
-            <Skeleton
-              v-for="n in 3"
-              :key="n"
-              class="h-24 w-full rounded-lg"
+            <PageSkeleton
+              v-if="useQB.isLoading && useQB.recieveQuestions.length === 0"
+              variant="rows"
+              :count="3"
             />
-          </div>
 
-          <Empty
-            v-else-if="useQB.trashQuestions.length === 0"
-            description="暂无被过滤的提问"
-            class="py-12 border border-dashed rounded-lg"
-          />
+            <Empty
+              v-else-if="useQB.trashQuestions.length === 0"
+              description="暂无被过滤的提问"
+              class="py-12 border border-dashed rounded-lg"
+            />
 
-          <div
-            v-else
-            class="space-y-2.5"
-          >
-            <QuestionItem
-              v-for="question in useQB.trashQuestions"
-              :key="question.id"
-              :item="question"
+            <div
+              v-else
+              class="space-y-2.5"
             >
+              <QuestionItem
+                v-for="question in useQB.trashQuestions"
+                :key="question.id"
+                v-reveal="'row'"
+                :item="question"
+              >
               <template #footer="{ item }">
                 <div class="flex items-center gap-2 flex-wrap">
                   <Button
@@ -297,6 +306,7 @@ onUnmounted(() => {
               </template>
             </QuestionItem>
           </div>
+          </MotionContentSwap>
         </TabsContent>
 
         <TabsContent
@@ -307,6 +317,7 @@ onUnmounted(() => {
         </TabsContent>
       </Tabs>
     </div>
+    </MotionContentSwap>
 
     <QuestionBoxReplyModal v-model:show="replyModalVisible" />
     <QuestionBoxShareModal v-model:show="shareModalVisible" v-model:tag="selectedDirectShareTag" />

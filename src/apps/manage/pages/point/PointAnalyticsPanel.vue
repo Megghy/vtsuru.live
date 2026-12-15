@@ -13,7 +13,7 @@ import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Empty } from '@/shared/ui/empty'
-import { Spin } from '@/shared/ui/spin'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { isDarkMode, toast } from '@/shared/utils'
@@ -266,14 +266,22 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <Spin :show="loading && !analytics">
+    <MotionContentSwap
+      :swap-key="loading && !analytics ? 'loading' : 'ready'"
+      variant="fade"
+    >
+      <PageSkeleton
+        v-if="loading && !analytics"
+        variant="stats"
+        :count="5"
+      />
       <div
-        v-if="analytics"
+        v-else-if="analytics"
         class="space-y-4"
       >
         <!-- 核心指标卡片 -->
         <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
-          <Card>
+          <Card v-reveal="'pop'">
             <CardContent class="p-3.5 space-y-1">
               <div class="flex-between text-[11px] text-muted-foreground">
                 <span>区间发放积分</span>
@@ -285,7 +293,7 @@ onUnmounted(() => {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card v-reveal="'pop'">
             <CardContent class="p-3.5 space-y-1">
               <div class="flex-between text-[11px] text-muted-foreground">
                 <span>区间消耗积分</span>
@@ -297,7 +305,7 @@ onUnmounted(() => {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card v-reveal="'pop'">
             <CardContent class="p-3.5 space-y-1">
               <div class="flex-between text-[11px] text-muted-foreground">
                 <span>区间净变动</span>
@@ -312,7 +320,7 @@ onUnmounted(() => {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card v-reveal="'pop'">
             <CardContent class="p-3.5 space-y-1">
               <div class="flex-between text-[11px] text-muted-foreground">
                 <span>有效兑换订单</span>
@@ -324,7 +332,7 @@ onUnmounted(() => {
             </CardContent>
           </Card>
 
-          <Card class="col-span-2 md:col-span-1">
+          <Card v-reveal="'pop'" class="col-span-2 md:col-span-1">
             <CardContent class="p-3.5 space-y-1">
               <div class="flex-between text-[11px] text-muted-foreground">
                 <span>活跃兑换观众</span>
@@ -348,7 +356,7 @@ onUnmounted(() => {
 
         <!-- 趋势图与来源占比 -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <Card class="lg:col-span-2">
+          <Card v-reveal="'section'" class="lg:col-span-2">
             <CardHeader class="p-3.5 pb-2">
               <CardTitle class="text-xs font-semibold">每日积分发放与消耗趋势</CardTitle>
             </CardHeader>
@@ -360,7 +368,7 @@ onUnmounted(() => {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card v-reveal="'section'">
             <CardHeader class="p-3.5 pb-2">
               <CardTitle class="text-xs font-semibold">积分发放渠道占比</CardTitle>
             </CardHeader>
@@ -403,7 +411,7 @@ onUnmounted(() => {
         </div>
 
         <!-- 热门兑换礼物 Top 10 -->
-        <Card>
+        <Card v-reveal="'section'">
           <CardHeader class="p-3.5 pb-2 flex-row items-center justify-between space-y-0">
             <CardTitle class="text-xs font-semibold">热门兑换礼物排行 (Top 10)</CardTitle>
             <span class="text-[11px] text-muted-foreground">按有效兑换总件数排序</span>
@@ -467,6 +475,6 @@ onUnmounted(() => {
           </CardContent>
         </Card>
       </div>
-    </Spin>
+    </MotionContentSwap>
   </div>
 </template>

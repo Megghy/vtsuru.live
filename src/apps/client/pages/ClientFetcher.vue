@@ -71,7 +71,10 @@ const statusBadgeMeta = computed(() => {
 <template>
   <div class="flex flex-col gap-3.5 pb-6">
     <!-- 顶部控制台标头 -->
-    <Card class="p-3 client-readable">
+    <Card
+      v-reveal="'section'"
+      class="p-3 client-readable"
+    >
       <ClientPageHeader
         title="EventFetcher"
         description="事件采集引擎、连接诊断与运行统计"
@@ -127,6 +130,7 @@ const statusBadgeMeta = computed(() => {
 
     <Alert
       v-if="!settings.settings.enableEventFetcher"
+      v-reveal="'fade'"
       size="sm"
       variant="warning"
       class="client-readable"
@@ -138,6 +142,7 @@ const statusBadgeMeta = computed(() => {
 
     <Alert
       v-else-if="settings.settings.useDanmakuClientType === 'direct' && !biliCookie.isCookieValid"
+      v-reveal="'fade'"
       size="sm"
       variant="warning"
       class="client-readable"
@@ -185,8 +190,11 @@ const statusBadgeMeta = computed(() => {
         value="connection"
         class="pt-3 space-y-3 mt-0 client-readable"
       >
-        <FetcherSettingsCard />
-        <FetcherStatusCard v-if="settings.settings.enableEventFetcher" />
+        <FetcherSettingsCard v-reveal="'section'" />
+        <FetcherStatusCard
+          v-if="settings.settings.enableEventFetcher"
+          v-reveal="'section'"
+        />
       </TabsContent>
 
       <!-- 统计与历史 -->
@@ -194,8 +202,8 @@ const statusBadgeMeta = computed(() => {
         value="stats"
         class="pt-3 space-y-3 mt-0 client-readable"
       >
-        <FetcherStatisticsCard />
-        <FetcherDailyStatsCard />
+        <FetcherStatisticsCard v-reveal="'section'" />
+        <FetcherDailyStatsCard v-reveal="'section'" />
       </TabsContent>
     </Tabs>
   </div>

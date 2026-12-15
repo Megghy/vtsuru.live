@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { ACCOUNT, isLoadingAccount, isLoggedIn } from '@/api/account'
+import { cookie } from '@/api/auth'
 import type { SupportTicketDetail, SupportTicketSummary } from '@/api/client-types'
 import type { CreateSupportTicketModel } from '@/api/generated/model'
 import { SupportTicketStatus, SupportTicketType } from '@/api/generated/model'
@@ -57,6 +58,8 @@ function resolveInitialView(): 'mine' | 'public' {
 }
 
 const view = ref<'mine' | 'public'>(resolveInitialView())
+const hasManualViewSwitch = ref(false)
+const isAuthHydrating = computed(() => !isLoggedIn.value && isLoadingAccount.value && Boolean(cookie.value?.cookie))
 const tickets = ref<SupportTicketSummary[]>([])
 const selectedTicket = ref<SupportTicketDetail>()
 const loadingList = ref(false)
@@ -210,6 +213,7 @@ async function loadDetail() {
 
 async function switchView(nextView: 'mine' | 'public') {
   if (nextView === view.value) return
+  hasManualViewSwitch.value = true
   tickets.value = []
   view.value = nextView
   const nextQuery = nextView === 'public' ? { view: 'public' } : undefined
@@ -298,6 +302,11 @@ async function refreshDetail() {
   await Promise.all([loadTickets(), loadDetail()])
 }
 
+watch(isLoggedIn, (loggedIn) => {
+  if (loggedIn && !route.query.view && !hasManualViewSwitch.value && view.value !== 'mine') {
+    view.value = 'mine'
+  }
+})
 watch(
   [view, isLoggedIn, isLoadingAccount],
   async ([nextView, loggedIn, loadingAuth], [prevView]) => {
@@ -392,7 +401,7 @@ watch(
           <span>新建工单</span>
         </Button>
         <Button
-          v-else
+          v-else-if="!isAuthHydrating"
           variant="outline"
           class="gap-1.5"
           @click="goLogin"

@@ -107,7 +107,10 @@ function handleRandomPick() {
 
 <template>
   <div class="w-full max-w-[var(--vtsuru-page-max-width,1180px)] min-w-0 mx-auto p-[clamp(12px,2vw,24px)] space-y-3.5">
-    <header class="flex items-end justify-between gap-3">
+    <header
+      v-reveal="'section'"
+      class="flex items-end justify-between gap-3"
+    >
       <div class="min-w-0">
         <span class="block mb-0.5 text-primary text-[10px] font-bold">QUICK INDEX</span>
         <h2 class="m-0 text-card-foreground text-[clamp(20px,3vw,26px)] leading-[1.15] truncate">
@@ -120,6 +123,7 @@ function handleRandomPick() {
     </header>
 
     <SongListFilterToolbar
+      v-reveal="'section'"
       v-model:search-keyword="searchKeyword"
       v-model:selected-artist="selectedArtist"
       v-model:selected-language="selectedLanguage"
@@ -162,6 +166,7 @@ function handleRandomPick() {
 
     <div
       v-else
+      v-reveal="'section'"
       v-bind="containerProps"
       class="h-[clamp(440px,68vh,840px)] overflow-y-auto scrollbar-thin rounded-[var(--vtsuru-page-radius,var(--radius))] border border-border/80 bg-card"
     >

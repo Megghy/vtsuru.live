@@ -115,32 +115,81 @@
   opacity: 0.6;
 }
 
-/* 模板切换与舞台交互的克制 GPU 过渡（仅 opacity / transform，180ms） */
+/* 模板切换与舞台交互的克制 GPU 过渡（仅 opacity / transform） */
 .compact-swap-enter-active,
 .compact-swap-leave-active,
 .gallery-swap-enter-active,
-.gallery-swap-leave-active,
-.stage-cover-enter-active,
-.stage-cover-leave-active,
-.stage-meta-enter-active,
-.stage-meta-leave-active {
+.gallery-swap-leave-active {
   transition:
-    opacity 180ms ease,
-    transform 180ms ease;
+    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .compact-swap-enter-from,
-.gallery-swap-enter-from,
-.stage-cover-enter-from,
-.stage-meta-enter-from {
+.gallery-swap-enter-from {
   opacity: 0;
-  transform: translateY(4px);
+  transform: translate3d(0, 6px, 0);
 }
 
 .compact-swap-leave-to,
-.gallery-swap-leave-to,
-.stage-cover-leave-to,
+.gallery-swap-leave-to {
+  opacity: 0;
+  transform: translate3d(0, -4px, 0);
+}
+
+.stage-cover-enter-active {
+  transition:
+    opacity 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stage-cover-leave-active {
+  transition:
+    opacity 150ms cubic-bezier(0.4, 0, 0.2, 1),
+    transform 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.stage-cover-enter-from {
+  opacity: 0;
+  transform: translate3d(0, 6px, 0) scale(0.975);
+}
+
+.stage-cover-leave-to {
+  opacity: 0;
+  transform: translate3d(0, -4px, 0) scale(0.985);
+}
+
+.stage-meta-enter-active {
+  transition:
+    opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stage-meta-leave-active {
+  transition:
+    opacity 130ms cubic-bezier(0.4, 0, 0.2, 1),
+    transform 130ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.stage-meta-enter-from {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
+}
+
 .stage-meta-leave-to {
   opacity: 0;
-  transform: translateY(-4px);
+  transform: translate3d(0, -5px, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .compact-swap-enter-active,
+  .compact-swap-leave-active,
+  .gallery-swap-enter-active,
+  .gallery-swap-leave-active,
+  .stage-cover-enter-active,
+  .stage-cover-leave-active,
+  .stage-meta-enter-active,
+  .stage-meta-leave-active {
+    transition: none;
+  }
 }

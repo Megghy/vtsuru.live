@@ -30,7 +30,10 @@ const categoryIcons: Record<DocCategoryId, Component> = {
   <DocsShell>
     <div class="mx-auto max-w-4xl px-4 py-8 sm:px-8 sm:py-10 space-y-8">
       <!-- 顶部引导区 -->
-      <section class="rounded-xl border border-border bg-card p-6 sm:p-8">
+      <section
+        v-reveal="'section'"
+        class="rounded-xl border border-border bg-card p-6 sm:p-8"
+      >
         <div class="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-2.5 py-0.5 text-[11px] font-semibold text-brand">
           <BookOpen class="size-3.5" />
           VTsuru 使用说明书
@@ -81,6 +84,7 @@ const categoryIcons: Record<DocCategoryId, Component> = {
         <div
           v-for="group in DOC_GROUPS"
           :key="group.id"
+          v-reveal="'section'"
           class="space-y-3"
         >
           <div class="flex items-center gap-2">
@@ -100,6 +104,7 @@ const categoryIcons: Record<DocCategoryId, Component> = {
             <RouterLink
               v-for="doc in group.items"
               :key="doc.slug"
+              v-reveal="'card'"
               :to="{ name: 'docs-article', params: { slug: doc.slug.split('/') } }"
               class="card-interactive group flex flex-col justify-between rounded-lg border border-border bg-card p-4"
             >

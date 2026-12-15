@@ -1,5 +1,7 @@
 import type { AsyncComponentLoader, Component } from 'vue'
-import { defineAsyncComponent, h } from 'vue'
+import { defineAsyncComponent, defineComponent, h } from 'vue'
+
+import { Skeleton } from '@/shared/ui/skeleton'
 
 import type { BlockType } from './schemaTypes'
 
@@ -58,15 +60,27 @@ const VIEWERS: Record<BlockType, AsyncComponentLoader> = {
   giftCatalog: async () => import('./blocks/content/GiftCatalogBlock.vue'),
 }
 
-const AsyncBlockLoading = () =>
-  h(
-    'div',
-    {
-      class: 'block-load-state',
-      style: 'min-height:48px;display:grid;place-items:center;color:var(--muted-foreground)',
-    },
-    '正在加载区块',
-  )
+const AsyncBlockLoading = defineComponent({
+  name: 'AsyncBlockLoading',
+  setup() {
+    return () =>
+      h(
+        'div',
+        {
+          class:
+            'block-load-state w-full rounded-[var(--radius)] border border-border/60 bg-card/70 p-4 space-y-2.5',
+          role: 'status',
+          'aria-busy': 'true',
+          'aria-label': '正在加载区块',
+        },
+        [
+          h(Skeleton, { class: 'h-4 w-2/5 max-w-[180px]' }),
+          h(Skeleton, { class: 'h-3.5 w-full' }),
+          h(Skeleton, { class: 'h-3.5 w-3/4' }),
+        ],
+      )
+  },
+})
 
 const AsyncBlockError = () =>
   h(

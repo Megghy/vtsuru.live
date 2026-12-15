@@ -140,7 +140,10 @@ const externalSelectedLink = computed(() => (selectedSong.value ? getSongExterna
     class="relative grid grid-cols-1 md:grid-cols-[minmax(280px,360px)_minmax(0,1fr)] gap-[clamp(16px,3vw,36px)] w-full max-w-[var(--vtsuru-page-max-width,1240px)] min-w-0 mx-auto p-[clamp(12px,2.5vw,32px)]"
   >
     <!-- 左侧舞台（桌面 sticky） -->
-    <aside class="flex flex-col gap-3 md:sticky md:top-4 md:self-start min-w-0">
+    <aside
+      v-reveal="'fade'"
+      class="flex flex-col gap-3 md:sticky md:top-4 md:self-start min-w-0"
+    >
       <span class="text-[10px] font-bold tracking-widest text-primary">NOW SELECTED</span>
       <Transition
         name="stage-cover"
@@ -166,7 +169,7 @@ const externalSelectedLink = computed(() => (selectedSong.value ? getSongExterna
                 <SmartImage
                   :src="selectedSong.cover"
                   :alt="selectedSong.name"
-                  class="size-full object-cover"
+                  class="size-full object-cover transition-transform duration-300 hover:scale-[1.03]"
                 />
               </button>
             </template>
@@ -314,7 +317,10 @@ const externalSelectedLink = computed(() => (selectedSong.value ? getSongExterna
 
     <!-- 右侧虚拟滚动列表 -->
     <section class="min-w-0 space-y-3">
-      <header class="flex items-end justify-between gap-2">
+      <header
+        v-reveal="'section'"
+        class="flex items-end justify-between gap-2"
+      >
         <div>
           <span class="text-[10px] font-bold tracking-widest text-primary">LIBRARY</span>
           <h2 class="m-0 text-xl text-card-foreground">选择一首歌</h2>
@@ -323,6 +329,7 @@ const externalSelectedLink = computed(() => (selectedSong.value ? getSongExterna
       </header>
 
       <SongListFilterToolbar
+        v-reveal="'section'"
         v-model:search-keyword="searchKeyword"
         v-model:selected-artist="selectedArtist"
         v-model:selected-language="selectedLanguage"
@@ -358,6 +365,7 @@ const externalSelectedLink = computed(() => (selectedSong.value ? getSongExterna
 
       <div
         v-else
+        v-reveal="'section'"
         v-bind="containerProps"
         class="h-[clamp(400px,65vh,760px)] overflow-y-auto scrollbar-thin rounded-[var(--vtsuru-page-radius,var(--radius))] border border-border/70 bg-card/60 p-1.5"
       >

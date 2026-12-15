@@ -10,11 +10,11 @@ import { fetchUserUnclaimedGrantCount, userUnclaimedGrantCount } from '@/api/poi
 import AccountDataPanel from '@/apps/account/components/AccountDataPanel.vue'
 import AccountPageHeader from '@/apps/account/components/AccountPageHeader.vue'
 import UserPointOrderList from '@/apps/account/components/UserPointOrderList.vue'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { Spin } from '@/shared/ui/spin'
 import { toast } from '@/shared/utils'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
@@ -225,15 +225,24 @@ watch(
       </Button>
     </Alert>
 
-    <div
-      v-if="loading"
-      class="py-16 flex justify-center"
+    <MotionContentSwap
+      :swap-key="loading ? 'loading' : 'ready'"
+      variant="fade"
     >
-      <Spin />
-    </div>
+      <PageSkeleton
+        v-if="loading"
+        variant="stats"
+        :count="4"
+      />
 
-    <template v-else>
-      <AccountDataPanel :stats="stats">
+      <div
+        v-else
+        class="space-y-4"
+      >
+        <AccountDataPanel
+          v-reveal="'section'"
+          :stats="stats"
+        >
         <template #toolbar>
           <div class="order-toolbar flex flex-wrap items-center justify-between gap-3 text-xs">
             <div class="order-filters flex flex-wrap items-center gap-2">
@@ -307,9 +316,11 @@ watch(
 
       <UserPointOrderList
         ref="orderListRef"
+        v-reveal="'section'"
         :orders="filteredOrders"
         @updated="onOrderUpdated"
       />
-    </template>
+      </div>
+    </MotionContentSwap>
   </div>
 </template>

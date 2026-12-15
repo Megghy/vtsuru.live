@@ -27,6 +27,7 @@ import {
 import AccountPageHeader from '@/apps/account/components/AccountPageHeader.vue'
 import FanCardSubmitDialog from '@/apps/user/components/FanCardSubmitDialog.vue'
 import MonthDayPicker from '@/shared/components/MonthDayPicker.vue'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -37,7 +38,6 @@ import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { SettingRow } from '@/shared/ui/setting-row'
-import { Skeleton } from '@/shared/ui/skeleton'
 import { Textarea } from '@/shared/ui/textarea'
 
 const loading = ref(false)
@@ -187,20 +187,26 @@ onMounted(() => {
       </template>
     </AccountPageHeader>
 
-    <div
-      v-if="loading && !overview"
-      class="grid grid-cols-1 lg:grid-cols-2 gap-4"
+    <MotionContentSwap
+      :swap-key="loading && !overview ? 'loading' : 'ready'"
+      variant="fade"
     >
-      <Skeleton class="h-96 rounded-lg" />
-      <Skeleton class="h-96 rounded-lg" />
-    </div>
+      <PageSkeleton
+        v-if="loading && !overview"
+        variant="cards"
+        :count="2"
+        :columns="2"
+      />
 
-    <div
-      v-else
-      class="grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] gap-4 items-start"
-    >
-      <!-- 左栏：默认名片模板 -->
-      <Card class="p-4 space-y-4">
+      <div
+        v-else
+        class="grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] gap-4 items-start"
+      >
+        <!-- 左栏：默认名片模板 -->
+        <Card
+          v-reveal="'section'"
+          class="p-4 space-y-4"
+        >
         <div class="flex-between gap-2 border-b border-border pb-3">
           <div>
             <h2 class="text-sm font-semibold text-foreground flex items-center gap-1.5">
@@ -323,7 +329,10 @@ onMounted(() => {
 
       <!-- 右栏：已递交的主播 + 推荐快捷递交 -->
       <div class="space-y-4">
-        <Card class="p-4 space-y-3">
+        <Card
+          v-reveal="'section'"
+          class="p-4 space-y-3"
+        >
           <div class="flex-between">
             <h2 class="text-sm font-semibold text-foreground">
               已递交的主播（{{ overview?.submissions.length ?? 0 }}）
@@ -337,6 +346,7 @@ onMounted(() => {
             <div
               v-for="sub in overview.submissions"
               :key="sub.streamerId"
+              v-reveal="'row'"
               class="p-3 space-y-1.5 text-xs"
             >
               <div class="flex-between gap-2">
@@ -429,6 +439,7 @@ onMounted(() => {
 
         <Card
           v-if="overview?.suggestedStreamers.length"
+          v-reveal="'section'"
           class="p-4 space-y-3"
         >
           <div>
@@ -442,6 +453,7 @@ onMounted(() => {
             <div
               v-for="st in overview.suggestedStreamers.filter((s) => !s.hasSubmitted)"
               :key="st.streamerId"
+              v-reveal="'row'"
               class="px-3 py-2.5 flex-between gap-2 text-xs"
             >
               <div class="flex items-center gap-2 min-w-0">
@@ -477,6 +489,7 @@ onMounted(() => {
         </Card>
       </div>
     </div>
+    </MotionContentSwap>
 
     <FanCardSubmitDialog
       v-model:open="submitDialogOpen"

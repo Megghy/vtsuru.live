@@ -31,7 +31,7 @@ import { Empty } from '@/shared/ui/empty'
 import { Input } from '@/shared/ui/input'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { Skeleton } from '@/shared/ui/skeleton'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { useMessage } from '@/shared/utils'
 import { useMusicRequestProvider } from '@/domains/music/useMusicRequest'
 
@@ -248,7 +248,7 @@ async function confirmImportNetease() {
 
 <template>
   <div class="space-y-3">
-    <Card>
+    <Card v-reveal="'section'">
       <CardContent class="p-3.5 space-y-3">
         <div class="flex-between gap-3 flex-wrap">
           <div class="flex items-center gap-2">
@@ -421,24 +421,22 @@ async function confirmImportNetease() {
       </CardContent>
     </Card>
 
-    <Card>
+    <Card v-reveal="'section'">
       <CardContent class="p-3">
         <!-- 骨架屏加载态 -->
-        <div
-          v-if="musicRequestStore.isLoadingLibrary && originMusics.length === 0"
-          class="space-y-2 p-2"
+        <MotionContentSwap
+          :swap-key="musicRequestStore.isLoadingLibrary && originMusics.length === 0 ? 'loading' : 'ready'"
+          variant="fade"
         >
-          <Skeleton
-            v-for="n in 6"
-            :key="n"
-            class="h-9 w-full"
+          <PageSkeleton
+            v-if="musicRequestStore.isLoadingLibrary && originMusics.length === 0"
+            variant="table"
           />
-        </div>
 
-        <ScrollArea
-          v-else-if="filteredOriginMusics.length > 0"
-          class="h-[520px] [&_[data-reka-scroll-area-viewport]>div]:!block"
-        >
+          <ScrollArea
+            v-else-if="filteredOriginMusics.length > 0"
+            class="h-[520px] [&_[data-reka-scroll-area-viewport]>div]:!block"
+          >
           <div
             class="hidden sm:grid grid-cols-[2.25rem_minmax(0,1.4fr)_minmax(0,1fr)_4.5rem] items-center gap-3 px-2.5 pb-2 text-xs text-muted-foreground border-b border-border"
           >
@@ -536,6 +534,7 @@ async function confirmImportNetease() {
             </div>
           </template>
         </Empty>
+        </MotionContentSwap>
       </CardContent>
     </Card>
 

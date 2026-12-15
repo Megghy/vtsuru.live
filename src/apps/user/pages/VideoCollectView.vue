@@ -8,9 +8,9 @@ import { computed, ref, watch } from 'vue'
 import type { ResponseUserInfo, ResponseVideoCollectModel } from '@/api/generated/model'
 import { getApiVideoCollectGetActive } from '@/api/generated/video-collect/video-collect'
 import VideoCollectInfoCard from '@/apps/user/components/VideoCollectInfoCard.vue'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Empty } from '@/shared/ui/empty'
-import { Spin } from '@/shared/ui/spin'
 import { useMessage } from '@/shared/utils'
 
 const props = defineProps<{
@@ -47,6 +47,7 @@ async function get() {
 watch(() => featureEnabled.value && props.userInfo.id, (id) => {
   videoTables.value = []
   if (id) void get()
+  else isLoading.value = false
 }, { immediate: true })
 </script>
 
@@ -60,17 +61,26 @@ watch(() => featureEnabled.value && props.userInfo.id, (id) => {
     </template>
   </div>
   <div v-else class="flex flex-col gap-[var(--vtsuru-page-spacing)]">
-    <Card>
+    <Card v-reveal="'section'">
       <CardHeader class="py-3 px-4">
         <CardTitle class="text-base font-medium">视频征集</CardTitle>
       </CardHeader>
       <CardContent class="p-4">
-        <Spin :show="isLoading">
-          <template v-if="videoTables.length === 0">
-            <div class="flex justify-center py-5">
-              <Empty description="没有正在进行的征集表" />
-            </div>
-          </template>
+        <MotionContentSwap
+          :swap-key="isLoading ? 'loading' : videoTables.length === 0 ? 'empty' : 'ready'"
+        >
+          <PageSkeleton
+            v-if="isLoading"
+            variant="cards"
+            :count="4"
+            :columns="2"
+          />
+          <div
+            v-else-if="videoTables.length === 0"
+            class="flex justify-center py-5"
+          >
+            <Empty description="没有正在进行的征集表" />
+          </div>
           <div
             v-else
             class="video-collect-list flex flex-col divide-y divide-border"
@@ -78,6 +88,7 @@ watch(() => featureEnabled.value && props.userInfo.id, (id) => {
             <div
               v-for="item in videoTables"
               :key="item.id"
+              v-reveal="'card'"
               class="py-3 first:pt-0 last:pb-0"
             >
               <VideoCollectInfoCard
@@ -87,7 +98,7 @@ watch(() => featureEnabled.value && props.userInfo.id, (id) => {
               />
             </div>
           </div>
-        </Spin>
+        </MotionContentSwap>
       </CardContent>
     </Card>
   </div>

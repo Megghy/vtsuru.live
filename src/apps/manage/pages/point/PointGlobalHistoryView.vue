@@ -14,7 +14,7 @@ import { Card, CardContent } from '@/shared/ui/card'
 import { Empty } from '@/shared/ui/empty'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { Spin } from '@/shared/ui/spin'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { objectsToCSV, toast } from '@/shared/utils'
@@ -23,6 +23,7 @@ type QuickRange = 'all' | 'today' | '7d' | '30d'
 
 const accountInfo = useAccount()
 const isLoading = ref(false)
+const hasLoadedOnce = ref(false)
 const isExporting = ref(false)
 const page = ref(1)
 const pageSize = ref(30)
@@ -121,6 +122,7 @@ async function loadHistories() {
   } finally {
     if (seq === requestSeq) {
       isLoading.value = false
+      hasLoadedOnce.value = true
     }
   }
 }
@@ -306,11 +308,19 @@ onMounted(() => {
     </div>
 
     <!-- 流水列表 -->
-    <Card>
+    <Card v-reveal="'section'">
       <CardContent class="p-0">
-        <Spin :show="isLoading">
+        <MotionContentSwap
+          :swap-key="isLoading && !hasLoadedOnce ? 'loading' : 'ready'"
+          variant="fade"
+        >
+          <PageSkeleton
+            v-if="isLoading && !hasLoadedOnce"
+            variant="table"
+            class="p-4"
+          />
           <Empty
-            v-if="result.items.length === 0"
+            v-else-if="result.items.length === 0"
             description="该筛选条件下暂无积分流水"
             class="py-12"
           />
@@ -330,6 +340,7 @@ onMounted(() => {
                   <TableRow
                     v-for="item in result.items"
                     :key="item.id"
+                    v-reveal="'row'"
                     class="hover:bg-muted/30"
                   >
                     <TableCell class="font-mono text-xs text-muted-foreground">
@@ -387,7 +398,7 @@ onMounted(() => {
               </div>
             </div>
           </div>
-        </Spin>
+        </MotionContentSwap>
       </CardContent>
     </Card>
   </div>

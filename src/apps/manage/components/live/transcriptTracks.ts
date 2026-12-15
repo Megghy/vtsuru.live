@@ -1,8 +1,14 @@
 import type { ResponseLiveTranscriptSegmentModel, ResponseLiveTranscriptSessionModel } from '@/api/generated/model'
 
 export const MERGED_LIVE_TRACK_ID = '__merged_live__'
+export const ACTIVE_TASK_PREVIEW_TRACK_ID = '__active_task_preview__'
 
-export type TranscriptTrackKind = 'live' | 'replay-auto' | 'offline'
+export type TranscriptTrackKind = 'live' | 'replay-auto' | 'offline' | 'active-preview'
+
+export interface TranscriptSegmentCorrectionItem {
+  sequence: number
+  text: string
+}
 
 export interface TranscriptTrack {
   id: string
@@ -158,4 +164,78 @@ export function mergeTrackSegments(
   }
 
   return merged
+}
+
+export function upsertTranscriptSession(
+  sessions: ResponseLiveTranscriptSessionModel[],
+  incoming: ResponseLiveTranscriptSessionModel,
+): ResponseLiveTranscriptSessionModel[] {
+  const idx = sessions.findIndex((s) => s.id === incoming.id)
+  if (idx === -1) {
+    return [...sessions, incoming]
+  }
+  const existing = sessions[idx]
+  const next = [...sessions]
+  next[idx] = {
+    ...existing,
+    ...incoming,
+    utteranceCount: Math.max(existing.utteranceCount ?? 0, incoming.utteranceCount ?? 0),
+  }
+  return next
+}
+
+export function markTranscriptSessionEnded(
+  sessions: ResponseLiveTranscriptSessionModel[],
+  sessionId: string,
+  endedAt: number,
+): ResponseLiveTranscriptSessionModel[] {
+  const idx = sessions.findIndex((s) => s.id === sessionId)
+  if (idx === -1) return sessions
+  const next = [...sessions]
+  next[idx] = {
+    ...next[idx],
+    endedAt,
+  }
+  return next
+}
+
+export function mergeIncrementalSessionSegments(
+  existing: ResponseLiveTranscriptSegmentModel[] | undefined,
+  incoming: ResponseLiveTranscriptSegmentModel[],
+): ResponseLiveTranscriptSegmentModel[] {
+  if (!incoming.length) return existing ?? []
+  const bySeq = new Map<number, ResponseLiveTranscriptSegmentModel>()
+  if (existing) {
+    for (const seg of existing) {
+      bySeq.set(seg.sequence, seg)
+    }
+  }
+  for (const seg of incoming) {
+    bySeq.set(seg.sequence, seg)
+  }
+  return Array.from(bySeq.values()).toSorted((a, b) => a.sequence - b.sequence)
+}
+
+export function applyTranscriptSegmentCorrections(
+  segments: ResponseLiveTranscriptSegmentModel[],
+  sessionId: string,
+  corrections: TranscriptSegmentCorrectionItem[],
+): ResponseLiveTranscriptSegmentModel[] {
+  if (!segments.length || !corrections.length) return segments
+  const map = new Map<number, string>()
+  for (const item of corrections) {
+    map.set(item.sequence, item.text)
+  }
+  let changed = false
+  const next = segments.map((seg) => {
+    if (seg.sessionId !== sessionId) return seg
+    const correctedText = map.get(seg.sequence)
+    if (correctedText === undefined || correctedText === seg.text) return seg
+    changed = true
+    return {
+      ...seg,
+      text: correctedText,
+    }
+  })
+  return changed ? next : segments
 }

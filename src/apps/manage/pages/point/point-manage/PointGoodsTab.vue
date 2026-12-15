@@ -34,7 +34,7 @@ import { Input } from '@/shared/ui/input'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Separator } from '@/shared/ui/separator'
-import { Spin } from '@/shared/ui/spin'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { TabsContent } from '@/shared/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
@@ -341,10 +341,19 @@ type GoodsViewMode = (typeof goodsViewMode)['value']
       </div>
     </div>
 
-    <Spin :show="isLoadingGoods && goods.length === 0">
+    <MotionContentSwap
+      :swap-key="isLoadingGoods && goods.length === 0 ? 'loading' : 'ready'"
+      variant="fade"
+    >
+      <PageSkeleton
+        v-if="isLoadingGoods && goods.length === 0"
+        :variant="goodsViewMode === 'table' ? 'table' : 'goods'"
+        :columns="4"
+      />
+
       <!-- 表格视图 -->
       <div
-        v-if="goodsViewMode === 'table'"
+        v-else-if="goodsViewMode === 'table'"
         class="rounded-lg border border-border/80 bg-card overflow-hidden text-xs"
       >
         <Empty
@@ -374,6 +383,7 @@ type GoodsViewMode = (typeof goodsViewMode)['value']
             <TableRow
               v-for="item in filteredGoods"
               :key="item.id"
+              v-reveal="'row'"
               :class="item.status === GoodsStatus.Discontinued ? 'opacity-70' : ''"
             >
               <TableCell class="px-3">
@@ -575,6 +585,7 @@ type GoodsViewMode = (typeof goodsViewMode)['value']
             <PointGoodsItem
               v-for="item in section.items"
               :key="item.id"
+              v-reveal="'card'"
               :goods="item"
               :is-manage="true"
               :category-label="getGoodsCategoryLabel(item.categoryId)"
@@ -658,6 +669,6 @@ type GoodsViewMode = (typeof goodsViewMode)['value']
           </div>
         </div>
       </div>
-    </Spin>
+    </MotionContentSwap>
   </TabsContent>
 </template>

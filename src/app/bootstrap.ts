@@ -17,7 +17,7 @@ import { getTauriWindowLabel, listenTauri } from '@/shared/platform'
 import { identifyAnalyticsUser, initAnalytics } from '@/shared/services/analytics'
 import { FRONTEND_OVERLAY_RELOAD_EVENT, markFrontendUpdatePending } from '@/shared/services/frontendUpdate'
 import { setSentryUser } from '@/shared/services/sentry'
-import { persistedGetItemRaw, persistedSetItemRaw } from '@/shared/storage/persist'
+import { persistedGetItemRaw, persistedSetItemRaw, whenPersistedReady } from '@/shared/storage/persist'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 import { useNotificationStore } from '@/domains/notifications/useNotificationStore'
 
@@ -133,6 +133,7 @@ async function initHyperDX() {
 // 免去 Playwright 等无头环境手动登录。手动登出后本次标签页不再自动登录。
 // 生产构建下 import.meta.env.DEV 为 false, 整段被摇树删除
 async function devAutoLogin() {
+  await whenPersistedReady(cookie)
   if (!import.meta.env.DEV || cookie.value?.cookie || isDevAutoLoginSuppressed()) return
 
   const token = import.meta.env.VITE_DEV_LOGIN_TOKEN?.trim()
@@ -161,19 +162,25 @@ async function InitOther() {
   const hyperdxPromise = initHyperDX()
   void InitTTS()
   await devAutoLogin()
-  const routeToken = new URLSearchParams(window.location.search).get('token')?.trim() || undefined
-  await GetSelfAccount(routeToken)
+  const account = useAccount()
+  const pathname = typeof window !== 'undefined' ? window.location.pathname : ''
+  const isInviteJoinRoute = pathname === '/join' || pathname === '/org/join'
+  const routeToken = isInviteJoinRoute
+    ? undefined
+    : new URLSearchParams(window.location.search).get('token')?.trim() || undefined
+  if (routeToken || !(account.value.id > 0)) {
+    await GetSelfAccount(routeToken)
+  }
   if (
     routeToken &&
     typeof window !== 'undefined' &&
     !window.location.pathname.startsWith('/obs') &&
-    window.location.pathname !== '/join'
+    !isInviteJoinRoute
   ) {
     const cleanUrl = new URL(window.location.href)
     cleanUrl.searchParams.delete('token')
     window.history.replaceState(window.history.state, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash)
   }
-  const account = useAccount()
   const useAuth = useBiliAuth()
   if (account.value.id) {
     setSentryUser(account.value)

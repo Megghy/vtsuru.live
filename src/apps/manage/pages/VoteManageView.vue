@@ -372,22 +372,23 @@ onMounted(() => {
 
     <ManageDanmakuStatusBanner />
     <!-- 进行中实时控场区 -->
-    <VoteActivePanel
-      v-if="activeSession"
-      :session="activeSession"
-      :config="config"
-      :now-ms="nowMs"
-      :busy="busy"
-      :channel-status="channelStatus"
-      @extend="handleExtend"
-      @pause="handlePause"
-      @resume="handleResume"
-      @end="handleEnd"
-      @remove-option="handleRemoveOption"
-      @merge-option="handleMergeOption"
-      @tiebreak-draw="handleTiebreakDraw"
-      @tiebreak-overtime="handleTiebreakOvertime"
-    />
+    <div v-if="activeSession" v-reveal="'section'">
+      <VoteActivePanel
+        :session="activeSession"
+        :config="config"
+        :now-ms="nowMs"
+        :busy="busy"
+        :channel-status="channelStatus"
+        @extend="handleExtend"
+        @pause="handlePause"
+        @resume="handleResume"
+        @end="handleEnd"
+        @remove-option="handleRemoveOption"
+        @merge-option="handleMergeOption"
+        @tiebreak-draw="handleTiebreakDraw"
+        @tiebreak-overtime="handleTiebreakOvertime"
+      />
+    </div>
 
     <!-- 功能标签页 -->
     <Tabs v-model="activeTab" class="space-y-4">
@@ -407,16 +408,18 @@ onMounted(() => {
       </TabsList>
 
       <TabsContent value="create" class="mt-0">
-        <VoteCreatePanel
-          ref="createPanelRef"
-          :config="config"
-          :templates="mergedTemplates"
-          :has-active-vote="!!activeSession"
-          :busy="busy"
-          @create="handleCreate"
-          @save-template="handleSaveTemplate"
-          @delete-template="handleDeleteTemplate"
-        />
+        <div v-reveal="'section'">
+          <VoteCreatePanel
+            ref="createPanelRef"
+            :config="config"
+            :templates="mergedTemplates"
+            :has-active-vote="!!activeSession"
+            :busy="busy"
+            @create="handleCreate"
+            @save-template="handleSaveTemplate"
+            @delete-template="handleDeleteTemplate"
+          />
+        </div>
       </TabsContent>
 
       <TabsContent value="preview" class="mt-0">

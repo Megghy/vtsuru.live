@@ -5,6 +5,7 @@ import { computed } from 'vue'
 import { GuardLevel } from '@/api/generated/model'
 import { buildThankSections, formatThankCopyText, getGuardLevelLabel } from '@/apps/client/store/giftWindowUtils'
 import { useGiftWindow } from '@/apps/client/store/useGiftWindow'
+import { MotionContentSwap } from '@/shared/motion'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
@@ -39,7 +40,7 @@ function copyThankText() {
 </script>
 
 <template>
-  <Card>
+  <Card v-reveal="'section'">
     <CardHeader class="p-3 border-b flex flex-row items-center justify-between gap-3">
       <CardTitle>本场打赏榜与在场舰长名单</CardTitle>
       <div class="flex items-center gap-3">
@@ -78,21 +79,27 @@ function copyThankText() {
           </div>
 
           <div class="max-h-[460px] overflow-y-auto scrollbar-thin pr-1">
-            <Empty
-              v-if="realtimeRankList.length === 0"
-              description="本场暂无打赏记录"
-              class="py-8"
-            />
-            <div
-              v-else
-              class="flex flex-col gap-1.5"
+            <MotionContentSwap
+              :swap-key="realtimeRankList.length === 0 ? 'empty' : 'list'"
+              variant="fade"
+              :duration="0.16"
             >
+              <Empty
+                v-if="realtimeRankList.length === 0"
+                description="本场暂无打赏记录"
+                class="py-8"
+              />
               <div
-                v-for="(r, idx) in realtimeRankList"
-                :key="r.id"
-                class="p-2 px-3 rounded-md bg-popover border border-border transition-colors duration-150 hover:border-primary"
-                :class="{ 'border-amber-500/35 bg-amber-500/5': idx < 3 }"
+                v-else
+                class="flex flex-col gap-1.5"
               >
+                <div
+                  v-for="(r, idx) in realtimeRankList"
+                  :key="r.id"
+                  v-reveal="'row'"
+                  class="p-2 px-3 rounded-md bg-popover border border-border transition-colors duration-150 hover:border-primary"
+                  :class="{ 'border-amber-500/35 bg-amber-500/5': idx < 3 }"
+                >
                 <div class="flex-between w-full">
                   <div class="flex items-center gap-2">
                     <span
@@ -148,7 +155,8 @@ function copyThankText() {
                   </div>
                 </div>
               </div>
-            </div>
+              </div>
+            </MotionContentSwap>
           </div>
         </div>
 
@@ -170,24 +178,30 @@ function copyThankText() {
           </div>
 
           <div class="max-h-[460px] overflow-y-auto scrollbar-thin pr-1">
-            <Empty
-              v-if="displayedGuardList.length === 0"
-              :description="
-                realtimeGuardList.length > 0 && dedupeEnabled
-                  ? '在场舰长均已在左侧打赏榜中'
-                  : '当前暂无在场大航海观众活跃'
-              "
-              class="py-8"
-            />
-            <div
-              v-else
-              class="flex flex-col gap-1.5"
+            <MotionContentSwap
+              :swap-key="displayedGuardList.length === 0 ? 'empty' : 'list'"
+              variant="fade"
+              :duration="0.16"
             >
+              <Empty
+                v-if="displayedGuardList.length === 0"
+                :description="
+                  realtimeGuardList.length > 0 && dedupeEnabled
+                    ? '在场舰长均已在左侧打赏榜中'
+                    : '当前暂无在场大航海观众活跃'
+                "
+                class="py-8"
+              />
               <div
-                v-for="g in displayedGuardList"
-                :key="g.id"
-                class="p-2 px-3 rounded-md bg-popover border border-sky-500/30 bg-sky-500/5"
+                v-else
+                class="flex flex-col gap-1.5"
               >
+                <div
+                  v-for="g in displayedGuardList"
+                  :key="g.id"
+                  v-reveal="'row'"
+                  class="p-2 px-3 rounded-md bg-popover border border-sky-500/30 bg-sky-500/5"
+                >
                 <div class="flex-between w-full">
                   <div class="flex items-center gap-2">
                     <Badge
@@ -231,7 +245,8 @@ function copyThankText() {
                   </div>
                 </div>
               </div>
-            </div>
+              </div>
+            </MotionContentSwap>
           </div>
         </div>
       </div>

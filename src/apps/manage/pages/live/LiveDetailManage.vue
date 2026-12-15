@@ -470,6 +470,7 @@ onMounted(async () => {
         >
           <LiveTranscriptPanel
             :live-id="liveInfo.live.liveId"
+            :is-live-finished="isLiveFinished"
             @task-status-change="handleTranscriptTaskStatusChange"
           />
         </TabsContent>

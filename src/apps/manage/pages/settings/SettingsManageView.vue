@@ -142,7 +142,7 @@ async function updateEmailFlag(key: keyof SettingSendEmail, checked: boolean) {
 
 <template>
   <div class="space-y-4">
-    <Card>
+    <Card v-reveal="'section'">
       <CardHeader class="flex-row items-center justify-between gap-2 space-y-0">
         <div class="flex items-center gap-2">
           <CardTitle>启用功能</CardTitle>
@@ -176,7 +176,7 @@ async function updateEmailFlag(key: keyof SettingSendEmail, checked: boolean) {
       </CardContent>
     </Card>
 
-    <Card>
+    <Card v-reveal="'section'">
       <CardHeader>
         <CardTitle>邮件通知</CardTitle>
         <p class="text-[11px] text-muted-foreground">接收邮件提醒前，请先在「账号安全」验证邮箱。</p>
@@ -198,7 +198,7 @@ async function updateEmailFlag(key: keyof SettingSendEmail, checked: boolean) {
       </CardContent>
     </Card>
 
-    <Card>
+    <Card v-reveal="'section'">
       <CardHeader>
         <CardTitle>展示页公开统计隐私开关</CardTitle>
         <p class="text-[11px] text-muted-foreground">

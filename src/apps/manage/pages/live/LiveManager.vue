@@ -18,6 +18,7 @@ import type { ResponseLiveInfoModel } from '@/api/generated/model'
 import EventFetcherStatusCard from '@/apps/manage/components/event-fetcher/EventFetcherStatusCard.vue'
 import LiveInfoContainer from '@/apps/manage/components/live/LiveInfoContainer.vue'
 import ManagePageHeader from '@/apps/manage/components/ManagePageHeader.vue'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
@@ -26,7 +27,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Input } from '@/shared/ui/input'
 import { NumberField } from '@/shared/ui/number-field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { Skeleton } from '@/shared/ui/skeleton'
 import { Switch } from '@/shared/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { useMessage } from '@/shared/utils'
@@ -307,7 +307,7 @@ onBeforeUnmount(() => {
     <template v-if="isVerified">
       <!-- 4 宫格 Bento 概览看板 -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <Card class="p-3">
+        <Card v-reveal="'pop'" class="p-3">
           <div class="flex-between text-xs text-muted-foreground">
             <span>总直播场次</span>
             <component
@@ -335,7 +335,7 @@ onBeforeUnmount(() => {
           </div>
         </Card>
 
-        <Card class="p-3">
+        <Card v-reveal="'pop'" class="p-3">
           <div class="flex-between text-xs text-muted-foreground">
             <span>累计直播时长</span>
             <component
@@ -350,7 +350,7 @@ onBeforeUnmount(() => {
           <div class="mt-2 text-[11px] text-muted-foreground">历史开播累计时长</div>
         </Card>
 
-        <Card class="p-3">
+        <Card v-reveal="'pop'" class="p-3">
           <div class="flex-between text-xs text-muted-foreground">
             <span>累计互动弹幕</span>
             <component
@@ -367,7 +367,7 @@ onBeforeUnmount(() => {
           <div class="mt-2 text-[11px] text-muted-foreground">弹幕与观众发言总量</div>
         </Card>
 
-        <Card class="p-3">
+        <Card v-reveal="'pop'" class="p-3">
           <div class="flex-between text-xs text-muted-foreground">
             <span>累计打赏收益</span>
             <component
@@ -386,7 +386,7 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- 筛选与控制工具条 -->
-      <Card class="p-3 space-y-2.5">
+      <Card v-reveal="'section'" class="p-3 space-y-2.5">
         <div class="flex-between flex-wrap gap-2.5">
           <!-- 左侧：搜索与状态过滤 -->
           <div class="flex items-center gap-2 flex-wrap">
@@ -474,50 +474,52 @@ onBeforeUnmount(() => {
         </div>
       </Card>
 
-      <!-- 骨架屏 -->
-      <div
-        v-if="isLoading && !lives.length"
-        class="space-y-3"
+      <!-- 骨架屏 & 列表内容区 -->
+      <MotionContentSwap
+        :swap-key="isLoading && !lives.length ? 'loading' : 'ready'"
+        variant="fade"
       >
-        <Skeleton
-          v-for="i in 4"
-          :key="i"
-          class="h-24 rounded-lg"
+        <PageSkeleton
+          v-if="isLoading && !lives.length"
+          variant="rows"
+          :count="4"
         />
-      </div>
-
-      <!-- 列表内容区 -->
-      <template v-else>
-        <Card
-          v-if="!filteredAndSortedLives.length"
-          class="p-12 text-center"
-        >
-          <div class="text-muted-foreground text-sm">未找到符合条件的直播记录</div>
-          <div class="mt-3">
-            <Button
-              size="xs"
-              variant="outline"
-              @click="resetFilters"
-            >
-              清空筛选条件
-            </Button>
-          </div>
-        </Card>
 
         <div
           v-else
-          class="space-y-2.5"
+          class="space-y-4"
         >
-          <LiveInfoContainer
-            v-for="item in pagedLives"
-            :key="item.liveId"
-            :live="item"
-          />
-        </div>
+          <Card
+            v-if="!filteredAndSortedLives.length"
+            class="p-12 text-center"
+          >
+            <div class="text-muted-foreground text-sm">未找到符合条件的直播记录</div>
+            <div class="mt-3">
+              <Button
+                size="xs"
+                variant="outline"
+                @click="resetFilters"
+              >
+                清空筛选条件
+              </Button>
+            </div>
+          </Card>
 
-        <!-- 分页控制器 -->
-        <div
-          v-if="totalFilteredCount > 0"
+          <div
+            v-else
+            class="space-y-2.5"
+          >
+            <LiveInfoContainer
+              v-for="item in pagedLives"
+              :key="item.liveId"
+              v-reveal="'row'"
+              :live="item"
+            />
+          </div>
+
+          <!-- 分页控制器 -->
+          <div
+            v-if="totalFilteredCount > 0"
           class="flex-between text-xs text-muted-foreground pt-3"
         >
           <div class="flex items-center gap-2">
@@ -559,7 +561,8 @@ onBeforeUnmount(() => {
             </Button>
           </div>
         </div>
-      </template>
+      </div>
+      </MotionContentSwap>
     </template>
   </div>
 </template>

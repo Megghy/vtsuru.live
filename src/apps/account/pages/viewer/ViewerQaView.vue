@@ -7,6 +7,7 @@ import { useRouter } from 'vue-router'
 import AccountPageHeader from '@/apps/account/components/AccountPageHeader.vue'
 import QuestionBoxFollowUpComposer from '@/apps/manage/components/question-box/QuestionBoxFollowUpComposer.vue'
 import RichMessageText from '@/shared/components/RichMessageText.vue'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader } from '@/shared/ui/card'
@@ -14,7 +15,6 @@ import { Empty } from '@/shared/ui/empty'
 import { ImagePreview } from '@/shared/ui/image-preview'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { Skeleton } from '@/shared/ui/skeleton'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { useQuestionBox } from '@/domains/question-box/useQuestionBox'
 
@@ -120,17 +120,26 @@ onMounted(() => {
     </AccountPageHeader>
 
     <div class="grid grid-cols-3 gap-2.5">
-      <Card class="p-3">
+      <Card
+        v-reveal="'pop'"
+        class="p-3"
+      >
         <div class="text-xs text-muted-foreground">全部提问</div>
         <div class="text-lg font-bold font-mono tabular-nums mt-0.5">{{ totalCount }}</div>
       </Card>
-      <Card class="p-3">
+      <Card
+        v-reveal="'pop'"
+        class="p-3"
+      >
         <div class="text-xs text-muted-foreground">已获回复</div>
         <div class="text-lg font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400 mt-0.5">
           {{ repliedCount }}
         </div>
       </Card>
-      <Card class="p-3">
+      <Card
+        v-reveal="'pop'"
+        class="p-3"
+      >
         <div class="text-xs text-muted-foreground">等待回复</div>
         <div class="text-lg font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400 mt-0.5">
           {{ pendingCount }}
@@ -138,7 +147,10 @@ onMounted(() => {
       </Card>
     </div>
 
-    <Card class="p-3 flex flex-col sm:flex-row gap-2.5">
+    <Card
+      v-reveal="'section'"
+      class="p-3 flex flex-col sm:flex-row gap-2.5"
+    >
       <div class="relative flex-1 min-w-0">
         <Search class="size-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
         <Input
@@ -182,32 +194,32 @@ onMounted(() => {
       </div>
     </Card>
 
-    <div
-      v-if="useQB.isLoadingSend && useQB.sendThreads.length === 0"
-      class="space-y-3"
+    <MotionContentSwap
+      :swap-key="useQB.isLoadingSend && useQB.sendThreads.length === 0 ? 'loading' : filteredThreads.length === 0 ? 'empty' : 'ready'"
+      variant="fade"
     >
-      <Skeleton
-        v-for="n in 3"
-        :key="n"
-        class="h-28 w-full rounded-lg"
+      <PageSkeleton
+        v-if="useQB.isLoadingSend && useQB.sendThreads.length === 0"
+        variant="rows"
+        :count="3"
       />
-    </div>
 
-    <Empty
-      v-else-if="filteredThreads.length === 0"
-      :description="useQB.sendThreads.length === 0 ? '还没有发出过棉花糖' : '没有符合筛选条件的棉花糖'"
-      class="py-12 rounded-lg border border-dashed border-border"
-    />
+      <Empty
+        v-else-if="filteredThreads.length === 0"
+        :description="useQB.sendThreads.length === 0 ? '还没有发出过棉花糖' : '没有符合筛选条件的棉花糖'"
+        class="py-12 rounded-lg border border-dashed border-border"
+      />
 
-    <div
-      v-else
-      class="space-y-3"
-    >
-      <Card
-        v-for="thread in filteredThreads"
-        :key="thread.root.id"
-        class="hover:border-primary/30 transition-colors"
+      <div
+        v-else
+        class="space-y-3"
       >
+        <Card
+          v-for="thread in filteredThreads"
+          :key="thread.root.id"
+          v-reveal="'card'"
+          class="hover:border-primary/30 transition-colors"
+        >
         <CardHeader class="p-3.5 pb-2">
           <div class="flex-between gap-2 flex-wrap text-xs">
             <div class="flex items-center gap-1.5 flex-wrap min-w-0">
@@ -354,6 +366,7 @@ onMounted(() => {
           </template>
         </CardContent>
       </Card>
-    </div>
+      </div>
+    </MotionContentSwap>
   </div>
 </template>

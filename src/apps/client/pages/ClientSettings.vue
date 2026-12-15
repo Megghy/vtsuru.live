@@ -17,6 +17,7 @@ import { useSettings } from '@/apps/client/store/useSettings'
 import CommunityGroupBadge from '@/shared/components/CommunityGroupBadge.vue'
 import { isTauri } from '@/shared/config/api'
 import { clientVersion } from '@/shared/config/clientVersion'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
@@ -25,7 +26,6 @@ import { NumberField } from '@/shared/ui/number-field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Separator } from '@/shared/ui/separator'
 import { SettingRow } from '@/shared/ui/setting-row'
-import { Spin } from '@/shared/ui/spin'
 import { Switch } from '@/shared/ui/switch'
 import { Tag } from '@/shared/ui/tag'
 
@@ -273,7 +273,10 @@ function handleTitleClick() {
 
 <template>
   <div class="flex flex-col gap-3.5 client-readable">
-    <Card class="p-3">
+    <Card
+      v-reveal="'section'"
+      class="p-3"
+    >
       <ClientPageHeader>
         <template #title>
           <span
@@ -290,7 +293,10 @@ function handleTitleClick() {
     <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
       <!-- 左侧设置分类导航 -->
       <div class="md:col-span-1">
-        <Card class="p-1">
+        <Card
+          v-reveal="'section'"
+          class="p-1"
+        >
           <nav class="flex flex-col gap-1">
             <Button
               v-for="item in navItems"
@@ -311,48 +317,47 @@ function handleTitleClick() {
 
       <!-- 右侧设置内容 -->
       <div class="md:col-span-3">
-        <div
-          v-if="isLoading"
-          class="flex-center p-8 text-xs text-muted-foreground gap-2"
+        <MotionContentSwap
+          :swap-key="isLoading ? 'loading' : 'ready'"
+          variant="fade"
         >
-          <Spin class="size-4" />
-          <span>正在加载设置...</span>
-        </div>
+          <PageSkeleton
+            v-if="isLoading"
+            variant="rows"
+            :count="4"
+          />
 
-        <div
-          v-else
-          class="flex flex-col gap-3"
-        >
-          <Alert
-            v-if="errorMsg"
-            variant="destructive"
-            class="mb-2"
+          <div
+            v-else
+            class="flex flex-col gap-3"
           >
-            <AlertTitle>操作错误</AlertTitle>
-            <AlertDescription class="flex-between">
-              <span>{{ errorMsg }}</span>
-              <Button
-                size="xs"
-                variant="ghost"
-                @click="errorMsg = null"
-              >
-                关闭
-              </Button>
-            </AlertDescription>
-          </Alert>
+            <Alert
+              v-if="errorMsg"
+              variant="destructive"
+              class="mb-2"
+            >
+              <AlertTitle>操作错误</AlertTitle>
+              <AlertDescription class="flex-between">
+                <span>{{ errorMsg }}</span>
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  @click="errorMsg = null"
+                >
+                  关闭
+                </Button>
+              </AlertDescription>
+            </Alert>
 
-          <Transition
-            mode="out-in"
-            enter-active-class="transition-opacity duration-150"
-            enter-from-class="opacity-0"
-            leave-active-class="transition-opacity duration-150"
-            leave-to-class="opacity-0"
-          >
-            <div :key="currentTab">
+            <MotionContentSwap
+              :swap-key="currentTab"
+              variant="slide"
+              :duration="0.18"
+            >
               <!-- 常规设置 -->
               <template v-if="currentTab === 'general'">
                 <div class="flex flex-col gap-3">
-                  <Card>
+                  <Card v-reveal="'section'">
                     <CardHeader class="py-3 px-4">
                       <CardTitle>启动与稳定性</CardTitle>
                     </CardHeader>
@@ -429,7 +434,7 @@ function handleTitleClick() {
                     </CardContent>
                   </Card>
 
-                  <Card>
+                  <Card v-reveal="'section'">
                     <CardHeader class="py-3 px-4">
                       <CardTitle>界面外观</CardTitle>
                     </CardHeader>
@@ -465,7 +470,7 @@ function handleTitleClick() {
 
               <!-- 系统通知 -->
               <template v-else-if="currentTab === 'notification'">
-                <Card>
+                <Card v-reveal="'section'">
                   <CardHeader class="py-3 px-4 flex-row items-center justify-between space-y-0">
                     <CardTitle>系统通知</CardTitle>
                     <Button
@@ -558,6 +563,7 @@ function handleTitleClick() {
                       <SettingRow
                         v-for="item in notificationItems"
                         :key="item.type"
+                        v-reveal="'row'"
                         variant="compact"
                         :title="item.title"
                         :description="item.desc"
@@ -581,7 +587,7 @@ function handleTitleClick() {
 
               <!-- 数据备份 -->
               <template v-else-if="currentTab === 'backup'">
-                <Card>
+                <Card v-reveal="'section'">
                   <CardHeader class="py-3 px-4">
                     <CardTitle>数据备份</CardTitle>
                   </CardHeader>
@@ -593,7 +599,7 @@ function handleTitleClick() {
 
               <!-- 诊断与日志 -->
               <template v-else-if="currentTab === 'diagnostics'">
-                <Card>
+                <Card v-reveal="'section'">
                   <CardHeader class="py-3 px-4">
                     <CardTitle>运行诊断与日志</CardTitle>
                   </CardHeader>
@@ -605,7 +611,7 @@ function handleTitleClick() {
 
               <!-- 关于程序 -->
               <template v-else-if="currentTab === 'about'">
-                <Card>
+                <Card v-reveal="'section'">
                   <CardHeader class="py-3 px-4">
                     <CardTitle>关于 VTsuru.Client</CardTitle>
                   </CardHeader>
@@ -682,9 +688,9 @@ function handleTitleClick() {
                   </CardContent>
                 </Card>
               </template>
-            </div>
-          </Transition>
-        </div>
+            </MotionContentSwap>
+          </div>
+        </MotionContentSwap>
       </div>
     </div>
   </div>

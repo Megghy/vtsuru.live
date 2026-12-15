@@ -3,5 +3,5 @@ import ClientTranscriptionPanel from '@/apps/client/components/settings/ClientTr
 </script>
 
 <template>
-  <ClientTranscriptionPanel />
+  <ClientTranscriptionPanel v-reveal="'section'" />
 </template>

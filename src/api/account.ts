@@ -48,10 +48,10 @@ import type { ResponseAccountInfo } from '@/api/generated/model/responseAccountI
 import type { TempResponseAloginModel } from '@/api/generated/model/tempResponseAloginModel'
 import { getApiBaseUrl } from '@/shared/config'
 import { identifyAnalyticsUser, resetAnalyticsUser } from '@/shared/services/analytics'
-import { persistedFlush, persistedRemoveItem } from '@/shared/storage/persist'
+import { persistedFlush, persistedRemoveItem, whenPersistedReady } from '@/shared/storage/persist'
 import { message } from '@/shared/utils'
 
-import { broadcastAuthSync, cookie, onAuthSync } from './auth'
+import { type AuthCookie, broadcastAuthSync, cookie, onAuthSync } from './auth'
 import { QueryPostAPI } from './query'
 
 // 手动登出后本次标签页会话内不再 dev 自动登录；关闭标签页后恢复。生产构建不会读写该键。
@@ -68,7 +68,7 @@ function suppressDevAutoLogin() {
 export async function logoutAccount(options?: { redirectTo?: string } | Event) {
   authSessionEpoch += 1
   inFlightGetSelf.clear()
-  inFlightRefreshCookie = undefined
+  inFlightRefreshCookie.clear()
   suppressDevAutoLogin()
   stopUpdateAccountLoop()
   resetAnalyticsUser()
@@ -103,7 +103,7 @@ export const isLoggedIn = computed<boolean>(() => {
 
 let authSessionEpoch = 0
 const inFlightGetSelf = new Map<string, Promise<ResponseAccountInfo | undefined>>()
-let inFlightRefreshCookie: Promise<void> | undefined
+const inFlightRefreshCookie = new Map<string, Promise<void>>()
 let isHandlingUnauthorized = false
 
 export async function GetSelfAccount(token?: string): Promise<ResponseAccountInfo | undefined> {
@@ -111,16 +111,39 @@ export async function GetSelfAccount(token?: string): Promise<ResponseAccountInf
   const existing = inFlightGetSelf.get(flightKey)
   if (existing) return existing
 
+  // 显式传入新 token 登录时推进会话代次，使先发后至的旧登录/刷新请求失效，确保最后一次登录意图生效
+  if (token) {
+    authSessionEpoch += 1
+    inFlightGetSelf.clear()
+    inFlightRefreshCookie.clear()
+  }
   const requestEpoch = authSessionEpoch
   const task = (async () => {
+    if (!token && !cookie.value?.cookie) {
+      await whenPersistedReady(cookie)
+      if (requestEpoch !== authSessionEpoch) return undefined
+    }
     if (cookie.value?.cookie || token) {
       const result = await Self(token)
       if (requestEpoch !== authSessionEpoch) return undefined
       if (result.code == 200) {
+        if (!cookie.value?.cookie) {
+          await whenPersistedReady(cookie)
+          if (requestEpoch !== authSessionEpoch) return undefined
+        }
+        const needsTokenPersist = Boolean(token && (!cookie.value?.cookie || cookie.value.cookie !== token))
+        const needsDailyRefresh = Boolean(
+          cookie.value?.cookie && !cookie.value.staticToken && !isSameDay(new Date(), cookie.value.refreshDate ?? 0),
+        )
+        // 显式 token 登录时先确保凭据写入 cookie，再原子发布 ACCOUNT 与结束加载态，避免工作台携带空/旧凭据发请求
+        if (needsTokenPersist) {
+          await refreshCookie(token)
+          if (requestEpoch !== authSessionEpoch) return undefined
+        }
         ACCOUNT.value = result.data
         isLoadingAccount.value = false
-        if (!cookie.value?.cookie || !isSameDay(new Date(), cookie.value?.refreshDate ?? 0)) {
-          void refreshCookie(token)
+        if (!needsTokenPersist && needsDailyRefresh) {
+          void refreshCookie()
         }
         return result.data
       } else if (result.code == 401) {
@@ -128,7 +151,7 @@ export async function GetSelfAccount(token?: string): Promise<ResponseAccountInf
         if (requestEpoch !== authSessionEpoch) return undefined
         if (!token && !isHandlingUnauthorized) {
           authSessionEpoch += 1
-          inFlightRefreshCookie = undefined
+          inFlightRefreshCookie.clear()
           isHandlingUnauthorized = true
           stopUpdateAccountLoop()
           cookie.value = undefined
@@ -183,32 +206,63 @@ export function UpdateAccountLoop() {
 }
 
 function refreshCookie(token?: string) {
-  if (inFlightRefreshCookie) return inFlightRefreshCookie
+  const sourceCookie = token ?? cookie.value?.cookie
+  const flightKey = sourceCookie ?? '__cookie__'
+  const existing = inFlightRefreshCookie.get(flightKey)
+  if (existing) return existing
+
   const requestEpoch = authSessionEpoch
+  const isCurrentSession = () =>
+    requestEpoch === authSessionEpoch && (Boolean(token) || cookie.value?.cookie === sourceCookie)
+
+  const persistFallback = (rawToken: string, isStatic: boolean) => {
+    const nextCookie: AuthCookie = {
+      cookie: rawToken,
+      refreshDate: isStatic ? Date.now() : 0,
+      ...(isStatic ? { staticToken: true } : {}),
+    }
+    cookie.value = nextCookie
+    broadcastAuthSync({ type: 'cookie-updated', cookie: nextCookie })
+  }
+
   const task = postApiAccountRefreshToken(
     token ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
   )
     .then((data) => {
-      if (requestEpoch !== authSessionEpoch) return
-      if (data.code == 200) {
-        const nextCookie = {
+      if (!isCurrentSession()) return
+      if (data.code == 200 && data.data) {
+        const nextCookie: AuthCookie = {
           cookie: data.data,
           refreshDate: Date.now(),
         }
         cookie.value = nextCookie
         broadcastAuthSync({ type: 'cookie-updated', cookie: nextCookie })
         console.log('[vtsuru] 已刷新Cookie')
+        return
+      }
+      // 后端安全加固禁止静态 Token 调用 refresh-token 换发 JWT（403）；回退保留已验通的静态凭据供常规接口鉴权
+      if (data.code == 403) {
+        if (sourceCookie) {
+          persistFallback(sourceCookie, true)
+        }
+        return
+      }
+      if (token && cookie.value?.cookie !== token) {
+        persistFallback(token, false)
       }
     })
     .catch((err) => {
       console.warn('[vtsuru] 刷新Cookie失败', err)
-    })
-    .finally(() => {
-      if (inFlightRefreshCookie === task) {
-        inFlightRefreshCookie = undefined
+      if (isCurrentSession() && token && cookie.value?.cookie !== token) {
+        persistFallback(token, false)
       }
     })
-  inFlightRefreshCookie = task
+    .finally(() => {
+      if (inFlightRefreshCookie.get(flightKey) === task) {
+        inFlightRefreshCookie.delete(flightKey)
+      }
+    })
+  inFlightRefreshCookie.set(flightKey, task)
   return task
 }
 
@@ -216,7 +270,7 @@ const stopAuthSync = onAuthSync((event) => {
   if (event.type === 'logout') {
     authSessionEpoch += 1
     inFlightGetSelf.clear()
-    inFlightRefreshCookie = undefined
+    inFlightRefreshCookie.clear()
     stopUpdateAccountLoop()
     cookie.value = undefined
     ACCOUNT.value = {} as ResponseAccountInfo
@@ -225,7 +279,16 @@ const stopAuthSync = onAuthSync((event) => {
   if (event.type === 'cookie-updated' && event.cookie?.cookie) {
     isHandlingUnauthorized = false
     const changed = cookie.value?.cookie !== event.cookie.cookie
-    cookie.value = { cookie: event.cookie.cookie, refreshDate: event.cookie.refreshDate }
+    if (changed) {
+      authSessionEpoch += 1
+      inFlightGetSelf.clear()
+      inFlightRefreshCookie.clear()
+    }
+    cookie.value = {
+      cookie: event.cookie.cookie,
+      refreshDate: event.cookie.refreshDate,
+      ...(event.cookie.staticToken ? { staticToken: true } : {}),
+    }
     if (changed || !ACCOUNT.value?.id) {
       void GetSelfAccount()
     }
@@ -444,7 +507,7 @@ export type AccountSession = TempResponseAloginModel
 export function applyAccountSession(session: AccountSession) {
   authSessionEpoch += 1
   inFlightGetSelf.clear()
-  inFlightRefreshCookie = undefined
+  inFlightRefreshCookie.clear()
   isHandlingUnauthorized = false
   ACCOUNT.value = session.account
   identifyAnalyticsUser(session.account)

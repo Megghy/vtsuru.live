@@ -104,6 +104,7 @@ function handleRandomPick() {
 <template>
   <div class="w-full max-w-[var(--vtsuru-page-max-width,1180px)] mx-auto p-[clamp(12px,2vw,24px)] space-y-3.5">
     <SongListFilterToolbar
+      v-reveal="'section'"
       v-model:search-keyword="searchKeyword"
       v-model:selected-artist="selectedArtist"
       v-model:selected-language="selectedLanguage"
@@ -151,7 +152,8 @@ function handleRandomPick() {
       <article
         v-for="song in visibleItems"
         :key="song.key"
-        class="song-card p-3 rounded-[var(--vtsuru-page-radius,var(--radius))] border border-border/80 bg-card flex flex-col justify-between gap-2 transition hover:border-primary/50"
+        v-reveal="'card'"
+        class="song-card p-3 rounded-[var(--vtsuru-page-radius,var(--radius))] border border-border/80 bg-card flex flex-col justify-between gap-2 transition-[border-color,box-shadow] duration-200 hover:border-primary/50 hover:shadow-sm"
         :class="{
           'is-active': activeSongKeySet.has(song.key),
           'is-singing': singingSongKeySet.has(song.key),

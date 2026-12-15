@@ -143,15 +143,24 @@ const activeClientPreview = computed(
             </p>
 
             <ul class="mt-5 space-y-2 text-xs sm:text-sm text-muted-foreground">
-              <li class="flex items-center gap-2">
+              <li
+                v-reveal="'row'"
+                class="flex items-center gap-2"
+              >
                 <CheckCircle2 class="size-4 text-brand shrink-0" />
                 <span>全局常驻层 + 多场景淡入/滑动/缩放转场</span>
               </li>
-              <li class="flex items-center gap-2">
+              <li
+                v-reveal="'row'"
+                class="flex items-center gap-2"
+              >
                 <CheckCircle2 class="size-4 text-brand shrink-0" />
                 <span>共享或独立实例配置，Alt+点击穿透选中底层图层</span>
               </li>
-              <li class="flex items-center gap-2">
+              <li
+                v-reveal="'row'"
+                class="flex items-center gap-2"
+              >
                 <CheckCircle2 class="size-4 text-brand shrink-0" />
                 <span>一键写入本地 OBS 浏览器源，无需反复复制链接</span>
               </li>
@@ -352,15 +361,24 @@ const activeClientPreview = computed(
             </p>
 
             <ul class="mt-5 space-y-2 text-xs sm:text-sm text-muted-foreground">
-              <li class="flex items-center gap-2">
+              <li
+                v-reveal="'row'"
+                class="flex items-center gap-2"
+              >
                 <CheckCircle2 class="size-4 text-pink-500 shrink-0" />
                 <span>内置 OC 三视图色卡、约稿排单价目与可试听语音板</span>
               </li>
-              <li class="flex items-center gap-2">
+              <li
+                v-reveal="'row'"
+                class="flex items-center gap-2"
+              >
                 <CheckCircle2 class="size-4 text-pink-500 shrink-0" />
                 <span>直连直播状态、10 套日程表、6 套歌单、弹幕投票与排队</span>
               </li>
-              <li class="flex items-center gap-2">
+              <li
+                v-reveal="'row'"
+                class="flex items-center gap-2"
+              >
                 <CheckCircle2 class="size-4 text-pink-500 shrink-0" />
                 <span>支持 JSON 导入导出、个人模板保存与新标签草稿预览</span>
               </li>
@@ -414,6 +432,7 @@ const activeClientPreview = computed(
               <div
                 v-for="cap in CLIENT_CAPABILITIES"
                 :key="cap.id"
+                v-reveal="'card'"
                 class="flex items-start gap-2 rounded-lg border border-border/80 bg-card/90 p-2.5 backdrop-blur-sm"
               >
                 <component

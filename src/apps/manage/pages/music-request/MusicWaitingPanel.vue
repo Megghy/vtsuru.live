@@ -367,7 +367,7 @@ function enqueueQuickSong(song: ResponseSongModel, playNow: boolean) {
         </template>
       </LiveActiveFocusCard>
 
-      <Card>
+      <Card v-reveal="'section'">
         <CardContent class="p-3.5 space-y-3">
           <div class="flex-between gap-2.5 flex-wrap">
             <div class="flex items-center gap-2 flex-wrap">

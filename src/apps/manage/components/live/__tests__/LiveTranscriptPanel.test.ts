@@ -4,14 +4,32 @@ import { defineComponent, nextTick, ref } from 'vue'
 
 import { buildTranscriptTracks, mergeTrackSegments } from '@/apps/manage/components/live/transcriptTracks'
 
-const mocks = vi.hoisted(() => ({
-  getSessionsMock: vi.fn(),
-  getSegmentsMock: vi.fn(),
-  getLiveTranscriptStatusMock: vi.fn(),
-  toastSuccess: vi.fn(),
-  toastError: vi.fn(),
-  toastInfo: vi.fn(),
-}))
+const mocks = vi.hoisted(() => {
+  const listeners = new Map<string, Set<(payload: any) => void>>()
+  const reconnectedCount = { value: 0 }
+  return {
+    getSessionsMock: vi.fn(),
+    getSegmentsMock: vi.fn(),
+    getLiveTranscriptStatusMock: vi.fn(),
+    getLiveTranscriptActiveSegmentsMock: vi.fn(),
+    submitOfflineTranscriptJobMock: vi.fn(),
+    toastSuccess: vi.fn(),
+    toastError: vi.fn(),
+    toastInfo: vi.fn(),
+    realtimeStatus: { connected: true, connecting: false, error: '' },
+    reconnectedCount,
+    subscribedTopics: [] as string[],
+    listeners,
+    emitTopicEvent(eventName: string, payload: unknown) {
+      listeners.get(eventName)?.forEach((fn) => fn(payload))
+    },
+    resetRealtime() {
+      listeners.clear()
+      this.subscribedTopics.length = 0
+      reconnectedCount.value = 0
+    },
+  }
+})
 
 vi.mock('@/api/generated/live/live', () => ({
   getApiLiveGetTranscriptSessions: mocks.getSessionsMock,
@@ -19,10 +37,42 @@ vi.mock('@/api/generated/live/live', () => ({
 }))
 
 vi.mock('@/api/ai-tools', () => ({
-  submitOfflineTranscriptJob: vi.fn(),
+  submitOfflineTranscriptJob: mocks.submitOfflineTranscriptJobMock,
   getOfflineTranscriptJob: vi.fn(),
   getLiveTranscriptStatus: mocks.getLiveTranscriptStatusMock,
+  getLiveTranscriptActiveSegments: mocks.getLiveTranscriptActiveSegmentsMock,
 }))
+
+vi.mock('@/shared/realtime', () => {
+  const reconnectedRef = ref(0)
+  return {
+    useRealtimeTopic: (topicRef: any) => {
+      const topic = typeof topicRef === 'function' ? topicRef() : topicRef?.value
+      if (topic) mocks.subscribedTopics.push(topic)
+      return {
+        status: ref(mocks.realtimeStatus),
+        activeTopic: ref(topic ?? ''),
+        on: (eventName: string, handler: (payload: any) => void) => {
+          if (!mocks.listeners.has(eventName)) {
+            mocks.listeners.set(eventName, new Set())
+          }
+          mocks.listeners.get(eventName)!.add(handler)
+          return () => {
+            mocks.listeners.get(eventName)?.delete(handler)
+          }
+        },
+        publish: vi.fn(),
+        syncSubscription: vi.fn(),
+      }
+    },
+    getRealtimeBus: () => ({
+      getReconnectedCount: () => reconnectedRef,
+    }),
+    __triggerReconnect: () => {
+      reconnectedRef.value++
+    },
+  }
+})
 
 vi.mock('@/shared/utils', () => ({
   useMessage: () => ({
@@ -39,6 +89,7 @@ import LiveTranscriptPanel from '../LiveTranscriptPanel.vue'
 describe('LiveTranscriptPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.resetRealtime()
     mocks.getLiveTranscriptStatusMock.mockResolvedValue({
       liveId: 'test',
       hasActiveTask: false,
@@ -55,6 +106,26 @@ describe('LiveTranscriptPanel', () => {
       processingMs: null,
       sessionId: null,
       nextCheckAtMs: null,
+      error: null,
+    })
+    mocks.getLiveTranscriptActiveSegmentsMock.mockResolvedValue({
+      liveId: 'test',
+      hasActiveTask: false,
+      source: 'none',
+      status: 'idle',
+      jobId: null,
+      model: null,
+      title: null,
+      matchedBvid: null,
+      audioDurationMs: 0,
+      processedMs: 0,
+      progress: 0,
+      segmentCount: 0,
+      processingMs: null,
+      sessionId: null,
+      nextCheckAtMs: null,
+      lastIndex: 0,
+      segments: [],
       error: null,
     })
   })
@@ -192,6 +263,27 @@ describe('LiveTranscriptPanel', () => {
       error: null,
     })
 
+    mocks.getLiveTranscriptActiveSegmentsMock.mockResolvedValue({
+      liveId,
+      hasActiveTask: true,
+      source: 'auto-replay',
+      status: 'processing',
+      jobId: 'job_live_01',
+      model: 'qwen3-1.7b',
+      title: '【直播回放】测试场次',
+      matchedBvid: 'BV1TestReplay1',
+      audioDurationMs: 3600000,
+      processedMs: 1512000,
+      progress: 0.42,
+      segmentCount: 310,
+      processingMs: 480000,
+      sessionId: null,
+      nextCheckAtMs: null,
+      lastIndex: 0,
+      segments: [],
+      error: null,
+    })
+
     const wrapper = mount(LiveTranscriptPanel, {
       props: { liveId },
     })
@@ -264,6 +356,27 @@ describe('LiveTranscriptPanel', () => {
           },
         ],
       },
+    })
+
+    mocks.getLiveTranscriptActiveSegmentsMock.mockResolvedValue({
+      liveId,
+      hasActiveTask: true,
+      source: 'auto-replay',
+      status: 'processing',
+      jobId: 'job_live_01',
+      model: 'qwen3-1.7b',
+      title: '【直播回放】测试场次',
+      matchedBvid: 'BV1TestReplay1',
+      audioDurationMs: 3600000,
+      processedMs: 1512000,
+      progress: 0.42,
+      segmentCount: 310,
+      processingMs: 480000,
+      sessionId: null,
+      nextCheckAtMs: null,
+      lastIndex: 0,
+      segments: [],
+      error: null,
     })
 
     const wrapper = mount(LiveTranscriptPanel, {
@@ -347,6 +460,27 @@ describe('LiveTranscriptPanel', () => {
       }
     })
 
+    mocks.getLiveTranscriptActiveSegmentsMock.mockResolvedValue({
+      liveId,
+      hasActiveTask: true,
+      source: 'auto-replay',
+      status: 'processing',
+      jobId: 'job_live_01',
+      model: 'qwen3-1.7b',
+      title: '【直播回放】测试场次',
+      matchedBvid: 'BV1TestReplay1',
+      audioDurationMs: 3600000,
+      processedMs: 1512000,
+      progress: 0.42,
+      segmentCount: 310,
+      processingMs: 480000,
+      sessionId: null,
+      nextCheckAtMs: null,
+      lastIndex: 0,
+      segments: [],
+      error: null,
+    })
+
     const wrapper = mount(LiveTranscriptPanel, {
       props: { liveId },
     })
@@ -411,6 +545,27 @@ describe('LiveTranscriptPanel', () => {
       },
     })
 
+    mocks.getLiveTranscriptActiveSegmentsMock.mockResolvedValue({
+      liveId,
+      hasActiveTask: true,
+      source: 'auto-replay',
+      status: 'processing',
+      jobId: 'job_live_01',
+      model: 'qwen3-1.7b',
+      title: '【直播回放】测试场次',
+      matchedBvid: 'BV1TestReplay1',
+      audioDurationMs: 3600000,
+      processedMs: 1512000,
+      progress: 0.42,
+      segmentCount: 310,
+      processingMs: 480000,
+      sessionId: null,
+      nextCheckAtMs: null,
+      lastIndex: 0,
+      segments: [],
+      error: null,
+    })
+
     const wrapper = mount(LiveTranscriptPanel, {
       props: { liveId },
     })
@@ -461,5 +616,317 @@ describe('LiveTranscriptPanel', () => {
       [10_000, 11_000],
       [11_500, 12_500],
     ])
+  })
+
+  it('syncs realtime session start, incremental segments, async LLM corrections, and session end via SignalR topic', async () => {
+    const liveId = '217f573c-c9e4-48b6-8b8a-28c28ae2bff1'
+    const sessionId = '0065d90b-ecf5-44c7-b5d3-da5c74d16a2d'
+
+    mocks.getSessionsMock.mockResolvedValue({
+      code: 200,
+      message: 'ok',
+      data: [],
+    })
+
+    const wrapper = mount(LiveTranscriptPanel, {
+      props: { liveId, isLiveFinished: false },
+    })
+    await flushPromises()
+
+    expect(mocks.subscribedTopics).toContain(`live:transcript:${liveId}`)
+    expect(wrapper.text()).toContain('未开启语音转写')
+
+    // 1. 收到 SessionStarted：从空态切入实时转写视图
+    mocks.emitTopicEvent('SessionStarted', {
+      id: sessionId,
+      liveId,
+      provider: 'vtsuru',
+      model: 'dual',
+      language: 'zh',
+      startedAt: 1797249630000,
+      endedAt: null,
+      connectedDurationMs: 0,
+      audioDurationMs: 0,
+      speechDurationMs: 0,
+      utteranceCount: 0,
+    })
+    await nextTick()
+    expect(wrapper.text()).toContain('实时同步中')
+    expect(wrapper.text()).toContain('正在等待语音识别字幕')
+
+    // 2. 收到 SegmentsAdded：原地追加新识别的字幕
+    mocks.emitTopicEvent('SegmentsAdded', {
+      liveId,
+      sessionId,
+      segments: [
+        { sessionId, sequence: 0, startMs: 1000, endMs: 3200, text: '欢迎来到实之笛直播间', speaker: null },
+        { sessionId, sequence: 1, startMs: 4000, endMs: 6500, text: '先去爬神庙', speaker: null },
+      ],
+    })
+    await nextTick()
+    expect(wrapper.text()).toContain('欢迎来到实之笛直播间')
+    expect(wrapper.text()).toContain('先去爬神庙')
+
+    // 3. 收到 SegmentsCorrected：原地替换纠错文本，不重复插入行
+    mocks.emitTopicEvent('SegmentsCorrected', {
+      liveId,
+      sessionId,
+      segments: [{ sequence: 0, text: '欢迎来到时之笛直播间' }],
+    })
+    await nextTick()
+    expect(wrapper.text()).toContain('欢迎来到时之笛直播间')
+    expect(wrapper.text()).not.toContain('欢迎来到实之笛直播间')
+    expect(wrapper.findAll('tbody tr')).toHaveLength(2)
+
+    // 4. 收到 SessionEnded：实时会话结束
+    mocks.emitTopicEvent('SessionEnded', {
+      liveId,
+      sessionId,
+      endedAt: 1797253230000,
+    })
+    await nextTick()
+    wrapper.unmount()
+  })
+
+  it('streams incremental segments during active auto-replay task and switches to persisted session on completion', async () => {
+    vi.useFakeTimers()
+    try {
+      const liveId = 'c0e9f76b-2f7b-4f7c-8a5c-0123456789ab'
+      const finalSessionId = 'f4e3d2c1-0000-4000-8000-111111111111'
+
+      mocks.getSessionsMock
+        .mockResolvedValueOnce({ code: 200, message: 'ok', data: [] })
+        .mockResolvedValueOnce({
+          code: 200,
+          message: 'ok',
+          data: [
+            {
+              id: finalSessionId,
+              liveId,
+              provider: 'vtsuru-replay-auto',
+              model: 'qwen3-1.7b',
+              language: 'zh',
+              startedAt: 1797250000000,
+              endedAt: 1797253600000,
+              connectedDurationMs: 3600000,
+              audioDurationMs: 3600000,
+              speechDurationMs: 1200000,
+              utteranceCount: 2,
+            },
+          ],
+        })
+
+      mocks.getLiveTranscriptStatusMock
+        .mockResolvedValueOnce({
+          liveId,
+          hasActiveTask: true,
+          source: 'auto-replay',
+          status: 'processing',
+          jobId: 'job_inc_1',
+          model: 'qwen3-1.7b',
+          title: '自动回放测试',
+          matchedBvid: 'BV1Inc1',
+          audioDurationMs: 3600000,
+          processedMs: 600000,
+          progress: 0.2,
+          segmentCount: 1,
+          processingMs: 12000,
+          sessionId: null,
+          nextCheckAtMs: null,
+          error: null,
+        })
+        .mockResolvedValueOnce({
+          liveId,
+          hasActiveTask: false,
+          source: 'auto-replay',
+          status: 'completed',
+          jobId: 'job_inc_1',
+          model: 'qwen3-1.7b',
+          title: '自动回放测试',
+          matchedBvid: 'BV1Inc1',
+          audioDurationMs: 3600000,
+          processedMs: 3600000,
+          progress: 1,
+          segmentCount: 2,
+          processingMs: 25000,
+          sessionId: finalSessionId,
+          nextCheckAtMs: null,
+          error: null,
+        })
+
+      mocks.getLiveTranscriptActiveSegmentsMock
+        .mockResolvedValueOnce({
+          liveId,
+          hasActiveTask: true,
+          source: 'auto-replay',
+          status: 'processing',
+          jobId: 'job_inc_1',
+          model: 'qwen3-1.7b',
+          title: '自动回放测试',
+          matchedBvid: 'BV1Inc1',
+          audioDurationMs: 3600000,
+          processedMs: 600000,
+          progress: 0.2,
+          segmentCount: 1,
+          processingMs: 12000,
+          sessionId: null,
+          nextCheckAtMs: null,
+          lastIndex: 1,
+          segments: [{ index: 1, startMs: 1000, endMs: 3500, text: '回放第一段实时预览', language: 'zh' }],
+          error: null,
+        })
+        .mockResolvedValueOnce({
+          liveId,
+          hasActiveTask: true,
+          source: 'auto-replay',
+          status: 'processing',
+          jobId: 'job_inc_1',
+          model: 'qwen3-1.7b',
+          title: '自动回放测试',
+          matchedBvid: 'BV1Inc1',
+          audioDurationMs: 3600000,
+          processedMs: 1800000,
+          progress: 0.5,
+          segmentCount: 2,
+          processingMs: 18000,
+          sessionId: null,
+          nextCheckAtMs: null,
+          lastIndex: 2,
+          segments: [{ index: 2, startMs: 4000, endMs: 7000, text: '回放第二段增量追加', language: 'zh' }],
+          error: null,
+        })
+        .mockResolvedValueOnce({
+          liveId,
+          hasActiveTask: false,
+          source: 'auto-replay',
+          status: 'completed',
+          jobId: 'job_inc_1',
+          model: 'qwen3-1.7b',
+          title: '自动回放测试',
+          matchedBvid: 'BV1Inc1',
+          audioDurationMs: 3600000,
+          processedMs: 3600000,
+          progress: 1,
+          segmentCount: 2,
+          processingMs: 25000,
+          sessionId: finalSessionId,
+          nextCheckAtMs: null,
+          lastIndex: 2,
+          segments: [],
+          error: null,
+        })
+
+      mocks.getSegmentsMock.mockResolvedValue({
+        code: 200,
+        message: 'ok',
+        data: {
+          total: 2,
+          more: false,
+          segments: [
+            { sessionId: finalSessionId, sequence: 1, startMs: 1000, endMs: 3500, text: '正式落库第一段', speaker: null },
+            { sessionId: finalSessionId, sequence: 2, startMs: 4000, endMs: 7000, text: '正式落库第二段', speaker: null },
+          ],
+        },
+      })
+
+      const wrapper = mount(LiveTranscriptPanel, {
+        props: { liveId },
+      })
+      await flushPromises()
+
+      // 首轮即展示识别中实时字幕
+      expect(wrapper.text()).toContain('回放第一段实时预览')
+      expect(wrapper.text()).toContain('识别中同步')
+
+      // 第二次轮询携带 sinceIndex=1 并增量追加第二段
+      await vi.advanceTimersByTimeAsync(2600)
+      await flushPromises()
+      expect(mocks.getLiveTranscriptActiveSegmentsMock).toHaveBeenNthCalledWith(
+        2,
+        liveId,
+        { jobId: 'job_inc_1', sinceIndex: 1 },
+        expect.any(AbortSignal),
+      )
+      expect(wrapper.text()).toContain('回放第一段实时预览')
+      expect(wrapper.text()).toContain('回放第二段增量追加')
+
+      // 第三次轮询完成，无缝切至正式落库会话
+      await vi.advanceTimersByTimeAsync(2600)
+      await flushPromises()
+      expect(wrapper.text()).toContain('正式落库第一段')
+      expect(wrapper.text()).toContain('正式落库第二段')
+      expect(wrapper.text()).not.toContain('识别中同步')
+
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('replays realtime segments and corrections arriving while initial HTTP segments request is in flight', async () => {
+    const liveId = '77777777-1111-2222-3333-444444444444'
+    const sessionId = '88888888-1111-2222-3333-444444444444'
+
+    mocks.getSessionsMock.mockResolvedValue({
+      code: 200,
+      message: 'ok',
+      data: [
+        {
+          id: sessionId,
+          liveId,
+          provider: 'vtsuru',
+          model: 'dual',
+          language: 'zh',
+          startedAt: 1797250000000,
+          endedAt: null,
+          connectedDurationMs: 0,
+          audioDurationMs: 0,
+          speechDurationMs: 0,
+          utteranceCount: 1,
+        },
+      ],
+    })
+
+    let resolveSegments!: (val: unknown) => void
+    mocks.getSegmentsMock.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveSegments = resolve
+        }),
+    )
+
+    const wrapper = mount(LiveTranscriptPanel, {
+      props: { liveId, isLiveFinished: false },
+    })
+    await flushPromises()
+
+    // 在 HTTP 分页请求返回前，实时 WS 已经推送了第 2 句以及对第 1 句的纠错
+    mocks.emitTopicEvent('SegmentsAdded', {
+      liveId,
+      sessionId,
+      segments: [{ sessionId, sequence: 1, startMs: 3000, endMs: 5000, text: '飞行期间新到字幕', speaker: null }],
+    })
+    mocks.emitTopicEvent('SegmentsCorrected', {
+      liveId,
+      sessionId,
+      segments: [{ sequence: 0, text: '首句纠错后文本' }],
+    })
+
+    // 随后旧 HTTP 快照返回（仍包含纠错前的首句，不含第 2 句）
+    resolveSegments({
+      code: 200,
+      message: 'ok',
+      data: {
+        total: 1,
+        more: false,
+        segments: [{ sessionId, sequence: 0, startMs: 0, endMs: 2000, text: '首句原始错字', speaker: null }],
+      },
+    })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('首句纠错后文本')
+    expect(wrapper.text()).not.toContain('首句原始错字')
+    expect(wrapper.text()).toContain('飞行期间新到字幕')
+    wrapper.unmount()
   })
 })

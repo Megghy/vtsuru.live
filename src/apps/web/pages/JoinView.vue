@@ -3,7 +3,7 @@ import { CheckCircle2 } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { isLoggedIn } from '@/api/account'
+import { isLoadingAccount, isLoggedIn } from '@/api/account'
 import type { OrgInvitePreviewModel } from '@/api/generated/model'
 import {
   getApiOrgInvitePreview,
@@ -13,12 +13,12 @@ import {
   postApiOrgInviteStreamerReject,
 } from '@/api/generated/org/org'
 import RegisterAndLogin from '@/domains/auth/RegisterAndLogin.vue'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Separator } from '@/shared/ui/separator'
-import { Spin } from '@/shared/ui/spin'
 import { toast } from '@/shared/utils'
 
 import '@/apps/web/styles/web-page.css'
@@ -197,7 +197,7 @@ async function rejectStreamer() {
 
 <template>
   <main class="web-page web-page--md py-10 px-4 max-w-lg mx-auto">
-    <Card>
+    <Card v-reveal="'section'">
       <CardHeader class="p-4 border-b border-border/60">
         <CardTitle class="text-base">
           {{ joinType === 'streamer' ? '主播数据授权邀请' : '加入组织邀请' }}
@@ -230,80 +230,91 @@ async function rejectStreamer() {
 
           <Separator />
 
-          <div
-            v-if="previewLoading"
-            class="py-8 flex-center"
+          <MotionContentSwap
+            :swap-key="previewLoading ? 'loading' : previewError ? 'error' : preview ? 'ready' : 'idle'"
+            variant="fade"
           >
-            <Spin />
-          </div>
-          <template v-else-if="previewError">
-            <Alert variant="destructive">
-              <AlertTitle>邀请不可用</AlertTitle>
-              <AlertDescription>{{ previewError }}</AlertDescription>
-            </Alert>
-          </template>
-          <template v-else-if="preview">
-            <dl class="grid grid-cols-[80px_1fr] gap-y-2 text-xs">
-              <dt class="text-muted-foreground">组织</dt>
-              <dd class="font-medium text-foreground">
-                {{ preview.orgName }} <span class="text-muted-foreground font-mono">(ID: {{ preview.orgId }})</span>
-              </dd>
-
-              <template v-if="preview.orgDescription">
-                <dt class="text-muted-foreground">简介</dt>
-                <dd class="text-muted-foreground">{{ preview.orgDescription }}</dd>
-              </template>
-
-              <dt class="text-muted-foreground">到期时间</dt>
-              <dd class="text-foreground font-mono tabular-nums">{{ formatDate(preview.expiresAt) }}</dd>
-
-              <dt class="text-muted-foreground">邀请人</dt>
-              <dd class="text-foreground">{{ preview.createdByUserName || `UID ${preview.createdByUserId}` }}</dd>
-
-              <template v-if="preview.type === 'member'">
-                <dt class="text-muted-foreground">加入角色</dt>
-                <dd>
-                  <Badge
-                    variant="secondary"
-                    size="xs"
-                  >
-                    {{ roleLabel(preview.role) }}
-                  </Badge>
+            <PageSkeleton
+              v-if="previewLoading"
+              variant="rows"
+              :count="2"
+            />
+            <template v-else-if="previewError">
+              <Alert variant="destructive">
+                <AlertTitle>邀请不可用</AlertTitle>
+                <AlertDescription>{{ previewError }}</AlertDescription>
+              </Alert>
+            </template>
+            <template v-else-if="preview">
+              <dl class="grid grid-cols-[80px_1fr] gap-y-2 text-xs">
+                <dt class="text-muted-foreground">组织</dt>
+                <dd class="font-medium text-foreground">
+                  {{ preview.orgName }} <span class="text-muted-foreground font-mono">(ID: {{ preview.orgId }})</span>
                 </dd>
-              </template>
 
-              <template v-else>
-                <dt class="text-muted-foreground">授权范围</dt>
-                <dd>
-                  <Badge
-                    variant="outline"
-                    size="xs"
-                    :class="
-                      preview.allowPointManage === false
-                        ? 'text-muted-foreground'
-                        : 'text-amber-600 border-amber-500/30 bg-amber-500/10'
-                    "
-                  >
-                    {{ preview.allowPointManage === false ? '仅读取直播数据' : '直播数据 + 积分/订单代管' }}
-                  </Badge>
-                </dd>
-              </template>
+                <template v-if="preview.orgDescription">
+                  <dt class="text-muted-foreground">简介</dt>
+                  <dd class="text-muted-foreground">{{ preview.orgDescription }}</dd>
+                </template>
 
-              <template v-if="preview.targetUserId">
-                <dt class="text-muted-foreground">限制</dt>
-                <dd class="text-amber-500 font-medium">仅限指定用户接受</dd>
-              </template>
+                <dt class="text-muted-foreground">到期时间</dt>
+                <dd class="text-foreground font-mono tabular-nums">{{ formatDate(preview.expiresAt) }}</dd>
 
-              <template v-if="preview.targetStreamerUserId">
-                <dt class="text-muted-foreground">限制</dt>
-                <dd class="text-amber-500 font-medium">仅限指定主播账号接受</dd>
-              </template>
-            </dl>
-          </template>
+                <dt class="text-muted-foreground">邀请人</dt>
+                <dd class="text-foreground">{{ preview.createdByUserName || `UID ${preview.createdByUserId}` }}</dd>
+
+                <template v-if="preview.type === 'member'">
+                  <dt class="text-muted-foreground">加入角色</dt>
+                  <dd>
+                    <Badge
+                      variant="secondary"
+                      size="xs"
+                    >
+                      {{ roleLabel(preview.role) }}
+                    </Badge>
+                  </dd>
+                </template>
+
+                <template v-else>
+                  <dt class="text-muted-foreground">授权范围</dt>
+                  <dd>
+                    <Badge
+                      variant="outline"
+                      size="xs"
+                      :class="
+                        preview.allowPointManage === false
+                          ? 'text-muted-foreground'
+                          : 'text-amber-600 border-amber-500/30 bg-amber-500/10'
+                      "
+                    >
+                      {{ preview.allowPointManage === false ? '仅读取直播数据' : '直播数据 + 积分/订单代管' }}
+                    </Badge>
+                  </dd>
+                </template>
+
+                <template v-if="preview.targetUserId">
+                  <dt class="text-muted-foreground">限制</dt>
+                  <dd class="text-amber-500 font-medium">仅限指定用户接受</dd>
+                </template>
+
+                <template v-if="preview.targetStreamerUserId">
+                  <dt class="text-muted-foreground">限制</dt>
+                  <dd class="text-amber-500 font-medium">仅限指定主播账号接受</dd>
+                </template>
+              </dl>
+            </template>
+          </MotionContentSwap>
 
           <Separator />
 
-          <template v-if="!isLoggedIn">
+          <template v-if="isLoadingAccount && !isLoggedIn">
+            <PageSkeleton
+              variant="rows"
+              :count="2"
+            />
+          </template>
+
+          <template v-else-if="!isLoggedIn">
             <Alert variant="warning">
               <AlertDescription>需要先登录才能继续。</AlertDescription>
             </Alert>

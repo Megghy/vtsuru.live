@@ -11,6 +11,7 @@ import { DEFAULT_OVERLAY_POSITION } from '@/apps/client/utils/overlayWindow'
 import GoogleFontPicker from '@/shared/components/GoogleFontPicker.vue'
 
 import GiftWindowThankTab from './GiftWindowThankTab.vue'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
@@ -23,7 +24,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Separator } from '@/shared/ui/separator'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { Slider } from '@/shared/ui/slider'
-import { Spin } from '@/shared/ui/spin'
 import { Switch } from '@/shared/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
@@ -89,8 +89,22 @@ function formatPaid(totalPaid: number) {
 const historyLives = ref<ResponseLiveInfoModel[]>([])
 const historyRanking = ref<ResponseLiveRankingEntryModel[]>([])
 const selectedHistoryLiveId = ref<string | null>(null)
+const loadedHistoryLiveId = ref<string | null>(null)
 const isHistoryLoading = ref(false)
+const isRankingLoading = ref(false)
 const isHistoryLoaded = ref(false)
+
+const isHistoryInitialLoading = computed(
+  () =>
+    (isHistoryLoading.value || isRankingLoading.value) &&
+    (!isHistoryLoaded.value || historyRanking.value.length === 0),
+)
+
+const historySwapKey = computed(() => {
+  if (isHistoryInitialLoading.value) return 'loading'
+  if (historyRanking.value.length === 0) return `empty-${loadedHistoryLiveId.value ?? 'none'}`
+  return `list-${loadedHistoryLiveId.value ?? 'none'}`
+})
 
 const historyLiveOptions = computed(() =>
   historyLives.value.map((live) => ({
@@ -102,15 +116,18 @@ const historyLiveOptions = computed(() =>
 async function loadHistoryRanking() {
   if (!selectedHistoryLiveId.value) {
     historyRanking.value = []
+    loadedHistoryLiveId.value = null
     return
   }
 
+  const targetLiveId = selectedHistoryLiveId.value
   const response = await getApiLiveRanking({
-    liveId: selectedHistoryLiveId.value,
+    liveId: targetLiveId,
     limit: 100,
   })
   if (response.code !== 200) throw new Error(response.message)
   historyRanking.value = response.data
+  loadedHistoryLiveId.value = targetLiveId
 }
 
 async function loadHistory() {
@@ -133,12 +150,17 @@ async function loadHistory() {
   }
 }
 
-async function onHistoryLiveChange(val: string) {
-  selectedHistoryLiveId.value = val
+async function onHistoryLiveChange(val: unknown) {
+  const nextId = typeof val === 'string' ? val : ''
+  if (!nextId) return
+  selectedHistoryLiveId.value = nextId
+  isRankingLoading.value = true
   try {
     await loadHistoryRanking()
   } catch (error) {
     toast.error(error instanceof Error ? error.message : '加载历史榜单失败')
+  } finally {
+    isRankingLoading.value = false
   }
 }
 
@@ -268,28 +290,31 @@ function toggleFilterType(val: string, checked: boolean) {
         class="pt-3 space-y-3 client-readable"
       >
         <!-- 主题预设 -->
-        <Card>
+        <Card v-reveal="'section'">
           <CardHeader class="p-3 border-b">
             <CardTitle>配色预设</CardTitle>
           </CardHeader>
           <CardContent class="p-3">
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div
-                class="p-3.5 rounded-md cursor-pointer border border-border flex flex-col gap-1 h-full box-border transition-all duration-200 hover:border-primary hover:-translate-y-0.5 hover:shadow-sm bg-[#14141e] text-[#fbbf24]"
+                v-reveal="'card'"
+                class="p-3.5 rounded-md cursor-pointer border border-border flex flex-col gap-1 h-full box-border transition-[transform,border-color,box-shadow] duration-150 hover:border-primary hover:-translate-y-0.5 hover:shadow-sm bg-[#14141e] text-[#fbbf24]"
                 @click="applyPreset('dark')"
               >
                 <div class="text-[13px] font-semibold">暗黑星空</div>
                 <div class="text-[11px] opacity-75 leading-relaxed">深色沉浸背景搭配琥珀金高亮</div>
               </div>
               <div
-                class="p-3.5 rounded-md cursor-pointer border border-border flex flex-col gap-1 h-full box-border transition-all duration-200 hover:border-primary hover:-translate-y-0.5 hover:shadow-sm bg-[#28140a] text-[#ff9f43]"
+                v-reveal="'card'"
+                class="p-3.5 rounded-md cursor-pointer border border-border flex flex-col gap-1 h-full box-border transition-[transform,border-color,box-shadow] duration-150 hover:border-primary hover:-translate-y-0.5 hover:shadow-sm bg-[#28140a] text-[#ff9f43]"
                 @click="applyPreset('warm')"
               >
                 <div class="text-[13px] font-semibold">暖色流金</div>
                 <div class="text-[11px] opacity-75 leading-relaxed">暖咖质感底色搭配蜜橙重点色</div>
               </div>
               <div
-                class="p-3.5 rounded-md cursor-pointer border border-border flex flex-col gap-1 h-full box-border transition-all duration-200 hover:border-primary hover:-translate-y-0.5 hover:shadow-sm bg-[#190f28] text-[#c084fc]"
+                v-reveal="'card'"
+                class="p-3.5 rounded-md cursor-pointer border border-border flex flex-col gap-1 h-full box-border transition-[transform,border-color,box-shadow] duration-150 hover:border-primary hover:-translate-y-0.5 hover:shadow-sm bg-[#190f28] text-[#c084fc]"
                 @click="applyPreset('purple')"
               >
                 <div class="text-[13px] font-semibold">梦幻浅紫</div>
@@ -300,7 +325,7 @@ function toggleFilterType(val: string, checked: boolean) {
         </Card>
 
         <!-- 颜色自定义 -->
-        <Card>
+        <Card v-reveal="'section'">
           <CardHeader class="p-3 border-b">
             <CardTitle>色彩调节</CardTitle>
           </CardHeader>
@@ -347,7 +372,7 @@ function toggleFilterType(val: string, checked: boolean) {
         </Card>
 
         <!-- 样式细节 -->
-        <Card>
+        <Card v-reveal="'section'">
           <CardHeader class="p-3 border-b">
             <CardTitle>排版与细节</CardTitle>
           </CardHeader>
@@ -471,7 +496,7 @@ function toggleFilterType(val: string, checked: boolean) {
         class="pt-3 space-y-3 client-readable"
       >
         <!-- 尺寸与坐标 -->
-        <Card>
+        <Card v-reveal="'section'">
           <CardHeader class="p-3 border-b">
             <CardTitle>尺寸与屏幕坐标</CardTitle>
           </CardHeader>
@@ -539,7 +564,7 @@ function toggleFilterType(val: string, checked: boolean) {
         </Card>
 
         <!-- 模块展示开关 -->
-        <Card>
+        <Card v-reveal="'section'">
           <CardHeader class="p-3 border-b">
             <CardTitle>同窗口展示模块</CardTitle>
           </CardHeader>
@@ -590,7 +615,7 @@ function toggleFilterType(val: string, checked: boolean) {
         </Card>
 
         <!-- 窗口行为 -->
-        <Card>
+        <Card v-reveal="'section'">
           <CardHeader class="p-3 border-b">
             <CardTitle>浮窗行为属性</CardTitle>
           </CardHeader>
@@ -632,7 +657,7 @@ function toggleFilterType(val: string, checked: boolean) {
         class="pt-3 space-y-3 client-readable"
       >
         <!-- 显示类型过滤 -->
-        <Card>
+        <Card v-reveal="'section'">
           <CardHeader class="p-3 border-b">
             <CardTitle>礼物类型过滤</CardTitle>
           </CardHeader>
@@ -654,7 +679,7 @@ function toggleFilterType(val: string, checked: boolean) {
         </Card>
 
         <!-- 排序方式 -->
-        <Card>
+        <Card v-reveal="'section'">
           <CardHeader class="p-3 border-b">
             <CardTitle>礼物排序方式</CardTitle>
           </CardHeader>
@@ -687,7 +712,7 @@ function toggleFilterType(val: string, checked: boolean) {
         </Card>
 
         <!-- 过滤与合并规则 -->
-        <Card>
+        <Card v-reveal="'section'">
           <CardHeader class="p-3 border-b">
             <CardTitle>合并与过滤阈值</CardTitle>
           </CardHeader>
@@ -750,7 +775,7 @@ function toggleFilterType(val: string, checked: boolean) {
         </Card>
 
         <!-- 排行榜与在场规则 -->
-        <Card>
+        <Card v-reveal="'section'">
           <CardHeader class="p-3 border-b">
             <CardTitle>排行榜与在场规则</CardTitle>
           </CardHeader>
@@ -806,7 +831,7 @@ function toggleFilterType(val: string, checked: boolean) {
         value="history"
         class="pt-3 space-y-3 client-readable"
       >
-        <Card>
+        <Card v-reveal="'section'">
           <CardHeader class="p-3 border-b">
             <CardTitle>查询历史直播场次榜单</CardTitle>
           </CardHeader>
@@ -815,6 +840,7 @@ function toggleFilterType(val: string, checked: boolean) {
               <div class="flex-1 min-w-[280px]">
                 <Select
                   :model-value="selectedHistoryLiveId || undefined"
+                  :disabled="isHistoryLoading || isRankingLoading"
                   @update:model-value="onHistoryLiveChange"
                 >
                   <SelectTrigger class="w-full">
@@ -835,68 +861,73 @@ function toggleFilterType(val: string, checked: boolean) {
               <Button
                 variant="secondary"
                 class="gap-1.5"
-                :disabled="isHistoryLoading"
+                :disabled="isHistoryLoading || isRankingLoading"
                 @click="loadHistory"
               >
                 <RefreshCw
                   class="size-3.5"
-                  :class="{ 'animate-spin': isHistoryLoading }"
+                  :class="{ 'animate-spin': isHistoryLoading || isRankingLoading }"
                 />
                 刷新场次
               </Button>
             </div>
 
-            <div
-              v-if="isHistoryLoading"
-              class="py-12 flex-center"
+            <MotionContentSwap
+              :swap-key="historySwapKey"
+              variant="fade"
             >
-              <Spin size="medium" />
-            </div>
+              <PageSkeleton
+                v-if="isHistoryInitialLoading"
+                variant="table"
+                :count="6"
+              />
 
-            <Empty
-              v-else-if="historyRanking.length === 0"
-              description="该场次暂无打赏记录"
-              class="py-8"
-            />
+              <Empty
+                v-else-if="historyRanking.length === 0"
+                description="该场次暂无打赏记录"
+                class="py-8"
+              />
 
-            <div
-              v-else
-              class="flex flex-col gap-2"
-            >
               <div
-                v-for="(item, index) in historyRanking"
-                :key="item.ouId"
-                class="p-2 px-3 rounded-md bg-popover border border-border"
+                v-else
+                class="flex flex-col gap-2"
               >
-                <div class="flex-between">
-                  <div class="flex items-center gap-2.5">
-                    <span
-                      class="w-5.5 font-bold text-[13px] text-center text-muted-foreground"
-                      :class="{
-                        'text-amber-500': index === 0,
-                        'text-slate-400': index === 1,
-                        'text-amber-700 dark:text-amber-600': index === 2,
-                      }"
+                <div
+                  v-for="(item, index) in historyRanking"
+                  :key="item.ouId"
+                  v-reveal="'row'"
+                  class="p-2 px-3 rounded-md bg-popover border border-border"
+                >
+                  <div class="flex-between">
+                    <div class="flex items-center gap-2.5">
+                      <span
+                        class="w-5.5 font-bold text-[13px] text-center text-muted-foreground"
+                        :class="{
+                          'text-amber-500': index === 0,
+                          'text-slate-400': index === 1,
+                          'text-amber-700 dark:text-amber-600': index === 2,
+                        }"
+                      >
+                        {{ index + 1 }}
+                      </span>
+                      <img
+                        :src="item.uFace || 'https://i0.hdslb.com/bfs/face/member/noface.jpg'"
+                        referrerpolicy="no-referrer"
+                        class="size-6 rounded-full object-cover"
+                        alt="avatar"
+                      />
+                      <span class="text-xs font-semibold text-foreground">{{ item.uName }}</span>
+                    </div>
+                    <Badge
+                      variant="secondary"
+                      class="font-bold text-amber-500"
                     >
-                      {{ index + 1 }}
-                    </span>
-                    <img
-                      :src="item.uFace || 'https://i0.hdslb.com/bfs/face/member/noface.jpg'"
-                      referrerpolicy="no-referrer"
-                      class="size-6 rounded-full object-cover"
-                      alt="avatar"
-                    />
-                    <span class="text-xs font-semibold text-foreground">{{ item.uName }}</span>
+                      {{ formatPaid(item.totalPaid) }}
+                    </Badge>
                   </div>
-                  <Badge
-                    variant="secondary"
-                    class="font-bold text-amber-500"
-                  >
-                    {{ formatPaid(item.totalPaid) }}
-                  </Badge>
                 </div>
               </div>
-            </div>
+            </MotionContentSwap>
           </CardContent>
         </Card>
       </TabsContent>

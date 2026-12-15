@@ -61,6 +61,7 @@ async function navigateCheck(target: CheckTarget) {
   <div class="w-full flex flex-col gap-3.5">
     <!-- 标准页面标头 -->
     <ClientPageHeader
+      v-reveal="'section'"
       title="直播管理"
       description="管理 B 站直播间标题、分区、封面与推流码，联动控制 OBS 本地推流"
     >
@@ -80,6 +81,7 @@ async function navigateCheck(target: CheckTarget) {
     </ClientPageHeader>
 
     <LivePreflightPanel
+      v-reveal="'section'"
       :checks="preflight.checks.value"
       :refreshing="preflight.refreshing.value"
       :error="preflight.error.value"
@@ -142,43 +144,52 @@ async function navigateCheck(target: CheckTarget) {
           value="control"
           class="pt-3 space-y-3 client-readable"
         >
-          <LiveControlPanel :control="control" />
-          <LiveStreamInfo :control="control" />
+          <LiveControlPanel
+            v-reveal="'section'"
+            :control="control"
+          />
+          <LiveStreamInfo
+            v-reveal="'section'"
+            :control="control"
+          />
         </TabsContent>
 
         <TabsContent
           value="obs"
           class="pt-3 client-readable"
         >
-          <ObsControlPanel :control="control" />
+          <ObsControlPanel
+            v-reveal="'section'"
+            :control="control"
+          />
         </TabsContent>
 
         <TabsContent
           value="moderation"
           class="pt-3 client-readable"
         >
-          <RoomModerationPanel />
+          <RoomModerationPanel v-reveal="'section'" />
         </TabsContent>
 
         <TabsContent
           value="dynamic"
           class="pt-3 client-readable"
         >
-          <BiliDynamicPanel />
+          <BiliDynamicPanel v-reveal="'section'" />
         </TabsContent>
 
         <TabsContent
           value="tianxuan"
           class="pt-3 client-readable"
         >
-          <TianxuanPanel />
+          <TianxuanPanel v-reveal="'section'" />
         </TabsContent>
 
         <TabsContent
           value="clip"
           class="pt-3 client-readable"
         >
-          <StreamReplayClipPanel />
+          <StreamReplayClipPanel v-reveal="'section'" />
         </TabsContent>
       </Tabs>
     </div>

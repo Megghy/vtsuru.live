@@ -31,7 +31,7 @@ import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { Skeleton } from '@/shared/ui/skeleton'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
 
 export type FanFilterType =
@@ -380,21 +380,21 @@ function handleSortChange(val: unknown) {
         class="flex-1 min-h-0 overflow-y-auto scrollbar-thin"
         @scroll.passive="updateListScrollIndicator"
       >
-        <div
-          v-if="loading && items.length === 0"
-          class="p-2.5 space-y-2"
+        <MotionContentSwap
+          :swap-key="loading && items.length === 0 ? 'loading' : 'ready'"
+          variant="fade"
         >
-          <Skeleton
-            v-for="i in 8"
-            :key="i"
-            class="h-12 rounded-md"
+          <PageSkeleton
+            v-if="loading && items.length === 0"
+            variant="rows"
+            :count="6"
+            class="p-2.5"
           />
-        </div>
 
-        <div
-          v-else-if="items.length > 0"
-          class="divide-y divide-border/60"
-        >
+          <div
+            v-else-if="items.length > 0"
+            class="divide-y divide-border/60"
+          >
           <div
             v-for="fan in items"
             :key="fan.canonicalOUId"
@@ -499,12 +499,13 @@ function handleSortChange(val: unknown) {
           </div>
         </div>
 
-        <div
-          v-else
-          class="p-6"
-        >
-          <Empty description="暂无匹配粉丝" />
-        </div>
+          <div
+            v-else
+            class="p-6"
+          >
+            <Empty description="暂无匹配粉丝" />
+          </div>
+        </MotionContentSwap>
       </div>
 
       <!-- 底部溢出渐隐阴影 -->

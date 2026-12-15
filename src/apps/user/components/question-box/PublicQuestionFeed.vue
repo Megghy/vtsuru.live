@@ -4,6 +4,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import type { ResponseQAInfo, ResponseUserInfo } from '@/api/generated/model'
 import PublicQuestionEntry from '@/apps/user/components/question-box/PublicQuestionEntry.vue'
+import { PageSkeleton } from '@/shared/motion'
 import { groupQuestionThreads } from '@/shared/questionThread'
 import { Button } from '@/shared/ui/button'
 import { Empty } from '@/shared/ui/empty'
@@ -135,7 +136,8 @@ onBeforeUnmount(() => cancelAnimationFrame(indicatorFrame))
           <span class="block mb-0.5 text-[10px] font-bold text-primary tracking-normal">PUBLIC REPLIES</span>
           <h2 class="m-0 text-lg font-semibold leading-snug">公开问答</h2>
           <p class="m-0 mt-0.5 text-xs text-muted-foreground">
-            <template v-if="!questions.length">还没有公开内容</template>
+            <template v-if="isLoading && !questions.length">正在加载公开问答…</template>
+            <template v-else-if="!questions.length">还没有公开内容</template>
             <template v-else-if="selectedTag">话题「{{ selectedTag }}」· {{ displayCount }} 条</template>
             <template v-else>已公开 {{ threads.length }} 条留言</template>
           </p>
@@ -222,13 +224,20 @@ onBeforeUnmount(() => cancelAnimationFrame(indicatorFrame))
       </div>
     </div>
 
-    <Spin :show="isLoading">
+    <Spin :show="isLoading && pagedThreads.length > 0">
       <Transition
         name="feed-swap"
         mode="out-in"
       >
+        <PageSkeleton
+          v-if="isLoading && pagedThreads.length === 0"
+          key="loading"
+          variant="rows"
+          :count="4"
+        />
+
         <div
-          v-if="pagedThreads.length"
+          v-else-if="pagedThreads.length"
           :key="listKey"
           class="min-w-0"
         >
@@ -279,7 +288,7 @@ onBeforeUnmount(() => cancelAnimationFrame(indicatorFrame))
         </div>
 
         <Empty
-          v-else-if="!isLoading"
+          v-else
           :key="`empty-${listKey}`"
           class="p-10 bg-card border border-border rounded-lg"
           :description="searchKeyword ? '未找到匹配的公开问答' : selectedTag ? '该话题暂无公开回复' : '暂无公开回复'"

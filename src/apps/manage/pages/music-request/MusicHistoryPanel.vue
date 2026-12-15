@@ -63,7 +63,7 @@ function formatHistoryTime(timestamp: number) {
 
 <template>
   <div class="space-y-3">
-    <Card>
+    <Card v-reveal="'section'">
       <CardContent class="p-3.5 flex-between flex-wrap gap-2.5">
         <div class="flex items-center gap-2 flex-wrap">
           <span class="text-xs text-muted-foreground tabular-nums">
@@ -141,7 +141,7 @@ function formatHistoryTime(timestamp: number) {
       </CardContent>
     </Card>
 
-    <Card>
+    <Card v-reveal="'section'">
       <CardContent class="p-3">
         <ScrollArea
           v-if="filteredHistory.length > 0"

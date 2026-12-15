@@ -9,13 +9,13 @@ import type { ResponseAllPointsModel } from '@/api/generated/model'
 import { getApiPointUserGetAllPoint } from '@/api/generated/point/point'
 import { fetchUserUnclaimedGrantCount, userUnclaimedGrantCount } from '@/api/point-grants'
 import AccountPageHeader from '@/apps/account/components/AccountPageHeader.vue'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Empty } from '@/shared/ui/empty'
 import { Input } from '@/shared/ui/input'
-import { Spin } from '@/shared/ui/spin'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { toast } from '@/shared/utils'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
@@ -164,6 +164,7 @@ onMounted(loadPoints)
 
     <div class="summary-grid grid grid-cols-1 sm:grid-cols-3 gap-3">
       <div
+        v-reveal="'pop'"
         class="summary-item summary-item--primary flex items-center gap-3.5 p-4 rounded-lg border border-primary/30 bg-primary/5"
       >
         <span class="summary-icon size-10 rounded-lg bg-primary/10 text-primary flex-center shrink-0">
@@ -185,7 +186,10 @@ onMounted(loadPoints)
         </div>
       </div>
 
-      <div class="summary-item flex items-center gap-3.5 p-4 rounded-lg border border-border bg-card">
+      <div
+        v-reveal="'pop'"
+        class="summary-item flex items-center gap-3.5 p-4 rounded-lg border border-border bg-card"
+      >
         <span class="summary-icon size-10 rounded-lg bg-muted text-muted-foreground flex-center shrink-0">
           <Gift class="size-5" />
         </span>
@@ -197,7 +201,10 @@ onMounted(loadPoints)
         </div>
       </div>
 
-      <div class="summary-item flex items-center gap-3.5 p-4 rounded-lg border border-border bg-card">
+      <div
+        v-reveal="'pop'"
+        class="summary-item flex items-center gap-3.5 p-4 rounded-lg border border-border bg-card"
+      >
         <span class="summary-icon size-10 rounded-lg bg-amber-500/10 text-amber-500 flex-center shrink-0">
           <Flame class="size-5" />
         </span>
@@ -213,7 +220,10 @@ onMounted(loadPoints)
       </div>
     </div>
 
-    <section class="balance-panel rounded-lg border border-border bg-card p-4 space-y-4">
+    <section
+      v-reveal="'section'"
+      class="balance-panel rounded-lg border border-border bg-card p-4 space-y-4"
+    >
       <div class="balance-panel__heading pb-3 border-b border-border/60 flex items-center justify-between gap-3 flex-wrap">
         <div>
           <h2 class="text-sm font-semibold text-foreground">频道积分与打卡</h2>
@@ -243,40 +253,44 @@ onMounted(loadPoints)
         </div>
       </div>
 
-      <div
-        v-if="isLoading"
-        class="py-12 flex justify-center"
+      <MotionContentSwap
+        :swap-key="isLoading ? 'loading' : points.length === 0 ? 'empty' : filteredPoints.length === 0 ? 'filtered-empty' : 'ready'"
+        variant="fade"
       >
-        <Spin />
-      </div>
+        <PageSkeleton
+          v-if="isLoading"
+          variant="rows"
+          :count="4"
+        />
 
-      <Empty
-        v-else-if="points.length === 0"
-        description="暂无任何频道的积分"
-        class="py-10"
-      >
-        <template #extra>
-          <span class="text-xs text-muted-foreground mt-1 block">
-            在已开通积分的主播直播间互动、签到或赠送礼物后，即可在此查看积分与打卡记录。
-          </span>
-        </template>
-      </Empty>
-
-      <Empty
-        v-else-if="filteredPoints.length === 0"
-        description="没有匹配的主播频道"
-        class="py-10"
-      />
-
-      <div
-        v-else
-        class="balance-list divide-y divide-border/60"
-      >
-        <article
-          v-for="item in filteredPoints"
-          :key="item.owner.id"
-          class="py-3 first:pt-0 last:pb-0 space-y-2.5"
+        <Empty
+          v-else-if="points.length === 0"
+          description="暂无任何频道的积分"
+          class="py-10"
         >
+          <template #extra>
+            <span class="text-xs text-muted-foreground mt-1 block">
+              在已开通积分的主播直播间互动、签到或赠送礼物后，即可在此查看积分与打卡记录。
+            </span>
+          </template>
+        </Empty>
+
+        <Empty
+          v-else-if="filteredPoints.length === 0"
+          description="没有匹配的主播频道"
+          class="py-10"
+        />
+
+        <div
+          v-else
+          class="balance-list divide-y divide-border/60"
+        >
+          <article
+            v-for="item in filteredPoints"
+            :key="item.owner.id"
+            v-reveal="'row'"
+            class="py-3 first:pt-0 last:pb-0 space-y-2.5"
+          >
           <div class="flex items-center justify-between flex-wrap gap-3">
             <div class="flex items-center gap-3 flex-1 min-w-0">
               <RouterLink
@@ -401,6 +415,7 @@ onMounted(loadPoints)
           </div>
         </article>
       </div>
+      </MotionContentSwap>
     </section>
   </div>
 </template>

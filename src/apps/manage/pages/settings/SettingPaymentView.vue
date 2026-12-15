@@ -31,7 +31,10 @@ onMounted(() => {
 </script>
 
 <template>
-  <Card class="p-4 space-y-3">
+  <Card
+    v-reveal="'section'"
+    class="p-4 space-y-3"
+  >
     <div class="flex-between">
       <h3 class="text-sm font-semibold text-foreground">增值服务</h3>
     </div>

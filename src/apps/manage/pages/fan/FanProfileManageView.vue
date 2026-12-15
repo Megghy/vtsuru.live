@@ -63,7 +63,7 @@ import {
 import { Empty } from '@/shared/ui/empty'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { Skeleton } from '@/shared/ui/skeleton'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Tabs, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
@@ -1086,40 +1086,42 @@ onUnmounted(() => {
           <span class="hidden sm:inline">点击任意行进入完整档案工作台</span>
         </div>
 
-        <div
-          v-if="loading && items.length === 0"
-          class="p-4 space-y-2.5"
+        <MotionContentSwap
+          :swap-key="loading && items.length === 0 ? 'loading' : 'ready'"
+          variant="fade"
         >
-          <Skeleton
-            v-for="i in 6"
-            :key="i"
-            class="h-14 rounded-md"
+          <PageSkeleton
+            v-if="loading && items.length === 0"
+            variant="rows"
+            :count="6"
+            class="p-4"
           />
-        </div>
 
-        <div
-          v-else-if="items.length > 0"
-          class="divide-y divide-border"
-        >
-          <FanListRow
-            v-for="fan in items"
-            :key="fan.canonicalOUId"
-            :fan="fan"
-            :selected="selectedOuids.has(fan.canonicalOUId)"
-            :birthday-revealed="!!revealedBirthdays[fan.canonicalOUId]"
-            @open="selectFan(fan.canonicalOUId, fan.uId, true)"
-            @toggle-select="toggleRowSelect(fan.canonicalOUId, $event)"
-            @toggle-star="handleToggleStar(fan)"
-            @toggle-birthday="toggleRevealBirthday(fan.canonicalOUId)"
-          />
-        </div>
+          <div
+            v-else-if="items.length > 0"
+            class="divide-y divide-border"
+          >
+            <FanListRow
+              v-for="fan in items"
+              :key="fan.canonicalOUId"
+              v-reveal="'row'"
+              :fan="fan"
+              :selected="selectedOuids.has(fan.canonicalOUId)"
+              :birthday-revealed="!!revealedBirthdays[fan.canonicalOUId]"
+              @open="selectFan(fan.canonicalOUId, fan.uId, true)"
+              @toggle-select="toggleRowSelect(fan.canonicalOUId, $event)"
+              @toggle-star="handleToggleStar(fan)"
+              @toggle-birthday="toggleRevealBirthday(fan.canonicalOUId)"
+            />
+          </div>
 
-        <div
-          v-else
-          class="p-10"
-        >
-          <Empty description="当前条件下暂无粉丝数据" />
-        </div>
+          <div
+            v-else
+            class="p-10"
+          >
+            <Empty description="当前条件下暂无粉丝数据" />
+          </div>
+        </MotionContentSwap>
 
         <div
           v-if="total > pageSize"

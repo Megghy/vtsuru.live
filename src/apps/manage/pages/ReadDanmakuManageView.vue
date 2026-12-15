@@ -232,7 +232,7 @@ onDeactivated(unbindKeydown)
     </ManagePageHeader>
 
     <div class="grid grid-cols-2 gap-2 md:grid-cols-4">
-      <Card v-for="item in statusCards" :key="item.label">
+      <Card v-for="item in statusCards" :key="item.label" v-reveal="'pop'">
         <CardContent class="px-3 py-2">
           <div class="text-xs text-muted-foreground">{{ item.label }}</div>
           <div class="font-semibold">{{ item.value }}</div>
@@ -261,7 +261,7 @@ onDeactivated(unbindKeydown)
     <!-- 主布局网格 (7 : 5) -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
       <!-- 左侧：参数与规则配置 -->
-      <Card class="lg:col-span-7">
+      <Card v-reveal="'section'" class="lg:col-span-7">
         <CardContent class="p-4">
           <Tabs
             v-model="activeConfigTab"
@@ -350,7 +350,7 @@ onDeactivated(unbindKeydown)
           <span>清空</span>
         </div>
         <!-- 待读队列与历史卡片 -->
-        <Card>
+        <Card v-reveal="'section'">
           <CardContent>
             <Tabs
               v-model="activeQueueTab"

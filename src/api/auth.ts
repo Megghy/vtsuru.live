@@ -5,6 +5,8 @@ import { usePersistedStorage } from '@/shared/storage/persist'
 export interface AuthCookie {
   cookie: string
   refreshDate: number
+  /** 静态永久 Token（不支持 refresh-token 换发 JWT，跳过日常刷新） */
+  staticToken?: boolean
 }
 
 export type AuthSyncMessage =

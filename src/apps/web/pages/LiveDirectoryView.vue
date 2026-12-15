@@ -7,13 +7,13 @@ import { ACCOUNT, isLoggedIn } from '@/api/account'
 import { getDirectory } from '@/api/following'
 import type { DirectoryEntry } from '@/api/generated/model'
 import FollowButton from '@/domains/auth/FollowButton.vue'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Empty } from '@/shared/ui/empty'
 import { Input } from '@/shared/ui/input'
-import { Spin } from '@/shared/ui/spin'
 import { Tabs, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 
 const route = useRoute()
@@ -83,7 +83,10 @@ function formatTime(sec: number) {
 
 <template>
   <main class="live-directory max-w-6xl mx-auto px-4 py-8 space-y-6">
-    <header class="directory-header flex-between gap-4">
+    <header
+      v-reveal="'section'"
+      class="directory-header flex-between gap-4"
+    >
       <div>
         <h1 class="text-2xl font-bold tracking-tight">正在直播</h1>
         <p class="text-sm text-muted-foreground mt-1">看看主播们在播什么，也可以在这里查看你的关注。</p>
@@ -131,24 +134,31 @@ function formatTime(sec: number) {
       <AlertDescription>{{ error }}</AlertDescription>
     </Alert>
 
-    <div
-      v-if="loading && !entries.length"
-      class="py-20 flex justify-center"
+    <MotionContentSwap
+      :swap-key="loading && !entries.length ? 'loading' : !visible.length ? 'empty' : 'ready'"
+      variant="fade"
     >
-      <Spin />
-    </div>
+      <PageSkeleton
+        v-if="loading && !entries.length"
+        variant="cards"
+        :count="8"
+        :columns="4"
+      />
 
-    <template v-else>
       <Empty
-        v-if="!visible.length"
+        v-else-if="!visible.length"
         :description="tab === 'following' ? '还没有关注的主播，可从主播主页或公会页添加' : '暂无正在直播的主播'"
         class="py-16 text-xs"
       />
 
-      <div class="directory-grid grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+      <div
+        v-else
+        class="directory-grid grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"
+      >
         <article
           v-for="entry in visible"
           :key="entry.id"
+          v-reveal="'card'"
           class="streamer-card group flex flex-col rounded-xl border border-border/80 bg-card overflow-hidden shadow-xs hover:border-primary/40 hover:shadow-md transition"
         >
           <a
@@ -214,6 +224,6 @@ function formatTime(sec: number) {
           </div>
         </article>
       </div>
-    </template>
+    </MotionContentSwap>
   </main>
 </template>

@@ -47,6 +47,7 @@ import { useRouteQueryParam } from '@/shared/composables/useRouteQueryParam'
 import { refreshCaptcha, requestWithCaptchaRetry } from '@/shared/captcha'
 import { availableAPIs, currentAPIKey, isDev, setSelectedAPIKey } from '@/shared/config'
 import { checkUpdateNote } from '@/shared/services/UpdateNote'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import {
   AlertDialog,
@@ -378,11 +379,22 @@ onUnmounted(() => {
     </Alert>
 
     <!-- 顶层 Tabs -->
-    <Tabs
-      v-if="accountInfo"
-      v-model="selectedTab"
-      class="w-full"
+    <MotionContentSwap
+      :swap-key="!accountInfo ? 'loading' : 'ready'"
+      variant="fade"
     >
+      <PageSkeleton
+        v-if="!accountInfo"
+        variant="cards"
+        :columns="2"
+        :count="4"
+      />
+
+      <Tabs
+        v-else
+        v-model="selectedTab"
+        class="w-full"
+      >
       <div class="flex items-center justify-between flex-wrap gap-2">
         <TabsList class="max-w-full flex-wrap justify-start">
           <TabsTrigger value="info">总览与账号</TabsTrigger>
@@ -413,20 +425,24 @@ onUnmounted(() => {
         class="mt-3 space-y-3"
       >
         <!-- 新主播开播准备清单（完成 3 步或手动收起后隐藏） -->
-        <DashboardOnboardingStrip
-          :account-info="accountInfo"
-          @bind-bili="bindBiliCodeModalVisible = true"
-          @open-settings="selectedTab = 'setting'"
-          @open-links="publicLinksModalVisible = true"
-        />
+        <div v-reveal="'section'">
+          <DashboardOnboardingStrip
+            :account-info="accountInfo"
+            @bind-bili="bindBiliCodeModalVisible = true"
+            @open-settings="selectedTab = 'setting'"
+            @open-links="publicLinksModalVisible = true"
+          />
+        </div>
 
         <!-- 快捷入口（收藏优先，自动按最近访问与常用推荐补齐，含主页装修） -->
-        <DashboardQuickAccess
-          :account-info="accountInfo"
-          @require-bili-auth="bindBiliCodeModalVisible = true"
-        />
+        <div v-reveal="'section'">
+          <DashboardQuickAccess
+            :account-info="accountInfo"
+            @require-bili-auth="bindBiliCodeModalVisible = true"
+          />
+        </div>
 
-        <Card>
+        <Card v-reveal="'section'">
           <CardContent class="p-4 space-y-4">
             <!-- 头部概览 -->
             <div class="space-y-3">
@@ -876,6 +892,7 @@ onUnmounted(() => {
         <SettingPaymentView />
       </TabsContent>
     </Tabs>
+    </MotionContentSwap>
 
     <!-- 修改用户名弹窗 -->
     <Dialog v-model:open="resetNameModalVisible">

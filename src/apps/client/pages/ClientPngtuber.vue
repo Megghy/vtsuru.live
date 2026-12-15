@@ -93,7 +93,7 @@ onMounted(() => {
       <AlertDescription>{{ driver.statusError }}</AlertDescription>
     </Alert>
 
-    <Card>
+    <Card v-reveal="'section'">
       <CardHeader class="py-3 px-4 flex flex-row items-center justify-between">
         <CardTitle>音频驱动</CardTitle>
         <Tag :variant="driver.running && driver.connected ? 'default' : 'secondary'">
@@ -214,12 +214,13 @@ onMounted(() => {
     </Card>
 
     <PngtuberCollabCard
+      v-reveal="'section'"
       :state="driver.config"
       :channel="driver.channel"
       @patch="handleCollabPatch"
     />
 
-    <Card>
+    <Card v-reveal="'section'">
       <CardHeader class="py-3 px-4">
         <CardTitle>实时状态</CardTitle>
       </CardHeader>

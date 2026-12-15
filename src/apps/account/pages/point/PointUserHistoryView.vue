@@ -10,11 +10,11 @@ import { getApiPointUserGetHistories } from '@/api/generated/point/point'
 import AccountDataPanel from '@/apps/account/components/AccountDataPanel.vue'
 import AccountPageHeader from '@/apps/account/components/AccountPageHeader.vue'
 import PointHistoryCard from '@/domains/points/PointHistoryCard.vue'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Button } from '@/shared/ui/button'
 import { DateRangePicker } from '@/shared/ui/date-picker'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { Spin } from '@/shared/ui/spin'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { objectsToCSV, toast } from '@/shared/utils'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
@@ -192,15 +192,24 @@ onMounted(() => void loadHistories())
       </template>
     </AccountPageHeader>
 
-    <div
-      v-if="loading"
-      class="py-16 flex justify-center"
+    <MotionContentSwap
+      :swap-key="loading ? 'loading' : 'ready'"
+      variant="fade"
     >
-      <Spin />
-    </div>
+      <PageSkeleton
+        v-if="loading"
+        variant="stats"
+        :count="4"
+      />
 
-    <template v-else>
-      <AccountDataPanel :stats="stats">
+      <div
+        v-else
+        class="space-y-4"
+      >
+        <AccountDataPanel
+          v-reveal="'section'"
+          :stats="stats"
+        >
         <template #toolbar>
           <div class="history-toolbar flex flex-wrap items-center justify-between gap-3 text-xs">
             <div class="history-filters flex flex-wrap items-center gap-2">
@@ -257,7 +266,11 @@ onMounted(() => void loadHistories())
         </template>
       </AccountDataPanel>
 
-      <PointHistoryCard :histories="filteredHistories" />
-    </template>
+      <PointHistoryCard
+        v-reveal="'section'"
+        :histories="filteredHistories"
+      />
+      </div>
+    </MotionContentSwap>
   </div>
 </template>

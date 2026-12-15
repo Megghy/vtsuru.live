@@ -3264,6 +3264,46 @@
         ]
       }
     },
+    "/api/bili/resolve-video": {
+      "get": {
+        "tags": [
+          "Bili"
+        ],
+        "operationId": "getApiBiliResolveVideo",
+        "parameters": [
+          {
+            "name": "input",
+            "in": "query",
+            "description": "BV 号、AV 号、B 站视频链接或 b23.tv 短链",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseBiliVideoResolve"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseBiliVideoResolve"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseBiliVideoResolve"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/bili/room-emoticons": {
       "get": {
         "tags": [
@@ -10659,6 +10699,65 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResponseResultOfSummary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/live/transcript/active-segments": {
+      "get": {
+        "tags": [
+          "Live"
+        ],
+        "operationId": "getApiLiveTranscriptActiveSegments",
+        "parameters": [
+          {
+            "name": "liveId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "jobId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sinceIndex",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfLiveTranscriptActiveSegmentsView"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfLiveTranscriptActiveSegmentsView"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfLiveTranscriptActiveSegmentsView"
                 }
               }
             }
@@ -29597,6 +29696,37 @@
         },
         "additionalProperties": false
       },
+      "ActiveTaskSegmentItem": {
+        "required": [
+          "index",
+          "startMs",
+          "endMs",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "startMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "endMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "text": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "AddFanMemoryRequest": {
         "required": [
           "content"
@@ -36320,6 +36450,98 @@
         },
         "additionalProperties": false
       },
+      "LiveTranscriptActiveSegmentsView": {
+        "required": [
+          "liveId",
+          "hasActiveTask",
+          "source",
+          "status",
+          "audioDurationMs",
+          "processedMs",
+          "progress",
+          "segmentCount",
+          "lastIndex"
+        ],
+        "type": "object",
+        "properties": {
+          "liveId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "hasActiveTask": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "jobId": {
+            "type": "string",
+            "nullable": true
+          },
+          "model": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "matchedBvid": {
+            "type": "string",
+            "nullable": true
+          },
+          "audioDurationMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "processedMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "progress": {
+            "type": "number",
+            "format": "double"
+          },
+          "segmentCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "processingMs": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "nextCheckAtMs": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "lastIndex": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "segments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActiveTaskSegmentItem"
+            },
+            "nullable": true
+          },
+          "error": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "LiveTranscriptTaskStatusView": {
         "required": [
           "liveId",
@@ -43019,6 +43241,55 @@
           "pagesCount": {
             "type": "integer",
             "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResponseBiliVideoResolve": {
+        "required": [
+          "bvid",
+          "title",
+          "cover",
+          "ownerName",
+          "ownerUid",
+          "duration",
+          "page",
+          "pageCount"
+        ],
+        "type": "object",
+        "properties": {
+          "bvid": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "cover": {
+            "type": "string"
+          },
+          "ownerName": {
+            "type": "string"
+          },
+          "ownerUid": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "duration": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "startTime": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -49909,6 +50180,28 @@
         "additionalProperties": false,
         "description": "统一响应信封：code / message / data"
       },
+      "ResponseResultOfLiveTranscriptActiveSegmentsView": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/LiveTranscriptActiveSegmentsView"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
       "ResponseResultOfLiveTranscriptTaskStatusView": {
         "required": [
           "code",
@@ -50878,6 +51171,28 @@
           },
           "data": {
             "$ref": "#/components/schemas/ResponseBiliPreviewResolveModel"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfResponseBiliVideoResolve": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ResponseBiliVideoResolve"
           }
         },
         "additionalProperties": false,

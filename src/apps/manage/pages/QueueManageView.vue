@@ -191,6 +191,7 @@ onUnmounted(() => {
 
         <template #aside>
           <LiveSideCard
+            v-reveal="'section'"
             title="今日已完成"
             :icon="CheckmarkCircle24Regular"
             icon-class="text-emerald-600"
@@ -230,6 +231,7 @@ onUnmounted(() => {
           </LiveSideCard>
 
           <LiveSideCard
+            v-reveal="'section'"
             title="排队规则概况"
             action-label="调整规则"
             @action="activeMainTab = 'settings'"
@@ -297,14 +299,17 @@ onUnmounted(() => {
             </div>
           </LiveSideCard>
 
-          <LiveDashboardEntryCard
-            panel-id="queue"
-            panel-name="排队"
-            shortcut="Alt + 6"
-            description="在直播中控台可与弹幕、SC、礼物同屏管理本局车队，直接切下一队、补位顺延及单击复制游戏 ID。"
-          />
+          <div v-reveal="'section'">
+            <LiveDashboardEntryCard
+              panel-id="queue"
+              panel-name="排队"
+              shortcut="Alt + 6"
+              description="在直播中控台可与弹幕、SC、礼物同屏管理本局车队，直接切下一队、补位顺延及单击复制游戏 ID。"
+            />
+          </div>
 
           <LiveSideCard
+            v-reveal="'section'"
             title="快捷测试"
             :icon="Flash24Regular"
           >

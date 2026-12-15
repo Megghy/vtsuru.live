@@ -6,11 +6,11 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import '@/apps/docs/styles/docs-prose.css'
 import { getDocBySlug, getDocCategory, getPrevNextDocs } from '@/apps/docs/registry'
 import type { DocTocItem } from '@/apps/docs/types'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Button } from '@/shared/ui/button'
 import { ImageLightbox, useHtmlImagePreview } from '@/shared/ui/image-preview'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import { Separator } from '@/shared/ui/separator'
-import { Spin } from '@/shared/ui/spin'
 
 import DocsShell from './DocsShell.vue'
 
@@ -128,7 +128,12 @@ const { open: lightboxOpen, imgs: lightboxImgs, index: lightboxIndex, handleHtml
       class="mx-auto flex w-full max-w-[1120px] gap-8 px-4 py-6 sm:px-8 sm:py-8"
     >
       <!-- 主阅读区 -->
-      <article class="flex-1 min-w-0 max-w-3xl">
+      <MotionContentSwap
+        :swap-key="entry.slug"
+        variant="fade"
+        class="flex-1 min-w-0 max-w-3xl"
+      >
+      <article>
         <!-- 面包屑 -->
         <nav
           aria-label="面包屑"
@@ -195,9 +200,10 @@ const { open: lightboxOpen, imgs: lightboxImgs, index: lightboxIndex, handleHtml
               :key="entry.slug"
             />
             <template #fallback>
-              <div class="flex-center py-16">
-                <Spin />
-              </div>
+              <PageSkeleton
+                variant="detail"
+                :count="3"
+              />
             </template>
           </Suspense>
         </div>
@@ -235,6 +241,7 @@ const { open: lightboxOpen, imgs: lightboxImgs, index: lightboxIndex, handleHtml
           </RouterLink>
         </nav>
       </article>
+      </MotionContentSwap>
 
       <!-- 右侧本页大纲 (TOC) -->
       <aside

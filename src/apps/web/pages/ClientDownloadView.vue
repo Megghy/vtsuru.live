@@ -28,6 +28,7 @@ import { RouterLink, useRouter } from 'vue-router'
 
 import { isLoggedIn } from '@/api/account'
 import ThemeToggleButton from '@/shared/components/ThemeToggleButton.vue'
+import { MotionContentSwap } from '@/shared/motion'
 import {
   CLIENT_GITHUB_RELEASES_URL,
   CLIENT_REPO_URL,
@@ -265,7 +266,10 @@ onMounted(async () => {
 
     <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-10 space-y-8">
       <!-- 首屏主下载与实机预览区 -->
-      <section class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-center">
+      <section
+        v-reveal="'section'"
+        class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-center"
+      >
         <div class="lg:col-span-6 space-y-5">
           <div class="flex flex-wrap items-center gap-2">
             <Badge
@@ -313,78 +317,83 @@ onMounted(async () => {
           </div>
 
           <!-- 推荐下载操作区 -->
-          <div
-            v-if="isLoading"
-            class="flex flex-wrap gap-2.5"
+          <MotionContentSwap
+            :swap-key="isLoading ? 'loading' : recommendedDownloads.length > 0 ? 'ready' : loadError ? 'error' : 'empty'"
+            variant="fade"
           >
-            <Skeleton class="h-10 w-56 rounded-md" />
-            <Skeleton class="h-10 w-36 rounded-md" />
-          </div>
-
-          <div
-            v-else-if="recommendedDownloads.length > 0"
-            class="space-y-2.5"
-          >
-            <div class="flex flex-wrap items-center gap-2.5">
-              <Button
-                v-for="(asset, idx) in recommendedDownloads"
-                :key="asset.name"
-                as="a"
-                :href="asset.url"
-                :variant="idx === 0 ? 'default' : 'outline'"
-                size="lg"
-                class="gap-2"
-              >
-                <Download class="size-4" />
-                <span>
-                  下载 {{ getPlatformLabel(asset.platform) }}
-                  {{ asset.platform === 'macos' ? (asset.arch === 'arm64' ? '(Apple Silicon)' : '(Intel)') : '' }}
-                </span>
-                <span class="text-[11px] opacity-80 font-normal tabular-nums">
-                  .{{ asset.installerType }} · {{ formatFileSize(asset.size) }}
-                </span>
-              </Button>
-            </div>
-            <p
-              v-if="detectedEnv.platform === 'macos' && detectedEnv.isMacUncertainArch"
-              class="text-[11px] text-muted-foreground"
+            <div
+              v-if="isLoading"
+              class="flex flex-wrap gap-2.5"
             >
-              M1 / M2 / M3 / M4 系列 Mac 请选 Apple Silicon，老款 Intel Mac 请选 Intel。
-            </p>
-          </div>
+              <Skeleton class="h-10 w-56 rounded-md" />
+              <Skeleton class="h-10 w-36 rounded-md" />
+            </div>
 
-          <Alert
-            v-else-if="loadError"
-            variant="warning"
-          >
-            <AlertCircle class="size-4" />
-            <AlertTitle>国内镜像清单暂时不可用（{{ loadError }}）</AlertTitle>
-            <AlertDescription class="mt-1.5 flex flex-wrap items-center gap-2">
-              <span>若服务器正在同步新版本，可先前往 GitHub Releases 下载或稍后重试。</span>
-              <div class="flex items-center gap-2 mt-1">
+            <div
+              v-else-if="recommendedDownloads.length > 0"
+              class="space-y-2.5"
+            >
+              <div class="flex flex-wrap items-center gap-2.5">
                 <Button
+                  v-for="(asset, idx) in recommendedDownloads"
+                  :key="asset.name"
                   as="a"
-                  :href="CLIENT_GITHUB_RELEASES_URL"
-                  target="_blank"
-                  rel="noreferrer"
-                  size="xs"
-                  class="gap-1.5"
+                  :href="asset.url"
+                  :variant="idx === 0 ? 'default' : 'outline'"
+                  size="lg"
+                  class="gap-2"
                 >
-                  <ExternalLink class="size-3" />
-                  <span>前往 GitHub Releases</span>
-                </Button>
-                <Button
-                  variant="outline"
-                  size="xs"
-                  class="gap-1.5"
-                  @click="loadRelease"
-                >
-                  <RefreshCw class="size-3" />
-                  <span>重试加载</span>
+                  <Download class="size-4" />
+                  <span>
+                    下载 {{ getPlatformLabel(asset.platform) }}
+                    {{ asset.platform === 'macos' ? (asset.arch === 'arm64' ? '(Apple Silicon)' : '(Intel)') : '' }}
+                  </span>
+                  <span class="text-[11px] opacity-80 font-normal tabular-nums">
+                    .{{ asset.installerType }} · {{ formatFileSize(asset.size) }}
+                  </span>
                 </Button>
               </div>
-            </AlertDescription>
-          </Alert>
+              <p
+                v-if="detectedEnv.platform === 'macos' && detectedEnv.isMacUncertainArch"
+                class="text-[11px] text-muted-foreground"
+              >
+                M1 / M2 / M3 / M4 系列 Mac 请选 Apple Silicon，老款 Intel Mac 请选 Intel。
+              </p>
+            </div>
+
+            <Alert
+              v-else-if="loadError"
+              variant="warning"
+            >
+              <AlertCircle class="size-4" />
+              <AlertTitle>国内镜像清单暂时不可用（{{ loadError }}）</AlertTitle>
+              <AlertDescription class="mt-1.5 flex flex-wrap items-center gap-2">
+                <span>若服务器正在同步新版本，可先前往 GitHub Releases 下载或稍后重试。</span>
+                <div class="flex items-center gap-2 mt-1">
+                  <Button
+                    as="a"
+                    :href="CLIENT_GITHUB_RELEASES_URL"
+                    target="_blank"
+                    rel="noreferrer"
+                    size="xs"
+                    class="gap-1.5"
+                  >
+                    <ExternalLink class="size-3" />
+                    <span>前往 GitHub Releases</span>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    class="gap-1.5"
+                    @click="loadRelease"
+                  >
+                    <RefreshCw class="size-3" />
+                    <span>重试加载</span>
+                  </Button>
+                </div>
+              </AlertDescription>
+            </Alert>
+          </MotionContentSwap>
 
           <div class="flex flex-wrap items-center gap-2 pt-1">
             <Button
@@ -451,7 +460,10 @@ onMounted(async () => {
       </section>
 
       <!-- 全平台安装包列表 -->
-      <section class="space-y-3">
+      <section
+        v-reveal="'section'"
+        class="space-y-3"
+      >
         <div class="flex flex-wrap items-end justify-between gap-2">
           <div>
             <h2 class="text-base font-semibold text-foreground">全平台安装包</h2>
@@ -499,42 +511,47 @@ onMounted(async () => {
                 :value="platform"
                 class="mt-4 space-y-2.5"
               >
-                <div
-                  v-if="isLoading"
-                  class="space-y-2"
-                >
-                  <Skeleton class="h-14 w-full rounded-md" />
-                  <Skeleton class="h-14 w-full rounded-md" />
-                </div>
-
-                <div
-                  v-else-if="assetsByPlatform[platform].length === 0"
-                  class="rounded-md border border-dashed border-border p-6 text-center text-xs text-muted-foreground space-y-2"
-                >
-                  <p>暂无该平台的同步安装包，请前往 GitHub Releases 查看。</p>
-                  <Button
-                    as="a"
-                    :href="CLIENT_GITHUB_RELEASES_URL"
-                    target="_blank"
-                    rel="noreferrer"
-                    variant="outline"
-                    size="xs"
-                    class="gap-1.5"
-                  >
-                    <ExternalLink class="size-3" />
-                    <span>打开 GitHub Releases</span>
-                  </Button>
-                </div>
-
-                <div
-                  v-else
-                  class="divide-y divide-border rounded-md border border-border"
+                <MotionContentSwap
+                  :swap-key="isLoading ? 'loading' : assetsByPlatform[platform].length === 0 ? 'empty' : 'ready'"
+                  variant="fade"
                 >
                   <div
-                    v-for="asset in assetsByPlatform[platform]"
-                    :key="asset.name"
-                    class="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                    v-if="isLoading"
+                    class="space-y-2"
                   >
+                    <Skeleton class="h-14 w-full rounded-md" />
+                    <Skeleton class="h-14 w-full rounded-md" />
+                  </div>
+
+                  <div
+                    v-else-if="assetsByPlatform[platform].length === 0"
+                    class="rounded-md border border-dashed border-border p-6 text-center text-xs text-muted-foreground space-y-2"
+                  >
+                    <p>暂无该平台的同步安装包，请前往 GitHub Releases 查看。</p>
+                    <Button
+                      as="a"
+                      :href="CLIENT_GITHUB_RELEASES_URL"
+                      target="_blank"
+                      rel="noreferrer"
+                      variant="outline"
+                      size="xs"
+                      class="gap-1.5"
+                    >
+                      <ExternalLink class="size-3" />
+                      <span>打开 GitHub Releases</span>
+                    </Button>
+                  </div>
+
+                  <div
+                    v-else
+                    class="divide-y divide-border rounded-md border border-border"
+                  >
+                    <div
+                      v-for="asset in assetsByPlatform[platform]"
+                      :key="asset.name"
+                      v-reveal="'row'"
+                      class="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                    >
                     <div class="min-w-0 space-y-1">
                       <div class="flex flex-wrap items-center gap-2">
                         <span class="text-xs font-semibold text-foreground">
@@ -610,6 +627,7 @@ onMounted(async () => {
                     </div>
                   </div>
                 </div>
+                </MotionContentSwap>
               </TabsContent>
             </Tabs>
           </CardHeader>
@@ -658,7 +676,10 @@ onMounted(async () => {
       </section>
 
       <!-- 核心能力介绍 -->
-      <section class="space-y-3">
+      <section
+        v-reveal="'section'"
+        class="space-y-3"
+      >
         <div>
           <h2 class="text-base font-semibold text-foreground">为什么推荐搭配桌面客户端使用</h2>
           <p class="text-xs text-muted-foreground mt-0.5">
@@ -670,6 +691,7 @@ onMounted(async () => {
           <Card
             v-for="item in capabilities"
             :key="item.title"
+            v-reveal="'card'"
           >
             <CardHeader class="pb-2">
               <CardTitle class="flex items-center gap-2 text-xs font-semibold">
@@ -692,7 +714,7 @@ onMounted(async () => {
       </section>
 
       <!-- 快速上手引导 -->
-      <Card>
+      <Card v-reveal="'section'">
         <CardContent class="p-4 sm:p-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div class="space-y-1">
             <div class="text-xs font-semibold text-foreground">

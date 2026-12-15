@@ -15,7 +15,9 @@ import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
+import BrandLoader from '@/shared/components/BrandLoader.vue'
 import ThemeToggleButton from '@/shared/components/ThemeToggleButton.vue'
+import { useRouteEnterMotion } from '@/shared/motion'
 import { buildManageTokens, getThemeCssVars } from '@/shared/config/theme'
 import { provideThemeScope } from '@/shared/config/theme/scope'
 import type { AuthInfo } from '@/shared/services/DanmakuClients/OpenLiveClient'
@@ -23,7 +25,6 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar'
 import { Badge } from '@/shared/ui/badge'
 import { COMMUNITY_INFO } from '@/shared/config/community'
 import { Button } from '@/shared/ui/button'
-import { Spin } from '@/shared/ui/spin'
 import { isDarkMode } from '@/shared/utils'
 import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 
@@ -39,6 +40,8 @@ const manageCssVars = computed(() => getThemeCssVars(manageTokens.value))
 provideThemeScope(manageCssVars)
 
 const siderCollapsed = ref(false)
+const openLiveViewEl = ref<HTMLElement | null>(null)
+useRouteEnterMotion(openLiveViewEl, { fromOpacity: 0.45 })
 
 const authInfo = ref<AuthInfo>()
 const danmakuClientError = ref<string>()
@@ -278,38 +281,36 @@ watch(
         </div>
 
         <RouterView v-slot="{ Component, route: viewRoute }">
-          <template v-if="Component && (!needsOpenLiveAuth || danmakuClient.authInfo)">
-            <div
-              v-if="viewRoute.meta.pageContainer !== 'none'"
-              :class="[
-                'open-live-page-inner',
-                viewRoute.meta.pageWidth === 'md' && 'open-live-page-inner--md',
-                viewRoute.meta.pageWidth === 'xl' && 'open-live-page-inner--xl',
-                viewRoute.meta.pageWidth === 'full' && 'open-live-page-inner--full',
-              ]"
-            >
-              <KeepAlive>
-                <component
-                  :is="Component"
-                  :key="viewRoute.fullPath.split('#')[0]"
-                  v-bind="routeComponentProps"
-                />
-              </KeepAlive>
-            </div>
-            <KeepAlive v-else>
+          <div
+            v-if="Component && (!needsOpenLiveAuth || danmakuClient.authInfo)"
+            ref="openLiveViewEl"
+            :class="
+              viewRoute.meta.pageContainer === 'none'
+                ? 'h-full w-full min-h-0'
+                : [
+                    'open-live-page-inner',
+                    viewRoute.meta.pageWidth === 'md' && 'open-live-page-inner--md',
+                    viewRoute.meta.pageWidth === 'xl' && 'open-live-page-inner--xl',
+                    viewRoute.meta.pageWidth === 'full' && 'open-live-page-inner--full',
+                  ]
+            "
+          >
+            <KeepAlive>
               <component
                 :is="Component"
                 :key="viewRoute.fullPath.split('#')[0]"
                 v-bind="routeComponentProps"
               />
             </KeepAlive>
-          </template>
+          </div>
           <div
             v-else-if="needsOpenLiveAuth && !danmakuClient.authInfo && !danmakuClientError"
             class="flex-col-center h-4/5 gap-3"
           >
-            <Spin size="large" />
-            <span class="text-xs text-muted-foreground">正在加载主播信息并连接服务...</span>
+            <BrandLoader
+              size="lg"
+              label="正在加载主播信息并连接服务..."
+            />
           </div>
           <div
             v-else-if="!danmakuClientError"

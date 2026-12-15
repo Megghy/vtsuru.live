@@ -182,7 +182,10 @@ const accentTagMap: Record<IndexFeatureItem['accent'], string> = {
           :key="group.key"
           :ref="(el) => setGroupEl(group.slotIndex, el)"
         >
-          <div class="relative mb-4 flex flex-wrap items-baseline justify-between gap-2 pb-2.5">
+          <div
+            v-reveal="'section'"
+            class="relative mb-4 flex flex-wrap items-baseline justify-between gap-2 pb-2.5"
+          >
             <div class="flex items-center gap-2.5">
               <span
                 class="size-2 rounded-full shrink-0"
@@ -214,6 +217,7 @@ const accentTagMap: Record<IndexFeatureItem['accent'], string> = {
               :style="cardWaveStyle(group.slotIndex, cardIdx)"
             >
               <button
+                v-reveal="'card'"
                 type="button"
                 class="bento-card group relative flex h-full w-full flex-col overflow-hidden rounded-xl border border-border/90 bg-card/92 p-4 sm:p-5 text-left backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-brand/50 hover:bg-card hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 :class="{ 'bento-card--static': isReduced }"

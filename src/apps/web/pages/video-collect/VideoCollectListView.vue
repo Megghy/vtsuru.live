@@ -32,13 +32,13 @@ import {
 } from '@/apps/obs-store/components/video-collect/types'
 import { useObsBridge } from '@/apps/obs-store/sync'
 import BiliVideoPreviewDialog from '@/shared/components/BiliVideoPreviewDialog.vue'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Progress } from '@/shared/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { Spin } from '@/shared/ui/spin'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { toast } from '@/shared/utils'
@@ -471,49 +471,66 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
     <main
       class="w-[min(calc(100%-32px),1200px)] max-w-[var(--vtsuru-page-max-width,1200px)] min-w-0 min-h-screen min-h-[100svh] mx-auto pt-8 pb-16 box-border"
     >
-      <div
-        v-if="isLoading && videoDetail === undefined"
-        class="py-24 flex justify-center"
+      <MotionContentSwap
+        :swap-key="
+          isLoading && videoDetail === undefined
+            ? 'loading'
+            : videoDetail === null && !isLoading && !loadError
+              ? 'not-found'
+              : loadError && !isLoading
+                ? 'error'
+                : videoDetail && table
+                  ? 'ready'
+                  : 'empty'
+        "
+        variant="fade"
       >
-        <Spin />
-      </div>
+        <PageSkeleton
+          v-if="isLoading && videoDetail === undefined"
+          variant="cards"
+          :count="8"
+          :columns="4"
+        />
 
-      <!-- 404 状态 -->
-      <div
-        v-else-if="videoDetail === null && !isLoading && !loadError"
-        class="text-center py-24 space-y-3"
-      >
-        <h2 class="text-2xl font-bold">视频征集不存在</h2>
-        <p class="text-sm text-muted-foreground">链接可能有误，或该征集已被删除。</p>
-        <Button
-          variant="outline"
-          class="mt-2"
-          @click="router.push({ name: 'index' })"
+        <!-- 404 状态 -->
+        <div
+          v-else-if="videoDetail === null && !isLoading && !loadError"
+          class="text-center py-24 space-y-3"
         >
-          返回首页
-        </Button>
-      </div>
+          <h2 class="text-2xl font-bold">视频征集不存在</h2>
+          <p class="text-sm text-muted-foreground">链接可能有误，或该征集已被删除。</p>
+          <Button
+            variant="outline"
+            class="mt-2"
+            @click="router.push({ name: 'index' })"
+          >
+            返回首页
+          </Button>
+        </div>
 
-      <!-- 网络加载异常重试状态 -->
-      <div
-        v-else-if="loadError && !isLoading"
-        class="text-center py-24 space-y-3"
-      >
-        <h2 class="text-2xl font-bold text-destructive">加载结果失败</h2>
-        <p class="text-sm text-muted-foreground">{{ loadError }}</p>
-        <Button
-          class="mt-2 gap-1.5 mx-auto"
-          @click="loadData"
+        <!-- 网络加载异常重试状态 -->
+        <div
+          v-else-if="loadError && !isLoading"
+          class="text-center py-24 space-y-3"
         >
-          <RotateCcw class="size-3.5" />
-          重新加载
-        </Button>
-      </div>
+          <h2 class="text-2xl font-bold text-destructive">加载结果失败</h2>
+          <p class="text-sm text-muted-foreground">{{ loadError }}</p>
+          <Button
+            class="mt-2 gap-1.5 mx-auto"
+            @click="loadData"
+          >
+            <RotateCcw class="size-3.5" />
+            重新加载
+          </Button>
+        </div>
 
-      <!-- 正常内容展示 -->
-      <template v-else-if="videoDetail && table">
-        <!-- 头部信息 -->
-        <header class="result-header flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+        <!-- 正常内容展示 -->
+        <div v-else-if="videoDetail && table">
+          <!-- 头部信息 -->
+          <header
+            v-reveal="'section'"
+            class="result-header flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3"
+          >
           <div class="result-heading space-y-1.5 min-w-0 flex-1">
             <Button
               variant="link"
@@ -571,7 +588,10 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
           class="result-summary-grid my-6 grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs"
           aria-label="征集统计与观看进度"
         >
-          <div class="summary-card p-3.5 rounded-xl border border-border/80 bg-card flex items-center gap-3 min-w-0">
+          <div
+            v-reveal="'pop'"
+            class="summary-card p-3.5 rounded-xl border border-border/80 bg-card flex items-center gap-3 min-w-0"
+          >
             <div class="size-9 rounded-lg bg-primary/10 text-primary flex-center shrink-0">
               <Video class="size-4" />
             </div>
@@ -581,7 +601,10 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
             </div>
           </div>
 
-          <div class="summary-card p-3.5 rounded-xl border border-border/80 bg-card flex items-center gap-3 min-w-0">
+          <div
+            v-reveal="'pop'"
+            class="summary-card p-3.5 rounded-xl border border-border/80 bg-card flex items-center gap-3 min-w-0"
+          >
             <div class="size-9 rounded-lg bg-sky-500/10 text-sky-500 flex-center shrink-0">
               <Clock class="size-4" />
             </div>
@@ -593,7 +616,10 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
             </div>
           </div>
 
-          <div class="summary-card p-3.5 rounded-xl border border-border/80 bg-card flex items-center gap-3 min-w-0">
+          <div
+            v-reveal="'pop'"
+            class="summary-card p-3.5 rounded-xl border border-border/80 bg-card flex items-center gap-3 min-w-0"
+          >
             <div class="size-9 rounded-lg bg-emerald-500/10 text-emerald-500 flex-center shrink-0">
               <CheckCircle2 class="size-4" />
             </div>
@@ -606,6 +632,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
           </div>
 
           <div
+            v-reveal="'pop'"
             class="summary-card p-3.5 rounded-xl border border-border/80 bg-card flex flex-col justify-between min-w-0"
             :class="{ 'border-emerald-500/50 bg-emerald-500/5': isAllWatched }"
           >
@@ -633,7 +660,10 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
         <!-- 工作台区域 -->
         <section class="result-workspace space-y-4">
           <!-- 模式切换与工具栏 -->
-          <div class="workspace-toolbar flex flex-wrap items-center justify-between gap-3 p-2.5 rounded-xl border border-border/80 bg-muted/20">
+          <div
+            v-reveal="'section'"
+            class="workspace-toolbar flex flex-wrap items-center justify-between gap-3 p-2.5 rounded-xl border border-border/80 bg-muted/20"
+          >
             <ToggleGroup
               type="single"
               class="w-full sm:w-auto grid grid-cols-2 sm:inline-flex !h-auto"
@@ -771,7 +801,11 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
           </div>
 
           <!-- 模式内容区 -->
-          <div class="mode-stage-wrapper">
+          <MotionContentSwap
+            :swap-key="acceptedVideos.length === 0 ? 'empty' : mode"
+            variant="fade"
+            class="mode-stage-wrapper"
+          >
             <div
               v-if="acceptedVideos.length === 0"
               class="text-center py-16 space-y-2"
@@ -805,6 +839,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
                 <VideoCollectResultCard
                   v-for="(item, index) in filteredVideos"
                   :key="`list-${item.info.bvid}`"
+                  v-reveal="'card'"
                   :item="item"
                   :index="index"
                   presentation="plain"
@@ -866,6 +901,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
               <VideoCollectResultCard
                 v-for="(item, index) in shuffledVideos"
                 :key="`flip-${item.info.bvid}`"
+                v-reveal="'card'"
                 :item="item"
                 :index="index"
                 presentation="flip"
@@ -879,9 +915,10 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
                 @toggle-watched="item.info.bvid && toggleWatched(item.info.bvid)"
               />
             </div>
-          </div>
+          </MotionContentSwap>
         </section>
-      </template>
+        </div>
+      </MotionContentSwap>
 
       <!-- 站内播放弹窗 -->
       <BiliVideoPreviewDialog

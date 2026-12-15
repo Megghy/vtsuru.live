@@ -30,6 +30,7 @@ import { isLoggedIn } from '@/api/account'
 import { postApiOrgOrgIdDissolve, postApiOrgOrgIdLeave } from '@/api/generated/org/org'
 import { unwrapOk } from '@/api/query'
 import PointOrderManage from '@/domains/points/PointOrderManage.vue'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import {
   AlertDialog,
@@ -48,7 +49,6 @@ import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
-import { Spin } from '@/shared/ui/spin'
 import { Textarea } from '@/shared/ui/textarea'
 import { toast } from '@/shared/utils'
 
@@ -288,43 +288,52 @@ function openDissolveDialog() {
 
 <template>
   <div class="w-full max-w-[1380px] mx-auto px-3 sm:px-5 py-4 space-y-4">
-    <div
-      v-if="loadingOrgInfo && !orgInfo"
-      class="py-16 flex-center"
+    <MotionContentSwap
+      :swap-key="loadingOrgInfo && !orgInfo ? 'loading' : orgError ? 'error' : orgInfo ? 'ready' : 'idle'"
+      variant="fade"
     >
-      <Spin />
-    </div>
+      <PageSkeleton
+        v-if="loadingOrgInfo && !orgInfo"
+        variant="detail"
+        :count="3"
+      />
 
-    <Alert
-      v-else-if="orgError"
-      variant="destructive"
-      class="max-w-lg mx-auto"
-    >
-      <AlertTitle>无法访问该组织</AlertTitle>
-      <AlertDescription class="space-y-3 mt-1">
-        <p class="m-0">{{ orgError }}</p>
-        <div class="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="xs"
-            @click="router.push({ name: 'org-index' })"
-          >
-            返回组织列表
-          </Button>
-          <Button
-            variant="outline"
-            size="xs"
-            @click="reload(true)"
-          >
-            重试
-          </Button>
-        </div>
-      </AlertDescription>
-    </Alert>
+      <Alert
+        v-else-if="orgError"
+        variant="destructive"
+        class="max-w-lg mx-auto"
+      >
+        <AlertTitle>无法访问该组织</AlertTitle>
+        <AlertDescription class="space-y-3 mt-1">
+          <p class="m-0">{{ orgError }}</p>
+          <div class="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="xs"
+              @click="router.push({ name: 'org-index' })"
+            >
+              返回组织列表
+            </Button>
+            <Button
+              variant="outline"
+              size="xs"
+              @click="reload(true)"
+            >
+              重试
+            </Button>
+          </div>
+        </AlertDescription>
+      </Alert>
 
-    <template v-else-if="orgInfo">
-      <!-- 顶部紧凑公会信息栏 -->
-      <header class="rounded-lg border border-border/80 bg-card px-4 py-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div
+        v-else-if="orgInfo"
+        class="space-y-4"
+      >
+        <!-- 顶部紧凑公会信息栏 -->
+        <header
+          v-reveal="'section'"
+          class="rounded-lg border border-border/80 bg-card px-4 py-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
+        >
         <div class="flex items-start sm:items-center gap-3 min-w-0">
           <SimpleTooltip content="返回组织列表">
             <Button
@@ -538,57 +547,63 @@ function openDissolveDialog() {
         </aside>
 
         <main class="flex-1 min-w-0 w-full">
-          <OrgAnalyzeTab v-if="activeTab === 'analyze'" />
-          <OrgMonthlyReportTab v-else-if="activeTab === 'report'" />
-          <OrgLivesTab v-else-if="activeTab === 'lives'" />
-          <OrgGuardsTab v-else-if="activeTab === 'guards'" />
-          <OrgStreamersTab v-else-if="activeTab === 'streamers'" />
-          <OrgMembersTab v-else-if="activeTab === 'members'" />
-          <OrgScheduleTab v-else-if="activeTab === 'schedule'" />
+          <MotionContentSwap
+            :swap-key="activeTab"
+            variant="fade"
+          >
+            <OrgAnalyzeTab v-if="activeTab === 'analyze'" />
+            <OrgMonthlyReportTab v-else-if="activeTab === 'report'" />
+            <OrgLivesTab v-else-if="activeTab === 'lives'" />
+            <OrgGuardsTab v-else-if="activeTab === 'guards'" />
+            <OrgStreamersTab v-else-if="activeTab === 'streamers'" />
+            <OrgMembersTab v-else-if="activeTab === 'members'" />
+            <OrgScheduleTab v-else-if="activeTab === 'schedule'" />
 
-          <template v-else-if="activeTab === 'points'">
-            <OrgPointManage
-              v-if="canManagePoints"
-              :org-id="orgId"
-            />
-            <OrgAdminGate
-              v-else
-              feature="积分管理"
-            />
-          </template>
+            <template v-else-if="activeTab === 'points'">
+              <OrgPointManage
+                v-if="canManagePoints"
+                :org-id="orgId"
+              />
+              <OrgAdminGate
+                v-else
+                feature="积分管理"
+              />
+            </template>
 
-          <template v-else-if="activeTab === 'shipping'">
-            <PointOrderManage
-              v-if="canManageOrders"
-              :org-id="orgId"
-              :org-name="orgName"
-              :refresh-tick="refreshTick"
-              :streamer-options="streamersStore.pointManagedOptions.value"
-            />
-            <OrgAdminGate
-              v-else
-              feature="订单与发货管理"
-            />
-          </template>
+            <template v-else-if="activeTab === 'shipping'">
+              <PointOrderManage
+                v-if="canManageOrders"
+                :org-id="orgId"
+                :org-name="orgName"
+                :refresh-tick="refreshTick"
+                :streamer-options="streamersStore.pointManagedOptions.value"
+              />
+              <OrgAdminGate
+                v-else
+                feature="订单与发货管理"
+              />
+            </template>
 
-          <template v-else-if="activeTab === 'settings'">
-            <OrgSettingsTab v-if="canManageOrg" />
-            <OrgAdminGate
-              v-else
-              feature="公开页与通知推送"
-            />
-          </template>
+            <template v-else-if="activeTab === 'settings'">
+              <OrgSettingsTab v-if="canManageOrg" />
+              <OrgAdminGate
+                v-else
+                feature="公开页与通知推送"
+              />
+            </template>
 
-          <template v-else-if="activeTab === 'audit'">
-            <OrgAuditTab v-if="canViewAudit" />
-            <OrgAdminGate
-              v-else
-              feature="操作审计"
-            />
-          </template>
+            <template v-else-if="activeTab === 'audit'">
+              <OrgAuditTab v-if="canViewAudit" />
+              <OrgAdminGate
+                v-else
+                feature="操作审计"
+              />
+            </template>
+          </MotionContentSwap>
         </main>
       </div>
-    </template>
+      </div>
+    </MotionContentSwap>
 
     <!-- 编辑组织信息弹窗 -->
     <Dialog v-model:open="showEditModal">

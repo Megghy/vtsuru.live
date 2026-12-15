@@ -14,10 +14,11 @@ import {
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
-import { isLoggedIn } from '@/api/account'
+import { isLoadingAccount, isLoggedIn } from '@/api/account'
 import { getApiOrgMy } from '@/api/generated/org/org'
 import { unwrapOk } from '@/api/query'
 import RegisterAndLogin from '@/domains/auth/RegisterAndLogin.vue'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import {
   AlertDialog,
@@ -227,7 +228,14 @@ watch(
 
 <template>
   <div class="org-page max-w-7xl mx-auto p-4 sm:p-6 space-y-5">
-    <template v-if="!isLoggedIn">
+    <template v-if="isLoadingAccount && !isLoggedIn">
+      <PageSkeleton
+        variant="cards"
+        :count="3"
+      />
+    </template>
+
+    <template v-else-if="!isLoggedIn">
       <Card>
         <CardHeader class="p-4 border-b border-border/60">
           <CardTitle class="text-base">组织管理</CardTitle>
@@ -241,7 +249,10 @@ watch(
 
     <template v-else>
       <!-- 页头 -->
-      <div class="flex-between gap-3 pb-4 border-b border-border/60 flex-wrap">
+      <div
+        v-reveal="'section'"
+        class="flex-between gap-3 pb-4 border-b border-border/60 flex-wrap"
+      >
         <div>
           <h1 class="text-base font-semibold text-foreground m-0">组织管理</h1>
           <p class="text-xs text-muted-foreground mt-0.5 mb-0">管理你参与或创建的社团、公会及主播授权</p>
@@ -299,74 +310,75 @@ watch(
       </div>
 
       <!-- 我的组织列表 -->
-      <div v-if="loadError">
-        <Alert variant="destructive">
-          <AlertDescription class="flex-between gap-3 flex-wrap">
-            <span>{{ loadError }}</span>
-            <Button
-              variant="outline"
-              size="xs"
-              @click="loadMyOrgs"
-            >
-              重试
-            </Button>
-          </AlertDescription>
-        </Alert>
-      </div>
-
-      <div
-        v-else-if="isLoading && orgs.length === 0"
-        class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5"
+      <MotionContentSwap
+        :swap-key="
+          loadError
+            ? 'error'
+            : isLoading && orgs.length === 0
+              ? 'loading'
+              : orgs.length === 0
+                ? 'empty'
+                : filteredOrgs.length === 0
+                  ? 'filtered-empty'
+                  : 'ready'
+        "
+        variant="fade"
       >
-        <Card
-          v-for="i in 4"
-          :key="i"
-          class="p-4 space-y-3"
-        >
-          <div class="flex-between">
-            <Skeleton class="size-9 rounded-lg" />
-            <Skeleton class="w-14 h-5 rounded" />
-          </div>
-          <div class="space-y-1.5">
-            <Skeleton class="w-3/5 h-4 rounded" />
-            <Skeleton class="w-2/5 h-3 rounded" />
-          </div>
-          <Skeleton class="w-full h-8 rounded" />
-        </Card>
-      </div>
-
-      <Empty
-        v-else-if="orgs.length === 0"
-        description="暂无参与或创建的组织"
-        class="py-12"
-      >
-        <div class="mt-3">
-          <Button
-            class="gap-1.5"
-            @click="showCreateModal = true"
-          >
-            <Plus class="size-3.5" />
-            创建第一个组织
-          </Button>
+        <div v-if="loadError">
+          <Alert variant="destructive">
+            <AlertDescription class="flex-between gap-3 flex-wrap">
+              <span>{{ loadError }}</span>
+              <Button
+                variant="outline"
+                size="xs"
+                @click="loadMyOrgs"
+              >
+                重试
+              </Button>
+            </AlertDescription>
+          </Alert>
         </div>
-      </Empty>
 
-      <Empty
-        v-else-if="filteredOrgs.length === 0"
-        description="没有匹配的组织"
-        class="py-10"
-      />
+        <PageSkeleton
+          v-else-if="isLoading && orgs.length === 0"
+          variant="cards"
+          :count="4"
+          :columns="4"
+        />
 
-      <div
-        v-else
-        class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5"
-      >
-        <Card
-          v-for="org in filteredOrgs"
-          :key="org.id"
-          class="p-4 card-interactive cursor-pointer flex flex-col justify-between gap-4 hover:border-primary/60"
-          @click="openOrg(org.id)"
+        <Empty
+          v-else-if="orgs.length === 0"
+          description="暂无参与或创建的组织"
+          class="py-12"
         >
+          <div class="mt-3">
+            <Button
+              class="gap-1.5"
+              @click="showCreateModal = true"
+            >
+              <Plus class="size-3.5" />
+              创建第一个组织
+            </Button>
+          </div>
+        </Empty>
+
+        <Empty
+          v-else-if="filteredOrgs.length === 0"
+          description="没有匹配的组织"
+          class="py-10"
+        />
+
+        <div
+          v-else
+          class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5"
+        >
+          <Card
+            v-for="org in filteredOrgs"
+            :key="org.id"
+            v-reveal="'card'"
+            class="p-4 card-interactive cursor-pointer flex flex-col justify-between gap-4 hover:border-primary/60"
+            @click="openOrg(org.id)"
+          >
           <div class="space-y-3">
             <div class="flex-between items-start gap-2">
               <div class="size-9 rounded-lg bg-primary/10 text-primary flex-center shrink-0">
@@ -432,9 +444,13 @@ watch(
           </div>
         </Card>
       </div>
+      </MotionContentSwap>
 
       <!-- 主播视角：我授权的组织 -->
-      <Card v-if="authorizedSupported && (authorizedLoading || authorizedOrgs.length > 0)">
+      <Card
+        v-if="authorizedSupported && (authorizedLoading || authorizedOrgs.length > 0)"
+        v-reveal="'section'"
+      >
         <CardHeader class="p-4 border-b border-border/60 flex flex-row items-center justify-between gap-2">
           <div>
             <CardTitle class="text-xs font-semibold flex items-center gap-1.5">
@@ -460,6 +476,7 @@ watch(
             <div
               v-for="item in authorizedOrgs"
               :key="item.orgId"
+              v-reveal="'row'"
               class="py-3 first:pt-0 last:pb-0 flex-between gap-3 flex-wrap text-xs"
             >
               <div class="min-w-0 space-y-0.5">

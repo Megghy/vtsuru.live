@@ -89,7 +89,10 @@ const timelineData: TimelineRecord[] = [
 <template>
   <main class="min-h-screen py-10 px-4 flex flex-col items-center bg-muted/30">
     <div class="w-full max-w-2xl flex flex-col items-center gap-6">
-      <Card class="w-full">
+      <Card
+        v-reveal="'section'"
+        class="w-full"
+      >
         <CardHeader class="pb-3 border-b border-border/50">
           <CardTitle class="text-xl font-bold">关于</CardTitle>
           <p class="text-xs text-muted-foreground mt-1">构建时间: {{ buildTime.date }} ({{ buildTime.relative }})</p>
@@ -189,7 +192,10 @@ const timelineData: TimelineRecord[] = [
               <Separator class="flex-1" />
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-              <div class="flex items-center gap-2 p-2 rounded-md bg-muted/40">
+              <div
+                v-reveal="'card'"
+                class="flex items-center gap-2 p-2 rounded-md bg-muted/40"
+              >
                 <component
                   :is="CodeOutline"
                   class="size-4 text-emerald-500"
@@ -213,7 +219,10 @@ const timelineData: TimelineRecord[] = [
                   >
                 </div>
               </div>
-              <div class="flex items-center gap-2 p-2 rounded-md bg-muted/40">
+              <div
+                v-reveal="'card'"
+                class="flex items-center gap-2 p-2 rounded-md bg-muted/40"
+              >
                 <component
                   :is="ServerOutline"
                   class="size-4 text-blue-500"
@@ -279,6 +288,7 @@ const timelineData: TimelineRecord[] = [
               <div
                 v-for="(item, idx) in timelineData"
                 :key="idx"
+                v-reveal="'row'"
                 class="relative text-xs group"
               >
                 <!-- 点 -->

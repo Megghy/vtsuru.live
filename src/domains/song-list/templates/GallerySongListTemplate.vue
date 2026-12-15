@@ -103,7 +103,10 @@ function handleRandomPick() {
 
 <template>
   <div class="w-full max-w-[var(--vtsuru-page-max-width,1180px)] mx-auto p-[clamp(12px,2vw,24px)] space-y-4">
-    <header class="flex items-end justify-between gap-3">
+    <header
+      v-reveal="'section'"
+      class="flex items-end justify-between gap-3"
+    >
       <div>
         <span class="block mb-0.5 text-primary text-[10px] font-bold">COVER ARCHIVE</span>
         <h2 class="m-0 text-card-foreground text-[clamp(20px,3vw,26px)] leading-[1.15]">
@@ -114,6 +117,7 @@ function handleRandomPick() {
     </header>
 
     <SongListFilterToolbar
+      v-reveal="'section'"
       v-model:search-keyword="searchKeyword"
       v-model:selected-artist="selectedArtist"
       v-model:selected-language="selectedLanguage"
@@ -161,7 +165,8 @@ function handleRandomPick() {
       <article
         v-for="(song, index) in visibleItems"
         :key="song.key"
-        class="cover-card flex flex-col justify-between gap-2 rounded-[var(--vtsuru-page-radius,var(--radius))] border border-border/80 bg-card p-2 transition hover:border-primary/50"
+        v-reveal="'card'"
+        class="cover-card flex flex-col justify-between gap-2 rounded-[var(--vtsuru-page-radius,var(--radius))] border border-border/80 bg-card p-2 transition-[border-color,box-shadow] duration-200 hover:border-primary/50 hover:shadow-sm"
         :class="{
           'is-singing': singingSongKeySet.has(song.key),
           'is-queued': queuedSongKeySet.has(song.key),
@@ -175,7 +180,7 @@ function handleRandomPick() {
               v-if="song.cover"
               :src="song.cover"
               :alt="song.name"
-              class="w-full h-full object-cover transition duration-300 group-hover:scale-105"
+              class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
             />
             <div
               v-else
@@ -221,7 +226,7 @@ function handleRandomPick() {
 
             <!-- 桌面端悬浮与键盘聚焦快捷层 -->
             <div
-              class="hidden md:flex cover-overlay absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition flex-center gap-1.5"
+              class="hidden md:flex cover-overlay absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200 flex-center gap-1.5"
             >
               <Tooltip>
                 <TooltipTrigger as-child>

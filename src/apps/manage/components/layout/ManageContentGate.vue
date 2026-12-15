@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Info, Mail, MessageSquare } from 'lucide-vue-next'
-import { computed, nextTick, onErrorCaptured, onUnmounted, ref, useTemplateRef, watch, watchEffect } from 'vue'
+import { computed, onErrorCaptured, onUnmounted, ref, useTemplateRef, watch, watchEffect } from 'vue'
 import type { RouteLocationNormalizedLoadedGeneric } from 'vue-router'
 import { RouterView, useRoute } from 'vue-router'
 
@@ -11,6 +11,7 @@ import AccountSecurityPanel from '@/apps/account/components/AccountSecurityPanel
 import ManageDanmakuStatusBanner from '@/apps/manage/components/event-fetcher/ManageDanmakuStatusBanner.vue'
 import { useManageWorkspace } from '@/apps/manage/composables/useManageWorkspace'
 import BrandLoader from '@/shared/components/BrandLoader.vue'
+import { useRouteEnterMotion } from '@/shared/motion'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
@@ -32,8 +33,9 @@ const renderEpoch = ref(0)
 const keepAliveNameSet = new Set<string>()
 const keepAliveNames = ref<string[]>([])
 const manageViewEl = useTemplateRef<HTMLElement>('manageViewEl')
-let routeEnterAnim: Animation | null = null
 let timer: ReturnType<typeof setInterval> | null = null
+
+useRouteEnterMotion(manageViewEl, { fromOpacity: 0, fromY: 5, onlyOnChange: true })
 
 function syncKeepAliveComponents() {
   let changed = false
@@ -64,28 +66,6 @@ watch(
     syncKeepAliveComponents()
   },
   { immediate: true },
-)
-
-watch(
-  () => route.path,
-  async (nextPath, prevPath) => {
-    if (!prevPath || nextPath === prevPath) return
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-    await nextTick()
-    const el = manageViewEl.value
-    if (!el || typeof el.animate !== 'function') return
-    routeEnterAnim?.cancel()
-    routeEnterAnim = el.animate(
-      [
-        { opacity: 0, transform: 'translate3d(0, 5px, 0)' },
-        { opacity: 1, transform: 'translate3d(0, 0, 0)' },
-      ],
-      {
-        duration: 165,
-        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-      },
-    )
-  },
 )
 
 onErrorCaptured((err, _instance, info) => {
@@ -146,8 +126,6 @@ watchEffect(() => {
 })
 
 onUnmounted(() => {
-  routeEnterAnim?.cancel()
-  routeEnterAnim = null
   clearCountdownTimer()
 })
 

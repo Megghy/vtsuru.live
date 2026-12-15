@@ -19,6 +19,7 @@ import { getISOWeekStart } from '@/domains/schedule/templates/scheduleTemplateUt
 import { ScheduleTemplateMap } from '@/domains/templates/templates'
 import { SCHEDULE_API_URL } from '@/shared/config'
 import { buildUserPublicUrl } from '@/domains/user-page/publicLinks'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import {
   AlertDialog,
   AlertDialogTrigger,
@@ -213,6 +214,7 @@ onUnmounted(() => {
       <Card
         v-for="metric in metrics"
         :key="metric.label"
+        v-reveal="'pop'"
         class="p-3"
       >
         <div class="text-xs text-muted-foreground">{{ metric.label }}</div>
@@ -226,16 +228,19 @@ onUnmounted(() => {
       </Card>
     </div>
 
-    <div
-      v-if="isLoading"
-      class="text-center py-20 text-xs text-muted-foreground"
+    <MotionContentSwap
+      :swap-key="isLoading && !schedules.length ? 'loading' : 'ready'"
+      variant="fade"
     >
-      正在加载日程表…
-    </div>
-    <section
-      v-else
-      class="space-y-3"
-    >
+      <PageSkeleton
+        v-if="isLoading && !schedules.length"
+        variant="schedule"
+      />
+      <section
+        v-else
+        v-reveal="'section'"
+        class="space-y-3"
+      >
       <div class="flex flex-wrap items-center gap-2">
         <Button
           variant="outline"
@@ -335,22 +340,27 @@ onUnmounted(() => {
         :busy="isFetching"
         @save="saveGridDays"
       />
-    </section>
+      </section>
+    </MotionContentSwap>
 
-    <BiliLiveReservePanel
-      manage
-      :items="biliReserve.items"
-      :fetched-at="biliReserve.fetchedAt"
-      :interval-minutes="biliReserve.intervalMinutes"
-      :live-room-url="liveRoomUrl"
-      :auto-sync="biliReserve.syncEnabled"
-      :refreshing="refreshingReserve"
-      :syncing="syncingReserve"
-      @refresh="refreshBiliReserve"
-      @update:auto-sync="setBiliReserveAutoSync"
-    />
+    <div v-reveal="'section'">
+      <BiliLiveReservePanel
+        manage
+        :items="biliReserve.items"
+        :fetched-at="biliReserve.fetchedAt"
+        :interval-minutes="biliReserve.intervalMinutes"
+        :live-room-url="liveRoomUrl"
+        :auto-sync="biliReserve.syncEnabled"
+        :refreshing="refreshingReserve"
+        :syncing="syncingReserve"
+        @refresh="refreshBiliReserve"
+        @update:auto-sync="setBiliReserveAutoSync"
+      />
+    </div>
 
-    <FanScheduleCalendarStrip />
+    <div v-reveal="'section'">
+      <FanScheduleCalendarStrip />
+    </div>
 
     <ScheduleWeekDialogs :dialogs="weekDialogs" />
 

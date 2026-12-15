@@ -24,7 +24,7 @@ import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { Pagination } from '@/shared/ui/pagination'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { Spin } from '@/shared/ui/spin'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Switch } from '@/shared/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { Textarea } from '@/shared/ui/textarea'
@@ -36,6 +36,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 const accountInfo = useAccount()
 const isLoading = ref(false)
+const hasLoadedOnce = ref(false)
 const isSavingPublic = ref(false)
 const records = ref<ResponseUserCheckInModel[]>([])
 const searchKeyword = ref('')
@@ -122,6 +123,7 @@ async function loadRecords() {
     toast.error(`加载签到记录失败: ${err instanceof Error ? err.message : String(err)}`)
   } finally {
     isLoading.value = false
+    hasLoadedOnce.value = true
   }
 }
 
@@ -355,11 +357,19 @@ onMounted(() => {
     </div>
 
     <!-- 签到榜单 -->
-    <Card>
+    <Card v-reveal="'section'">
       <CardContent class="p-0">
-        <Spin :show="isLoading">
+        <MotionContentSwap
+          :swap-key="isLoading && !hasLoadedOnce ? 'loading' : 'ready'"
+          variant="fade"
+        >
+          <PageSkeleton
+            v-if="isLoading && !hasLoadedOnce"
+            variant="table"
+            class="p-4"
+          />
           <Empty
-            v-if="filteredRecords.length === 0"
+            v-else-if="filteredRecords.length === 0"
             description="暂无签到用户记录"
             class="py-12"
           />
@@ -381,6 +391,7 @@ onMounted(() => {
                   <TableRow
                     v-for="(item, idx) in pagedRecords"
                     :key="`${item.ouId ?? item.name}-${idx}`"
+                    v-reveal="'row'"
                     class="hover:bg-muted/30"
                   >
                     <TableCell class="text-center font-mono font-semibold text-xs">
@@ -439,7 +450,7 @@ onMounted(() => {
               />
             </div>
           </div>
-        </Spin>
+        </MotionContentSwap>
       </CardContent>
     </Card>
 

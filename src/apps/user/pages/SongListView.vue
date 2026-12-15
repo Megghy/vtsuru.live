@@ -14,6 +14,7 @@ import DynamicForm from '@/apps/manage/components/DynamicForm.vue'
 import { useObsRealtimeSync } from '@/domains/obs/useObsRealtimeSync'
 import type { BiliProfile } from '@/domains/user-page/types'
 import { SongListTemplateMap } from '@/domains/templates/templates'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { transformImageUrl } from '@/shared/services/imageTransform'
 import type { ConfigItemDefinition } from '@/shared/types/VTsuruConfigTypes'
 import { Badge } from '@/shared/ui/badge'
@@ -57,7 +58,7 @@ const componentType = computed(() => {
   return props.template ?? props.userInfo?.extra?.templateTypes.songlist?.toLowerCase()
 })
 
-const currentData = ref<ResponseSongModel[]>([])
+const currentData = ref<ResponseSongModel[]>(props.fakeData ? [...props.fakeData] : [])
 const dynamicConfigRef = ref()
 const songsActive = ref<SongRequestInfo[]>([])
 const settings = ref<PublicSongRequestSetting>({
@@ -66,10 +67,14 @@ const settings = ref<PublicSongRequestSetting>({
   orderPrefix: '',
 } as PublicSongRequestSetting)
 
-const isDataLoading = ref(true)
-const isConfigLoading = ref(true)
+const isDataLoading = ref(!props.fakeData)
+const isConfigLoading = ref(!props.fakeData)
 const isRefreshingQueue = ref(false)
 const isLoading = computed(() => isDataLoading.value || isConfigLoading.value)
+const isInitialLoading = computed(() => isLoading.value && currentData.value.length === 0)
+const songListSwapKey = computed(() =>
+  isInitialLoading.value ? 'loading' : `template-${componentType.value || 'traditional'}`,
+)
 
 const selectedTemplate = computed(() => {
   const type = componentType.value
@@ -408,20 +413,39 @@ onMounted(async () => {
       </div>
 
       <!-- 模板主体 -->
-      <Spin :show="isLoading">
-        <component
-          :is="selectedTemplate?.component"
-          ref="dynamicConfigRef"
-          :config="currentConfig"
-          :user-info="userInfo"
-          :bili-info="biliInfo"
-          :data="currentData"
-          :live-request-settings="settings"
-          :live-request-active="songsActive"
-          v-bind="$attrs"
-          @request-song="requestFlow.requestSong"
-        />
-      </Spin>
+      <MotionContentSwap
+        :swap-key="songListSwapKey"
+        variant="fade"
+        :duration="0.2"
+        class="min-w-0"
+      >
+        <div
+          v-if="isInitialLoading"
+          class="max-w-[var(--vtsuru-page-max-width,1180px)] mx-auto px-[clamp(12px,2vw,24px)] py-6"
+        >
+          <PageSkeleton
+            variant="song-list"
+            :count="10"
+          />
+        </div>
+        <Spin
+          v-else
+          :show="isLoading"
+        >
+          <component
+            :is="selectedTemplate?.component"
+            ref="dynamicConfigRef"
+            :config="currentConfig"
+            :user-info="userInfo"
+            :bili-info="biliInfo"
+            :data="currentData"
+            :live-request-settings="settings"
+            :live-request-active="songsActive"
+            v-bind="$attrs"
+            @request-song="requestFlow.requestSong"
+          />
+        </Spin>
+      </MotionContentSwap>
 
       <!-- 全模板共享吸底迷你试听播放器 -->
       <SongFloatingPlayer

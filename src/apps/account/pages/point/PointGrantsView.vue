@@ -33,6 +33,7 @@ import AccountPageHeader from '@/apps/account/components/AccountPageHeader.vue'
 import { extractOrderVirtualKeys, resolveSafeCollectUrl } from '@/domains/points/pointOrderHelpers'
 import ShippingAddressPicker from '@/domains/points/ShippingAddressPicker.vue'
 import { IMGUR_URL } from '@/shared/config'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { transformImageUrl } from '@/shared/services/imageTransform'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
@@ -45,7 +46,6 @@ import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { NumberField } from '@/shared/ui/number-field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { Spin } from '@/shared/ui/spin'
 import { Textarea } from '@/shared/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { copyToClipboard, toast } from '@/shared/utils'
@@ -276,7 +276,10 @@ onMounted(() => {
       </template>
     </AccountPageHeader>
 
-    <div class="flex-between flex-wrap gap-2">
+    <div
+      v-reveal="'section'"
+      class="flex-between flex-wrap gap-2"
+    >
       <ToggleGroup
         type="single"
         :model-value="filterTab"
@@ -315,39 +318,44 @@ onMounted(() => {
       </Button>
     </div>
 
-    <div
-      v-if="loading"
-      class="py-16 flex-center"
+    <MotionContentSwap
+      :swap-key="loading ? 'loading' : filteredGrants.length === 0 ? 'empty' : 'ready'"
+      variant="fade"
     >
-      <Spin />
-    </div>
+      <PageSkeleton
+        v-if="loading"
+        variant="cards"
+        :count="4"
+        :columns="2"
+      />
 
-    <div
-      v-else-if="filteredGrants.length === 0"
-      class="py-12 px-4 border border-dashed border-border rounded-lg bg-card"
-    >
-      <Empty :description="filterTab === 'unclaimed' ? '当前没有待领取的礼物' : '暂无发放记录'">
-        <template #icon>
-          <Gift class="size-9 mb-2 text-muted-foreground/40 stroke-[1.5]" />
-        </template>
-        <template #extra>
-          <span class="text-xs text-muted-foreground">
-            在支持自动发礼的主播直播间上舰，或主播向你的 UID 定向发放礼物后，会直接出现在这里。
-          </span>
-        </template>
-      </Empty>
-    </div>
-
-    <div
-      v-else
-      class="grid grid-cols-1 md:grid-cols-2 gap-3"
-    >
-      <Card
-        v-for="item in filteredGrants"
-        :key="item.id"
-        class="overflow-hidden border-border/80"
-        :class="{ 'opacity-70': item.status !== RewardGrantStatus.Unclaimed }"
+      <div
+        v-else-if="filteredGrants.length === 0"
+        class="py-12 px-4 border border-dashed border-border rounded-lg bg-card"
       >
+        <Empty :description="filterTab === 'unclaimed' ? '当前没有待领取的礼物' : '暂无发放记录'">
+          <template #icon>
+            <Gift class="size-9 mb-2 text-muted-foreground/40 stroke-[1.5]" />
+          </template>
+          <template #extra>
+            <span class="text-xs text-muted-foreground">
+              在支持自动发礼的主播直播间上舰，或主播向你的 UID 定向发放礼物后，会直接出现在这里。
+            </span>
+          </template>
+        </Empty>
+      </div>
+
+      <div
+        v-else
+        class="grid grid-cols-1 md:grid-cols-2 gap-3"
+      >
+        <Card
+          v-for="item in filteredGrants"
+          :key="item.id"
+          v-reveal="'card'"
+          class="overflow-hidden border-border/80"
+          :class="{ 'opacity-70': item.status !== RewardGrantStatus.Unclaimed }"
+        >
         <CardContent class="p-3.5 flex flex-col gap-3">
           <!-- 顶部：主播信息 + 来源 + 状态 -->
           <div class="flex-between gap-2 text-xs">
@@ -487,7 +495,8 @@ onMounted(() => {
           </div>
         </CardContent>
       </Card>
-    </div>
+      </div>
+    </MotionContentSwap>
 
     <!-- 领取确认弹窗 -->
     <Dialog v-model:open="showClaimDialog">

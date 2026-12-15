@@ -55,8 +55,10 @@ import { useBiliCookie } from '@/apps/client/store/useBiliCookie'
 import { useDanmakuWindow } from '@/apps/client/store/useDanmakuWindow'
 import { useGiftWindow } from '@/apps/client/store/useGiftWindow'
 import { useTranscription } from '@/apps/client/store/useTranscription'
+import BrandLoader from '@/shared/components/BrandLoader.vue'
 import ThemeToggleButton from '@/shared/components/ThemeToggleButton.vue'
 import { useCommandPalette } from '@/shared/composables/useCommandPalette'
+import { MotionContentSwap, useRouteEnterMotion } from '@/shared/motion'
 import { clientVersion, CN_HOST, CURRENT_HOST, isDev, REQUIRED_CLIENT_VERSION } from '@/shared/config'
 import { buildManageTokens, getThemeCssVars } from '@/shared/config/theme'
 import { provideThemeScope } from '@/shared/config/theme/scope'
@@ -68,7 +70,6 @@ import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover'
 import { Separator } from '@/shared/ui/separator'
-import { Spin } from '@/shared/ui/spin'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip'
 import { isDarkMode } from '@/shared/utils'
 import { useFetcherRpcServer } from '@/apps/client/store/useFetcherRpcServer'
@@ -126,7 +127,10 @@ const biliCookie = useBiliCookie()
 
 const token = ref('')
 const siderCollapsed = ref(false)
+const clientViewEl = ref<HTMLElement | null>(null)
 let siderStateBeforeAutoCollapse: boolean | null = null
+
+useRouteEnterMotion(clientViewEl)
 
 function handleSidebarAutoCollapse({ active }: { active: boolean }) {
   if (active) {
@@ -346,12 +350,11 @@ onMounted(() => {
         v-if="isLoggedIn && !clientInited"
         class="fixed left-0 right-0 bottom-0 top-[var(--client-titlebar-height)] bg-card flex-center z-[2000]"
       >
-        <div class="flex flex-col items-center gap-3">
-          <Spin size="large" />
-          <div class="text-muted-foreground text-xs">
-            {{ clientInitStage || '初始化中...' }}
-          </div>
-        </div>
+        <BrandLoader
+          size="lg"
+          show-wordmark
+          :label="clientInitStage || '初始化中...'"
+        />
       </div>
     </Transition>
 
@@ -360,53 +363,61 @@ onMounted(() => {
       v-if="!isLoggedIn"
       class="flex-1 min-h-0 flex-center bg-background"
     >
-      <Card
-        v-if="!isLoadingAccount"
-        class="max-w-[90vw] w-[400px] shadow-lg"
+      <MotionContentSwap
+        :swap-key="isLoadingAccount ? 'loading' : 'form'"
+        variant="slide"
       >
-        <CardHeader class="text-center pb-4">
-          <CardTitle>登录</CardTitle>
-          <CardDescription>输入你的 VTsuru Token 登录客户端</CardDescription>
-        </CardHeader>
+        <BrandLoader
+          v-if="isLoadingAccount"
+          size="lg"
+          show-wordmark
+          label="正在验证登录状态..."
+        />
 
-        <CardContent class="space-y-4">
-          <FormField
-            label="Token"
-            description="获取方式：登录网页端后，在「管理后台主页」的个人信息卡片下方复制 Token。"
-          >
-            <template #extra>
-              <Button
-                variant="link"
-                size="xs"
-                class="h-auto p-0 gap-0.5"
-                @click="openManagePage"
-              >
-                <span>前往管理后台获取</span>
-                <ArrowUpRight class="size-3" />
-              </Button>
-            </template>
-            <Input
-              v-model="token"
-              type="password"
-              placeholder="请输入 Token"
-              @keyup.enter="login"
-            />
-          </FormField>
+        <Card
+          v-else
+          v-reveal="'section'"
+          class="max-w-[90vw] w-[400px] shadow-lg"
+        >
+          <CardHeader class="text-center pb-4">
+            <CardTitle>登录</CardTitle>
+            <CardDescription>输入你的 VTsuru Token 登录客户端</CardDescription>
+          </CardHeader>
 
-          <Button
-            class="w-full"
-            :disabled="isLoadingAccount"
-            @click="login"
-          >
-            登录
-          </Button>
-        </CardContent>
-      </Card>
+          <CardContent class="space-y-4">
+            <FormField
+              label="Token"
+              description="获取方式：登录网页端后，在「管理后台主页」的个人信息卡片下方复制 Token。"
+            >
+              <template #extra>
+                <Button
+                  variant="link"
+                  size="xs"
+                  class="h-auto p-0 gap-0.5"
+                  @click="openManagePage"
+                >
+                  <span>前往管理后台获取</span>
+                  <ArrowUpRight class="size-3" />
+                </Button>
+              </template>
+              <Input
+                v-model="token"
+                type="password"
+                placeholder="请输入 Token"
+                @keyup.enter="login"
+              />
+            </FormField>
 
-      <Spin
-        v-else
-        size="large"
-      />
+            <Button
+              class="w-full"
+              :disabled="isLoadingAccount"
+              @click="login"
+            >
+              登录
+            </Button>
+          </CardContent>
+        </Card>
+      </MotionContentSwap>
     </div>
 
     <!-- 客户端主框架 -->
@@ -740,6 +751,7 @@ onMounted(() => {
         >
           <RouterView v-slot="{ Component, route: viewRoute }">
             <div
+              ref="clientViewEl"
               :class="
                 viewRoute.meta.pageContainer === 'none'
                   ? 'h-full w-full min-h-0'

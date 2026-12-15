@@ -253,7 +253,7 @@ onUnmounted(() => {
           sticky-aside
         >
           <template #main>
-            <div class="flex-between flex-wrap gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs">
+            <div v-reveal="'section'" class="flex-between flex-wrap gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs">
               <div class="flex items-center flex-wrap gap-1.5 min-w-0">
                 <span class="text-muted-foreground shrink-0">点播规则</span>
                 <Badge
@@ -304,18 +304,21 @@ onUnmounted(() => {
 
             <SongRequestList />
 
-            <LiveDashboardEntryCard
-              panel-id="song_request"
-              panel-name="点歌"
-              shortcut="Alt + 5"
-              description="在直播中控台可与弹幕、SC、礼物同屏查看待唱列表，直接切歌、快速加歌，桌面端还可同步写入 now_playing.txt。"
-            />
+            <div v-reveal="'section'">
+              <LiveDashboardEntryCard
+                panel-id="song_request"
+                panel-name="点歌"
+                shortcut="Alt + 5"
+                description="在直播中控台可与弹幕、SC、礼物同屏查看待唱列表，直接切歌、快速加歌，桌面端还可同步写入 now_playing.txt。"
+              />
+            </div>
           </template>
 
           <template #aside>
             <KaraokeWorkbenchPanel v-if="karaokeEnabled" />
 
             <LiveSideCard
+              v-reveal="'fade'"
               title="今日已唱"
               :icon="CheckmarkCircle24Regular"
               icon-class="text-emerald-600"

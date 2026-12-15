@@ -250,6 +250,7 @@ const slotLabels: Record<BlockLayoutSlot, string> = {
         : 'max-w-[var(--vtsuru-page-max-width,820px)]'
     "
     :style="pageContainerStyle"
+    :data-motion-disabled="editorMode ? '' : undefined"
   >
     <!-- 整页 Bento 网格模式 -->
     <div

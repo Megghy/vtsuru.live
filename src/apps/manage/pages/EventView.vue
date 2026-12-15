@@ -20,6 +20,7 @@ import EventFetcherStatusCard from '@/apps/manage/components/event-fetcher/Event
 import ManagePageHeader from '@/apps/manage/components/ManagePageHeader.vue'
 import { useApiAction } from '@/apps/manage/composables/useApiAction'
 import { AVATAR_URL, isTauri } from '@/shared/config'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import {
   AlertDialog,
@@ -754,25 +755,38 @@ function onTabChange(value: string | number) {
             </ToggleGroup>
           </div>
 
-          <!-- 网格视图 -->
-          <div v-if="displayMode === 'grid'">
-            <div
-              v-if="selectedEvents.length === 0 && !isLoading"
-              class="py-12 text-center text-xs text-muted-foreground"
-            >
-              在选定时间范围内没有找到事件记录
-            </div>
+          <!-- 网格 / 列表内容区 -->
+          <MotionContentSwap
+            :swap-key="isLoading && selectedEvents.length === 0 ? 'loading' : 'ready'"
+            variant="fade"
+          >
+            <PageSkeleton
+              v-if="isLoading && selectedEvents.length === 0"
+              :variant="displayMode === 'grid' ? 'cards' : 'table'"
+              :columns="4"
+              :count="displayMode === 'grid' ? 8 : 7"
+            />
 
-            <div
-              v-else
-              class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3"
-            >
+            <!-- 网格视图 -->
+            <div v-else-if="displayMode === 'grid'">
               <div
-                v-for="item in selectedEvents"
-                :key="item.id ?? `${item.time}_${item.uid}_${item.price}`"
-                class="group relative p-3 rounded-lg border border-border bg-card/60 flex flex-col items-center text-center space-y-1.5 hover:border-brand/40 transition-colors"
-                :style="{ minHeight: selectedType === EventDataTypes.Guard ? '150px' : '180px' }"
+                v-if="selectedEvents.length === 0"
+                class="py-12 text-center text-xs text-muted-foreground"
               >
+                在选定时间范围内没有找到事件记录
+              </div>
+
+              <div
+                v-else
+                class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3"
+              >
+                <div
+                  v-for="item in selectedEvents"
+                  :key="item.id ?? `${item.time}_${item.uid}_${item.price}`"
+                  v-reveal="'card'"
+                  class="group relative p-3 rounded-lg border border-border bg-card/60 flex flex-col items-center text-center space-y-1.5 hover:border-brand/40 transition-colors"
+                  :style="{ minHeight: selectedType === EventDataTypes.Guard ? '150px' : '180px' }"
+                >
                 <!-- 删除按钮 -->
                 <div
                   v-if="selectedType === EventDataTypes.Guard && item.id"
@@ -909,6 +923,7 @@ function onTabChange(value: string | number) {
                   <TableRow
                     v-for="item in selectedEvents"
                     :key="item.id ?? `${item.time}_${item.uid}_${item.price}`"
+                    v-reveal="'row'"
                   >
                     <TableCell class="font-semibold">
                       {{ item.uname }}
@@ -991,6 +1006,7 @@ function onTabChange(value: string | number) {
               </Button>
             </div>
           </div>
+          </MotionContentSwap>
         </TabsContent>
 
         <!-- Tab 2: 当前在舰用户面板 -->
@@ -998,140 +1014,155 @@ function onTabChange(value: string | number) {
           value="current-captains"
           class="space-y-4"
         >
-          <!-- 4 宫格统计卡片 -->
-          <div
-            v-if="guardStats"
-            class="grid grid-cols-2 sm:grid-cols-4 gap-3"
+          <MotionContentSwap
+            :swap-key="guardListLoading && guardList.length === 0 ? 'loading' : 'ready'"
+            variant="fade"
           >
-            <Card class="p-3">
-              <div class="text-[11px] text-muted-foreground">舰长总数</div>
-              <div class="text-xl font-bold font-mono text-foreground mt-0.5">
-                {{ guardStats.totalCount }}
-              </div>
-            </Card>
-            <Card class="p-3">
-              <div class="text-[11px] text-muted-foreground flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-[#ff6b9d]" />
-                <span>总督</span>
-              </div>
-              <div class="text-xl font-bold font-mono text-[#ff6b9d] mt-0.5">
-                {{ guardStats.governorCount }}
-              </div>
-            </Card>
-            <Card class="p-3">
-              <div class="text-[11px] text-muted-foreground flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-[#c59aff]" />
-                <span>提督</span>
-              </div>
-              <div class="text-xl font-bold font-mono text-[#c59aff] mt-0.5">
-                {{ guardStats.admiralCount }}
-              </div>
-            </Card>
-            <Card class="p-3">
-              <div class="text-[11px] text-muted-foreground flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-[#00d1ff]" />
-                <span>舰长</span>
-              </div>
-              <div class="text-xl font-bold font-mono text-[#00d1ff] mt-0.5">
-                {{ guardStats.captainCount }}
-              </div>
-            </Card>
-          </div>
-
-          <!-- 刷新按钮 -->
-          <div class="flex justify-end">
-            <Button
-              size="xs"
-              variant="outline"
-              :loading="guardListLoading"
-              @click="loadGuardList"
+            <PageSkeleton
+              v-if="guardListLoading && guardList.length === 0"
+              variant="table"
+            />
+            <div
+              v-else
+              class="space-y-4"
             >
-              <component
-                :is="ArrowSync24Filled"
-                class="h-3.5 w-3.5 mr-1"
-              />
-              刷新在舰列表
-            </Button>
-          </div>
+              <!-- 4 宫格统计卡片 -->
+              <div
+                v-if="guardStats"
+                class="grid grid-cols-2 sm:grid-cols-4 gap-3"
+              >
+                <Card v-reveal="'pop'" class="p-3">
+                  <div class="text-[11px] text-muted-foreground">舰长总数</div>
+                  <div class="text-xl font-bold font-mono text-foreground mt-0.5">
+                    {{ guardStats.totalCount }}
+                  </div>
+                </Card>
+                <Card v-reveal="'pop'" class="p-3">
+                  <div class="text-[11px] text-muted-foreground flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-[#ff6b9d]" />
+                    <span>总督</span>
+                  </div>
+                  <div class="text-xl font-bold font-mono text-[#ff6b9d] mt-0.5">
+                    {{ guardStats.governorCount }}
+                  </div>
+                </Card>
+                <Card v-reveal="'pop'" class="p-3">
+                  <div class="text-[11px] text-muted-foreground flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-[#c59aff]" />
+                    <span>提督</span>
+                  </div>
+                  <div class="text-xl font-bold font-mono text-[#c59aff] mt-0.5">
+                    {{ guardStats.admiralCount }}
+                  </div>
+                </Card>
+                <Card v-reveal="'pop'" class="p-3">
+                  <div class="text-[11px] text-muted-foreground flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-[#00d1ff]" />
+                    <span>舰长</span>
+                  </div>
+                  <div class="text-xl font-bold font-mono text-[#00d1ff] mt-0.5">
+                    {{ guardStats.captainCount }}
+                  </div>
+                </Card>
+              </div>
 
-          <!-- 表格 -->
-          <div class="rounded-md border border-border overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>OUID / 账号</TableHead>
-                  <TableHead>用户名</TableHead>
-                  <TableHead>等级</TableHead>
-                  <TableHead class="text-right"> 陪伴天数 </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                <TableRow
-                  v-if="guardList.length === 0"
-                  class="text-center"
+              <!-- 刷新按钮 -->
+              <div class="flex justify-end">
+                <Button
+                  size="xs"
+                  variant="outline"
+                  :loading="guardListLoading"
+                  @click="loadGuardList"
                 >
-                  <TableCell
-                    colspan="4"
-                    class="py-8 text-muted-foreground"
-                  >
-                    暂无在舰用户记录
-                  </TableCell>
-                </TableRow>
-                <TableRow
-                  v-for="row in paginatedGuardList"
-                  :key="row.guardOUId"
-                >
-                  <TableCell class="font-mono font-bold">
-                    {{
-                      GuidUtils.isGuidFromUserId(row.guardOUId) ? GuidUtils.guidToLong(row.guardOUId) : row.guardOUId
-                    }}
-                  </TableCell>
-                  <TableCell>
-                    {{ row.username }}
-                  </TableCell>
-                  <TableCell>
-                    <span
-                      class="text-xs font-bold"
-                      :style="{
-                        color:
-                          row.guardLevel === '总督' ? '#ff6b9d' : row.guardLevel === '提督' ? '#c59aff' : '#00d1ff',
-                      }"
+                  <component
+                    :is="ArrowSync24Filled"
+                    class="h-3.5 w-3.5 mr-1"
+                  />
+                  刷新在舰列表
+                </Button>
+              </div>
+
+              <!-- 表格 -->
+              <div class="rounded-md border border-border overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>OUID / 账号</TableHead>
+                      <TableHead>用户名</TableHead>
+                      <TableHead>等级</TableHead>
+                      <TableHead class="text-right"> 陪伴天数 </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    <TableRow
+                      v-if="guardList.length === 0"
+                      class="text-center"
                     >
-                      {{ row.guardLevel }}
-                    </span>
-                  </TableCell>
-                  <TableCell class="text-right font-mono text-muted-foreground"> {{ row.accompanyDays }} 天 </TableCell>
-                </TableRow>
-              </TableBody>
-            </Table>
-          </div>
+                      <TableCell
+                        colspan="4"
+                        class="py-8 text-muted-foreground"
+                      >
+                        暂无在舰用户记录
+                      </TableCell>
+                    </TableRow>
+                    <TableRow
+                      v-for="row in paginatedGuardList"
+                      :key="row.guardOUId"
+                      v-reveal="'row'"
+                    >
+                      <TableCell class="font-mono font-bold">
+                        {{
+                          GuidUtils.isGuidFromUserId(row.guardOUId) ? GuidUtils.guidToLong(row.guardOUId) : row.guardOUId
+                        }}
+                      </TableCell>
+                      <TableCell>
+                        {{ row.username }}
+                      </TableCell>
+                      <TableCell>
+                        <span
+                          class="text-xs font-bold"
+                          :style="{
+                            color:
+                              row.guardLevel === '总督' ? '#ff6b9d' : row.guardLevel === '提督' ? '#c59aff' : '#00d1ff',
+                          }"
+                        >
+                          {{ row.guardLevel }}
+                        </span>
+                      </TableCell>
+                      <TableCell class="text-right font-mono text-muted-foreground"> {{ row.accompanyDays }} 天 </TableCell>
+                    </TableRow>
+                  </TableBody>
+                </Table>
+              </div>
 
-          <!-- 分页器 -->
-          <div
-            v-if="guardList.length > guardPaginationPageSize"
-            class="flex-between text-xs text-muted-foreground pt-2"
-          >
-            <span>共 {{ guardList.length }} 位在舰用户</span>
-            <div class="flex items-center gap-1.5">
-              <Button
-                size="xs"
-                variant="outline"
-                :disabled="guardPaginationPage <= 1"
-                @click="guardPaginationPage--"
+              <!-- 分页器 -->
+              <div
+                v-if="guardList.length > guardPaginationPageSize"
+                class="flex-between text-xs text-muted-foreground pt-2"
               >
-                上一页
-              </Button>
-              <span class="px-2 font-mono">{{ guardPaginationPage }} / {{ totalGuardPages }}</span>
-              <Button
-                size="xs"
-                variant="outline"
-                :disabled="guardPaginationPage >= totalGuardPages"
-                @click="guardPaginationPage++"
-              >
-                下一页
-              </Button>
+                <span>共 {{ guardList.length }} 位在舰用户</span>
+                <div class="flex items-center gap-1.5">
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    :disabled="guardPaginationPage <= 1"
+                    @click="guardPaginationPage--"
+                  >
+                    上一页
+                  </Button>
+                  <span class="px-2 font-mono">{{ guardPaginationPage }} / {{ totalGuardPages }}</span>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    :disabled="guardPaginationPage >= totalGuardPages"
+                    @click="guardPaginationPage++"
+                  >
+                    下一页
+                  </Button>
+                </div>
+              </div>
             </div>
-          </div>
+          </MotionContentSwap>
         </TabsContent>
       </Tabs>
     </Card>

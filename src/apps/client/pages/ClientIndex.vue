@@ -97,7 +97,7 @@ function toggleGiftWindow() {
 <template>
   <div class="flex flex-col gap-3.5 pb-6">
     <!-- 头部主播驾驶舱横幅（含一键开播/下播编排） -->
-    <Card>
+    <Card v-reveal="'section'">
       <CardContent class="p-4">
         <div class="flex-between gap-4 flex-wrap">
           <div class="flex items-center gap-3.5 min-w-0">
@@ -219,7 +219,10 @@ function toggleGiftWindow() {
     </Card>
 
     <!-- 一键开播/下播执行进度（仅执行后出现） -->
-    <Card v-if="liveRoutine.stepLogs.length > 0">
+    <Card
+      v-if="liveRoutine.stepLogs.length > 0"
+      v-reveal="'section'"
+    >
       <CardHeader class="p-3 border-b flex flex-row items-center justify-between gap-2">
         <CardTitle>开播编排执行记录</CardTitle>
         <div class="flex items-center gap-1.5">
@@ -277,6 +280,7 @@ function toggleGiftWindow() {
     <!-- 核心链路状态（精简 4 格，不与工具中心重复） -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
       <Card
+        v-reveal="'pop'"
         class="cursor-pointer transition-transform duration-150 h-full hover:-translate-y-0.5"
         @click="router.push({ name: 'client-fetcher' })"
       >
@@ -300,6 +304,7 @@ function toggleGiftWindow() {
       </Card>
 
       <Card
+        v-reveal="'pop'"
         class="cursor-pointer transition-transform duration-150 h-full hover:-translate-y-0.5"
         @click="router.push({ name: 'client-account-manage' })"
       >
@@ -323,6 +328,7 @@ function toggleGiftWindow() {
       </Card>
 
       <Card
+        v-reveal="'pop'"
         class="cursor-pointer transition-transform duration-150 h-full hover:-translate-y-0.5"
         @click="router.push({ name: 'client-live-manage' })"
       >
@@ -346,6 +352,7 @@ function toggleGiftWindow() {
       </Card>
 
       <Card
+        v-reveal="'pop'"
         class="cursor-pointer transition-transform duration-150 h-full hover:-translate-y-0.5"
         @click="router.push({ name: 'client-vts' })"
       >
@@ -372,7 +379,10 @@ function toggleGiftWindow() {
     <!-- 直播间封面 & VTsuru 场景快捷切场 -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-start">
       <!-- 直播间状态与封面 -->
-      <Card class="flex flex-col justify-between overflow-hidden">
+      <Card
+        v-reveal="'section'"
+        class="flex flex-col justify-between overflow-hidden"
+      >
         <div>
           <CardHeader class="p-3 border-b flex flex-row items-center justify-between">
             <CardTitle>当前直播间</CardTitle>
@@ -448,9 +458,15 @@ function toggleGiftWindow() {
 
       <!-- VTsuru 场景快捷切换 + RPC 状态 -->
       <div class="space-y-3">
-        <ObsSceneQuickPanel compact />
+        <ObsSceneQuickPanel
+          v-reveal="'section'"
+          compact
+        />
 
-        <Card v-if="rpcServer.running">
+        <Card
+          v-if="rpcServer.running"
+          v-reveal="'section'"
+        >
           <CardContent class="p-3 flex-between gap-2 text-xs text-muted-foreground">
             <div class="flex items-center gap-1.5 min-w-0">
               <Plug
@@ -473,7 +489,7 @@ function toggleGiftWindow() {
     </div>
 
     <!-- 直播浮窗控制中心 -->
-    <Card>
+    <Card v-reveal="'section'">
       <CardHeader class="p-3 border-b flex flex-row items-center justify-between gap-2">
         <CardTitle>直播浮窗控制中心</CardTitle>
         <div class="flex items-center gap-1.5">
@@ -500,7 +516,10 @@ function toggleGiftWindow() {
       <CardContent class="p-3">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <!-- 弹幕机浮窗 -->
-          <div class="p-3 border border-border rounded-md bg-muted/30 flex flex-col gap-2 h-full box-border">
+          <div
+            v-reveal="'card'"
+            class="p-3 border border-border rounded-md bg-muted/30 flex flex-col gap-2 h-full box-border"
+          >
             <div class="flex-between">
               <div class="flex items-center gap-1.5">
                 <MessageSquare class="size-4 text-primary" />
@@ -596,7 +615,10 @@ function toggleGiftWindow() {
           </div>
 
           <!-- 礼物与排行浮窗 -->
-          <div class="p-3 border border-border rounded-md bg-muted/30 flex flex-col gap-2 h-full box-border">
+          <div
+            v-reveal="'card'"
+            class="p-3 border border-border rounded-md bg-muted/30 flex flex-col gap-2 h-full box-border"
+          >
             <div class="flex-between">
               <div class="flex items-center gap-1.5">
                 <Gift class="size-4 text-amber-500" />

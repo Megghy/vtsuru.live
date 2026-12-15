@@ -38,6 +38,7 @@ import {
   type ReservationTrend,
 } from '@/api/history'
 import ManagePageHeader from '@/apps/manage/components/ManagePageHeader.vue'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -46,7 +47,6 @@ import { DateRangePicker } from '@/shared/ui/date-picker'
 import { Empty } from '@/shared/ui/empty'
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover'
 import { Separator } from '@/shared/ui/separator'
-import { Skeleton } from '@/shared/ui/skeleton'
 import { Switch } from '@/shared/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { isDarkMode, useMessage } from '@/shared/utils'
@@ -101,6 +101,7 @@ const dailySnapshotUpdateAt = ref(0)
 const creatorSyncAt = ref(0)
 
 const isLoading = ref(true)
+const hasLoadedOnce = ref(false)
 const showLiveMarkers = ref(true)
 const guardChartMode = ref<GuardChartMode>('total')
 const contentChartMode = ref<ContentChartMode>('total')
@@ -303,6 +304,7 @@ async function refreshHistory() {
     message.error('加载失败')
   } finally {
     isLoading.value = false
+    hasLoadedOnce.value = true
   }
 }
 
@@ -428,408 +430,371 @@ onMounted(async () => {
       </div>
 
       <!-- 区间核心 KPI 摘要 -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Card class="p-3.5 space-y-1.5 min-w-0">
-          <div class="flex items-center justify-between text-xs text-muted-foreground">
-            <span>粉丝总量</span>
-            <Users class="size-3.5 text-blue-500" />
-          </div>
-          <Skeleton
-            v-if="isLoading"
-            class="h-7 w-24"
-          />
-          <template v-else>
-            <div class="text-xl font-semibold tabular-nums text-foreground">
-              {{ formatCompactNumber(summaryKpi.latestFans) }}
-            </div>
-            <div class="flex items-center gap-2 text-[11px] tabular-nums">
-              <span :class="deltaToneClass(summaryKpi.fansDelta)">
-                区间 {{ formatSignedNumber(summaryKpi.fansDelta) }}
-              </span>
-              <span
-                v-if="summaryKpi.prevFansDelta != null"
-                class="text-muted-foreground"
-              >
-                上期 {{ formatSignedNumber(summaryKpi.prevFansDelta) }}
-              </span>
-            </div>
-          </template>
-        </Card>
-
-        <Card class="p-3.5 space-y-1.5 min-w-0">
-          <div class="flex items-center justify-between text-xs text-muted-foreground">
-            <span>大航海在籍</span>
-            <Shield class="size-3.5 text-cyan-500" />
-          </div>
-          <Skeleton
-            v-if="isLoading"
-            class="h-7 w-24"
-          />
-          <template v-else>
-            <div class="flex items-baseline gap-2">
-              <span class="text-xl font-semibold tabular-nums text-foreground">
-                {{ formatCompactNumber(summaryKpi.latestGuards) }}
-              </span>
-              <span
-                v-if="summaryKpi.guardStructure?.hasTierData"
-                class="text-[11px] text-muted-foreground tabular-nums"
-              >
-                总{{ summaryKpi.guardStructure.governor }} · 提{{ summaryKpi.guardStructure.admiral }} · 舰{{ summaryKpi.guardStructure.captain }}
-              </span>
-            </div>
-            <div class="flex items-center flex-wrap gap-2 text-[11px] tabular-nums">
-              <span :class="deltaToneClass(summaryKpi.guardsDelta)">
-                区间 {{ formatSignedNumber(summaryKpi.guardsDelta) }}
-              </span>
-              <span
-                v-if="summaryKpi.guardStructure?.expiring7d != null"
-                class="text-amber-600 dark:text-amber-400"
-              >
-                7日到期 {{ summaryKpi.guardStructure.expiring7d }}
-              </span>
-            </div>
-          </template>
-        </Card>
-
-        <Card class="p-3.5 space-y-1.5 min-w-0">
-          <div class="flex items-center justify-between text-xs text-muted-foreground">
-            <span>粉丝团与充电</span>
-            <Zap class="size-3.5 text-pink-500" />
-          </div>
-          <Skeleton
-            v-if="isLoading"
-            class="h-7 w-24"
-          />
-          <template v-else>
-            <div class="flex items-baseline gap-2">
-              <span class="text-xl font-semibold tabular-nums text-foreground">
-                {{ formatCompactNumber(summaryKpi.latestFansClub) }}
-              </span>
-              <span
-                v-if="summaryKpi.fansClubRatio != null"
-                class="text-[11px] text-muted-foreground tabular-nums"
-              >
-                占比 {{ summaryKpi.fansClubRatio }}%
-              </span>
-            </div>
-            <div class="flex items-center gap-2 text-[11px] tabular-nums text-muted-foreground">
-              <span
-                v-if="summaryKpi.fansClubDelta != null"
-                :class="deltaToneClass(summaryKpi.fansClubDelta)"
-              >
-                区间 {{ formatSignedNumber(summaryKpi.fansClubDelta) }}
-              </span>
-              <span v-if="summaryKpi.latestElecMonth != null">
-                本月充电 {{ summaryKpi.latestElecMonth.toLocaleString('zh-CN') }}
-              </span>
-              <span v-else-if="summaryKpi.latestArchiveCount != null">
-                投稿 {{ summaryKpi.latestArchiveCount.toLocaleString('zh-CN') }}
-              </span>
-            </div>
-          </template>
-        </Card>
-
-        <Card class="p-3.5 space-y-1.5 min-w-0">
-          <div class="flex items-center justify-between text-xs text-muted-foreground">
-            <span>开播 vs 停播日均涨粉</span>
-            <Radio class="size-3.5 text-amber-500" />
-          </div>
-          <Skeleton
-            v-if="isLoading"
-            class="h-7 w-24"
-          />
-          <template v-else>
-            <div class="flex items-baseline gap-2.5 tabular-nums">
-              <span
-                class="text-xl font-semibold"
-                :class="deltaToneClass(summaryKpi.liveVsOff.liveDayAvgDelta)"
-              >
-                {{ formatSignedNumber(summaryKpi.liveVsOff.liveDayAvgDelta) }}
-              </span>
-              <span class="text-xs text-muted-foreground">/</span>
-              <span
-                class="text-sm font-medium"
-                :class="deltaToneClass(summaryKpi.liveVsOff.offDayAvgDelta)"
-              >
-                {{ formatSignedNumber(summaryKpi.liveVsOff.offDayAvgDelta) }}
-              </span>
-            </div>
-            <div class="text-[11px] text-muted-foreground tabular-nums">
-              开播 {{ summaryKpi.liveVsOff.liveDayCount }} 天 · 停播 {{ summaryKpi.liveVsOff.offDayCount }} 天
-            </div>
-          </template>
-        </Card>
-      </div>
-
-      <!-- 里程碑记录条 -->
-      <div
-        v-if="!isLoading && milestones.length > 0"
-        class="flex items-center gap-2 flex-wrap"
+      <MotionContentSwap
+        :swap-key="isLoading && !hasLoadedOnce ? 'loading' : 'ready'"
+        variant="fade"
       >
-        <span class="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
-          <Award class="size-3.5 text-amber-500" />
-          里程碑
-        </span>
-        <Badge
-          v-for="m in milestones"
-          :key="`${m.kind}-${m.threshold}`"
-          variant="secondary"
-          class="tabular-nums font-normal gap-1.5"
-        >
-          <span class="font-medium text-foreground">{{ m.label }}</span>
-          <span class="text-muted-foreground">{{ m.dateKey }}</span>
-        </Badge>
-      </div>
-
-      <!-- 粉丝与大航海主曲线 -->
-      <Card class="p-4 space-y-5">
-        <div class="space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <div class="text-xs font-semibold text-foreground flex items-center gap-2">
-              <span class="size-2 rounded-full bg-blue-500" />
-              <span>粉丝总量与每日增量</span>
-            </div>
-            <span
-              v-if="fansUpdateAt"
-              class="text-[11px] text-muted-foreground tabular-nums"
-            >
-              更新于 {{ formatRelativeTime(fansUpdateAt) }}
-            </span>
-          </div>
-
-          <Skeleton
-            v-if="isLoading"
-            class="w-full rounded-md"
-            :style="{ height: primaryChartHeight }"
-          />
-          <VChart
-            v-else-if="fansOption"
-            :option="fansOption"
-            autoresize
-            :style="{ height: primaryChartHeight }"
-            class="w-full"
-          />
-          <Empty
-            v-else
-            description="暂无粉丝历史数据"
-            class="py-8"
-          />
-        </div>
-
-        <Separator />
-
-        <div class="space-y-2">
-          <div class="flex items-center justify-between flex-wrap gap-2">
-            <div class="flex items-center gap-2.5 flex-wrap">
-              <div class="text-xs font-semibold text-foreground flex items-center gap-2">
-                <span class="size-2 rounded-full bg-cyan-500" />
-                <span>大航海成长与结构</span>
-              </div>
-              <ToggleGroup
-                v-model="guardChartMode"
-                type="single"
-              >
-                <ToggleGroupItem value="total">在籍总量</ToggleGroupItem>
-                <ToggleGroupItem value="tiers">分档结构</ToggleGroupItem>
-                <ToggleGroupItem value="churn">每日换血</ToggleGroupItem>
-              </ToggleGroup>
-            </div>
-
-            <div class="flex items-center gap-3 text-[11px] text-muted-foreground tabular-nums">
-              <span v-if="summaryKpi.guardStructure?.avgAccompanyDays != null">
-                均龄 {{ summaryKpi.guardStructure.avgAccompanyDays }} 天
-              </span>
-              <span v-if="summaryKpi.guardStructure?.expiring30d != null">
-                30日到期 {{ summaryKpi.guardStructure.expiring30d }}
-              </span>
-              <span v-if="guardUpdateAt">
-                更新于 {{ formatRelativeTime(guardUpdateAt) }}
-              </span>
-            </div>
-          </div>
-
-          <Skeleton
-            v-if="isLoading"
-            class="w-full rounded-md"
-            :style="{ height: primaryChartHeight }"
-          />
-          <VChart
-            v-else-if="guardsOption"
-            :option="guardsOption"
-            autoresize
-            :style="{ height: primaryChartHeight }"
-            class="w-full"
-          />
-          <Empty
-            v-else
-            :description="guardChartMode === 'total' ? '暂无大航海历史数据' : '暂无大航海分档/换血快照，待每日采集累积'"
-            class="py-8"
-          />
-        </div>
-      </Card>
-
-      <!-- 粉丝团与包月充电 -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Card class="p-4 space-y-2 min-w-0">
-          <div class="flex items-center justify-between gap-2">
-            <div class="text-xs font-semibold text-foreground flex items-center gap-2">
-              <Heart class="size-3.5 text-pink-500" />
-              <span>粉丝团人数与核心粉占比</span>
-            </div>
-            <span
-              v-if="dailySnapshotUpdateAt"
-              class="text-[11px] text-muted-foreground tabular-nums"
-            >
-              更新于 {{ formatRelativeTime(dailySnapshotUpdateAt) }}
-            </span>
-          </div>
-
-          <Skeleton
-            v-if="isLoading"
-            class="w-full rounded-md"
-            :style="{ height: secondaryChartHeight }"
-          />
-          <VChart
-            v-else-if="fansClubOption"
-            :option="fansClubOption"
-            autoresize
-            :style="{ height: secondaryChartHeight }"
-            class="w-full"
-          />
-          <Empty
-            v-else
-            description="暂无粉丝团快照数据"
-            class="py-8"
-          />
-        </Card>
-
-        <Card class="p-4 space-y-2 min-w-0">
-          <div class="flex items-center justify-between gap-2">
-            <div class="text-xs font-semibold text-foreground flex items-center gap-2">
-              <Zap class="size-3.5 text-amber-500" />
-              <span>月度与累计充电</span>
-            </div>
-            <span
-              v-if="summaryKpi.latestElecTotal != null"
-              class="text-[11px] text-muted-foreground tabular-nums"
-            >
-              累计 {{ summaryKpi.latestElecTotal.toLocaleString('zh-CN') }} 人次
-            </span>
-          </div>
-
-          <Skeleton
-            v-if="isLoading"
-            class="w-full rounded-md"
-            :style="{ height: secondaryChartHeight }"
-          />
-          <VChart
-            v-else-if="elecOption"
-            :option="elecOption"
-            autoresize
-            :style="{ height: secondaryChartHeight }"
-            class="w-full"
-          />
-          <Empty
-            v-else
-            description="暂无充电数据（未开通充电或待同步）"
-            class="py-8"
-          />
-        </Card>
-      </div>
-
-      <!-- 视频播放产出与全站获赞互动 -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Card class="p-4 space-y-2 min-w-0">
-          <div class="flex items-center justify-between flex-wrap gap-2">
-            <div class="text-xs font-semibold text-foreground flex items-center gap-2">
-              <Play class="size-3.5 text-sky-500" />
-              <span>内容播放与投稿产出</span>
-            </div>
-            <ToggleGroup
-              v-model="contentChartMode"
-              type="single"
-            >
-              <ToggleGroupItem value="total">累计与投稿</ToggleGroupItem>
-              <ToggleGroupItem value="daily-views">日增播放</ToggleGroupItem>
-            </ToggleGroup>
-          </div>
-
-          <Skeleton
-            v-if="isLoading"
-            class="w-full rounded-md"
-            :style="{ height: secondaryChartHeight }"
-          />
-          <VChart
-            v-else-if="contentOption"
-            :option="contentOption"
-            autoresize
-            :style="{ height: secondaryChartHeight }"
-            class="w-full"
-          />
-          <Empty
-            v-else
-            :description="contentChartMode === 'daily-views' ? '暂无创作中心播放日增，需桌面客户端同步' : '暂无播放量与投稿数据'"
-            class="py-8"
-          />
-        </Card>
-
-        <Card class="p-4 space-y-2 min-w-0">
-          <div class="flex items-center justify-between flex-wrap gap-2">
-            <div class="text-xs font-semibold text-foreground flex items-center gap-2">
-              <Heart class="size-3.5 text-rose-500" />
-              <span>全站获赞与创作互动</span>
-            </div>
-            <ToggleGroup
-              v-model="engagementChartMode"
-              type="single"
-            >
-              <ToggleGroupItem value="likes">全站获赞</ToggleGroupItem>
-              <ToggleGroupItem value="interactions">互动日增</ToggleGroupItem>
-            </ToggleGroup>
-          </div>
-
-          <Skeleton
-            v-if="isLoading"
-            class="w-full rounded-md"
-            :style="{ height: secondaryChartHeight }"
-          />
-          <VChart
-            v-else-if="engagementOption"
-            :option="engagementOption"
-            autoresize
-            :style="{ height: secondaryChartHeight }"
-            class="w-full"
-          />
-          <Empty
-            v-else
-            :description="engagementChartMode === 'interactions' ? '暂无创作中心互动日增，需桌面客户端同步' : '暂无全站获赞数据'"
-            class="py-8"
-          />
-        </Card>
-      </div>
-
-      <!-- 活动预约增长轨迹（有数据时自动展示） -->
-      <Card
-        v-if="!isLoading && reservationOption"
-        class="p-4 space-y-2"
-      >
-        <div class="flex items-center justify-between gap-2">
-          <div class="text-xs font-semibold text-foreground flex items-center gap-2">
-            <CalendarClock class="size-3.5 text-pink-500" />
-            <span>直播预约增长轨迹</span>
-          </div>
-          <span class="text-[11px] text-muted-foreground tabular-nums">
-            共 {{ reservations.length }} 项预约
-          </span>
-        </div>
-
-        <VChart
-          :option="reservationOption"
-          autoresize
-          :style="{ height: secondaryChartHeight }"
-          class="w-full"
+        <PageSkeleton
+          v-if="isLoading && !hasLoadedOnce"
+          variant="stats"
         />
-      </Card>
+
+        <div
+          v-else
+          class="space-y-4"
+        >
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <Card v-reveal="'pop'" class="p-3.5 space-y-1.5 min-w-0">
+              <div class="flex items-center justify-between text-xs text-muted-foreground">
+                <span>粉丝总量</span>
+                <Users class="size-3.5 text-blue-500" />
+              </div>
+              <div class="text-xl font-semibold tabular-nums text-foreground">
+                {{ formatCompactNumber(summaryKpi.latestFans) }}
+              </div>
+              <div class="flex items-center gap-2 text-[11px] tabular-nums">
+                <span :class="deltaToneClass(summaryKpi.fansDelta)">
+                  区间 {{ formatSignedNumber(summaryKpi.fansDelta) }}
+                </span>
+                <span
+                  v-if="summaryKpi.prevFansDelta != null"
+                  class="text-muted-foreground"
+                >
+                  上期 {{ formatSignedNumber(summaryKpi.prevFansDelta) }}
+                </span>
+              </div>
+            </Card>
+
+            <Card v-reveal="'pop'" class="p-3.5 space-y-1.5 min-w-0">
+              <div class="flex items-center justify-between text-xs text-muted-foreground">
+                <span>大航海在籍</span>
+                <Shield class="size-3.5 text-cyan-500" />
+              </div>
+              <div class="flex items-baseline gap-2">
+                <span class="text-xl font-semibold tabular-nums text-foreground">
+                  {{ formatCompactNumber(summaryKpi.latestGuards) }}
+                </span>
+                <span
+                  v-if="summaryKpi.guardStructure?.hasTierData"
+                  class="text-[11px] text-muted-foreground tabular-nums"
+                >
+                  总{{ summaryKpi.guardStructure.governor }} · 提{{ summaryKpi.guardStructure.admiral }} · 舰{{ summaryKpi.guardStructure.captain }}
+                </span>
+              </div>
+              <div class="flex items-center flex-wrap gap-2 text-[11px] tabular-nums">
+                <span :class="deltaToneClass(summaryKpi.guardsDelta)">
+                  区间 {{ formatSignedNumber(summaryKpi.guardsDelta) }}
+                </span>
+                <span
+                  v-if="summaryKpi.guardStructure?.expiring7d != null"
+                  class="text-amber-600 dark:text-amber-400"
+                >
+                  7日到期 {{ summaryKpi.guardStructure.expiring7d }}
+                </span>
+              </div>
+            </Card>
+
+            <Card v-reveal="'pop'" class="p-3.5 space-y-1.5 min-w-0">
+              <div class="flex items-center justify-between text-xs text-muted-foreground">
+                <span>粉丝团与充电</span>
+                <Zap class="size-3.5 text-pink-500" />
+              </div>
+              <div class="flex items-baseline gap-2">
+                <span class="text-xl font-semibold tabular-nums text-foreground">
+                  {{ formatCompactNumber(summaryKpi.latestFansClub) }}
+                </span>
+                <span
+                  v-if="summaryKpi.fansClubRatio != null"
+                  class="text-[11px] text-muted-foreground tabular-nums"
+                >
+                  占比 {{ summaryKpi.fansClubRatio }}%
+                </span>
+              </div>
+              <div class="flex items-center gap-2 text-[11px] tabular-nums text-muted-foreground">
+                <span
+                  v-if="summaryKpi.fansClubDelta != null"
+                  :class="deltaToneClass(summaryKpi.fansClubDelta)"
+                >
+                  区间 {{ formatSignedNumber(summaryKpi.fansClubDelta) }}
+                </span>
+                <span v-if="summaryKpi.latestElecMonth != null">
+                  本月充电 {{ summaryKpi.latestElecMonth.toLocaleString('zh-CN') }}
+                </span>
+                <span v-else-if="summaryKpi.latestArchiveCount != null">
+                  投稿 {{ summaryKpi.latestArchiveCount.toLocaleString('zh-CN') }}
+                </span>
+              </div>
+            </Card>
+
+            <Card v-reveal="'pop'" class="p-3.5 space-y-1.5 min-w-0">
+              <div class="flex items-center justify-between text-xs text-muted-foreground">
+                <span>开播 vs 停播日均涨粉</span>
+                <Radio class="size-3.5 text-amber-500" />
+              </div>
+              <div class="flex items-baseline gap-2.5 tabular-nums">
+                <span
+                  class="text-xl font-semibold"
+                  :class="deltaToneClass(summaryKpi.liveVsOff.liveDayAvgDelta)"
+                >
+                  {{ formatSignedNumber(summaryKpi.liveVsOff.liveDayAvgDelta) }}
+                </span>
+                <span class="text-xs text-muted-foreground">/</span>
+                <span
+                  class="text-sm font-medium"
+                  :class="deltaToneClass(summaryKpi.liveVsOff.offDayAvgDelta)"
+                >
+                  {{ formatSignedNumber(summaryKpi.liveVsOff.offDayAvgDelta) }}
+                </span>
+              </div>
+              <div class="text-[11px] text-muted-foreground tabular-nums">
+                开播 {{ summaryKpi.liveVsOff.liveDayCount }} 天 · 停播 {{ summaryKpi.liveVsOff.offDayCount }} 天
+              </div>
+            </Card>
+          </div>
+
+          <!-- 里程碑记录条 -->
+          <div
+            v-if="milestones.length > 0"
+            v-reveal="'fade'"
+            class="flex items-center gap-2 flex-wrap"
+          >
+            <span class="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+              <Award class="size-3.5 text-amber-500" />
+              里程碑
+            </span>
+            <Badge
+              v-for="m in milestones"
+              :key="`${m.kind}-${m.threshold}`"
+              variant="secondary"
+              class="tabular-nums font-normal gap-1.5"
+            >
+              <span class="font-medium text-foreground">{{ m.label }}</span>
+              <span class="text-muted-foreground">{{ m.dateKey }}</span>
+            </Badge>
+          </div>
+
+          <!-- 粉丝与大航海主曲线 -->
+          <Card v-reveal="'section'" class="p-4 space-y-5">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="text-xs font-semibold text-foreground flex items-center gap-2">
+                  <span class="size-2 rounded-full bg-blue-500" />
+                  <span>粉丝总量与每日增量</span>
+                </div>
+                <span
+                  v-if="fansUpdateAt"
+                  class="text-[11px] text-muted-foreground tabular-nums"
+                >
+                  更新于 {{ formatRelativeTime(fansUpdateAt) }}
+                </span>
+              </div>
+
+              <VChart
+                v-if="fansOption"
+                :option="fansOption"
+                autoresize
+                :style="{ height: primaryChartHeight }"
+                class="w-full"
+              />
+              <Empty
+                v-else
+                description="暂无粉丝历史数据"
+                class="py-8"
+              />
+            </div>
+
+            <Separator />
+
+            <div class="space-y-2">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <div class="flex items-center gap-2.5 flex-wrap">
+                  <div class="text-xs font-semibold text-foreground flex items-center gap-2">
+                    <span class="size-2 rounded-full bg-cyan-500" />
+                    <span>大航海成长与结构</span>
+                  </div>
+                  <ToggleGroup
+                    v-model="guardChartMode"
+                    type="single"
+                  >
+                    <ToggleGroupItem value="total">在籍总量</ToggleGroupItem>
+                    <ToggleGroupItem value="tiers">分档结构</ToggleGroupItem>
+                    <ToggleGroupItem value="churn">每日换血</ToggleGroupItem>
+                  </ToggleGroup>
+                </div>
+
+                <div class="flex items-center gap-3 text-[11px] text-muted-foreground tabular-nums">
+                  <span v-if="summaryKpi.guardStructure?.avgAccompanyDays != null">
+                    均龄 {{ summaryKpi.guardStructure.avgAccompanyDays }} 天
+                  </span>
+                  <span v-if="summaryKpi.guardStructure?.expiring30d != null">
+                    30日到期 {{ summaryKpi.guardStructure.expiring30d }}
+                  </span>
+                  <span v-if="guardUpdateAt">
+                    更新于 {{ formatRelativeTime(guardUpdateAt) }}
+                  </span>
+                </div>
+              </div>
+
+              <VChart
+                v-if="guardsOption"
+                :option="guardsOption"
+                autoresize
+                :style="{ height: primaryChartHeight }"
+                class="w-full"
+              />
+              <Empty
+                v-else
+                :description="guardChartMode === 'total' ? '暂无大航海历史数据' : '暂无大航海分档/换血快照，待每日采集累积'"
+                class="py-8"
+              />
+            </div>
+          </Card>
+
+          <!-- 粉丝团与包月充电 -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <Card v-reveal="'section'" class="p-4 space-y-2 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <div class="text-xs font-semibold text-foreground flex items-center gap-2">
+                  <Heart class="size-3.5 text-pink-500" />
+                  <span>粉丝团人数与核心粉占比</span>
+                </div>
+                <span
+                  v-if="dailySnapshotUpdateAt"
+                  class="text-[11px] text-muted-foreground tabular-nums"
+                >
+                  更新于 {{ formatRelativeTime(dailySnapshotUpdateAt) }}
+                </span>
+              </div>
+
+              <VChart
+                v-if="fansClubOption"
+                :option="fansClubOption"
+                autoresize
+                :style="{ height: secondaryChartHeight }"
+                class="w-full"
+              />
+              <Empty
+                v-else
+                description="暂无粉丝团快照数据"
+                class="py-8"
+              />
+            </Card>
+
+            <Card v-reveal="'section'" class="p-4 space-y-2 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <div class="text-xs font-semibold text-foreground flex items-center gap-2">
+                  <Zap class="size-3.5 text-amber-500" />
+                  <span>月度与累计充电</span>
+                </div>
+                <span
+                  v-if="summaryKpi.latestElecTotal != null"
+                  class="text-[11px] text-muted-foreground tabular-nums"
+                >
+                  累计 {{ summaryKpi.latestElecTotal.toLocaleString('zh-CN') }} 人次
+                </span>
+              </div>
+
+              <VChart
+                v-if="elecOption"
+                :option="elecOption"
+                autoresize
+                :style="{ height: secondaryChartHeight }"
+                class="w-full"
+              />
+              <Empty
+                v-else
+                description="暂无充电数据（未开通充电或待同步）"
+                class="py-8"
+              />
+            </Card>
+          </div>
+
+          <!-- 视频播放产出与全站获赞互动 -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <Card v-reveal="'section'" class="p-4 space-y-2 min-w-0">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <div class="text-xs font-semibold text-foreground flex items-center gap-2">
+                  <Play class="size-3.5 text-sky-500" />
+                  <span>内容播放与投稿产出</span>
+                </div>
+                <ToggleGroup
+                  v-model="contentChartMode"
+                  type="single"
+                >
+                  <ToggleGroupItem value="total">累计与投稿</ToggleGroupItem>
+                  <ToggleGroupItem value="daily-views">日增播放</ToggleGroupItem>
+                </ToggleGroup>
+              </div>
+
+              <VChart
+                v-if="contentOption"
+                :option="contentOption"
+                autoresize
+                :style="{ height: secondaryChartHeight }"
+                class="w-full"
+              />
+              <Empty
+                v-else
+                :description="contentChartMode === 'daily-views' ? '暂无创作中心播放日增，需桌面客户端同步' : '暂无播放量与投稿数据'"
+                class="py-8"
+              />
+            </Card>
+
+            <Card v-reveal="'section'" class="p-4 space-y-2 min-w-0">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <div class="text-xs font-semibold text-foreground flex items-center gap-2">
+                  <Heart class="size-3.5 text-rose-500" />
+                  <span>全站获赞与创作互动</span>
+                </div>
+                <ToggleGroup
+                  v-model="engagementChartMode"
+                  type="single"
+                >
+                  <ToggleGroupItem value="likes">全站获赞</ToggleGroupItem>
+                  <ToggleGroupItem value="interactions">互动日增</ToggleGroupItem>
+                </ToggleGroup>
+              </div>
+
+              <VChart
+                v-if="engagementOption"
+                :option="engagementOption"
+                autoresize
+                :style="{ height: secondaryChartHeight }"
+                class="w-full"
+              />
+              <Empty
+                v-else
+                :description="engagementChartMode === 'interactions' ? '暂无创作中心互动日增，需桌面客户端同步' : '暂无全站获赞数据'"
+                class="py-8"
+              />
+            </Card>
+          </div>
+
+          <!-- 活动预约增长轨迹（有数据时自动展示） -->
+          <Card
+            v-if="reservationOption"
+            v-reveal="'section'"
+            class="p-4 space-y-2"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-xs font-semibold text-foreground flex items-center gap-2">
+                <CalendarClock class="size-3.5 text-pink-500" />
+                <span>直播预约增长轨迹</span>
+              </div>
+              <span class="text-[11px] text-muted-foreground tabular-nums">
+                共 {{ reservations.length }} 项预约
+              </span>
+            </div>
+
+            <VChart
+              :option="reservationOption"
+              autoresize
+              :style="{ height: secondaryChartHeight }"
+              class="w-full"
+            />
+          </Card>
+        </div>
+      </MotionContentSwap>
     </div>
   </div>
 </template>

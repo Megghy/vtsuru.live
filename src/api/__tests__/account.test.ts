@@ -38,12 +38,17 @@ vi.mock('@/api/generated/config/config', () => ({
   postApiUserConfigSet: vi.fn(),
 }))
 
+const persistMocks = vi.hoisted(() => ({
+  whenPersistedReady: vi.fn(async (storage: { value: unknown }) => storage.value),
+}))
+
 vi.mock('@/shared/storage/persist', () => {
   const { ref } = require('vue')
   return {
     persistedFlush: vi.fn(),
     persistedRemoveItem: vi.fn(),
     usePersistedStorage: (_key: string, initial: unknown) => ref(initial),
+    whenPersistedReady: persistMocks.whenPersistedReady,
   }
 })
 
@@ -56,6 +61,7 @@ import { FunctionTypes } from '@/api/generated/model'
 import {
   ACCOUNT,
   GetSelfAccount,
+  isLoadingAccount,
   logoutAccount,
   PatchSetting,
   SaveTemplateSettings,
@@ -101,9 +107,110 @@ describe('account Self, GetSelfAccount, and granular settings sync', () => {
 
     expect(res?.id).toBe(202)
     expect(ACCOUNT.value.settings.enableFunctions).toEqual([FunctionTypes.Queue])
-    await vi.waitFor(() => {
-      expect(cookie.value?.cookie).toBe('new-jwt-cookie-token')
+    expect(cookie.value?.cookie).toBe('new-jwt-cookie-token')
+    expect(isLoadingAccount.value).toBe(false)
+  })
+
+  it('静态 Token 调用 refresh-token 返回 403 时保留该凭据并标记 staticToken 跳过后续刷新', async () => {
+    isLoadingAccount.value = true
+    mocks.postApiAccountSelf.mockResolvedValue({
+      code: 200,
+      message: 'ok',
+      data: { id: 205, name: 'StaticUser', settings: {} },
     })
+    mocks.postApiAccountRefreshToken.mockResolvedValueOnce({
+      code: 403,
+      message: '此操作需要完整登录会话，不支持静态 Token',
+      data: null,
+    })
+
+    const res = await GetSelfAccount('static-hex-token-32chars')
+
+    expect(res?.id).toBe(205)
+    expect(cookie.value?.cookie).toBe('static-hex-token-32chars')
+    expect(cookie.value?.staticToken).toBe(true)
+    expect(isLoadingAccount.value).toBe(false)
+
+    mocks.postApiAccountRefreshToken.mockClear()
+    cookie.value = { cookie: 'static-hex-token-32chars', refreshDate: 0, staticToken: true }
+    await GetSelfAccount()
+    expect(mocks.postApiAccountRefreshToken).not.toHaveBeenCalled()
+  })
+
+  it('GetSelfAccount 在校验登录态前等待持久化 cookie 水合完成', async () => {
+    let resolveReady!: (val: unknown) => void
+    persistMocks.whenPersistedReady.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveReady = resolve
+        }),
+    )
+    mocks.postApiAccountSelf.mockResolvedValueOnce({
+      code: 200,
+      message: 'ok',
+      data: { id: 209, name: 'HydratedUser', settings: {} },
+    })
+
+    const pending = GetSelfAccount()
+    expect(mocks.postApiAccountSelf).not.toHaveBeenCalled()
+
+    cookie.value = { cookie: 'hydrated-jwt.token.sig', refreshDate: Date.now() }
+    resolveReady(cookie.value)
+
+    const res = await pending
+    expect(res?.id).toBe(209)
+    expect(mocks.postApiAccountSelf).toHaveBeenCalledTimes(1)
+  })
+
+  it('显式新 token 在 refresh-token 完成前不提前发布 ACCOUNT，刷新失败时亦会覆盖旧 cookie', async () => {
+    isLoadingAccount.value = true
+    cookie.value = { cookie: 'stale-account-cookie', refreshDate: Date.now() }
+    mocks.postApiAccountSelf.mockResolvedValueOnce({
+      code: 200,
+      message: 'ok',
+      data: { id: 215, name: 'NewUser', settings: {} },
+    })
+
+    let rejectRefresh!: (err: Error) => void
+    mocks.postApiAccountRefreshToken.mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          rejectRefresh = reject
+        }),
+    )
+
+    const pending = GetSelfAccount('fresh-explicit-token')
+    await vi.waitFor(() => expect(rejectRefresh).toBeDefined())
+    // refreshCookie 结束前 ACCOUNT 尚未发布，避免门控提前放行携带旧 cookie 发请求
+    expect(ACCOUNT.value.id).toBeUndefined()
+
+    rejectRefresh(new Error('network error'))
+    const res = await pending
+    expect(res?.id).toBe(215)
+    expect(ACCOUNT.value.id).toBe(215)
+    expect(cookie.value?.cookie).toBe('fresh-explicit-token')
+    expect(isLoadingAccount.value).toBe(false)
+  })
+
+  it('并发传入不同显式 token 时以最后一次登录意图为准，先发后至响应不覆盖', async () => {
+    let resolveFirst!: (val: unknown) => void
+    let resolveSecond!: (val: unknown) => void
+    mocks.postApiAccountSelf
+      .mockImplementationOnce(() => new Promise((r) => { resolveFirst = r }))
+      .mockImplementationOnce(() => new Promise((r) => { resolveSecond = r }))
+    mocks.postApiAccountRefreshToken.mockResolvedValue({ code: 200, message: 'ok', data: 'jwt-second' })
+
+    const p1 = GetSelfAccount('token-first')
+    const p2 = GetSelfAccount('token-second')
+
+    resolveSecond({ code: 200, message: 'ok', data: { id: 222, name: 'SecondUser', settings: {} } })
+    expect((await p2)?.id).toBe(222)
+    expect(cookie.value?.cookie).toBe('jwt-second')
+
+    resolveFirst({ code: 200, message: 'ok', data: { id: 111, name: 'FirstUser', settings: {} } })
+    expect(await p1).toBeUndefined()
+    expect(ACCOUNT.value.id).toBe(222)
+    expect(cookie.value?.cookie).toBe('jwt-second')
   })
 
   it('并发调用 GetSelfAccount 时按 token 去重为单次请求', async () => {

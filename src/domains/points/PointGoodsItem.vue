@@ -20,7 +20,7 @@ import {
   Wrench,
   ZoomIn,
 } from 'lucide-vue-next'
-import { computed, onBeforeUnmount } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import type { ResponsePointGoodModel } from '@/api/client-types'
 import {
@@ -60,6 +60,31 @@ function onCardBodyClick() {
 
 const emptyCover = transformImageUrl(`${IMGUR_URL}None.png`, 'card')
 const audioHub = usePreviewAudioHub()
+
+const coverLoaded = ref(false)
+const coverImgRef = ref<HTMLImageElement | null>(null)
+
+watch(
+  () => props.goods?.cover?.path ?? emptyCover,
+  () => {
+    coverLoaded.value = false
+  },
+)
+
+watch(coverImgRef, (img) => {
+  if (img?.complete && img.naturalWidth > 0) {
+    coverLoaded.value = true
+  }
+})
+
+function handleCoverLoad() {
+  coverLoaded.value = true
+}
+
+function handleCoverError(onError?: () => void) {
+  onError?.()
+  coverLoaded.value = true
+}
 
 const allPreviews = computed<ResponseGoodsPreviewModel[]>(() => {
   const g = props.goods
@@ -247,7 +272,7 @@ const scheduleBadgeText = computed(() => {
   />
   <Card
     v-else
-    class="goods-card group min-w-0 overflow-hidden bg-card/95 border-border/80 shadow-xs transition-all duration-200 hover:border-primary/45 hover:shadow-md flex flex-col justify-between"
+    class="goods-card group min-w-0 overflow-hidden bg-card/95 border-border/80 shadow-xs hover:border-primary/45 hover:shadow-md flex flex-col justify-between"
     :class="{ 'is-pinned ring-1 ring-primary/35': goods.isPinned }"
     :style="props.contentStyle"
   >
@@ -270,15 +295,18 @@ const scheduleBadgeText = computed(() => {
             @click="open()"
           >
             <img
+              ref="coverImgRef"
               :src="thumbSrc || undefined"
               :alt="goods.name"
               loading="lazy"
               referrerpolicy="no-referrer"
-              class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-              @error="onError"
+              class="goods-cover-img w-full h-full object-cover"
+              :class="coverLoaded ? 'opacity-100 scale-100 group-hover:scale-[1.04]' : 'opacity-0 scale-[1.03]'"
+              @load="handleCoverLoad"
+              @error="handleCoverError(onError)"
             />
             <span
-              class="pointer-events-none absolute bottom-2 right-2 size-6 rounded-full bg-black/60 text-white flex-center opacity-0 group-hover:opacity-100 transition-opacity shadow-xs"
+              class="pointer-events-none absolute bottom-2 right-2 size-6 rounded-full bg-black/60 text-white flex-center opacity-0 scale-90 group-hover:opacity-100 group-hover:scale-100 transition-[opacity,transform] duration-200 shadow-xs"
             >
               <ZoomIn class="size-3.5" />
             </span>
@@ -287,11 +315,15 @@ const scheduleBadgeText = computed(() => {
       </ImagePreview>
       <img
         v-else
+        ref="coverImgRef"
         :src="emptyCover"
         :alt="goods.name"
         loading="lazy"
         referrerpolicy="no-referrer"
-        class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+        class="goods-cover-img w-full h-full object-cover"
+        :class="coverLoaded ? 'opacity-100 scale-100 group-hover:scale-[1.04]' : 'opacity-0 scale-[1.03]'"
+        @load="handleCoverLoad"
+        @error="handleCoverError()"
       />
 
       <!-- 售罄或停售遮罩 -->
@@ -638,3 +670,34 @@ const scheduleBadgeText = computed(() => {
     </CardFooter>
   </Card>
 </template>
+
+<style scoped>
+.goods-card {
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms ease;
+}
+
+.goods-card:hover {
+  transform: translateY(-2px);
+}
+
+.goods-cover-img {
+  transition:
+    opacity 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .goods-card,
+  .goods-cover-img {
+    transition: none;
+  }
+
+  .goods-card:hover {
+    transform: none;
+  }
+}
+</style>

@@ -27,7 +27,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Empty } from '@/shared/ui/empty'
 import { NumberField } from '@/shared/ui/number-field'
 import { Popconfirm } from '@/shared/ui/popconfirm'
-import { Spin } from '@/shared/ui/spin'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Switch } from '@/shared/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { Tag } from '@/shared/ui/tag'
@@ -281,7 +281,7 @@ async function applyCleanup(applyAll: boolean) {
     </Alert>
 
     <!-- 扫描条件 -->
-    <Card>
+    <Card v-reveal="'section'">
       <CardHeader class="p-3.5">
         <CardTitle class="text-xs text-muted-foreground uppercase">扫描条件</CardTitle>
       </CardHeader>
@@ -333,7 +333,7 @@ async function applyCleanup(applyAll: boolean) {
     </Card>
 
     <!-- 扣分设置 -->
-    <Card>
+    <Card v-reveal="'section'">
       <CardHeader class="p-3.5">
         <CardTitle class="text-xs text-muted-foreground uppercase">扣分设置</CardTitle>
       </CardHeader>
@@ -387,7 +387,7 @@ async function applyCleanup(applyAll: boolean) {
     </Card>
 
     <!-- 执行选项 -->
-    <Card>
+    <Card v-reveal="'section'">
       <CardHeader class="p-3.5">
         <CardTitle class="text-xs text-muted-foreground uppercase">执行选项</CardTitle>
       </CardHeader>
@@ -471,7 +471,7 @@ async function applyCleanup(applyAll: boolean) {
     </Alert>
 
     <!-- 重复用户列表 -->
-    <Card>
+    <Card v-reveal="'section'">
       <CardHeader class="p-3.5">
         <CardTitle class="text-xs text-muted-foreground uppercase">重复用户列表</CardTitle>
       </CardHeader>
@@ -511,6 +511,7 @@ async function applyCleanup(applyAll: boolean) {
                 <TableRow
                   v-for="row in paginatedRows"
                   :key="row.guardOUId"
+                  v-reveal="'row'"
                 >
                   <TableCell>
                     <Checkbox
@@ -590,12 +591,23 @@ async function applyCleanup(applyAll: boolean) {
       </DialogHeader>
 
       <div class="flex-1 overflow-y-auto py-2 space-y-3">
-        <Spin :show="detailLoading">
+        <MotionContentSwap
+          :swap-key="detailLoading ? 'loading' : detailResult ? 'ready' : 'empty'"
+          variant="fade"
+        >
+          <PageSkeleton
+            v-if="detailLoading"
+            variant="rows"
+            :count="3"
+          />
           <Empty
-            v-if="!detailResult && !detailLoading"
+            v-else-if="!detailResult"
             description="暂无详情"
           />
-          <template v-else-if="detailResult">
+          <div
+            v-else
+            class="space-y-3"
+          >
             <Alert variant="info">
               <AlertDescription>
                 {{ detailResult.user.info?.name || '未知用户' }}：{{
@@ -650,8 +662,8 @@ async function applyCleanup(applyAll: boolean) {
                 </div>
               </Card>
             </div>
-          </template>
-        </Spin>
+          </div>
+        </MotionContentSwap>
       </div>
     </DialogContent>
   </Dialog>

@@ -96,6 +96,7 @@
     "mediabunny": "^1.66.2",
     "mitt": "^3.0.1",
     "monaco-editor": "^0.57.0",
+    "motion-v": "^2.14.1",
     "moveable": "^0.53.0",
     "nanoid": "^6.0.2",
     "obs-websocket-js": "^5.0.8",

@@ -17,6 +17,7 @@ import { useUnsavedChangesGuard } from '@/shared/composables/useUnsavedChangesGu
 import { CURRENT_HOST } from '@/shared/config'
 import { normalizeDanmujiConfig } from '@/shared/danmujiConfig'
 import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import {
@@ -276,20 +277,23 @@ onActivated(() => {
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       <!-- 左侧：设置面板 (7 列) -->
-      <Card class="lg:col-span-7 min-w-0">
+      <Card v-reveal="'section'" class="lg:col-span-7 min-w-0">
         <CardContent class="p-4 space-y-4">
-          <Alert
-            size="sm"
-            v-if="isLoading"
-            class="border-border bg-muted/40"
+          <MotionContentSwap
+            :swap-key="isLoading ? 'loading' : 'ready'"
+            variant="fade"
           >
-            <AlertDescription> 正在读取配置… </AlertDescription>
-          </Alert>
+            <PageSkeleton
+              v-if="isLoading"
+              variant="detail"
+              :count="2"
+            />
 
-          <Tabs
-            v-model="activeTab"
-            class="w-full"
-          >
+            <Tabs
+              v-else
+              v-model="activeTab"
+              class="w-full"
+            >
             <TabsList
               size="xs"
               class="grid w-full grid-cols-3 p-0.5 bg-muted mb-3"
@@ -425,6 +429,7 @@ onActivated(() => {
             </TabsContent>
 
           </Tabs>
+          </MotionContentSwap>
 
           <!-- OBS 添加说明折叠提示 -->
           <div class="pt-3 border-t border-border space-y-2">
@@ -439,7 +444,7 @@ onActivated(() => {
       </Card>
 
       <!-- 右侧：实时预览面板 (5 列) -->
-      <Card class="lg:col-span-5 min-w-0 lg:sticky lg:top-4">
+      <Card v-reveal="'fade'" class="lg:col-span-5 min-w-0 lg:sticky lg:top-4">
         <CardContent class="p-4 space-y-3.5">
           <div class="flex-between gap-2">
             <span class="text-xs font-semibold text-foreground"

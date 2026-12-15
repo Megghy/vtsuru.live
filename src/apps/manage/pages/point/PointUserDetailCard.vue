@@ -22,7 +22,7 @@ import { Empty } from '@/shared/ui/empty'
 import { FormField } from '@/shared/ui/form-field'
 import { NumberField } from '@/shared/ui/number-field'
 import { Separator } from '@/shared/ui/separator'
-import { Spin } from '@/shared/ui/spin'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { Textarea } from '@/shared/ui/textarea'
 import { useMessage } from '@/shared/utils'
@@ -228,7 +228,7 @@ async function givePoint() {
 <template>
   <div class="space-y-4 p-4">
     <!-- 用户基本信息 -->
-    <Card>
+    <Card v-reveal="'section'">
       <CardContent class="p-4 space-y-4">
         <div class="flex items-start justify-between gap-3">
           <div class="flex items-center gap-3.5 min-w-0">
@@ -318,9 +318,17 @@ async function givePoint() {
         value="orders"
         class="pt-3"
       >
-        <Spin :show="isLoading">
+        <MotionContentSwap
+          :swap-key="isLoading ? 'loading' : orders.length === 0 ? 'empty' : 'ready'"
+          variant="fade"
+        >
+          <PageSkeleton
+            v-if="isLoading"
+            variant="rows"
+            :count="3"
+          />
           <Empty
-            v-if="orders.length === 0"
+            v-else-if="orders.length === 0"
             description="暂无订单"
             class="py-8"
           />
@@ -330,16 +338,24 @@ async function givePoint() {
             type="owner"
             @updated="handleOrderUpdated"
           />
-        </Spin>
+        </MotionContentSwap>
       </TabsContent>
 
       <TabsContent
         value="history"
         class="pt-3"
       >
-        <Spin :show="isLoading">
+        <MotionContentSwap
+          :swap-key="isLoading ? 'loading' : !pointHistory.length ? 'empty' : 'ready'"
+          variant="fade"
+        >
+          <PageSkeleton
+            v-if="isLoading"
+            variant="rows"
+            :count="3"
+          />
           <Empty
-            v-if="!pointHistory.length"
+            v-else-if="!pointHistory.length"
             description="暂无积分记录"
             class="py-8"
           />
@@ -347,7 +363,7 @@ async function givePoint() {
             v-else
             :histories="pointHistory"
           />
-        </Spin>
+        </MotionContentSwap>
       </TabsContent>
     </Tabs>
 

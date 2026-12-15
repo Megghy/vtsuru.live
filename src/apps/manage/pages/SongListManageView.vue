@@ -39,7 +39,7 @@ import {
   DialogTitle,
 } from '@/shared/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/shared/ui/dropdown-menu'
-import { Skeleton } from '@/shared/ui/skeleton'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { objectsToCSV, useMessage } from '@/shared/utils'
 
 const message = useMessage()
@@ -482,28 +482,23 @@ onUnmounted(() => {
       </DialogContent>
     </Dialog>
 
-    <div
-      v-if="isLoading"
-      class="space-y-2.5"
+    <MotionContentSwap
+      :swap-key="isLoading && songs.length === 0 ? 'loading' : 'ready'"
+      variant="fade"
     >
-      <div class="flex gap-2">
-        <Skeleton class="h-7 w-20" />
-        <Skeleton class="h-7 w-20" />
-        <Skeleton class="h-7 w-20" />
-      </div>
-      <Skeleton class="h-14 w-full rounded-lg" />
-      <div class="border border-border/80 rounded-lg p-3 space-y-2.5 bg-card">
-        <Skeleton
-          v-for="i in 6"
-          :key="i"
-          class="h-10 w-full"
+      <PageSkeleton
+        v-if="isLoading && songs.length === 0"
+        variant="song-list"
+      />
+      <div
+        v-else
+        v-reveal="'section'"
+      >
+        <SongList
+          v-model:songs="songs"
+          is-self
         />
       </div>
-    </div>
-    <SongList
-      v-else
-      v-model:songs="songs"
-      is-self
-    />
+    </MotionContentSwap>
   </div>
 </template>

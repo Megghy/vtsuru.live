@@ -5,12 +5,14 @@ import 'vue-sonner/style.css'
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 
+import { cookie } from '@/api/auth'
 import { setBiliReserveHostLoader } from '@/domains/live-reserve/biliReserveApi'
 import { initializeAPISelection } from '@/shared/config'
+import { MotionRevealPlugin } from '@/shared/motion'
 import { getTauriWindowLabel, isTauri } from '@/shared/platform'
 import { setDesktopHostRegistryLoader } from '@/shared/rpc/desktopBridge'
 import { installStaleChunkReload } from '@/shared/services/staleChunkReload'
-import { initPersistedStorage } from '@/shared/storage/persist'
+import { initPersistedStorage, whenPersistedReady } from '@/shared/storage/persist'
 
 import App from './App.vue'
 import emitter from './mitt'
@@ -56,11 +58,11 @@ async function bootstrapApp() {
       : null
 
   await initPersistedStorage()
-  await initializeAPISelection()
+  await Promise.all([initializeAPISelection(), whenPersistedReady(cookie)])
 
   const app = createApp(App)
   window.$mitt = emitter
-  app.use(router).use(pinia)
+  app.use(router).use(pinia).use(MotionRevealPlugin)
 
   if (sentryModulePromise) {
     const { initSentry } = await sentryModulePromise

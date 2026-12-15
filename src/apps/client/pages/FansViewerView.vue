@@ -7,6 +7,7 @@ import { toast } from 'vue-sonner'
 import { useAccount } from '@/api/account'
 import { useBiliCookie } from '@/apps/client/store/useBiliCookie'
 import FanProfileDetailSheet from '@/apps/manage/pages/fan/FanProfileDetailSheet.vue'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
@@ -41,6 +42,7 @@ const followers = ref<BiliFollowerItem[]>([])
 const totalFollowers = ref(0)
 const currentPage = ref(1)
 const hasMore = ref(true)
+const isInitializing = ref(true)
 const isLoading = ref(false)
 const isLoadingMore = ref(false)
 const isFetchingAll = ref(false)
@@ -298,12 +300,18 @@ const filteredFollowers = computed(() => {
 
   // 排序
   if (sortBy.value === 'fans_desc') {
-    list.sort((a, b) => (b.followerCount || 0) - (a.followerCount || 0))
+    list = list.toSorted((a, b) => (b.followerCount || 0) - (a.followerCount || 0))
   } else if (sortBy.value === 'time_desc') {
-    list.sort((a, b) => b.mtime - a.mtime)
+    list = list.toSorted((a, b) => b.mtime - a.mtime)
   }
 
   return list
+})
+
+const listStateKey = computed(() => {
+  if ((isInitializing.value || isLoading.value) && followers.value.length === 0) return 'loading'
+  if (filteredFollowers.value.length === 0) return 'empty'
+  return 'list'
 })
 
 const unreciprocatedCount = computed(() => {
@@ -311,25 +319,29 @@ const unreciprocatedCount = computed(() => {
 })
 
 onMounted(async () => {
-  const vmid = getVmid()
-  if (vmid) {
-    // 优先读取本地持久化缓存，秒开呈现已排序好的粉丝列表
-    const cached = await getFansViewerCache(vmid)
-    if (cached && cached.list.length > 0) {
-      followers.value = cached.list
-      totalFollowers.value = cached.total
-      cacheUpdatedAt.value = cached.updatedAt
-      hasMore.value = followers.value.length < cached.total
-      // 若缓存中仍有未解析粉丝数的条目，静默增量拉取
-      const hasUnpopulated = cached.list.some((i) => !i.statLoaded)
-      if (hasUnpopulated) {
-        void runStatFetch()
+  try {
+    const vmid = getVmid()
+    if (vmid) {
+      // 优先读取本地持久化缓存，秒开呈现已排序好的粉丝列表
+      const cached = await getFansViewerCache(vmid)
+      if (cached && cached.list.length > 0) {
+        followers.value = cached.list
+        totalFollowers.value = cached.total
+        cacheUpdatedAt.value = cached.updatedAt
+        hasMore.value = followers.value.length < cached.total
+        // 若缓存中仍有未解析粉丝数的条目，静默增量拉取
+        const hasUnpopulated = cached.list.some((i) => !i.statLoaded)
+        if (hasUnpopulated) {
+          void runStatFetch()
+        }
+        return
       }
-      return
     }
-  }
 
-  void loadData(1, false)
+    await loadData(1, false)
+  } finally {
+    isInitializing.value = false
+  }
 })
 </script>
 
@@ -348,7 +360,7 @@ onMounted(async () => {
         value="guard-medal"
         class="flex-1 min-h-0 overflow-y-auto scrollbar-thin mt-0"
       >
-        <GuardAndMedalPanel />
+        <GuardAndMedalPanel v-reveal="'section'" />
       </TabsContent>
 
       <TabsContent
@@ -356,7 +368,10 @@ onMounted(async () => {
         class="flex-1 min-h-0 flex flex-col space-y-3 mt-0 overflow-hidden"
       >
         <!-- 顶部标题与总体统计 -->
-    <div class="flex flex-col gap-1.5 flex-shrink-0">
+    <div
+      v-reveal="'section'"
+      class="flex flex-col gap-1.5 flex-shrink-0"
+    >
       <div class="flex-between gap-3">
         <div class="flex flex-wrap items-center gap-2 min-w-0">
           <h2 class="text-base font-semibold tracking-tight text-foreground">粉丝查看</h2>
@@ -427,7 +442,10 @@ onMounted(async () => {
     </div>
 
     <!-- 筛选、搜索与排序工具栏 -->
-    <Card class="flex-shrink-0 border-border/60 shadow-none">
+    <Card
+      v-reveal="'section'"
+      class="flex-shrink-0 border-border/60 shadow-none"
+    >
       <CardContent class="p-3 space-y-2.5">
         <div class="flex flex-wrap items-center gap-2.5">
           <!-- 搜索输入 -->
@@ -510,31 +528,38 @@ onMounted(async () => {
     </Card>
 
     <!-- 列表展示区 -->
-    <div class="flex-1 overflow-y-auto no-scrollbar space-y-2 pr-0.5">
-      <!-- 加载中空态 -->
-      <div
-        v-if="isLoading"
-        class="h-64 flex-col-center gap-2 text-muted-foreground"
+    <div class="flex-1 overflow-y-auto no-scrollbar pr-0.5">
+      <MotionContentSwap
+        :swap-key="listStateKey"
+        variant="fade"
       >
-        <RefreshCw class="size-6 animate-spin text-primary" />
-        <span class="text-xs">正在拉取粉丝列表...</span>
-      </div>
+        <!-- 首次加载骨架态 -->
+        <PageSkeleton
+          v-if="listStateKey === 'loading'"
+          variant="table"
+          :count="8"
+        />
 
-      <!-- 空结果提示 -->
-      <div
-        v-else-if="filteredFollowers.length === 0"
-        class="h-64 flex-col-center gap-2 text-muted-foreground"
-      >
-        <Users class="size-8 opacity-40" />
-        <span class="text-xs">暂无匹配的粉丝记录</span>
-      </div>
+        <!-- 空结果提示 -->
+        <div
+          v-else-if="listStateKey === 'empty'"
+          class="h-64 flex-col-center gap-2 text-muted-foreground"
+        >
+          <Users class="size-8 opacity-40" />
+          <span class="text-xs">暂无匹配的粉丝记录</span>
+        </div>
 
-      <!-- 粉丝卡片条目 -->
-      <div
-        v-for="item in filteredFollowers"
-        :key="item.mid"
-        class="flex items-center justify-between p-3 rounded-lg border border-border/50 bg-card hover:bg-accent/40 transition-colors gap-3"
-      >
+        <div
+          v-else
+          class="space-y-2"
+        >
+          <!-- 粉丝卡片条目 -->
+          <div
+            v-for="item in filteredFollowers"
+            :key="item.mid"
+            v-reveal="'row'"
+            class="flex items-center justify-between p-3 rounded-lg border border-border/50 bg-card hover:bg-accent/40 transition-colors gap-3"
+          >
         <!-- 左侧: 头像与用户信息 -->
         <div class="flex items-center gap-3 min-w-0 flex-1">
           <img
@@ -653,30 +678,32 @@ onMounted(async () => {
         </div>
       </div>
 
-      <!-- 加载更多按钮 (每次拉取单页上限 50 条) -->
-      <div
-        v-if="hasMore"
-        class="pt-2 pb-4 flex-center"
-      >
-        <Button
-          variant="outline"
-          class="gap-1.5 w-48"
-          :disabled="isLoadingMore"
-          @click="handleLoadMore"
-        >
-          <RefreshCw
-            v-if="isLoadingMore"
-            class="size-3.5 animate-spin"
-          />
-          <span>{{ isLoadingMore ? '正在加载...' : '加载下一批 (50人)' }}</span>
-        </Button>
-      </div>
-      <div
-        v-else-if="followers.length > 0 && !isLoading"
-        class="py-4 text-center text-xs text-muted-foreground/50"
-      >
-        已加载全部已关注粉丝 (共 {{ followers.length }} 人)
-      </div>
+          <!-- 加载更多按钮 (每次拉取单页上限 50 条) -->
+          <div
+            v-if="hasMore"
+            class="pt-2 pb-4 flex-center"
+          >
+            <Button
+              variant="outline"
+              class="gap-1.5 w-48"
+              :disabled="isLoadingMore"
+              @click="handleLoadMore"
+            >
+              <RefreshCw
+                v-if="isLoadingMore"
+                class="size-3.5 animate-spin"
+              />
+              <span>{{ isLoadingMore ? '正在加载...' : '加载下一批 (50人)' }}</span>
+            </Button>
+          </div>
+          <div
+            v-else-if="followers.length > 0 && !isLoading"
+            class="py-4 text-center text-xs text-muted-foreground/50"
+          >
+            已加载全部已关注粉丝 (共 {{ followers.length }} 人)
+          </div>
+        </div>
+      </MotionContentSwap>
     </div>
       </TabsContent>
     </Tabs>

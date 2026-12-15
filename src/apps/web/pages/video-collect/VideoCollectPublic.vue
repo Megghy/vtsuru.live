@@ -26,6 +26,7 @@ import {
 } from '@/api/video-collect-extra'
 import CaptchaWidget from '@/domains/auth/CaptchaWidget.vue'
 import { refreshCaptcha, requestWithCaptchaRetry } from '@/shared/captcha'
+import { MotionContentSwap } from '@/shared/motion'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
@@ -450,38 +451,46 @@ onUnmounted(() => {
   <VideoCollectPageShell :table="table">
     <template #default>
       <main class="grid min-h-screen min-h-[100svh] py-8 px-4 box-border place-items-center">
-        <!-- 加载骨架 -->
-        <div
-          v-if="isPageLoading && table === undefined"
-          class="w-[min(100%,1040px)] grid grid-cols-1 md:grid-cols-2 gap-8"
+        <MotionContentSwap
+          :swap-key="isPageLoading && table === undefined ? 'loading' : table === null && !isPageLoading ? 'not-found' : table ? 'ready' : 'idle'"
+          variant="fade"
+          class="w-full grid place-items-center"
         >
-          <div class="space-y-4">
-            <Skeleton class="h-6 w-40" />
-            <Skeleton class="h-10 w-3/4" />
-            <Skeleton class="h-28 w-full rounded-xl" />
-          </div>
-          <Skeleton class="h-96 w-full rounded-xl" />
-        </div>
-
-        <div
-          v-else-if="table === null && !isPageLoading"
-          class="text-center py-20 space-y-3"
-        >
-          <h2 class="text-2xl font-bold">视频征集不存在</h2>
-          <p class="text-sm text-muted-foreground">链接可能有误，或该征集已被删除。</p>
-          <Button
-            variant="outline"
-            @click="router.push({ name: 'index' })"
+          <!-- 加载骨架 -->
+          <div
+            v-if="isPageLoading && table === undefined"
+            class="w-[min(100%,1040px)] grid grid-cols-1 md:grid-cols-2 gap-8"
           >
-            返回首页
-          </Button>
-        </div>
+            <div class="space-y-4">
+              <Skeleton class="h-6 w-40" />
+              <Skeleton class="h-10 w-3/4" />
+              <Skeleton class="h-28 w-full rounded-xl" />
+            </div>
+            <Skeleton class="h-96 w-full rounded-xl" />
+          </div>
 
-        <div
-          v-else-if="table"
-          class="grid grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] max-[768px]:grid-cols-1 max-[768px]:gap-6 gap-[clamp(24px,5vw,64px)] items-start w-[min(100%,1040px)] max-w-[var(--vtsuru-page-max-width,1040px)] min-w-0"
-        >
-          <section class="min-w-0 space-y-5">
+          <div
+            v-else-if="table === null && !isPageLoading"
+            class="text-center py-20 space-y-3"
+          >
+            <h2 class="text-2xl font-bold">视频征集不存在</h2>
+            <p class="text-sm text-muted-foreground">链接可能有误，或该征集已被删除。</p>
+            <Button
+              variant="outline"
+              @click="router.push({ name: 'index' })"
+            >
+              返回首页
+            </Button>
+          </div>
+
+          <div
+            v-else-if="table"
+            class="grid grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] max-[768px]:grid-cols-1 max-[768px]:gap-6 gap-[clamp(24px,5vw,64px)] items-start w-[min(100%,1040px)] max-w-[var(--vtsuru-page-max-width,1040px)] min-w-0"
+          >
+            <section
+              v-reveal="'section'"
+              class="min-w-0 space-y-5"
+            >
             <div class="min-w-0">
               <Button
                 variant="link"
@@ -658,7 +667,10 @@ onUnmounted(() => {
             </Card>
           </section>
 
-          <Card class="min-w-0 collect-on-surface w-full">
+          <Card
+            v-reveal="'section'"
+            class="min-w-0 collect-on-surface w-full"
+          >
             <CardContent class="p-4 sm:p-6">
               <div
                 v-if="submitted"
@@ -962,7 +974,8 @@ onUnmounted(() => {
               </form>
             </CardContent>
           </Card>
-        </div>
+          </div>
+        </MotionContentSwap>
       </main>
     </template>
   </VideoCollectPageShell>

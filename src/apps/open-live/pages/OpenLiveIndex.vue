@@ -16,7 +16,10 @@ const accountInfo = useAccount()
 
 <template>
   <div class="flex flex-col gap-3">
-    <Card class="p-3">
+    <Card
+      v-reveal="'section'"
+      class="p-3"
+    >
       <OpenLivePageHeader
         title="开放平台"
         description="直播互动、弹幕姬与创作工具"
@@ -24,7 +27,10 @@ const accountInfo = useAccount()
     </Card>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-      <Card class="flex flex-col justify-between hover: transition-shadow">
+      <Card
+        v-reveal="'card'"
+        class="flex flex-col justify-between transition-shadow hover:shadow-sm"
+      >
         <div>
           <CardHeader class="p-4">
             <CardTitle>弹幕抽奖</CardTitle>
@@ -43,7 +49,10 @@ const accountInfo = useAccount()
         </CardFooter>
       </Card>
 
-      <Card class="flex flex-col justify-between hover: transition-shadow">
+      <Card
+        v-reveal="'card'"
+        class="flex flex-col justify-between transition-shadow hover:shadow-sm"
+      >
         <div>
           <CardHeader class="p-4">
             <CardTitle>弹幕点播</CardTitle>
@@ -62,7 +71,10 @@ const accountInfo = useAccount()
         </CardFooter>
       </Card>
 
-      <Card class="flex flex-col justify-between hover: transition-shadow">
+      <Card
+        v-reveal="'card'"
+        class="flex flex-col justify-between transition-shadow hover:shadow-sm"
+      >
         <div>
           <CardHeader class="p-4">
             <CardTitle>弹幕排队</CardTitle>
@@ -81,7 +93,10 @@ const accountInfo = useAccount()
         </CardFooter>
       </Card>
 
-      <Card class="flex flex-col justify-between hover: transition-shadow">
+      <Card
+        v-reveal="'card'"
+        class="flex flex-col justify-between transition-shadow hover:shadow-sm"
+      >
         <div>
           <CardHeader class="p-4">
             <CardTitle>读弹幕</CardTitle>
@@ -100,7 +115,10 @@ const accountInfo = useAccount()
         </CardFooter>
       </Card>
 
-      <Card class="flex flex-col justify-between hover: transition-shadow">
+      <Card
+        v-reveal="'card'"
+        class="flex flex-col justify-between transition-shadow hover:shadow-sm"
+      >
         <div>
           <CardHeader class="p-4">
             <CardTitle>弹幕姬</CardTitle>
@@ -119,7 +137,10 @@ const accountInfo = useAccount()
         </CardFooter>
       </Card>
 
-      <Card class="flex flex-col justify-between hover: transition-shadow">
+      <Card
+        v-reveal="'card'"
+        class="flex flex-col justify-between transition-shadow hover:shadow-sm"
+      >
         <div>
           <CardHeader class="p-4">
             <CardTitle>直播工具箱</CardTitle>
@@ -159,7 +180,10 @@ const accountInfo = useAccount()
       </AlertDescription>
     </Alert>
 
-    <Card class="p-3">
+    <Card
+      v-reveal="'section'"
+      class="p-3"
+    >
       <OpenLivePageHeader title="还有更多">
         <template #description>
           <span class="text-xs text-muted-foreground"> 舰长积分、动态抽奖、视频征集、歌单、棉花糖、日程表... </span>

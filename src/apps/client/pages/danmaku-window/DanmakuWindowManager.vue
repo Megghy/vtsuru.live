@@ -202,13 +202,14 @@ function toggleFilterType(val: string, checked: boolean) {
         class="pt-3 space-y-3 client-readable"
       >
         <!-- 快速主题预设 -->
-        <Card>
+        <Card v-reveal="'section'">
           <CardHeader class="p-3 border-b">
             <CardTitle>主题预设</CardTitle>
           </CardHeader>
           <CardContent class="p-3">
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div
+                v-reveal="'card'"
                 class="p-3.5 rounded-md cursor-pointer border border-border flex flex-col gap-1 h-full box-border transition-[transform,border-color,box-shadow] duration-150 hover:border-primary hover:-translate-y-0.5 hover:shadow-sm bg-[#18181b] text-[#fafafa]"
                 @click="applyPreset('dark')"
               >
@@ -216,6 +217,7 @@ function toggleFilterType(val: string, checked: boolean) {
                 <div class="text-[11px] opacity-75 leading-relaxed">高对比暗色气泡，适合各类游戏背景</div>
               </div>
               <div
+                v-reveal="'card'"
                 class="p-3.5 rounded-md cursor-pointer border border-border flex flex-col gap-1 h-full box-border transition-[transform,border-color,box-shadow] duration-150 hover:border-primary hover:-translate-y-0.5 hover:shadow-sm bg-white text-[#18181b]"
                 @click="applyPreset('light')"
               >
@@ -223,6 +225,7 @@ function toggleFilterType(val: string, checked: boolean) {
                 <div class="text-[11px] opacity-75 leading-relaxed">温润浅底灰字，高清晰度可读性</div>
               </div>
               <div
+                v-reveal="'card'"
                 class="p-3.5 rounded-md cursor-pointer border border-border flex flex-col gap-1 h-full box-border transition-[transform,border-color,box-shadow] duration-150 hover:border-primary hover:-translate-y-0.5 hover:shadow-sm bg-gradient-to-br from-white/8 to-white/2 backdrop-blur-sm text-foreground"
                 @click="applyPreset('transparent')"
               >
@@ -234,7 +237,7 @@ function toggleFilterType(val: string, checked: boolean) {
         </Card>
 
         <!-- 呈现风格 -->
-        <Card>
+        <Card v-reveal="'section'">
           <CardHeader class="p-3 border-b">
             <CardTitle>呈现模式</CardTitle>
           </CardHeader>
@@ -301,7 +304,7 @@ function toggleFilterType(val: string, checked: boolean) {
         </Card>
 
         <!-- 顶部实时数据状态栏 -->
-        <Card>
+        <Card v-reveal="'section'">
           <CardHeader class="p-3 border-b flex flex-row items-center justify-between">
             <CardTitle>顶部实时数据状态栏</CardTitle>
             <Switch v-model:checked="danmakuWindow.danmakuWindowSetting.showStatusBar" />
@@ -397,7 +400,7 @@ function toggleFilterType(val: string, checked: boolean) {
         </Card>
 
         <!-- 色彩调节 -->
-        <Card>
+        <Card v-reveal="'section'">
           <CardHeader class="p-3 border-b">
             <CardTitle>色彩与透明度</CardTitle>
           </CardHeader>
@@ -445,7 +448,7 @@ function toggleFilterType(val: string, checked: boolean) {
         </Card>
 
         <!-- 字体与排版细项 -->
-        <Card>
+        <Card v-reveal="'section'">
           <CardHeader class="p-3 border-b">
             <CardTitle>排版细项</CardTitle>
           </CardHeader>
@@ -538,7 +541,7 @@ function toggleFilterType(val: string, checked: boolean) {
         class="pt-3 space-y-3 client-readable"
       >
         <!-- 尺寸与坐标 -->
-        <Card>
+        <Card v-reveal="'section'">
           <CardHeader class="p-3 border-b">
             <CardTitle>尺寸与屏幕坐标</CardTitle>
           </CardHeader>
@@ -614,7 +617,7 @@ function toggleFilterType(val: string, checked: boolean) {
         </Card>
 
         <!-- 窗口行为 -->
-        <Card>
+        <Card v-reveal="'section'">
           <CardHeader class="p-3 border-b">
             <CardTitle>浮窗行为属性</CardTitle>
           </CardHeader>
@@ -650,7 +653,7 @@ function toggleFilterType(val: string, checked: boolean) {
         </Card>
 
         <!-- 滚动与动画 -->
-        <Card>
+        <Card v-reveal="'section'">
           <CardHeader class="p-3 border-b">
             <CardTitle>滚动方向与动效</CardTitle>
           </CardHeader>
@@ -693,7 +696,7 @@ function toggleFilterType(val: string, checked: boolean) {
         </Card>
 
         <!-- 留存与清理 -->
-        <Card>
+        <Card v-reveal="'section'">
           <CardHeader class="p-3 border-b">
             <CardTitle>留存与自动清理</CardTitle>
           </CardHeader>
@@ -742,7 +745,7 @@ function toggleFilterType(val: string, checked: boolean) {
         class="pt-3 space-y-3 client-readable"
       >
         <!-- 事件类型过滤 -->
-        <Card>
+        <Card v-reveal="'section'">
           <CardHeader class="p-3 border-b">
             <CardTitle>事件类型接收过滤</CardTitle>
           </CardHeader>
@@ -764,7 +767,7 @@ function toggleFilterType(val: string, checked: boolean) {
         </Card>
 
         <!-- 渲染元素显隐 -->
-        <Card>
+        <Card v-reveal="'section'">
           <CardHeader class="p-3 border-b">
             <CardTitle>展示元素显隐</CardTitle>
           </CardHeader>
@@ -803,7 +806,7 @@ function toggleFilterType(val: string, checked: boolean) {
         </Card>
 
         <!-- 表情与资源 -->
-        <Card>
+        <Card v-reveal="'section'">
           <CardHeader class="p-3 border-b flex flex-row items-center justify-between">
             <CardTitle>Bilibili 官方表情包数据</CardTitle>
             <Button

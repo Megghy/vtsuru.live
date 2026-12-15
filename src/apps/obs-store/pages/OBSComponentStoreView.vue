@@ -11,6 +11,7 @@ import { OBS_CATEGORIES, filterObsComponents, getObsComponentById } from '@/apps
 import type { ObsCategory, ObsComponentStatus, ObsComponentDefinition } from '@/apps/obs-store/registry'
 import { provideObsStoreLocalPreview, resolveObsSyncChannel } from '@/apps/obs-store/sync'
 import { firstQueryValue } from '@/shared/obs/obsUrl'
+import { MotionContentSwap } from '@/shared/motion'
 import { trackGrowthEvent } from '@/shared/services/analytics'
 import { Button } from '@/shared/ui/button'
 import { Empty } from '@/shared/ui/empty'
@@ -116,10 +117,14 @@ watch(
         entity-label="OBS 组件商店"
       />
     </div>
-    <div
-      v-if="selectedComponent"
-      class="grid grid-cols-1 lg:grid-cols-[280px_1fr] items-start gap-4"
+    <MotionContentSwap
+      :swap-key="selectedComponent ? 'workbench' : 'directory'"
+      variant="fade"
     >
+      <div
+        v-if="selectedComponent"
+        class="grid grid-cols-1 lg:grid-cols-[280px_1fr] items-start gap-4"
+      >
       <aside
         class="hidden lg:block panel-surface rounded-lg p-3 space-y-3"
         aria-label="组件目录"
@@ -196,20 +201,26 @@ watch(
         </nav>
       </aside>
       <div class="min-w-0">
-        <ObsComponentWorkbench
-          :key="selectedComponent.id"
-          :component="selectedComponent"
-          :channel-id="resolveObsSyncChannel(route.query.channel)"
-          :guest-preview="isGuestPreview"
-          @change-channel="(channel) => router.replace({ query: { ...route.query, channel } })"
-          @back="closeConfig"
-          @request-login="emit('requestLogin', $event)"
-        />
+        <MotionContentSwap
+          :swap-key="selectedComponent.id"
+          variant="fade"
+        >
+          <ObsComponentWorkbench
+            :key="selectedComponent.id"
+            :component="selectedComponent"
+            :channel-id="resolveObsSyncChannel(route.query.channel)"
+            :guest-preview="isGuestPreview"
+            @change-channel="(channel) => router.replace({ query: { ...route.query, channel } })"
+            @back="closeConfig"
+            @request-login="emit('requestLogin', $event)"
+          />
+        </MotionContentSwap>
       </div>
     </div>
 
-    <template v-else>
+    <div v-else>
       <ObsStoreHeader
+        v-reveal="'section'"
         :category="category"
         :search="search"
         :status-filter="statusFilter"
@@ -219,6 +230,7 @@ watch(
       />
 
       <div
+        v-reveal="'section'"
         class="flex-between gap-3 -mt-1 mb-3.5 text-xs text-muted-foreground max-sm:flex-col max-sm:items-start max-sm:gap-1"
       >
         <span class="text-foreground font-semibold">{{ components.length }} 个组件</span>
@@ -238,6 +250,7 @@ watch(
         <ObsComponentCard
           v-for="item in components"
           :key="item.id"
+          v-reveal="'card'"
           :item="item"
           :guest-preview="isGuestPreview"
           @configure="openConfig"
@@ -260,6 +273,7 @@ watch(
           </template>
         </Empty>
       </div>
-    </template>
+    </div>
+    </MotionContentSwap>
   </div>
 </template>

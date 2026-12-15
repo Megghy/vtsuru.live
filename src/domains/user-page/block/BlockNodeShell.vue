@@ -188,6 +188,7 @@ function handleDragEnd(event: DragEvent) {
 
 <template>
   <div
+    v-reveal="{ preset: 'section', disabled: Boolean(props.editorMode) || !props.isTopLevel }"
     class="block-shell relative min-w-0 transition-opacity duration-150"
     :class="{
       'bento-grid-item': props.isGridItem,

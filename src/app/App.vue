@@ -12,6 +12,7 @@ import MessageLinkPreviewHost from '@/shared/components/MessageLinkPreviewHost.v
 import { useAssistantStore } from '@/domains/assistant/store/useAssistantStore'
 import { applyThemeCssVars, buildSiteTokens, getThemeCssVars } from '@/shared/config/theme'
 import { provideThemeScope } from '@/shared/config/theme/scope'
+import { MotionConfig } from '@/shared/motion'
 import { Toaster } from '@/shared/ui/sonner'
 import { TooltipProvider } from '@/shared/ui/tooltip'
 import { isDarkMode } from '@/shared/utils'
@@ -52,7 +53,12 @@ const pageTitle = computed(() => {
   }
 })
 
-const isTransparentShell = computed(() => layout.value === 'obs' || Boolean(route.meta.transparent))
+const isTransparentShell = computed(() => {
+  if (route.matched.length === 0 && typeof document !== 'undefined') {
+    return document.documentElement.classList.contains('transparent-shell')
+  }
+  return layout.value === 'obs' || Boolean(route.meta.transparent)
+})
 const siteTokens = computed(() => buildSiteTokens(isDarkMode.value))
 provideThemeScope(computed(() => getThemeCssVars(siteTokens.value)))
 const shellStyle = computed(() => {
@@ -76,7 +82,11 @@ watchEffect(() => {
     :style="shellStyle"
     :class="['app-root text-foreground antialiased', { 'bg-background': !isTransparentShell }]"
   >
-    <TooltipProvider :delay-duration="200">
+    <MotionConfig
+      reduced-motion="user"
+      :skip-animations="isTransparentShell"
+    >
+      <TooltipProvider :delay-duration="200">
       <GlobalLoadingBar v-if="!isTransparentShell" />
       <Suspense>
         <AppBootstrapGate>
@@ -134,7 +144,8 @@ watchEffect(() => {
         position="top-right"
         :theme="isDarkMode ? 'dark' : 'light'"
       />
-    </TooltipProvider>
+      </TooltipProvider>
+    </MotionConfig>
   </div>
 </template>
 

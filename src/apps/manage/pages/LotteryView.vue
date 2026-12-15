@@ -628,7 +628,7 @@ onUnmounted(() => {
         class="mt-3 space-y-3"
       >
         <ManagePointPrereqAlert :active="Number(liveOption.pointCost) > 0" feature-label="积分抽奖" />
-        <Card>
+        <Card v-reveal="'section'">
           <CardContent class="flex-between gap-3 flex-wrap">
             <div class="flex items-center gap-2">
               <Badge :variant="isStartLiveLottery ? 'success' : 'outline'">
@@ -732,7 +732,7 @@ onUnmounted(() => {
         <!-- 奖池卡片流与设置分栏 -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <!-- 奖池卡片 (8 列) -->
-          <Card class="lg:col-span-8 flex flex-col">
+          <Card v-reveal="'section'" class="lg:col-span-8 flex flex-col">
             <CardHeader class="p-3.5">
               <div class="flex items-center gap-2">
                 <component
@@ -798,7 +798,7 @@ onUnmounted(() => {
           </Card>
 
           <!-- 规则设置 (4 列) -->
-          <div class="lg:col-span-4">
+          <div v-reveal="'section'" class="lg:col-span-4">
             <LotterySettingsPanel
               :option="liveOption"
               :is-start-lottery="isStartLiveLottery"
@@ -815,7 +815,7 @@ onUnmounted(() => {
         value="dynamic"
         class="mt-3 space-y-3"
       >
-        <Card>
+        <Card v-reveal="'section'">
           <CardHeader class="p-3.5">
             <div class="flex items-center gap-2">
               <component
@@ -876,7 +876,7 @@ onUnmounted(() => {
         <!-- 动态抽奖主控制区 -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <!-- 候选池与抽取 (8 列) -->
-          <Card class="lg:col-span-8 flex flex-col">
+          <Card v-reveal="'section'" class="lg:col-span-8 flex flex-col">
             <CardHeader class="p-3.5 flex-row items-center justify-between">
               <div class="flex items-center gap-2">
                 <component

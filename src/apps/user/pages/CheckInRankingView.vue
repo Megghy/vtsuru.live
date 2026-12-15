@@ -22,13 +22,13 @@ import {
 import type { ResponseUserCheckInModel, ResponseUserInfo } from '@/api/generated/model'
 import { getApiPointUserGetAllPoint } from '@/api/generated/point/point'
 import PublicFanCardDialog from '@/apps/user/components/PublicFanCardDialog.vue'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
 import { Empty } from '@/shared/ui/empty'
 import { Input } from '@/shared/ui/input'
 import { Pagination } from '@/shared/ui/pagination'
-import { Spin } from '@/shared/ui/spin'
 import {
   Table,
   TableBody,
@@ -137,11 +137,22 @@ const topStreak = computed(() =>
   rankingData.value.reduce((max, item) => Math.max(max, item.consecutiveDays), 0),
 )
 
-const pagedData = computed(() => {
+const currentPage = computed(() => {
   const { page, pageSize } = pagination.value
   const totalPages = Math.max(1, Math.ceil(filteredRankingData.value.length / pageSize))
-  const currentPage = Math.min(page, totalPages)
-  const startIndex = (currentPage - 1) * pageSize
+  return Math.min(page, totalPages)
+})
+
+const listSwapKey = computed(() => {
+  if (isLoading.value) return 'loading'
+  if (loadError.value) return 'error'
+  if (filteredRankingData.value.length === 0) return 'empty'
+  return `ready-${currentPage.value}`
+})
+
+const pagedData = computed(() => {
+  const { pageSize } = pagination.value
+  const startIndex = (currentPage.value - 1) * pageSize
   return filteredRankingData.value.slice(startIndex, startIndex + pageSize).map((item, index) => ({
     ...item,
     rank: startIndex + index + 1,
@@ -303,7 +314,10 @@ watch(isBiliAuthed, () => {
 <template>
   <div class="flex min-w-0 flex-col gap-4">
     <!-- 顶部标题与周期切换 -->
-    <div class="flex flex-wrap items-center justify-between gap-2">
+    <div
+      v-reveal="'section'"
+      class="flex flex-wrap items-center justify-between gap-2"
+    >
       <div class="min-w-0">
         <h1 class="m-0 flex items-center gap-2 text-lg font-bold text-foreground">
           <Trophy class="size-5 shrink-0 text-primary" />
@@ -325,7 +339,10 @@ watch(isBiliAuthed, () => {
     </div>
 
     <!-- 今日网页签到打卡卡片 -->
-    <Card class="border-primary/35 bg-primary/5">
+    <Card
+      v-reveal="'section'"
+      class="border-primary/35 bg-primary/5"
+    >
       <CardContent class="flex flex-wrap items-center justify-between gap-3 p-3.5">
         <div class="min-w-0 space-y-1">
           <div class="flex flex-wrap items-center gap-2">
@@ -390,7 +407,10 @@ watch(isBiliAuthed, () => {
 
     <!-- 核心指标概览 -->
     <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-      <Card class="min-w-0">
+      <Card
+        v-reveal="'pop'"
+        class="min-w-0"
+      >
         <CardContent class="flex flex-col gap-1 p-2.5">
           <div class="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
             <span class="truncate">上榜人数</span>
@@ -402,7 +422,10 @@ watch(isBiliAuthed, () => {
         </CardContent>
       </Card>
 
-      <Card class="min-w-0">
+      <Card
+        v-reveal="'pop'"
+        class="min-w-0"
+      >
         <CardContent class="flex flex-col gap-1 p-2.5">
           <div class="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
             <span class="truncate">最高连签</span>
@@ -414,7 +437,10 @@ watch(isBiliAuthed, () => {
         </CardContent>
       </Card>
 
-      <Card class="col-span-2 min-w-0 sm:col-span-1">
+      <Card
+        v-reveal="'pop'"
+        class="col-span-2 min-w-0 sm:col-span-1"
+      >
         <CardContent class="flex flex-col gap-1 p-2.5">
           <div class="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
             <span class="truncate">弹幕口令</span>
@@ -428,7 +454,7 @@ watch(isBiliAuthed, () => {
     </div>
 
     <!-- 搜索与口令工具栏 -->
-    <Card>
+    <Card v-reveal="'section'">
       <CardContent class="flex flex-wrap items-center justify-between gap-2 p-3">
         <div class="relative min-w-44 flex-1">
           <Search class="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -472,135 +498,138 @@ watch(isBiliAuthed, () => {
     </Card>
 
     <!-- 排行榜主体 -->
-    <Card v-if="isLoading">
-      <CardContent class="flex-center py-12">
-        <Spin />
-      </CardContent>
-    </Card>
+    <MotionContentSwap :swap-key="listSwapKey">
+      <PageSkeleton
+        v-if="isLoading"
+        variant="table"
+        :count="8"
+      />
 
-    <Card v-else-if="loadError">
-      <CardContent class="p-4">
-        <Empty :description="loadError">
-          <template #extra>
-            <Button
-              variant="outline"
-              @click="loadCheckInRanking"
-            >
-              重试
-            </Button>
-          </template>
-        </Empty>
-      </CardContent>
-    </Card>
-
-    <Card v-else-if="filteredRankingData.length === 0">
-      <CardContent class="p-4">
-        <Empty :description="rankingData.length === 0 ? '暂无签到数据' : '当前筛选条件下没有签到记录'" />
-      </CardContent>
-    </Card>
-
-    <Card
-      v-else
-      class="overflow-hidden"
-    >
-      <Table
-        aria-label="签到排行榜"
-        class="table-fixed"
-      >
-        <TableHeader>
-          <TableRow>
-            <TableHead class="w-11 px-2 whitespace-nowrap sm:w-14 sm:px-3">排名</TableHead>
-            <TableHead class="px-1.5 whitespace-nowrap sm:px-3">观众</TableHead>
-            <TableHead class="w-[62px] px-1.5 text-right whitespace-nowrap sm:w-24 sm:px-3">连续签到</TableHead>
-            <TableHead class="hidden w-24 text-right whitespace-nowrap sm:table-cell">本月签到</TableHead>
-            <TableHead class="w-[66px] pl-1.5 pr-2.5 text-right whitespace-nowrap sm:w-24 sm:px-3">累计签到</TableHead>
-            <TableHead class="hidden w-28 text-right whitespace-nowrap sm:table-cell">最近签到</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          <TableRow
-            v-for="item in pagedData"
-            :key="item.ouId ?? `${item.name}-${item.rank}`"
-          >
-            <TableCell class="px-2 sm:px-3">
-              <Badge
-                :variant="item.rank <= 3 ? 'default' : 'secondary'"
-                size="sm"
-                class="tabular-nums"
+      <Card v-else-if="loadError">
+        <CardContent class="p-4">
+          <Empty :description="loadError">
+            <template #extra>
+              <Button
+                variant="outline"
+                @click="loadCheckInRanking"
               >
-                #{{ item.rank }}
-              </Badge>
-            </TableCell>
-            <TableCell class="px-1.5 sm:px-3">
-              <div class="flex min-w-0 items-center gap-1.5">
-                <Button
-                  v-if="item.ouId"
-                  variant="ghost"
-                  size="xs"
-                  class="h-auto max-w-full min-w-0 justify-start gap-1 px-0 py-0.5 font-medium"
-                  :aria-label="`查看${item.name}的公开粉丝名片`"
-                  @click="openPublicCard(item)"
+                重试
+              </Button>
+            </template>
+          </Empty>
+        </CardContent>
+      </Card>
+
+      <Card v-else-if="filteredRankingData.length === 0">
+        <CardContent class="p-4">
+          <Empty :description="rankingData.length === 0 ? '暂无签到数据' : '当前筛选条件下没有签到记录'" />
+        </CardContent>
+      </Card>
+
+      <Card
+        v-else
+        class="overflow-hidden"
+      >
+        <Table
+          aria-label="签到排行榜"
+          class="table-fixed"
+        >
+          <TableHeader>
+            <TableRow>
+              <TableHead class="w-11 px-2 whitespace-nowrap sm:w-14 sm:px-3">排名</TableHead>
+              <TableHead class="px-1.5 whitespace-nowrap sm:px-3">观众</TableHead>
+              <TableHead class="w-[62px] px-1.5 text-right whitespace-nowrap sm:w-24 sm:px-3">连续签到</TableHead>
+              <TableHead class="hidden w-24 text-right whitespace-nowrap sm:table-cell">本月签到</TableHead>
+              <TableHead class="w-[66px] pl-1.5 pr-2.5 text-right whitespace-nowrap sm:w-24 sm:px-3">累计签到</TableHead>
+              <TableHead class="hidden w-28 text-right whitespace-nowrap sm:table-cell">最近签到</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <TableRow
+              v-for="item in pagedData"
+              :key="item.ouId ?? `${item.name}-${item.rank}`"
+              v-reveal="'row'"
+            >
+              <TableCell class="px-2 sm:px-3">
+                <Badge
+                  :variant="item.rank <= 3 ? 'default' : 'secondary'"
+                  size="sm"
+                  class="tabular-nums"
                 >
-                  <span class="truncate">{{ item.name }}</span>
-                  <IdCard class="size-3.5 shrink-0 text-muted-foreground" />
-                </Button>
+                  #{{ item.rank }}
+                </Badge>
+              </TableCell>
+              <TableCell class="px-1.5 sm:px-3">
+                <div class="flex min-w-0 items-center gap-1.5">
+                  <Button
+                    v-if="item.ouId"
+                    variant="ghost"
+                    size="xs"
+                    class="h-auto max-w-full min-w-0 justify-start gap-1 px-0 py-0.5 font-medium"
+                    :aria-label="`查看${item.name}的公开粉丝名片`"
+                    @click="openPublicCard(item)"
+                  >
+                    <span class="truncate">{{ item.name }}</span>
+                    <IdCard class="size-3.5 shrink-0 text-muted-foreground" />
+                  </Button>
+                  <span
+                    v-else
+                    class="truncate font-medium"
+                  >
+                    {{ item.name }}
+                  </span>
+                  <Badge
+                    v-if="item.isAuthed"
+                    variant="outline"
+                    size="xs"
+                    class="hidden shrink-0 sm:inline-flex"
+                  >
+                    已认证
+                  </Badge>
+                </div>
+              </TableCell>
+              <TableCell class="px-1.5 text-right tabular-nums sm:px-3">
+                {{ item.consecutiveDays }} 天
+              </TableCell>
+              <TableCell class="hidden text-right tabular-nums sm:table-cell">
+                {{ item.monthlyCheckInCount ?? 0 }} 次
+              </TableCell>
+              <TableCell class="pl-1.5 pr-2.5 text-right tabular-nums sm:px-3">
+                {{ item.totalCheckInCount ?? 0 }} 次
+              </TableCell>
+              <TableCell class="hidden text-right tabular-nums sm:table-cell">
+                <SimpleTooltip
+                  v-if="item.lastCheckInTime > 0"
+                  :content="formatCheckInTime(item.lastCheckInTime).exact"
+                >
+                  <span class="cursor-help text-muted-foreground hover:text-foreground">
+                    {{ formatCheckInTime(item.lastCheckInTime).label }}
+                  </span>
+                </SimpleTooltip>
                 <span
                   v-else
-                  class="truncate font-medium"
+                  class="text-muted-foreground"
                 >
-                  {{ item.name }}
+                  —
                 </span>
-                <Badge
-                  v-if="item.isAuthed"
-                  variant="outline"
-                  size="xs"
-                  class="hidden shrink-0 sm:inline-flex"
-                >
-                  已认证
-                </Badge>
-              </div>
-            </TableCell>
-            <TableCell class="px-1.5 text-right tabular-nums sm:px-3">
-              {{ item.consecutiveDays }} 天
-            </TableCell>
-            <TableCell class="hidden text-right tabular-nums sm:table-cell">
-              {{ item.monthlyCheckInCount ?? 0 }} 次
-            </TableCell>
-            <TableCell class="pl-1.5 pr-2.5 text-right tabular-nums sm:px-3">
-              {{ item.totalCheckInCount ?? 0 }} 次
-            </TableCell>
-            <TableCell class="hidden text-right tabular-nums sm:table-cell">
-              <SimpleTooltip
-                v-if="item.lastCheckInTime > 0"
-                :content="formatCheckInTime(item.lastCheckInTime).exact"
-              >
-                <span class="cursor-help text-muted-foreground hover:text-foreground">
-                  {{ formatCheckInTime(item.lastCheckInTime).label }}
-                </span>
-              </SimpleTooltip>
-              <span
-                v-else
-                class="text-muted-foreground"
-              >
-                —
-              </span>
-            </TableCell>
-          </TableRow>
-        </TableBody>
-      </Table>
+              </TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
 
-      <div class="border-t border-border p-3">
-        <Pagination
-          :total="filteredRankingData.length"
-          :page="pagination.page"
-          :page-size="pagination.pageSize"
-          :page-sizes="[10, 20, 50]"
-          show-size-picker
-          @update:page="pagination.page = $event"
-          @update:page-size="pagination.pageSize = $event"
-        />
-      </div>
-    </Card>
+        <div class="border-t border-border p-3">
+          <Pagination
+            :total="filteredRankingData.length"
+            :page="pagination.page"
+            :page-size="pagination.pageSize"
+            :page-sizes="[10, 20, 50]"
+            show-size-picker
+            @update:page="pagination.page = $event"
+            @update:page-size="pagination.pageSize = $event"
+          />
+        </div>
+      </Card>
+    </MotionContentSwap>
 
     <PublicFanCardDialog
       v-model:open="publicCardOpen"

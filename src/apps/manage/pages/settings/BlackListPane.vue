@@ -156,6 +156,7 @@ async function removePending() {
     <Card
       v-for="group in groups"
       :key="group.key"
+      v-reveal="'section'"
     >
       <CardHeader class="flex-row items-center gap-2 p-3.5">
         <CardTitle class="text-xs font-semibold">{{ group.label }}</CardTitle>
@@ -206,6 +207,7 @@ async function removePending() {
           <li
             v-for="item in group.visible"
             :key="item.id"
+            v-reveal="'row'"
             class="flex items-center gap-2 px-3 py-2 text-xs"
           >
             <Checkbox

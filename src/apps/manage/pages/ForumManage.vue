@@ -23,6 +23,7 @@ import { useApiAction } from '@/apps/manage/composables/useApiAction'
 // @ts-ignore
 import Agreement from '@/content/agreements/EnableForumAgreement.md'
 import { useForumStore } from '@/domains/forum/useForumStore'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -53,6 +54,7 @@ function forumByOwner(owner: number) {
 
 const currentForum = ref<ResponseForumModel>({} as ResponseForumModel)
 const selectedForum = ref<string>('')
+const initialLoading = ref(true)
 
 const readedAgreement = ref(false)
 const showAgreement = ref(false)
@@ -238,12 +240,16 @@ async function rejectApplyUser(rowId: number) {
 }
 
 onMounted(async () => {
-  managedForums.value = (await useForum.GetManagedForums()) ?? []
-  const initial = forumByOwner(accountInfo.value.id) ?? managedForums.value[0]
-  if (initial) {
-    currentForum.value = initial
-    selectedForum.value = String(initial.owner.id)
-    syncEditForm(initial)
+  try {
+    managedForums.value = (await useForum.GetManagedForums()) ?? []
+    const initial = forumByOwner(accountInfo.value.id) ?? managedForums.value[0]
+    if (initial) {
+      currentForum.value = initial
+      selectedForum.value = String(initial.owner.id)
+      syncEditForm(initial)
+    }
+  } finally {
+    initialLoading.value = false
   }
 })
 </script>
@@ -310,11 +316,24 @@ onMounted(async () => {
       </Button>
     </div>
 
-    <!-- 未创建状态 -->
-    <Card
-      v-if="!currentForum.name"
-      class="p-6 max-w-xl mx-auto space-y-4"
+    <!-- 主体内容区 -->
+    <MotionContentSwap
+      :swap-key="initialLoading ? 'loading' : 'ready'"
+      variant="fade"
     >
+      <PageSkeleton
+        v-if="initialLoading"
+        variant="cards"
+        :columns="2"
+        :count="2"
+      />
+
+      <!-- 未创建状态 -->
+      <Card
+        v-else-if="!currentForum.name"
+        v-reveal="'section'"
+        class="p-6 max-w-xl mx-auto space-y-4"
+      >
       <Alert variant="destructive">
         <AlertTitle>尚未开通</AlertTitle>
         <AlertDescription>
@@ -370,8 +389,8 @@ onMounted(async () => {
     </Card>
 
     <!-- 已开通工作台 -->
-    <template v-else>
       <Tabs
+        v-else
         :key="selectedForum"
         default-value="info"
         class="w-full space-y-4"
@@ -387,7 +406,7 @@ onMounted(async () => {
           class="space-y-4"
         >
           <!-- 概览网格 -->
-          <Card class="p-4">
+          <Card v-reveal="'section'" class="p-4">
             <h4 class="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">讨论区概览</h4>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div class="p-2.5 rounded-lg border border-border bg-muted/20">
@@ -428,7 +447,7 @@ onMounted(async () => {
           </Card>
 
           <!-- 基本信息编辑 -->
-          <Card class="p-4 space-y-3">
+          <Card v-reveal="'section'" class="p-4 space-y-3">
             <h4 class="text-xs font-semibold text-muted-foreground uppercase tracking-wider">讨论区名称与公告</h4>
             <div class="grid grid-cols-1 gap-3">
               <FormField label="讨论区名称">
@@ -458,7 +477,7 @@ onMounted(async () => {
           </Card>
 
           <!-- 规则与权限开关 -->
-          <Card class="p-4 space-y-4">
+          <Card v-reveal="'section'" class="p-4 space-y-4">
             <h4 class="text-xs font-semibold text-muted-foreground uppercase tracking-wider">入区与发帖策略</h4>
 
             <div class="space-y-3">
@@ -625,6 +644,7 @@ onMounted(async () => {
                   <TableRow
                     v-for="user in currentForum.applying"
                     :key="user.id"
+                    v-reveal="'row'"
                   >
                     <TableCell class="font-semibold">
                       {{ user.name }}
@@ -682,6 +702,7 @@ onMounted(async () => {
                   <TableRow
                     v-for="user in currentForum.members"
                     :key="user.id"
+                    v-reveal="'row'"
                   >
                     <TableCell class="font-semibold">
                       {{ user.name }}
@@ -759,6 +780,7 @@ onMounted(async () => {
                   <TableRow
                     v-for="user in currentForum.admins"
                     :key="user.id"
+                    v-reveal="'row'"
                   >
                     <TableCell class="font-semibold">
                       {{ user.name }}
@@ -821,6 +843,7 @@ onMounted(async () => {
                   <TableRow
                     v-for="user in currentForum.blackList"
                     :key="user.id"
+                    v-reveal="'row'"
                   >
                     <TableCell class="font-semibold">
                       {{ user.name }}
@@ -847,7 +870,7 @@ onMounted(async () => {
           </div>
         </TabsContent>
       </Tabs>
-    </template>
+    </MotionContentSwap>
 
     <!-- 协议弹窗 -->
     <Dialog

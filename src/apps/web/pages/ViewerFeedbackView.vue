@@ -64,7 +64,10 @@ const router = useRouter()
     </header>
 
     <main class="flex-1 w-full">
-      <div class="web-page web-page--xl">
+      <div
+        v-reveal="'section'"
+        class="web-page web-page--xl"
+      >
         <FeedbackManage />
       </div>
     </main>

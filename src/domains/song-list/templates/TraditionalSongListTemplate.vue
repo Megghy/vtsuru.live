@@ -172,6 +172,7 @@ function requestSong(song: ResponseSongModel) {
   >
     <div class="content-frame max-w-[var(--vtsuru-page-max-width,1180px)] mx-auto px-[clamp(12px,2vw,24px)] py-6 space-y-5">
       <header
+        v-reveal="'section'"
         data-site-surface="card"
         class="profile-panel flex flex-wrap items-center gap-5 p-5 sm:p-6 rounded-[var(--vtsuru-page-radius,var(--radius))] bg-card/85 backdrop-blur-md border border-border/80 shadow-xs"
       >
@@ -224,6 +225,7 @@ function requestSong(song: ResponseSongModel) {
 
       <div
         v-if="config?.detailTitle || config?.longDescription"
+        v-reveal="'section'"
         class="px-1 space-y-1"
       >
         <h2
@@ -245,6 +247,7 @@ function requestSong(song: ResponseSongModel) {
         class="song-panel p-4 sm:p-5 rounded-[var(--vtsuru-page-radius,var(--radius))] bg-card/85 backdrop-blur-md border border-border/80 shadow-xs space-y-4"
       >
         <SongListFilterToolbar
+          v-reveal="'section'"
           v-model:search-keyword="searchKeyword"
           v-model:selected-artist="selectedArtist"
           v-model:selected-language="selectedLanguage"
@@ -288,6 +291,7 @@ function requestSong(song: ResponseSongModel) {
         <template v-else>
           <!-- 桌面端表格 -->
           <div
+            v-reveal="'section'"
             class="song-table-shell hidden md:block overflow-x-auto rounded-inner border border-border/60"
             :class="{ 'is-fixed': config?.fixedHeight }"
           >
@@ -324,7 +328,8 @@ function requestSong(song: ResponseSongModel) {
                   <tr
                     v-for="song in visibleItems"
                     :key="song.key || `${song.name}-${song.author?.join('/')}`"
-                    class="hover:bg-muted/40 transition"
+                    v-reveal="'row'"
+                    class="hover:bg-muted/40 transition-colors duration-150"
                     :class="{
                       'is-singing': singingSongKeySet.has(song.key),
                       'is-queued': queuedSongKeySet.has(song.key),
@@ -527,7 +532,8 @@ function requestSong(song: ResponseSongModel) {
             <article
               v-for="song in visibleItems"
               :key="`m-${song.key || song.name}`"
-              class="p-3 rounded-inner border border-border/70 bg-background/40 space-y-1.5 min-w-0"
+              v-reveal="'card'"
+              class="p-3 rounded-inner border border-border/70 bg-background/40 space-y-1.5 min-w-0 transition-[border-color,background-color] duration-150"
               :class="{
                 'is-singing': singingSongKeySet.has(song.key),
                 'is-queued': queuedSongKeySet.has(song.key),

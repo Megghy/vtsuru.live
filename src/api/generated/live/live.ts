@@ -16,6 +16,7 @@ import type {
   GetApiLiveReplayMatchParams,
   GetApiLiveReplayParams,
   GetApiLiveThankYouSummaryParams,
+  GetApiLiveTranscriptActiveSegmentsParams,
   GetApiLiveTranscriptStatusParams,
   PostApiLiveTranscriptOfflineJobBody,
   RequestSaveLiveReplay,
@@ -24,6 +25,7 @@ import type {
   ResponseResultOfListOfResponseLiveReplayMatchCandidate,
   ResponseResultOfListOfResponseLiveTranscriptSessionModel,
   ResponseResultOfLiveDanmakuSentimentReport,
+  ResponseResultOfLiveTranscriptActiveSegmentsView,
   ResponseResultOfLiveTranscriptTaskStatusView,
   ResponseResultOfOfflineJobView,
   ResponseResultOfResponseCurrentLiveModel,
@@ -318,6 +320,35 @@ export const getApiLiveThankYouSummary = async (
     ...options,
     method: 'GET',
   })
+}
+
+export const getGetApiLiveTranscriptActiveSegmentsUrl = (params?: GetApiLiveTranscriptActiveSegmentsParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/live/transcript/active-segments?${stringifiedParams}`
+    : `/api/live/transcript/active-segments`
+}
+
+export const getApiLiveTranscriptActiveSegments = async (
+  params?: GetApiLiveTranscriptActiveSegmentsParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfLiveTranscriptActiveSegmentsView> => {
+  return vtsuruMutator<ResponseResultOfLiveTranscriptActiveSegmentsView>(
+    getGetApiLiveTranscriptActiveSegmentsUrl(params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  )
 }
 
 export const getPostApiLiveTranscriptOfflineJobUrl = () => {

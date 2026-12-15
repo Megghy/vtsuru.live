@@ -70,7 +70,7 @@ import { Input } from '@/shared/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover'
 import { Progress } from '@/shared/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { Skeleton } from '@/shared/ui/skeleton'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { copyToClipboard, objectsToCSV, useMessage } from '@/shared/utils'
@@ -143,7 +143,7 @@ const availablePartitions = computed(() => {
   for (const item of videos.value) {
     if (item.video.partitionName) set.add(item.video.partitionName)
   }
-  return [...set].sort((a, b) => a.localeCompare(b, 'zh-CN'))
+  return [...set].toSorted((a, b) => a.localeCompare(b, 'zh-CN'))
 })
 
 const editValue = computed<RequestVideoTable | undefined>(() => {
@@ -536,15 +536,19 @@ function openPreview(bvid: string, title: string, page = 1, startTime?: number) 
 
 <template>
   <div class="space-y-4 w-full">
-    <div
-      v-if="isLoading && !videoDetail"
-      class="space-y-3"
+    <MotionContentSwap
+      :swap-key="isLoading && !videoDetail ? 'loading' : videoDetail && table ? 'ready' : !isLoading ? 'empty' : 'loading'"
+      variant="fade"
     >
-      <Skeleton class="h-20 rounded-lg" />
-      <Skeleton class="h-64 rounded-lg" />
-    </div>
+      <PageSkeleton
+        v-if="isLoading && !videoDetail"
+        variant="detail"
+      />
 
-    <template v-else-if="videoDetail && table">
+      <div
+        v-else-if="videoDetail && table"
+        class="space-y-4"
+      >
       <!-- 页头与操作区 -->
       <div class="flex-between flex-wrap gap-3">
         <div class="flex items-center gap-2.5 min-w-0">
@@ -680,7 +684,10 @@ function openPreview(bvid: string, title: string, page = 1, startTime?: number) 
       </div>
 
       <!-- 规则微型卡片 -->
-      <Card class="p-3 flex-between flex-wrap gap-3">
+      <Card
+        v-reveal="'section'"
+        class="p-3 flex-between flex-wrap gap-3"
+      >
         <div class="flex items-center gap-2 flex-wrap text-xs text-muted-foreground">
           <span class="font-mono tabular-nums">
             {{ format(normalizeTimestamp(table.startAt), 'MM-dd HH:mm') }} ~
@@ -766,7 +773,10 @@ function openPreview(bvid: string, title: string, page = 1, startTime?: number) 
       <!-- 审核工作台 -->
       <div class="space-y-3">
         <!-- Tab 栏与工具条 -->
-        <Card class="p-3 flex-between flex-wrap gap-3">
+        <Card
+          v-reveal="'section'"
+          class="p-3 flex-between flex-wrap gap-3"
+        >
           <ToggleGroup
             type="single"
             size="xs"
@@ -987,6 +997,7 @@ function openPreview(bvid: string, title: string, page = 1, startTime?: number) 
           <VideoItemCard
             v-for="item in visibleVideos"
             :key="item.info.bvid"
+            v-reveal="'row'"
             :video-info="item.info"
             :video-data="item.video"
             :loading="videoOperation === item.info.bvid || isBatchUpdating"
@@ -1008,6 +1019,7 @@ function openPreview(bvid: string, title: string, page = 1, startTime?: number) 
           <VideoItemCard
             v-for="item in visibleVideos"
             :key="item.info.bvid"
+            v-reveal="'card'"
             :video-info="item.info"
             :video-data="item.video"
             :loading="videoOperation === item.info.bvid || isBatchUpdating"
@@ -1022,22 +1034,23 @@ function openPreview(bvid: string, title: string, page = 1, startTime?: number) 
           />
         </div>
       </div>
-    </template>
+      </div>
 
-    <Card
-      v-else-if="!isLoading"
-      class="p-10"
-    >
-      <Empty description="无法加载视频征集：征集不存在，或无访问权限">
-        <Button
-          variant="outline"
-          class="mt-2"
-          @click="router.push({ name: 'manage-videoCollect' })"
-        >
-          返回征集列表
-        </Button>
-      </Empty>
-    </Card>
+      <Card
+        v-else-if="!isLoading"
+        class="p-10"
+      >
+        <Empty description="无法加载视频征集：征集不存在，或无访问权限">
+          <Button
+            variant="outline"
+            class="mt-2"
+            @click="router.push({ name: 'manage-videoCollect' })"
+          >
+            返回征集列表
+          </Button>
+        </Empty>
+      </Card>
+    </MotionContentSwap>
 
     <!-- 分享征集弹窗 -->
     <VideoCollectShareDialog

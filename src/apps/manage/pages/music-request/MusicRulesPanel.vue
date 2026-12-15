@@ -257,7 +257,7 @@ onMounted(() => {
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <!-- 卡片 1：弹幕接单与播放规则 -->
-      <Card>
+      <Card v-reveal="'section'">
         <CardHeader class="p-3.5 pb-2">
           <CardTitle class="text-xs font-semibold">弹幕接单与播放规则</CardTitle>
         </CardHeader>
@@ -385,7 +385,7 @@ onMounted(() => {
       </Card>
 
       <!-- 卡片 2：观众门槛与弹幕指令 -->
-      <Card>
+      <Card v-reveal="'section'">
         <CardHeader class="p-3.5 pb-2">
           <CardTitle class="text-xs font-semibold">观众门槛与弹幕指令</CardTitle>
         </CardHeader>
@@ -473,7 +473,7 @@ onMounted(() => {
       </Card>
 
       <!-- 卡片 3：防刷限频、OBS 展示与冷却监控 -->
-      <Card>
+      <Card v-reveal="'section'">
         <CardHeader class="p-3.5 pb-2">
           <CardTitle class="text-xs font-semibold">防刷限频与 OBS 展示</CardTitle>
         </CardHeader>
@@ -592,7 +592,7 @@ onMounted(() => {
       </Card>
 
       <!-- 卡片 4：歌曲关键词黑名单 -->
-      <Card>
+      <Card v-reveal="'section'">
         <CardHeader class="p-3.5 pb-2">
           <CardTitle class="text-xs font-semibold">歌曲关键词黑名单</CardTitle>
         </CardHeader>

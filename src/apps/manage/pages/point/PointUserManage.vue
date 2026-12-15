@@ -54,7 +54,7 @@ import { NumberField } from '@/shared/ui/number-field'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/shared/ui/sheet'
-import { Spin } from '@/shared/ui/spin'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { Textarea } from '@/shared/ui/textarea'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
@@ -139,6 +139,7 @@ const seasonCarryOverPercent = ref(20)
 const seasonNameInput = ref('')
 const seasonUpdateSetting = ref(true)
 const { loading: isLoading, run } = useApiAction()
+const hasLoadedOnce = ref(false)
 isLoading.value = true
 
 // 单人积分调整表单
@@ -272,6 +273,7 @@ async function refresh() {
   } finally {
     if (seq === fetchSeq) {
       isLoading.value = false
+      hasLoadedOnce.value = true
     }
   }
 }
@@ -757,31 +759,31 @@ onMounted(() => {
   <div class="space-y-3.5">
     <!-- 紧凑统计栏 -->
     <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-      <Card>
+      <Card v-reveal="'pop'">
         <CardContent class="p-3 flex-col-center text-center space-y-0.5">
           <span class="text-[11px] text-muted-foreground">匹配用户</span>
           <span class="text-lg font-bold font-mono text-foreground">{{ formatNumber(pageStats.matchedTotal) }}</span>
         </CardContent>
       </Card>
-      <Card>
+      <Card v-reveal="'pop'">
         <CardContent class="p-3 flex-col-center text-center space-y-0.5">
           <span class="text-[11px] text-muted-foreground">本页已认证</span>
           <span class="text-lg font-bold font-mono text-emerald-500">{{ pageStats.pageAuthed }}</span>
         </CardContent>
       </Card>
-      <Card>
+      <Card v-reveal="'pop'">
         <CardContent class="p-3 flex-col-center text-center space-y-0.5">
           <span class="text-[11px] text-muted-foreground">本页总积分</span>
           <span class="text-lg font-bold font-mono text-primary">{{ formatNumber(pageStats.pagePoints) }}</span>
         </CardContent>
       </Card>
-      <Card>
+      <Card v-reveal="'pop'">
         <CardContent class="p-3 flex-col-center text-center space-y-0.5">
           <span class="text-[11px] text-muted-foreground">本页订单数</span>
           <span class="text-lg font-bold font-mono text-blue-500">{{ formatNumber(pageStats.pageOrders) }}</span>
         </CardContent>
       </Card>
-      <Card class="col-span-2 sm:col-span-1">
+      <Card v-reveal="'pop'" class="col-span-2 sm:col-span-1">
         <CardContent class="p-3 flex-col-center text-center space-y-0.5">
           <span class="text-[11px] text-muted-foreground">本页平均积分</span>
           <span class="text-lg font-bold font-mono text-foreground">{{ formatNumber(pageStats.pageAvgPoints) }}</span>
@@ -962,12 +964,20 @@ onMounted(() => {
     </div>
 
     <!-- 用户表格 -->
-    <Card>
+    <Card v-reveal="'section'">
       <CardContent class="p-0">
-        <Spin :show="isLoading">
+        <MotionContentSwap
+          :swap-key="isLoading && !hasLoadedOnce ? 'loading' : 'ready'"
+          variant="fade"
+        >
+          <PageSkeleton
+            v-if="isLoading && !hasLoadedOnce"
+            variant="table"
+            class="p-4"
+          />
           <Empty
-            v-if="users.length === 0"
-            :description="isLoading ? '加载中...' : settings.onlyAuthed ? '没有已认证的用户' : '没有匹配用户'"
+            v-else-if="users.length === 0"
+            :description="settings.onlyAuthed ? '没有已认证的用户' : '没有匹配用户'"
             class="py-12"
           />
           <div v-else>
@@ -993,6 +1003,7 @@ onMounted(() => {
                   <TableRow
                     v-for="(user, idx) in users"
                     :key="getPointUserKey(user, idx)"
+                    v-reveal="'row'"
                     class="hover:bg-muted/30"
                   >
                     <TableCell class="px-3">
@@ -1142,7 +1153,7 @@ onMounted(() => {
               </div>
             </div>
           </div>
-        </Spin>
+        </MotionContentSwap>
       </CardContent>
     </Card>
 

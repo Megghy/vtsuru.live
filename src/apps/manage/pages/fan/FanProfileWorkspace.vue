@@ -46,7 +46,7 @@ import { Checkbox } from '@/shared/ui/checkbox'
 import { Empty } from '@/shared/ui/empty'
 import { Input } from '@/shared/ui/input'
 import { Separator } from '@/shared/ui/separator'
-import { Skeleton } from '@/shared/ui/skeleton'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
 
@@ -344,33 +344,21 @@ defineExpose({
 <template>
   <!-- 独立详情页形态：左侧 Sticky 人物概览卡 + 右侧宽幅主工作区 -->
   <template v-if="variant === 'standalone'">
-    <div
-      v-if="loading && !detail"
-      class="grid grid-cols-1 xl:grid-cols-[310px_minmax(0,1fr)] gap-4"
+    <MotionContentSwap
+      :swap-key="loading && !detail ? 'loading' : detail ? 'ready' : 'empty'"
+      variant="fade"
     >
-      <Card class="p-4 space-y-3">
-        <div class="flex items-center gap-3">
-          <Skeleton class="size-12 rounded-full" />
-          <div class="space-y-1.5 flex-1">
-            <Skeleton class="h-4 w-32" />
-            <Skeleton class="h-3 w-40" />
-          </div>
-        </div>
-        <Skeleton class="h-24 w-full rounded-md" />
-        <Skeleton class="h-20 w-full rounded-md" />
-      </Card>
-      <Card class="p-4 space-y-3">
-        <Skeleton class="h-9 w-80 rounded-md" />
-        <Skeleton class="h-64 w-full rounded-md" />
-      </Card>
-    </div>
+      <PageSkeleton
+        v-if="loading && !detail"
+        variant="detail"
+      />
 
-    <div
-      v-else-if="detail"
-      class="grid grid-cols-1 xl:grid-cols-[310px_minmax(0,1fr)] gap-4 items-start"
-    >
+      <div
+        v-else-if="detail"
+        class="grid grid-cols-1 xl:grid-cols-[310px_minmax(0,1fr)] gap-4 items-start"
+      >
       <!-- 左侧 Sticky 人物档案卡 -->
-      <Card class="p-4 space-y-3.5 xl:sticky xl:top-4">
+      <Card v-reveal="'fade'" class="p-4 space-y-3.5 xl:sticky xl:top-4">
         <div class="flex items-start gap-3">
           <img
             v-if="detail.avatar"
@@ -704,12 +692,13 @@ defineExpose({
       </Card>
     </div>
 
-    <Card
-      v-else
-      class="p-12"
-    >
-      <Empty description="未找到该粉丝档案" />
-    </Card>
+      <Card
+        v-else
+        class="p-12"
+      >
+        <Empty description="未找到该粉丝档案" />
+      </Card>
+    </MotionContentSwap>
   </template>
 
   <!-- 分栏模式右侧形态：紧凑头部 + 独立宽幅滚动内容区 + 底部常驻随手记 -->
@@ -717,22 +706,21 @@ defineExpose({
     v-else
     class="flex flex-col h-full min-h-0 overflow-hidden"
   >
-    <div
-      v-if="loading && !detail"
-      class="p-5 space-y-4 flex-1"
+    <MotionContentSwap
+      :swap-key="loading && !detail ? 'loading' : detail ? 'ready' : 'empty'"
+      variant="fade"
+      class="flex flex-col flex-1 min-h-0"
     >
-      <div class="flex items-center gap-3">
-        <Skeleton class="size-11 rounded-full" />
-        <div class="space-y-1.5 flex-1">
-          <Skeleton class="h-4 w-40" />
-          <Skeleton class="h-3 w-56" />
-        </div>
-      </div>
-      <Skeleton class="h-9 w-80 rounded-md" />
-      <Skeleton class="h-64 w-full rounded-md" />
-    </div>
+      <PageSkeleton
+        v-if="loading && !detail"
+        variant="detail"
+        class="p-5 flex-1"
+      />
 
-    <template v-else-if="detail">
+      <div
+        v-else-if="detail"
+        class="flex flex-col flex-1 min-h-0"
+      >
       <!-- 紧凑身份头部 -->
       <div class="px-4 py-3 border-b border-border shrink-0 space-y-2 bg-card">
         <div class="flex items-start justify-between gap-3">
@@ -1095,14 +1083,15 @@ defineExpose({
           记录
         </Button>
       </div>
-    </template>
+      </div>
 
-    <div
-      v-else
-      class="flex-1 flex-center p-10"
-    >
-      <Empty description="从左侧选择一位粉丝查看或编辑详细档案" />
-    </div>
+      <div
+        v-else
+        class="flex-1 flex-center p-10"
+      >
+        <Empty description="从左侧选择一位粉丝查看或编辑详细档案" />
+      </div>
+    </MotionContentSwap>
   </Card>
 
   <FanMemoryBookletDialog

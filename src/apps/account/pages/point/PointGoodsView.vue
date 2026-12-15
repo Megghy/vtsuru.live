@@ -19,6 +19,8 @@ import { useDebounceFn } from '@vueuse/core'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import { isLoadingAccount } from '@/api/account'
+import { cookie } from '@/api/auth'
 import type { ResponsePointGoodModel } from '@/api/client-types'
 import { getApiCheckinRanking, postApiCheckinCheckIn } from '@/api/generated/check-in/check-in'
 import { getApiPointUserGetAllPoint } from '@/api/generated/point/point'
@@ -47,6 +49,7 @@ import PointGoodsExchangeDialog from '@/domains/points/PointGoodsExchangeDialog.
 import PointGoodsItem from '@/domains/points/PointGoodsItem.vue'
 import PointOrderSuccessDialog from '@/domains/points/PointOrderSuccessDialog.vue'
 import { usePointCart } from '@/domains/points/usePointCart'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
@@ -57,7 +60,7 @@ import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Separator } from '@/shared/ui/separator'
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from '@/shared/ui/sheet'
-import { Spin } from '@/shared/ui/spin'
+import { Skeleton } from '@/shared/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { NavigateToNewTab, toast } from '@/shared/utils'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
@@ -69,8 +72,11 @@ const props = defineProps<{
 const route = useRoute()
 const router = useRouter()
 const useAuth = useBiliAuth()
-const isLoading = ref(false)
+const isLoading = ref(true)
 const biliAuth = computed(() => useAuth.biliAuth)
+const isAuthHydrating = computed(
+  () => !useAuth.isAuthed && ((isLoadingAccount.value && Boolean(cookie.value?.cookie)) || useAuth.isLoading),
+)
 
 // --- 响应式状态 ---
 const goods = ref<ResponsePointGoodModel[]>([])
@@ -94,11 +100,17 @@ const isCheckInRankingEnabled = computed(() =>
 
 const chinaDayFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' })
 
+let pointReqSeq = 0
+let checkInReqSeq = 0
+
 async function refreshCheckInStatus() {
-  if (!useAuth.isAuthed || !biliAuth.value.id) return
+  const seq = ++checkInReqSeq
+  const expectedAuthId = biliAuth.value.id
+  if (!useAuth.isAuthed || !expectedAuthId) return
   try {
     const headers = Object.fromEntries(await useAuth.getBiliAuthHeaders())
     const res = await getApiPointUserGetAllPoint({ headers })
+    if (seq !== checkInReqSeq || !useAuth.isAuthed || biliAuth.value.id !== expectedAuthId) return
     if (res.code === 200 && res.data) {
       const summary = res.data.find((entry) => entry.owner.id === props.userInfo.id)
       const lastTs = summary?.lastCheckInAt
@@ -116,10 +128,13 @@ async function refreshCheckInStatus() {
 
 async function handleQuickCheckIn() {
   if (!useAuth.isAuthed || isCheckingIn.value) return
+  const expectedAuthId = biliAuth.value.id
+  const expectedCheckInSeq = checkInReqSeq
   isCheckingIn.value = true
   try {
     const headers = Object.fromEntries(await useAuth.getBiliAuthHeaders())
     const res = await postApiCheckinCheckIn({ vId: props.userInfo.id }, { headers })
+    if (expectedCheckInSeq !== checkInReqSeq || !useAuth.isAuthed || biliAuth.value.id !== expectedAuthId) return
     if (res.code === 200 && res.data?.success) {
       checkedInToday.value = true
       checkInStreak.value = res.data.consecutiveDays ?? checkInStreak.value + 1
@@ -137,6 +152,7 @@ async function handleQuickCheckIn() {
       toast.info(msg)
     }
   } catch (err) {
+    if (expectedCheckInSeq !== checkInReqSeq || !useAuth.isAuthed || biliAuth.value.id !== expectedAuthId) return
     toast.error(err instanceof Error ? err.message : '签到失败')
   } finally {
     isCheckingIn.value = false
@@ -251,11 +267,15 @@ const activeCategoryBreadcrumb = computed<Array<{ label: string; value: string }
 })
 
 async function refreshCurrentPoint() {
-  if (!useAuth.isAuthed || !biliAuth.value.id) return
+  const seq = ++pointReqSeq
+  const expectedAuthId = biliAuth.value.id
+  if (!useAuth.isAuthed || !expectedAuthId) return
   try {
     const p = await useAuth.GetSpecificPoint(props.userInfo.id)
+    if (seq !== pointReqSeq || !useAuth.isAuthed || biliAuth.value.id !== expectedAuthId) return
     currentPoint.value = p ?? -1
   } catch {
+    if (seq !== pointReqSeq) return
     currentPoint.value = -1
   }
 }
@@ -505,6 +525,18 @@ const displaySections = computed<GoodsDisplaySection[]>(() => {
   ]
 })
 
+const goodsContentSwapKey = computed(() => {
+  if (isLoading.value) return 'loading'
+  if (selectedItems.value.length === 0) return 'empty'
+  return `list-${selectedCategory.value}`
+})
+
+const rankingContentSwapKey = computed(() => {
+  if (isLoadingRanking.value) return 'loading'
+  if (checkInRankingList.value.length === 0) return 'empty'
+  return 'list'
+})
+
 function getCardCategoryBadge(item: ResponsePointGoodModel, section: GoodsDisplaySection): string {
   if (section.showHeader) {
     if (!section.showSubCategoryBadge || !item.categoryId) return ''
@@ -595,22 +627,64 @@ function clearFilters() {
   sortOrder.value = 'default'
 }
 
+let authSyncSeq = 0
+let lastSyncedAuthId = 0
+
+async function syncAuthedUserData(refreshGoodsList = false) {
+  const seq = ++authSyncSeq
+  if (!useAuth.isAuthed) {
+    lastSyncedAuthId = 0
+    currentPoint.value = -1
+    checkedInToday.value = false
+    checkInStreak.value = 0
+    return
+  }
+  if (!biliAuth.value.id) {
+    await useAuth.getAuthInfo()
+    if (seq !== authSyncSeq) return
+  }
+  const authedId = biliAuth.value.id
+  if (!authedId || authedId === lastSyncedAuthId) return
+  lastSyncedAuthId = authedId
+
+  const headers = Object.fromEntries(await useAuth.getBiliAuthHeaders())
+  if (seq !== authSyncSeq) return
+  await Promise.all([
+    refreshCurrentPoint(),
+    refreshCheckInStatus(),
+    fetchUserUnclaimedGrantCount(headers).catch(() => {}),
+    refreshGoodsList
+      ? useAuth.GetGoods(props.userInfo.id).then((list) => {
+          if (seq === authSyncSeq) goods.value = list
+        })
+      : Promise.resolve(),
+  ])
+}
+
+watch(
+  () => [useAuth.isAuthed, biliAuth.value.id] as const,
+  ([authed, authId]) => {
+    if (!authed) {
+      ++authSyncSeq
+      ++pointReqSeq
+      ++checkInReqSeq
+      lastSyncedAuthId = 0
+      currentPoint.value = -1
+      checkedInToday.value = false
+      checkInStreak.value = 0
+      return
+    }
+    if (!isLoading.value && authId !== lastSyncedAuthId) {
+      void syncAuthedUserData(true)
+    }
+  },
+)
+
 onMounted(async () => {
   isLoading.value = true
   try {
-    if (useAuth.isAuthed) {
-      if (!biliAuth.value.id) {
-        await useAuth.getAuthInfo()
-      }
-      if (biliAuth.value.id) {
-        const headers = Object.fromEntries(await useAuth.getBiliAuthHeaders())
-        await Promise.all([
-          refreshCurrentPoint(),
-          refreshCheckInStatus(),
-          fetchUserUnclaimedGrantCount(headers).catch(() => {}),
-        ])
-      }
-    }
+    await syncAuthedUserData(false)
+    const initialAuthSeq = authSyncSeq
     const [goodsList, categoryList] = await Promise.all([
       useAuth.GetGoods(props.userInfo.id),
       fetchGoodsCategories(props.userInfo.id).catch((err) => {
@@ -618,8 +692,18 @@ onMounted(async () => {
         return [] as GoodsCategoryModel[]
       }),
     ])
-    goods.value = goodsList
     categories.value = categoryList
+    // 若加载期间发生登出导致身份变更，改用当前匿名身份重拉商品列表，避免残留旧账号已购状态
+    if (initialAuthSeq !== authSyncSeq && !useAuth.isAuthed) {
+      goods.value = await useAuth.GetGoods(props.userInfo.id)
+    } else {
+      goods.value = goodsList
+    }
+
+    // 若挂载期间账号/认证刚完成水合，补拉一次个人积分与已购状态
+    if (useAuth.isAuthed && biliAuth.value.id !== lastSyncedAuthId) {
+      void syncAuthedUserData(true)
+    }
 
     // 若 URL 携带了已失效的分类 ID，自动回退到全部
     if (
@@ -774,6 +858,20 @@ onMounted(async () => {
               />
               账号中心
             </Button>
+          </div>
+        </div>
+
+        <div
+          v-else-if="isAuthHydrating"
+          class="flex items-center justify-between gap-3 py-0.5"
+        >
+          <div class="flex items-center gap-2.5">
+            <Skeleton class="h-4 w-24" />
+            <Skeleton class="h-4 w-20" />
+          </div>
+          <div class="flex items-center gap-1.5">
+            <Skeleton class="h-7 w-16 rounded-md" />
+            <Skeleton class="h-7 w-16 rounded-md" />
           </div>
         </div>
 
@@ -1020,137 +1118,146 @@ onMounted(async () => {
         </Card>
 
         <!-- 礼物列表区域 -->
-        <div
-          v-if="isLoading"
-          class="py-16 flex justify-center"
+        <MotionContentSwap
+          :swap-key="goodsContentSwapKey"
+          variant="fade"
+          :duration="0.2"
+          class="min-w-0"
         >
-          <Spin />
-        </div>
+          <PageSkeleton
+            v-if="isLoading"
+            variant="goods"
+            :count="8"
+            :columns="hasCategories ? 3 : 4"
+          />
 
-        <Empty
-          v-else-if="selectedItems.length === 0"
-          :description="publicGoods.length === 0 ? '当前没有可展示的礼物' : '没有找到符合筛选条件的礼物'"
-          class="py-12"
-        >
-          <Button
-            v-if="publicGoods.length > 0 && hasActiveFilters"
-            variant="outline"
-            size="xs"
-            class="mt-3"
-            @click="clearFilters"
+          <Empty
+            v-else-if="selectedItems.length === 0"
+            :description="publicGoods.length === 0 ? '当前没有可展示的礼物' : '没有找到符合筛选条件的礼物'"
+            class="py-12"
           >
-            清空筛选条件
-          </Button>
-        </Empty>
-
-        <!-- 礼物列表（默认浏览态按分类分段；排序/搜索/具体子类时自动平铺） -->
-        <div
-          v-else
-          class="space-y-6"
-        >
-          <section
-            v-for="section in displaySections"
-            :key="section.key"
-            class="space-y-3"
-          >
-            <div
-              v-if="section.showHeader"
-              class="flex items-center gap-2.5"
+            <Button
+              v-if="publicGoods.length > 0 && hasActiveFilters"
+              variant="outline"
+              size="xs"
+              class="mt-3"
+              @click="clearFilters"
             >
-              <div class="flex items-center gap-1.5 min-w-0">
-                <Folder class="size-3.5 text-primary shrink-0" />
-                <h3 class="text-sm font-semibold text-foreground truncate m-0">
-                  {{ section.title }}
-                </h3>
-                <span class="text-[11px] font-mono tabular-nums text-muted-foreground shrink-0">
-                  {{ section.items.length }}
-                </span>
-              </div>
-              <Separator class="flex-1 opacity-60" />
-              <button
-                v-if="section.targetCategory"
-                type="button"
-                class="inline-flex items-center gap-0.5 text-[11px] text-muted-foreground hover:text-primary transition-colors shrink-0 cursor-pointer"
-                @click="selectedCategory = section.targetCategory"
-              >
-                <span>只看此分类</span>
-                <ChevronRight class="size-3" />
-              </button>
-            </div>
+              清空筛选条件
+            </Button>
+          </Empty>
 
-            <div
-              class="goods-grid grid grid-cols-1 sm:grid-cols-2 gap-4"
-              :class="hasCategories ? 'xl:grid-cols-3 2xl:grid-cols-4' : 'lg:grid-cols-3 xl:grid-cols-4'"
+          <!-- 礼物列表（默认浏览态按分类分段；排序/搜索/具体子类时自动平铺） -->
+          <div
+            v-else
+            class="space-y-6"
+          >
+            <section
+              v-for="section in displaySections"
+              :key="section.key"
+              class="space-y-3"
             >
               <div
-                v-for="item in section.items"
-                :key="item.id"
-                class="min-w-0"
+                v-if="section.showHeader"
+                v-reveal="'section'"
+                class="flex items-center gap-2.5"
               >
-                <PointGoodsItem
-                  :goods="item"
-                  :category-label="getCardCategoryBadge(item, section)"
-                  :clickable="true"
-                  class="goods-item-card h-full flex flex-col justify-between"
-                  :class="{ 'opacity-75': !isGrantOnly(item) && useAuth.isAuthed && getTooltip(item) !== '开始兑换' }"
-                  @select="onBuyClick"
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <Folder class="size-3.5 text-primary shrink-0" />
+                  <h3 class="text-sm font-semibold text-foreground truncate m-0">
+                    {{ section.title }}
+                  </h3>
+                  <span class="text-[11px] font-mono tabular-nums text-muted-foreground shrink-0">
+                    {{ section.items.length }}
+                  </span>
+                </div>
+                <Separator class="flex-1 opacity-60" />
+                <button
+                  v-if="section.targetCategory"
+                  type="button"
+                  class="inline-flex items-center gap-0.5 text-[11px] text-muted-foreground hover:text-primary transition-colors shrink-0 cursor-pointer"
+                  @click="selectedCategory = section.targetCategory"
                 >
-                  <template #footer>
-                    <div class="space-y-2 pt-2">
-                      <div
-                        v-if="item.hasPurchased || (!isGrantOnly(item) && !item.canPurchase)"
-                        class="flex items-center gap-1 flex-wrap"
-                      >
-                        <Badge
-                          v-if="item.hasPurchased"
-                          variant="secondary"
-                          size="xs"
-                        >
-                          {{ item.isAllowRebuy ? `已兑换 ${item.purchasedCount} 次` : '已兑换' }}
-                        </Badge>
-                        <Badge
-                          v-if="!isGrantOnly(item) && !item.canPurchase && item.cannotPurchaseReason"
-                          variant="destructive"
-                          size="xs"
-                        >
-                          {{ item.cannotPurchaseReason }}
-                        </Badge>
-                      </div>
-
-                      <div class="flex items-center gap-1.5">
-                        <Button
-                          class="flex-1"
-                          :variant="isGrantOnly(item) ? 'outline' : item.isPinned ? 'default' : 'secondary'"
-                          @click="onBuyClick(item)"
-                        >
-                          {{
-                            isGrantOnly(item)
-                              ? '查看详情'
-                              : getTooltip(item) === '开始兑换'
-                                ? item.isPinned
-                                  ? '立即兑换'
-                                  : '兑换'
-                                : '查看详情'
-                          }}
-                        </Button>
-                        <Button
-                          v-if="canQuickAddToCart(item)"
-                          variant="outline"
-                          size="icon"
-                          class="shrink-0"
-                          aria-label="加入购物车"
-                          @click.stop="quickAddToCart(item)"
-                        >
-                          <Plus class="size-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  </template>
-                </PointGoodsItem>
+                  <span>只看此分类</span>
+                  <ChevronRight class="size-3" />
+                </button>
               </div>
-            </div>
-          </section>
-        </div>
+
+              <div
+                class="goods-grid grid grid-cols-1 sm:grid-cols-2 gap-4"
+                :class="hasCategories ? 'xl:grid-cols-3 2xl:grid-cols-4' : 'lg:grid-cols-3 xl:grid-cols-4'"
+              >
+                <div
+                  v-for="item in section.items"
+                  :key="item.id"
+                  v-reveal="'card'"
+                  class="min-w-0"
+                >
+                  <PointGoodsItem
+                    :goods="item"
+                    :category-label="getCardCategoryBadge(item, section)"
+                    :clickable="true"
+                    class="goods-item-card h-full flex flex-col justify-between"
+                    :class="{ 'opacity-75': !isGrantOnly(item) && useAuth.isAuthed && getTooltip(item) !== '开始兑换' }"
+                    @select="onBuyClick"
+                  >
+                    <template #footer>
+                      <div class="space-y-2 pt-2">
+                        <div
+                          v-if="item.hasPurchased || (!isGrantOnly(item) && !item.canPurchase)"
+                          class="flex items-center gap-1 flex-wrap"
+                        >
+                          <Badge
+                            v-if="item.hasPurchased"
+                            variant="secondary"
+                            size="xs"
+                          >
+                            {{ item.isAllowRebuy ? `已兑换 ${item.purchasedCount} 次` : '已兑换' }}
+                          </Badge>
+                          <Badge
+                            v-if="!isGrantOnly(item) && !item.canPurchase && item.cannotPurchaseReason"
+                            variant="destructive"
+                            size="xs"
+                          >
+                            {{ item.cannotPurchaseReason }}
+                          </Badge>
+                        </div>
+
+                        <div class="flex items-center gap-1.5">
+                          <Button
+                            class="flex-1"
+                            :variant="isGrantOnly(item) ? 'outline' : item.isPinned ? 'default' : 'secondary'"
+                            @click="onBuyClick(item)"
+                          >
+                            {{
+                              isGrantOnly(item)
+                                ? '查看详情'
+                                : getTooltip(item) === '开始兑换'
+                                  ? item.isPinned
+                                    ? '立即兑换'
+                                    : '兑换'
+                                  : '查看详情'
+                            }}
+                          </Button>
+                          <Button
+                            v-if="canQuickAddToCart(item)"
+                            variant="outline"
+                            size="icon"
+                            class="shrink-0"
+                            aria-label="加入购物车"
+                            @click.stop="quickAddToCart(item)"
+                          >
+                            <Plus class="size-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    </template>
+                  </PointGoodsItem>
+                </div>
+              </div>
+            </section>
+          </div>
+        </MotionContentSwap>
       </div>
     </div>
 
@@ -1310,42 +1417,49 @@ onMounted(async () => {
             </div>
           </div>
         </DialogHeader>
-        <div
-          v-if="isLoadingRanking"
-          class="py-10 flex-center"
+        <MotionContentSwap
+          :swap-key="rankingContentSwapKey"
+          variant="fade"
+          :duration="0.2"
+          class="min-w-0"
         >
-          <Spin />
-        </div>
-        <Empty
-          v-else-if="checkInRankingList.length === 0"
-          description="暂无签到排行数据"
-          class="py-8"
-        />
-        <div
-          v-else
-          class="max-h-96 overflow-y-auto divide-y divide-border/60 scrollbar-thin text-xs"
-        >
+          <PageSkeleton
+            v-if="isLoadingRanking"
+            variant="table"
+            :count="6"
+          />
+          <Empty
+            v-else-if="checkInRankingList.length === 0"
+            description="暂无签到排行数据"
+            class="py-8"
+          />
           <div
-            v-for="(item, idx) in checkInRankingList.slice(0, 50)"
-            :key="`${item.ouId ?? item.name}-${idx}`"
-            class="flex-between py-2 px-1"
+            v-else
+            class="max-h-96 overflow-y-auto divide-y divide-border/60 scrollbar-thin text-xs"
           >
-            <div class="flex items-center gap-2.5 min-w-0">
-              <Badge
-                :variant="idx < 3 ? 'warning' : 'outline'"
-                size="xs"
-                class="w-7 justify-center font-mono shrink-0"
-              >
-                {{ idx + 1 }}
-              </Badge>
-              <span class="font-medium text-foreground truncate">{{ item.name }}</span>
-            </div>
-            <div class="flex items-center gap-3 shrink-0 font-mono text-muted-foreground">
-              <span class="text-primary font-semibold">连签 {{ item.consecutiveDays }} 天</span>
-              <span>累计 {{ item.totalCheckInCount }} 次</span>
+            <div
+              v-for="(item, idx) in checkInRankingList.slice(0, 50)"
+              :key="`${item.ouId ?? item.name}-${idx}`"
+              v-reveal="'row'"
+              class="flex-between py-2 px-1"
+            >
+              <div class="flex items-center gap-2.5 min-w-0">
+                <Badge
+                  :variant="idx < 3 ? 'warning' : 'outline'"
+                  size="xs"
+                  class="w-7 justify-center font-mono shrink-0"
+                >
+                  {{ idx + 1 }}
+                </Badge>
+                <span class="font-medium text-foreground truncate">{{ item.name }}</span>
+              </div>
+              <div class="flex items-center gap-3 shrink-0 font-mono text-muted-foreground">
+                <span class="text-primary font-semibold">连签 {{ item.consecutiveDays }} 天</span>
+                <span>累计 {{ item.totalCheckInCount }} 次</span>
+              </div>
             </div>
           </div>
-        </div>
+        </MotionContentSwap>
       </DialogContent>
     </Dialog>
   </div>

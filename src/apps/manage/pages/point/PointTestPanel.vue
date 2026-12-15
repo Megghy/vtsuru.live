@@ -265,7 +265,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <Card>
+  <Card v-reveal="'section'">
     <CardHeader class="p-4 flex flex-row items-center justify-between space-y-0 border-b">
       <CardTitle class="text-sm font-semibold">积分测试系统</CardTitle>
       <Badge variant="secondary">测试账户 OUId: 00000000-0000-0000-0000-000000000000</Badge>

@@ -11,7 +11,7 @@ import BiliLiveReservePanel from '@/domains/live-reserve/BiliLiveReservePanel.vu
 import ScheduleSubscription from '@/domains/schedule/ScheduleSubscription.vue'
 import { SCHEDULE_API_URL } from '@/shared/config'
 import { ScheduleTemplateMap } from '@/domains/templates/templates'
-import { Spin } from '@/shared/ui/spin'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { useMessage } from '@/shared/utils'
 
 const props = defineProps<{
@@ -123,37 +123,49 @@ watch(() => [props.userInfo?.id, selectedTemplate.value.settingName] as const, l
 </script>
 
 <template>
-  <Spin
-    v-if="isLoading"
-    :show="true"
-  />
-  <div
-    v-else
-    class="w-full max-w-[var(--vtsuru-page-max-width,1180px)] mx-auto grid grid-cols-[minmax(0,1fr)] gap-[var(--vtsuru-page-spacing)] min-w-0 pb-5 max-[520px]:pb-3"
-  >
-    <BiliLiveReservePanel
-      v-if="biliReserve.items.length"
-      :items="biliReserve.items"
-      :fetched-at="biliReserve.fetchedAt"
-      :interval-minutes="biliReserve.intervalMinutes"
-      :live-room-url="liveRoomUrl"
-    />
-    <div
-      :data-site-template-isolate="isIndependentScheduleTemplate ? 'true' : undefined"
-      class="min-w-0"
-    >
-      <component
-        :is="selectedTemplate.component"
-        :bili-info="biliInfo"
-        :user-info="userInfo"
-        :data="displayData"
-        v-bind="selectedTemplate.settingName ? { config: currentConfig } : {}"
+  <div class="w-full max-w-[var(--vtsuru-page-max-width,1180px)] mx-auto min-w-0 pb-5 max-[520px]:pb-3">
+    <MotionContentSwap :swap-key="isLoading ? 'loading' : 'ready'">
+      <PageSkeleton
+        v-if="isLoading"
+        variant="schedule"
+        :count="7"
       />
-    </div>
-    <ScheduleSubscription
-      v-if="userInfo?.id"
-      docked
-      :url="`${SCHEDULE_API_URL}${userInfo.id}.ics`"
-    />
+      <div
+        v-else
+        class="w-full grid grid-cols-[minmax(0,1fr)] gap-[var(--vtsuru-page-spacing)] min-w-0"
+      >
+        <div
+          v-if="biliReserve.items.length"
+          v-reveal="'section'"
+          class="min-w-0 empty:hidden"
+        >
+          <BiliLiveReservePanel
+            :items="biliReserve.items"
+            :fetched-at="biliReserve.fetchedAt"
+            :interval-minutes="biliReserve.intervalMinutes"
+            :live-room-url="liveRoomUrl"
+          />
+        </div>
+        <div
+          v-reveal="'section'"
+          :data-site-template-isolate="isIndependentScheduleTemplate ? 'true' : undefined"
+          class="min-w-0"
+        >
+          <component
+            :is="selectedTemplate.component"
+            :bili-info="biliInfo"
+            :user-info="userInfo"
+            :data="displayData"
+            v-bind="selectedTemplate.settingName ? { config: currentConfig } : {}"
+          />
+        </div>
+        <ScheduleSubscription
+          v-if="userInfo?.id"
+          v-reveal="'section'"
+          docked
+          :url="`${SCHEDULE_API_URL}${userInfo.id}.ics`"
+        />
+      </div>
+    </MotionContentSwap>
   </div>
 </template>

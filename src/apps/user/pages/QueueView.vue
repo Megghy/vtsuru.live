@@ -15,6 +15,7 @@ import {
 } from '@/api/generated/queue/queue'
 import { postApiQueueCancelFromWeb } from '@/api/queueExtras'
 import { useObsRealtimeSync } from '@/domains/obs/useObsRealtimeSync'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -39,7 +40,8 @@ const featureEnabled = computed(() => getEnabledUserFunctions(props.userInfo).ha
 const message = useMessage()
 const biliAuth = useBiliAuth()
 
-const isLoading = ref(false)
+const isLoading = ref(Boolean(featureEnabled.value && props.userInfo?.id))
+const hasLoaded = ref(false)
 const isSubmitting = ref(false)
 const prioritizingId = ref<number | null>(null)
 const cancellingId = ref<number | null>(null)
@@ -52,6 +54,8 @@ const isPageActive = ref(true)
 
 const queueList = ref<ResponseQueueModel[]>([])
 const settings = ref<PublicQueueSetting | null>(null)
+const isInitialLoading = computed(() => isLoading.value && !hasLoaded.value && queueList.value.length === 0)
+const isRefreshing = computed(() => isLoading.value && !isInitialLoading.value)
 
 const teamSize = computed(() => Math.max(1, Math.min(20, Math.round(settings.value?.teamSize ?? 1))))
 const isTeamMode = computed(() => teamSize.value > 1)
@@ -160,9 +164,12 @@ async function refreshUserPoints() {
 }
 
 async function fetchQueueState() {
-  const targetId = featureEnabled.value && props.userInfo?.id
-  if (!targetId) return
   const seq = ++queueReqSeq
+  const targetId = featureEnabled.value && props.userInfo?.id
+  if (!targetId) {
+    isLoading.value = false
+    return
+  }
   isLoading.value = true
   try {
     const res = await getApiQueueGetActiveAndSettings({ id: targetId })
@@ -178,6 +185,7 @@ async function fetchQueueState() {
     message.error(`获取排队状态失败: ${err instanceof Error ? err.message : String(err)}`)
   } finally {
     if (seq === queueReqSeq) {
+      hasLoaded.value = true
       isLoading.value = false
     }
   }
@@ -294,8 +302,13 @@ onQueueRealtime('Changed', () => {
 })
 
 watch(
-  () => [featureEnabled.value && props.userInfo?.id, biliAuth.isAuthed] as const,
-  () => {
+  () => [featureEnabled.value ? props.userInfo?.id : undefined, biliAuth.isAuthed] as const,
+  ([nextTargetId], [prevTargetId]) => {
+    if (nextTargetId !== prevTargetId) {
+      queueList.value = []
+      settings.value = null
+      hasLoaded.value = false
+    }
     void fetchQueueState()
     void refreshUserPoints()
   },
@@ -332,7 +345,10 @@ onUnmounted(() => {
     </template>
   </div>
   <div v-else class="max-w-4xl mx-auto space-y-4 py-4 px-2 sm:px-0">
-    <Card class="shadow-xs">
+    <Card
+      v-reveal="'section'"
+      class="shadow-xs"
+    >
       <CardHeader class="pb-3 border-b border-border/60">
         <div class="flex-between flex-wrap gap-3">
           <div class="flex items-center gap-2 flex-wrap">
@@ -459,6 +475,7 @@ onUnmounted(() => {
         <!-- 我的待排位置、插队与自助撤回 -->
         <div
           v-if="myWaitingItems.length > 0"
+          v-reveal="'section'"
           class="rounded-inner border border-primary/30 bg-primary/5 px-3 py-2.5 space-y-2 text-xs"
         >
           <div
@@ -513,211 +530,224 @@ onUnmounted(() => {
       </CardContent>
     </Card>
 
-    <Spin :show="isLoading">
-      <div class="space-y-4">
-        <!-- 正在进行 / 本局车队 -->
-        <Card v-if="progressingItems.length > 0">
-          <CardHeader class="p-3.5 pb-2">
-            <div class="flex-between gap-2">
-              <CardTitle class="text-sm text-emerald-600">
-                {{ isTeamMode ? `本局车队（${progressingItems.length}/${teamSize}）` : '正在进行中' }}
-              </CardTitle>
-              <Badge
-                v-if="progressingItems[0]?.batchNo"
-                variant="success"
-                size="xs"
-              >
-                第 {{ progressingItems[0].batchNo }} 车
-              </Badge>
-            </div>
-          </CardHeader>
-          <CardContent class="p-3.5 pt-0">
-            <div
-              class="grid gap-2"
-              :class="isTeamMode ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'"
-            >
-              <div
-                v-for="item in progressingItems"
-                :key="item.id"
-                class="flex-between flex-wrap gap-2 rounded-inner border border-emerald-500/30 bg-emerald-500/5 px-3 py-2.5"
-              >
-                <div class="flex items-center gap-2.5 min-w-0">
-                  <Badge
-                    variant="success"
-                    class="shrink-0"
-                  >
-                    进行中
-                  </Badge>
-                  <span class="font-semibold text-sm text-foreground truncate">{{
-                    item.user?.name || '未知用户'
-                  }}</span>
-                  <span
-                    v-if="item.content"
-                    class="text-xs text-muted-foreground truncate"
-                  >
-                    {{ item.content }}
-                  </span>
-                </div>
+    <MotionContentSwap :swap-key="isInitialLoading ? 'loading' : 'ready'">
+      <PageSkeleton
+        v-if="isInitialLoading"
+        variant="rows"
+        :count="5"
+      />
+      <Spin
+        v-else
+        :show="isRefreshing"
+      >
+        <div class="space-y-4">
+          <!-- 正在进行 / 本局车队 -->
+          <Card v-if="progressingItems.length > 0">
+            <CardHeader class="p-3.5 pb-2">
+              <div class="flex-between gap-2">
+                <CardTitle class="text-sm text-emerald-600">
+                  {{ isTeamMode ? `本局车队（${progressingItems.length}/${teamSize}）` : '正在进行中' }}
+                </CardTitle>
                 <Badge
-                  variant="outline"
-                  class="shrink-0"
+                  v-if="progressingItems[0]?.batchNo"
+                  variant="success"
+                  size="xs"
                 >
-                  {{ formatFromLabel(item.from) }}
+                  第 {{ progressingItems[0].batchNo }} 车
                 </Badge>
               </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <!-- 等待队列 -->
-        <Card>
-          <CardHeader class="p-3.5 pb-2">
-            <div class="flex-between gap-2">
-              <CardTitle class="text-sm">等待队列 ({{ waitingItems.length }})</CardTitle>
-              <span
-                v-if="isTeamMode && waitingItems.length > 0"
-                class="text-xs text-muted-foreground"
-              >
-                预计 {{ Math.ceil(waitingItems.length / teamSize) }} 车
-              </span>
-            </div>
-          </CardHeader>
-          <CardContent class="p-3.5 pt-0">
-            <!-- 组队模式按车展示 -->
-            <div
-              v-if="waitingItems.length > 0 && isTeamMode"
-              class="space-y-3"
-            >
+            </CardHeader>
+            <CardContent class="p-3.5 pt-0">
               <div
-                v-for="group in waitingCarGroups"
-                :key="`public-car-${group.carNumber}`"
-                class="space-y-2 rounded-inner border p-2.5"
-                :class="group.carNumber === 1 ? 'border-sky-500/35 bg-sky-500/[0.03]' : 'border-border/70'"
+                class="grid gap-2"
+                :class="isTeamMode ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'"
               >
-                <div class="flex items-center gap-2 text-xs">
-                  <Badge
-                    :variant="group.carNumber === 1 ? 'default' : 'secondary'"
-                    size="xs"
-                  >
-                    {{ group.carNumber === 1 ? '下一车准备中' : `第 ${group.carNumber} 车` }}
-                  </Badge>
-                  <span class="text-muted-foreground font-mono tabular-nums">
-                    {{ group.items.length }} / {{ teamSize }} 人
-                  </span>
-                </div>
-
-                <div class="space-y-1.5">
-                  <div
-                    v-for="(item, localIdx) in group.items"
-                    :key="item.id"
-                    class="grid grid-cols-1 sm:grid-cols-[13rem_minmax(0,1fr)_auto] items-center gap-2 rounded-inner border border-border bg-background px-3 py-2 text-xs"
-                  >
-                    <div class="flex items-center gap-2.5 min-w-0">
-                      <span
-                        class="inline-flex-center size-6 rounded-full bg-primary/10 text-primary font-mono font-bold shrink-0"
-                      >
-                        {{ group.startIndex + localIdx + 1 }}
-                      </span>
-                      <span class="font-medium text-foreground truncate">{{ item.user?.name || '未知用户' }}</span>
-                    </div>
-
-                    <div class="flex items-center gap-1.5 min-w-0 flex-wrap sm:flex-nowrap">
-                      <Badge
-                        v-if="(item.priorityLevel ?? 0) > 0"
-                        variant="warning"
-                        size="xs"
-                        class="shrink-0"
-                      >
-                        插队
-                      </Badge>
-                      <Badge
-                        v-if="(item.pointCost ?? 0) > 0"
-                        variant="secondary"
-                        size="xs"
-                        class="shrink-0"
-                      >
-                        {{ item.pointCost }} 积分
-                      </Badge>
-                      <span
-                        v-if="item.content"
-                        class="text-muted-foreground truncate min-w-0"
-                      >
-                        「{{ item.content }}」
-                      </span>
-                    </div>
-
+                <div
+                  v-for="item in progressingItems"
+                  :key="item.id"
+                  v-reveal="'card'"
+                  class="flex-between flex-wrap gap-2 rounded-inner border border-emerald-500/30 bg-emerald-500/5 px-3 py-2.5"
+                >
+                  <div class="flex items-center gap-2.5 min-w-0">
                     <Badge
-                      variant="outline"
-                      size="xs"
-                      class="shrink-0 justify-self-start sm:justify-self-end"
+                      variant="success"
+                      class="shrink-0"
                     >
-                      {{ formatFromLabel(item.from) }}
+                      进行中
                     </Badge>
+                    <span class="font-semibold text-sm text-foreground truncate">{{
+                      item.user?.name || '未知用户'
+                    }}</span>
+                    <span
+                      v-if="item.content"
+                      class="text-xs text-muted-foreground truncate"
+                    >
+                      {{ item.content }}
+                    </span>
+                  </div>
+                  <Badge
+                    variant="outline"
+                    class="shrink-0"
+                  >
+                    {{ formatFromLabel(item.from) }}
+                  </Badge>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <!-- 等待队列 -->
+          <Card>
+            <CardHeader class="p-3.5 pb-2">
+              <div class="flex-between gap-2">
+                <CardTitle class="text-sm">等待队列 ({{ waitingItems.length }})</CardTitle>
+                <span
+                  v-if="isTeamMode && waitingItems.length > 0"
+                  class="text-xs text-muted-foreground"
+                >
+                  预计 {{ Math.ceil(waitingItems.length / teamSize) }} 车
+                </span>
+              </div>
+            </CardHeader>
+            <CardContent class="p-3.5 pt-0">
+              <!-- 组队模式按车展示 -->
+              <div
+                v-if="waitingItems.length > 0 && isTeamMode"
+                class="space-y-3"
+              >
+                <div
+                  v-for="group in waitingCarGroups"
+                  :key="`public-car-${group.carNumber}`"
+                  v-reveal="'row'"
+                  class="space-y-2 rounded-inner border p-2.5"
+                  :class="group.carNumber === 1 ? 'border-sky-500/35 bg-sky-500/[0.03]' : 'border-border/70'"
+                >
+                  <div class="flex items-center gap-2 text-xs">
+                    <Badge
+                      :variant="group.carNumber === 1 ? 'default' : 'secondary'"
+                      size="xs"
+                    >
+                      {{ group.carNumber === 1 ? '下一车准备中' : `第 ${group.carNumber} 车` }}
+                    </Badge>
+                    <span class="text-muted-foreground font-mono tabular-nums">
+                      {{ group.items.length }} / {{ teamSize }} 人
+                    </span>
+                  </div>
+
+                  <div class="space-y-1.5">
+                    <div
+                      v-for="(item, localIdx) in group.items"
+                      :key="item.id"
+                      class="grid grid-cols-1 sm:grid-cols-[13rem_minmax(0,1fr)_auto] items-center gap-2 rounded-inner border border-border bg-background px-3 py-2 text-xs"
+                    >
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        <span
+                          class="inline-flex-center size-6 rounded-full bg-primary/10 text-primary font-mono font-bold shrink-0"
+                        >
+                          {{ group.startIndex + localIdx + 1 }}
+                        </span>
+                        <span class="font-medium text-foreground truncate">{{ item.user?.name || '未知用户' }}</span>
+                      </div>
+
+                      <div class="flex items-center gap-1.5 min-w-0 flex-wrap sm:flex-nowrap">
+                        <Badge
+                          v-if="(item.priorityLevel ?? 0) > 0"
+                          variant="warning"
+                          size="xs"
+                          class="shrink-0"
+                        >
+                          插队
+                        </Badge>
+                        <Badge
+                          v-if="(item.pointCost ?? 0) > 0"
+                          variant="secondary"
+                          size="xs"
+                          class="shrink-0"
+                        >
+                          {{ item.pointCost }} 积分
+                        </Badge>
+                        <span
+                          v-if="item.content"
+                          class="text-muted-foreground truncate min-w-0"
+                        >
+                          「{{ item.content }}」
+                        </span>
+                      </div>
+
+                      <Badge
+                        variant="outline"
+                        size="xs"
+                        class="shrink-0 justify-self-start sm:justify-self-end"
+                      >
+                        {{ formatFromLabel(item.from) }}
+                      </Badge>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
 
-            <!-- 单人模式 -->
-            <div
-              v-else-if="waitingItems.length > 0"
-              class="space-y-2"
-            >
+              <!-- 单人模式 -->
               <div
-                v-for="(item, idx) in waitingItems"
-                :key="item.id"
-                class="grid grid-cols-1 sm:grid-cols-[13rem_minmax(0,1fr)_auto] items-center gap-2 rounded-inner border border-border px-3 py-2.5 text-xs"
+                v-else-if="waitingItems.length > 0"
+                class="space-y-2"
               >
-                <div class="flex items-center gap-2.5 min-w-0">
-                  <span
-                    class="inline-flex-center size-6 rounded-full bg-primary/10 text-primary font-mono font-bold shrink-0"
-                  >
-                    {{ idx + 1 }}
-                  </span>
-                  <span class="font-medium text-foreground truncate">{{ item.user?.name || '未知用户' }}</span>
-                </div>
-
-                <div class="flex items-center gap-1.5 min-w-0 flex-wrap sm:flex-nowrap">
-                  <Badge
-                    v-if="(item.priorityLevel ?? 0) > 0"
-                    variant="warning"
-                    size="xs"
-                    class="shrink-0"
-                  >
-                    插队
-                  </Badge>
-                  <Badge
-                    v-if="(item.pointCost ?? 0) > 0"
-                    variant="secondary"
-                    size="xs"
-                    class="shrink-0"
-                  >
-                    {{ item.pointCost }} 积分
-                  </Badge>
-                  <span
-                    v-if="item.content"
-                    class="text-muted-foreground truncate min-w-0"
-                  >
-                    「{{ item.content }}」
-                  </span>
-                </div>
-
-                <Badge
-                  variant="outline"
-                  size="xs"
-                  class="shrink-0 justify-self-start sm:justify-self-end"
+                <div
+                  v-for="(item, idx) in waitingItems"
+                  :key="item.id"
+                  v-reveal="'row'"
+                  class="grid grid-cols-1 sm:grid-cols-[13rem_minmax(0,1fr)_auto] items-center gap-2 rounded-inner border border-border px-3 py-2.5 text-xs"
                 >
-                  {{ formatFromLabel(item.from) }}
-                </Badge>
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span
+                      class="inline-flex-center size-6 rounded-full bg-primary/10 text-primary font-mono font-bold shrink-0"
+                    >
+                      {{ idx + 1 }}
+                    </span>
+                    <span class="font-medium text-foreground truncate">{{ item.user?.name || '未知用户' }}</span>
+                  </div>
+
+                  <div class="flex items-center gap-1.5 min-w-0 flex-wrap sm:flex-nowrap">
+                    <Badge
+                      v-if="(item.priorityLevel ?? 0) > 0"
+                      variant="warning"
+                      size="xs"
+                      class="shrink-0"
+                    >
+                      插队
+                    </Badge>
+                    <Badge
+                      v-if="(item.pointCost ?? 0) > 0"
+                      variant="secondary"
+                      size="xs"
+                      class="shrink-0"
+                    >
+                      {{ item.pointCost }} 积分
+                    </Badge>
+                    <span
+                      v-if="item.content"
+                      class="text-muted-foreground truncate min-w-0"
+                    >
+                      「{{ item.content }}」
+                    </span>
+                  </div>
+
+                  <Badge
+                    variant="outline"
+                    size="xs"
+                    class="shrink-0 justify-self-start sm:justify-self-end"
+                  >
+                    {{ formatFromLabel(item.from) }}
+                  </Badge>
+                </div>
               </div>
-            </div>
-            <Empty
-              v-else
-              description="当前暂无等待排队的观众"
-            />
-          </CardContent>
-        </Card>
-      </div>
-    </Spin>
+              <Empty
+                v-else
+                description="当前暂无等待排队的观众"
+              />
+            </CardContent>
+          </Card>
+        </div>
+      </Spin>
+    </MotionContentSwap>
   </div>
 </template>

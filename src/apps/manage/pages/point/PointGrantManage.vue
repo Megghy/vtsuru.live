@@ -50,7 +50,7 @@ import { NumberField } from '@/shared/ui/number-field'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { SettingRow } from '@/shared/ui/setting-row'
-import { Spin } from '@/shared/ui/spin'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Switch } from '@/shared/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
@@ -74,6 +74,7 @@ const emit = defineEmits<{
 
 const rules = ref<GrantRuleModel[]>([])
 const loadingRules = ref(false)
+const hasLoadedRules = ref(false)
 
 const grantsData = ref<OwnerGrantListResponse>({
   items: [],
@@ -83,6 +84,7 @@ const grantsData = ref<OwnerGrantListResponse>({
   failedCount: 0,
 })
 const loadingGrants = ref(false)
+const hasLoadedGrants = ref(false)
 const statusFilter = ref<string>('all')
 const sourceFilter = ref<string>('all')
 const keyword = ref('')
@@ -194,6 +196,7 @@ async function loadRules() {
     toast.error(err instanceof Error ? err.message : '获取自动发放规则失败')
   } finally {
     loadingRules.value = false
+    hasLoadedRules.value = true
   }
 }
 
@@ -214,6 +217,7 @@ async function loadGrants(resetPage = false) {
     toast.error(err instanceof Error ? err.message : '获取发放记录失败')
   } finally {
     loadingGrants.value = false
+    hasLoadedGrants.value = true
   }
 }
 
@@ -435,7 +439,7 @@ onMounted(() => {
   <div class="space-y-4">
     <!-- 顶部概览与操作栏 -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-      <div class="p-3 rounded-lg border border-border/80 bg-card flex-between">
+      <div v-reveal="'pop'" class="p-3 rounded-lg border border-border/80 bg-card flex-between">
         <div>
           <p class="text-[11px] text-muted-foreground">待观众领取</p>
           <p class="text-lg font-semibold text-foreground tabular-nums mt-0.5">{{ grantsData.unclaimedCount }}</p>
@@ -445,7 +449,7 @@ onMounted(() => {
         </div>
       </div>
 
-      <div class="p-3 rounded-lg border border-border/80 bg-card flex-between">
+      <div v-reveal="'pop'" class="p-3 rounded-lg border border-border/80 bg-card flex-between">
         <div>
           <p class="text-[11px] text-muted-foreground">已领取转订单</p>
           <p class="text-lg font-semibold text-foreground tabular-nums mt-0.5">{{ grantsData.claimedCount }}</p>
@@ -455,7 +459,7 @@ onMounted(() => {
         </div>
       </div>
 
-      <div class="p-3 rounded-lg border border-border/80 bg-card flex-between">
+      <div v-reveal="'pop'" class="p-3 rounded-lg border border-border/80 bg-card flex-between">
         <div>
           <p class="text-[11px] text-muted-foreground">发放失败（待补发）</p>
           <p class="text-lg font-semibold text-foreground tabular-nums mt-0.5">{{ grantsData.failedCount }}</p>
@@ -467,7 +471,7 @@ onMounted(() => {
     </div>
 
     <!-- 区 1：上舰自动发放规则 -->
-    <Card>
+    <Card v-reveal="'section'">
       <CardHeader class="py-3 px-4 flex-between flex-row space-y-0 border-b border-border/60">
         <div class="space-y-0.5">
           <CardTitle class="text-xs font-semibold flex items-center gap-1.5">
@@ -494,9 +498,19 @@ onMounted(() => {
       </CardHeader>
 
       <CardContent class="p-4">
-        <Spin :show="loadingRules">
+        <MotionContentSwap
+          :swap-key="loadingRules && !hasLoadedRules ? 'loading' : 'ready'"
+          variant="fade"
+        >
+          <PageSkeleton
+            v-if="loadingRules && !hasLoadedRules"
+            variant="cards"
+            :columns="2"
+            :count="2"
+          />
+
           <Empty
-            v-if="rules.length === 0"
+            v-else-if="rules.length === 0"
             description="暂未配置上舰自动发放规则，可点击右上角新建规则或使用手动定向发放"
           />
 
@@ -507,6 +521,7 @@ onMounted(() => {
             <div
               v-for="rule in rules"
               :key="rule.id"
+              v-reveal="'card'"
               class="p-3 rounded-lg border border-border/80 bg-muted/15 flex flex-col gap-2.5"
               :class="{ 'opacity-60': !rule.enabled }"
             >
@@ -598,12 +613,12 @@ onMounted(() => {
               </div>
             </div>
           </div>
-        </Spin>
+        </MotionContentSwap>
       </CardContent>
     </Card>
 
     <!-- 区 2：发放记录 -->
-    <Card>
+    <Card v-reveal="'section'">
       <CardHeader class="py-3 px-4 flex-between flex-row flex-wrap gap-2 space-y-0 border-b border-border/60">
         <CardTitle class="text-xs font-semibold">发放记录</CardTitle>
 
@@ -668,9 +683,18 @@ onMounted(() => {
       </CardHeader>
 
       <CardContent class="p-0">
-        <Spin :show="loadingGrants">
+        <MotionContentSwap
+          :swap-key="loadingGrants && !hasLoadedGrants ? 'loading' : 'ready'"
+          variant="fade"
+        >
+          <PageSkeleton
+            v-if="loadingGrants && !hasLoadedGrants"
+            variant="table"
+            class="p-4"
+          />
+
           <div
-            v-if="grantsData.items.length === 0"
+            v-else-if="grantsData.items.length === 0"
             class="py-12"
           >
             <Empty description="暂无符合条件的发放记录" />
@@ -695,6 +719,7 @@ onMounted(() => {
                 <TableRow
                   v-for="row in grantsData.items"
                   :key="row.id"
+                  v-reveal="'row'"
                 >
                   <TableCell>
                     <div class="flex flex-col gap-0.5 min-w-32">
@@ -841,7 +866,7 @@ onMounted(() => {
               </Button>
             </div>
           </div>
-        </Spin>
+        </MotionContentSwap>
       </CardContent>
     </Card>
 

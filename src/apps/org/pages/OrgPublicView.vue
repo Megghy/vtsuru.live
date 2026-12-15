@@ -5,12 +5,12 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { unwrapOk } from '@/api/query'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
 import { Empty } from '@/shared/ui/empty'
-import { Spin } from '@/shared/ui/spin'
 
 import { getPublicOrgPage } from '../api'
 import OrgUserAvatar from '../components/OrgUserAvatar.vue'
@@ -96,38 +96,48 @@ watch(slugParam, () => void load(), { immediate: true })
 <template>
   <div class="min-h-screen bg-background text-foreground">
     <!-- 加载与异常态 -->
-    <div
-      v-if="loading"
-      class="min-h-[60vh] flex-center"
+    <MotionContentSwap
+      :swap-key="loading ? 'loading' : error || !page ? 'error' : 'ready'"
+      variant="fade"
     >
-      <Spin />
-    </div>
+      <div
+        v-if="loading"
+        class="max-w-6xl mx-auto px-4 sm:px-6 py-8"
+      >
+        <PageSkeleton
+          variant="detail"
+          :count="4"
+        />
+      </div>
 
-    <div
-      v-else-if="error || !page"
-      class="max-w-lg mx-auto px-4 py-20"
-    >
-      <Alert variant="destructive">
-        <AlertTitle>无法打开该公开页</AlertTitle>
-        <AlertDescription class="space-y-3 mt-1">
-          <p class="m-0">{{ error || '页面不存在' }}</p>
-          <Button
-            size="xs"
-            variant="outline"
-            @click="router.push('/')"
-          >
-            返回首页
-          </Button>
-        </AlertDescription>
-      </Alert>
-    </div>
+      <div
+        v-else-if="error || !page"
+        class="max-w-lg mx-auto px-4 py-20"
+      >
+        <Alert variant="destructive">
+          <AlertTitle>无法打开该公开页</AlertTitle>
+          <AlertDescription class="space-y-3 mt-1">
+            <p class="m-0">{{ error || '页面不存在' }}</p>
+            <Button
+              size="xs"
+              variant="outline"
+              @click="router.push('/')"
+            >
+              返回首页
+            </Button>
+          </AlertDescription>
+        </Alert>
+      </div>
 
-    <div
-      v-else
-      class="pb-16"
-    >
-      <!-- 顶部横幅与社团名片 -->
-      <section class="relative border-b border-border/70 bg-card overflow-hidden">
+      <div
+        v-else
+        class="pb-16"
+      >
+        <!-- 顶部横幅与社团名片 -->
+        <section
+          v-reveal="'section'"
+          class="relative border-b border-border/70 bg-card overflow-hidden"
+        >
         <div
           v-if="page.bannerUrl"
           class="h-40 sm:h-56 w-full relative overflow-hidden bg-muted"
@@ -227,6 +237,7 @@ watch(slugParam, () => void load(), { immediate: true })
         <!-- 正在直播高亮带 -->
         <section
           v-if="page.showPublicLiveStatus && liveStreamers.length > 0"
+          v-reveal="'section'"
           class="space-y-3"
         >
           <div class="flex items-center gap-2">
@@ -239,6 +250,7 @@ watch(slugParam, () => void load(), { immediate: true })
             <Card
               v-for="s in liveStreamers"
               :key="s.id"
+              v-reveal="'card'"
               class="overflow-hidden hover:border-emerald-500/50 transition-colors"
             >
               <div class="relative aspect-video bg-muted overflow-hidden">
@@ -312,7 +324,10 @@ watch(slugParam, () => void load(), { immediate: true })
         </section>
 
         <!-- 成员阵容 -->
-        <section class="space-y-3">
+        <section
+          v-reveal="'section'"
+          class="space-y-3"
+        >
           <div class="flex-between gap-3 flex-wrap">
             <div class="flex items-center gap-2">
               <Users class="size-4 text-primary" />
@@ -361,6 +376,7 @@ watch(slugParam, () => void load(), { immediate: true })
             <Card
               v-for="s in filteredStreamers"
               :key="s.id"
+              v-reveal="'card'"
               class="p-3.5 flex flex-col justify-between gap-3 hover:border-primary/40 transition-colors min-w-0"
             >
               <div class="flex items-start gap-3 min-w-0">
@@ -440,6 +456,7 @@ watch(slugParam, () => void load(), { immediate: true })
         <!-- 本周联合日程 -->
         <section
           v-if="page.showPublicSchedule"
+          v-reveal="'section'"
           class="space-y-3"
         >
           <div class="flex-between gap-2 flex-wrap">
@@ -456,6 +473,7 @@ watch(slugParam, () => void load(), { immediate: true })
             <Card
               v-for="(date, idx) in weekDates"
               :key="idx"
+              v-reveal="'card'"
               class="flex flex-col min-w-0"
               :class="format(date, 'yyyy-MM-dd') === todayKey ? 'border-primary/60 bg-primary/5' : ''"
             >
@@ -510,5 +528,6 @@ watch(slugParam, () => void load(), { immediate: true })
         </section>
       </main>
     </div>
+    </MotionContentSwap>
   </div>
 </template>

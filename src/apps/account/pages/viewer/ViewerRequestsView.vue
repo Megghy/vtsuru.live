@@ -14,6 +14,7 @@ import {
   type MySongRequestItem,
 } from '@/api/viewer-records'
 import AccountPageHeader from '@/apps/account/components/AccountPageHeader.vue'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -23,7 +24,6 @@ import { Input } from '@/shared/ui/input'
 import { Pagination } from '@/shared/ui/pagination'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { Skeleton } from '@/shared/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { toast } from '@/shared/utils'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
@@ -348,32 +348,32 @@ onMounted(() => {
           </div>
         </Card>
 
-        <div
-          v-if="songLoading && songItems.length === 0"
-          class="space-y-2.5"
+        <MotionContentSwap
+          :swap-key="songLoading && songItems.length === 0 ? 'loading' : songItems.length === 0 ? 'empty' : 'ready'"
+          variant="fade"
         >
-          <Skeleton
-            v-for="i in 4"
-            :key="i"
-            class="h-20 rounded-lg"
+          <PageSkeleton
+            v-if="songLoading && songItems.length === 0"
+            variant="rows"
+            :count="4"
           />
-        </div>
 
-        <Empty
-          v-else-if="songItems.length === 0"
-          description="暂无点播记录"
-          class="py-12 rounded-lg border border-dashed border-border"
-        />
+          <Empty
+            v-else-if="songItems.length === 0"
+            description="暂无点播记录"
+            class="py-12 rounded-lg border border-dashed border-border"
+          />
 
-        <div
-          v-else
-          class="space-y-2.5"
-        >
-          <Card
-            v-for="item in songItems"
-            :key="item.id"
-            class="p-3.5 flex flex-col sm:flex-row sm:items-center gap-3"
+          <div
+            v-else
+            class="space-y-2.5"
           >
+            <Card
+              v-for="item in songItems"
+              :key="item.id"
+              v-reveal="'row'"
+              class="p-3.5 flex flex-col sm:flex-row sm:items-center gap-3"
+            >
             <div class="flex items-start gap-3 flex-1 min-w-0">
               <Avatar class="size-9 shrink-0">
                 <AvatarImage :src="item.owner.faceUrl || ''" />
@@ -476,6 +476,7 @@ onMounted(() => {
             />
           </div>
         </div>
+        </MotionContentSwap>
       </TabsContent>
 
       <!-- 排队记录 -->
@@ -510,20 +511,18 @@ onMounted(() => {
           </div>
         </Card>
 
-        <div
-          v-if="queueLoading && queueItems.length === 0"
-          class="space-y-2.5"
+        <MotionContentSwap
+          :swap-key="queueLoading && queueItems.length === 0 ? 'loading' : filteredQueueItems.length === 0 ? 'empty' : 'ready'"
+          variant="fade"
         >
-          <Skeleton
-            v-for="i in 4"
-            :key="i"
-            class="h-20 rounded-lg"
+          <PageSkeleton
+            v-if="queueLoading && queueItems.length === 0"
+            variant="rows"
+            :count="4"
           />
-        </div>
 
-        <template v-else>
           <Empty
-            v-if="filteredQueueItems.length === 0"
+            v-else-if="filteredQueueItems.length === 0"
             :description="queueItems.length === 0 ? '暂无排队记录' : '当前页没有匹配的排队记录'"
             class="py-12 rounded-lg border border-dashed border-border"
           />
@@ -535,6 +534,7 @@ onMounted(() => {
           <Card
             v-for="item in filteredQueueItems"
             :key="item.id"
+            v-reveal="'row'"
             class="p-3.5 flex flex-col sm:flex-row sm:items-center gap-3"
           >
             <div class="flex items-start gap-3 flex-1 min-w-0">
@@ -637,7 +637,6 @@ onMounted(() => {
               </Button>
             </div>
           </Card>
-          </div>
 
           <div
             v-if="queueTotal > queuePageSize"
@@ -650,7 +649,8 @@ onMounted(() => {
               @update:page="loadQueues"
             />
           </div>
-        </template>
+          </div>
+        </MotionContentSwap>
       </TabsContent>
     </Tabs>
   </div>

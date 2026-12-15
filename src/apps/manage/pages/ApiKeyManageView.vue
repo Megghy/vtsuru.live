@@ -39,7 +39,7 @@ import { Empty } from '@/shared/ui/empty'
 import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { Skeleton } from '@/shared/ui/skeleton'
+import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { getApiBaseUrl } from '@/shared/config'
 import { copyToClipboard } from '@/shared/utils'
 
@@ -215,7 +215,7 @@ function keyStatus(item: ApiKeyItem) {
       </AlertDescription>
     </Alert>
 
-    <Card>
+    <Card v-reveal="'section'">
       <CardHeader class="flex-row items-center justify-between gap-2 space-y-0">
         <div class="flex items-center gap-2">
           <KeyRound class="size-4 text-primary" />
@@ -223,31 +223,31 @@ function keyStatus(item: ApiKeyItem) {
         </div>
       </CardHeader>
       <CardContent>
-        <div
-          v-if="loading"
-          class="space-y-2.5"
+        <MotionContentSwap
+          :swap-key="loading && keys.length === 0 ? 'loading' : 'ready'"
+          variant="fade"
         >
-          <Skeleton
-            v-for="n in 3"
-            :key="n"
-            class="h-16 w-full"
+          <PageSkeleton
+            v-if="loading && keys.length === 0"
+            variant="rows"
+            :count="3"
           />
-        </div>
 
-        <Empty
-          v-else-if="keys.length === 0"
-          description="暂未创建 API Key，点击上方按钮即可新建"
-        />
+          <Empty
+            v-else-if="keys.length === 0"
+            description="暂未创建 API Key，点击上方按钮即可新建"
+          />
 
-        <div
-          v-else
-          class="space-y-2.5"
-        >
           <div
-            v-for="item in keys"
-            :key="item.id"
-            class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg border border-border bg-muted/20"
+            v-else
+            class="space-y-2.5"
           >
+            <div
+              v-for="item in keys"
+              :key="item.id"
+              v-reveal="'row'"
+              class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg border border-border bg-muted/20"
+            >
             <div class="space-y-1.5 min-w-0">
               <div class="flex items-center gap-2 flex-wrap">
                 <span class="text-sm font-medium text-foreground truncate">{{ item.name }}</span>
@@ -309,7 +309,8 @@ function keyStatus(item: ApiKeyItem) {
               </AlertDialog>
             </div>
           </div>
-        </div>
+          </div>
+        </MotionContentSwap>
       </CardContent>
     </Card>
 

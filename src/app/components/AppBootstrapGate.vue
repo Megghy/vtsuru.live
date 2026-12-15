@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 
-import { isLoadingAccount, useAccount } from '@/api/account'
+import { isDevAutoLoginSuppressed, isLoadingAccount, useAccount } from '@/api/account'
 import { cookie } from '@/api/auth'
 import { useLoadingBarStore } from '@/app/store/useLoadingBarStore'
 import BrandLoader from '@/shared/components/BrandLoader.vue'
@@ -25,15 +25,59 @@ const routeLayout = computed(() =>
   ),
 )
 
-const isTransparentRoute = computed(() => routeLayout.value === 'obs' || Boolean(route.meta.transparent))
+const isTransparentRoute = computed(() => {
+  if (route.matched.length === 0) {
+    return typeof document !== 'undefined' && document.documentElement.classList.contains('transparent-shell')
+  }
+  return routeLayout.value === 'obs' || Boolean(route.meta.transparent)
+})
 
-// 仅在显式携带 token 登录，或进入依赖站内账号会话的工作台布局时阻塞等待账号回包；
+const isWorkspaceRoute = computed(() => {
+  if (route.matched.length > 0) {
+    if (route.name === 'live-dashboard') return true
+    return routeLayout.value === 'manage' || routeLayout.value === 'client' || routeLayout.value === 'open-live'
+  }
+  if (typeof window === 'undefined') return false
+  const pathname = window.location.pathname
+  if (pathname === '/org/join') return false
+  return (
+    pathname === '/manage' ||
+    pathname.startsWith('/manage/') ||
+    pathname === '/org' ||
+    pathname.startsWith('/org/') ||
+    pathname === '/client' ||
+    pathname.startsWith('/client/') ||
+    pathname === '/open-live' ||
+    pathname.startsWith('/open-live/') ||
+    pathname === '/live-dashboard'
+  )
+})
+
+const hasAuthQueryToken = computed(() => {
+  if (!route.query.token) return false
+  if (route.matched.length > 0) {
+    return route.name !== 'join' && route.name !== 'org-join'
+  }
+  if (typeof window === 'undefined') return true
+  return window.location.pathname !== '/join' && window.location.pathname !== '/org/join'
+})
+
+const hasPendingDevAutoLogin = computed(
+  () =>
+    import.meta.env.DEV &&
+    !isDevAutoLoginSuppressed() &&
+    Boolean(
+      import.meta.env.VITE_DEV_LOGIN_TOKEN?.trim() ||
+        (import.meta.env.VITE_DEV_LOGIN_NAME?.trim() && import.meta.env.VITE_DEV_LOGIN_PASSWORD),
+    ),
+)
+
+// 仅在显式携带账号 token 登录，或进入依赖站内账号会话的工作台布局时阻塞等待账号回包；
 // 公开主页（/@:id）、首页、文档、商店及 OBS 浮层直接渲染，不因已登录 cookie 串行等待鉴权而白屏。
 const requiresAccountGate = computed(() => {
-  if (route.query.token) return true
-  if (!cookie.value?.cookie) return false
-  if (route.name === 'live-dashboard') return true
-  return routeLayout.value === 'manage' || routeLayout.value === 'client' || routeLayout.value === 'open-live'
+  if (hasAuthQueryToken.value) return true
+  if (!cookie.value?.cookie && !hasPendingDevAutoLogin.value) return false
+  return isWorkspaceRoute.value
 })
 
 const shouldWaitAccount = computed(() => requiresAccountGate.value && isLoadingAccount.value && !(accountInfo.value.id > 0))

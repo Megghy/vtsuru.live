@@ -123,7 +123,10 @@ const poolCountBadge = computed(() => {
 <template>
   <div class="flex flex-col gap-3.5 client-readable pb-8">
     <!-- 标头卡片 -->
-    <Card class="p-3">
+    <Card
+      v-reveal="'section'"
+      class="p-3"
+    >
       <ClientPageHeader
         title="账号与凭据"
         description="统一管理主播 B 站主凭据、自动化多账号池以及本地音乐平台账号凭据"
@@ -164,6 +167,7 @@ const poolCountBadge = computed(() => {
 
     <Alert
       v-if="!inTauri"
+      v-reveal="'fade'"
       variant="warning"
       size="sm"
     >
@@ -209,6 +213,7 @@ const poolCountBadge = computed(() => {
         class="pt-3 space-y-3 mt-0"
       >
         <div
+          v-reveal="'fade'"
           class="p-3 bg-muted/40 rounded-lg border border-border/60 text-xs text-muted-foreground flex items-center justify-between"
         >
           <div>
@@ -224,7 +229,10 @@ const poolCountBadge = computed(() => {
           </Badge>
         </div>
 
-        <FetcherLoginCard class="client-readable" />
+        <FetcherLoginCard
+          v-reveal="'section'"
+          class="client-readable"
+        />
       </TabsContent>
 
       <!-- Tab 2: 多账号管理池 -->
@@ -233,6 +241,7 @@ const poolCountBadge = computed(() => {
         class="pt-3 space-y-3 mt-0"
       >
         <div
+          v-reveal="'fade'"
           class="p-3 bg-muted/40 rounded-lg border border-border/60 text-xs text-muted-foreground flex items-center justify-between"
         >
           <div>
@@ -248,7 +257,7 @@ const poolCountBadge = computed(() => {
           </Badge>
         </div>
 
-        <BiliAccountManagerCard />
+        <BiliAccountManagerCard v-reveal="'section'" />
       </TabsContent>
 
       <!-- Tab 3: 音乐平台凭据 -->
@@ -257,6 +266,7 @@ const poolCountBadge = computed(() => {
         class="pt-3 space-y-3 mt-0"
       >
         <div
+          v-reveal="'fade'"
           class="p-3 bg-muted/40 rounded-lg border border-border/60 text-xs text-muted-foreground flex items-center justify-between"
         >
           <div>
@@ -272,7 +282,7 @@ const poolCountBadge = computed(() => {
           </Badge>
         </div>
 
-        <NeteaseAccountCard />
+        <NeteaseAccountCard v-reveal="'section'" />
       </TabsContent>
     </Tabs>
   </div>

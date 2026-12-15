@@ -204,7 +204,10 @@ function refreshModels() {
       </Alert>
 
       <!-- 已连接顶部状态条：模型切换 + 实时指标 + 常驻应急快捷操作 -->
-      <Card v-else-if="vts.connected">
+      <Card
+        v-else-if="vts.connected"
+        v-reveal="'pop'"
+      >
         <CardContent class="p-3 flex items-center justify-between gap-3 flex-wrap">
           <div class="flex items-center gap-2 flex-wrap">
             <div class="flex items-center gap-1.5">
@@ -420,7 +423,7 @@ function refreshModels() {
           value="deck"
           class="pt-3"
         >
-          <VtsDeck />
+          <VtsDeck v-reveal="'section'" />
         </TabsContent>
 
         <!-- 控制与编排：子导航避免纵向堆叠过长 -->
@@ -472,6 +475,7 @@ function refreshModels() {
               class="pt-3"
             >
               <VtsHotkeyBoard
+                v-reveal="'section'"
                 :hotkeys="vts.hotkeys"
                 :model-name="vts.currentModelName"
                 :disabled="!vts.connected"
@@ -484,28 +488,28 @@ function refreshModels() {
               value="macros"
               class="pt-3"
             >
-              <VtsMacroPanel />
+              <VtsMacroPanel v-reveal="'section'" />
             </TabsContent>
 
             <TabsContent
               value="presets"
               class="pt-3"
             >
-              <VtsPresetPanel />
+              <VtsPresetPanel v-reveal="'section'" />
             </TabsContent>
 
             <TabsContent
               value="effects"
               class="pt-3"
             >
-              <VtsVisualEffectsPanel />
+              <VtsVisualEffectsPanel v-reveal="'section'" />
             </TabsContent>
 
             <TabsContent
               value="quick"
               class="pt-3"
             >
-              <VtsQuickToolsPanel />
+              <VtsQuickToolsPanel v-reveal="'section'" />
             </TabsContent>
           </Tabs>
         </TabsContent>
@@ -515,8 +519,8 @@ function refreshModels() {
           value="items"
           class="pt-3 space-y-3"
         >
-          <VtsItemPanel />
-          <VtsParameterPanel />
+          <VtsItemPanel v-reveal="'section'" />
+          <VtsParameterPanel v-reveal="'section'" />
         </TabsContent>
 
         <!-- 设置与联动 -->
@@ -525,13 +529,14 @@ function refreshModels() {
           class="pt-3 space-y-3"
         >
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-            <VtsConnectionCard />
-            <VtsPanicPanel />
+            <VtsConnectionCard v-reveal="'card'" />
+            <VtsPanicPanel v-reveal="'card'" />
           </div>
 
-          <VtsObsLinkPanel />
+          <VtsObsLinkPanel v-reveal="'section'" />
 
           <Accordion
+            v-reveal="'section'"
             type="multiple"
             :default-value="['profiles']"
             class="border border-border rounded-md px-3 bg-card"
@@ -577,6 +582,7 @@ function refreshModels() {
                   <div
                     v-for="a in linkedAutoActions"
                     :key="a.id"
+                    v-reveal="'row'"
                     class="flex items-center gap-2 p-2 rounded-md border border-border bg-muted/20"
                   >
                     <Badge

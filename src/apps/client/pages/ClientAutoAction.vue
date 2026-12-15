@@ -46,6 +46,7 @@ import { useBiliAccountManager } from '@/apps/client/store/useBiliAccountManager
 import { useBiliCookie } from '@/apps/client/store/useBiliCookie'
 import { useBiliFunction } from '@/apps/client/store/useBiliFunction'
 import AssistantTriggerButton from '@/domains/assistant/components/AssistantTriggerButton.vue'
+import { MotionContentSwap } from '@/shared/motion'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -780,6 +781,7 @@ function handleJumpToCheckInRules(trigger: TriggerType) {
             <!-- 特定触发器分类总开关横条 -->
             <div
               v-if="activeTriggerType"
+              v-reveal="'fade'"
               class="flex items-center justify-between gap-3 flex-wrap rounded-lg border bg-muted/20 px-3.5 py-2.5"
             >
               <div class="flex items-center gap-2.5 min-w-0">
@@ -868,15 +870,22 @@ function handleJumpToCheckInRules(trigger: TriggerType) {
               </span>
             </div>
 
-            <!-- 规则列表 -->
-            <div
-              v-if="filteredRules.length > 0"
-              class="space-y-2"
+            <!-- 规则列表与空态切换 -->
+            <MotionContentSwap
+              :swap-key="filteredRules.length > 0 ? `list-${currentMenuKey}` : `empty-${currentMenuKey}`"
+              variant="fade"
+              :duration="0.16"
             >
+              <!-- 规则列表 -->
               <div
-                v-for="rule in filteredRules"
-                :key="rule.id"
-                class="group rounded-lg border bg-card px-3.5 py-2.5 flex items-center justify-between gap-3 hover:border-primary/40 transition-colors"
+                v-if="filteredRules.length > 0"
+                class="space-y-2"
+              >
+                <div
+                  v-for="rule in filteredRules"
+                  :key="rule.id"
+                  v-reveal="'row'"
+                  class="group rounded-lg border bg-card px-3.5 py-2.5 flex items-center justify-between gap-3 hover:border-primary/40 transition-colors"
                 :class="{
                   'opacity-60':
                     !rule.enabled || autoActionStore.enabledTriggerTypes?.[rule.triggerType] === false,
@@ -1065,7 +1074,8 @@ function handleJumpToCheckInRules(trigger: TriggerType) {
                   新建空白规则
                 </Button>
               </div>
-            </div>
+              </div>
+            </MotionContentSwap>
           </div>
         </main>
       </div>

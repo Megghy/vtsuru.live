@@ -106,7 +106,7 @@ onMounted(() => {
       </Alert>
 
       <!-- 绑定群卡片 -->
-      <Card>
+      <Card v-reveal="'section'">
         <CardHeader class="p-4">
           <CardTitle> 绑定群 </CardTitle>
         </CardHeader>
@@ -169,7 +169,7 @@ onMounted(() => {
       </Card>
 
       <!-- 已绑定的群卡片 -->
-      <Card>
+      <Card v-reveal="'section'">
         <CardHeader class="p-4">
           <CardTitle> 已绑定的群 </CardTitle>
         </CardHeader>
@@ -188,6 +188,7 @@ onMounted(() => {
             <div
               v-for="group in groups"
               :key="group.groupOpenId"
+              v-reveal="'row'"
               class="py-2.5 flex-between gap-3 text-xs"
             >
               <div>

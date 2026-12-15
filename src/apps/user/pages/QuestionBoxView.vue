@@ -104,24 +104,35 @@ function clearHistory() {
       </Button>
     </template>
   </div>
-  <main v-else
+  <main
+    v-else
     class="grid w-full min-w-0 mx-auto max-w-[var(--vtsuru-page-max-width,880px)] gap-[clamp(28px,5vw,52px)] pb-6 max-[600px]:gap-[30px] max-[600px]:pb-2.5"
   >
-    <QuestionComposer
-      :user-info="userInfo"
-      :tags="tags"
-      :embedded="embedded"
-      :default-tag="defaultTag"
-      @open-history="showHistory = true"
-      @submitted="loadPublicQuestions"
-    />
-    <PublicQuestionFeed
+    <div
+      v-reveal="{ preset: 'section', disabled: Boolean(embedded) }"
+      class="min-w-0"
+    >
+      <QuestionComposer
+        :user-info="userInfo"
+        :tags="tags"
+        :embedded="embedded"
+        :default-tag="defaultTag"
+        @open-history="showHistory = true"
+        @submitted="loadPublicQuestions"
+      />
+    </div>
+    <div
       v-if="showPublicReplies"
-      :questions="publicQuestions"
-      :is-loading="isLoadingQuestions"
-      :user-info="userInfo"
-      :embedded="embedded"
-    />
+      v-reveal="{ preset: 'section', disabled: Boolean(embedded) }"
+      class="min-w-0"
+    >
+      <PublicQuestionFeed
+        :questions="publicQuestions"
+        :is-loading="isLoadingQuestions"
+        :user-info="userInfo"
+        :embedded="embedded"
+      />
+    </div>
     <LocalQuestionDrawer
       v-model:show="showHistory"
       :questions="history.questions.value"

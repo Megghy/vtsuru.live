@@ -4,6 +4,7 @@ import { ArrowUpRight, ChevronLeft, ChevronRight, ExternalLink, Info, Radio, Ref
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 
+import { MotionContentSwap } from '@/shared/motion'
 import { Button } from '@/shared/ui/button'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip'
@@ -91,6 +92,12 @@ const canScrollRight = ref(false)
 
 const liveCount = computed(() => props.streamers.filter((r) => r.isStreaming).length)
 const reserveCount = computed(() => props.streamers.filter((r) => hasReserve(r)).length)
+const showcaseStateKey = computed(() => {
+  if (props.isLoading && !props.streamers.length) return 'loading'
+  if (props.hasError && !props.streamers.length) return 'error'
+  if (!props.streamers.length) return 'empty'
+  return 'ready'
+})
 
 function formatDurationSeconds(totalSeconds: number) {
   const s = Math.max(0, Math.floor(totalSeconds))
@@ -319,76 +326,78 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- 大画幅加载骨架屏 -->
-      <div
-        v-if="isLoading && !streamers.length"
-        class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+      <MotionContentSwap
+        :swap-key="showcaseStateKey"
+        variant="fade"
       >
+        <!-- 大画幅加载骨架屏 -->
         <div
-          v-for="idx in 4"
-          :key="idx"
-          class="overflow-hidden rounded-2xl border border-border bg-card"
+          v-if="showcaseStateKey === 'loading'"
+          class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
         >
-          <Skeleton class="aspect-[16/9] w-full rounded-none" />
-          <div class="p-4 flex items-center gap-3">
-            <Skeleton class="size-10 rounded-full shrink-0" />
-            <div class="space-y-2 flex-1 min-w-0">
-              <Skeleton class="h-4 w-3/4" />
-              <Skeleton class="h-3 w-1/2" />
+          <div
+            v-for="idx in 4"
+            :key="idx"
+            class="overflow-hidden rounded-2xl border border-border bg-card"
+          >
+            <Skeleton class="aspect-[16/9] w-full rounded-none" />
+            <div class="p-4 flex items-center gap-3">
+              <Skeleton class="size-10 rounded-full shrink-0" />
+              <div class="space-y-2 flex-1 min-w-0">
+                <Skeleton class="h-4 w-3/4" />
+                <Skeleton class="h-3 w-1/2" />
+              </div>
             </div>
           </div>
         </div>
-      </div>
 
-      <!-- 加载失败提示 -->
-      <div
-        v-else-if="hasError && !streamers.length"
-        class="mt-8 flex flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-card/80 py-12 text-center"
-      >
-        <p class="text-sm text-muted-foreground">暂时无法拉取主播实时列表，请稍后重试。</p>
-        <Button
-          variant="outline"
-          @click="emit('refresh')"
+        <!-- 加载失败提示 -->
+        <div
+          v-else-if="showcaseStateKey === 'error'"
+          class="mt-8 flex flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-card/80 py-12 text-center"
         >
-          重新加载
-        </Button>
-      </div>
+          <p class="text-sm text-muted-foreground">暂时无法拉取主播实时列表，请稍后重试。</p>
+          <Button
+            variant="outline"
+            @click="emit('refresh')"
+          >
+            重新加载
+          </Button>
+        </div>
 
-      <!-- 成功返回空列表 -->
-      <div
-        v-else-if="!streamers.length"
-        class="mt-8 flex flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-card/80 py-12 text-center"
-      >
-        <p class="text-sm text-muted-foreground">当前暂无公开展示中的主播，可前往直播目录查看全部开播动态。</p>
-        <Button
-          variant="outline"
-          as-child
+        <!-- 成功返回空列表 -->
+        <div
+          v-else-if="showcaseStateKey === 'empty'"
+          class="mt-8 flex flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-card/80 py-12 text-center"
         >
-          <RouterLink :to="{ name: 'live-directory' }">浏览全部直播</RouterLink>
-        </Button>
-      </div>
+          <p class="text-sm text-muted-foreground">当前暂无公开展示中的主播，可前往直播目录查看全部开播动态。</p>
+          <Button
+            variant="outline"
+            as-child
+          >
+            <RouterLink :to="{ name: 'live-directory' }">浏览全部直播</RouterLink>
+          </Button>
+        </div>
 
-      <!-- 刷新失败内联提示（保留旧列表） -->
-      <div
-        v-if="hasError && streamers.length"
-        role="status"
-        class="mt-6 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/8 px-3 py-2 text-xs text-amber-700 dark:text-amber-300"
-      >
-        <span>列表刷新失败，当前展示上次同步的直播状态。</span>
-        <button
-          type="button"
-          class="font-semibold underline underline-offset-4 hover:opacity-80 cursor-pointer"
-          @click="emit('refresh')"
-        >
-          重试
-        </button>
-      </div>
+        <!-- 大画幅主播卡片横向滚栏 -->
+        <div v-else>
+          <!-- 刷新失败内联提示（保留旧列表） -->
+          <div
+            v-if="hasError && streamers.length"
+            role="status"
+            class="mt-6 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/8 px-3 py-2 text-xs text-amber-700 dark:text-amber-300"
+          >
+            <span>列表刷新失败，当前展示上次同步的直播状态。</span>
+            <button
+              type="button"
+              class="font-semibold underline underline-offset-4 hover:opacity-80 cursor-pointer"
+              @click="emit('refresh')"
+            >
+              重试
+            </button>
+          </div>
 
-      <!-- 大画幅主播卡片横向滚栏 -->
-      <div
-        v-if="streamers.length"
-        class="mt-8"
-      >
+          <div class="mt-8">
         <div
           class="will-change-transform"
           :style="trackParallaxStyle"
@@ -410,6 +419,7 @@ onBeforeUnmount(() => {
               :style="cardScrollStyle(idx)"
             >
               <article
+                v-reveal="{ preset: 'card', disabled: idx >= 5 }"
                 class="streamer-card group relative flex h-full w-[288px] sm:w-[312px] flex-col overflow-hidden rounded-2xl border bg-card/95 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
                 :class="
                   room.isStreaming
@@ -553,7 +563,9 @@ onBeforeUnmount(() => {
             随时关闭。
           </span>
         </div>
-      </div>
+        </div>
+        </div>
+      </MotionContentSwap>
     </div>
   </section>
 </template>
