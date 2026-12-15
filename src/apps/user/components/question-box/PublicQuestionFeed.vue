@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { MessageSquare, Search, X } from 'lucide-vue-next'
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 
 import type { ResponseQAInfo, ResponseUserInfo } from '@/api/generated/model'
 import PublicQuestionEntry from '@/apps/user/components/question-box/PublicQuestionEntry.vue'
-import { PageSkeleton } from '@/shared/motion'
+import { LayoutGroup, Motion, MOTION_TAB_SPRING, PageSkeleton } from '@/shared/motion'
 import { groupQuestionThreads } from '@/shared/questionThread'
 import { Button } from '@/shared/ui/button'
 import { Empty } from '@/shared/ui/empty'
@@ -29,9 +29,7 @@ const searchKeyword = ref('')
 const sortMode = ref<PublicSortMode>('default')
 const filterPulse = ref(0)
 const listPhase = ref(0)
-const filterRail = ref<HTMLElement | null>(null)
-const indicatorStyle = ref({ top: '0px', height: '0px', width: '0px', transform: 'translateX(0px)', opacity: '0' })
-let indicatorFrame = 0
+const filterLayoutGroupId = `public-qa-filter-${useId()}`
 
 const threads = computed(() => groupQuestionThreads(props.questions))
 const availableTags = computed(() => [...new Set(threads.value.map((t) => t.root.tag).filter(Boolean) as string[])])
@@ -76,49 +74,16 @@ function selectTag(tag: string | null) {
   listPhase.value += 1
 }
 
-function updateIndicator() {
-  const rail = filterRail.value
-  if (!rail) {
-    indicatorStyle.value = { top: '0px', height: '0px', width: '0px', transform: 'translateX(0px)', opacity: '0' }
-    return
-  }
-  const active = rail.querySelector<HTMLElement>('.is-active')
-  if (!active) {
-    indicatorStyle.value = { ...indicatorStyle.value, opacity: '0' }
-    return
-  }
-  indicatorStyle.value = {
-    top: `${active.offsetTop}px`,
-    height: `${active.offsetHeight}px`,
-    width: `${active.offsetWidth}px`,
-    transform: `translateX(${active.offsetLeft - rail.scrollLeft}px)`,
-    opacity: '1',
-  }
-}
-
-function scheduleIndicator() {
-  cancelAnimationFrame(indicatorFrame)
-  indicatorFrame = requestAnimationFrame(() => {
-    void nextTick(updateIndicator)
-  })
-}
-
 watch([selectedTag, searchKeyword, sortMode], () => {
   page.value = 1
-  scheduleIndicator()
 })
 watch(
   () => props.questions.length,
   () => {
     const maxPage = Math.max(1, Math.ceil(filteredThreads.value.length / pageSize))
     if (page.value > maxPage) page.value = maxPage
-    scheduleIndicator()
   },
 )
-watch(availableTags, scheduleIndicator, { flush: 'post' })
-watch(page, scheduleIndicator)
-
-onBeforeUnmount(() => cancelAnimationFrame(indicatorFrame))
 </script>
 
 <template>
@@ -190,38 +155,56 @@ onBeforeUnmount(() => cancelAnimationFrame(indicatorFrame))
       </div>
 
       <!-- 话题筛选条 -->
-      <div
+      <LayoutGroup
         v-if="availableTags.length > 0"
-        ref="filterRail"
-        class="feed-filters relative flex gap-1.5 pt-3 overflow-x-auto no-scrollbar"
-        aria-label="按话题筛选"
-        @scroll.passive="scheduleIndicator"
+        :id="filterLayoutGroupId"
       >
-        <span
-          class="filter-indicator"
-          :style="indicatorStyle"
-        />
-        <Button
-          variant="outline"
-          size="xs"
-          class="rounded-full font-normal"
-          :class="{ 'is-active': selectedTag === null }"
-          @click="selectTag(null)"
+        <Motion
+          as="div"
+          layout-scroll
+          class="feed-filters relative flex gap-1.5 pt-3 pb-1 px-1 -mx-1 overflow-x-auto no-scrollbar"
+          aria-label="按话题筛选"
         >
-          全部
-        </Button>
-        <Button
-          v-for="tag in availableTags"
-          :key="tag"
-          variant="outline"
-          size="xs"
-          class="rounded-full font-normal"
-          :class="{ 'is-active': selectedTag === tag }"
-          @click="selectTag(tag)"
-        >
-          {{ tag }}
-        </Button>
-      </div>
+          <Button
+            variant="outline"
+            size="xs"
+            class="relative rounded-full font-normal"
+            :class="{ 'is-active': selectedTag === null }"
+            :aria-pressed="selectedTag === null"
+            @click="selectTag(null)"
+          >
+            <Motion
+              v-if="selectedTag === null"
+              as="span"
+              layout-id="public-qa-filter-pill"
+              :transition="MOTION_TAB_SPRING"
+              aria-hidden="true"
+              class="filter-indicator"
+            />
+            <span class="relative z-10">全部</span>
+          </Button>
+          <Button
+            v-for="tag in availableTags"
+            :key="tag"
+            variant="outline"
+            size="xs"
+            class="relative rounded-full font-normal"
+            :class="{ 'is-active': selectedTag === tag }"
+            :aria-pressed="selectedTag === tag"
+            @click="selectTag(tag)"
+          >
+            <Motion
+              v-if="selectedTag === tag"
+              as="span"
+              layout-id="public-qa-filter-pill"
+              :transition="MOTION_TAB_SPRING"
+              aria-hidden="true"
+              class="filter-indicator"
+            />
+            <span class="relative z-10">{{ tag }}</span>
+          </Button>
+        </Motion>
+      </LayoutGroup>
     </div>
 
     <Spin :show="isLoading && pagedThreads.length > 0">
@@ -313,16 +296,13 @@ onBeforeUnmount(() => cancelAnimationFrame(indicatorFrame))
 
 .filter-indicator {
   position: absolute;
-  left: 0;
+  inset: -1px;
   z-index: 0;
   background: color-mix(in srgb, var(--primary) 18%, transparent);
   border: 1px solid var(--primary);
-  border-radius: 999px;
+  border-radius: inherit;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 12%, transparent);
   pointer-events: none;
-  transition:
-    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.18s ease;
 }
 
 .feed-filters button {
@@ -344,10 +324,12 @@ onBeforeUnmount(() => cancelAnimationFrame(indicatorFrame))
   transform: translateY(-1px);
 }
 
-.feed-filters button.is-active {
+.feed-filters button.is-active,
+.feed-filters button.is-active:hover {
   color: var(--primary);
   background: transparent;
   border-color: transparent;
+  transform: none;
 }
 
 .question-thread {
@@ -414,7 +396,6 @@ onBeforeUnmount(() => cancelAnimationFrame(indicatorFrame))
     animation: none;
   }
 
-  .filter-indicator,
   .feed-filters button,
   .feed-swap-enter-active,
   .feed-swap-leave-active,

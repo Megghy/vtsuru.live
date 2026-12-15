@@ -11,7 +11,7 @@ import {
   Send,
   X,
 } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, toRef, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, toRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import type { ResponseUserInfo } from '@/api/generated/model'
@@ -84,6 +84,22 @@ const headerKicker = computed(() => {
   if (allowDefaultPublic.value && draft.value.allowPublic !== false) return '提问箱 · 公开问答'
   return '私密留言'
 })
+
+// 保留收起过渡期间显示的话题名，避免取消瞬间内容清空；每次有效选中或切换递增脉冲序号
+const displayedTag = ref<string | null>(draft.value.tag)
+const topicPulseKey = ref(0)
+
+watch(
+  () => draft.value.tag,
+  (tag, prevTag) => {
+    if (!tag) return
+    displayedTag.value = tag
+    if (tag !== prevTag) {
+      topicPulseKey.value += 1
+    }
+  },
+  { immediate: true },
+)
 
 watch(
   [() => route.query.tag, () => props.tags],
@@ -268,36 +284,62 @@ async function submit() {
             <span>选择话题</span>
             <small>可选</small>
           </div>
-          <Transition name="topic-banner">
+          <div class="topic-controls">
             <div
-              v-if="draft.tag"
-              class="topic-banner"
+              class="topic-banner-collapse"
+              :class="{ 'is-open': Boolean(draft.tag) }"
+              :aria-hidden="!draft.tag"
+              :inert="!draft.tag"
             >
-              <span class="topic-banner-kicker">CURRENT TOPIC</span>
-              <strong>{{ draft.tag }}</strong>
+              <div class="topic-banner-collapse-inner">
+                <div class="topic-banner-frame">
+                  <div class="topic-banner">
+                    <span
+                      v-if="topicPulseKey > 0"
+                      :key="topicPulseKey"
+                      class="topic-banner-pulse"
+                      aria-hidden="true"
+                    />
+                    <span class="topic-banner-kicker">CURRENT TOPIC</span>
+                    <div class="topic-banner-name">
+                      <Transition
+                        name="topic-name"
+                        mode="out-in"
+                      >
+                        <strong
+                          v-if="displayedTag"
+                          :key="displayedTag"
+                        >
+                          {{ displayedTag }}
+                        </strong>
+                      </Transition>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      class="topic-banner-clear h-auto p-0 text-muted-foreground font-normal"
+                      @click="draft = { ...draft, tag: null }"
+                    >
+                      取消
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="topic-list">
               <Button
-                variant="ghost"
+                v-for="tag in tags"
+                :key="tag"
+                variant="outline"
                 size="xs"
-                class="topic-banner-clear h-auto p-0 text-muted-foreground font-normal"
-                @click="draft = { ...draft, tag: null }"
+                class="topic-chip rounded-full font-normal"
+                :class="{ 'is-active': draft.tag === tag }"
+                :aria-pressed="draft.tag === tag"
+                @click="draft = { ...draft, tag: draft.tag === tag ? null : tag }"
               >
-                取消
+                {{ tag }}
               </Button>
             </div>
-          </Transition>
-          <div class="topic-list">
-            <Button
-              v-for="tag in tags"
-              :key="tag"
-              variant="outline"
-              size="xs"
-              class="topic-chip rounded-full font-normal"
-              :class="{ 'is-active': draft.tag === tag }"
-              :aria-pressed="draft.tag === tag"
-              @click="draft = { ...draft, tag: draft.tag === tag ? null : tag }"
-            >
-              {{ tag }}
-            </Button>
           </div>
         </div>
 

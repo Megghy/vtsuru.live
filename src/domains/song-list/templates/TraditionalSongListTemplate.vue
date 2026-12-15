@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useMediaQuery } from '@vueuse/core'
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, ExternalLink, Heart, Pin, Play } from 'lucide-vue-next'
 import { computed, inject, ref, watch } from 'vue'
 
@@ -93,7 +94,18 @@ const {
     ).canRequest,
 })
 
-const { visibleItems, hasMore, loadMoreTrigger, loadMore } = useProgressiveList(filteredSongs, 48)
+const isDesktop = useMediaQuery('(min-width: 768px)')
+const isFixedDesktopTable = computed(() => Boolean(props.config?.fixedHeight) && isDesktop.value)
+const tableScrollerRef = ref<HTMLElement | null>(null)
+
+const { visibleItems, hasMore, loadMoreTrigger, loadMore } = useProgressiveList(filteredSongs, 48, {
+  scrollRoot: () => (isFixedDesktopTable.value ? (tableScrollerRef.value ?? undefined) : undefined),
+  onReset: () => {
+    if (isFixedDesktopTable.value && tableScrollerRef.value) {
+      tableScrollerRef.value.scrollTop = 0
+    }
+  },
+})
 const { previewSong, isLrcLoading, playSong, closePlayer, isShared: isSharedPlayer } = useSongPreviewPlayer()
 
 const randomDialogOpen = ref(false)
@@ -296,16 +308,17 @@ function requestSong(song: ResponseSongModel) {
             :class="{ 'is-fixed': config?.fixedHeight }"
           >
             <div
+              ref="tableScrollerRef"
               class="song-table-scroller scrollbar-thin"
               :style="config?.fixedHeight ? 'max-height: 560px; overflow-y: auto;' : undefined"
             >
               <table class="song-table w-full text-left border-collapse text-xs">
-                <thead class="sticky top-0 z-10 bg-card/95 backdrop-blur">
+                <thead class="sticky top-0 z-10 bg-popover backdrop-blur-md">
                   <tr class="border-b border-border/80 text-muted-foreground font-medium">
                     <th
                       v-for="column in tableHeaders"
                       :key="column.key"
-                      class="py-2.5 px-3 whitespace-nowrap"
+                      class="py-2.5 px-3 whitespace-nowrap bg-popover"
                       :class="column.widthClass"
                     >
                       <button
@@ -321,7 +334,7 @@ function requestSong(song: ResponseSongModel) {
                         />
                       </button>
                     </th>
-                    <th class="py-2.5 px-3 text-right whitespace-nowrap w-28">操作</th>
+                    <th class="py-2.5 px-3 text-right whitespace-nowrap w-28 bg-popover">操作</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-border/40">
@@ -524,6 +537,19 @@ function requestSong(song: ResponseSongModel) {
                   </tr>
                 </tbody>
               </table>
+              <div
+                v-if="hasMore && isFixedDesktopTable"
+                ref="loadMoreTrigger"
+                class="sticky left-0 flex justify-center py-3 border-t border-border/40"
+              >
+                <Button
+                  type="button"
+                  variant="outline"
+                  @click="loadMore"
+                >
+                  加载更多 ({{ visibleItems.length }} / {{ filteredSongs.length }})
+                </Button>
+              </div>
             </div>
           </div>
 
@@ -666,7 +692,7 @@ function requestSong(song: ResponseSongModel) {
           </div>
 
           <div
-            v-if="hasMore"
+            v-if="hasMore && !isFixedDesktopTable"
             ref="loadMoreTrigger"
             class="flex justify-center pt-2"
           >
