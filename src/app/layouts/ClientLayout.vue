@@ -21,6 +21,7 @@ import {
   RefreshCw,
   Search,
   Settings,
+  Sliders,
   Smile,
   Sparkles,
   UserCog,
@@ -51,6 +52,7 @@ import {
   isInstallingUpdate,
   OnClientUnmounted,
 } from '@/apps/client/data/initialize'
+import { useAudioManager } from '@/apps/client/store/useAudioManager'
 import { useBiliCookie } from '@/apps/client/store/useBiliCookie'
 import { useDanmakuWindow } from '@/apps/client/store/useDanmakuWindow'
 import { useGiftWindow } from '@/apps/client/store/useGiftWindow'
@@ -82,6 +84,7 @@ const router = useRouter()
 const route = useRoute()
 const webfetcher = useWebFetcher()
 const rpcServer = useFetcherRpcServer()
+const audioManager = useAudioManager()
 const musicRequestStore = useMusicRequestProvider()
 const { openPalette } = useCommandPalette()
 const playerFooterHeight = ref(0)
@@ -208,6 +211,7 @@ const routeNameToMenuKey: Record<string, string> = {
   'client-pngtuber-model': 'pngtuber',
   'client-read-danmaku': 'read-danmaku',
   'client-transcription': 'transcription',
+  'client-audio': 'audio',
   'client-fans-viewer': 'fans-viewer',
   'client-settings': 'settings',
 }
@@ -309,6 +313,13 @@ const menuGroups: ClientMenuGroup[] = [
         label: '语音转写',
         icon: AudioWaveform,
         hasIndicator: () => transcriptionStore.status.running,
+      },
+      {
+        key: 'audio',
+        name: 'client-audio',
+        label: '音频与分轨',
+        icon: Sliders,
+        hasIndicator: () => audioManager.mixStatus.running,
       },
     ],
   },

@@ -15,6 +15,7 @@ import {
   MessageCircle,
   MessageSquareText,
   Radio,
+  ShieldAlert,
   Smile,
   Sparkles,
   Users,
@@ -56,35 +57,35 @@ onBeforeUnmount(() => {
 })
 
 const QUESTION_TEMPLATE = `【B 站主页 / 房间号】：
-【想解决的问题】：
+【遇到的问题 / 期望效果】：
 【当前使用的软件 / 环境】：如 OBS、VTsuru 桌面客户端、VTube Studio 等
-【已尝试的步骤或报错截图】：`
+【已尝试的步骤或报错说明】：（发截图前请打码隐藏推流码、身份码与 Cookie）`
 
 const freeSupportItems = [
   {
     icon: Radio,
     title: 'OBS 与推流基础配置',
-    desc: '场景与浏览器源接入、麦/伴奏/系统声音轨路由、编码参数与常见卡顿掉帧排查。',
+    desc: '场景与浏览器源接入、声音分轨（让观众只听游戏和伴奏、不录进连麦语音）、编码参数与掉帧卡顿排查。',
   },
   {
     icon: Layers,
     title: 'VTsuru 与互动工具联动',
-    desc: '身份码绑定、OBS 挂件、歌单/日程/提问箱、点播排队、桌面客户端及主流弹幕工具排查。',
+    desc: '身份码绑定、OBS 挂件、歌单/日程/提问箱、点播排队、桌面客户端及常见弹幕工具的上手与排障。',
   },
   {
     icon: LayoutGrid,
     title: '个人主页与轻度样式调整',
-    desc: 'VTsuru 个人主页版面搭配建议；已有 HTML/CSS 样式的轻量微调与报错定位。',
+    desc: 'VTsuru 个人主页版面与模板搭配建议；已有主页或弹幕机 HTML/CSS 样式的轻量微调与报错定位。',
   },
   {
     icon: Smile,
-    title: '面捕软件接入 OBS',
-    desc: 'VTube Studio 等软件通过 Spout2 或透明通道输出到 OBS 时的显示与连接问题（不含模型绑定与调参）。',
+    title: '皮套与面捕软件接入 OBS',
+    desc: 'VTube Studio 等软件通过透明背景或 Spout2 输出到 OBS 时的显示与连接排查（不含模型绑定与参数调校）。',
   },
 ] as const
 
 const advisoryItems = [
-  '自动化规则与简单脚本（如客户端 AutoAction 规则、小型 CSS 片段）：可提供思路或示例，不包办完整定制。',
+  '自动化规则与小脚本（如客户端 AutoAction 规则示例）：可提供配置思路或参考示例，不包办完整定制。',
   '麦克风、声卡、推流电脑配置：可按预算给参考方向，不负责采购兜底。',
 ] as const
 
@@ -96,8 +97,8 @@ const outOfScopeItems = [
 
 const prepChecklist = [
   'B 站主页链接或直播间号，便于确认当前直播环境。',
-  '具体想解决的问题，或想达成的画面 / 互动效果。',
-  '报错提示、截图或当前软件版本与配置，尽量避免只发“在吗”。',
+  '具体遇到的问题，或想达成的画面 / 互动效果。',
+  '报错提示、截图或当前软件版本与配置；直接留言说明即可，不用先问“在吗”，看到后会直接回复。',
 ] as const
 </script>
 
@@ -172,7 +173,7 @@ const prepChecklist = [
               size="xs"
               class="text-muted-foreground"
             >
-              面向个人势与小型独立虚拟主播
+              面向无专职技术团队的个人势 / 独立虚拟主播
             </Badge>
           </div>
 
@@ -181,7 +182,10 @@ const prepChecklist = [
               面向小 V 的免费技术支持
             </h1>
             <p class="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-              如果你是个人势或刚起步的虚拟主播，在配置 OBS、搭建个人主页、使用 VTsuru 或联动直播工具时遇到困难，可以通过下方方式联系我。常规协助完全免费，不附带推广或互推条件。
+              面向没有专职技术或运营团队的个人势与独立虚拟主播。如果你在配置 OBS、搭建个人主页、使用 VTsuru 或联动直播工具时遇到困难，可以直接联系我；常见操作也可先查阅<RouterLink
+                :to="{ name: 'docs-index' }"
+                class="mx-0.5 font-medium text-foreground underline underline-offset-4 decoration-border hover:text-brand hover:decoration-brand transition-colors"
+              >使用文档</RouterLink>。常规协助完全免费，不附带推广或互推条件。
             </p>
           </div>
 
@@ -192,7 +196,7 @@ const prepChecklist = [
             </span>
             <span class="inline-flex items-center gap-1.5">
               <CheckCircle2 class="size-3.5 text-emerald-500 shrink-0" />
-              利用个人业余时间回复，不承诺实时在线
+              由个人业余时间回复，看到后会尽快处理，暂无法保证实时在线
             </span>
           </div>
         </section>
@@ -231,12 +235,14 @@ const prepChecklist = [
 
           <div class="rounded-lg border border-border/75 bg-card/80 p-4 space-y-2">
             <div class="text-xs font-semibold text-foreground">仅提供参考建议（不包办）</div>
-            <ul class="space-y-1.5 text-xs text-muted-foreground leading-relaxed list-disc pl-4">
+            <ul class="space-y-2 text-xs text-muted-foreground leading-relaxed">
               <li
                 v-for="tip in advisoryItems"
                 :key="tip"
+                class="flex items-start gap-2"
               >
-                {{ tip }}
+                <span class="mt-1.5 size-1 rounded-full bg-muted-foreground/60 shrink-0" />
+                <span>{{ tip }}</span>
               </li>
             </ul>
           </div>
@@ -277,10 +283,10 @@ const prepChecklist = [
             </CardHeader>
             <CardContent class="p-4 pt-0 space-y-2.5 text-xs leading-relaxed text-muted-foreground">
               <p>
-                如果你需要定制完整的专属直播互动系统、复杂定制页面/插件，或其他规模较大的功能开发，不属于常规免费答疑范围，但<span class="text-foreground font-medium">欢迎直接联系详细沟通</span>。
+                如果有复杂的专属互动功能、定制页面/插件，或需要较多工时的企划开发，超出常规免费答疑范围，但<span class="text-foreground font-medium">可以直接联系详细说明需求</span>。
               </p>
               <p>
-                联系时请简要说明目标效果、使用场景与预期时间，我会结合实际工作量单独评估方案与合作方式；如果是对多数主播都有用的通用功能，也有机会直接纳入 VTsuru 后续迭代。
+                我会按实际工作量与你沟通可行性及合作方式；如果属于多数主播都用得上的通用功能，也有机会直接纳入 VTsuru 后续免费更新。
               </p>
             </CardContent>
           </Card>
@@ -329,6 +335,10 @@ const prepChecklist = [
                 <span>{{ copiedKey === 'template' ? '已复制模板' : '复制提问模板' }}</span>
               </Button>
             </CardContent>
+            <div class="flex items-center gap-2 border-t border-border/60 bg-amber-500/[0.05] px-4 py-2.5 text-xs text-muted-foreground">
+              <ShieldAlert class="size-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>发送截图或配置前请打码隐藏 B 站推流码、身份码、Cookie 与 Token 等敏感信息，切勿发在公开群内。</span>
+            </div>
           </Card>
 
           <!-- 三种联系渠道 -->

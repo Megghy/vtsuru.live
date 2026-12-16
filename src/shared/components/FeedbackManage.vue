@@ -415,7 +415,8 @@ watch(
     <CommunityGroupBadge
       v-if="!isPublicDetail"
       variant="banner"
-      hint="日常疑问、配置排查或闲聊可直接进群，可追踪的 Bug 反馈与功能建议请提工单。"
+      hint="日常疑问、配置排查或闲聊可直接进群，可追踪的 Bug 反馈与功能建议请提工单；个人势 / 小 V 也可查看免费技术支持说明。"
+      show-support-action
     />
 
     <div

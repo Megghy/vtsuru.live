@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowUpRight, BookOpen, Home, MessageSquareText } from 'lucide-vue-next'
+import { ArrowUpRight, BookOpen, Home, LifeBuoy, MessageSquareText } from 'lucide-vue-next'
 import { RouterLink, useRouter } from 'vue-router'
 
 import { isLoggedIn } from '@/api/account'
@@ -32,6 +32,15 @@ const router = useRouter()
         </RouterLink>
 
         <div class="flex items-center gap-2 shrink-0">
+          <Button
+            variant="ghost"
+            size="xs"
+            class="hidden sm:inline-flex gap-1 text-muted-foreground hover:text-foreground"
+            @click="router.push({ name: 'support' })"
+          >
+            <LifeBuoy class="size-3.5" />
+            <span>技术支持</span>
+          </Button>
           <Button
             variant="ghost"
             size="xs"

@@ -117,6 +117,15 @@ export default {
       },
     },
     {
+      path: 'audio',
+      name: 'client-audio',
+      component: async () => import('@/apps/client/pages/ClientAudioManage.vue'),
+      meta: {
+        title: '音频与分轨',
+        pageWidth: 'xl',
+      },
+    },
+    {
       path: 'fans-viewer',
       name: 'client-fans-viewer',
       component: async () => import('@/apps/client/pages/FansViewerView.vue'),

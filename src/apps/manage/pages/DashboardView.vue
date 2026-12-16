@@ -230,12 +230,21 @@ function resetBili() {
     })
 }
 
+const trimmedNewName = computed(() => newName.value.trim())
+const isNameUnchanged = computed(() => trimmedNewName.value === (accountInfo.value?.name ?? '').trim())
+
 function openPageAliasModal() {
   newPageAlias.value = pageAlias.value
   pageAliasModalVisible.value = true
 }
 
+function openResetNameModal() {
+  newName.value = accountInfo.value?.name ?? ''
+  resetNameModalVisible.value = true
+}
+
 async function savePageAlias() {
+  if (isLoading.value) return
   const trimmed = newPageAlias.value.trim().toLowerCase()
   if (trimmed && !/^[a-z0-9][a-z0-9_-]{1,31}$/.test(trimmed)) {
     message.error('短链别名需为 2-32 位小写字母、数字、连字符或下划线，且以字母或数字开头')
@@ -258,12 +267,17 @@ async function savePageAlias() {
 }
 
 function resetName() {
-  if (!newName.value.trim()) {
+  if (isLoading.value) return
+  const trimmed = trimmedNewName.value
+  if (!trimmed) {
     message.error('用户名不能为空')
     return
   }
+  if (isNameUnchanged.value) {
+    return
+  }
   isLoading.value = true
-  postApiAccountChangeName({ name: newName.value.trim() })
+  postApiAccountChangeName({ name: trimmed })
     .then(async (data) => {
       if (data.code === 200) {
         message.success('已修改用户名')
@@ -448,8 +462,19 @@ onUnmounted(() => {
             <div class="space-y-3">
               <div class="flex items-start justify-between gap-3 flex-wrap">
                 <div class="flex flex-col gap-1 min-w-0">
-                  <div class="flex items-center gap-2 flex-wrap">
+                  <div class="flex items-center gap-1.5 flex-wrap">
                     <span class="text-xl font-bold tracking-tight text-foreground">{{ accountInfo?.name }}</span>
+                    <SimpleTooltip content="修改用户名">
+                      <Button
+                        size="icon-xs"
+                        variant="ghost"
+                        class="text-muted-foreground hover:text-foreground"
+                        aria-label="修改用户名"
+                        @click="openResetNameModal"
+                      >
+                        <Pencil class="size-3.5" />
+                      </Button>
+                    </SimpleTooltip>
                     <code class="px-1.5 py-0.5 rounded bg-muted text-xs text-muted-foreground font-mono">
                       #{{ accountInfo?.id }}
                     </code>
@@ -495,14 +520,6 @@ onUnmounted(() => {
                         <Image />
                         更换主页背景
                       </DropdownMenuItem>
-                      <DropdownMenuItem @select="openPageAliasModal">
-                        <Link2 />
-                        {{ pageAlias ? `修改短链 (/@${pageAlias})` : '设置短链别名' }}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem @select="resetNameModalVisible = true">
-                        <Pencil />
-                        修改用户名
-                      </DropdownMenuItem>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem
                         class="text-destructive"
@@ -526,6 +543,14 @@ onUnmounted(() => {
                   <code class="text-xs font-mono text-foreground truncate">{{ publicPageUrl }}</code>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    @click="openPageAliasModal"
+                  >
+                    <Link2 class="size-3.5 mr-1" />
+                    {{ pageAlias ? '修改短链' : '设置短链' }}
+                  </Button>
                   <Button
                     size="xs"
                     variant="outline"
@@ -835,6 +860,13 @@ onUnmounted(() => {
                 <RouterLink :to="{ name: 'manage-feedback' }">问题反馈</RouterLink>
               </Button>
               <Button
+                as-child
+                size="xs"
+                variant="ghost"
+              >
+                <RouterLink :to="{ name: 'support' }">技术支持</RouterLink>
+              </Button>
+              <Button
                 as="a"
                 size="xs"
                 variant="ghost"
@@ -850,7 +882,7 @@ onUnmounted(() => {
                 as="a"
                 size="xs"
                 variant="ghost"
-                href="https://afdian.com/leaflet?slug=vtsuru"
+                href="https://afdian.com/a/vtsuru"
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -926,6 +958,7 @@ onUnmounted(() => {
           <Button
             variant="brand"
             :loading="isLoading"
+            :disabled="!trimmedNewName || isNameUnchanged"
             @click="resetName"
           >
             确定修改

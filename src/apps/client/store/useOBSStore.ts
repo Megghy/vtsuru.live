@@ -60,6 +60,25 @@ export interface ObsInputVolume {
   muted: boolean
 }
 
+export type ObsAudioTrackNumber = '1' | '2' | '3' | '4' | '5' | '6'
+export type ObsAudioTrackFlags = Record<ObsAudioTrackNumber, boolean>
+export type ObsAudioMonitorType =
+  | 'OBS_MONITORING_TYPE_NONE'
+  | 'OBS_MONITORING_TYPE_MONITOR_ONLY'
+  | 'OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT'
+
+export interface ObsAudioInputDetail {
+  inputName: string
+  inputKind: string
+  muted: boolean
+  volumeMul: number
+  tracks: ObsAudioTrackFlags
+  monitorType: ObsAudioMonitorType
+  isDesktopAudio: boolean
+  isProcessCapture: boolean
+  windowSpec: string | null
+}
+
 export const useOBSStore = defineStore('obs', () => {
   // 基础配置
   const OBS_CONFIG_KEY = 'webfetcher.obsConfig'
@@ -912,6 +931,142 @@ export const useOBSStore = defineStore('obs', () => {
     })
   }
 
+  function normalizeAudioTracks(raw: Record<string, unknown> | undefined): ObsAudioTrackFlags {
+    return {
+      '1': raw?.['1'] !== false,
+      '2': raw?.['2'] !== false,
+      '3': raw?.['3'] !== false,
+      '4': raw?.['4'] !== false,
+      '5': raw?.['5'] !== false,
+      '6': raw?.['6'] !== false,
+    }
+  }
+
+  async function getAudioInputsDetail(): Promise<ObsAudioInputDetail[]> {
+    if (!obs || !obsConnected.value) return []
+    const client = obs
+    const result = await client.call('GetInputList')
+    const details = await Promise.all(
+      result.inputs.map(async (input): Promise<ObsAudioInputDetail | null> => {
+        const inputName = String(input.inputName ?? '')
+        const inputKind = String(input.inputKind ?? '')
+        if (!inputName) return null
+        try {
+          const [muteRes, volRes, tracksRes, monitorRes, settingsRes] = await Promise.all([
+            client.call('GetInputMute', { inputName }),
+            client.call('GetInputVolume', { inputName }).catch(() => ({ inputVolumeMul: 1 })),
+            client.call('GetInputAudioTracks', { inputName }).catch(() => ({ inputAudioTracks: undefined })),
+            client
+              .call('GetInputAudioMonitorType', { inputName })
+              .catch(() => ({ monitorType: 'OBS_MONITORING_TYPE_NONE' })),
+            inputKind === 'wasapi_process_output_capture'
+              ? client.call('GetInputSettings', { inputName }).catch(() => ({ inputSettings: {} }))
+              : Promise.resolve({ inputSettings: {} }),
+          ])
+          const monitorType = String(monitorRes.monitorType ?? 'OBS_MONITORING_TYPE_NONE') as ObsAudioMonitorType
+          const rawWindow = (settingsRes.inputSettings as Record<string, unknown> | undefined)?.window
+          return {
+            inputName,
+            inputKind,
+            muted: Boolean(muteRes.inputMuted),
+            volumeMul: Number.isFinite(volRes.inputVolumeMul) ? volRes.inputVolumeMul : 1,
+            tracks: normalizeAudioTracks(tracksRes.inputAudioTracks as Record<string, unknown> | undefined),
+            monitorType,
+            isDesktopAudio: inputKind === 'wasapi_output_capture' || inputKind === 'coreaudio_output_capture',
+            isProcessCapture: inputKind === 'wasapi_process_output_capture',
+            windowSpec: typeof rawWindow === 'string' && rawWindow.trim() ? rawWindow.trim() : null,
+          }
+        } catch (cause) {
+          if (cause && typeof cause === 'object' && 'code' in cause && cause.code === 604) return null
+          return null
+        }
+      }),
+    )
+    return details.filter((item): item is ObsAudioInputDetail => item !== null)
+  }
+
+  async function setInputAudioTracks(inputName: string, tracks: Partial<ObsAudioTrackFlags>) {
+    if (!obs || !obsConnected.value) throw new Error('OBS 未连接')
+    await obs.call('SetInputAudioTracks', {
+      inputName,
+      inputAudioTracks: tracks as Record<string, boolean>,
+    })
+  }
+
+  async function setInputAudioMonitorType(inputName: string, monitorType: ObsAudioMonitorType) {
+    if (!obs || !obsConnected.value) throw new Error('OBS 未连接')
+    await obs.call('SetInputAudioMonitorType', {
+      inputName,
+      monitorType,
+    })
+  }
+
+  async function setDesktopAudioMuted(muted: boolean): Promise<string[]> {
+    if (!obs || !obsConnected.value) throw new Error('OBS 未连接')
+    const list = await getAudioInputsDetail()
+    const desktopInputs = list.filter((item) => item.isDesktopAudio)
+    await Promise.all(desktopInputs.map((item) => setInputMute(item.inputName, muted)))
+    return desktopInputs.map((item) => item.inputName)
+  }
+
+  async function ensureProcessAudioCapture(options: {
+    sceneName?: string
+    inputName: string
+    windowSpec: string
+    muteDesktopAudio?: boolean
+    tracks?: Partial<ObsAudioTrackFlags>
+  }): Promise<{ ok: boolean; sourceName?: string; message: string }> {
+    if (!obs || !obsConnected.value) {
+      return { ok: false, message: 'OBS 未连接，请先连接 OBS WebSocket' }
+    }
+    const targetScene = (options.sceneName || currentObsScene.value || obsScenes.value[0] || '').trim()
+    if (!targetScene) {
+      return { ok: false, message: '当前没有可用的 OBS 场景' }
+    }
+    const { inputKinds } = await obs.call('GetInputKindList', { unversioned: false })
+    if (!inputKinds.includes('wasapi_process_output_capture')) {
+      return { ok: false, message: '当前 OBS 版本或系统不支持「应用程序音频捕获」(wasapi_process_output_capture)，建议升级至 OBS 28+' }
+    }
+
+    const inputName = options.inputName.trim()
+    const inputSettings = {
+      window: options.windowSpec,
+      priority: 2, // 按可执行文件名优先匹配，避免窗口标题变化失效
+    }
+    const existingInputs = await obs.call('GetInputList')
+    const alreadyExists = existingInputs.inputs.some((i) => String(i.inputName) === inputName)
+
+    if (alreadyExists) {
+      const items = await obs.call('GetSceneItemList', { sceneName: targetScene })
+      const inScene = items.sceneItems.some((item) => String(item.sourceName) === inputName)
+      if (!inScene) {
+        await obs.call('CreateSceneItem', { sceneName: targetScene, sourceName: inputName, sceneItemEnabled: true })
+      }
+      await obs.call('SetInputSettings', { inputName, inputSettings, overlay: true })
+    } else {
+      await obs.call('CreateInput', {
+        sceneName: targetScene,
+        inputName,
+        inputKind: 'wasapi_process_output_capture',
+        inputSettings,
+        sceneItemEnabled: true,
+      })
+    }
+
+    if (options.tracks) {
+      await setInputAudioTracks(inputName, options.tracks)
+    }
+    if (options.muteDesktopAudio) {
+      await setDesktopAudioMuted(true)
+    }
+    await fetchObsInputs()
+    return {
+      ok: true,
+      sourceName: inputName,
+      message: alreadyExists ? `已更新分轨源「${inputName}」` : `已在场景「${targetScene}」创建分轨源「${inputName}」`,
+    }
+  }
+
   // 加载OBS配置
   async function loadObsConfig() {
     try {
@@ -998,6 +1153,11 @@ export const useOBSStore = defineStore('obs', () => {
     setInputMute,
     toggleInputMute,
     setInputVolume,
+    getAudioInputsDetail,
+    setInputAudioTracks,
+    setInputAudioMonitorType,
+    setDesktopAudioMuted,
+    ensureProcessAudioCapture,
     setTextSourceText,
     setSceneItemEnabled,
     setSceneItemEnabledByName,

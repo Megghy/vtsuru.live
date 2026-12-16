@@ -19,6 +19,8 @@ export const TRANSCRIPTION_MIN_CLIENT_VERSION = '0.1.11'
 export const TOOL_MANAGER_MIN_CLIENT_VERSION = '0.1.14'
 // 通用防 SSRF HTTP / 流媒体代理 / 多作用域本地文件系统 / 扩展内部 RPC 起始版本
 export const UNIVERSAL_RPC_MIN_CLIENT_VERSION = '0.1.16'
+// Windows 原生音频通道管理、VB-Cable 体检与连麦混音引擎起始版本
+export const AUDIO_MANAGER_MIN_CLIENT_VERSION = '0.2.0'
 
 export interface ClientCapabilitiesSnapshot {
   version: string
@@ -84,6 +86,18 @@ export const CLIENT_FEATURES = {
     label: '通用宿主网络与扩展 RPC',
     description: '提供防 SSRF 通用 HTTP、流媒体 Range 代理、多作用域本地目录与热更新内部动作分发',
     nativeFeature: 'universal_http',
+  },
+  'audio-session': {
+    minVersion: AUDIO_MANAGER_MIN_CLIENT_VERSION,
+    label: 'Windows 音频通道与 VB-Cable 管理',
+    description: '枚举系统音频设备与进程会话、调整应用音量、检测并一键修复 VB-Cable 默认设备异常',
+    nativeFeature: 'audio_session',
+  },
+  'audio-bridge': {
+    minVersion: AUDIO_MANAGER_MIN_CLIENT_VERSION,
+    label: '应用输出路由与连麦伴奏混音',
+    description: '按进程切换输出设备，并通过 Process Loopback 将伴奏与麦克风混音推入 VB-Cable',
+    nativeFeature: 'audio_bridge',
   },
 } as const satisfies Record<string, ClientFeatureRequirement>
 

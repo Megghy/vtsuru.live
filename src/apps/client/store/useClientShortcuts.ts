@@ -38,6 +38,9 @@ export type ClientShortcutActionType =
   | 'queue_finish_and_next_batch'
   | 'queue_next_batch'
   | 'auto_action_rule'
+  | 'audio_toggle_desktop_mute'
+  | 'audio_toggle_mix_mic_mute'
+  | 'audio_toggle_mix_app_mute'
 
 export interface ClientShortcutItem {
   id: string
@@ -51,7 +54,7 @@ export interface ClientShortcutItem {
 
 export const CLIENT_SHORTCUT_ACTION_META: Record<
   ClientShortcutActionType,
-  { label: string; group: 'OBS' | 'VTS' | '浮窗' | 'TTS' | '点歌' | '排队' | '自动操作'; needsTarget?: string }
+  { label: string; group: 'OBS' | 'VTS' | '浮窗' | 'TTS' | '点歌' | '排队' | '自动操作' | '音频'; needsTarget?: string }
 > = {
   obs_switch_scene: { label: 'OBS：切换本地场景', group: 'OBS', needsTarget: 'OBS 场景名' },
   obs_scene_switch: { label: 'VTsuru 场景：切换子场景', group: 'OBS', needsTarget: 'VTsuru 子场景' },
@@ -77,6 +80,9 @@ export const CLIENT_SHORTCUT_ACTION_META: Record<
   queue_finish_and_next_batch: { label: '排队：结束本局并拉下一队', group: '排队' },
   queue_next_batch: { label: '排队：拉下一队上车', group: '排队' },
   auto_action_rule: { label: '自动操作：触发指定规则', group: '自动操作', needsTarget: '自动操作规则' },
+  audio_toggle_desktop_mute: { label: '音频：切换 OBS 防漏音（桌面音频静音）', group: '音频' },
+  audio_toggle_mix_mic_mute: { label: '音频：连麦混音一键闭麦', group: '音频' },
+  audio_toggle_mix_app_mute: { label: '音频：连麦混音切换仅人声 / 混入伴奏', group: '音频' },
 }
 
 const STORAGE_KEY = 'client.globalShortcuts'
@@ -286,6 +292,24 @@ export const useClientShortcuts = defineStore('clientShortcuts', () => {
         if (res.matchedCount === 0) {
           toast.warning('未找到目标自动操作规则或自动操作已总暂停')
         }
+        return
+      }
+      case 'audio_toggle_desktop_mute': {
+        const { useAudioManager } = await import('./useAudioManager')
+        const muted = await useAudioManager().toggleObsDesktopAudioMute()
+        toast.info(muted ? '已开启防漏音（OBS 全局桌面音频已静音）' : '已恢复 OBS 全局桌面音频')
+        return
+      }
+      case 'audio_toggle_mix_mic_mute': {
+        const { useAudioManager } = await import('./useAudioManager')
+        const muted = await useAudioManager().toggleMixMicMute()
+        toast.info(muted ? '连麦混音：麦克风已静音' : '连麦混音：麦克风已取消静音')
+        return
+      }
+      case 'audio_toggle_mix_app_mute': {
+        const { useAudioManager } = await import('./useAudioManager')
+        const muted = await useAudioManager().toggleMixAppMute()
+        toast.info(muted ? '连麦混音：已切至仅人声' : '连麦混音：已恢复混入伴奏')
         return
       }
     }
