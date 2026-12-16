@@ -269,6 +269,12 @@ export const useWebFetcher = defineStore('WebFetcher', () => {
     if (signalRClient.value === connection || pendingConnection === connection) await Stop()
   }
 
+  function resolveClientRole(): 'tauri' | 'obs' | 'web' {
+    if (isFromClient) return 'tauri'
+    if (typeof window !== 'undefined' && 'obsstudio' in window && window.obsstudio) return 'obs'
+    return 'web'
+  }
+
   /**
    * 连接 SignalR 服务器
    */
@@ -288,6 +294,7 @@ export const useWebFetcher = defineStore('WebFetcher', () => {
       console.log(`${prefix.value}正在连接到 vtsuru 服务器...`)
       const hubUrl = new URL('web-fetcher', getHubBaseUrl())
       hubUrl.searchParams.set('token', String(route.query.token ?? account.value.token ?? ''))
+      hubUrl.searchParams.set('clientRole', resolveClientRole())
       const connection = new signalR.HubConnectionBuilder()
         .withUrl(hubUrl.toString(), {
           // 使用 account.token
@@ -317,19 +324,35 @@ export const useWebFetcher = defineStore('WebFetcher', () => {
       signalRClient.value = connection // 保存实例
 
       // --- SignalR 事件监听 ---
+      let reconnectGeneration = 0
+
       connection.onreconnecting((error) => {
         if (signalRClient.value !== connection) return
+        reconnectGeneration += 1
         console.log(`${prefix.value}与服务器断开，正在尝试重连... ${error?.message || ''}`)
         state.value = 'connecting' // 更新状态为连接中
         signalRConnectionId.value = undefined // 连接断开，ID失效
       })
 
       connection.onreconnected(async (connectionId) => {
-        if (signalRClient.value !== connection) return
+        if (signalRClient.value !== connection || disconnectedByServer) return
+        const generation = ++reconnectGeneration
         console.log(`${prefix.value}与服务器重新连接成功! ConnectionId: ${connectionId}`)
         signalRConnectionId.value = connectionId ?? undefined
         state.value = 'connected' // 更新状态为已连接
-        await sendSelfInfo(connection)
+        try {
+          await sendSelfInfo(connection)
+        } catch (err) {
+          console.error(`${prefix.value}重连后同步客户端信息失败: ${err}`)
+        }
+        if (
+          signalRClient.value !== connection
+          || disconnectedByServer
+          || generation !== reconnectGeneration
+          || connection.state !== signalR.HubConnectionState.Connected
+        ) {
+          return
+        }
         signalRId.value = signalRConnectionId.value
         connection.send('Reconnected').catch((err) => console.error(`${prefix.value}Send Reconnected failed: ${err}`))
       })
@@ -374,7 +397,8 @@ export const useWebFetcher = defineStore('WebFetcher', () => {
     }
   }
   async function sendSelfInfo(connection: signalR.HubConnection): Promise<void> {
-    if (isFromClient) {
+    const role = resolveClientRole()
+    if (role === 'tauri') {
       const [appVersion, { platform, version }] = await Promise.all([getTauriAppVersion(), getTauriOsInfo()])
       return connection.invoke<void>(
         'SetSelfInfo',
@@ -384,11 +408,10 @@ export const useWebFetcher = defineStore('WebFetcher', () => {
         webfetcherType.value === 'direct',
       )
     }
-    const platform = typeof window !== 'undefined' && 'obsstudio' in window && window.obsstudio ? 'obs' : 'web'
     return connection.invoke<void>(
       'SetSelfInfo',
       navigator.userAgent,
-      platform,
+      role,
       '1.0.0',
       webfetcherType.value === 'direct',
     )

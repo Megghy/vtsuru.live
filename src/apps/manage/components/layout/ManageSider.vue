@@ -8,11 +8,14 @@ import {
   Copy,
   Download,
   ExternalLink,
+  Eye,
+  EyeOff,
   Info as Info24Filled,
   LayoutDashboard,
   LifeBuoy,
   LogOut,
   Monitor,
+  MoreHorizontal,
   Palette,
   Settings,
   SlidersHorizontal,
@@ -20,11 +23,12 @@ import {
   Users,
 } from 'lucide-vue-next'
 import { createReusableTemplate } from '@vueuse/core'
-import { computed, ref, toRef, watch, watchEffect } from 'vue'
+import { computed, ref, toRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import type { ResponseAccountInfo } from '@/api/generated/model'
 import { fetchUserUnclaimedGrantCount, userUnclaimedGrantCount } from '@/api/point-grants'
+import ManageSiderCustomizeSheet from '@/apps/manage/components/layout/ManageSiderCustomizeSheet.vue'
 import WorkspaceSwitch from '@/apps/manage/components/layout/WorkspaceSwitch.vue'
 import {
   type ManageNavGroupKey,
@@ -66,7 +70,14 @@ const props = defineProps<{
 }>()
 
 const [DefineSiderBody, ReuseSiderBody] = createReusableTemplate()
-const [DefineFavoriteButton, ReuseFavoriteButton] = createReusableTemplate<{ itemKey: string }>()
+const [DefineNavRowActions, ReuseNavRowActions] = createReusableTemplate<{
+  item: ManageNavItem
+  inHiddenSection?: boolean
+}>()
+const [DefineNavItemRow, ReuseNavItemRow] = createReusableTemplate<{
+  item: ManageNavItem
+  inHiddenSection?: boolean
+}>()
 
 const message = useMessage()
 const route = useRoute()
@@ -79,9 +90,12 @@ const {
   userItems,
   streamerItems,
   streamerItemMap,
+  siderStreamerGroups,
   favoriteMenuItems,
   isFavorite,
+  isHidden,
   toggleFavorite,
+  setItemHidden,
   recordRecent,
 } = useManageNavigation(toRef(props, 'accountInfo'))
 
@@ -96,13 +110,11 @@ const quickActions = [
   { name: 'live-dashboard', label: '中控台', icon: SlidersHorizontal },
 ]
 
-const expandedGroups = usePersistedStorage<string[]>('Settings.ManageSiderExpandedGroups', [
-  'group-favorites',
-  'group-common',
-  'group-data',
-  'group-tools',
-  'group-danmaku',
-])
+// 改为黑名单记录已折叠分组，避免全收起时被强制重置，同时默认自动展开未来新增分组
+const collapsedGroups = usePersistedStorage<string[]>('vtsuru:settings:manage-sider-collapsed-groups', [])
+const hiddenGroupExpanded = ref(false)
+const hiddenPopoverOpen = ref(false)
+const customizeSheetOpen = ref(false)
 
 const switchConfirmOpen = ref(false)
 const userDisplayName = computed(
@@ -172,6 +184,29 @@ const baseItems = computed<ManageNavItem[]>(() => {
   return streamerItems.value.filter((item) => !item.hideInSiderList)
 })
 
+const hiddenStreamerItems = computed<ManageNavItem[]>(() => {
+  if (workspace.value !== 'streamer') return []
+  return siderStreamerGroups.value.flatMap((group) =>
+    group.items.filter((item) => isHidden(item.key)),
+  )
+})
+
+const hasActiveHiddenItem = computed(
+  () =>
+    workspace.value === 'streamer' &&
+    hiddenStreamerItems.value.some((item) => item.key === activeKey.value),
+)
+
+watch(
+  hasActiveHiddenItem,
+  (active) => {
+    if (active) {
+      hiddenGroupExpanded.value = true
+    }
+  },
+  { immediate: true },
+)
+
 type ManageNavGroup = {
   key: ManageNavGroupKey
   label: string
@@ -189,31 +224,32 @@ const groups = computed<ManageNavGroup[]>(() => {
     ]
     return userGroups.filter((g) => g.items.length > 0)
   }
-  const map = new Map(items.map((i) => [i.key, i]))
 
-  const favorites = (favoriteMenuItems.value ?? []).map((k) => map.get(k)).filter(Boolean) as ManageNavItem[]
+  const visibleItems = items.filter((item) => !isHidden(item.key))
+  const visibleMap = new Map(visibleItems.map((i) => [i.key, i]))
+
+  const favorites = (favoriteMenuItems.value ?? [])
+    .map((k) => visibleMap.get(k))
+    .filter((item): item is ManageNavItem => Boolean(item))
 
   const notFav = (i: ManageNavItem) => !isFavorite(i.key)
   const next: ManageNavGroup[] = []
 
   if (favorites.length) next.push({ key: 'group-favorites', label: '我的收藏', items: favorites })
 
-  const commonItems = items.filter((i) => i.group === 'common' && notFav(i))
-  if (commonItems.length) next.push({ key: 'group-common', label: '常用', items: commonItems })
-
-  const dataItems = items.filter((i) => i.group === 'data' && notFav(i))
-  if (dataItems.length) next.push({ key: 'group-data', label: '数据', items: dataItems })
-
-  const toolsItems = items.filter((i) => i.group === 'tools' && notFav(i))
-  if (toolsItems.length) next.push({ key: 'group-tools', label: '互动与工具', items: toolsItems })
-
-  const danmakuItems = items.filter((i) => i.group === 'danmaku' && notFav(i))
-  if (danmakuItems.length) {
+  for (const group of siderStreamerGroups.value) {
+    const groupItems = group.items.filter((item) => !isHidden(item.key) && notFav(item))
+    if (groupItems.length === 0) continue
     next.push({
-      key: 'group-danmaku',
-      label: '弹幕相关',
-      items: danmakuItems,
-      hint: isBiliVerified.value ? '需要使用直播弹幕的功能' : '你尚未进行 Bilibili 认证, 请前往面板进行绑定',
+      key: `group-${group.id}`,
+      label: group.label,
+      items: groupItems,
+      hint:
+        group.id === 'danmaku'
+          ? isBiliVerified.value
+            ? '需要使用直播弹幕的功能'
+            : '你尚未进行 Bilibili 认证, 请前往面板进行绑定'
+          : undefined,
     })
   }
 
@@ -225,33 +261,34 @@ function isUserGroupKey(key: ManageNavGroupKey) {
 }
 
 function isGroupExpanded(key: ManageNavGroupKey) {
-  return isUserGroupKey(key) || (expandedGroups.value ?? []).includes(key)
+  return isUserGroupKey(key) || !(collapsedGroups.value ?? []).includes(key)
 }
 
 function toggleGroup(key: ManageNavGroupKey) {
-  const list = expandedGroups.value ?? []
-  const idx = list.indexOf(key)
-  if (idx === -1) expandedGroups.value = [...list, key]
-  else {
-    list.splice(idx, 1)
-    expandedGroups.value = [...list]
+  const list = collapsedGroups.value ?? []
+  if (list.includes(key)) {
+    collapsedGroups.value = list.filter((item) => item !== key)
+  } else {
+    collapsedGroups.value = [...list, key]
   }
 }
 
-watchEffect(() => {
-  const allowed: ManageNavGroupKey[] = [
-    'group-favorites',
-    'group-user',
-    'group-common',
-    'group-data',
-    'group-tools',
-    'group-danmaku',
-  ]
-  const list = Array.isArray(expandedGroups.value) ? expandedGroups.value : []
-  const next = list.filter((k): k is ManageNavGroupKey => allowed.includes(k as any))
-  if (next.length === 0) next.push(...allowed)
-  if (next.join('|') !== list.join('|')) expandedGroups.value = next
-})
+function openCustomizeSheet() {
+  hiddenPopoverOpen.value = false
+  mobileSiderOpen.value = false
+  customizeSheetOpen.value = true
+}
+
+function onClickPopoverHiddenItem(item: ManageNavItem) {
+  hiddenPopoverOpen.value = false
+  if (item.disabled) {
+    onClickDisabledItem(item)
+    return
+  }
+  if (item.to) {
+    void go(item.to.name, item.to.query)
+  }
+}
 
 function onClickNavItem(ev: MouseEvent, item: ManageNavItem) {
   if (item.disabled) {
@@ -294,22 +331,150 @@ function openLiveDashboard() {
 </script>
 
 <template>
-  <DefineFavoriteButton v-slot="{ itemKey }">
-    <Button
-      v-if="!collapsed"
-      variant="ghost"
-      size="none"
-      class="hidden group-hover/row:inline-flex group-focus-within/row:inline-flex size-5 shrink-0 items-center justify-center rounded transition-colors"
-      :class="isFavorite(itemKey) ? 'text-amber-500 hover:text-amber-600' : 'text-muted-foreground/70 hover:text-foreground'"
-      :aria-label="isFavorite(itemKey) ? '取消收藏' : '收藏'"
-      @click.stop.prevent="toggleFavorite(itemKey)"
+  <DefineNavRowActions v-slot="{ item, inHiddenSection }">
+    <div
+      v-if="!collapsed && workspace === 'streamer'"
+      class="hidden group-hover/row:inline-flex group-focus-within/row:inline-flex items-center gap-0.5 shrink-0"
     >
-      <Bookmark
-        class="size-3"
-        :class="isFavorite(itemKey) ? 'fill-current' : ''"
-      />
-    </Button>
-  </DefineFavoriteButton>
+      <template v-if="inHiddenSection">
+        <SimpleTooltip
+          content="取消隐藏"
+          side="right"
+        >
+          <Button
+            variant="ghost"
+            size="none"
+            class="size-5 inline-flex items-center justify-center rounded text-muted-foreground/70 hover:text-foreground transition-colors"
+            aria-label="取消隐藏"
+            @click.stop.prevent="setItemHidden(item.key, false)"
+          >
+            <Eye class="size-3" />
+          </Button>
+        </SimpleTooltip>
+      </template>
+      <template v-else>
+        <SimpleTooltip
+          :content="isFavorite(item.key) ? '取消收藏' : '收藏'"
+          side="top"
+        >
+          <Button
+            variant="ghost"
+            size="none"
+            class="size-5 inline-flex items-center justify-center rounded transition-colors"
+            :class="isFavorite(item.key) ? 'text-amber-500 hover:text-amber-600' : 'text-muted-foreground/70 hover:text-foreground'"
+            :aria-label="isFavorite(item.key) ? '取消收藏' : '收藏'"
+            @click.stop.prevent="toggleFavorite(item.key)"
+          >
+            <Bookmark
+              class="size-3"
+              :class="isFavorite(item.key) ? 'fill-current' : ''"
+            />
+          </Button>
+        </SimpleTooltip>
+        <SimpleTooltip
+          v-if="!item.lockVisible"
+          content="隐藏此栏"
+          side="top"
+        >
+          <Button
+            variant="ghost"
+            size="none"
+            class="size-5 inline-flex items-center justify-center rounded text-muted-foreground/70 hover:text-foreground transition-colors"
+            aria-label="隐藏此栏"
+            @click.stop.prevent="setItemHidden(item.key, true)"
+          >
+            <EyeOff class="size-3" />
+          </Button>
+        </SimpleTooltip>
+      </template>
+    </div>
+  </DefineNavRowActions>
+
+  <DefineNavItemRow v-slot="{ item, inHiddenSection }">
+    <div class="group/row">
+      <Tooltip :disabled="!collapsed">
+        <TooltipTrigger as-child>
+          <RouterLink
+            v-if="!item.disabled && item.to"
+            :to="item.to"
+            class="h-[34px] rounded-[10px] px-2.5 flex items-center gap-2.5 no-underline text-foreground border transition-colors box-border focus-visible:outline focus-visible:outline-2 focus-visible:outline-[rgba(127,127,127,0.28)] focus-visible:outline-offset-2"
+            :class="[
+              activeKey === item.key
+                ? 'bg-[rgba(127,127,127,0.12)] border-[rgba(127,127,127,0.18)]'
+                : 'bg-transparent border-transparent hover:bg-[rgba(127,127,127,0.08)]',
+              { 'p-0 justify-center': collapsed, 'text-muted-foreground': inHiddenSection && activeKey !== item.key },
+            ]"
+            :aria-current="activeKey === item.key ? 'page' : undefined"
+            @click="(ev: any) => onClickNavItem(ev, item)"
+          >
+            <span class="relative inline-flex shrink-0">
+              <component
+                :is="item.icon"
+                class="size-[18px] shrink-0"
+              />
+              <span
+                v-if="collapsed && item.key === 'bili-user-grants' && userUnclaimedGrantCount > 0"
+                class="absolute -top-1 -right-1 size-2 rounded-full bg-destructive"
+              />
+            </span>
+            <span
+              v-if="!collapsed"
+              class="text-xs font-normal whitespace-nowrap overflow-hidden text-ellipsis flex-1 min-w-0"
+              >{{ item.label }}</span
+            >
+            <span
+              v-if="!collapsed && item.key === 'bili-user-grants' && userUnclaimedGrantCount > 0"
+              class="px-1.5 py-0.5 rounded-full bg-destructive text-destructive-foreground text-[10px] leading-none font-mono tabular-nums shrink-0"
+            >
+              {{ userUnclaimedGrantCount > 99 ? '99+' : userUnclaimedGrantCount }}
+            </span>
+
+            <ReuseNavRowActions
+              :item="item"
+              :in-hidden-section="inHiddenSection"
+            />
+          </RouterLink>
+
+          <div
+            v-else
+            class="h-[34px] rounded-[10px] px-2.5 flex items-center gap-2.5 text-foreground border border-transparent bg-transparent box-border opacity-50 cursor-pointer hover:bg-[rgba(127,127,127,0.08)] hover:opacity-70"
+            :class="{ 'p-0 justify-center': collapsed }"
+            role="button"
+            @click="onClickDisabledItem(item)"
+          >
+            <span class="relative inline-flex shrink-0">
+              <component
+                :is="item.icon"
+                class="size-[18px] shrink-0"
+              />
+              <span
+                v-if="collapsed && item.key === 'bili-user-grants' && userUnclaimedGrantCount > 0"
+                class="absolute -top-1 -right-1 size-2 rounded-full bg-destructive"
+              />
+            </span>
+            <span
+              v-if="!collapsed"
+              class="text-xs font-normal whitespace-nowrap overflow-hidden text-ellipsis flex-1 min-w-0"
+              >{{ item.label }}</span
+            >
+            <span
+              v-if="!collapsed && item.key === 'bili-user-grants' && userUnclaimedGrantCount > 0"
+              class="px-1.5 py-0.5 rounded-full bg-destructive text-destructive-foreground text-[10px] leading-none font-mono tabular-nums shrink-0"
+            >
+              {{ userUnclaimedGrantCount > 99 ? '99+' : userUnclaimedGrantCount }}
+            </span>
+            <ReuseNavRowActions
+              :item="item"
+              :in-hidden-section="inHiddenSection"
+            />
+          </div>
+        </TooltipTrigger>
+        <TooltipContent side="right">
+          {{ item.disabled ? item.disabledReason || item.label : item.label }}
+        </TooltipContent>
+      </Tooltip>
+    </div>
+  </DefineNavItemRow>
 
   <DefineSiderBody>
     <div class="py-[9px] px-2.5 pb-1.5 flex flex-col gap-1.5">
@@ -512,88 +677,155 @@ function openLiveDashboard() {
               v-show="collapsed || isUserGroupKey(g.key) || isGroupExpanded(g.key)"
               class="flex flex-col gap-0.5"
             >
-              <div
+              <ReuseNavItemRow
                 v-for="item in g.items"
                 :key="item.key"
-                class="group/row"
-              >
-                <Tooltip :disabled="!collapsed">
-                  <TooltipTrigger as-child>
-                    <RouterLink
-                      v-if="!item.disabled && item.to"
-                      :to="item.to"
-                      class="h-[34px] rounded-[10px] px-2.5 flex items-center gap-2.5 no-underline text-foreground border transition-colors box-border focus-visible:outline focus-visible:outline-2 focus-visible:outline-[rgba(127,127,127,0.28)] focus-visible:outline-offset-2"
-                      :class="[
-                        activeKey === item.key
-                          ? 'bg-[rgba(127,127,127,0.12)] border-[rgba(127,127,127,0.18)]'
-                          : 'bg-transparent border-transparent hover:bg-[rgba(127,127,127,0.08)]',
-                        { 'p-0 justify-center': collapsed },
-                      ]"
-                      :aria-current="activeKey === item.key ? 'page' : undefined"
-                      @click="(ev: any) => onClickNavItem(ev, item)"
-                    >
-                      <span class="relative inline-flex shrink-0">
-                        <component
-                          :is="item.icon"
-                          class="size-[18px] shrink-0"
-                        />
-                        <span
-                          v-if="collapsed && item.key === 'bili-user-grants' && userUnclaimedGrantCount > 0"
-                          class="absolute -top-1 -right-1 size-2 rounded-full bg-destructive"
-                        />
-                      </span>
-                      <span
-                        v-if="!collapsed"
-                        class="text-xs font-normal whitespace-nowrap overflow-hidden text-ellipsis flex-1 min-w-0"
-                        >{{ item.label }}</span
-                      >
-                      <span
-                        v-if="!collapsed && item.key === 'bili-user-grants' && userUnclaimedGrantCount > 0"
-                        class="px-1.5 py-0.5 rounded-full bg-destructive text-destructive-foreground text-[10px] leading-none font-mono tabular-nums shrink-0"
-                      >
-                        {{ userUnclaimedGrantCount > 99 ? '99+' : userUnclaimedGrantCount }}
-                      </span>
-
-                      <ReuseFavoriteButton :item-key="item.key" />
-                    </RouterLink>
-
-                    <div
-                      v-else
-                      class="h-[34px] rounded-[10px] px-2.5 flex items-center gap-2.5 text-foreground border border-transparent bg-transparent box-border opacity-50 cursor-pointer hover:bg-[rgba(127,127,127,0.08)] hover:opacity-70"
-                      :class="{ 'p-0 justify-center': collapsed }"
-                      role="button"
-                      @click="onClickDisabledItem(item)"
-                    >
-                      <span class="relative inline-flex shrink-0">
-                        <component
-                          :is="item.icon"
-                          class="size-[18px] shrink-0"
-                        />
-                        <span
-                          v-if="collapsed && item.key === 'bili-user-grants' && userUnclaimedGrantCount > 0"
-                          class="absolute -top-1 -right-1 size-2 rounded-full bg-destructive"
-                        />
-                      </span>
-                      <span
-                        v-if="!collapsed"
-                        class="text-xs font-normal whitespace-nowrap overflow-hidden text-ellipsis flex-1 min-w-0"
-                        >{{ item.label }}</span
-                      >
-                      <span
-                        v-if="!collapsed && item.key === 'bili-user-grants' && userUnclaimedGrantCount > 0"
-                        class="px-1.5 py-0.5 rounded-full bg-destructive text-destructive-foreground text-[10px] leading-none font-mono tabular-nums shrink-0"
-                      >
-                        {{ userUnclaimedGrantCount > 99 ? '99+' : userUnclaimedGrantCount }}
-                      </span>
-                      <ReuseFavoriteButton :item-key="item.key" />
-                    </div>
-                  </TooltipTrigger>
-                  <TooltipContent side="right">
-                    {{ item.disabled ? item.disabledReason || item.label : item.label }}
-                  </TooltipContent>
-                </Tooltip>
-              </div>
+                :item="item"
+              />
             </div>
+          </div>
+        </template>
+
+        <template v-if="workspace === 'streamer'">
+          <div
+            v-if="!collapsed && hiddenStreamerItems.length > 0"
+            class="py-1.5"
+          >
+            <div class="flex-between gap-1.5 pt-0.5 px-1 pb-1.5">
+              <Button
+                variant="ghost"
+                size="xs"
+                class="h-auto p-0 text-muted-foreground text-[11px] tracking-wider"
+                @click="hiddenGroupExpanded = !hiddenGroupExpanded"
+              >
+                <span class="inline-flex items-center gap-1.5">
+                  <span>更多 ({{ hiddenStreamerItems.length }})</span>
+                  <span
+                    v-if="hasActiveHiddenItem && !hiddenGroupExpanded"
+                    class="size-1.5 rounded-full bg-brand"
+                  />
+                </span>
+                <span
+                  class="inline-block opacity-80 transition-transform duration-150"
+                  :class="hiddenGroupExpanded ? '-rotate-90' : 'rotate-90'"
+                  >›</span
+                >
+              </Button>
+            </div>
+
+            <div
+              v-show="hiddenGroupExpanded"
+              class="flex flex-col gap-0.5"
+            >
+              <ReuseNavItemRow
+                v-for="item in hiddenStreamerItems"
+                :key="item.key"
+                :item="item"
+                :in-hidden-section="true"
+              />
+            </div>
+          </div>
+
+          <div
+            v-if="collapsed"
+            class="py-1.5 flex flex-col items-center gap-1"
+          >
+            <div class="h-px w-6 my-1 bg-gradient-to-r from-transparent via-[rgba(127,127,127,0.18)] to-transparent" />
+
+            <Popover
+              v-if="hiddenStreamerItems.length > 0"
+              v-model:open="hiddenPopoverOpen"
+            >
+              <PopoverTrigger as-child>
+                <span class="inline-flex">
+                  <SimpleTooltip
+                    :content="`更多已隐藏栏目 (${hiddenStreamerItems.length})`"
+                    side="right"
+                  >
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      class="relative text-muted-foreground hover:text-foreground"
+                      :aria-label="`更多已隐藏栏目 (${hiddenStreamerItems.length})`"
+                    >
+                      <MoreHorizontal class="size-[18px]" />
+                      <span
+                        v-if="hasActiveHiddenItem"
+                        class="absolute top-1 right-1 size-1.5 rounded-full bg-brand"
+                      />
+                    </Button>
+                  </SimpleTooltip>
+                </span>
+              </PopoverTrigger>
+              <PopoverContent
+                side="right"
+                align="end"
+                class="w-52 p-1.5 space-y-1"
+              >
+                <div class="flex-between px-2 py-1 text-[11px] text-muted-foreground">
+                  <span>已隐藏栏目 ({{ hiddenStreamerItems.length }})</span>
+                </div>
+                <div class="max-h-64 overflow-y-auto flex flex-col gap-0.5">
+                  <button
+                    v-for="item in hiddenStreamerItems"
+                    :key="item.key"
+                    type="button"
+                    class="w-full rounded-md px-2 py-1.5 text-left text-xs flex items-center gap-2 transition-colors cursor-pointer"
+                    :class="[
+                      activeKey === item.key
+                        ? 'bg-accent text-foreground font-medium'
+                        : 'text-foreground hover:bg-muted/70',
+                      { 'opacity-50': item.disabled },
+                    ]"
+                    @click="onClickPopoverHiddenItem(item)"
+                  >
+                    <component
+                      :is="item.icon"
+                      class="size-3.5 shrink-0 text-muted-foreground"
+                    />
+                    <span class="truncate flex-1">{{ item.label }}</span>
+                  </button>
+                </div>
+              </PopoverContent>
+            </Popover>
+
+            <SimpleTooltip
+              content="自定义侧栏"
+              side="right"
+            >
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                class="text-muted-foreground hover:text-foreground"
+                aria-label="自定义侧栏"
+                @click="openCustomizeSheet"
+              >
+                <SlidersHorizontal class="size-4" />
+              </Button>
+            </SimpleTooltip>
+          </div>
+
+          <div
+            v-else
+            class="pt-2 mt-1 border-t border-border/50"
+          >
+            <Button
+              variant="ghost"
+              size="xs"
+              class="w-full justify-between px-2 text-muted-foreground hover:text-foreground"
+              @click="openCustomizeSheet"
+            >
+              <span class="inline-flex items-center gap-2">
+                <SlidersHorizontal class="size-3.5 shrink-0" />
+                <span>自定义侧栏</span>
+              </span>
+              <span
+                v-if="hiddenStreamerItems.length > 0"
+                class="text-[11px] tabular-nums"
+              >
+                已隐藏 {{ hiddenStreamerItems.length }}
+              </span>
+            </Button>
           </div>
         </template>
       </nav>
@@ -741,6 +973,12 @@ function openLiveDashboard() {
   >
     <ReuseSiderBody />
   </aside>
+
+  <ManageSiderCustomizeSheet
+    v-if="workspace === 'streamer'"
+    v-model:open="customizeSheetOpen"
+    :account-info="props.accountInfo"
+  />
 
   <AlertDialog v-model:open="switchConfirmOpen">
     <AlertDialogContent>

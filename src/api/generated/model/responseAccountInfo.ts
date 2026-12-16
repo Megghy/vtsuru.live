@@ -39,6 +39,7 @@ export interface ResponseAccountInfo {
   /** @nullable */
   nextSendEmailTime?: number | null
   isServerFetcherOnline: boolean
+  isDemo: boolean
   /** @nullable */
   pageAlias?: string | null
   createAt: number

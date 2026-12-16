@@ -344,6 +344,19 @@ export const postApiAccountChangePassword = async (
   })
 }
 
+export const getPostApiAccountDemoLoginUrl = () => {
+  return `/api/account/demo-login`
+}
+
+export const postApiAccountDemoLogin = async (
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfTempResponseAloginModel> => {
+  return vtsuruMutator<ResponseResultOfTempResponseAloginModel>(getPostApiAccountDemoLoginUrl(), {
+    ...options,
+    method: 'POST',
+  })
+}
+
 export const getPostApiAccountLoginUrl = () => {
   return `/api/account/login`
 }

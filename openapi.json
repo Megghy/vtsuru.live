@@ -510,6 +510,36 @@
         ]
       }
     },
+    "/api/account/demo-login": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "operationId": "postApiAccountDemoLogin",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfTempResponseAloginModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfTempResponseAloginModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfTempResponseAloginModel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/account/login": {
       "post": {
         "tags": [
@@ -42572,6 +42602,7 @@
           "blackList",
           "biliBlackList",
           "isServerFetcherOnline",
+          "isDemo",
           "createAt",
           "isBiliVerified",
           "canRequestSong",
@@ -42648,6 +42679,9 @@
             "nullable": true
           },
           "isServerFetcherOnline": {
+            "type": "boolean"
+          },
+          "isDemo": {
             "type": "boolean"
           },
           "pageAlias": {

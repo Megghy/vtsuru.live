@@ -35,13 +35,13 @@ import {
 } from 'lucide-vue-next'
 import { computed, type Component, type Ref } from 'vue'
 
-import type { ResponseAccountInfo } from '@/api/generated/model'
+import { FunctionTypes, type ResponseAccountInfo } from '@/api/generated/model'
 import { usePersistedStorage } from '@/shared/storage/persist'
 
 export type UserNavGroupId = 'user-assets' | 'user-activity' | 'user-account'
-export type ManageNavGroupId = 'favorites' | 'user' | UserNavGroupId | 'common' | 'data' | 'tools' | 'danmaku'
+export type StreamerNavGroupId = 'analytics' | 'engagement' | 'visual' | 'danmaku' | 'system'
+export type ManageNavGroupId = 'favorites' | 'hidden' | 'user' | UserNavGroupId | StreamerNavGroupId
 export type ManageNavGroupKey = `group-${ManageNavGroupId}`
-export type StreamerNavGroupId = Exclude<ManageNavGroupId, 'favorites' | 'user' | UserNavGroupId>
 
 export interface ManageNavItem {
   key: string
@@ -51,10 +51,14 @@ export interface ManageNavItem {
   to?: { name: string; query?: Record<string, string> }
   disabled?: boolean
   disabledReason?: string
-  group: Exclude<ManageNavGroupId, 'favorites'>
+  group: Exclude<ManageNavGroupId, 'favorites' | 'hidden'>
   accent?: 'brand'
   /** 已在侧边栏顶部拥有独立入口（如主页装修），不重复列在侧边栏分组列表中 */
   hideInSiderList?: boolean
+  /** 锁定在侧边栏中始终可见，不允许隐藏（如功能与设置） */
+  lockVisible?: boolean
+  /** 关联的公开功能开关，供自定义侧栏提示与一键隐藏未开启功能 */
+  functionType?: FunctionTypes
 }
 
 export type QuickAccessSource = 'favorite' | 'recent' | 'recommended'
@@ -65,13 +69,22 @@ export interface ManageQuickAccessEntry {
 }
 
 export const STREAMER_NAV_GROUP_LABELS: Record<StreamerNavGroupId, string> = {
-  common: '常用',
-  data: '数据',
-  tools: '互动与工具',
+  analytics: '数据与粉丝',
+  engagement: '粉丝互动',
+  visual: '直播画面与工具',
   danmaku: '弹幕相关',
+  system: '系统与扩展',
 }
 
-export const STREAMER_NAV_GROUP_ORDER: StreamerNavGroupId[] = ['common', 'data', 'tools', 'danmaku']
+export const STREAMER_NAV_GROUP_ORDER: StreamerNavGroupId[] = [
+  'analytics',
+  'engagement',
+  'visual',
+  'danmaku',
+  'system',
+]
+
+export const LOCKED_VISIBLE_MENU_KEYS = new Set<string>(['manage-settings'])
 
 const QUICK_ACCESS_TARGET_COUNT = 8
 const MAX_RECENT_ITEMS = 12
@@ -95,16 +108,61 @@ const DEFAULT_RECOMMENDED_KEYS = [
 // 与侧边栏共用历史持久化 key，保证已有收藏无缝同步
 export const favoriteMenuItems = usePersistedStorage<string[]>('Settings.FavoriteMenuItems', [])
 export const recentMenuItems = usePersistedStorage<string[]>('vtsuru:settings:recent-manage-menu-items', [])
+export const hiddenMenuItems = usePersistedStorage<string[]>('vtsuru:settings:hidden-manage-menu-items', [])
 
 export function isFavoriteMenuItem(key: string): boolean {
   return (favoriteMenuItems.value ?? []).includes(key)
 }
 
+export function isHiddenMenuItem(key: string): boolean {
+  if (LOCKED_VISIBLE_MENU_KEYS.has(key)) return false
+  return (hiddenMenuItems.value ?? []).includes(key)
+}
+
+export function setMenuItemHidden(key: string, hidden: boolean) {
+  setMenuItemsHidden([key], hidden)
+}
+
+export function setMenuItemsHidden(keys: string[], hidden: boolean) {
+  const validKeys = hidden ? keys.filter((key) => !LOCKED_VISIBLE_MENU_KEYS.has(key)) : keys
+  if (validKeys.length === 0) return
+  const keySet = new Set(validKeys)
+  const current = hiddenMenuItems.value ?? []
+  if (hidden) {
+    const next = [...current]
+    for (const key of keySet) {
+      if (!next.includes(key)) next.push(key)
+    }
+    hiddenMenuItems.value = next
+    const favorites = favoriteMenuItems.value ?? []
+    if (favorites.some((key) => keySet.has(key))) {
+      favoriteMenuItems.value = favorites.filter((key) => !keySet.has(key))
+    }
+  } else {
+    const next = current.filter((key) => !keySet.has(key))
+    if (next.length !== current.length) {
+      hiddenMenuItems.value = next
+    }
+  }
+}
+
+export function toggleHiddenMenuItem(key: string) {
+  setMenuItemHidden(key, !isHiddenMenuItem(key))
+}
+
+export function resetHiddenMenuItems() {
+  hiddenMenuItems.value = []
+}
+
 export function toggleFavoriteMenuItem(key: string) {
   const list = [...(favoriteMenuItems.value ?? [])]
   const idx = list.indexOf(key)
-  if (idx === -1) list.unshift(key)
-  else list.splice(idx, 1)
+  if (idx === -1) {
+    list.unshift(key)
+    setMenuItemHidden(key, false)
+  } else {
+    list.splice(idx, 1)
+  }
   favoriteMenuItems.value = list
 }
 
@@ -222,35 +280,7 @@ export function useManageNavigation(accountInfo: Ref<ResponseAccountInfo | null 
     const biliReason = biliDisabled ? '需要完成 Bilibili 认证后才能使用' : undefined
 
     return [
-      {
-        key: 'manage-userPageBuilder',
-        label: '主页装修',
-        description: '定制主页壁纸、主题与区块',
-        icon: ColorPaletteOutline,
-        to: { name: 'manage-userPageBuilder' },
-        disabled: emailDisabled,
-        group: 'tools',
-        accent: 'brand',
-        hideInSiderList: true,
-      },
-      {
-        key: 'manage-settings',
-        label: '功能与设置',
-        description: '总开关、通知、隐私与黑名单',
-        icon: Settings,
-        to: { name: 'manage-index', query: { tab: 'setting' } },
-        disabled: emailDisabled,
-        group: 'common',
-      },
-      {
-        key: 'manage-history',
-        label: '涨粉趋势',
-        description: '回溯粉丝与大航海人数变化',
-        icon: AnalyticsSharp,
-        to: { name: 'manage-history' },
-        disabled: emailDisabled,
-        group: 'common',
-      },
+      // 数据与粉丝
       {
         key: 'manage-live',
         label: '直播记录',
@@ -258,7 +288,7 @@ export function useManageNavigation(accountInfo: Ref<ResponseAccountInfo | null 
         icon: Live24Filled,
         to: { name: 'manage-live' },
         disabled: emailDisabled,
-        group: 'common',
+        group: 'analytics',
       },
       {
         key: 'manage-analyze',
@@ -267,26 +297,16 @@ export function useManageNavigation(accountInfo: Ref<ResponseAccountInfo | null 
         icon: Eye,
         to: { name: 'manage-analyze' },
         disabled: emailDisabled,
-        group: 'common',
+        group: 'analytics',
       },
       {
-        key: 'org-index',
-        label: '组织',
-        description: '多主播协作与组织管理',
-        icon: PeopleQueue24Filled,
-        to: { name: 'org-index' },
+        key: 'manage-history',
+        label: '涨粉趋势',
+        description: '回溯粉丝与大航海人数变化',
+        icon: AnalyticsSharp,
+        to: { name: 'manage-history' },
         disabled: emailDisabled,
-        group: 'common',
-      },
-
-      {
-        key: 'manage-fans',
-        label: '粉丝档案',
-        description: '粉丝称呼手记、AI 画像与生日提醒',
-        icon: Users,
-        to: { name: 'manage-fans' },
-        disabled: emailDisabled,
-        group: 'data',
+        group: 'analytics',
       },
       {
         key: 'manage-event',
@@ -295,18 +315,19 @@ export function useManageNavigation(accountInfo: Ref<ResponseAccountInfo | null 
         icon: VehicleShip24Filled,
         to: { name: 'manage-event' },
         disabled: emailDisabled,
-        group: 'data',
+        group: 'analytics',
       },
       {
-        key: 'manage-point',
-        label: '积分和礼物',
-        description: '积分规则与礼物兑换管理',
-        icon: BookCoins20Filled,
-        to: { name: 'manage-point' },
+        key: 'manage-fans',
+        label: '粉丝档案',
+        description: '粉丝称呼手记、AI 画像与生日提醒',
+        icon: Users,
+        to: { name: 'manage-fans' },
         disabled: emailDisabled,
-        group: 'data',
+        group: 'analytics',
       },
 
+      // 粉丝互动
       {
         key: 'manage-schedule',
         label: '日程',
@@ -314,7 +335,8 @@ export function useManageNavigation(accountInfo: Ref<ResponseAccountInfo | null 
         icon: CalendarClock24Filled,
         to: { name: 'manage-schedule' },
         disabled: emailDisabled,
-        group: 'tools',
+        group: 'engagement',
+        functionType: FunctionTypes.Schedule,
       },
       {
         key: 'manage-songList',
@@ -323,7 +345,8 @@ export function useManageNavigation(accountInfo: Ref<ResponseAccountInfo | null 
         icon: MusicalNote,
         to: { name: 'manage-songList' },
         disabled: emailDisabled,
-        group: 'tools',
+        group: 'engagement',
+        functionType: FunctionTypes.SongList,
       },
       {
         key: 'manage-questionBox',
@@ -332,7 +355,8 @@ export function useManageNavigation(accountInfo: Ref<ResponseAccountInfo | null 
         icon: Chatbox,
         to: { name: 'manage-questionBox' },
         disabled: emailDisabled,
-        group: 'tools',
+        group: 'engagement',
+        functionType: FunctionTypes.QuestionBox,
       },
       {
         key: 'manage-videoCollect',
@@ -341,7 +365,18 @@ export function useManageNavigation(accountInfo: Ref<ResponseAccountInfo | null 
         icon: VideoAdd20Filled,
         to: { name: 'manage-videoCollect' },
         disabled: emailDisabled,
-        group: 'tools',
+        group: 'engagement',
+        functionType: FunctionTypes.VideoCollect,
+      },
+      {
+        key: 'manage-point',
+        label: '积分和礼物',
+        description: '积分规则与礼物兑换管理',
+        icon: BookCoins20Filled,
+        to: { name: 'manage-point' },
+        disabled: emailDisabled,
+        group: 'engagement',
+        functionType: FunctionTypes.Point,
       },
       {
         key: 'manage-lottery',
@@ -350,25 +385,20 @@ export function useManageNavigation(accountInfo: Ref<ResponseAccountInfo | null 
         icon: Lottery24Filled,
         to: { name: 'manage-lottery' },
         disabled: emailDisabled,
-        group: 'tools',
+        group: 'engagement',
       },
+
+      // 直播画面与工具
       {
-        key: 'manage-tools-dashboard',
-        label: '工具箱',
-        description: '封面制作、抠图等实用工具',
-        icon: GridOutline,
-        to: { name: 'manage-tools-dashboard' },
+        key: 'manage-userPageBuilder',
+        label: '主页装修',
+        description: '定制主页壁纸、主题与区块',
+        icon: ColorPaletteOutline,
+        to: { name: 'manage-userPageBuilder' },
         disabled: emailDisabled,
-        group: 'tools',
-      },
-      {
-        key: 'manage-obsStore',
-        label: 'OBS 组件库',
-        description: '配置时钟、字幕、键显等挂件',
-        icon: StoreMicrosoft24Regular,
-        to: { name: 'manage-obsStore' },
-        disabled: emailDisabled,
-        group: 'tools',
+        group: 'visual',
+        accent: 'brand',
+        hideInSiderList: true,
       },
       {
         key: 'manage-obsSceneEditor',
@@ -377,7 +407,17 @@ export function useManageNavigation(accountInfo: Ref<ResponseAccountInfo | null 
         icon: Board24Regular,
         to: { name: 'manage-obsSceneEditor' },
         disabled: emailDisabled,
-        group: 'tools',
+        group: 'visual',
+        hideInSiderList: true,
+      },
+      {
+        key: 'manage-obsStore',
+        label: 'OBS 组件库',
+        description: '配置时钟、字幕、键显等挂件',
+        icon: StoreMicrosoft24Regular,
+        to: { name: 'manage-obsStore' },
+        disabled: emailDisabled,
+        group: 'visual',
       },
       {
         key: 'manage-pngtuber',
@@ -386,27 +426,19 @@ export function useManageNavigation(accountInfo: Ref<ResponseAccountInfo | null 
         icon: User,
         to: { name: 'manage-pngtuber' },
         disabled: emailDisabled,
-        group: 'tools',
+        group: 'visual',
       },
       {
-        key: 'manage-qqBot',
-        label: 'QQ 群机器人',
-        description: '开播推送与群内互动指令',
-        icon: Bot24Regular,
-        to: { name: 'manage-qqBot' },
+        key: 'manage-tools-dashboard',
+        label: '工具箱',
+        description: '封面制作、抠图等实用工具',
+        icon: GridOutline,
+        to: { name: 'manage-tools-dashboard' },
         disabled: emailDisabled,
-        group: 'tools',
-      },
-      {
-        key: 'manage-apiKeys',
-        label: 'API 密钥',
-        description: '配置分权 API Key 与开放接口',
-        icon: KeyRound,
-        to: { name: 'manage-apiKeys' },
-        disabled: emailDisabled,
-        group: 'tools',
+        group: 'visual',
       },
 
+      // 弹幕相关
       {
         key: 'live-dashboard',
         label: '中控台',
@@ -416,6 +448,7 @@ export function useManageNavigation(accountInfo: Ref<ResponseAccountInfo | null 
         disabled: biliDisabled,
         disabledReason: biliReason,
         group: 'danmaku',
+        hideInSiderList: true,
       },
       {
         key: 'manage-danmuji',
@@ -436,6 +469,7 @@ export function useManageNavigation(accountInfo: Ref<ResponseAccountInfo | null 
         disabled: biliDisabled,
         disabledReason: biliReason,
         group: 'danmaku',
+        functionType: FunctionTypes.SongRequest,
       },
       {
         key: 'manage-liveLottery',
@@ -466,6 +500,7 @@ export function useManageNavigation(accountInfo: Ref<ResponseAccountInfo | null 
         disabled: biliDisabled,
         disabledReason: biliReason,
         group: 'danmaku',
+        functionType: FunctionTypes.Queue,
       },
       {
         key: 'manage-speech',
@@ -486,6 +521,45 @@ export function useManageNavigation(accountInfo: Ref<ResponseAccountInfo | null 
         disabled: biliDisabled,
         disabledReason: biliReason,
         group: 'danmaku',
+      },
+
+      // 系统与扩展
+      {
+        key: 'manage-settings',
+        label: '功能与设置',
+        description: '总开关、通知、隐私与黑名单',
+        icon: Settings,
+        to: { name: 'manage-index', query: { tab: 'setting' } },
+        disabled: emailDisabled,
+        group: 'system',
+        lockVisible: true,
+      },
+      {
+        key: 'org-index',
+        label: '组织',
+        description: '多主播协作与组织管理',
+        icon: PeopleQueue24Filled,
+        to: { name: 'org-index' },
+        disabled: emailDisabled,
+        group: 'system',
+      },
+      {
+        key: 'manage-qqBot',
+        label: 'QQ 群机器人',
+        description: '开播推送与群内互动指令',
+        icon: Bot24Regular,
+        to: { name: 'manage-qqBot' },
+        disabled: emailDisabled,
+        group: 'system',
+      },
+      {
+        key: 'manage-apiKeys',
+        label: 'API 密钥',
+        description: '配置分权 API Key 与开放接口',
+        icon: KeyRound,
+        to: { name: 'manage-apiKeys' },
+        disabled: emailDisabled,
+        group: 'system',
       },
     ]
   })
@@ -525,13 +599,14 @@ export function useManageNavigation(accountInfo: Ref<ResponseAccountInfo | null 
     }
 
     if (result.length < QUICK_ACCESS_TARGET_COUNT) {
-      // 默认推荐兜底时，优先推荐当前账号立即可用的功能
+      // 默认推荐兜底时，优先推荐当前账号立即可用且未被侧栏隐藏的功能
+      const availableRecommended = DEFAULT_RECOMMENDED_KEYS.filter((key) => !isHiddenMenuItem(key))
       const orderedRecommended = [
-        ...DEFAULT_RECOMMENDED_KEYS.filter((key) => {
+        ...availableRecommended.filter((key) => {
           const item = map.get(key)
           return item && !item.disabled
         }),
-        ...DEFAULT_RECOMMENDED_KEYS.filter((key) => {
+        ...availableRecommended.filter((key) => {
           const item = map.get(key)
           return item && item.disabled
         }),
@@ -553,6 +628,14 @@ export function useManageNavigation(accountInfo: Ref<ResponseAccountInfo | null 
     })).filter((group) => group.items.length > 0),
   )
 
+  const siderStreamerGroups = computed(() =>
+    STREAMER_NAV_GROUP_ORDER.map((groupId) => ({
+      id: groupId,
+      label: STREAMER_NAV_GROUP_LABELS[groupId],
+      items: streamerItems.value.filter((item) => item.group === groupId && !item.hideInSiderList),
+    })).filter((group) => group.items.length > 0),
+  )
+
   return {
     isBiliVerified,
     needsEmailVerified,
@@ -561,13 +644,20 @@ export function useManageNavigation(accountInfo: Ref<ResponseAccountInfo | null 
     streamerItemMap,
     favoriteMenuItems,
     recentMenuItems,
+    hiddenMenuItems,
     favoriteItems,
     quickAccessEntries,
     groupedStreamerItems,
+    siderStreamerGroups,
     isFavorite: isFavoriteMenuItem,
+    isHidden: isHiddenMenuItem,
     toggleFavorite: toggleFavoriteMenuItem,
     moveFavorite: moveFavoriteMenuItem,
     clearFavorites: clearFavoriteMenuItems,
+    setItemHidden: setMenuItemHidden,
+    setItemsHidden: setMenuItemsHidden,
+    toggleHidden: toggleHiddenMenuItem,
+    resetHidden: resetHiddenMenuItems,
     recordRecent: recordRecentMenuItem,
   }
 }
