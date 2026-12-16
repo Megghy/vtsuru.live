@@ -236,6 +236,14 @@ export function previewActionStep(
         preview: `切换 PNGtuber 表情 ${cfg.pngtuberExpressionId} (${cfg.pngtuberDurationMs ?? 5000}ms)`,
       }
     }
+    case ActionType.OBS_WIDGET_ACTION: {
+      if (!cfg.obsWidgetActionId?.trim()) return { ok: false, preview: '', reason: '尚未选择 OBS 组件动作' }
+      const ch = cfg.obsWidgetChannel?.trim() || 'default'
+      return {
+        ok: true,
+        preview: `OBS 组件动作 ${cfg.obsWidgetActionId} [${ch}]`,
+      }
+    }
     case ActionType.OBS_SET_TEXT: {
       if (!cfg.obsTextSourceName?.trim()) return { ok: false, preview: '', reason: '尚未配置 OBS 文本源名称' }
       const text = renderStepTemplate(step.template, step.id, context, { preserveMultiline: true, defaultValue: '' }) ?? ''
@@ -601,6 +609,14 @@ export async function executeActionStep(params: {
         await executePngtuberConfig(cfg)
         const summary = `PNGtuber ${cfg.pngtuberChannel || 'default'} / ${cfg.pngtuberExpressionId || ''} (${cfg.pngtuberDurationMs ?? 5000}ms)`
         void logCommandHistory(rule.id, rule.name || 'PNGtuber 表情', summary, true, undefined, step.actionType, rule.triggerType)
+        return { ok: true, summary }
+      }
+
+      case ActionType.OBS_WIDGET_ACTION: {
+        const { executeObsWidgetAutoAction } = await import('./modules/obsWidget')
+        const res = await executeObsWidgetAutoAction(cfg, (raw) => evaluateTemplateExpressions(raw, context))
+        const summary = res.summary
+        void logCommandHistory(rule.id, rule.name || 'OBS 组件动作', summary, true, undefined, step.actionType, rule.triggerType)
         return { ok: true, summary }
       }
 

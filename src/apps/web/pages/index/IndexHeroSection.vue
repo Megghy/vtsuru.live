@@ -4,6 +4,7 @@ import {
   Clapperboard,
   Coins,
   ExternalLink,
+  Eye,
   Layers,
   LayoutGrid,
   Mic,
@@ -14,10 +15,11 @@ import {
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
-import { isLoggedIn } from '@/api/account'
+import { enterDemoMode, isLoggedIn } from '@/api/account'
 import { getReadyComponentsCount } from '@/apps/obs-store/registry'
 import vtb from '@/assets/svgs/ic_vtuber.svg'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip'
+import { toast } from '@/shared/utils'
 
 import { EXTERNAL_LINKS } from './indexData'
 import { useAnimatedNumber } from './useIndexMotion'
@@ -76,6 +78,22 @@ const emit = defineEmits<{
 
 const router = useRouter()
 const animatedUsers = useAnimatedNumber(computed(() => props.userCount))
+const enteringDemo = ref(false)
+
+async function openDemoManage() {
+  if (enteringDemo.value) return
+  enteringDemo.value = true
+  try {
+    const res = await enterDemoMode()
+    if (!res.ok) {
+      toast.error(res.message || '暂时无法进入体验模式')
+      return
+    }
+    void router.push({ name: 'manage-index' })
+  } finally {
+    enteringDemo.value = false
+  }
+}
 
 type HeroSceneId = 'chat' | 'sing' | 'game'
 
@@ -306,6 +324,16 @@ const formattedElapsed = computed(() => {
           class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground"
           :class="{ 'hero-enter hero-enter--4': !isReduced }"
         >
+          <button
+            v-if="!isLoggedIn"
+            type="button"
+            class="inline-flex items-center gap-1.5 font-medium text-foreground/85 transition-colors hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded cursor-pointer disabled:opacity-60"
+            :disabled="enteringDemo"
+            @click="openDemoManage"
+          >
+            <Eye class="size-3.5 text-brand" />
+            {{ enteringDemo ? '正在进入体验...' : '免注册体验后台' }}
+          </button>
           <button
             type="button"
             class="inline-flex items-center gap-1.5 transition-colors hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded cursor-pointer"

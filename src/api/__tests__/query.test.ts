@@ -37,6 +37,7 @@ vi.mock('@/shared/config', () => ({
 
 const authState = {
   cookie: undefined as { cookie: string; refreshDate: number } | undefined,
+  demoToken: null as string | null,
 }
 
 vi.mock('@/api/auth', () => ({
@@ -48,9 +49,10 @@ vi.mock('@/api/auth', () => ({
       authState.cookie = v
     },
   },
+  getActiveAuthToken: () => authState.cookie?.cookie || authState.demoToken || undefined,
 }))
 
-import { QueryGetAPI, QueryRequestError } from '../query'
+import { DEMO_READ_ONLY_HEADER, QueryGetAPI, QueryRequestError, registerDemoReadOnlyHandler } from '../query'
 
 const MAIN = 'https://api.vtsuru.suki.club/api/point/get-orders'
 const FAILOVER = 'https://failover-api.vtsuru.suki.club/api/point/get-orders'
@@ -67,6 +69,9 @@ describe('QueryGetAPI failover', () => {
   beforeEach(() => {
     apiState.fail = false
     apiState.selected = 'main'
+    authState.cookie = undefined
+    authState.demoToken = null
+    registerDemoReadOnlyHandler(null)
     vi.restoreAllMocks()
   })
 
@@ -143,5 +148,52 @@ describe('QueryGetAPI failover', () => {
 
     await QueryGetAPI(MAIN)
     expect(capturedHeaders.Authorization).toBe('Bearer stored-jwt-cookie')
+  })
+
+  it('无持久化 cookie 时自动使用演示会话 token 且仅响应头即可触发只读回调', async () => {
+    authState.demoToken = 'demo-session-jwt'
+    let capturedHeaders: Record<string, string> = {}
+    const onBlocked = vi.fn()
+    registerDemoReadOnlyHandler(onBlocked)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        capturedHeaders = (init?.headers as Record<string, string>) ?? {}
+        return new Response(JSON.stringify({ code: 403, message: '仅响应头提示', data: {} }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json', [DEMO_READ_ONLY_HEADER]: '1' },
+        })
+      }),
+    )
+
+    const resp = await QueryGetAPI(MAIN)
+    expect(capturedHeaders.Authorization).toBe('Bearer demo-session-jwt')
+    expect(resp.code).toBe(403)
+    expect(onBlocked).toHaveBeenCalledWith('仅响应头提示')
+  })
+
+  it('仅 JSON demoReadOnly 标记也可触发只读回调', async () => {
+    const onBlocked = vi.fn()
+    registerDemoReadOnlyHandler(onBlocked)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse({ code: 403, message: '仅标记提示', data: { demoReadOnly: true } })),
+    )
+
+    const resp = await QueryGetAPI(MAIN)
+    expect(resp.code).toBe(403)
+    expect(onBlocked).toHaveBeenCalledWith('仅标记提示')
+  })
+
+  it('带只读头的空响应体也触发兜底只读回调', async () => {
+    const onBlocked = vi.fn()
+    registerDemoReadOnlyHandler(onBlocked)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('', { status: 403, headers: { [DEMO_READ_ONLY_HEADER]: '1' } })),
+    )
+
+    await expect(QueryGetAPI(MAIN)).rejects.toBeInstanceOf(QueryRequestError)
+    expect(onBlocked).toHaveBeenCalledWith('当前为演示模式，注册后可保存修改')
   })
 })

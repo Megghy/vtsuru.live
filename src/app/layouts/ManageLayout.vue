@@ -6,6 +6,7 @@ import { isLoadingAccount, useAccount } from '@/api/account'
 import { BiliAuthCodeStatusType } from '@/api/generated/model'
 import ManageAuthGate from '@/apps/manage/components/layout/ManageAuthGate.vue'
 import ManageContentGate from '@/apps/manage/components/layout/ManageContentGate.vue'
+import ManageDemoBanner from '@/apps/manage/components/layout/ManageDemoBanner.vue'
 
 import '@/apps/manage/styles/manage-page.css'
 import ManageMusicPlayer from '@/apps/manage/components/layout/ManageMusicPlayer.vue'
@@ -139,6 +140,7 @@ onUnmounted(() => {
         <ManageSider :account-info="accountInfo" />
 
         <div class="manage-shell__main relative flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+          <ManageDemoBanner />
           <ManageTopBar :account-name="workspace === 'user' ? biliAuth.biliAuth.name : accountInfo?.name" />
           <div class="manage-shell__scroll flex-1 min-h-0 overflow-y-auto flex flex-col">
             <div

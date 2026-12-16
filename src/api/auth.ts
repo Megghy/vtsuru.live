@@ -1,4 +1,5 @@
 import { StorageSerializers } from '@vueuse/core'
+import { ref } from 'vue'
 
 import { usePersistedStorage } from '@/shared/storage/persist'
 
@@ -14,7 +15,43 @@ export type AuthSyncMessage =
   | { type: 'cookie-updated'; cookie: AuthCookie }
 
 const AUTH_BROADCAST_CHANNEL = 'vtsuru:auth'
+const DEMO_SESSION_TOKEN_KEY = 'vtsuru.demoSessionToken'
 const authChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(AUTH_BROADCAST_CHANNEL) : null
+
+function readDemoSessionToken(): string | null {
+  if (typeof sessionStorage === 'undefined') return null
+  try {
+    const raw = sessionStorage.getItem(DEMO_SESSION_TOKEN_KEY)?.trim()
+    return raw || null
+  } catch {
+    return null
+  }
+}
+
+/** 当前标签页隔离的只读演示会话 JWT，不写入持久化存储，关闭标签页自动清理。 */
+export const demoSessionToken = ref<string | null>(readDemoSessionToken())
+
+export function setDemoSessionToken(token: string) {
+  const trimmed = token.trim()
+  demoSessionToken.value = trimmed || null
+  if (typeof sessionStorage === 'undefined') return
+  try {
+    if (trimmed) sessionStorage.setItem(DEMO_SESSION_TOKEN_KEY, trimmed)
+    else sessionStorage.removeItem(DEMO_SESSION_TOKEN_KEY)
+  } catch {
+    // 忽略隐私模式等禁用 sessionStorage 的环境
+  }
+}
+
+export function clearDemoSessionToken() {
+  demoSessionToken.value = null
+  if (typeof sessionStorage === 'undefined') return
+  try {
+    sessionStorage.removeItem(DEMO_SESSION_TOKEN_KEY)
+  } catch {
+    // 忽略存储异常
+  }
+}
 
 export function broadcastAuthSync(event: AuthSyncMessage) {
   authChannel?.postMessage(event)
@@ -37,3 +74,7 @@ export const cookie = usePersistedStorage<AuthCookie | undefined>(
   { cookie: '', refreshDate: 0 },
   { serializer: StorageSerializers.object },
 )
+
+export function getActiveAuthToken(): string | undefined {
+  return cookie.value?.cookie || demoSessionToken.value || undefined
+}

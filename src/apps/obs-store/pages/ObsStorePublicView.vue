@@ -6,6 +6,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { isLoggedIn } from '@/api/account'
 import OBSComponentStoreView from '@/apps/obs-store/pages/OBSComponentStoreView.vue'
 import { getObsComponentById } from '@/apps/obs-store/registry'
+import { resolveObsStoreRoute } from '@/apps/obs-store/useObsStoreNavigation'
 import vtb from '@/assets/svgs/ic_vtuber.svg'
 import RegisterAndLogin from '@/domains/auth/RegisterAndLogin.vue'
 import { usePublicPageSeo } from '@/domains/user-page/runtime/seo'
@@ -53,10 +54,7 @@ function handleAuthSuccess() {
 
 function goManageObsStore() {
   const component = selectedComponent.value?.id
-  void router.push({
-    name: 'manage-obsStore',
-    query: component ? { component } : undefined,
-  })
+  void router.push(resolveObsStoreRoute(component, true))
 }
 </script>
 

@@ -1,6 +1,8 @@
 import type { RouteRecordRaw } from 'vue-router'
 import { createRouter, createWebHistory } from 'vue-router'
 
+import { isLoggedIn } from '@/api/account'
+import { cookie } from '@/api/auth'
 import { trackPageView } from '@/shared/services/analytics'
 import { isStaleChunkMessage, reloadOnStaleChunk } from '@/shared/services/staleChunkReload'
 import { useLoadingBarStore } from '@/app/store/useLoadingBarStore'
@@ -42,6 +44,14 @@ const routes: Array<RouteRecordRaw> = [
     component: async () => import('@/apps/web/pages/AboutView.vue'),
     meta: {
       title: '关于',
+    },
+  },
+  {
+    path: '/support',
+    name: 'support',
+    component: async () => import('@/apps/web/pages/SupportView.vue'),
+    meta: {
+      title: '技术支持',
     },
   },
   {
@@ -240,6 +250,12 @@ router.beforeEach((to, from) => {
 
   const legacyObsManage = /^\/obs-store\/(gamepad|counter|clock|pngtuber)-manage$/u.exec(to.path)
   if (legacyObsManage) {
+    if (legacyObsManage[1] === 'pngtuber' && (isLoggedIn.value || Boolean(cookie.value?.cookie))) {
+      return {
+        name: 'manage-pngtuber',
+        query: to.query,
+      }
+    }
     return {
       name: 'manage-obsStore',
       query: { ...to.query, component: legacyObsManage[1] },

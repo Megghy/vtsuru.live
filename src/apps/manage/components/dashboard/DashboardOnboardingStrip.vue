@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRight, CheckCircle2, Layers, Link2, Radio, X } from 'lucide-vue-next'
+import { ArrowRight, CheckCircle2, Layers, LifeBuoy, Link2, Radio, X } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -75,14 +75,25 @@ function openClientDownload() {
             {{ completedCount }} / 3
           </Badge>
         </div>
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          aria-label="收起开播准备"
-          @click="dismissed = true"
-        >
-          <X class="size-3.5" />
-        </Button>
+        <div class="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="xs"
+            class="gap-1 text-muted-foreground hover:text-foreground"
+            @click="router.push({ name: 'support' })"
+          >
+            <LifeBuoy class="size-3.5 text-brand" />
+            <span>技术支持</span>
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label="收起开播准备"
+            @click="dismissed = true"
+          >
+            <X class="size-3.5" />
+          </Button>
+        </div>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Mic, MicOff, Plus, Trash2, Volume2, VolumeX } from 'lucide-vue-next'
+import { Copy, Link2, Lock, Mic, MicOff, Plus, Radio, RefreshCw, Trash2, Unlock, UserMinus, Users, Volume2, VolumeX } from 'lucide-vue-next'
 import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { toast } from 'vue-sonner'
@@ -11,11 +11,13 @@ import ObsWidgetWorkbench from '@/apps/obs-store/components/store/ObsWidgetWorkb
 import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
 import GoogleFontPicker from '@/shared/components/GoogleFontPicker.vue'
 import { SYSTEM_CHINESE_FONT_OPTIONS } from '@/shared/questionDisplayPresets'
+import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { ColorPicker } from '@/shared/ui/color-picker'
 import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { NumberField } from '@/shared/ui/number-field'
+import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Separator } from '@/shared/ui/separator'
 import { SettingRow } from '@/shared/ui/setting-row'
@@ -31,6 +33,12 @@ import type {
   VoiceAvatarsLayout,
   VoiceAvatarsState,
 } from './types'
+import {
+  buildVoiceInviteUrl,
+  createVoiceCollabRoom,
+  rotateVoiceCollabInvite,
+  useVoiceCollabSession,
+} from './useVoiceCollabRoom'
 import VoiceAvatarsDisplay from './VoiceAvatarsDisplay.vue'
 
 const props = defineProps<{ channelId?: string }>()
@@ -92,7 +100,159 @@ let timeDomainBuffer: Uint8Array<ArrayBuffer> | null = null
 let holdUntilMs = 0
 let lastSentLevelAt = 0
 
+// 多人连麦房间状态（inviteToken 仅保存在房主本机，绝不写入公开 obs-store state）
+const voiceSession = useVoiceCollabSession()
+const creatingRoom = ref(false)
+const rotatingInvite = ref(false)
+const customRoomCode = ref('')
+const hostInviteToken = ref('')
+
+const activeCollabCode = computed(() => voiceSession.roomCode.value || (state.value.collabRoomCode || '').trim().toUpperCase())
+const inviteLink = computed(() =>
+  activeCollabCode.value && hostInviteToken.value
+    ? buildVoiceInviteUrl(activeCollabCode.value, hostInviteToken.value)
+    : '',
+)
+
+function resolveHostProfile() {
+  const bound = state.value.members.find((m) => m.bindMic) ?? state.value.members[0]
+  return {
+    name: bound?.name?.trim() || account.value.name || '房主',
+    avatarUrl: bound?.avatarUrl?.trim() || '',
+    accentColor: bound?.accentColor || OBS_ACCENT_PRESETS[0],
+  }
+}
+
+async function handleCreateCollabRoom() {
+  if (creatingRoom.value) return
+  if (!account.value.id) {
+    toast.warning('请先登录 VTsuru 账号后再创建连麦房间')
+    return
+  }
+  creatingRoom.value = true
+  try {
+    const created = await createVoiceCollabRoom(customRoomCode.value)
+    hostInviteToken.value = created.inviteToken
+    updateState({ collabRoomCode: created.roomCode })
+    const profile = resolveHostProfile()
+    await voiceSession.joinRoom({
+      roomCode: created.roomCode,
+      name: profile.name,
+      avatarUrl: profile.avatarUrl,
+      accentColor: profile.accentColor,
+      muted: !micActive.value,
+    })
+    customRoomCode.value = ''
+    toast.success(`已创建连麦房间 ${created.roomCode}`)
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : '创建连麦房间失败')
+  } finally {
+    creatingRoom.value = false
+  }
+}
+
+async function handleRotateInvite() {
+  if (!activeCollabCode.value || rotatingInvite.value) return
+  rotatingInvite.value = true
+  try {
+    const res = await rotateVoiceCollabInvite(activeCollabCode.value)
+    hostInviteToken.value = res.inviteToken
+    toast.success('已重置邀请链接，旧链接立即失效')
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : '重置邀请链接失败')
+  } finally {
+    rotatingInvite.value = false
+  }
+}
+
+async function copyInviteLink() {
+  if (!inviteLink.value) {
+    toast.warning('当前无可用邀请凭证，请点击“重置链接”生成新邀请链接')
+    return
+  }
+  try {
+    await navigator.clipboard.writeText(inviteLink.value)
+    toast.success('已复制免登录嘉宾邀请链接')
+  } catch {
+    toast.error('复制失败，请手动复制')
+  }
+}
+
+async function handleToggleRoomLock() {
+  try {
+    await voiceSession.setLocked(!voiceSession.isLocked.value)
+    toast.success(voiceSession.isLocked.value ? '房间已锁定' : '房间已解锁')
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : '切换锁房失败')
+  }
+}
+
+async function handleKickMember(memberId: string) {
+  try {
+    await voiceSession.kickMember(memberId)
+    toast.info('已移出该成员')
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : '移出成员失败')
+  }
+}
+
+async function handleRejoinCollabRoom() {
+  if (!activeCollabCode.value || voiceSession.joined.value) return
+  try {
+    const profile = resolveHostProfile()
+    const ok = await voiceSession.joinRoom({
+      roomCode: activeCollabCode.value,
+      name: profile.name,
+      avatarUrl: profile.avatarUrl,
+      accentColor: profile.accentColor,
+      muted: !micActive.value,
+    })
+    if (ok) {
+      toast.success(`已重新接入房间 ${activeCollabCode.value}`)
+    }
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : '房间已失效，请重新创建')
+    updateState({ collabRoomCode: '' })
+  }
+}
+
+async function handleCloseCollabRoom() {
+  const code = activeCollabCode.value
+  if (!code) return
+
+  try {
+    if (!voiceSession.joined.value) {
+      const profile = resolveHostProfile()
+      const joined = await voiceSession.joinRoom({
+        roomCode: code,
+        name: profile.name,
+        avatarUrl: profile.avatarUrl,
+        accentColor: profile.accentColor,
+        muted: !micActive.value,
+      })
+      if (!joined) return
+    }
+    await voiceSession.closeRoom()
+    hostInviteToken.value = ''
+    updateState({ collabRoomCode: '' })
+    toast.info('已解散多人连麦房间并切回本地模式')
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    if (msg.includes('不存在') || msg.includes('已解散')) {
+      voiceSession.leaveRoom(false)
+      hostInviteToken.value = ''
+      updateState({ collabRoomCode: '' })
+      toast.info('服务端房间已不存在，已切回本地模式')
+      return
+    }
+    toast.error(`关闭房间失败：${msg}`)
+  }
+}
+
 function broadcastMicBoundMembers(speaking: boolean, level: number) {
+  if (voiceSession.joined.value) {
+    voiceSession.sendAudio(speaking, level, !micActive.value)
+  }
   for (const member of state.value.members) {
     if (!member.bindMic) continue
     if (simulatedSpeaking[member.id]) continue
@@ -140,6 +300,9 @@ function stopMic(silent = false) {
   }
   const wasActive = micActive.value
   micActive.value = false
+  if (voiceSession.joined.value) {
+    voiceSession.sendAudio(false, 0, true)
+  }
   if (wasActive && !silent) {
     toast.info('已停止本机麦克风 VAD 检测')
   }
@@ -207,6 +370,9 @@ async function toggleMic() {
     sourceNode.connect(analyserNode)
     timeDomainBuffer = new Uint8Array(new ArrayBuffer(analyserNode.fftSize))
     micActive.value = true
+    if (voiceSession.joined.value) {
+      voiceSession.sendAudio(false, 0, false)
+    }
     vadRafId = requestAnimationFrame(sampleVadLoop)
     toast.success('已开启本机麦克风 VAD 检测')
   } catch (error) {
@@ -299,6 +465,176 @@ const vadSliderValue = computed({
     @retry="retry"
   >
     <template #controls>
+      <!-- 多人连麦房间（支持未登录嘉宾免注册加入） -->
+      <div class="rounded-lg border border-border bg-card p-3 space-y-2.5">
+        <div class="flex-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+              <Radio class="size-3.5 text-primary shrink-0" />
+              <span>多人连麦房间</span>
+              <Badge
+                v-if="activeCollabCode"
+                variant="secondary"
+                size="xs"
+                class="font-mono"
+              >
+                {{ activeCollabCode }}
+              </Badge>
+            </div>
+            <div class="text-[11px] text-muted-foreground">
+              生成免登录邀请链接发给嘉宾，各自网页采集麦克风实时同步到 OBS
+            </div>
+          </div>
+
+          <Button
+            v-if="!activeCollabCode"
+            size="xs"
+            class="gap-1 shrink-0"
+            :disabled="creatingRoom"
+            @click="handleCreateCollabRoom"
+          >
+            <Users class="size-3.5" />
+            {{ creatingRoom ? '创建中...' : '创建房间' }}
+          </Button>
+        </div>
+
+        <div
+          v-if="!activeCollabCode"
+          class="flex items-center gap-2"
+        >
+          <Input
+            v-model="customRoomCode"
+            placeholder="自定义房间码（可选，4-16 位）"
+            class="flex-1"
+          />
+        </div>
+
+        <template v-else>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <Button
+              v-if="!voiceSession.joined.value"
+              size="xs"
+              variant="secondary"
+              class="gap-1"
+              @click="handleRejoinCollabRoom"
+            >
+              <Radio class="size-3.5" />
+              重新接入管理
+            </Button>
+            <Button
+              size="xs"
+              variant="default"
+              class="gap-1 flex-1"
+              @click="copyInviteLink"
+            >
+              <Copy class="size-3.5" />
+              复制嘉宾邀请链接
+            </Button>
+            <Button
+              size="xs"
+              variant="outline"
+              class="gap-1"
+              :disabled="rotatingInvite"
+              @click="handleRotateInvite"
+            >
+              <RefreshCw class="size-3.5" />
+              重置链接
+            </Button>
+            <Button
+              v-if="voiceSession.joined.value"
+              size="xs"
+              variant="outline"
+              class="gap-1"
+              @click="handleToggleRoomLock"
+            >
+              <Lock
+                v-if="voiceSession.isLocked.value"
+                class="size-3.5"
+              />
+              <Unlock
+                v-else
+                class="size-3.5"
+              />
+              {{ voiceSession.isLocked.value ? '已锁房' : '锁房' }}
+            </Button>
+            <Popconfirm
+              title="解散房间后所有嘉宾将断开连接，且 OBS 切回本地成员模式，确认继续？"
+              @confirm="handleCloseCollabRoom"
+            >
+              <Button
+                size="xs"
+                variant="ghost"
+                class="text-destructive hover:text-destructive"
+              >
+                关闭房间
+              </Button>
+            </Popconfirm>
+          </div>
+
+          <div
+            v-if="inviteLink"
+            class="flex items-center gap-1.5 rounded bg-muted/50 px-2 py-1 text-[11px] text-muted-foreground font-mono truncate"
+          >
+            <Link2 class="size-3 shrink-0" />
+            <span class="truncate">{{ inviteLink }}</span>
+          </div>
+
+          <!-- 房间在线成员 -->
+          <div class="space-y-1">
+            <div class="flex-between text-[11px] text-muted-foreground">
+              <span>房间在线成员</span>
+              <span class="tabular-nums">{{ voiceSession.members.value.length }} 人</span>
+            </div>
+            <div
+              v-if="voiceSession.members.value.length === 0"
+              class="text-[11px] text-muted-foreground py-1.5 text-center border border-dashed rounded"
+            >
+              等待嘉宾通过邀请链接加入，或开启下方本机麦克风
+            </div>
+            <div
+              v-else
+              class="space-y-1 max-h-[150px] overflow-y-auto scrollbar-thin"
+            >
+              <div
+                v-for="cm in voiceSession.members.value"
+                :key="cm.memberId"
+                class="flex items-center gap-2 px-2 py-1 rounded border border-border/70 bg-background/60 text-xs"
+              >
+                <span
+                  class="size-2 rounded-full shrink-0"
+                  :class="cm.isSpeaking && !cm.muted ? 'bg-emerald-500' : 'bg-muted-foreground/30'"
+                />
+                <span class="truncate font-medium flex-1 min-w-0">{{ cm.name }}</span>
+                <Badge
+                  v-if="cm.isHost"
+                  variant="secondary"
+                  size="xs"
+                >
+                  房主
+                </Badge>
+                <Badge
+                  v-else-if="cm.isGuest"
+                  variant="outline"
+                  size="xs"
+                >
+                  访客
+                </Badge>
+                <Button
+                  v-if="voiceSession.isHost.value && !cm.isHost"
+                  size="icon-xs"
+                  variant="ghost"
+                  aria-label="移出成员"
+                  class="text-muted-foreground hover:text-destructive"
+                  @click="handleKickMember(cm.memberId)"
+                >
+                  <UserMinus class="size-3.5" />
+                </Button>
+              </div>
+            </div>
+          </div>
+        </template>
+      </div>
+
       <!-- 本机麦克风 VAD 控制 -->
       <div class="rounded-lg border border-border bg-card p-3 space-y-2.5">
         <div class="flex-between gap-2">
@@ -526,6 +862,7 @@ const vadSliderValue = computed({
       <VoiceAvatarsDisplay
         :channel-id="channelId"
         :user-id="account.id"
+        :room-code="activeCollabCode || undefined"
         inline-mode
       />
     </template>

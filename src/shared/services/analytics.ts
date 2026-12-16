@@ -41,6 +41,7 @@ const ROUTE_FEATURE_MAP: Record<string, { feature: string; label: string; sectio
   'manage-userPageBuilder': { feature: 'user-page-builder', label: '主页装修', section: 'manage' },
   'manage-obsSceneEditor': { feature: 'obs-scene-editor', label: 'OBS 场景编辑器', section: 'manage' },
   'manage-obsStore': { feature: 'obs-store', label: 'OBS 组件库', section: 'manage' },
+  'manage-pngtuber': { feature: 'pngtuber', label: 'PNGtuber', section: 'manage' },
   'obs-store-index': { feature: 'obs-store-public', label: 'OBS 组件商店（公开）', section: 'obs-store-public' },
   'manage-danmuji': { feature: 'danmuji', label: '弹幕机', section: 'manage' },
   'manage-questionBox': { feature: 'question-box', label: '提问箱', section: 'manage' },

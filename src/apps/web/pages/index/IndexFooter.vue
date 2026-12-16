@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowUp, ArrowUpRight, Coins, ExternalLink, Sparkles } from 'lucide-vue-next'
+import { ArrowUp, ArrowUpRight, Coins, ExternalLink, LifeBuoy, Sparkles } from 'lucide-vue-next'
 import { computed, useTemplateRef } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 
@@ -124,6 +124,20 @@ function scrollToTop() {
             </Button>
           </div>
         </div>
+
+        <div class="relative z-10 mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-4 text-xs text-muted-foreground">
+          <span class="inline-flex items-center gap-1.5">
+            <LifeBuoy class="size-3.5 text-brand shrink-0" />
+            <span>个人势或小 V 在配置 OBS、搭建主页或使用直播工具时遇到问题，可免费协助排查。</span>
+          </span>
+          <RouterLink
+            :to="{ name: 'support' }"
+            class="inline-flex items-center gap-1 font-medium text-foreground transition-colors hover:text-brand shrink-0"
+          >
+            <span>查看免费技术支持说明</span>
+            <ArrowUpRight class="size-3.5" />
+          </RouterLink>
+        </div>
       </div>
 
       <!-- 结构化链接栏 -->
@@ -208,6 +222,12 @@ function scrollToTop() {
             class="text-muted-foreground transition-colors hover:text-foreground"
           >
             反馈工单
+          </RouterLink>
+          <RouterLink
+            :to="{ name: 'support' }"
+            class="text-muted-foreground transition-colors hover:text-foreground"
+          >
+            技术支持
           </RouterLink>
           <a
             :href="COMMUNITY_INFO.qqGroupJoinUrl"

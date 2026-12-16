@@ -51,7 +51,15 @@ import { identifyAnalyticsUser, resetAnalyticsUser } from '@/shared/services/ana
 import { persistedFlush, persistedRemoveItem, whenPersistedReady } from '@/shared/storage/persist'
 import { message } from '@/shared/utils'
 
-import { type AuthCookie, broadcastAuthSync, cookie, onAuthSync } from './auth'
+import {
+  type AuthCookie,
+  broadcastAuthSync,
+  clearDemoSessionToken,
+  cookie,
+  demoSessionToken,
+  onAuthSync,
+  setDemoSessionToken,
+} from './auth'
 import { QueryPostAPI } from './query'
 
 // 手动登出后本次标签页会话内不再 dev 自动登录；关闭标签页后恢复。生产构建不会读写该键。
@@ -66,12 +74,22 @@ function suppressDevAutoLogin() {
 }
 
 export async function logoutAccount(options?: { redirectTo?: string } | Event) {
+  if (isDemoAccount.value && !cookie.value?.cookie) {
+    exitDemoMode({
+      redirectTo:
+        options && typeof options === 'object' && 'redirectTo' in options && typeof options.redirectTo === 'string'
+          ? options.redirectTo
+          : undefined,
+    })
+    return
+  }
   authSessionEpoch += 1
   inFlightGetSelf.clear()
   inFlightRefreshCookie.clear()
   suppressDevAutoLogin()
   stopUpdateAccountLoop()
   resetAnalyticsUser()
+  clearDemoSessionToken()
   cookie.value = undefined
   ACCOUNT.value = {} as ResponseAccountInfo
   broadcastAuthSync({ type: 'logout' })
@@ -97,8 +115,12 @@ export async function logoutAccount(options?: { redirectTo?: string } | Event) {
 
 export const ACCOUNT = ref<ResponseAccountInfo>({} as ResponseAccountInfo)
 export const isLoadingAccount = ref(true)
+export const isDemoAccount = computed<boolean>(() => {
+  const account = ACCOUNT.value as ResponseAccountInfo & { isDemo?: boolean }
+  return Boolean(account?.isDemo) || (Boolean(demoSessionToken.value) && !cookie.value?.cookie && account?.id > 0)
+})
 export const isLoggedIn = computed<boolean>(() => {
-  return ACCOUNT.value.id > 0
+  return ACCOUNT.value.id > 0 && !isDemoAccount.value
 })
 
 let authSessionEpoch = 0
@@ -123,10 +145,19 @@ export async function GetSelfAccount(token?: string): Promise<ResponseAccountInf
       await whenPersistedReady(cookie)
       if (requestEpoch !== authSessionEpoch) return undefined
     }
-    if (cookie.value?.cookie || token) {
-      const result = await Self(token)
+    const isUsingDemoToken = Boolean(!token && !cookie.value?.cookie && demoSessionToken.value)
+    const effectiveToken = token ?? (isUsingDemoToken ? demoSessionToken.value ?? undefined : undefined)
+    if (cookie.value?.cookie || effectiveToken) {
+      const result = await Self(effectiveToken)
       if (requestEpoch !== authSessionEpoch) return undefined
       if (result.code == 200) {
+        const resultIsDemo = Boolean((result.data as ResponseAccountInfo & { isDemo?: boolean })?.isDemo) || isUsingDemoToken
+        if (resultIsDemo) {
+          ACCOUNT.value = result.data
+          isLoadingAccount.value = false
+          stopUpdateAccountLoop()
+          return result.data
+        }
         if (!cookie.value?.cookie) {
           await whenPersistedReady(cookie)
           if (requestEpoch !== authSessionEpoch) return undefined
@@ -147,6 +178,12 @@ export async function GetSelfAccount(token?: string): Promise<ResponseAccountInf
         }
         return result.data
       } else if (result.code == 401) {
+        if (isUsingDemoToken) {
+          clearDemoSessionToken()
+          ACCOUNT.value = {} as ResponseAccountInfo
+          isLoadingAccount.value = false
+          return undefined
+        }
         await persistedRemoveItem('JWT_Token')
         if (requestEpoch !== authSessionEpoch) return undefined
         if (!token && !isHandlingUnauthorized) {
@@ -194,7 +231,7 @@ export function UpdateAccountLoop() {
   if (accountLoopTimer !== undefined) return
   accountLoopTimer = setInterval(() => {
     const urlParams = new URLSearchParams(window.location.search)
-    if (urlParams.get('as')) {
+    if (urlParams.get('as') || isDemoAccount.value) {
       return
     }
     if (ACCOUNT.value && (typeof window === 'undefined' || window.location.pathname !== '/question-display')) {
@@ -268,6 +305,10 @@ function refreshCookie(token?: string) {
 
 const stopAuthSync = onAuthSync((event) => {
   if (event.type === 'logout') {
+    // 当前标签页若正在独立演示会话中，忽略其他标签页的正式账号登出广播
+    if (demoSessionToken.value && !cookie.value?.cookie) {
+      return
+    }
     authSessionEpoch += 1
     inFlightGetSelf.clear()
     inFlightRefreshCookie.clear()
@@ -278,11 +319,18 @@ const stopAuthSync = onAuthSync((event) => {
   }
   if (event.type === 'cookie-updated' && event.cookie?.cookie) {
     isHandlingUnauthorized = false
-    const changed = cookie.value?.cookie !== event.cookie.cookie
+    const hadDemoSession = Boolean(demoSessionToken.value) || isDemoAccount.value
+    clearDemoSessionToken()
+    const changed = hadDemoSession || cookie.value?.cookie !== event.cookie.cookie
     if (changed) {
       authSessionEpoch += 1
       inFlightGetSelf.clear()
       inFlightRefreshCookie.clear()
+      if (hadDemoSession) {
+        stopUpdateAccountLoop()
+        ACCOUNT.value = {} as ResponseAccountInfo
+        isLoadingAccount.value = true
+      }
     }
     cookie.value = {
       cookie: event.cookie.cookie,
@@ -509,11 +557,75 @@ export function applyAccountSession(session: AccountSession) {
   inFlightGetSelf.clear()
   inFlightRefreshCookie.clear()
   isHandlingUnauthorized = false
+  clearDemoSessionToken()
   ACCOUNT.value = session.account
   identifyAnalyticsUser(session.account)
   const nextCookie = { cookie: session.token, refreshDate: Date.now() }
   cookie.value = nextCookie
   broadcastAuthSync({ type: 'cookie-updated', cookie: nextCookie })
+}
+
+export async function enterDemoMode(): Promise<{ ok: boolean; message?: string }> {
+  if (cookie.value?.cookie) {
+    return { ok: false, message: '当前已登录正式账号' }
+  }
+  authSessionEpoch += 1
+  const requestEpoch = authSessionEpoch
+  inFlightGetSelf.clear()
+  inFlightRefreshCookie.clear()
+  const base = getApiBaseUrl().replace(/\/+$/, '')
+  try {
+    const resp = await QueryPostAPI<TempResponseAloginModel>(`${base}/account/demo-login`, undefined, [['Authorization', '']])
+    // 请求期间若已有正式账号登录或其他会话切换，丢弃过期的演示响应，防止真实 Cookie 叠加演示视图
+    if (requestEpoch !== authSessionEpoch || cookie.value?.cookie) {
+      return { ok: false, message: '登录状态已变更' }
+    }
+    if (resp.code !== 200 || !resp.data?.token || !resp.data?.account) {
+      return { ok: false, message: resp.message || '演示模式暂不可用' }
+    }
+    isHandlingUnauthorized = false
+    stopUpdateAccountLoop()
+    setDemoSessionToken(resp.data.token)
+    ACCOUNT.value = resp.data.account
+    isLoadingAccount.value = false
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : '进入体验模式失败' }
+  }
+}
+
+export function exitDemoMode(options?: { redirectTo?: string }): boolean {
+  if (!isDemoAccount.value && !demoSessionToken.value) {
+    return false
+  }
+  clearDemoSessionToken()
+  // 若已存在正式会话 Cookie，仅清理演示令牌，不误清正式账号状态
+  if (cookie.value?.cookie) {
+    return false
+  }
+  authSessionEpoch += 1
+  inFlightGetSelf.clear()
+  inFlightRefreshCookie.clear()
+  ACCOUNT.value = {} as ResponseAccountInfo
+  isLoadingAccount.value = false
+  const redirectTo = options?.redirectTo
+  if (redirectTo && typeof window !== 'undefined') {
+    try {
+      const target = new URL(redirectTo, window.location.origin)
+      if (target.origin === window.location.origin && !redirectTo.startsWith('//') && !redirectTo.startsWith('/\\')) {
+        window.location.assign(`${target.pathname}${target.search}${target.hash}`)
+      }
+    } catch {
+      // 忽略无效重定向路径
+    }
+  }
+  return true
+}
+
+export function leaveDemoToRegister(navigate: (to: { name: string; query: { tab: string } }) => unknown): boolean {
+  if (!exitDemoMode()) return false
+  navigate({ name: 'manage-index', query: { tab: 'register' } })
+  return true
 }
 
 export type BiliAccountProof = PrepareAccountBiliAuthResponse

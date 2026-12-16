@@ -45,6 +45,7 @@ const stubs = Object.fromEntries(
   [...children, 'Alert', 'AlertDescription', 'Button', 'Input', 'Select', 'Badge'].map((name) => [name, true]),
 )
 Object.assign(stubs, {
+  ManagePageHeader: { props: ['title'], template: '<div data-test="manage-page-header">{{ title }}</div>' },
   Card: { template: '<div><slot/></div>' },
   CardHeader: { template: '<div><slot/></div>' },
   CardTitle: { template: '<div><slot/></div>' },
@@ -151,6 +152,16 @@ describe('PNGTuber Viewer integration', () => {
     await input.trigger('change')
     await flushPromises()
     expect(mocks.bridge.setState).not.toHaveBeenCalled()
+  })
+  it('renders as a top-level manage page without standalone padding or back button', async () => {
+    ready()
+    mocks.route = { name: 'manage-pngtuber', query: {} }
+    wrapper = mount(PngtuberViewer, { global: { stubs } })
+    await flushPromises()
+    expect(wrapper.find('.pngtuber-page').classes()).not.toContain('standalone')
+    expect(wrapper.find('.pngtuber-page').classes()).toContain('is-manage')
+    expect(wrapper.find('[data-test="manage-page-header"]').text()).toBe('PNGtuber')
+    expect(wrapper.text()).not.toContain('返回')
   })
   it('OBS mounts independent auto-start capture only in microphone mode', async () => {
     ready('controller')

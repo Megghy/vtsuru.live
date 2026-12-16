@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, Copy, ExternalLink, Play, Settings } from 'lucide-vue-next'
+import { ArrowUpRight, Check, Copy, ExternalLink, Play, Settings } from 'lucide-vue-next'
 import { useClipboard } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
@@ -98,13 +98,22 @@ async function handleCopy() {
       <div class="flex-1 min-w-0">
         <div class="flex-between gap-1.5">
           <span class="text-sm font-semibold text-foreground truncate">{{ item.name }}</span>
-          <Badge
-            :variant="props.item.status === 'beta' ? 'warning' : isReady ? 'success' : 'outline'"
-            size="xs"
-            :class="!isReady && props.item.status !== 'beta' ? 'text-muted-foreground' : undefined"
-          >
-            {{ statusLabel }}
-          </Badge>
+          <div class="flex items-center gap-1 shrink-0">
+            <Badge
+              v-if="item.standaloneRouteName && !guestPreview"
+              variant="secondary"
+              size="xs"
+            >
+              独立工作台
+            </Badge>
+            <Badge
+              :variant="props.item.status === 'beta' ? 'warning' : isReady ? 'success' : 'outline'"
+              size="xs"
+              :class="!isReady && props.item.status !== 'beta' ? 'text-muted-foreground' : undefined"
+            >
+              {{ statusLabel }}
+            </Badge>
+          </div>
         </div>
         <div class="flex items-center gap-2 mt-0.5">
           <span
@@ -184,11 +193,15 @@ async function handleCopy() {
             v-if="guestPreview"
             class="size-4"
           />
+          <ArrowUpRight
+            v-else-if="item.standaloneRouteName"
+            class="size-4"
+          />
           <Settings
             v-else
             class="size-4"
           />
-          {{ guestPreview ? '免登录试玩' : '配置与调试' }}
+          {{ guestPreview ? '免登录试玩' : item.standaloneRouteName ? '打开独立工作台' : '配置与调试' }}
         </Button>
 
         <div class="flex items-center gap-1.5">

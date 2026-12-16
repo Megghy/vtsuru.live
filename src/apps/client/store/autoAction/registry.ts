@@ -553,6 +553,13 @@ export const ACTION_REGISTRY: Record<ActionType, ActionMeta> = {
     group: 'media',
     badgeClass: 'border-pink-500/40 text-pink-600 dark:text-pink-400 bg-pink-500/10',
   },
+  [ActionType.OBS_WIDGET_ACTION]: {
+    type: ActionType.OBS_WIDGET_ACTION,
+    label: 'OBS 组件：执行互动动作',
+    shortLabel: 'OBS 组件',
+    group: 'obs',
+    badgeClass: 'border-cyan-500/40 text-cyan-600 dark:text-cyan-400 bg-cyan-500/10',
+  },
   [ActionType.VTS_HOTKEY]: {
     type: ActionType.VTS_HOTKEY,
     label: 'VTS：触发热键',

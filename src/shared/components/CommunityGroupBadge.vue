@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, Copy, ExternalLink, MessageSquarePlus, Users } from 'lucide-vue-next'
+import { Check, Copy, ExternalLink, LifeBuoy, MessageSquarePlus, Users } from 'lucide-vue-next'
 import { onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -14,11 +14,13 @@ const props = withDefaults(
     variant?: 'banner' | 'inline'
     hint?: string
     showFeedbackAction?: boolean
+    showSupportAction?: boolean
   }>(),
   {
     variant: 'inline',
     hint: '',
     showFeedbackAction: false,
+    showSupportAction: false,
   },
 )
 
@@ -38,6 +40,10 @@ async function copyGroupNumber() {
 
 function goFeedback() {
   void router.push({ name: isLoggedIn.value ? 'manage-feedback' : 'feedback' })
+}
+
+function goSupport() {
+  void router.push({ name: 'support' })
 }
 
 onBeforeUnmount(() => {
@@ -110,6 +116,17 @@ onBeforeUnmount(() => {
       >
         <MessageSquarePlus class="size-3.5" />
         <span>工单反馈</span>
+      </Button>
+
+      <Button
+        v-if="props.showSupportAction"
+        variant="ghost"
+        size="xs"
+        class="gap-1 text-muted-foreground hover:text-foreground"
+        @click="goSupport"
+      >
+        <LifeBuoy class="size-3.5 text-brand" />
+        <span>免费技术支持</span>
       </Button>
     </div>
   </div>

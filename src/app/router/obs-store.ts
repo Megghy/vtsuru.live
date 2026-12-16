@@ -421,5 +421,14 @@ export default {
         forceReload: true,
       },
     },
+    {
+      path: 'voice-avatars/join/:code',
+      name: 'obs-store-voice-avatars-join',
+      component: async () => import('@/apps/obs-store/components/voice-avatars/VoiceAvatarsJoinPage.vue'),
+      meta: {
+        layout: 'none' as const,
+        title: '加入连麦语音房间',
+      },
+    },
   ],
 }

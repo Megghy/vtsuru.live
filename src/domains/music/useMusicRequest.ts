@@ -224,7 +224,9 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
   const searchInFlightCount = ref(0)
   const isSearchingSong = computed(() => searchInFlightCount.value > 0)
   const accountId = computed(() => accountInfo.value?.id ?? 0)
+  const isDemoMode = computed(() => Boolean((accountInfo.value as { isDemo?: boolean } | undefined)?.isDemo))
   const isLoggedIn = computed(() => accountId.value > 0)
+  const canSyncToServer = computed(() => isLoggedIn.value && !isDemoMode.value)
 
   let playerSaveTimer: ReturnType<typeof setTimeout> | null = null
   let waitRequestSeq = 0
@@ -413,7 +415,7 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
 
   /** 底部播放器高频参数（音量/循环/随机）防抖静默同步云端 */
   function schedulePlayerSettingsSave() {
-    if (!isLoggedIn.value) return
+    if (!canSyncToServer.value) return
     if (playerSaveTimer) clearTimeout(playerSaveTimer)
     playerSaveTimer = setTimeout(() => {
       playerSaveTimer = null
@@ -441,7 +443,7 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
 
   const { syncMusicPlaybackState, scheduleSnapshotSync, disposeSync } = createMusicRequestObsSync({
     accountId,
-    isLoggedIn,
+    isLoggedIn: canSyncToServer,
     waitingMusics,
     settings,
     currentOriginMusic,
@@ -558,7 +560,7 @@ export const useMusicRequestProvider = defineStore('MusicRequest', () => {
 
   const liveSync = createMusicRequestLiveSync({
     accountId,
-    isLoggedIn,
+    isLoggedIn: canSyncToServer,
     isActiveAudioHost,
     settings,
     isPlaying,

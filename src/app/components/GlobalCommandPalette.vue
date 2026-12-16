@@ -558,6 +558,12 @@ const staticItems = computed<CommandItem[]>(() => {
     },
     { name: 'manage-lottery', label: '动态抽奖', desc: 'B 站动态转发/评论抽奖', kw: ['dynamic', '动态抽奖'] },
     { name: 'manage-obsStore', label: 'OBS 组件库', desc: '纯前端轻量 OBS 挂件生态', kw: ['obs', 'store', '组件库'] },
+    {
+      name: 'manage-pngtuber',
+      label: 'PNGtuber',
+      desc: '反应立绘、表情热键与多人联动',
+      kw: ['pngtuber', '立绘', 'avatar'],
+    },
     { name: 'manage-qqBot', label: 'QQ 群机器人', desc: '开播通知与群指令绑定', kw: ['qq', 'bot', '机器人'] },
     { name: 'manage-feedback', label: '反馈工单', desc: '问题反馈与进度追踪', kw: ['feedback', '工单'] },
     {
@@ -591,7 +597,10 @@ const staticItems = computed<CommandItem[]>(() => {
       description: comp.shortDescription,
       keywords: [comp.id, comp.name, ...comp.tags],
       icon: Monitor,
-      run: () => goRoute('manage-obsStore', undefined, { component: comp.id }),
+      run: () =>
+        comp.standaloneRouteName
+          ? goRoute(comp.standaloneRouteName)
+          : goRoute('manage-obsStore', undefined, { component: comp.id }),
     })
   }
 

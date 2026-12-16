@@ -8,7 +8,16 @@ import {
   resolveFileUrl,
 } from '@/shared/config'
 
-import { cookie } from './auth'
+import { getActiveAuthToken } from './auth'
+
+export const DEMO_READ_ONLY_HEADER = 'X-VTsuru-Demo-ReadOnly'
+
+type DemoReadOnlyHandler = (message: string) => void
+let demoReadOnlyHandler: DemoReadOnlyHandler | null = null
+
+export function registerDemoReadOnlyHandler(handler: DemoReadOnlyHandler | null) {
+  demoReadOnlyHandler = handler
+}
 
 export function unwrapOk<T>(resp: { code: number; message?: string; data: T }, failMessage: string): T {
   if (resp.code !== 200) throw new Error(resp.message || failMessage)
@@ -79,14 +88,38 @@ function toQueryRequestError(error: unknown, didTimeout: boolean) {
 }
 
 async function readResponseJson<T>(response: Response): Promise<T> {
+  const isDemoBlocked = response.headers.get(DEMO_READ_ONLY_HEADER) === '1'
+  const fallbackDemoMsg = '当前为演示模式，注册后可保存修改'
   const text = await response.text()
   if (text) {
     try {
-      return JSON.parse(text, (_key, value) => (typeof value === 'string' ? resolveFileUrl(value) : value)) as T
+      const parsed = JSON.parse(text, (_key, value) => (typeof value === 'string' ? resolveFileUrl(value) : value)) as T
+      const hasDemoFlag =
+        isDemoBlocked ||
+        Boolean(
+          parsed &&
+            typeof parsed === 'object' &&
+            'data' in parsed &&
+            (parsed as { data?: { demoReadOnly?: unknown } }).data?.demoReadOnly === true,
+        )
+      if (hasDemoFlag) {
+        const msg =
+          parsed && typeof parsed === 'object' && 'message' in parsed && typeof (parsed as { message?: unknown }).message === 'string'
+            ? (parsed as { message: string }).message
+            : fallbackDemoMsg
+        demoReadOnlyHandler?.(msg)
+      }
+      return parsed
     } catch (error) {
+      if (isDemoBlocked) {
+        demoReadOnlyHandler?.(fallbackDemoMsg)
+      }
       if (response.status >= 500) throw error
       throw new QueryRequestError('network', `请求失败 (${response.status})`, error)
     }
+  }
+  if (isDemoBlocked) {
+    demoReadOnlyHandler?.(fallbackDemoMsg)
   }
   if (response.status >= 500) {
     throw new TypeError(`Empty ${response.status} response`)
@@ -111,8 +144,9 @@ function buildAuthHeaders(headers?: [string, string][]) {
       hasAuthorization = true
     }
   })
-  if (!hasAuthorization && cookie.value?.cookie) {
-    h.Authorization = `Bearer ${cookie.value.cookie}`
+  const activeToken = getActiveAuthToken()
+  if (!hasAuthorization && activeToken) {
+    h.Authorization = `Bearer ${activeToken}`
   }
   return h
 }
@@ -323,6 +357,7 @@ export async function QueryGetPaginationAPI<T>(
   return QueryGetAPIInternal<PaginationResponse<T>>(urlString, params)
 }
 export function GetHeaders(): [string, string][] {
-  if (!cookie.value?.cookie) return []
-  return [['Authorization', `Bearer ${cookie.value.cookie}`]]
+  const activeToken = getActiveAuthToken()
+  if (!activeToken) return []
+  return [['Authorization', `Bearer ${activeToken}`]]
 }

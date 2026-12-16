@@ -8,12 +8,15 @@ import { vtsuruMutator } from '../../orval-mutator'
  */
 import type {
   CreateCollabRoomRequest,
+  CreateVoiceRoomRequest,
   DeleteApiObsStorePngtuberAssetsAssetIdParams,
   GetApiObsStorePngtuberAssetsUserIdAssetIdParams,
   GetApiObsStorePngtuberCollabRoomInfoParams,
   GetApiObsStoreSyncGetStateParams,
+  GetApiObsStoreVoiceRoomInfoParams,
   PostApiObsStorePngtuberAssetsBody,
   PostApiObsStorePngtuberCollabCreateRoomParams,
+  PostApiObsStoreVoiceRoomCreateParams,
   RequestObsSyncUpdate,
   ResponseResultOfAvatarAsset,
   ResponseResultOfAvatarCleanupResult,
@@ -22,6 +25,10 @@ import type {
   ResponseResultOfResponseObsSyncState,
   ResponseResultOfResponsePngtuberCollabCreateRoom,
   ResponseResultOfResponsePngtuberCollabRoomInfo,
+  ResponseResultOfResponseVoiceRoomCreate,
+  ResponseResultOfResponseVoiceRoomInfo,
+  ResponseResultOfResponseVoiceRoomRotateInvite,
+  RotateVoiceRoomInviteRequest,
 } from '../model'
 
 export const getGetApiObsStorePngtuberAssetsUrl = () => {
@@ -262,5 +269,104 @@ export const postApiObsStoreSyncUpdateState = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(requestObsSyncUpdate),
+  })
+}
+
+export const getPostApiObsStoreVoiceRoomCreateUrl = (params?: PostApiObsStoreVoiceRoomCreateParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/obs-store/voice-room/create?${stringifiedParams}`
+    : `/api/obs-store/voice-room/create`
+}
+
+export const postApiObsStoreVoiceRoomCreate = async (
+  createVoiceRoomRequest?: CreateVoiceRoomRequest,
+  params?: PostApiObsStoreVoiceRoomCreateParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseVoiceRoomCreate> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponseVoiceRoomCreate>(getPostApiObsStoreVoiceRoomCreateUrl(params), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createVoiceRoomRequest),
+  })
+}
+
+export const getGetApiObsStoreVoiceRoomInfoUrl = (params?: GetApiObsStoreVoiceRoomInfoParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/obs-store/voice-room/info?${stringifiedParams}`
+    : `/api/obs-store/voice-room/info`
+}
+
+export const getApiObsStoreVoiceRoomInfo = async (
+  params?: GetApiObsStoreVoiceRoomInfoParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseVoiceRoomInfo> => {
+  return vtsuruMutator<ResponseResultOfResponseVoiceRoomInfo>(getGetApiObsStoreVoiceRoomInfoUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPostApiObsStoreVoiceRoomRotateInviteUrl = () => {
+  return `/api/obs-store/voice-room/rotate-invite`
+}
+
+export const postApiObsStoreVoiceRoomRotateInvite = async (
+  rotateVoiceRoomInviteRequest?: RotateVoiceRoomInviteRequest,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfResponseVoiceRoomRotateInvite> => {
+  const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return vtsuruMutator<ResponseResultOfResponseVoiceRoomRotateInvite>(getPostApiObsStoreVoiceRoomRotateInviteUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(rotateVoiceRoomInviteRequest),
   })
 }

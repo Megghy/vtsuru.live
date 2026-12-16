@@ -13162,6 +13162,158 @@
         ]
       }
     },
+    "/api/obs-store/voice-room/create": {
+      "post": {
+        "tags": [
+          "ObsStore"
+        ],
+        "operationId": "postApiObsStoreVoiceRoomCreate",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVoiceRoomRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVoiceRoomRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVoiceRoomRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseVoiceRoomCreate"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseVoiceRoomCreate"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseVoiceRoomCreate"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/obs-store/voice-room/info": {
+      "get": {
+        "tags": [
+          "ObsStore"
+        ],
+        "operationId": "getApiObsStoreVoiceRoomInfo",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseVoiceRoomInfo"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseVoiceRoomInfo"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseVoiceRoomInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/obs-store/voice-room/rotate-invite": {
+      "post": {
+        "tags": [
+          "ObsStore"
+        ],
+        "operationId": "postApiObsStoreVoiceRoomRotateInvite",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RotateVoiceRoomInviteRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RotateVoiceRoomInviteRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RotateVoiceRoomInviteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseVoiceRoomRotateInvite"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseVoiceRoomRotateInvite"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfResponseVoiceRoomRotateInvite"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
     "/api/open-live/heartbeat-internal": {
       "get": {
         "tags": [
@@ -32636,6 +32788,16 @@
               "type": "integer",
               "format": "int64"
             }
+          }
+        },
+        "additionalProperties": false
+      },
+      "CreateVoiceRoomRequest": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -52824,6 +52986,72 @@
         "additionalProperties": false,
         "description": "统一响应信封：code / message / data"
       },
+      "ResponseResultOfResponseVoiceRoomCreate": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ResponseVoiceRoomCreate"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfResponseVoiceRoomInfo": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ResponseVoiceRoomInfo"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
+      "ResponseResultOfResponseVoiceRoomRotateInvite": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ResponseVoiceRoomRotateInvite"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
       "ResponseResultOfResponseVoteSession": {
         "required": [
           "code",
@@ -54515,6 +54743,83 @@
         },
         "additionalProperties": false
       },
+      "ResponseVoiceRoomCreate": {
+        "required": [
+          "roomCode",
+          "inviteToken",
+          "hostUserId",
+          "createdAt",
+          "isLocked"
+        ],
+        "type": "object",
+        "properties": {
+          "roomCode": {
+            "type": "string"
+          },
+          "inviteToken": {
+            "type": "string"
+          },
+          "hostUserId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "isLocked": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResponseVoiceRoomInfo": {
+        "required": [
+          "roomCode",
+          "hostUserId",
+          "createdAt",
+          "isLocked",
+          "memberCount"
+        ],
+        "type": "object",
+        "properties": {
+          "roomCode": {
+            "type": "string"
+          },
+          "hostUserId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "isLocked": {
+            "type": "boolean"
+          },
+          "memberCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResponseVoiceRoomRotateInvite": {
+        "required": [
+          "roomCode",
+          "inviteToken"
+        ],
+        "type": "object",
+        "properties": {
+          "roomCode": {
+            "type": "string"
+          },
+          "inviteToken": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "ResponseVoteSession": {
         "required": [
           "id",
@@ -54650,6 +54955,18 @@
           "romalrc": {
             "type": "string",
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "RotateVoiceRoomInviteRequest": {
+        "required": [
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
           }
         },
         "additionalProperties": false

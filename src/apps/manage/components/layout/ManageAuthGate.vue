@@ -1,14 +1,16 @@
 <script setup lang="ts">
+import { Eye } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { isLoadingAccount } from '@/api/account'
+import { enterDemoMode, isLoadingAccount } from '@/api/account'
 import HomeEmojiBackdrop from '@/apps/web/components/HomeEmojiBackdrop.vue'
 import RegisterAndLogin from '@/domains/auth/RegisterAndLogin.vue'
 import { currentAPIKey, setSelectedAPIKey } from '@/shared/config'
 import BrandLoader from '@/shared/components/BrandLoader.vue'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
+import { toast } from '@/shared/utils'
 import { buildBiliAuthRoute } from '@/shared/utils/authRedirect'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 import VtsuruLogo from '@/assets/svgs/ic_vtuber.svg?component'
@@ -18,7 +20,11 @@ const router = useRouter()
 const biliAuth = useBiliAuth()
 const showAPISwitchDialog = ref(false)
 const showSiteLogin = ref(false)
+const enteringDemo = ref(false)
 const isUserWorkspace = computed(() => route.meta.workspace === 'user')
+const initialAuthTab = computed<'login' | 'register'>(() =>
+  route.query.tab === 'register' ? 'register' : 'login',
+)
 const pending = computed(() => isLoadingAccount.value || (isUserWorkspace.value && !biliAuth.sessionLoaded))
 let loadingTimer: number | null = null
 
@@ -48,6 +54,19 @@ async function switchToBackupAPI() {
   await setSelectedAPIKey('failover')
   showAPISwitchDialog.value = false
   location.reload()
+}
+
+async function handleEnterDemo() {
+  if (enteringDemo.value) return
+  enteringDemo.value = true
+  try {
+    const res = await enterDemoMode()
+    if (!res.ok) {
+      toast.error(res.message || '暂时无法进入体验模式')
+    }
+  } finally {
+    enteringDemo.value = false
+  }
 }
 </script>
 
@@ -106,8 +125,31 @@ async function switchToBackupAPI() {
         v-if="!isUserWorkspace || showSiteLogin"
         class="min-w-0 p-5 box-border border border-border rounded-lg bg-[color-mix(in_srgb,var(--popover)_94%,transparent)] shadow-[0_18px_52px_color-mix(in_srgb,var(--foreground)_10%,transparent)] backdrop-blur-md"
       >
-        <RegisterAndLogin initial-tab="login" />
+        <RegisterAndLogin :initial-tab="initialAuthTab" />
       </div>
+
+      <Alert
+        v-if="!isUserWorkspace"
+        class="bg-brand/5 border-brand/25"
+      >
+        <AlertTitle class="flex items-center gap-1.5">
+          <Eye class="size-4 text-brand" />
+          <span>想先看看后台功能？</span>
+        </AlertTitle>
+        <AlertDescription class="text-muted-foreground mt-1 space-y-2">
+          <p>免注册进入只读演示后台，完整浏览歌单、日程、提问箱、积分商城、OBS 场景与数据分析等全部模块。</p>
+          <div>
+            <Button
+              size="xs"
+              variant="brand"
+              :disabled="enteringDemo"
+              @click="handleEnterDemo"
+            >
+              {{ enteringDemo ? '正在进入体验模式...' : '免注册体验后台' }}
+            </Button>
+          </div>
+        </AlertDescription>
+      </Alert>
 
       <Alert
         v-if="!isUserWorkspace"

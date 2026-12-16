@@ -8,12 +8,15 @@ import {
   updateRoom,
   getLiveAreas,
   getLiveVersion,
+  getMainManageUid,
+  resolveStartLiveFaceAuth,
   updateRoomNews,
 } from '@/apps/client/api/live-manage'
-import type { LiveArea } from '@/apps/client/api/live-manage'
+import type { FaceAuthChallenge, LiveArea } from '@/apps/client/api/live-manage'
 import { isLiveStreaming, roomInfo } from '@/apps/client/data/info'
 import { useOBSStore } from '@/apps/client/store/useOBSStore'
 import { useTauriStore } from '@/apps/client/store/useTauriStore'
+import { safeTauriLog } from '@/apps/client/utils/tauriRuntime'
 
 import { useLiveCover } from './useLiveCover'
 
@@ -50,7 +53,9 @@ export function useLiveControl() {
 
   // 人脸认证
   const faceAuthQrCode = ref('')
+  const faceAuthChallenge = ref<FaceAuthChallenge | null>(null)
   const showFaceAuthModal = ref(false)
+  const isStartingLive = ref(false)
 
   // 直播姬版本信息
   const liveVersionInfo = ref<{ version: string; build: number } | null>(null)
@@ -184,6 +189,7 @@ export function useLiveControl() {
   // __LIVE_METHODS__
   // 开始直播
   const handleStartLive = async () => {
+    if (isStartingLive.value) return
     if (!liveAreaId.value) {
       toast.error('请选择直播分区')
       return
@@ -195,6 +201,7 @@ export function useLiveControl() {
       return
     }
 
+    isStartingLive.value = true
     try {
       toast.info('正在开播...')
 
@@ -212,20 +219,24 @@ export function useLiveControl() {
         build: liveVersionInfo.value?.build || 9432,
       })
 
-      // 处理不同的响应码
-      if (response.code === 60024) {
-        // 需要人脸认证
-        toast.warning('需要进行人脸认证')
-        if (response.data?.qr) {
-          faceAuthQrCode.value = response.data.qr
-          showFaceAuthModal.value = true
-        } else {
-          toast.error('无法获取人脸认证二维码')
-        }
+      // 统一识别 B 站各类人脸认证风控（60024 / 60043 / need_face_auth / 含人脸文案等）
+      let faceAuth = resolveStartLiveFaceAuth(response)
+      if (faceAuth && !faceAuth.qrContent) {
+        const uid = await getMainManageUid(accountInfo.value.biliId)
+        faceAuth = resolveStartLiveFaceAuth(response, uid)
+      }
+      if (faceAuth) {
+        safeTauriLog.warn(
+          `开播触发人脸认证: code=${response.code}, msg=${faceAuth.reason}, hasQr=${Boolean(response.data?.qr)}, fallback=${faceAuth.isFallbackUrl}`,
+        )
+        faceAuthChallenge.value = faceAuth
+        faceAuthQrCode.value = faceAuth.qrContent
+        showFaceAuthModal.value = true
+        toast.warning(faceAuth.reason || '需要进行人脸认证')
         return
       }
 
-      if (response.code === 0 && response.data) {
+      if (response.code === 0 && response.data?.rtmp) {
         const rtmp = response.data.rtmp
         rtmpServer.value = rtmp.addr
         rtmpCode.value = rtmp.code
@@ -276,6 +287,8 @@ export function useLiveControl() {
     } catch (err: any) {
       console.error('开播失败:', err)
       toast.error(`开播失败: ${err.message || err}`)
+    } finally {
+      isStartingLive.value = false
     }
   }
 
@@ -420,6 +433,13 @@ export function useLiveControl() {
   const closeFaceAuthModal = () => {
     showFaceAuthModal.value = false
     faceAuthQrCode.value = ''
+    faceAuthChallenge.value = null
+  }
+
+  // 完成人脸认证后关闭弹窗并立即重试开播
+  const retryStartLiveAfterFaceAuth = async () => {
+    closeFaceAuthModal()
+    await handleStartLive()
   }
 
   // 复制到剪贴板
@@ -504,7 +524,9 @@ export function useLiveControl() {
     liveAreas,
     isUpdatingAnnouncement,
     faceAuthQrCode,
+    faceAuthChallenge,
     showFaceAuthModal,
+    isStartingLive,
     areaOptions,
     titleChanged,
     areaChanged,
@@ -517,6 +539,7 @@ export function useLiveControl() {
     handleStopLive,
     handleUpdateRoom,
     closeFaceAuthModal,
+    retryStartLiveAfterFaceAuth,
     copyToClipboard,
     handleSyncStreamKeyToObs,
   }

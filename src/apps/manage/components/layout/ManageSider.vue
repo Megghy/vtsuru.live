@@ -10,6 +10,7 @@ import {
   ExternalLink,
   Info as Info24Filled,
   LayoutDashboard,
+  LifeBuoy,
   LogOut,
   Monitor,
   Palette,
@@ -693,6 +694,19 @@ function openLiveDashboard() {
                 <span>加入</span>
                 <ExternalLink class="size-3" />
               </Button>
+            </div>
+            <div class="border-t border-border/70 pt-2">
+              <button
+                type="button"
+                class="flex w-full items-center justify-between text-[11px] text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
+                @click="go('support')"
+              >
+                <span class="inline-flex items-center gap-1.5">
+                  <LifeBuoy class="size-3 text-brand" />
+                  <span>小 V 免费技术支持说明</span>
+                </span>
+                <span>›</span>
+              </button>
             </div>
           </PopoverContent>
         </Popover>

@@ -7,6 +7,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
+import ManagePageHeader from '@/apps/manage/components/ManagePageHeader.vue'
 import ObsChannelSwitcher from '@/apps/obs-store/components/store/ObsChannelSwitcher.vue'
 import { OBS_SYNC_CHANNEL_HINT, parseObsSyncChannel, resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
 import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
@@ -38,8 +39,17 @@ import { usePngtuberHotkeys } from './usePngtuberHotkeys'
 const account = useAccount()
 const route = useRoute()
 const router = useRouter()
-const standalone = computed(() => route.name !== 'manage-obsStore' && route.name !== 'client-pngtuber-model')
-const showInlineBack = computed(() => route.name !== 'manage-obsStore')
+const isManagePage = computed(() => route.name === 'manage-pngtuber')
+const standalone = computed(
+  () =>
+    route.name !== 'manage-obsStore' &&
+    route.name !== 'manage-pngtuber' &&
+    route.name !== 'client-pngtuber-model' &&
+    route.name !== 'obs-store-index',
+)
+const showInlineBack = computed(
+  () => route.name !== 'manage-obsStore' && route.name !== 'manage-pngtuber' && route.name !== 'obs-store-index',
+)
 
 function goBack() {
   if (window.history.state?.back) {
@@ -386,8 +396,12 @@ function handleUpdateAccessoryFromCanvas(payload: { id: string; x?: number; y?: 
 <template>
   <div
     class="pngtuber-page"
-    :class="{ standalone }"
+    :class="{ standalone, 'is-manage': isManagePage }"
   >
+    <ManagePageHeader
+      v-if="isManagePage"
+      title="PNGtuber"
+    />
     <Button
       v-if="showInlineBack"
       variant="ghost"
@@ -844,6 +858,8 @@ function handleUpdateAccessoryFromCanvas(payload: { id: string; x?: number; y?: 
   display: flex;
   flex-direction: column;
   gap: 12px;
+  width: 100%;
+  min-width: 0;
   color: var(--foreground);
 }
 .pngtuber-page.standalone {

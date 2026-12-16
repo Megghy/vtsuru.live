@@ -44,6 +44,8 @@ export interface ObsComponentDefinition {
   managesOwnObsUrl?: boolean
   /** 独立配置管理页相对路径，例如 '/obs-store/gamepad-manage' */
   managePath?: string
+  /** 已提升为管理端一级独立页面的路由名，配置后在已登录管理端直接跳转该路由 */
+  standaloneRouteName?: string
   /** 推荐 OBS 尺寸 (宽 x 高) */
   defaultResolution?: ObsComponentResolution
   /** 备选/常用分辨率预设 */

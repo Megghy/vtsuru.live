@@ -208,6 +208,16 @@ const manageRoute: RouteRecordRaw = {
       },
     },
     {
+      path: 'pngtuber',
+      name: 'manage-pngtuber',
+      component: async () => import('@/apps/obs-store/components/pngtuber/PngtuberViewer.vue'),
+      meta: {
+        title: 'PNGtuber',
+        keepAlive: true,
+        pageWidth: 'xl',
+      },
+    },
+    {
       path: 'queue',
       name: 'manage-liveQueue',
       component: async () => import('@/apps/manage/pages/QueueManageView.vue'),

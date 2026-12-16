@@ -11,6 +11,7 @@ import {
   obsComponentList,
 } from '../registry'
 import type { ObsCategory } from '../registry'
+import { resolveObsStoreRoute } from '../useObsStoreNavigation'
 
 describe('OBS Store Registry', () => {
   describe('数据完备性与契约约束', () => {
@@ -63,6 +64,20 @@ describe('OBS Store Registry', () => {
       expect(gamepad?.obsPath).toBe('/obs-store/gamepad')
       expect(gamepad?.defaultResolution?.width).toBe(800)
       expect(gamepad?.defaultResolution?.height).toBe(500)
+    })
+
+    it('PNGtuber 应配置独立管理路由并在已登录时直达独立页', () => {
+      const pngtuber = getObsComponentById('pngtuber')
+      expect(pngtuber?.standaloneRouteName).toBe('manage-pngtuber')
+      expect(resolveObsStoreRoute('pngtuber', true)).toEqual({ name: 'manage-pngtuber' })
+      expect(resolveObsStoreRoute('pngtuber', false)).toEqual({
+        name: 'obs-store-index',
+        query: { component: 'pngtuber' },
+      })
+      expect(resolveObsStoreRoute('clock', true)).toEqual({
+        name: 'manage-obsStore',
+        query: { component: 'clock' },
+      })
     })
   })
 

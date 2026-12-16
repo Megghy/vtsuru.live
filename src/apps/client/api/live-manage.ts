@@ -81,8 +81,28 @@ function extractCsrfFromCookie(cookie: string): string {
 /**
  * 从 cookie 字符串中提取用户 ID (DedeUserID)
  */
-function extractUidFromCookie(cookie: string): string {
+export function extractUidFromCookie(cookie: string): string {
   return cookie.match(/DedeUserID=([^;]+)/)?.[1] ?? ''
+}
+
+/**
+ * 获取当前直播管理主账号的 B 站 UID（优先账号池主账号，回退 Cookie 中的 DedeUserID）
+ */
+export async function getMainManageUid(fallbackUid?: number | string): Promise<string> {
+  const accountMgr = useBiliAccountManager()
+  if (accountMgr.mainAccount?.mid) {
+    return String(accountMgr.mainAccount.mid)
+  }
+  const cookie = accountMgr.mainAccount?.cookie || (await useBiliCookie().getBiliCookie())
+  const cookieUid = cookie ? extractUidFromCookie(cookie) : ''
+  if (cookieUid) {
+    return cookieUid
+  }
+  const normalizedFallback = String(fallbackUid ?? '').trim()
+  if (/^\d+$/.test(normalizedFallback) && normalizedFallback !== '0') {
+    return normalizedFallback
+  }
+  return ''
 }
 
 /**
@@ -203,7 +223,104 @@ export interface StartLiveResponse {
 // 开播错误码
 export enum StartLiveErrorCode {
   SUCCESS = 0,
-  NEED_FACE_AUTH = 60024, // 需要人脸认证
+  NEED_FACE_AUTH = 60024, // 目标分区需要人脸认证
+  FACE_AUTH_RISK = 60043, // 触发开播人脸认证风控
+}
+
+const FACE_AUTH_ERROR_CODES = new Set<number>([
+  StartLiveErrorCode.NEED_FACE_AUTH,
+  StartLiveErrorCode.FACE_AUTH_RISK,
+])
+
+const FACE_AUTH_MESSAGE_RE = /人脸|刷脸|扫脸/
+const FACE_AUTH_QR_RE = /face[-_]?auth/i
+const IMAGE_URL_EXT_RE = /\.(?:png|jpe?g|webp|gif|svg|bmp)$/i
+
+export interface FaceAuthChallenge {
+  required: boolean
+  /** 二维码内容（认证页 URL 或图片源） */
+  qrContent: string
+  /** 为 true 时直接作为 <img> src 展示；否则按 URL/文本使用 QrcodeVue 渲染二维码 */
+  isImageSrc: boolean
+  /** 可直接在系统浏览器打开的认证链接 */
+  externalUrl: string | null
+  /** 是否因接口未返回 data.qr 而回退到 B 站官方人脸认证中转页 */
+  isFallbackUrl: boolean
+  /** B 站返回的错误提示文案 */
+  reason: string
+}
+
+function isImageSource(value: string): boolean {
+  if (/^data:image\//i.test(value)) {
+    return true
+  }
+  try {
+    const parsed = new URL(value)
+    return IMAGE_URL_EXT_RE.test(parsed.pathname)
+  } catch {
+    return false
+  }
+}
+
+export function buildBiliFaceAuthUrl(uid: number | string): string {
+  const normalizedUid = String(uid ?? '').trim()
+  if (!/^\d+$/.test(normalizedUid) || normalizedUid === '0') {
+    return ''
+  }
+  return `https://www.bilibili.com/blackboard/live/face-auth-middle.html?source_event=400&mid=${normalizedUid}`
+}
+
+/**
+ * 统一判定 startLive 响应是否触发了 B 站人脸认证风控，并解析可展示的二维码内容。
+ * B 站返回 60024 / 60043 或 need_face_auth=true 时，data.qr 通常是需要转成二维码的网页链接，
+ * 部分风控场景下 data.qr 也可能为空，此时按官方中转页规则结合主播 UID 兜底拼接。
+ */
+export function resolveStartLiveFaceAuth(
+  response: StartLiveResponse,
+  uid?: number | string,
+): FaceAuthChallenge | null {
+  const rawMessage = (response.message || response.msg || '').trim()
+  const rawQr = response.data?.qr?.trim() || ''
+  const needFaceAuth = Boolean(response.data?.need_face_auth)
+  const hasRtmp = Boolean(response.data?.rtmp?.addr)
+
+  // 已正常开播拿到推流地址时不误判为人脸拦截
+  if (response.code === StartLiveErrorCode.SUCCESS && hasRtmp) {
+    return null
+  }
+
+  const isFaceAuth =
+    FACE_AUTH_ERROR_CODES.has(response.code) ||
+    needFaceAuth ||
+    FACE_AUTH_QR_RE.test(rawQr) ||
+    FACE_AUTH_MESSAGE_RE.test(rawMessage)
+
+  if (!isFaceAuth) {
+    return null
+  }
+
+  if (rawQr) {
+    const imageSrc = isImageSource(rawQr)
+    const externalUrl = !imageSrc && /^https?:\/\//i.test(rawQr) ? rawQr : null
+    return {
+      required: true,
+      qrContent: rawQr,
+      isImageSrc: imageSrc,
+      externalUrl,
+      isFallbackUrl: false,
+      reason: rawMessage || '目标分区需要人脸认证',
+    }
+  }
+
+  const fallbackUrl = buildBiliFaceAuthUrl(uid ?? '')
+  return {
+    required: true,
+    qrContent: fallbackUrl,
+    isImageSrc: false,
+    externalUrl: fallbackUrl || null,
+    isFallbackUrl: Boolean(fallbackUrl),
+    reason: rawMessage || '当前开播需要进行人脸认证',
+  }
 }
 
 /**
@@ -226,17 +343,21 @@ export async function startLive(params: StartLiveParams): Promise<StartLiveRespo
   // 获取时间戳
   const ts = await getTimestamp()
 
-  const requestParams: Record<string, any> = {
+  const requestParams: AppSignParams = {
     access_key: '', // 留空
     appkey,
     platform: params.platform || 'pc_link',
     room_id: params.roomId,
     area_v2: params.areaV2,
-    build: params.build?.toString() || '9343',
+    build: params.build?.toString() || '9432',
     backup_stream: 0,
     csrf,
     csrf_token: csrf,
     ts: ts.toString(),
+  }
+
+  if (params.version) {
+    requestParams.version = params.version
   }
 
   // 对参数按字典序排序并签名

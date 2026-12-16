@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { BookOpen, Bot, ChevronLeft, ChevronRight, ExternalLink, House, LogOut, Menu, Radio, Search, Settings, SlidersHorizontal, UserRound } from 'lucide-vue-next'
+import { BookOpen, Bot, ChevronLeft, ChevronRight, ExternalLink, House, LogOut, Menu, Radio, Search, Settings, SlidersHorizontal, UserPlus, UserRound } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { useAccount } from '@/api/account'
+import { exitDemoMode, isDemoAccount, leaveDemoToRegister, useAccount } from '@/api/account'
 import { useAssistantStore } from '@/domains/assistant/store/useAssistantStore'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 import { resolveAccountPublicRouteId } from '@/domains/user-page/publicLinks'
@@ -63,7 +63,15 @@ const avatarUrl = computed(() =>
 )
 
 function handleLogout() {
+  if (isDemoAccount.value) {
+    exitDemoMode()
+    return
+  }
   void biliAuth.signOut()
+}
+
+function handleDemoRegister() {
+  leaveDemoToRegister((to) => void router.push(to))
 }
 
 </script>
@@ -184,7 +192,15 @@ function handleLogout() {
             <ExternalLink />查看公开主页
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem class="text-destructive" @select="handleLogout"><LogOut />退出登录</DropdownMenuItem>
+          <DropdownMenuItem
+            v-if="isDemoAccount"
+            @select="handleDemoRegister"
+          >
+            <UserPlus />注册账号
+          </DropdownMenuItem>
+          <DropdownMenuItem class="text-destructive" @select="handleLogout">
+            <LogOut />{{ isDemoAccount ? '退出体验模式' : '退出登录' }}
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

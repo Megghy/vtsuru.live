@@ -156,6 +156,7 @@ const ACTION_ICON_MAP: Record<ActionType, Component> = {
   [ActionType.SEND_WEBHOOK]: Webhook,
   [ActionType.PLAY_AUDIO]: AudioLines,
   [ActionType.PNGTUBER_EXPRESSION]: Sparkles,
+  [ActionType.OBS_WIDGET_ACTION]: Sliders,
   [ActionType.VTS_HOTKEY]: Zap,
   [ActionType.VTS_EXPRESSION]: Wand2,
   [ActionType.VTS_PRESET]: Layers,

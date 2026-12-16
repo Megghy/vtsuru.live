@@ -119,6 +119,18 @@ const timelineData: TimelineRecord[] = [
                 orientation="vertical"
                 class="h-3"
               />
+              <Button
+                variant="link"
+                size="xs"
+                class="h-auto p-0"
+                @click="$router.push({ name: 'support' })"
+              >
+                免费技术支持
+              </Button>
+              <Separator
+                orientation="vertical"
+                class="h-3"
+              />
               <a
                 :href="`mailto:${COMMUNITY_INFO.contactEmail}`"
                 class="text-primary hover:underline font-mono"

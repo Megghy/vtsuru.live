@@ -36,6 +36,7 @@ export enum ActionType {
   SPEAK_TTS = 'speak_tts', // TTS 语音播报
   SEND_WEBHOOK = 'send_webhook', // 发送 HTTP Webhook 请求
   PNGTUBER_EXPRESSION = 'pngtuber_expression', // 切换 PNGtuber 表情
+  OBS_WIDGET_ACTION = 'obs_widget_action', // 触发 OBS 商店组件动作
   VTS_HOTKEY = 'vts_hotkey', // 触发 VTS hotkey
   VTS_EXPRESSION = 'vts_expression', // 切换 VTS 表情
   VTS_PRESET = 'vts_preset', // 应用 VTS 机位预设
@@ -220,6 +221,16 @@ export interface ActionStepConfig {
   dynamicRecordAsLivePost?: boolean // 标记为开播动态，供下播自动删除
   clipDurationSeconds?: number // 本地回溯切片保存时长（秒）
   clipLabel?: string // 切片文件标签
+
+  // --- OBS 商店组件联动配置 ---
+  obsWidgetComponent?: string
+  obsWidgetChannel?: string
+  obsWidgetActionId?: string
+  obsWidgetAmount?: number
+  obsWidgetLabel?: string
+  obsWidgetAlertKind?: 'guard' | 'sc' | 'gift' | 'point_redeem' | 'checkin' | 'follow'
+  obsWidgetAlertUser?: string
+  obsWidgetAlertExtra?: string
 
   // --- 弹幕/私信模板策略 ---
   templateMode?: 'random' | 'sequential'

@@ -80,6 +80,12 @@ const token = ref('')
 const turnstile = ref<InstanceType<typeof CaptchaWidget>>()
 
 const selectedTab = ref<'login' | 'register' | 'forget'>(props.initialTab)
+watch(
+  () => props.initialTab,
+  (tab) => {
+    selectedTab.value = tab
+  },
+)
 const inputForgetPasswordValue = ref('')
 const isForgetPassword = ref(false)
 const canSendForgetPassword = ref(true)

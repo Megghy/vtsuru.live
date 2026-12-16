@@ -89,6 +89,11 @@ export function createActionStep(actionType: ActionType, triggerType?: TriggerTy
     config.obsVolumePercent = 80
   } else if (actionType === ActionType.PNGTUBER_EXPRESSION) {
     config.pngtuberDurationMs = 5000
+  } else if (actionType === ActionType.OBS_WIDGET_ACTION) {
+    config.obsWidgetComponent = 'counter'
+    config.obsWidgetActionId = 'counter:increment'
+    config.obsWidgetChannel = 'default'
+    config.obsWidgetAmount = 1
   } else if (actionType === ActionType.VTS_EXPRESSION) {
     config.vtsExpressionActive = true
   } else if (actionType === ActionType.VTS_ACCESSORY) {

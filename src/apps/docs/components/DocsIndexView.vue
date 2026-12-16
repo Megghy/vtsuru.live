@@ -74,8 +74,9 @@ const categoryIcons: Record<DocCategoryId, Component> = {
         <CommunityGroupBadge
           class="mt-5"
           variant="banner"
-          hint="文档里没覆盖的细节可以直接进群交流，问题排查或功能建议请提交工单。"
+          hint="文档里没覆盖的细节可以直接进群交流，问题排查请提交工单；个人势 / 小 V 也可查看免费技术支持说明。"
           show-feedback-action
+          show-support-action
         />
       </section>
 

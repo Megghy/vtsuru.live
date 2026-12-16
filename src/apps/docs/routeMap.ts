@@ -46,6 +46,7 @@ const MANAGE_ROUTE_DOC_SLUG_MAP: Record<string, string> = {
   'manage-danmuji': 'obs/danmuji',
   'manage-obsStore': 'obs/widgets-overview',
   'manage-obsSceneEditor': 'obs/scene-editor',
+  'manage-pngtuber': 'obs/pngtuber-and-voice',
   'manage-musicRequest': 'live/music-and-request',
   'manage-liveRequest': 'live/music-and-request',
   'manage-liveQueue': 'live/queue-vote-lottery',

@@ -24,7 +24,38 @@ export interface VoiceAvatarsState {
   showName: boolean
   /** 麦克风 VAD 触发阈值（1 - 60） */
   vadThreshold: number
+  /** 绑定的多人连麦房间码（非空时 OBS 展示端自动切入房间模式） */
+  collabRoomCode?: string
   members: VoiceAvatarMember[]
+}
+
+export interface VoiceCollabMemberItem {
+  memberId: string
+  userId: number
+  isGuest: boolean
+  isHost: boolean
+  name: string
+  avatarUrl: string
+  accentColor: string
+  isSpeaking: boolean
+  level: number
+  muted: boolean
+}
+
+export interface VoiceCollabCreateResult {
+  roomCode: string
+  inviteToken: string
+  hostUserId: number
+  createdAt: number
+  isLocked: boolean
+}
+
+export interface VoiceCollabRoomInfo {
+  roomCode: string
+  hostUserId: number
+  createdAt: number
+  isLocked: boolean
+  memberCount: number
 }
 
 export type VoiceAvatarsAction =
@@ -41,6 +72,7 @@ export const DEFAULT_VOICE_AVATARS_STATE: VoiceAvatarsState = {
   hideMuted: false,
   showName: true,
   vadThreshold: 12,
+  collabRoomCode: '',
   members: [
     {
       id: 'member-1',

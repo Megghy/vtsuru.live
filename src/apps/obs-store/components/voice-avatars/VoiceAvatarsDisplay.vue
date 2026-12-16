@@ -4,13 +4,16 @@ import { useRoute } from 'vue-router'
 
 import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
 import { resolveFontFamilyCss, useGoogleFont } from '@/shared/fonts/googleFonts'
+import { firstQueryValue } from '@/shared/obs/obsUrl'
 
 import { DEFAULT_VOICE_AVATARS_STATE, getMemberMonogram } from './types'
-import type { VoiceAvatarsAction, VoiceAvatarsState } from './types'
+import type { VoiceAvatarsAction, VoiceAvatarsState, VoiceCollabMemberItem } from './types'
+import { normalizeVoiceRoomCode, watchVoiceCollabRoom } from './useVoiceCollabRoom'
 
 const props = defineProps<{
   channelId?: string
   userId?: number
+  roomCode?: string
   inlineMode?: boolean
   noShadow?: boolean
 }>()
@@ -31,15 +34,50 @@ const customFontCss = computed(() => resolveFontFamilyCss(state.value.fontFamily
 
 const speakingMap = reactive<Record<string, { speaking: boolean; level: number }>>({})
 const brokenImages = ref(new Set<string>())
+const collabMembers = ref<VoiceCollabMemberItem[]>([])
+
+const effectiveRoomCode = computed(() =>
+  normalizeVoiceRoomCode(props.roomCode || firstQueryValue(route.query.room) || state.value.collabRoomCode),
+)
+
+const isCollabMode = computed(() => Boolean(effectiveRoomCode.value))
+
+watchVoiceCollabRoom(effectiveRoomCode, collabMembers)
+
+const activeMembers = computed(() => {
+  if (isCollabMode.value) {
+    return collabMembers.value.map((m) => ({
+      id: m.memberId,
+      name: m.name,
+      avatarUrl: m.avatarUrl,
+      accentColor: m.accentColor,
+    }))
+  }
+  return state.value.members || []
+})
 
 function isSpeaking(memberId: string): boolean {
+  if (isCollabMode.value) {
+    const m = collabMembers.value.find((item) => item.memberId === memberId)
+    return Boolean(m && !m.muted && m.isSpeaking)
+  }
   return Boolean(speakingMap[memberId]?.speaking)
 }
 
 function getLevelScale(memberId: string): number {
-  const entry = speakingMap[memberId]
-  if (!entry?.speaking) return 1
-  const boost = Math.min(0.08, (entry.level / 100) * 0.08)
+  let speaking = false
+  let level = 0
+  if (isCollabMode.value) {
+    const m = collabMembers.value.find((item) => item.memberId === memberId)
+    speaking = Boolean(m && !m.muted && m.isSpeaking)
+    level = m?.level ?? 0
+  } else {
+    const entry = speakingMap[memberId]
+    speaking = Boolean(entry?.speaking)
+    level = entry?.level ?? 0
+  }
+  if (!speaking) return 1
+  const boost = Math.min(0.08, (level / 100) * 0.08)
   return Number((1.04 + boost).toFixed(3))
 }
 
@@ -55,7 +93,7 @@ function hasUsableAvatar(url: string): boolean {
 }
 
 const visibleMembers = computed(() => {
-  const members = state.value.members || []
+  const members = activeMembers.value
   if (!state.value.hideMuted) return members
   return members.filter((m) => isSpeaking(m.id))
 })

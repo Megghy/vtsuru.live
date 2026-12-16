@@ -14,6 +14,7 @@ import { useAutoAction } from '@/apps/client/store/useAutoAction'
 import { useOBSStore } from '@/apps/client/store/useOBSStore'
 import { useObsSceneControl } from '@/apps/client/store/useObsSceneControl'
 import { useVtsStore } from '@/apps/client/store/useVtsStore'
+import { encodeObsWidgetTarget, OBS_WIDGET_ACTION_CATALOG } from '@/apps/obs-store/actions/obsWidgetActions'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -59,6 +60,15 @@ function targetOptionsFor(item: ClientShortcutItem): Array<{ label: string; valu
       }
       return opts
     }
+    case 'obs_widget_action':
+      return OBS_WIDGET_ACTION_CATALOG.flatMap((comp) =>
+        comp.actions
+          .filter((a) => !a.needsAlertFields)
+          .map((a) => ({
+            label: `${comp.label} · ${a.label}`,
+            value: encodeObsWidgetTarget(a.id, 'default', a.needsAmount?.defaultValue),
+          })),
+      )
     case 'obs_toggle_mute':
       return obs.obsInputs.map((i) => ({ label: i, value: i }))
     case 'vts_preset':

@@ -16,6 +16,7 @@ import { useVtsStore } from './useVtsStore'
 export type ClientShortcutActionType =
   | 'obs_switch_scene'
   | 'obs_scene_switch'
+  | 'obs_widget_action'
   | 'obs_toggle_mute'
   | 'obs_save_replay'
   | 'obs_toggle_stream'
@@ -54,6 +55,7 @@ export const CLIENT_SHORTCUT_ACTION_META: Record<
 > = {
   obs_switch_scene: { label: 'OBS：切换本地场景', group: 'OBS', needsTarget: 'OBS 场景名' },
   obs_scene_switch: { label: 'VTsuru 场景：切换子场景', group: 'OBS', needsTarget: 'VTsuru 子场景' },
+  obs_widget_action: { label: 'OBS 组件：执行互动动作', group: 'OBS', needsTarget: 'OBS 组件动作' },
   obs_toggle_mute: { label: 'OBS：静音/取消静音音频源', group: 'OBS', needsTarget: 'OBS 音频源名' },
   obs_save_replay: { label: 'OBS：保存高光回放缓存', group: 'OBS' },
   obs_toggle_stream: { label: 'OBS：开始/停止推流', group: 'OBS' },
@@ -138,6 +140,14 @@ export const useClientShortcuts = defineStore('clientShortcuts', () => {
         if (!projectId || !sceneId) throw new Error('未配置 VTsuru 场景项目与子场景')
         const { useObsSceneControl } = await import('./useObsSceneControl')
         await useObsSceneControl().switchSubScene(projectId, sceneId)
+        return
+      }
+      case 'obs_widget_action': {
+        const { decodeObsWidgetTarget, executeObsWidgetAction } = await import('@/apps/obs-store/actions/obsWidgetActions')
+        const parsed = decodeObsWidgetTarget(item.targetId)
+        if (!parsed) throw new Error('未配置有效的 OBS 组件动作')
+        const res = await executeObsWidgetAction(parsed)
+        toast.success(res.summary)
         return
       }
       case 'obs_toggle_mute': {

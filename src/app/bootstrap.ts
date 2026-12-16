@@ -5,11 +5,15 @@ import {
   Login,
   UpdateAccountLoop,
   applyAccountSession,
+  enterDemoMode,
+  isDemoAccount,
   isDevAutoLoginSuppressed,
   isLoadingAccount,
+  leaveDemoToRegister,
   useAccount,
 } from '@/api/account'
-import { cookie } from '@/api/auth'
+import { cookie, demoSessionToken } from '@/api/auth'
+import { registerDemoReadOnlyHandler } from '@/api/query'
 import { getApiVtsuruVersion } from '@/api/generated/vtsuru/vtsuru'
 import router from '@/app/router'
 import { isAutomaticAPIFailover, isTauri, markAPIFailover, setSelectedAPIKey } from '@/shared/config'
@@ -134,7 +138,8 @@ async function initHyperDX() {
 // 生产构建下 import.meta.env.DEV 为 false, 整段被摇树删除
 async function devAutoLogin() {
   await whenPersistedReady(cookie)
-  if (!import.meta.env.DEV || cookie.value?.cookie || isDevAutoLoginSuppressed()) return
+  const wantsDemo = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('demo') === '1'
+  if (!import.meta.env.DEV || cookie.value?.cookie || demoSessionToken.value || wantsDemo || isDevAutoLoginSuppressed()) return
 
   const token = import.meta.env.VITE_DEV_LOGIN_TOKEN?.trim()
   if (token) {
@@ -157,6 +162,23 @@ async function devAutoLogin() {
 }
 
 async function InitOther() {
+  let lastDemoToastAt = 0
+  registerDemoReadOnlyHandler((msg) => {
+    const now = Date.now()
+    if (now - lastDemoToastAt < 2500) return
+    lastDemoToastAt = now
+    toast.info('体验模式仅供浏览', {
+      description: msg,
+      duration: 5000,
+      action: {
+        label: '免费注册',
+        onClick: () => {
+          leaveDemoToRegister((to) => void router.push(to))
+        },
+      },
+    })
+  })
+
   // 并发初始化分析、HyperDX 与本地 TTS，不阻塞账号鉴权请求
   void initAnalytics()
   const hyperdxPromise = initHyperDX()
@@ -165,10 +187,23 @@ async function InitOther() {
   const account = useAccount()
   const pathname = typeof window !== 'undefined' ? window.location.pathname : ''
   const isInviteJoinRoute = pathname === '/join' || pathname === '/org/join'
+  const urlSearch = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams()
   const routeToken = isInviteJoinRoute
     ? undefined
-    : new URLSearchParams(window.location.search).get('token')?.trim() || undefined
-  if (routeToken || !(account.value.id > 0)) {
+    : urlSearch.get('token')?.trim() || undefined
+  const wantsDemo = urlSearch.get('demo') === '1' && !routeToken && !cookie.value?.cookie
+  if (wantsDemo && !(account.value.id > 0)) {
+    const demoRes = await enterDemoMode()
+    if (!demoRes.ok) {
+      toast.error(demoRes.message || '暂时无法进入体验模式')
+      isLoadingAccount.value = false
+    }
+    if (typeof window !== 'undefined') {
+      const cleanUrl = new URL(window.location.href)
+      cleanUrl.searchParams.delete('demo')
+      window.history.replaceState(window.history.state, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash)
+    }
+  } else if (routeToken || !(account.value.id > 0)) {
     await GetSelfAccount(routeToken)
   }
   if (
@@ -182,7 +217,7 @@ async function InitOther() {
     window.history.replaceState(window.history.state, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash)
   }
   const useAuth = useBiliAuth()
-  if (account.value.id) {
+  if (account.value.id && !isDemoAccount.value) {
     setSentryUser(account.value)
     identifyAnalyticsUser(account.value)
     void hyperdxPromise.then(() => {

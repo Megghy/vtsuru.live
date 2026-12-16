@@ -54,8 +54,20 @@ const queryComponentId = computed(() => firstQueryValue(route.query.component ||
 
 const selectedComponent = computed(() => {
   const item = getObsComponentById(queryComponentId.value)
-  return item?.manageComponent && item.status !== 'planned' ? item : null
+  if (!item?.manageComponent || item.status === 'planned') return null
+  if (!props.publicMode && item.standaloneRouteName) return null
+  return item
 })
+
+function buildStandaloneRoute(item: ObsComponentDefinition) {
+  if (!item.standaloneRouteName) return null
+  const channel = firstQueryValue(route.query.channel).trim()
+  return {
+    name: item.standaloneRouteName,
+    query: channel ? { channel } : undefined,
+  }
+}
+
 function replaceQuery(component?: string) {
   const query = { ...route.query }
   delete query.active
@@ -66,6 +78,13 @@ function replaceQuery(component?: string) {
 
 function openConfig(item: ObsComponentDefinition) {
   if (!item.manageComponent || item.status === 'planned') return
+  if (!props.publicMode || Boolean(account.value.id)) {
+    const target = buildStandaloneRoute(item)
+    if (target) {
+      void router.push(target)
+      return
+    }
+  }
   void replaceQuery(item.id)
 }
 
@@ -95,7 +114,16 @@ watch(
 watch(
   queryComponentId,
   (id) => {
-    if (id && !selectedComponent.value) void replaceQuery()
+    if (!id) return
+    const item = getObsComponentById(id)
+    if (!props.publicMode && item && item.status !== 'planned') {
+      const target = buildStandaloneRoute(item)
+      if (target) {
+        void router.replace(target)
+        return
+      }
+    }
+    if (!selectedComponent.value) void replaceQuery()
   },
   { immediate: true },
 )

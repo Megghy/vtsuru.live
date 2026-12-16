@@ -18,6 +18,7 @@ import CallRuleSettings from './settings/CallRuleSettings.vue'
 import DynamicActionSettings from './settings/DynamicActionSettings.vue'
 import NotificationActionSettings from './settings/NotificationActionSettings.vue'
 import ObsSettings from './settings/ObsSettings.vue'
+import ObsWidgetSettings from './settings/ObsWidgetSettings.vue'
 import PngtuberSettings from './settings/PngtuberSettings.vue'
 import VtsSettings from './settings/VtsSettings.vue'
 
@@ -144,6 +145,12 @@ const accountOptions = computed(() => {
     <!-- PNGtuber -->
     <PngtuberSettings
       v-else-if="step.actionType === ActionType.PNGTUBER_EXPRESSION"
+      :step="step"
+    />
+
+    <!-- OBS 商店组件联动 -->
+    <ObsWidgetSettings
+      v-else-if="step.actionType === ActionType.OBS_WIDGET_ACTION"
       :step="step"
     />
 

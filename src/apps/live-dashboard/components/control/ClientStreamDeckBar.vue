@@ -7,6 +7,7 @@ import {
   Plus,
   Scissors,
   Shield,
+  Sliders,
   Smile,
   Sparkles,
   Trash2,
@@ -26,11 +27,21 @@ import { useOBSStore } from '@/apps/client/store/useOBSStore'
 import { usePngtuberDriver } from '@/apps/client/store/usePngtuberDriver'
 import { useStreamClipRecorder } from '@/apps/client/store/useStreamClipRecorder'
 import { useVtsStore } from '@/apps/client/store/useVtsStore'
+import {
+  decodeObsWidgetTarget,
+  encodeObsWidgetTarget,
+  executeObsWidgetAction,
+  formatObsWidgetActionSummary,
+  getObsWidgetActionOption,
+  OBS_WIDGET_ACTION_CATALOG,
+  type ObsWidgetActionId,
+} from '@/apps/obs-store/actions/obsWidgetActions'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
+import { NumberField } from '@/shared/ui/number-field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
 
@@ -43,6 +54,7 @@ type DeckActionType =
   | 'vts_expression'
   | 'vts_clear_expr'
   | 'pngtuber_expr'
+  | 'obs_widget'
   | 'room_silent'
   | 'danmaku'
   | 'sound_tone'
@@ -68,6 +80,7 @@ const ACTION_TYPE_LABELS: Record<DeckActionType, string> = {
   vts_expression: '切换 VTS 表情',
   vts_clear_expr: '清除 VTS 表情',
   pngtuber_expr: '切换 PNGtuber 表情',
+  obs_widget: '执行 OBS 组件动作',
   room_silent: '切换发言门槛/慢速',
   danmaku: '发送快捷弹幕',
   sound_tone: '播放提示音效',
@@ -115,6 +128,49 @@ onMounted(() => {
   void obs.init()
 })
 
+const draftObsWidgetActionId = computed({
+  get: () => decodeObsWidgetTarget(draft.value.target)?.actionId ?? 'counter:increment',
+  set: (nextId: string) => {
+    const meta = getObsWidgetActionOption(nextId)
+    if (!meta) return
+    const cur = decodeObsWidgetTarget(draft.value.target)
+    draft.value.target = encodeObsWidgetTarget(
+      meta.id,
+      cur?.channelId || draft.value.secondary || 'default',
+      meta.needsAmount ? (cur?.amount ?? meta.needsAmount.defaultValue) : undefined,
+    )
+  },
+})
+
+const draftObsWidgetMeta = computed(() => getObsWidgetActionOption(draftObsWidgetActionId.value))
+
+const draftObsWidgetChannel = computed({
+  get: () => decodeObsWidgetTarget(draft.value.target)?.channelId || draft.value.secondary || 'default',
+  set: (ch: string) => {
+    const cur = decodeObsWidgetTarget(draft.value.target)
+    const actionId = (cur?.actionId ?? 'counter:increment') as ObsWidgetActionId
+    draft.value.secondary = ch.trim() || 'default'
+    draft.value.target = encodeObsWidgetTarget(actionId, draft.value.secondary, cur?.amount)
+  },
+})
+
+const draftObsWidgetAmount = computed({
+  get: () => decodeObsWidgetTarget(draft.value.target)?.amount ?? draftObsWidgetMeta.value?.needsAmount?.defaultValue ?? 1,
+  set: (val: number) => {
+    const cur = decodeObsWidgetTarget(draft.value.target)
+    const actionId = (cur?.actionId ?? 'counter:increment') as ObsWidgetActionId
+    draft.value.target = encodeObsWidgetTarget(actionId, cur?.channelId || 'default', Number(val))
+  },
+})
+
+const obsWidgetFlatOptions = computed(() =>
+  OBS_WIDGET_ACTION_CATALOG.flatMap((comp) =>
+    comp.actions
+      .filter((a) => !a.needsAlertFields)
+      .map((a) => ({ value: a.id, label: `${comp.label} · ${a.label}` })),
+  ),
+)
+
 function iconOf(type: DeckActionType) {
   switch (type) {
     case 'stream_clip':
@@ -130,6 +186,8 @@ function iconOf(type: DeckActionType) {
       return Sparkles
     case 'pngtuber_expr':
       return Smile
+    case 'obs_widget':
+      return Sliders
     case 'room_silent':
       return Shield
     case 'danmaku':
@@ -209,6 +267,13 @@ async function runSlot(slot: StreamDeckSlot) {
         if (!slot.target) return toast.warning('未配置 PNGtuber 表情 ID')
         await pngtuber.switchExpression(slot.target)
         toast.success(`已切换 PNGtuber 表情：${slot.label}`)
+        return
+      }
+      case 'obs_widget': {
+        const parsed = decodeObsWidgetTarget(slot.target)
+        if (!parsed) return toast.warning('未配置有效的 OBS 组件动作')
+        const res = await executeObsWidgetAction(parsed)
+        toast.success(res.summary)
         return
       }
       case 'room_silent': {
@@ -298,7 +363,13 @@ function removeSlot(index: number) {
         class="relative inline-flex items-center shrink-0"
       >
         <SimpleTooltip
-          :content="editMode ? '点击编辑槽位' : `${ACTION_TYPE_LABELS[slot.type]}${slot.target ? `：${slot.target}` : ''}`"
+          :content="
+            editMode
+              ? '点击编辑槽位'
+              : slot.type === 'obs_widget'
+                ? formatObsWidgetActionSummary(decodeObsWidgetTarget(slot.target) ?? {})
+                : `${ACTION_TYPE_LABELS[slot.type]}${slot.target ? `：${slot.target}` : ''}`
+          "
         >
           <Button
             size="xs"
@@ -517,6 +588,57 @@ function removeSlot(index: number) {
               placeholder="输入表情 ID"
             />
           </FormField>
+
+          <div
+            v-else-if="draft.type === 'obs_widget'"
+            class="space-y-3"
+          >
+            <FormField label="组件动作">
+              <Select
+                :model-value="draftObsWidgetActionId"
+                @update:model-value="(v) => v && (draftObsWidgetActionId = String(v))"
+              >
+                <SelectTrigger class="w-full">
+                  <SelectValue placeholder="选择 OBS 组件动作" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem
+                    v-for="opt in obsWidgetFlatOptions"
+                    :key="opt.value"
+                    :value="opt.value"
+                  >
+                    {{ opt.label }}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </FormField>
+
+            <div class="grid grid-cols-2 gap-2">
+              <FormField
+                label="实例频道"
+                class="min-w-0"
+              >
+                <Input
+                  :model-value="draftObsWidgetChannel"
+                  placeholder="default"
+                  @update:model-value="(v) => (draftObsWidgetChannel = String(v ?? 'default'))"
+                />
+              </FormField>
+
+              <FormField
+                v-if="draftObsWidgetMeta?.needsAmount"
+                :label="draftObsWidgetMeta.needsAmount.label"
+                class="min-w-0"
+              >
+                <NumberField
+                  :model-value="draftObsWidgetAmount"
+                  :min="draftObsWidgetMeta.needsAmount.min"
+                  :max="draftObsWidgetMeta.needsAmount.max"
+                  @update:model-value="(v) => (draftObsWidgetAmount = Number(v))"
+                />
+              </FormField>
+            </div>
+          </div>
 
           <FormField
             v-else-if="draft.type === 'room_silent'"
