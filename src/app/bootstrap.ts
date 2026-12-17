@@ -20,7 +20,6 @@ import { isAutomaticAPIFailover, isTauri, markAPIFailover, setSelectedAPIKey } f
 import { getTauriWindowLabel, listenTauri } from '@/shared/platform'
 import { identifyAnalyticsUser, initAnalytics } from '@/shared/services/analytics'
 import { FRONTEND_OVERLAY_RELOAD_EVENT, markFrontendUpdatePending } from '@/shared/services/frontendUpdate'
-import { setSentryUser } from '@/shared/services/sentry'
 import { persistedGetItemRaw, persistedSetItemRaw, whenPersistedReady } from '@/shared/storage/persist'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 import { useNotificationStore } from '@/domains/notifications/useNotificationStore'
@@ -39,9 +38,11 @@ export function InitVTsuru() {
   void loadVersionAndStart()
 }
 
+const BOOT_VERSION_TIMEOUT_MS = 8000
+
 async function loadVersionAndStart() {
   try {
-    const version = await getApiVtsuruVersion()
+    const version = await getApiVtsuruVersion({ timeoutMs: BOOT_VERSION_TIMEOUT_MS })
     if (version.code == 200) {
       currentVersion = version.data
       const savedVersion = await persistedGetItemRaw('Version')
@@ -62,14 +63,18 @@ async function loadVersionAndStart() {
       }
     }
     await InitOther()
-  } catch {
+  } catch (err) {
     if (markAPIFailover()) {
       console.log('默认API调用失败, 切换至故障转移节点')
       showAPIFailoverNotification()
       await loadVersionAndStart()
       return
     }
-    console.log('默认API调用失败, 切换至故障转移节点')
+    console.warn('[vtsuru] 主备 API 均不可达，已结束启动加载态', err)
+    isLoadingAccount.value = false
+    if (!isObsOverlay()) {
+      toast.error('无法连接服务器，请检查网络后刷新重试')
+    }
   }
 }
 
@@ -218,7 +223,9 @@ async function InitOther() {
   }
   const useAuth = useBiliAuth()
   if (account.value.id && !isDemoAccount.value) {
-    setSentryUser(account.value)
+    void import('@/shared/services/sentry')
+      .then(({ setSentryUser }) => setSentryUser(account.value))
+      .catch(() => {})
     identifyAnalyticsUser(account.value)
     void hyperdxPromise.then(() => {
       const HyperDX = (window as any).__HyperDX__

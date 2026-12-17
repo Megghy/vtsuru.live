@@ -141,72 +141,81 @@ export async function GetSelfAccount(token?: string): Promise<ResponseAccountInf
   }
   const requestEpoch = authSessionEpoch
   const task = (async () => {
-    if (!token && !cookie.value?.cookie) {
-      await whenPersistedReady(cookie)
-      if (requestEpoch !== authSessionEpoch) return undefined
-    }
-    const isUsingDemoToken = Boolean(!token && !cookie.value?.cookie && demoSessionToken.value)
-    const effectiveToken = token ?? (isUsingDemoToken ? demoSessionToken.value ?? undefined : undefined)
-    if (cookie.value?.cookie || effectiveToken) {
-      const result = await Self(effectiveToken)
-      if (requestEpoch !== authSessionEpoch) return undefined
-      if (result.code == 200) {
-        const resultIsDemo = Boolean((result.data as ResponseAccountInfo & { isDemo?: boolean })?.isDemo) || isUsingDemoToken
-        if (resultIsDemo) {
+    try {
+      if (!token && !cookie.value?.cookie) {
+        await whenPersistedReady(cookie)
+        if (requestEpoch !== authSessionEpoch) return undefined
+      }
+      const isUsingDemoToken = Boolean(!token && !cookie.value?.cookie && demoSessionToken.value)
+      const effectiveToken = token ?? (isUsingDemoToken ? (demoSessionToken.value ?? undefined) : undefined)
+      if (cookie.value?.cookie || effectiveToken) {
+        const result = await Self(effectiveToken)
+        if (requestEpoch !== authSessionEpoch) return undefined
+        if (result.code == 200) {
+          const resultIsDemo =
+            Boolean((result.data as ResponseAccountInfo & { isDemo?: boolean })?.isDemo) || isUsingDemoToken
+          if (resultIsDemo) {
+            ACCOUNT.value = result.data
+            isLoadingAccount.value = false
+            stopUpdateAccountLoop()
+            return result.data
+          }
+          if (!cookie.value?.cookie) {
+            await whenPersistedReady(cookie)
+            if (requestEpoch !== authSessionEpoch) return undefined
+          }
+          const needsTokenPersist = Boolean(token && (!cookie.value?.cookie || cookie.value.cookie !== token))
+          const needsDailyRefresh = Boolean(
+            cookie.value?.cookie && !cookie.value.staticToken && !isSameDay(new Date(), cookie.value.refreshDate ?? 0),
+          )
+          // 显式 token 登录时先确保凭据写入 cookie，再原子发布 ACCOUNT 与结束加载态，避免工作台携带空/旧凭据发请求
+          if (needsTokenPersist) {
+            await refreshCookie(token)
+            if (requestEpoch !== authSessionEpoch) return undefined
+          }
           ACCOUNT.value = result.data
           isLoadingAccount.value = false
-          stopUpdateAccountLoop()
+          if (!needsTokenPersist && needsDailyRefresh) {
+            void refreshCookie()
+          }
           return result.data
-        }
-        if (!cookie.value?.cookie) {
-          await whenPersistedReady(cookie)
+        } else if (result.code == 401) {
+          if (isUsingDemoToken) {
+            clearDemoSessionToken()
+            ACCOUNT.value = {} as ResponseAccountInfo
+            isLoadingAccount.value = false
+            return undefined
+          }
+          await persistedRemoveItem('JWT_Token')
           if (requestEpoch !== authSessionEpoch) return undefined
+          if (!token && !isHandlingUnauthorized) {
+            authSessionEpoch += 1
+            inFlightRefreshCookie.clear()
+            isHandlingUnauthorized = true
+            stopUpdateAccountLoop()
+            cookie.value = undefined
+            ACCOUNT.value = {} as ResponseAccountInfo
+            broadcastAuthSync({ type: 'logout' })
+            console.warn('[vtsuru] Cookie 已失效, 需要重新登陆')
+            message.error('Cookie 已失效, 需要重新登陆')
+            setTimeout(() => {
+              location.reload()
+            }, 1500)
+          }
+        } else {
+          console.warn(`[vtsuru] ${result.message}`)
+          message.error(result.message)
         }
-        const needsTokenPersist = Boolean(token && (!cookie.value?.cookie || cookie.value.cookie !== token))
-        const needsDailyRefresh = Boolean(
-          cookie.value?.cookie && !cookie.value.staticToken && !isSameDay(new Date(), cookie.value.refreshDate ?? 0),
-        )
-        // 显式 token 登录时先确保凭据写入 cookie，再原子发布 ACCOUNT 与结束加载态，避免工作台携带空/旧凭据发请求
-        if (needsTokenPersist) {
-          await refreshCookie(token)
-          if (requestEpoch !== authSessionEpoch) return undefined
-        }
-        ACCOUNT.value = result.data
+      }
+      return undefined
+    } catch (err) {
+      console.warn('[vtsuru] 获取账户信息失败:', err)
+      return undefined
+    } finally {
+      if (requestEpoch === authSessionEpoch) {
         isLoadingAccount.value = false
-        if (!needsTokenPersist && needsDailyRefresh) {
-          void refreshCookie()
-        }
-        return result.data
-      } else if (result.code == 401) {
-        if (isUsingDemoToken) {
-          clearDemoSessionToken()
-          ACCOUNT.value = {} as ResponseAccountInfo
-          isLoadingAccount.value = false
-          return undefined
-        }
-        await persistedRemoveItem('JWT_Token')
-        if (requestEpoch !== authSessionEpoch) return undefined
-        if (!token && !isHandlingUnauthorized) {
-          authSessionEpoch += 1
-          inFlightRefreshCookie.clear()
-          isHandlingUnauthorized = true
-          stopUpdateAccountLoop()
-          cookie.value = undefined
-          ACCOUNT.value = {} as ResponseAccountInfo
-          broadcastAuthSync({ type: 'logout' })
-          console.warn('[vtsuru] Cookie 已失效, 需要重新登陆')
-          message.error('Cookie 已失效, 需要重新登陆')
-          setTimeout(() => {
-            location.reload()
-          }, 1500)
-        }
-      } else {
-        console.warn(`[vtsuru] ${result.message}`)
-        message.error(result.message)
       }
     }
-    isLoadingAccount.value = false
-    return undefined
   })().finally(() => {
     if (inFlightGetSelf.get(flightKey) === task) {
       inFlightGetSelf.delete(flightKey)

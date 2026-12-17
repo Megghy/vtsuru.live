@@ -175,7 +175,7 @@ export default defineConfig({
             },
             {
               name: 'ui-vendor',
-              test: /(?:[\\/]node_modules[\\/](@vueuse[\\/](core|router)|reka-ui|lucide-vue-next|vue-sonner|class-variance-authority|clsx|tailwind-merge|date-fns)[\\/]|[\\/]src[\\/]shared[\\/](ui[\\/](accordion|alert|alert-dialog|avatar|badge|button|card|checkbox|dialog|dropdown-menu|empty|form-field|input|label|number-field|popover|progress|radio-group|select|separator|setting-row|sheet|spin|switch|tabs|tag|textarea|toggle-group|tooltip)[\\/]|utils[\\/]cn\.ts|config[\\/]theme[\\/]scope\.ts))/,
+              test: /(?:[\\/]node_modules[\\/](@vueuse[\\/](core|router)|reka-ui|lucide-vue-next|vue-sonner|class-variance-authority|clsx|tailwind-merge|date-fns|mitt|idb-keyval|motion-v)[\\/]|[\\/]src[\\/]shared[\\/](ui[\\/](accordion|alert|alert-dialog|avatar|badge|button|card|checkbox|dialog|dropdown-menu|empty|form-field|input|label|number-field|popover|progress|radio-group|select|separator|setting-row|sheet|skeleton|spin|switch|tabs|tag|textarea|toggle-group|tooltip)[\\/]|utils[\\/]cn\.ts|config[\\/]theme[\\/]scope\.ts))/,
               priority: -10,
             },
             // 精细化切分大体积依赖，提升缓存与首屏体积可控性
@@ -195,8 +195,9 @@ export default defineConfig({
               priority: -20,
             },
             {
-              name: 'sentry-vendor',
-              test: /[\\/]node_modules[\\/](@sentry|@fingerprintjs)[\\/]/,
+              // 避开 sentry/fingerprint 关键字，防止广告拦截器或隐私插件误杀错误监控分包
+              name: 'telemetry-vendor',
+              test: /(?:[\\/]node_modules[\\/](@sentry|@fingerprintjs)[\\/]|[\\/]src[\\/]shared[\\/]services[\\/]sentry\.ts$)/,
               priority: -20,
             },
             {
@@ -243,6 +244,27 @@ export default defineConfig({
               entriesAware: true,
               entriesAwareMergeThreshold: 48 * 1024,
               priority: -25,
+              includeDependenciesRecursively: false,
+            },
+            {
+              // 合并纯枚举/常量生成模型，消除几十个几百字节的微型 chunk（全站复用、gzip 仅数 KiB）
+              name: 'api-models',
+              test: /[\\/]src[\\/]api[\\/]generated[\\/]model[\\/]/,
+              priority: -28,
+              includeDependenciesRecursively: false,
+            },
+            {
+              // 聚合首屏基础运行时（不含 entry.ts 所需的 platform / staleChunkReload，避免入口反向膨胀）
+              name: 'app-runtime',
+              test: /[\\/]src[\\/](?:api[\\/](?:account|auth|client-types|orval-mutator|query)\.ts$|app[\\/](?:mitt\.ts$|router[\\/]|store[\\/])|assets[\\/]svgs[\\/](?:netease|fivesing)\.svg|shared[\\/](?:config[\\/]|motion[\\/]|storage[\\/]|utils[\\/]|polyfills\.ts$|components[\\/]BrandLoader\.vue|rpc[\\/]desktopBridge\.ts$|services[\\/](?:analytics|frontendUpdate)\.ts$)|domains[\\/]live-reserve[\\/]biliReserveApi\.ts$)/,
+              priority: -30,
+              includeDependenciesRecursively: false,
+            },
+            {
+              // 聚合管理台壳层独占依赖（侧栏/顶栏/鉴权门/播放器/弹幕抓取；不含公共登录框 RegisterAndLogin，避免串入公开页与编辑器）
+              name: 'manage-shell',
+              test: /[\\/]src[\\/](?:apps[\\/]manage[\\/](?:components[\\/](?:layout|event-fetcher)[\\/]|styles[\\/]manage-page\.css$)|domains[\\/]music[\\/])/,
+              priority: -32,
               includeDependenciesRecursively: false,
             },
           ],

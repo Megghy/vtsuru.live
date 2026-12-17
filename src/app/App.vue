@@ -1,32 +1,111 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, watchEffect } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, defineAsyncComponent, defineComponent, h, ref, watchEffect } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import { isLoggedIn } from '@/api/account'
 import AppBootstrapGate from '@/app/components/AppBootstrapGate.vue'
 import AppDialogHost from '@/app/components/AppDialogHost.vue'
-import GlobalCommandPalette from '@/app/components/GlobalCommandPalette.vue'
 import GlobalLoadingBar from '@/app/components/GlobalLoadingBar.vue'
+import { routerNavigationError } from '@/app/router'
 import BrandLoader from '@/shared/components/BrandLoader.vue'
-import MessageLinkPreviewHost from '@/shared/components/MessageLinkPreviewHost.vue'
 import { useAssistantStore } from '@/domains/assistant/store/useAssistantStore'
 import { applyThemeCssVars, buildSiteTokens, getThemeCssVars } from '@/shared/config/theme'
 import { provideThemeScope } from '@/shared/config/theme/scope'
 import { MotionConfig } from '@/shared/motion'
+import { isStaleChunkMessage, reloadOnStaleChunk } from '@/shared/services/staleChunkReload'
+import { Button } from '@/shared/ui/button'
 import { Toaster } from '@/shared/ui/sonner'
 import { TooltipProvider } from '@/shared/ui/tooltip'
 import { isDarkMode } from '@/shared/utils'
 
-// 将大型布局组件改为异步组件，避免打入入口包
-const ManageLayout = defineAsyncComponent(() => import('@/app/layouts/ManageLayout.vue'))
-const UserLayout = defineAsyncComponent(() => import('@/app/layouts/UserLayout.vue'))
-const ClientLayout = defineAsyncComponent(() => import('@/app/layouts/ClientLayout.vue'))
-const OBSLayout = defineAsyncComponent(() => import('@/app/layouts/OBSLayout.vue'))
-const OpenLiveLayout = defineAsyncComponent(() => import('@/app/layouts/OpenLiveLayout.vue'))
+const layoutRenderEpoch = ref(0)
+
+function retryLayoutRender() {
+  layoutRenderEpoch.value += 1
+}
+
+function reloadPage() {
+  window.location.reload()
+}
+
+const AsyncLayoutLoading = defineComponent({
+  name: 'AsyncLayoutLoading',
+  setup() {
+    return () => {
+      if (typeof document !== 'undefined' && document.documentElement.classList.contains('transparent-shell')) {
+        return null
+      }
+      return h('div', { class: 'flex-center min-h-screen w-full' }, [
+        h(BrandLoader, { size: 'lg', showWordmark: true }),
+      ])
+    }
+  },
+})
+
+const AsyncLayoutError = defineComponent({
+  name: 'AsyncLayoutError',
+  setup() {
+    return () => {
+      if (typeof document !== 'undefined' && document.documentElement.classList.contains('transparent-shell')) {
+        return null
+      }
+      return h('div', { class: 'flex-col-center min-h-screen w-full gap-3 p-6 text-center' }, [
+        h('div', { class: 'text-base font-semibold' }, '页面模块加载失败'),
+        h('div', { class: 'text-xs text-muted-foreground max-w-sm' }, '网络连接不稳定或站点刚发布更新，请重试或刷新页面。'),
+        h('div', { class: 'flex items-center gap-2 pt-1' }, [
+          h(Button, { variant: 'outline', onClick: retryLayoutRender }, () => '重试'),
+          h(Button, { onClick: () => window.location.reload() }, () => '刷新页面'),
+        ]),
+      ])
+    }
+  },
+})
+
+function defineSafeAsyncLayout(loader: () => Promise<any>) {
+  return defineAsyncComponent({
+    loader,
+    loadingComponent: AsyncLayoutLoading,
+    errorComponent: AsyncLayoutError,
+    delay: 120,
+    timeout: 25_000,
+    // 脱离外层 Suspense 托管，使 timeout 与 errorComponent 在异步布局挂起或失败时真正生效
+    suspensible: false,
+    onError(error, retry, fail, attempts) {
+      const message = error instanceof Error ? error.message : String(error)
+      if (isStaleChunkMessage(message)) {
+        reloadOnStaleChunk()
+        fail()
+        return
+      }
+      if (attempts <= 1) {
+        retry()
+        return
+      }
+      console.error('[App] Async layout load failed:', error)
+      fail()
+    },
+  })
+}
+
+// 将大型布局组件改为异步组件，避免打入入口包；内置超时、自动重试与失败降级页避免 Suspense 永久卡死
+const ManageLayout = defineSafeAsyncLayout(() => import('@/app/layouts/ManageLayout.vue'))
+const UserLayout = defineSafeAsyncLayout(() => import('@/app/layouts/UserLayout.vue'))
+const ClientLayout = defineSafeAsyncLayout(() => import('@/app/layouts/ClientLayout.vue'))
+const OBSLayout = defineSafeAsyncLayout(() => import('@/app/layouts/OBSLayout.vue'))
+const OpenLiveLayout = defineSafeAsyncLayout(() => import('@/app/layouts/OpenLiveLayout.vue'))
 const AssistantModal = defineAsyncComponent(() => import('@/domains/assistant/components/AssistantModal.vue'))
+const GlobalCommandPalette = defineAsyncComponent(() => import('@/app/components/GlobalCommandPalette.vue'))
+const MessageLinkPreviewHost = defineAsyncComponent(() => import('@/shared/components/MessageLinkPreviewHost.vue'))
 
 const route = useRoute()
+const router = useRouter()
 const assistantStore = useAssistantStore()
+
+function retryInitialRoute() {
+  routerNavigationError.value = null
+  const target = `${window.location.pathname}${window.location.search}${window.location.hash}`
+  void router.replace(target)
+}
 
 const layout = computed(() =>
   route.matched.reduce<NonNullable<typeof route.meta.layout>>(
@@ -88,8 +167,24 @@ watchEffect(() => {
     >
       <TooltipProvider :delay-duration="200">
       <GlobalLoadingBar v-if="!isTransparentShell" />
-      <Suspense>
-        <AppBootstrapGate>
+      <div
+        v-if="routerNavigationError && route.matched.length === 0 && !isTransparentShell"
+        class="flex-col-center min-h-screen w-full gap-3 p-6 text-center"
+      >
+        <div class="text-base font-semibold">页面模块加载失败</div>
+        <div class="text-xs text-muted-foreground max-w-sm">网络连接不稳定或站点刚发布更新，请重试或刷新页面。</div>
+        <div class="flex items-center gap-2 pt-1">
+          <Button
+            variant="outline"
+            @click="retryInitialRoute"
+          >
+            重试
+          </Button>
+          <Button @click="reloadPage"> 刷新页面 </Button>
+        </div>
+      </div>
+      <Suspense v-else>
+        <AppBootstrapGate :key="layoutRenderEpoch">
           <div
             :style="shellStyle"
             class="app-shell w-full h-full"

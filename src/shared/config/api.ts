@@ -50,8 +50,23 @@ export const isManualAPISelection = ref(false)
 export const currentAPIKey = computed<APIKey>(() => (apiFail.value ? 'failover' : selectedAPIKey.value))
 export const isAutomaticAPIFailover = computed(() => apiFail.value && !isManualAPISelection.value)
 
-function hasSessionFailover() {
-  return typeof window !== 'undefined' && sessionStorage.getItem(API_FAILOVER_SESSION_KEY) === '1'
+function readSessionFailover(): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    return window.sessionStorage.getItem(API_FAILOVER_SESSION_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function writeSessionFailover(enabled: boolean): void {
+  if (typeof window === 'undefined') return
+  try {
+    if (enabled) window.sessionStorage.setItem(API_FAILOVER_SESSION_KEY, '1')
+    else window.sessionStorage.removeItem(API_FAILOVER_SESSION_KEY)
+  } catch {
+    // 隐私模式或禁用 sessionStorage 时跳过持久化
+  }
 }
 
 export async function initializeAPISelection() {
@@ -67,7 +82,7 @@ export async function initializeAPISelection() {
       selectedAPIKey.value = savedSelection
     }
     apiFail.value = false
-    sessionStorage.removeItem(API_FAILOVER_SESSION_KEY)
+    writeSessionFailover(false)
     return
   }
 
@@ -75,14 +90,14 @@ export async function initializeAPISelection() {
   isManualAPISelection.value = false
   selectedAPIKey.value = 'main'
   await persistedSetItemRaw('Settings.SelectedAPI', 'main')
-  apiFail.value = hasSessionFailover()
+  apiFail.value = readSessionFailover()
 }
 
 export async function setSelectedAPIKey(key: APIKey) {
   selectedAPIKey.value = key
   isManualAPISelection.value = true
   apiFail.value = false
-  sessionStorage.removeItem(API_FAILOVER_SESSION_KEY)
+  writeSessionFailover(false)
   await persistedSetItemRaw('Settings.SelectedAPI', key)
   await persistedSetItemRaw(API_MANUAL_SELECTION_KEY, '1')
 }
@@ -90,7 +105,7 @@ export async function setSelectedAPIKey(key: APIKey) {
 export function markAPIFailover() {
   if (isDev || selectedAPIKey.value !== 'main' || apiFail.value) return false
   apiFail.value = true
-  sessionStorage.setItem(API_FAILOVER_SESSION_KEY, '1')
+  writeSessionFailover(true)
   return true
 }
 

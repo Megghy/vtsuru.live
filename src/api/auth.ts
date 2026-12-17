@@ -19,8 +19,8 @@ const DEMO_SESSION_TOKEN_KEY = 'vtsuru.demoSessionToken'
 const authChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(AUTH_BROADCAST_CHANNEL) : null
 
 function readDemoSessionToken(): string | null {
-  if (typeof sessionStorage === 'undefined') return null
   try {
+    if (typeof sessionStorage === 'undefined') return null
     const raw = sessionStorage.getItem(DEMO_SESSION_TOKEN_KEY)?.trim()
     return raw || null
   } catch {
@@ -34,8 +34,8 @@ export const demoSessionToken = ref<string | null>(readDemoSessionToken())
 export function setDemoSessionToken(token: string) {
   const trimmed = token.trim()
   demoSessionToken.value = trimmed || null
-  if (typeof sessionStorage === 'undefined') return
   try {
+    if (typeof sessionStorage === 'undefined') return
     if (trimmed) sessionStorage.setItem(DEMO_SESSION_TOKEN_KEY, trimmed)
     else sessionStorage.removeItem(DEMO_SESSION_TOKEN_KEY)
   } catch {
@@ -45,8 +45,8 @@ export function setDemoSessionToken(token: string) {
 
 export function clearDemoSessionToken() {
   demoSessionToken.value = null
-  if (typeof sessionStorage === 'undefined') return
   try {
+    if (typeof sessionStorage === 'undefined') return
     sessionStorage.removeItem(DEMO_SESSION_TOKEN_KEY)
   } catch {
     // 忽略存储异常

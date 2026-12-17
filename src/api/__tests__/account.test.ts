@@ -306,4 +306,14 @@ describe('account Self, GetSelfAccount, and granular settings sync', () => {
 
     vi.unstubAllGlobals()
   })
+
+  it('GetSelfAccount 在 Self 请求网络异常时也会将 isLoadingAccount 收敛为 false', async () => {
+    isLoadingAccount.value = true
+    cookie.value = { cookie: 'valid-cookie-token', refreshDate: Date.now() }
+    mocks.postApiAccountSelf.mockRejectedValueOnce(new Error('network timeout'))
+
+    const res = await GetSelfAccount()
+    expect(res).toBeUndefined()
+    expect(isLoadingAccount.value).toBe(false)
+  })
 })

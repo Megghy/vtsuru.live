@@ -7,13 +7,62 @@ import { computed, effectScope, ref, toValue, watch, type Ref } from 'vue'
 
 import { PERSIST_LEGACY_KEY_MAP } from '@/shared/storage/persistKeys'
 
-type PersistBackend = 'tauri' | 'idb' | 'local'
+type PersistBackend = 'tauri' | 'idb' | 'local' | 'memory'
 
 const PERSIST_DB_NAME = 'vtsuru.live'
 const PERSIST_STORE_NAME = 'kv'
+const IDB_PROBE_TIMEOUT_MS = 1500
 const IDB_STORE = createStore(PERSIST_DB_NAME, PERSIST_STORE_NAME)
 const AUTO_ACTION_STORE = createStore('keyval-store', 'keyval')
 const AUTO_ACTION_USER_DATA_STORE = createStore('AutoActionUserDataDB', 'userData')
+const memoryStore = new Map<string, string>()
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label} 超时 (${timeoutMs}ms)`)), timeoutMs)
+  })
+  return Promise.race([promise, timeoutPromise]).finally(() => {
+    if (timer !== undefined) clearTimeout(timer)
+  })
+}
+
+function safeLocalStorageGet(key: string): { ok: true; value: string | null } | { ok: false; value: null } {
+  try {
+    return { ok: true, value: window.localStorage.getItem(key) }
+  } catch {
+    return { ok: false, value: null }
+  }
+}
+
+function safeLocalStorageSet(key: string, value: string): boolean {
+  try {
+    window.localStorage.setItem(key, value)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function safeLocalStorageRemove(key: string): void {
+  try {
+    window.localStorage.removeItem(key)
+  } catch {
+    // 忽略受限存储环境
+  }
+}
+
+function canUseLocalStorage(): boolean {
+  try {
+    const storage = window.localStorage
+    storage.setItem(BACKEND_TEST_KEY, '1')
+    const v = storage.getItem(BACKEND_TEST_KEY)
+    storage.removeItem(BACKEND_TEST_KEY)
+    return v === '1'
+  } catch {
+    return false
+  }
+}
 
 const MIGRATION_FLAG_KEY = 'vtsuru:meta:storage:migrated-localstorage-to-idb'
 const LOCAL_CANONICAL_MIGRATION_FLAG_KEY = 'vtsuru:meta:storage:migrated-localstorage-to-canonical'
@@ -80,18 +129,35 @@ async function resolvePersistBackend(): Promise<PersistBackend> {
         throw new TypeError('[persist] window 未定义，无法使用持久化存储')
       }
       if (isTauri()) return 'tauri'
-      if (typeof indexedDB === 'undefined') return 'local'
 
+      let hasIndexedDB = false
       try {
-        await set(BACKEND_TEST_KEY, '1', IDB_STORE)
-        const v = await get<string>(BACKEND_TEST_KEY, IDB_STORE)
-        await del(BACKEND_TEST_KEY, IDB_STORE)
-        if (v === '1') return 'idb'
-      } catch (e) {
-        console.error('[persist] IndexedDB 不可用，降级为 localStorage', e)
+        hasIndexedDB = typeof window.indexedDB !== 'undefined' && window.indexedDB !== null
+      } catch {
+        hasIndexedDB = false
       }
 
-      return 'local'
+      if (hasIndexedDB) {
+        try {
+          const ok = await withTimeout(
+            (async () => {
+              await set(BACKEND_TEST_KEY, '1', IDB_STORE)
+              const v = await get<string>(BACKEND_TEST_KEY, IDB_STORE)
+              await del(BACKEND_TEST_KEY, IDB_STORE)
+              return v === '1'
+            })(),
+            IDB_PROBE_TIMEOUT_MS,
+            '[persist] IndexedDB 探测',
+          )
+          if (ok) return 'idb'
+        } catch (e) {
+          console.warn('[persist] IndexedDB 不可用或响应超时，降级为 localStorage/memory', e)
+        }
+      }
+
+      if (canUseLocalStorage()) return 'local'
+      console.warn('[persist] localStorage 不可用，降级为内存存储')
+      return 'memory'
     })()
   }
 
@@ -142,50 +208,158 @@ async function migrateIntoTauri(): Promise<void> {
   await store.save()
 }
 
-async function migrateLocalStorageToIdb(): Promise<void> {
+async function migrateLocalStorageToIdb(ctrl: { aborted: boolean; abortTx?: () => void }): Promise<void> {
   const migrated = await get<string>(MIGRATION_FLAG_KEY, IDB_STORE)
-  if (migrated === '1') return
+  if (ctrl.aborted || migrated === '1') return
+
+  const entriesToWrite: Array<[string, string]> = []
+  const keysToClean: string[] = []
+  let allReadable = true
 
   for (const [legacyKey, canonicalKey] of LEGACY_TO_CANONICAL.entries()) {
-    const rawValue = localStorage.getItem(legacyKey) ?? localStorage.getItem(canonicalKey)
-    if (rawValue != null) {
-      const existing = await get<string>(canonicalKey, IDB_STORE)
-      if (existing == null) {
-        await set(canonicalKey, rawValue, IDB_STORE)
-      }
+    const legacyRead = safeLocalStorageGet(legacyKey)
+    const canonicalRead = safeLocalStorageGet(canonicalKey)
+    if (!legacyRead.ok || !canonicalRead.ok) {
+      allReadable = false
+      continue
     }
 
-    localStorage.removeItem(legacyKey)
-    localStorage.removeItem(canonicalKey)
+    const rawValue = legacyRead.value ?? canonicalRead.value
+    if (rawValue != null) {
+      entriesToWrite.push([canonicalKey, rawValue])
+    }
+    if (legacyRead.value != null) keysToClean.push(legacyKey)
+    if (canonicalRead.value != null) keysToClean.push(canonicalKey)
   }
 
-  await set(MIGRATION_FLAG_KEY, '1', IDB_STORE)
+  if (ctrl.aborted) return
+
+  // 单事务原子提交所有待迁移键值与完成标记；超时时可直接 abort 事务撤销写入，且仅在整批提交成功后才清理 localStorage 旧键
+  await IDB_STORE('readwrite', (store) => {
+    const tx = store.transaction
+    ctrl.abortTx = () => {
+      try {
+        tx.abort()
+      } catch {
+        // 事务已结束时忽略 abort 异常
+      }
+    }
+    if (ctrl.aborted) {
+      ctrl.abortTx()
+      return Promise.reject(new Error('[persist] IDB 迁移已中止'))
+    }
+
+    return new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve()
+      tx.onabort = () => reject(tx.error ?? new Error('[persist] IDB 迁移事务已中止'))
+      tx.onerror = () => reject(tx.error ?? new Error('[persist] IDB 迁移事务失败'))
+
+      let pendingChecks = entriesToWrite.length
+      const writeFlagIfReady = () => {
+        if (ctrl.aborted) {
+          ctrl.abortTx?.()
+          return
+        }
+        if (allReadable) {
+          store.put('1', MIGRATION_FLAG_KEY)
+        }
+      }
+
+      if (pendingChecks === 0) {
+        writeFlagIfReady()
+        return
+      }
+
+      for (const [canonicalKey, rawValue] of entriesToWrite) {
+        const req = store.get(canonicalKey)
+        req.onsuccess = () => {
+          if (ctrl.aborted) {
+            ctrl.abortTx?.()
+            return
+          }
+          if (req.result == null) {
+            store.put(rawValue, canonicalKey)
+          }
+          pendingChecks -= 1
+          if (pendingChecks === 0) {
+            writeFlagIfReady()
+          }
+        }
+      }
+    })
+  })
+
+  if (ctrl.aborted) return
+  for (const key of keysToClean) {
+    safeLocalStorageRemove(key)
+  }
 }
 
 async function migrateLocalStorageCanonical(): Promise<void> {
-  if (localStorage.getItem(LOCAL_CANONICAL_MIGRATION_FLAG_KEY) === '1') return
+  const flagRead = safeLocalStorageGet(LOCAL_CANONICAL_MIGRATION_FLAG_KEY)
+  if (!flagRead.ok || flagRead.value === '1') return
 
+  let allSucceeded = true
   for (const [legacyKey, canonicalKey] of LEGACY_TO_CANONICAL.entries()) {
-    const rawValue = localStorage.getItem(legacyKey)
-    if (rawValue == null) continue
-    if (localStorage.getItem(canonicalKey) == null) {
-      localStorage.setItem(canonicalKey, rawValue)
+    const legacyRead = safeLocalStorageGet(legacyKey)
+    if (!legacyRead.ok) {
+      allSucceeded = false
+      continue
     }
-    localStorage.removeItem(legacyKey)
+    const rawValue = legacyRead.value
+    if (rawValue == null) continue
+
+    const canonicalRead = safeLocalStorageGet(canonicalKey)
+    if (!canonicalRead.ok) {
+      allSucceeded = false
+      continue
+    }
+    if (canonicalRead.value == null) {
+      if (!safeLocalStorageSet(canonicalKey, rawValue)) {
+        allSucceeded = false
+        continue
+      }
+    }
+    safeLocalStorageRemove(legacyKey)
   }
 
-  localStorage.setItem(LOCAL_CANONICAL_MIGRATION_FLAG_KEY, '1')
+  if (allSucceeded) {
+    safeLocalStorageSet(LOCAL_CANONICAL_MIGRATION_FLAG_KEY, '1')
+  }
 }
 
 async function ensureMigrated(): Promise<void> {
   if (migrationDone) return
   if (!migrationPromise) {
     migrationPromise = (async () => {
-      const backend = await resolvePersistBackend()
-      if (backend === 'tauri') await migrateIntoTauri()
-      else if (backend === 'idb') await migrateLocalStorageToIdb()
-      else await migrateLocalStorageCanonical()
-      migrationDone = true
+      try {
+        const backend = await resolvePersistBackend()
+        if (backend === 'tauri') {
+          await migrateIntoTauri()
+        } else if (backend === 'idb') {
+          const ctrl: { aborted: boolean; abortTx?: () => void } = { aborted: false }
+          try {
+            await withTimeout(migrateLocalStorageToIdb(ctrl), IDB_PROBE_TIMEOUT_MS * 2, '[persist] IDB 迁移')
+          } catch (err) {
+            ctrl.aborted = true
+            ctrl.abortTx?.()
+            // IDB 迁移超时/失败时同步降级后端，避免后续业务读写继续命中卡死的 IDB 并阻止超时迁移继续提交副作用
+            const fallback: PersistBackend = canUseLocalStorage() ? 'local' : 'memory'
+            resolvedBackend = fallback
+            resolveBackendPromise = Promise.resolve(fallback)
+            console.warn(`[persist] IDB 迁移失败，已降级为 ${fallback}:`, err)
+            if (fallback === 'local') {
+              await migrateLocalStorageCanonical()
+            }
+          }
+        } else if (backend === 'local') {
+          await migrateLocalStorageCanonical()
+        }
+      } catch (err) {
+        console.warn('[persist] 存储迁移失败，已跳过以继续启动:', err)
+      } finally {
+        migrationDone = true
+      }
     })()
   }
   await migrationPromise
@@ -202,9 +376,18 @@ async function persistGetJson<T>(key: string): Promise<T | undefined> {
     if (value == null) return undefined
     return decodeStoredValue(value) as T
   }
-  const raw = localStorage.getItem(key)
-  if (raw == null) return undefined
-  return decodeStoredValue(raw) as T
+  if (backend === 'memory') {
+    const raw = memoryStore.get(key)
+    if (raw == null) return undefined
+    return decodeStoredValue(raw) as T
+  }
+  // 写 localStorage 失败降级落入 memoryStore 的覆盖值优先于旧磁盘值，保证写后可读
+  if (memoryStore.has(key)) {
+    return decodeStoredValue(memoryStore.get(key)) as T
+  }
+  const read = safeLocalStorageGet(key)
+  if (!read.ok || read.value == null) return undefined
+  return decodeStoredValue(read.value) as T
 }
 
 async function persistSetJson(key: string, value: unknown): Promise<void> {
@@ -219,7 +402,15 @@ async function persistSetJson(key: string, value: unknown): Promise<void> {
     await set(key, raw, IDB_STORE)
     return
   }
-  localStorage.setItem(key, raw)
+  if (backend === 'memory') {
+    memoryStore.set(key, raw)
+    return
+  }
+  if (safeLocalStorageSet(key, raw)) {
+    memoryStore.delete(key)
+  } else {
+    memoryStore.set(key, raw)
+  }
 }
 
 const persistedAsyncStorage: StorageLikeAsync = {
@@ -242,7 +433,12 @@ const persistedAsyncStorage: StorageLikeAsync = {
       await del(key, IDB_STORE)
       return
     }
-    localStorage.removeItem(key)
+    if (backend === 'memory') {
+      memoryStore.delete(key)
+      return
+    }
+    safeLocalStorageRemove(key)
+    memoryStore.delete(key)
   },
 }
 
@@ -418,7 +614,25 @@ export async function persistedEntries(): Promise<[string, unknown][]> {
     const rows = await idbEntries(IDB_STORE)
     return rows.map(([key, value]) => [String(key), decodeStoredValue(value)])
   }
-  return Object.keys(localStorage).map((key) => [key, decodeStoredValue(localStorage.getItem(key))])
+  if (backend === 'memory') {
+    return Array.from(memoryStore.entries()).map(([key, value]) => [key, decodeStoredValue(value)])
+  }
+  const merged = new Map<string, unknown>()
+  try {
+    const storage = window.localStorage
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i)
+      if (!key) continue
+      const read = safeLocalStorageGet(key)
+      if (read.ok) merged.set(key, decodeStoredValue(read.value))
+    }
+  } catch {
+    // 忽略受限存储枚举异常
+  }
+  for (const [key, value] of memoryStore.entries()) {
+    merged.set(key, decodeStoredValue(value))
+  }
+  return Array.from(merged.entries())
 }
 
 export async function persistedListKeys(prefix?: string): Promise<string[]> {

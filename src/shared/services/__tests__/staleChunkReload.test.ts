@@ -94,4 +94,42 @@ describe('staleChunkReload', () => {
       setStaleChunkReloadGuard(null)
     }
   })
+
+  it('storage 访问抛出 SecurityError 时停止自动刷新以防无限循环', () => {
+    const blockedStorage = {
+      getItem: () => {
+        throw new DOMException('Access is denied', 'SecurityError')
+      },
+      setItem: () => {
+        throw new DOMException('Access is denied', 'SecurityError')
+      },
+    }
+    const reload = vi.fn()
+
+    expect(reloadOnStaleChunk(blockedStorage, reload, 1000)).toBe(false)
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('可选监控分片预加载被拦截时不触发全页刷新', () => {
+    const store: Record<string, string> = {}
+    const storage = {
+      getItem: (key: string) => store[key] ?? null,
+      setItem: (key: string, value: string) => {
+        store[key] = value
+      },
+    }
+    const reload = vi.fn()
+
+    expect(
+      onVitePreloadError(
+        {
+          payload: new Error('Failed to fetch dynamically imported module: https://vtsuru.live/assets/telemetry-vendor-abc.js'),
+        },
+        storage,
+        reload,
+        1000,
+      ),
+    ).toBe(false)
+    expect(reload).not.toHaveBeenCalled()
+  })
 })

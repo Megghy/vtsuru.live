@@ -238,11 +238,20 @@ async function QueryPostAPIWithParamsInternal<T>(
     options,
   )
 }
+const DEFAULT_REQUEST_TIMEOUT_MS = 20_000
+
 async function QueryAPIInternal<T>(url: URL, init: RequestInit, options?: QueryRequestOptions) {
   const rawUrl = url.toString()
+  // 普通请求默认设置超时，避免网络黑洞下 fetch 永久 pending 导致启动或页面加载卡死；FormData 上传不强制短超时
+  const effectiveTimeoutMs =
+    options?.timeoutMs !== undefined
+      ? options.timeoutMs
+      : init.body instanceof FormData
+        ? undefined
+        : DEFAULT_REQUEST_TIMEOUT_MS
   const request = async () => {
     const mappedUrl = mapToCurrentAPI(rawUrl)
-    const { signal, cleanup, didTimeout } = createRequestSignal(options?.signal, options?.timeoutMs)
+    const { signal, cleanup, didTimeout } = createRequestSignal(options?.signal, effectiveTimeoutMs)
     try {
       const data = await fetch(mappedUrl, { ...init, signal })
       return await readResponseJson<T>(data)

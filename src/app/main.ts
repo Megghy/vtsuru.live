@@ -5,6 +5,7 @@ import 'vue-sonner/style.css'
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 
+import { isLoadingAccount } from '@/api/account'
 import { cookie } from '@/api/auth'
 import { setBiliReserveHostLoader } from '@/domains/live-reserve/biliReserveApi'
 import { initializeAPISelection } from '@/shared/config'
@@ -51,28 +52,35 @@ function dismissBootSplash() {
 }
 
 async function bootstrapApp() {
-  // 与存储/API 初始化并行拉取 Sentry，既避免进入 /obs 包体又保证在 app.mount() 前完成初始化
-  const sentryModulePromise =
-    typeof window !== 'undefined' && !window.location.pathname.startsWith('/obs')
-      ? import('@/shared/services/sentry')
-      : null
-
-  await initPersistedStorage()
-  await Promise.all([initializeAPISelection(), whenPersistedReady(cookie)])
+  try {
+    await initPersistedStorage()
+    await Promise.all([initializeAPISelection(), whenPersistedReady(cookie)])
+  } catch (err) {
+    console.warn('[boot] 初始化本地存储或节点选择失败，已降级继续挂载:', err)
+  }
 
   const app = createApp(App)
   window.$mitt = emitter
   app.use(router).use(pinia).use(MotionRevealPlugin)
 
-  if (sentryModulePromise) {
-    const { initSentry } = await sentryModulePromise
-    initSentry(app)
-  }
-
   app.mount('#app')
   dismissBootSplash()
 
-  void import('@/app/bootstrap').then((m) => m.InitVTsuru())
+  // 首屏挂载后异步拉取错误上报模块，避免广告拦截器或隐私插件拦截 telemetry chunk 阻断应用挂载
+  if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/obs')) {
+    void import('@/shared/services/sentry')
+      .then(({ initSentry }) => initSentry(app))
+      .catch((err) => {
+        console.warn('[boot] 错误上报模块未加载，已跳过:', err)
+      })
+  }
+
+  void import('@/app/bootstrap')
+    .then((m) => m.InitVTsuru())
+    .catch((err) => {
+      console.error('[boot] 初始化后台服务失败:', err)
+      isLoadingAccount.value = false
+    })
   if (isTauri()) {
     void import('@/apps/client/data/initialize').then(async ({ checkUpdate }) => {
       if ((await getTauriWindowLabel()) === 'main') checkUpdate()

@@ -54,7 +54,25 @@ export function shouldIgnoreSentryMessage(message: string) {
 
 const FINGERPRINT_CACHE_KEY = 'vtsuru:device:fingerprint'
 
-let cachedFingerprint = typeof window !== 'undefined' ? localStorage.getItem(FINGERPRINT_CACHE_KEY) || '' : ''
+function readCachedFingerprint(): string {
+  if (typeof window === 'undefined') return ''
+  try {
+    return window.localStorage.getItem(FINGERPRINT_CACHE_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+
+function writeCachedFingerprint(value: string): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(FINGERPRINT_CACHE_KEY, value)
+  } catch {
+    // 隐私模式或禁用本地存储时跳过缓存
+  }
+}
+
+let cachedFingerprint = readCachedFingerprint()
 let fpPromise: Promise<import('@fingerprintjs/fingerprintjs').Agent> | null = null
 
 function getFpAgent() {
@@ -72,7 +90,7 @@ export async function getDeviceFingerprint(): Promise<string> {
       const result = await agent.get()
       if (result.visitorId) {
         cachedFingerprint = result.visitorId
-        localStorage.setItem(FINGERPRINT_CACHE_KEY, cachedFingerprint)
+        writeCachedFingerprint(cachedFingerprint)
         return cachedFingerprint
       }
     }

@@ -1,5 +1,8 @@
+import { ref } from 'vue'
 import type { RouteRecordRaw } from 'vue-router'
 import { createRouter, createWebHistory } from 'vue-router'
+
+export const routerNavigationError = ref<string | null>(null)
 
 import { isLoggedIn } from '@/api/account'
 import { cookie } from '@/api/auth'
@@ -246,6 +249,7 @@ const router = createRouter({
   routes,
 })
 router.beforeEach((to, from) => {
+  routerNavigationError.value = null
   useLoadingBarStore().loadingBar?.start()
 
   const legacyObsManage = /^\/obs-store\/(gamepad|counter|clock|pngtuber)-manage$/u.exec(to.path)
@@ -280,13 +284,16 @@ router.beforeEach((to, from) => {
   }
 })
 router.afterEach((to) => {
+  routerNavigationError.value = null
   const loadingBar = useLoadingBarStore().loadingBar
   loadingBar?.finish()
   trackPageView(to)
 })
 router.onError((error) => {
   const message = error instanceof Error ? error.message : String(error)
-  if (isStaleChunkMessage(message) || message.includes('Couldn\'t resolve component')) reloadOnStaleChunk()
+  useLoadingBarStore().loadingBar?.error()
+  routerNavigationError.value = message
+  if (isStaleChunkMessage(message) || message.includes("Couldn't resolve component")) reloadOnStaleChunk()
 })
 
 export default router
