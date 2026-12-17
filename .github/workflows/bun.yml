@@ -69,21 +69,9 @@ jobs:
           echo "version=${{ steps.time.outputs.formattedTime }}-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
           echo "built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
-      - name: Build frontend dist
-        env:
-          BUILD_VERSION: ${{ steps.build-meta.outputs.version }}
-          BUILD_TIME: ${{ steps.build-meta.outputs.built_at }}
-        run: |
-          set -euo pipefail
-          bun run build
-          test -s dist/index.html
-          test -s dist/version.json
-          tar -czf /tmp/vtsuru-dist.tar.gz -C dist .
-
       - name: Deploy to vtsuru.suki.club
         env:
           FRONTEND_DEPLOY_TOKEN: ${{ secrets.FRONTEND_DEPLOY_TOKEN }}
-          BUILD_VERSION: ${{ steps.build-meta.outputs.version }}
           COMMIT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
@@ -91,20 +79,19 @@ jobs:
             echo "::error::FRONTEND_DEPLOY_TOKEN secret is not configured"
             exit 1
           fi
-          curl --fail-with-body --show-error --silent \
-            --retry 2 --retry-delay 3 --max-time 180 \
+          RESP=$(curl --fail-with-body --show-error --silent \
+            --max-time 480 \
             -X POST \
             -H "Authorization: Bearer ${FRONTEND_DEPLOY_TOKEN}" \
-            -H "Content-Type: application/gzip" \
-            -H "X-Build-Version: ${BUILD_VERSION}" \
-            -H "X-Commit-Sha: ${COMMIT_SHA}" \
-            --data-binary @/tmp/vtsuru-dist.tar.gz \
-            "${{ env.DEPLOY_ENDPOINT }}"
-          echo ""
+            -H "Content-Type: application/json" \
+            -d "{\"sha\":\"${COMMIT_SHA}\",\"force\":true}" \
+            "${{ env.DEPLOY_ENDPOINT }}")
+          echo "$RESP"
+          DEPLOYED_VERSION=$(printf '%s' "$RESP" | bun -e 'const d = JSON.parse(await Bun.stdin.text()); if (!d.ok || !d.version) process.exit(1); console.log(d.version)')
           LIVE_VERSION=$(curl --fail --show-error --silent --max-time 20 "${{ env.DEPLOY_SITE_URL }}/version.json" | bun -e 'const d = JSON.parse(await Bun.stdin.text()); console.log(d.version ?? "")')
           echo "Live version: ${LIVE_VERSION}"
-          if [ "$LIVE_VERSION" != "$BUILD_VERSION" ]; then
-            echo "::error::Deployed version mismatch: expected ${BUILD_VERSION}, got ${LIVE_VERSION}"
+          if [ "$LIVE_VERSION" != "$DEPLOYED_VERSION" ]; then
+            echo "::error::Deployed version mismatch: expected ${DEPLOYED_VERSION}, got ${LIVE_VERSION}"
             exit 1
           fi
 
