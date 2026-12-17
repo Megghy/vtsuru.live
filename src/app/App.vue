@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, defineComponent, h, ref, watchEffect } from 'vue'
+import { computed, defineAsyncComponent, defineComponent, h, onBeforeUnmount, ref, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { isLoggedIn } from '@/api/account'
@@ -12,11 +12,15 @@ import { useAssistantStore } from '@/domains/assistant/store/useAssistantStore'
 import { applyThemeCssVars, buildSiteTokens, getThemeCssVars } from '@/shared/config/theme'
 import { provideThemeScope } from '@/shared/config/theme/scope'
 import { MotionConfig } from '@/shared/motion'
+import { isTauri } from '@/shared/platform'
 import { isStaleChunkMessage, reloadOnStaleChunk } from '@/shared/services/staleChunkReload'
 import { Button } from '@/shared/ui/button'
 import { Toaster } from '@/shared/ui/sonner'
 import { TooltipProvider } from '@/shared/ui/tooltip'
 import { isDarkMode } from '@/shared/utils'
+
+const INITIAL_ROUTE_SLOW_MS = 12_000
+const BACKUP_SITE_ORIGIN = 'https://vtsuru.suki.club'
 
 const layoutRenderEpoch = ref(0)
 
@@ -26,6 +30,22 @@ function retryLayoutRender() {
 
 function reloadPage() {
   window.location.reload()
+}
+
+function getBackupSiteUrl(): string | null {
+  if (typeof window === 'undefined' || isTauri()) return null
+  const host = window.location.hostname.toLowerCase()
+  if (host === 'vtsuru.live' || host.endsWith('.vtsuru.live')) {
+    return `${BACKUP_SITE_ORIGIN}${window.location.pathname}${window.location.search}${window.location.hash}`
+  }
+  return null
+}
+
+function switchToBackupSite() {
+  const url = getBackupSiteUrl()
+  if (url) {
+    window.location.assign(url)
+  }
 }
 
 const AsyncLayoutLoading = defineComponent({
@@ -49,13 +69,17 @@ const AsyncLayoutError = defineComponent({
       if (typeof document !== 'undefined' && document.documentElement.classList.contains('transparent-shell')) {
         return null
       }
+      const actions = [
+        h(Button, { variant: 'outline', onClick: retryLayoutRender }, () => '重试'),
+        h(Button, { onClick: reloadPage }, () => '刷新页面'),
+      ]
+      if (getBackupSiteUrl()) {
+        actions.push(h(Button, { variant: 'outline', onClick: switchToBackupSite }, () => '切换国内线路'))
+      }
       return h('div', { class: 'flex-col-center min-h-screen w-full gap-3 p-6 text-center' }, [
         h('div', { class: 'text-base font-semibold' }, '页面模块加载失败'),
         h('div', { class: 'text-xs text-muted-foreground max-w-sm' }, '网络连接不稳定或站点刚发布更新，请重试或刷新页面。'),
-        h('div', { class: 'flex items-center gap-2 pt-1' }, [
-          h(Button, { variant: 'outline', onClick: retryLayoutRender }, () => '重试'),
-          h(Button, { onClick: () => window.location.reload() }, () => '刷新页面'),
-        ]),
+        h('div', { class: 'flex flex-wrap items-center justify-center gap-2 pt-1' }, actions),
       ])
     }
   },
@@ -116,6 +140,7 @@ const layout = computed(() =>
 
 const pageTitle = computed(() => {
   const title = route.meta.title ? String(route.meta.title) : ''
+  if (!title) return 'VTsuru'
   switch (layout.value) {
     case 'user':
       return `${title} · ${route.params.id} · VTsuru`
@@ -138,6 +163,40 @@ const isTransparentShell = computed(() => {
   }
   return layout.value === 'obs' || Boolean(route.meta.transparent)
 })
+
+const isInitialRoutePending = computed(
+  () => route.matched.length === 0 && !routerNavigationError.value && !isTransparentShell.value,
+)
+const isInitialRouteSlow = ref(false)
+const hasBackupSite = computed(() => Boolean(getBackupSiteUrl()))
+
+let initialRouteSlowTimer: number | null = null
+
+function clearInitialRouteSlowTimer() {
+  if (initialRouteSlowTimer !== null) {
+    window.clearTimeout(initialRouteSlowTimer)
+    initialRouteSlowTimer = null
+  }
+}
+
+watch(
+  isInitialRoutePending,
+  (pending) => {
+    clearInitialRouteSlowTimer()
+    if (!pending) {
+      isInitialRouteSlow.value = false
+      return
+    }
+    if (typeof window !== 'undefined') {
+      initialRouteSlowTimer = window.setTimeout(() => {
+        isInitialRouteSlow.value = true
+      }, INITIAL_ROUTE_SLOW_MS)
+    }
+  },
+  { immediate: true },
+)
+
+onBeforeUnmount(clearInitialRouteSlowTimer)
 const siteTokens = computed(() => buildSiteTokens(isDarkMode.value))
 provideThemeScope(computed(() => getThemeCssVars(siteTokens.value)))
 const shellStyle = computed(() => {
@@ -173,7 +232,7 @@ watchEffect(() => {
       >
         <div class="text-base font-semibold">页面模块加载失败</div>
         <div class="text-xs text-muted-foreground max-w-sm">网络连接不稳定或站点刚发布更新，请重试或刷新页面。</div>
-        <div class="flex items-center gap-2 pt-1">
+        <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
           <Button
             variant="outline"
             @click="retryInitialRoute"
@@ -181,7 +240,36 @@ watchEffect(() => {
             重试
           </Button>
           <Button @click="reloadPage"> 刷新页面 </Button>
+          <Button
+            v-if="hasBackupSite"
+            variant="outline"
+            @click="switchToBackupSite"
+          >
+            切换国内线路
+          </Button>
         </div>
+      </div>
+      <div
+        v-else-if="isInitialRoutePending"
+        class="flex-col-center min-h-screen w-full gap-4 p-6 text-center"
+      >
+        <BrandLoader
+          size="lg"
+          show-wordmark
+        />
+        <template v-if="isInitialRouteSlow">
+          <div class="text-xs text-muted-foreground max-w-sm">当前网络加载较慢，可刷新重试。</div>
+          <div class="flex flex-wrap items-center justify-center gap-2">
+            <Button @click="reloadPage"> 刷新页面 </Button>
+            <Button
+              v-if="hasBackupSite"
+              variant="outline"
+              @click="switchToBackupSite"
+            >
+              切换国内线路
+            </Button>
+          </div>
+        </template>
       </div>
       <Suspense v-else>
         <AppBootstrapGate :key="layoutRenderEpoch">
