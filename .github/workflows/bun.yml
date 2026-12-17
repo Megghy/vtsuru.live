@@ -6,10 +6,17 @@ name: Bun CI
 on:
   push:
     branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: vtsuru-frontend-master
+  cancel-in-progress: false
 
 env:
   DOCKERHUB_SLUG: megghy/vtsuru_live
   GHCR_SLUG: ghcr.io/megghy/vtsuru_live
+  DEPLOY_ENDPOINT: https://vtsuru.suki.club/_internal/deploy-frontend
+  DEPLOY_SITE_URL: https://vtsuru.suki.club
 
 jobs:
   build:
@@ -49,6 +56,58 @@ jobs:
       - name: Typecheck
         run: bun run typecheck
 
+      - name: Get current time
+        uses: josStorer/get-current-time@v2
+        id: time
+        with:
+          format: YYYYMMDD_HHmmss
+          utcOffset: '+08:00'
+
+      - name: Prepare build metadata
+        id: build-meta
+        run: |
+          echo "version=${{ steps.time.outputs.formattedTime }}-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          echo "built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+      - name: Build frontend dist
+        env:
+          BUILD_VERSION: ${{ steps.build-meta.outputs.version }}
+          BUILD_TIME: ${{ steps.build-meta.outputs.built_at }}
+        run: |
+          set -euo pipefail
+          bun run build
+          test -s dist/index.html
+          test -s dist/version.json
+          tar -czf /tmp/vtsuru-dist.tar.gz -C dist .
+
+      - name: Deploy to vtsuru.suki.club
+        env:
+          FRONTEND_DEPLOY_TOKEN: ${{ secrets.FRONTEND_DEPLOY_TOKEN }}
+          BUILD_VERSION: ${{ steps.build-meta.outputs.version }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ -z "$FRONTEND_DEPLOY_TOKEN" ]; then
+            echo "::error::FRONTEND_DEPLOY_TOKEN secret is not configured"
+            exit 1
+          fi
+          curl --fail-with-body --show-error --silent \
+            --retry 2 --retry-delay 3 --max-time 180 \
+            -X POST \
+            -H "Authorization: Bearer ${FRONTEND_DEPLOY_TOKEN}" \
+            -H "Content-Type: application/gzip" \
+            -H "X-Build-Version: ${BUILD_VERSION}" \
+            -H "X-Commit-Sha: ${COMMIT_SHA}" \
+            --data-binary @/tmp/vtsuru-dist.tar.gz \
+            "${{ env.DEPLOY_ENDPOINT }}"
+          echo ""
+          LIVE_VERSION=$(curl --fail --show-error --silent --max-time 20 "${{ env.DEPLOY_SITE_URL }}/version.json" | bun -e 'const d = JSON.parse(await Bun.stdin.text()); console.log(d.version ?? "")')
+          echo "Live version: ${LIVE_VERSION}"
+          if [ "$LIVE_VERSION" != "$BUILD_VERSION" ]; then
+            echo "::error::Deployed version mismatch: expected ${BUILD_VERSION}, got ${LIVE_VERSION}"
+            exit 1
+          fi
+
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v2
         with:
@@ -68,19 +127,6 @@ jobs:
           images: |
             ${{ env.DOCKERHUB_SLUG }}
             ${{ env.GHCR_SLUG }}
-
-      - name: Get current time
-        uses: josStorer/get-current-time@v2
-        id: time
-        with:
-          format: YYYYMMDD_HHmmss
-          utcOffset: '+08:00'
-
-      - name: Prepare build metadata
-        id: build-meta
-        run: |
-          echo "version=${{ steps.time.outputs.formattedTime }}-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-          echo "built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
       - name: Build Docker image and push
         uses: docker/build-push-action@v4
