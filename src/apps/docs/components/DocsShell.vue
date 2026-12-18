@@ -5,6 +5,7 @@ import { ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 
 import { isLoggedIn } from '@/api/account'
+import { WORKSPACE_LABELS, useManageWorkspace } from '@/apps/manage/composables/useManageWorkspace'
 import ThemeToggleButton from '@/shared/components/ThemeToggleButton.vue'
 import { Button } from '@/shared/ui/button'
 import { ScrollArea } from '@/shared/ui/scroll-area'
@@ -15,6 +16,7 @@ import DocsSearchDialog from './DocsSearchDialog.vue'
 import DocsSidebarNav from './DocsSidebarNav.vue'
 
 const router = useRouter()
+const { lastWorkspace, enterLastWorkspace } = useManageWorkspace()
 const searchOpen = ref(false)
 const mobileNavOpen = ref(false)
 
@@ -90,9 +92,9 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
           <Button
             size="xs"
             class="gap-1"
-            @click="router.push({ name: 'manage-index' })"
+            @click="isLoggedIn ? enterLastWorkspace() : router.push({ name: 'manage-index' })"
           >
-            <span>{{ isLoggedIn ? '工作台' : '登录后台' }}</span>
+            <span>{{ isLoggedIn ? WORKSPACE_LABELS[lastWorkspace] : '登录后台' }}</span>
             <ArrowUpRight class="size-3.5" />
           </Button>
         </div>

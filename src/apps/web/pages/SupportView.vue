@@ -25,6 +25,7 @@ import { onBeforeUnmount, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 
 import { isLoggedIn } from '@/api/account'
+import { WORKSPACE_LABELS, useManageWorkspace } from '@/apps/manage/composables/useManageWorkspace'
 import vtb from '@/assets/svgs/ic_vtuber.svg'
 import ThemeToggleButton from '@/shared/components/ThemeToggleButton.vue'
 import { COMMUNITY_INFO } from '@/shared/config/community'
@@ -35,6 +36,7 @@ import { Separator } from '@/shared/ui/separator'
 import { copyToClipboard } from '@/shared/utils'
 
 const router = useRouter()
+const { lastWorkspace, enterLastWorkspace } = useManageWorkspace()
 
 const copiedKey = ref<'qq' | 'email' | 'template' | null>(null)
 let copiedTimer: ReturnType<typeof setTimeout> | undefined
@@ -143,9 +145,9 @@ const prepChecklist = [
           <Button
             size="xs"
             class="gap-1"
-            @click="router.push({ name: isLoggedIn ? 'manage-index' : 'login' })"
+            @click="isLoggedIn ? enterLastWorkspace() : router.push({ name: 'login' })"
           >
-            <span>{{ isLoggedIn ? '工作台' : '登录' }}</span>
+            <span>{{ isLoggedIn ? WORKSPACE_LABELS[lastWorkspace] : '登录' }}</span>
             <ArrowUpRight class="size-3.5" />
           </Button>
         </div>

@@ -19,6 +19,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { applyAccountSession, logoutAccount, useAccount } from '@/api/account'
 import { getApiBiliAuthStatus, postApiBiliAuthStart } from '@/api/generated/bili-auth-v2/bili-auth-v2'
 import { type BiliAuthExchangeAction, exchangeBiliAccount } from '@/api/viewer-records'
+import { isAudienceOnlyAccount, useManageWorkspace } from '@/apps/manage/composables/useManageWorkspace'
 import HomeEmojiBackdrop from '@/apps/web/components/HomeEmojiBackdrop.vue'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { Button } from '@/shared/ui/button'
@@ -46,6 +47,7 @@ const route = useRoute()
 const router = useRouter()
 const account = useAccount()
 const biliAuth = useBiliAuth()
+const { setPreferredWorkspace } = useManageWorkspace()
 
 const guidKey = usePersistedStorage('Bili.Auth.Key', uuidv4())
 const startModel = ref<AuthStartModel>()
@@ -115,6 +117,9 @@ async function finishWithExchange(key: string) {
       account: response.data.account,
       token: response.data.token,
     })
+    if (isAudienceOnlyAccount(response.data.account)) {
+      setPreferredWorkspace('user', response.data.account.id)
+    }
     completedAction.value = response.data.action
     guidKey.value = uuidv4()
 

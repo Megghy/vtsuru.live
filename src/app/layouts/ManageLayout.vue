@@ -13,7 +13,7 @@ import ManageMusicPlayer from '@/apps/manage/components/layout/ManageMusicPlayer
 import ManageSider from '@/apps/manage/components/layout/ManageSider.vue'
 import ManageTopBar from '@/apps/manage/components/layout/ManageTopBar.vue'
 import ManageUserGate from '@/apps/manage/components/layout/ManageUserGate.vue'
-import { useManageWorkspace } from '@/apps/manage/composables/useManageWorkspace'
+import { isAudienceOnlyAccount, useManageWorkspace } from '@/apps/manage/composables/useManageWorkspace'
 import { currentAPIKey } from '@/shared/config'
 import { buildManageTokens, getThemeCssVars } from '@/shared/config/theme'
 import { provideThemeScope } from '@/shared/config/theme/scope'
@@ -92,8 +92,7 @@ watch(
       workspace.value === 'streamer' &&
       route.name === 'manage-index' &&
       route.query.action !== 'bind-bili' &&
-      !accountInfo.value.isBiliVerified &&
-      accountInfo.value.biliUserAuthInfo
+      isAudienceOnlyAccount(accountInfo.value)
     ) {
       void router.replace({ name: 'bili-user-points', query: { fromStreamerAutoRedirect: '1' } })
     }

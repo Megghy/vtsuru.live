@@ -745,7 +745,7 @@ export const postApiOrgOrgIdPointsOrdersExpress = async (
   orgId: number,
   updateOrgOrderExpressModel?: UpdateOrgOrderExpressModel,
   options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<ResponseResult> => {
+): Promise<ResponseResultOfInt32> => {
   const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {}
     if (h instanceof Headers) return Object.fromEntries(h.entries())
@@ -760,7 +760,7 @@ export const postApiOrgOrgIdPointsOrdersExpress = async (
     }
     return headers
   }
-  return vtsuruMutator<ResponseResult>(getPostApiOrgOrgIdPointsOrdersExpressUrl(orgId), {
+  return vtsuruMutator<ResponseResultOfInt32>(getPostApiOrgOrgIdPointsOrdersExpressUrl(orgId), {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
@@ -887,7 +887,7 @@ export const postApiOrgOrgIdPointsSettingsUpdate = async (
   settingPoint?: SettingPoint,
   params?: PostApiOrgOrgIdPointsSettingsUpdateParams,
   options?: Parameters<typeof vtsuruMutator>[1],
-): Promise<ResponseResult> => {
+): Promise<ResponseResultOfInt32> => {
   const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {}
     if (h instanceof Headers) return Object.fromEntries(h.entries())
@@ -902,7 +902,7 @@ export const postApiOrgOrgIdPointsSettingsUpdate = async (
     }
     return headers
   }
-  return vtsuruMutator<ResponseResult>(getPostApiOrgOrgIdPointsSettingsUpdateUrl(orgId, params), {
+  return vtsuruMutator<ResponseResultOfInt32>(getPostApiOrgOrgIdPointsSettingsUpdateUrl(orgId, params), {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },

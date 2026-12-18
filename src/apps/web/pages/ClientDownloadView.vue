@@ -27,6 +27,7 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 
 import { isLoggedIn } from '@/api/account'
+import { WORKSPACE_LABELS, useManageWorkspace } from '@/apps/manage/composables/useManageWorkspace'
 import ThemeToggleButton from '@/shared/components/ThemeToggleButton.vue'
 import { MotionContentSwap } from '@/shared/motion'
 import {
@@ -56,6 +57,7 @@ import { copyToClipboard } from '@/shared/utils'
 import vtb from '@/assets/svgs/ic_vtuber.svg'
 
 const router = useRouter()
+const { lastWorkspace, enterLastWorkspace } = useManageWorkspace()
 
 const initialEnv = detectClientEnvironmentSync()
 const detectedEnv = ref(initialEnv)
@@ -255,9 +257,9 @@ onMounted(async () => {
           <Button
             size="xs"
             class="gap-1"
-            @click="router.push({ name: 'manage-index' })"
+            @click="isLoggedIn ? enterLastWorkspace() : router.push({ name: 'manage-index' })"
           >
-            <span>{{ isLoggedIn ? '进入工作台' : '登录后台' }}</span>
+            <span>{{ isLoggedIn ? `进入${WORKSPACE_LABELS[lastWorkspace]}` : '登录后台' }}</span>
             <ArrowUpRight class="size-3.5" />
           </Button>
         </div>

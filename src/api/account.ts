@@ -49,6 +49,7 @@ import type { TempResponseAloginModel } from '@/api/generated/model/tempResponse
 import { getApiBaseUrl } from '@/shared/config'
 import { identifyAnalyticsUser, resetAnalyticsUser } from '@/shared/services/analytics'
 import { persistedFlush, persistedRemoveItem, whenPersistedReady } from '@/shared/storage/persist'
+import { MANAGE_WORKSPACE_STATE_STORAGE_KEY } from '@/shared/storage/persistKeys'
 import { message } from '@/shared/utils'
 
 import {
@@ -93,7 +94,10 @@ export async function logoutAccount(options?: { redirectTo?: string } | Event) {
   cookie.value = undefined
   ACCOUNT.value = {} as ResponseAccountInfo
   broadcastAuthSync({ type: 'logout' })
-  await persistedRemoveItem('Cookie')
+  await Promise.all([
+    persistedRemoveItem('Cookie'),
+    persistedRemoveItem(MANAGE_WORKSPACE_STATE_STORAGE_KEY),
+  ])
   await persistedFlush()
   const redirectTo =
     options && typeof options === 'object' && 'redirectTo' in options && typeof options.redirectTo === 'string'

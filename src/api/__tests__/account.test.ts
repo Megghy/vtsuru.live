@@ -39,6 +39,7 @@ vi.mock('@/api/generated/config/config', () => ({
 }))
 
 const persistMocks = vi.hoisted(() => ({
+  persistedRemoveItem: vi.fn(),
   whenPersistedReady: vi.fn(async (storage: { value: unknown }) => storage.value),
 }))
 
@@ -46,7 +47,7 @@ vi.mock('@/shared/storage/persist', () => {
   const { ref } = require('vue')
   return {
     persistedFlush: vi.fn(),
-    persistedRemoveItem: vi.fn(),
+    persistedRemoveItem: persistMocks.persistedRemoveItem,
     usePersistedStorage: (_key: string, initial: unknown) => ref(initial),
     whenPersistedReady: persistMocks.whenPersistedReady,
   }
@@ -295,6 +296,8 @@ describe('account Self, GetSelfAccount, and granular settings sync', () => {
     await logoutAccount({ redirectTo: '//evil.example/phish' })
     expect(assign).not.toHaveBeenCalled()
     expect(reload).toHaveBeenCalledTimes(1)
+    expect(persistMocks.persistedRemoveItem).toHaveBeenCalledWith('Cookie')
+    expect(persistMocks.persistedRemoveItem).toHaveBeenCalledWith('vtsuru:manage:workspace-state')
 
     resolveSelf({ code: 200, message: 'ok', data: { id: 901, name: 'Stale', settings: {} } })
     expect(await pendingSelf).toBeUndefined()

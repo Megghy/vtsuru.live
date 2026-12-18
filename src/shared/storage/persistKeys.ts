@@ -114,3 +114,5 @@ export const PERSIST_LEGACY_KEY_MAP = {
   'vtsuru.user-page-builder.split.blocks-merged-top-size.v1':
     'vtsuru:user-page-builder:split:blocks-merged-top-size:v1',
 } as const
+
+export const MANAGE_WORKSPACE_STATE_STORAGE_KEY = 'vtsuru:manage:workspace-state'

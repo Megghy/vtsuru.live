@@ -3,6 +3,7 @@ import { ArrowUpRight, BookOpen, Download, Layers, Radio } from 'lucide-vue-next
 import { useRouter } from 'vue-router'
 
 import { ACCOUNT, isLoggedIn } from '@/api/account'
+import { WORKSPACE_LABELS, useManageWorkspace } from '@/apps/manage/composables/useManageWorkspace'
 import { useObsStoreNavigation } from '@/apps/obs-store/useObsStoreNavigation'
 import vtb from '@/assets/svgs/ic_vtuber.svg'
 import ThemeToggleButton from '@/shared/components/ThemeToggleButton.vue'
@@ -19,6 +20,7 @@ defineProps<{
 
 const router = useRouter()
 const { openObsStore } = useObsStoreNavigation()
+const { lastWorkspace, enterLastWorkspace } = useManageWorkspace()
 
 const navAnchors = [
   { id: 'streamers', href: '#streamers', label: '正在开播' },
@@ -126,13 +128,13 @@ function scrollToTop() {
         <Button
           :variant="isScrolled ? 'default' : 'outline'"
           class="gap-1 whitespace-nowrap"
-          @click="router.push({ name: 'manage-index' })"
+          @click="isLoggedIn ? enterLastWorkspace() : router.push({ name: 'manage-index' })"
         >
           <span
             v-if="isLoggedIn"
             class="inline-flex items-center gap-1"
           >
-            <span>进入工作台</span>
+            <span>进入{{ WORKSPACE_LABELS[lastWorkspace] }}</span>
             <span
               v-if="ACCOUNT.name"
               class="hidden md:inline max-w-[96px] truncate opacity-80 font-normal"
