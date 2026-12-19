@@ -20,6 +20,52 @@ export function normalizeVideoStartTime(seconds?: number | null): number | undef
   return safe > 0 && safe <= 86400 ? safe : undefined
 }
 
+/**
+ * 解析用户手输入的起始时间文本（支持 MM:SS、HH:MM:SS、纯秒数及中文 X分Y秒）。
+ * 空字符串返回 0；格式非法或超出 [0, 86400] 返回 null。
+ */
+export function parseVideoStartTimeInput(raw: string): number | null {
+  const trimmed = raw.trim().replaceAll('：', ':')
+  if (!trimmed) return 0
+
+  // 纯秒数（允许小数，向下取整）
+  if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
+    const secs = Math.floor(Number(trimmed))
+    return Number.isFinite(secs) && secs >= 0 && secs <= 86400 ? secs : null
+  }
+
+  // MM:SS 或 HH:MM:SS
+  if (/^\d+(?::\d{1,2}){1,2}$/.test(trimmed)) {
+    const parts = trimmed.split(':').map(Number)
+    if (parts.length === 2) {
+      const [m, s] = parts
+      if (s >= 60) return null
+      const total = m * 60 + s
+      return total >= 0 && total <= 86400 ? total : null
+    }
+    const [h, m, s] = parts
+    if (m >= 60 || s >= 60) return null
+    const total = h * 3600 + m * 60 + s
+    return total >= 0 && total <= 86400 ? total : null
+  }
+
+  // 中文口语：如 1小时2分3秒 / 1分30秒 / 2分 / 45秒
+  const zhMatch = /^(?:(\d+)\s*(?:小时|时))?\s*(?:(\d+)\s*(?:分钟|分))?\s*(?:(\d+)\s*秒?)?$/.exec(trimmed)
+  if (zhMatch && (zhMatch[1] || zhMatch[2] || zhMatch[3])) {
+    // 排除纯数字被上面捕获之外的纯中文无单位情况：至少出现一个单位字符
+    if (/[时分秒]/.test(trimmed)) {
+      const h = zhMatch[1] ? Number(zhMatch[1]) : 0
+      const m = zhMatch[2] ? Number(zhMatch[2]) : 0
+      const s = zhMatch[3] ? Number(zhMatch[3]) : 0
+      if ((zhMatch[1] && m >= 60) || ((zhMatch[1] || zhMatch[2]) && s >= 60)) return null
+      const total = h * 3600 + m * 60 + s
+      return total >= 0 && total <= 86400 ? total : null
+    }
+  }
+
+  return null
+}
+
 /** 提取投稿的视频级默认空降起始时间（以服务端维护的 info.startTime 为单一真源，null/0 表示从头播放） */
 export function getEffectiveVideoStartTime(
   info?: Pick<VideoCollectInfo, 'startTime'> | null,

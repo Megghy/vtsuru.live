@@ -10,7 +10,6 @@ import {
   Timer,
   User,
   Video,
-  X,
 } from 'lucide-vue-next'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -52,6 +51,7 @@ import {
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 import VideoCollectPageShell from './VideoCollectPageShell.vue'
+import VideoStartTimePicker from './VideoStartTimePicker.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -80,20 +80,40 @@ const previewError = ref<string | null>(null)
 let previewAbort: AbortController | null = null
 let tableLoadSeq = 0
 
-// 可选指定起始时间（分/秒）
-const startMinute = ref<number | undefined>()
-const startSecond = ref<number | undefined>()
+// 可选指定起始时间（秒，默认收起）
+const startTime = ref<number | undefined>()
+const showStartTime = ref(false)
 const startTimeTouched = ref(false)
-const lastPreviewBvid = ref<string | null>(null)
+const startTimeInputError = ref<string | null>(null)
+const startTimePickerRef = ref<InstanceType<typeof VideoStartTimePicker> | null>(null)
+const lastResolvedVideoKey = ref<string | null>(null)
+const lastResolvedInput = ref<string>('')
+const isPreviewPending = computed(() => {
+  const trimmed = addModel.value.video?.trim() ?? ''
+  return previewLoading.value || (isValidBiliVideoInput(trimmed) && trimmed !== lastResolvedInput.value && !previewError.value)
+})
+
+function extractQuickVideoKey(raw: string): string | null {
+  const text = raw.trim()
+  if (!text) return null
+  const pageMatch = /[?&]p=(\d+)/i.exec(text)
+  const page = pageMatch ? Math.max(1, Number(pageMatch[1]) || 1) : 1
+  const bvMatch = /BV[0-9A-Za-z]{10}/i.exec(text)
+  if (bvMatch) return `${bvMatch[0]}:p${page}`
+  const avMatch = /(?:^|[^0-9A-Za-z])(av\d+)(?:$|[^0-9])/i.exec(text)
+  if (avMatch) return `${avMatch[1].toLowerCase()}:p${page}`
+  const shortMatch = /https?:\/\/(?:www\.)?(?:b23\.tv|bili2233\.cn)\/[^\s?#]+/i.exec(text)
+  if (shortMatch) return shortMatch[0]
+  return null
+}
 
 const computedStartTime = computed<number | undefined>(() => {
-  const m = startMinute.value ?? 0
-  const s = startSecond.value ?? 0
-  const total = m * 60 + s
-  return total > 0 ? total : undefined
+  const sec = startTime.value
+  return sec != null && sec > 0 ? Math.floor(sec) : undefined
 })
 
 const startTimeError = computed<string | null>(() => {
+  if (startTimeInputError.value) return startTimeInputError.value
   const t = computedStartTime.value
   if (t == null) return null
   if (t > 86400) return '起始时间超出有效范围'
@@ -104,27 +124,14 @@ const startTimeError = computed<string | null>(() => {
   return null
 })
 
-function normalizeTimePart(val: unknown): number | undefined {
-  if (val === '' || val === null || val === undefined) return undefined
-  const num = Number(val)
-  return Number.isFinite(num) && num >= 0 ? Math.floor(num) : undefined
-}
-
-function onUpdateStartMinute(val: unknown) {
-  startTimeTouched.value = true
-  startMinute.value = normalizeTimePart(val)
-}
-
-function onUpdateStartSecond(val: unknown) {
-  startTimeTouched.value = true
-  const parsed = normalizeTimePart(val)
-  startSecond.value = parsed != null ? Math.min(59, parsed) : undefined
-}
-
-function clearStartTime() {
-  startTimeTouched.value = true
-  startMinute.value = undefined
-  startSecond.value = undefined
+function resetStartTimeState(collapse = false) {
+  startTime.value = undefined
+  startTimeTouched.value = false
+  startTimeInputError.value = null
+  startTimePickerRef.value?.reset()
+  if (collapse) {
+    showStartTime.value = false
+  }
 }
 
 // 已绑定 B 站用户的历史投稿
@@ -191,12 +198,15 @@ const submissionRequirements = computed(() => {
 
 function formatDateTime(ts: number) {
   try {
-    return new Date(normalizeTimestamp(ts)).toLocaleString('zh-CN', {
-      year: 'numeric',
+    const date = new Date(normalizeTimestamp(ts))
+    const sameYear = date.getFullYear() === now.value.getFullYear()
+    return date.toLocaleString('zh-CN', {
+      ...(sameYear ? {} : { year: 'numeric' }),
       month: '2-digit',
       day: '2-digit',
       hour: '2-digit',
       minute: '2-digit',
+      hour12: false,
     })
   } catch {
     return String(ts)
@@ -283,12 +293,10 @@ async function previewVideoInput(raw: string) {
     videoPreview.value = null
     previewError.value = null
     previewLoading.value = false
+    lastResolvedInput.value = ''
     if (!trimmed) {
-      lastPreviewBvid.value = null
-      if (!startTimeTouched.value) {
-        startMinute.value = undefined
-        startSecond.value = undefined
-      }
+      lastResolvedVideoKey.value = null
+      resetStartTimeState()
     }
     return
   }
@@ -301,24 +309,25 @@ async function previewVideoInput(raw: string) {
     const result = await resolveVideoCollectVideo(trimmed, table.value?.id, controller.signal)
     if (controller.signal.aborted) return
     videoPreview.value = result
-    const nextBvid = result.video.id ?? null
-    const videoChanged = lastPreviewBvid.value !== null && nextBvid !== lastPreviewBvid.value
-    lastPreviewBvid.value = nextBvid
+    lastResolvedInput.value = trimmed
+    const nextVideoKey = `${result.video.id ?? ''}:p${result.page || 1}`
+    const videoChanged = lastResolvedVideoKey.value !== null && nextVideoKey !== lastResolvedVideoKey.value
+    lastResolvedVideoKey.value = nextVideoKey
     if (videoChanged) {
-      startTimeTouched.value = false
+      resetStartTimeState()
     }
     if (!startTimeTouched.value) {
       if (result.startTime && result.startTime > 0) {
-        startMinute.value = Math.floor(result.startTime / 60)
-        startSecond.value = result.startTime % 60
+        startTime.value = Math.floor(result.startTime)
       } else {
-        startMinute.value = undefined
-        startSecond.value = undefined
+        startTime.value = undefined
+        startTimePickerRef.value?.reset()
       }
     }
   } catch (error) {
     if (controller.signal.aborted) return
     videoPreview.value = null
+    lastResolvedInput.value = ''
     previewError.value = error instanceof Error ? error.message : '无法解析视频信息'
   } finally {
     if (!controller.signal.aborted) previewLoading.value = false
@@ -338,6 +347,43 @@ watch(
   { immediate: true },
 )
 
+watch(
+  () => addModel.value.video,
+  (val, prevVal) => {
+    const trimmed = val?.trim() ?? ''
+    if (!trimmed) {
+      previewAbort?.abort()
+      previewAbort = null
+      previewLoading.value = false
+      videoPreview.value = null
+      previewError.value = null
+      lastResolvedInput.value = ''
+      lastResolvedVideoKey.value = null
+      resetStartTimeState()
+      return
+    }
+
+    if (trimmed !== lastResolvedInput.value) {
+      previewError.value = null
+    }
+
+    const nextQuickKey = extractQuickVideoKey(trimmed)
+    const prevQuickKey = extractQuickVideoKey(prevVal ?? '')
+    const resolvedInputKey = lastResolvedInput.value ? extractQuickVideoKey(lastResolvedInput.value) : null
+    const referenceKey = resolvedInputKey ?? prevQuickKey
+    if (referenceKey && nextQuickKey !== referenceKey) {
+      previewAbort?.abort()
+      previewAbort = null
+      previewLoading.value = false
+      videoPreview.value = null
+      previewError.value = null
+      lastResolvedInput.value = ''
+      lastResolvedVideoKey.value = null
+      resetStartTimeState()
+    }
+  },
+)
+
 watchDebounced(
   () => addModel.value.video,
   (val) => {
@@ -352,11 +398,16 @@ async function addVideo() {
     toast.error('请输入有效的哔哩哔哩视频链接、BV 号、AV 号或 b23.tv 短链')
     return
   }
+  if (isPreviewPending.value) {
+    toast.warning('正在解析视频信息，请稍候')
+    return
+  }
   if (videoPreview.value && !videoPreview.value.eligible && videoPreview.value.ruleError) {
     toast.error(videoPreview.value.ruleError)
     return
   }
   if (startTimeError.value) {
+    showStartTime.value = true
     toast.error(startTimeError.value)
     return
   }
@@ -409,10 +460,9 @@ async function addVideo() {
     submitted.value = true
     addModel.value.video = ''
     addModel.value.description = ''
-    startMinute.value = undefined
-    startSecond.value = undefined
-    startTimeTouched.value = false
-    lastPreviewBvid.value = null
+    resetStartTimeState(true)
+    lastResolvedInput.value = ''
+    lastResolvedVideoKey.value = null
     videoPreview.value = null
     previewError.value = null
     await Promise.all([loadTable(), loadMySubmissions()])
@@ -507,54 +557,77 @@ onUnmounted(() => {
                   {{ collectionStatus }}
                 </Badge>
               </div>
-              <p class="collect-description text-sm text-muted-foreground mt-2.5 leading-relaxed break-words">
-                {{ table.description || '未填写征集说明' }}
+              <p
+                v-if="table.description"
+                class="collect-description text-sm text-muted-foreground mt-2.5 leading-relaxed break-words"
+              >
+                {{ table.description }}
               </p>
             </div>
 
-            <div class="collect-meta grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-xl border border-border bg-card text-xs">
-              <div class="space-y-1 min-w-0">
-                <div class="flex items-center gap-1.5 text-muted-foreground">
-                  <Clock class="size-3.5 shrink-0" />
-                  <span>开放时间</span>
+            <div class="collect-meta rounded-xl border border-border bg-card p-4 space-y-3.5 text-xs">
+              <div class="grid grid-cols-2 gap-3">
+                <div class="space-y-1 min-w-0">
+                  <div class="flex items-center gap-1.5 text-muted-foreground">
+                    <Clock class="size-3.5 shrink-0" />
+                    <span>开放时间</span>
+                  </div>
+                  <div class="font-medium font-mono tabular-nums text-foreground whitespace-nowrap">
+                    {{ formatDateTime(table.startAt) }}
+                  </div>
+                  <div
+                    v-if="isNotStarted && countdownLabel"
+                    class="collect-countdown text-[11px] text-primary"
+                  >
+                    {{ countdownLabel }}
+                  </div>
                 </div>
-                <div class="font-medium font-mono tabular-nums text-foreground">
-                  {{ formatDateTime(table.startAt) }}
-                </div>
-                <div
-                  v-if="isNotStarted && countdownLabel"
-                  class="collect-countdown text-[11px] text-primary"
-                >
-                  {{ countdownLabel }}
+                <div class="space-y-1 min-w-0">
+                  <div class="flex items-center gap-1.5 text-muted-foreground">
+                    <Clock class="size-3.5 shrink-0" />
+                    <span>截止时间</span>
+                  </div>
+                  <div class="font-medium font-mono tabular-nums text-foreground whitespace-nowrap">
+                    {{ formatDateTime(table.endAt) }}
+                  </div>
+                  <div
+                    v-if="!isNotStarted && countdownLabel"
+                    class="collect-countdown text-[11px] text-primary"
+                  >
+                    {{ countdownLabel }}
+                  </div>
                 </div>
               </div>
-              <div class="space-y-1 min-w-0">
-                <div class="flex items-center gap-1.5 text-muted-foreground">
-                  <Clock class="size-3.5 shrink-0" />
-                  <span>截止时间</span>
+
+              <div class="pt-3 border-t border-border/60 space-y-2">
+                <div class="flex-between gap-2">
+                  <div class="flex items-center gap-1.5 text-muted-foreground">
+                    <Video class="size-3.5 shrink-0" />
+                    <span>已收集</span>
+                  </div>
+                  <div class="font-medium font-mono tabular-nums text-foreground">
+                    {{ table.videoCount }} / {{ table.maxVideoCount }}
+                  </div>
                 </div>
-                <div class="font-medium font-mono tabular-nums text-foreground">
-                  {{ formatDateTime(table.endAt) }}
-                </div>
-                <div
-                  v-if="!isNotStarted && countdownLabel"
-                  class="collect-countdown text-[11px] text-primary"
-                >
-                  {{ countdownLabel }}
-                </div>
-              </div>
-              <div class="space-y-1 min-w-0">
-                <div class="flex items-center gap-1.5 text-muted-foreground">
-                  <Video class="size-3.5 shrink-0" />
-                  <span>已收集</span>
-                </div>
-                <div class="font-medium font-mono tabular-nums text-foreground">
-                  {{ table.videoCount }} / {{ table.maxVideoCount }}
-                </div>
+                <Progress :model-value="capacityPercentage" />
               </div>
             </div>
 
-            <Progress :model-value="capacityPercentage" />
+            <div
+              v-if="submissionRequirements.length"
+              class="submit-requirements flex flex-wrap gap-1.5"
+              aria-label="投稿要求"
+            >
+              <Badge
+                v-for="requirement in submissionRequirements"
+                :key="requirement"
+                variant="secondary"
+                size="xs"
+                class="font-normal text-muted-foreground"
+              >
+                {{ requirement }}
+              </Badge>
+            </div>
 
             <!-- 我的投稿状态（已绑定 B 站账号时展示） -->
             <Card
@@ -742,36 +815,25 @@ onUnmounted(() => {
                 class="space-y-4"
                 @submit.prevent="addVideo"
               >
-                <div class="submit-panel__heading flex items-start gap-2.5 pb-2 border-b border-border/60">
-                  <CheckCircle2 class="size-5 text-primary shrink-0 mt-0.5" />
-                  <div>
-                    <h2 class="text-sm font-semibold">推荐视频</h2>
-                    <p class="text-xs text-muted-foreground">
-                      {{ !isBiliAuthed && table.allowUnregisteredUser ? '无需登录也可投稿' : '支持 B 站完整链接、BV/AV 号与 b23.tv 短链' }}
-                    </p>
-                  </div>
+                <div class="submit-panel__heading flex-between gap-2 pb-2.5 border-b border-border/60">
+                  <h2 class="text-sm font-semibold">推荐视频</h2>
+                  <Badge
+                    v-if="!isBiliAuthed && table.allowUnregisteredUser"
+                    variant="outline"
+                    size="xs"
+                    class="font-normal text-muted-foreground"
+                  >
+                    无需登录
+                  </Badge>
                 </div>
 
-                <ul
-                  class="submit-requirements text-xs space-y-1 text-muted-foreground list-disc list-inside p-2.5 rounded bg-muted/40"
-                  aria-label="投稿要求"
-                >
-                  <li
-                    v-for="requirement in submissionRequirements"
-                    :key="requirement"
-                  >
-                    {{ requirement }}
-                  </li>
-                </ul>
-
                 <FormField
-                  label="视频链接 / BV 号 / 短链"
-                  description="支持分 P（?p=N）、空降时间（?t=秒）或 b23.tv 短链"
+                  label="视频链接 / BV 号"
                   required
                 >
                   <Input
                     v-model="addModel.video"
-                    placeholder="https://www.bilibili.com/video/BV... 或 b23.tv/..."
+                    placeholder="粘贴 B 站视频链接、BV 号或 b23.tv 短链"
                     size="default"
                   />
                 </FormField>
@@ -799,13 +861,23 @@ onUnmounted(() => {
                   :class="videoPreview.eligible ? 'border-emerald-500/40' : 'border-destructive/50'"
                 >
                   <div class="flex gap-2.5 items-start">
-                    <img
+                    <div
                       v-if="videoPreview.video.cover"
-                      :src="normalizeBiliCoverUrl(videoPreview.video.cover)"
-                      :alt="videoPreview.video.title"
-                      referrerpolicy="no-referrer"
-                      class="w-24 aspect-video rounded object-cover shrink-0 bg-muted"
-                    />
+                      class="relative w-28 aspect-video rounded-md overflow-hidden shrink-0 bg-muted"
+                    >
+                      <img
+                        :src="normalizeBiliCoverUrl(videoPreview.video.cover)"
+                        :alt="videoPreview.video.title"
+                        referrerpolicy="no-referrer"
+                        class="size-full object-cover"
+                      />
+                      <span
+                        v-if="videoPreview.video.length > 0"
+                        class="absolute bottom-1 right-1 px-1 py-0.5 rounded bg-black/75 text-[10px] leading-none font-mono tabular-nums text-white"
+                      >
+                        {{ formatVideoDuration(videoPreview.video.length) }}
+                      </span>
+                    </div>
                     <div class="min-w-0 flex-1 space-y-1 text-xs">
                       <a
                         :href="buildBiliVideoUrl(videoPreview.video.id, videoPreview.page, computedStartTime)"
@@ -817,8 +889,13 @@ onUnmounted(() => {
                         <ExternalLink class="size-3 shrink-0 mt-0.5 opacity-60" />
                       </a>
                       <div class="flex items-center flex-wrap gap-1.5 text-[11px] text-muted-foreground">
-                        <span>UP: {{ videoPreview.video.ownerName }}</span>
-                        <span class="font-mono tabular-nums">{{ formatVideoDuration(videoPreview.video.length) }}</span>
+                        <span>{{ videoPreview.video.ownerName }}</span>
+                        <span
+                          v-if="!videoPreview.video.cover && videoPreview.video.length > 0"
+                          class="font-mono tabular-nums"
+                        >
+                          {{ formatVideoDuration(videoPreview.video.length) }}
+                        </span>
                         <Badge
                           v-if="videoPreview.video.partitionName"
                           variant="outline"
@@ -837,10 +914,10 @@ onUnmounted(() => {
                           v-if="computedStartTime"
                           variant="secondary"
                           size="xs"
-                          class="gap-1 font-mono tabular-nums"
+                          class="gap-1 font-mono tabular-nums text-primary"
                         >
                           <Timer class="size-3" />
-                          空降 {{ formatVideoDuration(computedStartTime) }}
+                          {{ formatVideoDuration(computedStartTime) }}
                         </Badge>
                       </div>
                     </div>
@@ -861,51 +938,15 @@ onUnmounted(() => {
                   </div>
                 </div>
 
-                <FormField
-                  label="指定开始时间（选填）"
-                  :extra="computedStartTime && !startTimeError ? `从 ${formatVideoDuration(computedStartTime)} 开始` : undefined"
-                  :error="startTimeError ?? undefined"
-                >
-                  <div class="flex items-center gap-2">
-                    <NumberField
-                      :model-value="startMinute"
-                      placeholder="0"
-                      size="default"
-                      :min="0"
-                      :max="1440"
-                      class="flex-1 min-w-0"
-                      @update:model-value="onUpdateStartMinute"
-                    >
-                      <template #suffix>
-                        <span class="pr-2 text-xs text-muted-foreground select-none">分</span>
-                      </template>
-                    </NumberField>
-                    <NumberField
-                      :model-value="startSecond"
-                      placeholder="0"
-                      size="default"
-                      :min="0"
-                      :max="59"
-                      class="flex-1 min-w-0"
-                      @update:model-value="onUpdateStartSecond"
-                    >
-                      <template #suffix>
-                        <span class="pr-2 text-xs text-muted-foreground select-none">秒</span>
-                      </template>
-                    </NumberField>
-                    <Button
-                      v-if="startMinute != null || startSecond != null"
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label="清空开始时间"
-                      class="shrink-0 text-muted-foreground hover:text-foreground"
-                      @click="clearStartTime"
-                    >
-                      <X class="size-3.5" />
-                    </Button>
-                  </div>
-                </FormField>
+                <VideoStartTimePicker
+                  ref="startTimePickerRef"
+                  v-model="startTime"
+                  v-model:open="showStartTime"
+                  :duration="videoPreview?.video.length"
+                  :error="startTimeError"
+                  @touch="startTimeTouched = true"
+                  @input-error="startTimeInputError = $event"
+                />
 
                 <div
                   v-if="isBiliAuthed"
@@ -967,7 +1008,7 @@ onUnmounted(() => {
                 <Button
                   type="submit"
                   class="w-full"
-                  :disabled="isLoading || !token || Boolean(videoPreview && !videoPreview.eligible) || Boolean(startTimeError)"
+                  :disabled="isLoading || isPreviewPending || !token || Boolean(videoPreview && !videoPreview.eligible) || Boolean(startTimeError)"
                 >
                   {{ isLoading ? '提交中...' : '提交推荐' }}
                 </Button>
