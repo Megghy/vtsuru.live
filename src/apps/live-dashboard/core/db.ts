@@ -12,6 +12,7 @@ export interface UserNote {
 
 export interface LiveHighlightMarker {
   id?: number
+  accountId?: number
   time: number
   label: string
   source: 'manual' | 'shortcut' | 'danmaku'
@@ -35,6 +36,11 @@ class LiveDashboardDB extends Dexie {
       events: 'key, time, type, uid, ouid, [type+time]',
       notes: 'userKey',
       markers: '++id, time',
+    })
+    this.version(3).stores({
+      events: 'key, accountId, time, type, uid, ouid, [accountId+time], [accountId+uid], [accountId+ouid]',
+      notes: 'userKey',
+      markers: '++id, accountId, time, [accountId+time]',
     })
   }
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useEventListener, useResizeObserver, whenever } from '@vueuse/core'
+import { useEventListener, useResizeObserver } from '@vueuse/core'
 import { Pane, Splitpanes } from 'splitpanes'
 import { computed, defineAsyncComponent, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -261,10 +261,13 @@ watch(
   { immediate: true },
 )
 
-whenever(
-  () => !isLoadingAccount.value && isLoggedIn.value,
-  () => void dashboard.start(),
-  { immediate: true, once: true },
+watch(
+  () => (!isLoadingAccount.value && isLoggedIn.value ? account.value.id : 0),
+  (nextAccountId) => {
+    if (nextAccountId > 0) void dashboard.start()
+    else void dashboard.stop()
+  },
+  { immediate: true },
 )
 
 onUnmounted(() => {

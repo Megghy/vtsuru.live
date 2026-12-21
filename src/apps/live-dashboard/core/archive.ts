@@ -3,7 +3,7 @@ import { utils, writeFile } from 'xlsx'
 
 import { dashboardDB } from './db'
 import type { DashboardEvent } from './types'
-import { EVENT_TYPE_LABELS, GUARD_NAMES } from './types'
+import { EVENT_TYPE_LABELS, GUARD_NAMES, scopeEventKey } from './types'
 
 interface ArchiveFile {
   format: 'vtsuru-live-dashboard'
@@ -30,11 +30,14 @@ function toRow(event: DashboardEvent) {
   }
 }
 
-export async function exportArchive(format: ExportFormat, range?: [number, number]) {
-  const query = range
-    ? dashboardDB.events.where('time').between(range[0], range[1], true, true)
-    : dashboardDB.events.orderBy('time')
-  const events = await query.toArray()
+function accountEventsInRange(accountId: number, range?: [number, number]) {
+  const [start, end] = range ?? [0, Number.MAX_SAFE_INTEGER]
+  return dashboardDB.events.where('[accountId+time]').between([accountId, start], [accountId, end], true, true)
+}
+
+export async function exportArchive(format: ExportFormat, accountId: number, range?: [number, number]) {
+  if (accountId <= 0) return exportEventList(format, [])
+  const events = await accountEventsInRange(accountId, range).toArray()
   return exportEventList(format, events)
 }
 
@@ -63,27 +66,39 @@ export async function exportEventList(format: ExportFormat, events: readonly Das
   return events.length
 }
 
-export async function countArchiveInRange(range?: [number, number]) {
-  if (!range) return dashboardDB.events.count()
-  return dashboardDB.events.where('time').between(range[0], range[1], true, true).count()
+export async function countArchiveInRange(accountId: number, range?: [number, number]) {
+  if (accountId <= 0) return 0
+  if (!range) return dashboardDB.events.where('accountId').equals(accountId).count()
+  return accountEventsInRange(accountId, range).count()
 }
 
-export async function importArchive(file: File) {
+export async function importArchive(file: File, accountId: number) {
+  if (accountId <= 0) throw new Error('当前账号无效，无法导入归档')
   const data = JSON.parse(await file.text()) as ArchiveFile
   if (data.format !== 'vtsuru-live-dashboard' || !Array.isArray(data.events))
     throw new Error('不是有效的中控台归档文件')
-  await dashboardDB.events.bulkPut(data.events)
-  return data.events.length
+  const scoped = data.events.map((event) => ({
+    ...event,
+    key: scopeEventKey(event.key, accountId),
+    accountId,
+  }))
+  await dashboardDB.events.bulkPut(scoped)
+  return scoped.length
 }
 
-export async function countByType() {
+export async function countByType(accountId: number) {
+  if (accountId <= 0) return []
   const counts = new Map<number, number>()
-  await dashboardDB.events.each((e) => counts.set(e.type, (counts.get(e.type) ?? 0) + 1))
+  await dashboardDB.events
+    .where('accountId')
+    .equals(accountId)
+    .each((e) => counts.set(e.type, (counts.get(e.type) ?? 0) + 1))
   return [...counts].map(([type, count]) => ({ label: EVENT_TYPE_LABELS[type] ?? String(type), count }))
 }
 
-export async function clearArchive() {
-  await dashboardDB.events.clear()
+export async function clearArchive(accountId: number) {
+  if (accountId <= 0) return
+  await dashboardDB.events.where('accountId').equals(accountId).delete()
 }
 
 export async function pruneArchive(retentionHours: number) {
@@ -91,11 +106,17 @@ export async function pruneArchive(retentionHours: number) {
   return dashboardDB.events.where('time').below(cutoff).delete()
 }
 
-export async function queryUserHistory(event: Pick<DashboardEvent, 'uid' | 'ouid'>, limit = 500) {
+export async function queryUserHistory(
+  event: Pick<DashboardEvent, 'uid' | 'ouid'>,
+  accountId: number,
+  limit = 500,
+) {
+  if (accountId <= 0) return []
+  if (event.uid <= 0 && !event.ouid) return []
   const collection =
     event.uid > 0
-      ? dashboardDB.events.where('uid').equals(event.uid)
-      : dashboardDB.events.where('ouid').equals(event.ouid)
+      ? dashboardDB.events.where('[accountId+uid]').equals([accountId, event.uid])
+      : dashboardDB.events.where('[accountId+ouid]').equals([accountId, event.ouid])
   const list = await collection.toArray()
   return list.toSorted((a, b) => b.time - a.time).slice(0, limit)
 }

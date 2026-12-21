@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest'
 
 import { EventDataTypes } from '@/api/generated/model'
+import { AVATAR_URL } from '@/shared/config'
 
 import { CardGrid } from '../cardGrid'
 import { parseMessage } from '../message'
 import { collapseRepeatedDanmaku, createSearchPredicate, parseSearch } from '../search'
 import type { DashboardEvent } from '../types'
+import {
+  eventFingerprint,
+  inferGuardLevelFromMsg,
+  isServerBackfillKey,
+  normalizeEvent,
+  normalizeServerDanmaku,
+  normalizeServerDanmakuList,
+  scopeEventKey,
+} from '../types'
 
 let seq = 0
 function ev(partial: Partial<DashboardEvent>): DashboardEvent {
@@ -159,5 +169,144 @@ describe('message segments', () => {
       { kind: 'text', text: 'a' },
       { kind: 'text', text: '||b' },
     ])
+  })
+})
+
+describe('server backfill normalization & fingerprinting', () => {
+  it('normalizes DanmakuModel emoji URLs, guard levels, timestamps and duplicate keys', () => {
+    expect(inferGuardLevelFromMsg('总督')).toBe(1)
+    expect(inferGuardLevelFromMsg('提督')).toBe(2)
+    expect(inferGuardLevelFromMsg('舰长')).toBe(3)
+    expect(inferGuardLevelFromMsg('其他')).toBe(0)
+
+    const emojiItem = normalizeServerDanmaku(
+      {
+        type: EventDataTypes.Message,
+        time: 1_700_000_000,
+        uId: 0,
+        ouId: 'open-user-1',
+        uName: 'Alice',
+        msg: 'i0.hdslb.com/bfs/emote/doge.png',
+        isEmoji: true,
+        num: 1,
+      },
+      'live-1',
+      0,
+      4269,
+    )
+    expect(emojiItem.accountId).toBe(4269)
+    expect(emojiItem.time).toBe(1_700_000_000_000)
+    expect(emojiItem.emoji).toBe('https://i0.hdslb.com/bfs/emote/doge.png')
+    expect(emojiItem.msg).toBe('')
+    expect(isServerBackfillKey(emojiItem.key)).toBe(true)
+
+    const plainEmojiFallback = normalizeServerDanmaku(
+      {
+        type: EventDataTypes.Message,
+        time: 1_700_000_001_000,
+        uId: 12345,
+        ouId: '',
+        uName: 'Bob',
+        msg: '[doge]',
+        isEmoji: true,
+        num: 1,
+      },
+      'live-1',
+    )
+    expect(plainEmojiFallback.emoji).toBeUndefined()
+    expect(plainEmojiFallback.msg).toBe('[doge]')
+    expect(plainEmojiFallback.uface).toBe(`${AVATAR_URL}12345`)
+
+    const list = normalizeServerDanmakuList(
+      [
+        { type: EventDataTypes.Message, time: 1_700_000_002_000, ouId: 'o1', uName: 'A', msg: '草', isEmoji: false, num: 1 },
+        { type: EventDataTypes.Message, time: 1_700_000_002_500, ouId: 'o1', uName: 'A', msg: '草', isEmoji: false, num: 1 },
+        { type: EventDataTypes.Guard, time: 1_700_000_003_000, ouId: 'o2', uName: 'B', msg: '舰长', price: 198, isEmoji: false, num: 1 },
+      ],
+      'live-1',
+      4269,
+    )
+    expect(list[0].key).not.toBe(list[1].key)
+    expect(list[0].key.endsWith(':0')).toBe(true)
+    expect(list[1].key.endsWith(':1')).toBe(true)
+    expect(list[2].guardLevel).toBe(3)
+  })
+
+  it('produces identical fingerprints for OpenLive real-time events and server DanmakuModel records', () => {
+    const liveEmoji = normalizeEvent({
+      eventId: 'danmaku:abc',
+      type: EventDataTypes.Message,
+      time: 1_700_000_010,
+      uid: 0,
+      open_id: 'open-1',
+      ouid: 'open-1',
+      uname: 'Alice',
+      uface: 'https://face/1.jpg',
+      msg: '[大笑]',
+      emoji: 'http://i0.hdslb.com/bfs/emote/laugh.png',
+      price: 0,
+      num: 0,
+      guard_level: 3,
+      fans_medal_level: 10,
+      fans_medal_name: '牌子',
+      fans_medal_wearing_status: true,
+    })
+    const serverEmoji = normalizeServerDanmaku(
+      {
+        type: EventDataTypes.Message,
+        time: 1_700_000_010_000,
+        uId: 0,
+        ouId: 'OPEN-1',
+        uName: 'Alice',
+        msg: 'i0.hdslb.com/bfs/emote/laugh.png',
+        isEmoji: true,
+        num: 1,
+      },
+      'live-1',
+    )
+    expect(eventFingerprint(liveEmoji)).toBe(eventFingerprint(serverEmoji))
+
+    const liveGift = normalizeEvent({
+      eventId: 'gift:abc',
+      type: EventDataTypes.Gift,
+      time: 1_700_000_020,
+      uid: 0,
+      open_id: 'open-2',
+      ouid: 'open-2',
+      uname: 'Bob',
+      uface: '',
+      msg: '小花花',
+      price: 0.30000000000000004,
+      num: 3,
+      guard_level: 0,
+      fans_medal_level: 0,
+      fans_medal_name: '',
+      fans_medal_wearing_status: false,
+    })
+    const serverGift = normalizeServerDanmaku(
+      {
+        type: EventDataTypes.Gift,
+        time: 1_700_000_020_000,
+        uId: 0,
+        ouId: 'open-2',
+        uName: 'Bob',
+        msg: '小花花',
+        price: 0.3,
+        isEmoji: false,
+        num: 3,
+      },
+      'live-1',
+    )
+    expect(eventFingerprint(liveGift)).toBe(eventFingerprint(serverGift))
+  })
+
+  it('scopes event keys per account idempotently without corrupting numeric liveId', () => {
+    expect(scopeEventKey('danmaku:md5', 1001)).toBe('acc:1001:danmaku:md5')
+    expect(scopeEventKey('acc:1001:danmaku:md5', 1001)).toBe('acc:1001:danmaku:md5')
+    expect(scopeEventKey('acc:1001:danmaku:md5', 2002)).toBe('acc:2002:danmaku:md5')
+    expect(scopeEventKey('live:12345:fp:0', 1001)).toBe('live:acc:1001:12345:fp:0')
+    expect(scopeEventKey('live:acc:1001:12345:fp:0', 1001)).toBe('live:acc:1001:12345:fp:0')
+    expect(scopeEventKey('live:acc:1001:12345:fp:0', 2002)).toBe('live:acc:2002:12345:fp:0')
+    expect(isServerBackfillKey(scopeEventKey('live:12345:fp:0', 1001))).toBe(true)
   })
 })

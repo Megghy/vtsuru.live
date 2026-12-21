@@ -5,19 +5,27 @@ import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
 import type { EventModel } from '@/api/client-types'
+import { getApiLiveCurrent, getApiLiveGet } from '@/api/generated/live/live'
 import { EventDataTypes, GuardLevel } from '@/api/generated/model'
 import { isTauri } from '@/shared/config'
 import { fetchOfficialLiveStats, officialLiveStats } from '@/shared/services/officialLiveStats'
 import { getDeletedSuperChatIds } from '@/shared/utils/danmakuWindowEvents'
 import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 
-import { pruneArchive } from '../core/archive'
+import { clearArchive, pruneArchive } from '../core/archive'
 import { CardGrid } from '../core/cardGrid'
 import type { LiveHighlightMarker } from '../core/db'
 import { dashboardDB } from '../core/db'
 import { createSearchPredicate, collapseRepeatedDanmaku, type CollapsedDanmakuEvent } from '../core/search'
 import type { DashboardEvent } from '../core/types'
-import { normalizeEvent, panelOf, userKeyOf } from '../core/types'
+import {
+  eventFingerprint,
+  isServerBackfillKey,
+  normalizeEvent,
+  normalizeServerDanmakuList,
+  panelOf,
+  userKeyOf,
+} from '../core/types'
 import { filterByPaidReadMode, useDashboardSettings } from './settings'
 import { useDashboardStats } from './stats'
 import { useFanProfiles } from './fanProfiles'
@@ -37,6 +45,95 @@ function addBoundedKey(set: Set<string>, key: string, max = MAX_TRACKED_KEYS) {
     if (oldest !== undefined) set.delete(oldest)
   }
   set.add(key)
+}
+
+function filterUnmatchedEvents(
+  candidates: readonly DashboardEvent[],
+  existingKeys: Set<string>,
+  fpCounts: Map<string, number>,
+): DashboardEvent[] {
+  // 第一遍先消耗所有精确键命中的指纹配额，避免依赖数组顺序导致同秒重复事件被误删
+  const remaining: DashboardEvent[] = []
+  for (const ev of candidates) {
+    if (existingKeys.has(ev.key)) {
+      const fp = eventFingerprint(ev)
+      const count = fpCounts.get(fp) ?? 0
+      if (count > 0) fpCounts.set(fp, count - 1)
+    } else {
+      remaining.push(ev)
+    }
+  }
+
+  const additions: DashboardEvent[] = []
+  for (const ev of remaining) {
+    const fp = eventFingerprint(ev)
+    const count = fpCounts.get(fp) ?? 0
+    if (count > 0) {
+      fpCounts.set(fp, count - 1)
+      continue
+    }
+    existingKeys.add(ev.key)
+    additions.push(ev)
+  }
+  return additions
+}
+
+function mergeBucket(
+  existing: DashboardEvent[],
+  incoming: DashboardEvent[],
+  source: 'local' | 'server',
+  max: number,
+): { list: DashboardEvent[]; changed: boolean } {
+  if (!incoming.length) return { list: existing, changed: false }
+
+  if (source === 'server') {
+    const existingKeys = new Set(existing.map((e) => e.key))
+    const fpCounts = new Map<string, number>()
+    for (const e of existing) {
+      const fp = eventFingerprint(e)
+      fpCounts.set(fp, (fpCounts.get(fp) ?? 0) + 1)
+    }
+    const additions = filterUnmatchedEvents(incoming, existingKeys, fpCounts)
+    if (!additions.length) return { list: existing, changed: false }
+    const merged = [...existing, ...additions].toSorted((a, b) => a.time - b.time)
+    return { list: merged.slice(-max), changed: true }
+  }
+
+  // 本地缓存优先于同指纹的服务端回填条目，同时保留已到达的实时事件
+  const liveOrLocal: DashboardEvent[] = []
+  const backfill: DashboardEvent[] = []
+  for (const e of existing) {
+    if (isServerBackfillKey(e.key)) backfill.push(e)
+    else liveOrLocal.push(e)
+  }
+
+  const primaryKeys = new Set(liveOrLocal.map((e) => e.key))
+  const primary = [...liveOrLocal]
+  for (const ev of incoming) {
+    if (primaryKeys.has(ev.key)) continue
+    primaryKeys.add(ev.key)
+    primary.push(ev)
+  }
+
+  const fpCounts = new Map<string, number>()
+  for (const e of primary) {
+    const fp = eventFingerprint(e)
+    fpCounts.set(fp, (fpCounts.get(fp) ?? 0) + 1)
+  }
+
+  const keptBackfill = filterUnmatchedEvents(backfill, primaryKeys, fpCounts)
+  const merged = [...primary, ...keptBackfill].toSorted((a, b) => a.time - b.time)
+  return { list: merged.slice(-max), changed: true }
+}
+
+function findBackfillUpgradeIndex(list: DashboardEvent[], event: DashboardEvent): number {
+  const fp = eventFingerprint(event)
+  for (let i = list.length - 1; i >= 0; i--) {
+    const item = list[i]
+    if (item.time < event.time - 2000) break
+    if (isServerBackfillKey(item.key) && eventFingerprint(item) === fp) return i
+  }
+  return -1
 }
 
 export interface UserFilter {
@@ -79,6 +176,8 @@ export const useLiveDashboard = defineStore('LiveDashboard', () => {
   const stats = useDashboardStats(paid)
   const officialOnline = ref<number | null>(null)
   const markers = ref<LiveHighlightMarker[]>([])
+  const accountId = computed(() => account.value.id)
+  const backfilling = ref(false)
   let officialTimer: ReturnType<typeof setInterval> | undefined
   const minuteClock = useIntervalFn(
     () => {
@@ -92,6 +191,10 @@ export const useLiveDashboard = defineStore('LiveDashboard', () => {
   let pendingWrites = new Map<string, DashboardEvent>()
   let flushTimer: ReturnType<typeof setTimeout> | undefined
   let historyQuerySeq = 0
+  let archiveLoadSeq = 0
+  let sessionSeq = 0
+  let activeAccountId = 0
+  let backfillController: AbortController | undefined
   let started = false
 
   watch(
@@ -99,8 +202,14 @@ export const useLiveDashboard = defineStore('LiveDashboard', () => {
     (size) => cardGrid.resize(size),
   )
 
+  function currentAccountId() {
+    return activeAccountId || account.value.id
+  }
+
   function queueWrite(event: DashboardEvent) {
-    pendingWrites.set(event.key, event)
+    const aid = event.accountId ?? currentAccountId()
+    if (aid <= 0) return
+    pendingWrites.set(event.key, event.accountId === aid ? event : { ...event, accountId: aid })
     flushTimer ??= setTimeout(() => void flushWrites(), FLUSH_MS)
   }
 
@@ -119,6 +228,72 @@ export const useLiveDashboard = defineStore('LiveDashboard', () => {
     triggerRef(target)
   }
 
+  function rebuildKnown() {
+    known.clear()
+    for (const list of [messages.value, interactions.value, paid.value]) {
+      for (const event of list) known.add(event.key)
+    }
+  }
+
+  function rebuildCardGrid() {
+    cardGrid.clear()
+    for (const event of messages.value) cardGrid.ingest(event, settings.value.card)
+  }
+
+  function clearInMemoryEvents() {
+    messages.value = []
+    interactions.value = []
+    paid.value = []
+    known.clear()
+    readKeys.clear()
+    deletedKeys.clear()
+    cardGrid.clear()
+  }
+
+  function resetSessionState() {
+    clearInMemoryEvents()
+    markers.value = []
+    historyRange.value = null
+    historyEvents.value = null
+    historyQuerySeq++
+    officialOnline.value = null
+    backfilling.value = false
+  }
+
+  function splitByBucket(events: readonly DashboardEvent[]) {
+    const buckets: Record<'danmaku' | 'interaction' | 'paid', DashboardEvent[]> = {
+      danmaku: [],
+      interaction: [],
+      paid: [],
+    }
+    for (const event of events) {
+      const panel = panelOf(event.type)
+      buckets[panel === 'danmaku' || panel === 'interaction' ? panel : 'paid'].push(event)
+    }
+    return buckets
+  }
+
+  function mergeHistoryBatch(events: readonly DashboardEvent[], source: 'local' | 'server') {
+    if (!events.length) return
+    if (source === 'local') {
+      for (const event of events) {
+        if (event.read) addBoundedKey(readKeys, event.key)
+        if (event.deleted) addBoundedKey(deletedKeys, event.key)
+      }
+    }
+    const buckets = splitByBucket(events)
+    const nextMessages = mergeBucket(messages.value, buckets.danmaku, source, MAX_MESSAGES)
+    const nextInteractions = mergeBucket(interactions.value, buckets.interaction, source, MAX_INTERACTIONS)
+    const nextPaid = mergeBucket(paid.value, buckets.paid, source, MAX_PAID)
+    if (nextMessages.changed) messages.value = nextMessages.list
+    if (nextInteractions.changed) interactions.value = nextInteractions.list
+    if (nextPaid.changed) paid.value = nextPaid.list
+    if (nextMessages.changed || nextInteractions.changed || nextPaid.changed) {
+      rebuildKnown()
+      if (nextMessages.changed) rebuildCardGrid()
+    }
+  }
+
   function handleSuperChatDelete(model: EventModel) {
     const ids = getDeletedSuperChatIds(model)
     for (const event of paid.value) {
@@ -130,7 +305,7 @@ export const useLiveDashboard = defineStore('LiveDashboard', () => {
 
   function ingest(model: EventModel) {
     if (model.type === EventDataTypes.SCDel) return handleSuperChatDelete(model)
-    const event = normalizeEvent(model)
+    const event = normalizeEvent(model, currentAccountId())
     if (known.has(event.key)) return
     known.add(event.key)
 
@@ -146,13 +321,34 @@ export const useLiveDashboard = defineStore('LiveDashboard', () => {
     }
 
     const panel = panelOf(event.type)
-    if (panel === 'danmaku') {
-      append(messages, event, MAX_MESSAGES)
-      cardGrid.ingest(event, settings.value.card)
-    } else if (panel === 'interaction') append(interactions, event, MAX_INTERACTIONS)
-    else append(paid, event, MAX_PAID)
-    stats.record(event)
-    queueWrite(event)
+    const target = panel === 'danmaku' ? messages : panel === 'interaction' ? interactions : paid
+    const max = panel === 'danmaku' ? MAX_MESSAGES : panel === 'interaction' ? MAX_INTERACTIONS : MAX_PAID
+    const upgradeIdx = findBackfillUpgradeIndex(target.value, event)
+    let storedEvent = event
+    if (upgradeIdx >= 0) {
+      const prev = target.value[upgradeIdx]
+      const wasRead = readKeys.has(prev.key)
+      const wasDeleted = deletedKeys.has(prev.key)
+      if (wasRead) {
+        readKeys.delete(prev.key)
+        addBoundedKey(readKeys, event.key)
+      }
+      if (wasDeleted) {
+        deletedKeys.delete(prev.key)
+        addBoundedKey(deletedKeys, event.key)
+      }
+      known.delete(prev.key)
+      pendingWrites.delete(prev.key)
+      void dashboardDB.events.delete(prev.key).catch(() => {})
+      storedEvent = wasRead || wasDeleted ? { ...event, read: wasRead, deleted: wasDeleted } : event
+      target.value[upgradeIdx] = storedEvent
+      triggerRef(target)
+    } else {
+      append(target, event, max)
+      if (panel === 'danmaku') cardGrid.ingest(event, settings.value.card)
+    }
+    stats.record(storedEvent)
+    queueWrite(storedEvent)
     if (event.time > pageLoadedAt) {
       fans.evaluateRealtimeTriggers(event)
       if (event.type === EventDataTypes.Message && isTauri()) {
@@ -178,38 +374,72 @@ export const useLiveDashboard = defineStore('LiveDashboard', () => {
     }
   }
 
-  async function loadRecent() {
+  async function loadRecent(targetAccountId = currentAccountId(), seq = sessionSeq) {
+    if (targetAccountId <= 0) return
+    const loadSeq = archiveLoadSeq
     const since = Date.now() - settings.value.historyHours * 3600_000
-    const events = await dashboardDB.events.where('time').aboveOrEqual(since).sortBy('time')
-    const buckets: Record<'danmaku' | 'interaction' | 'paid', DashboardEvent[]> = {
-      danmaku: [],
-      interaction: [],
-      paid: [],
+    const [events, loadedMarkers] = await Promise.all([
+      dashboardDB.events
+        .where('[accountId+time]')
+        .between([targetAccountId, since], [targetAccountId, Number.MAX_SAFE_INTEGER], true, true)
+        .toArray(),
+      dashboardDB.markers
+        .where('[accountId+time]')
+        .between([targetAccountId, since], [targetAccountId, Number.MAX_SAFE_INTEGER], true, true)
+        .toArray(),
+    ])
+    if (seq !== sessionSeq || loadSeq !== archiveLoadSeq) return
+    mergeHistoryBatch(events, 'local')
+    markers.value = loadedMarkers.toReversed()
+  }
+
+  async function backfillCurrentLive(targetAccountId: number, seq: number, signal: AbortSignal) {
+    if (targetAccountId <= 0 || !account.value.isBiliVerified) return
+    backfilling.value = true
+    try {
+      const currentRes = await getApiLiveCurrent({ signal, timeoutMs: 10_000 })
+      if (seq !== sessionSeq || signal.aborted) return
+      const live = currentRes.code === 200 ? currentRes.data?.live : undefined
+      if (!live || live.isFinish || !live.liveId) return
+
+      const detailRes = await getApiLiveGet(
+        { id: live.liveId, useEmoji: true, includeDanmakus: true },
+        { signal, timeoutMs: 15_000 },
+      )
+      if (seq !== sessionSeq || signal.aborted) return
+      const rawDanmakus = detailRes.code === 200 ? detailRes.data?.danmakus : undefined
+      if (!rawDanmakus?.length) return
+
+      const filtered = rawDanmakus.filter((d) => d.type !== EventDataTypes.SCDel)
+      const normalized = normalizeServerDanmakuList(filtered, live.liveId, targetAccountId)
+      mergeHistoryBatch(normalized, 'server')
+    } catch (error) {
+      if (!signal.aborted) {
+        console.warn('[LiveDashboard] 回填本场记录失败', error)
+      }
+    } finally {
+      if (seq === sessionSeq) backfilling.value = false
     }
-    known.clear()
-    readKeys.clear()
-    deletedKeys.clear()
-    for (const event of events) {
-      const panel = panelOf(event.type)
-      buckets[panel === 'danmaku' || panel === 'interaction' ? panel : 'paid'].push(event)
-      if (event.read) addBoundedKey(readKeys, event.key)
-      if (event.deleted) addBoundedKey(deletedKeys, event.key)
-    }
-    messages.value = buckets.danmaku.slice(-MAX_MESSAGES)
-    interactions.value = buckets.interaction.slice(-MAX_INTERACTIONS)
-    paid.value = buckets.paid.slice(-MAX_PAID)
-    for (const list of [messages.value, interactions.value, paid.value]) {
-      for (const event of list) known.add(event.key)
-    }
-    cardGrid.clear()
-    for (const event of messages.value) cardGrid.ingest(event, settings.value.card)
-    markers.value = (await dashboardDB.markers.where('time').aboveOrEqual(since).sortBy('time')).toReversed()
   }
 
   async function reloadArchive() {
     await flushWrites()
-    await loadRecent()
+    await loadRecent(currentAccountId(), sessionSeq)
     if (historyRange.value) await setHistoryRange(historyRange.value)
+  }
+
+  async function clearLocalArchive() {
+    const aid = currentAccountId()
+    const seq = sessionSeq
+    archiveLoadSeq++
+    if (flushTimer) {
+      clearTimeout(flushTimer)
+      flushTimer = undefined
+    }
+    pendingWrites.clear()
+    clearInMemoryEvents()
+    if (aid > 0) await clearArchive(aid)
+    if (seq === sessionSeq && historyRange.value) await setHistoryRange(historyRange.value)
   }
 
   async function addMarker(
@@ -218,6 +448,9 @@ export const useLiveDashboard = defineStore('LiveDashboard', () => {
     author?: string,
     saveReplay?: boolean,
   ) {
+    const aid = currentAccountId()
+    const seq = sessionSeq
+    const markerTime = Date.now()
     const cleanLabel = label.trim() || '高光时刻'
     let replaySaved = false
     const shouldSaveReplay = saveReplay ?? settings.value.highlight.autoSaveReplayOnMark
@@ -246,13 +479,15 @@ export const useLiveDashboard = defineStore('LiveDashboard', () => {
     }
 
     const entry: LiveHighlightMarker = {
-      time: Date.now(),
+      ...(aid > 0 ? { accountId: aid } : {}),
+      time: markerTime,
       label: cleanLabel,
       source,
       author,
       replaySaved,
     }
-    const id = await dashboardDB.markers.add(entry)
+    const id = aid > 0 ? await dashboardDB.markers.add(entry) : undefined
+    if (seq !== sessionSeq) return
     markers.value.unshift({ ...entry, id })
     if (markers.value.length > 200) markers.value.pop()
     toast.success(replaySaved ? `已打点并保存回放：${cleanLabel}` : `已打点：${cleanLabel}`)
@@ -265,14 +500,40 @@ export const useLiveDashboard = defineStore('LiveDashboard', () => {
 
   /** 页面入口调用；网页端按开放平台连接，客户端内复用已建立的连接 */
   async function start() {
-    if (started) return
+    const targetAccountId = account.value.id
+    if (started) {
+      if (activeAccountId === targetAccountId) return
+      await stop()
+      if (started || account.value.id !== targetAccountId) return
+    }
+    const prevAccountId = activeAccountId
     started = true
-    await Promise.all([loadRecent(), notes.load()])
+    activeAccountId = targetAccountId
+    const seq = ++sessionSeq
+    resetSessionState()
+    if (prevAccountId > 0 && prevAccountId !== targetAccountId) {
+      stats.reset()
+    }
+
+    const controller = new AbortController()
+    backfillController = controller
+
+    // 先挂实时监听并立即建连，避免本地 IndexedDB 读取与本场回填阻塞首包
+    client.onEvent('all', ingest)
+    resumePolling()
+
+    const connectTask = client.ensureOpenlive()
+    void loadRecent(targetAccountId, seq).catch((error) => {
+      console.warn('[LiveDashboard] 载入本地历史失败', error)
+    })
+    void notes.load().catch((error) => {
+      console.warn('[LiveDashboard] 载入用户备注失败', error)
+    })
+    void backfillCurrentLive(targetAccountId, seq, controller.signal)
     void fans.load()
     void pruneArchive(Math.max(settings.value.historyHours, 168)).catch(() => {})
-    client.onEvent('all', ingest)
-    await client.ensureOpenlive()
-    resumePolling()
+
+    await connectTask
   }
 
   function pausePolling() {
@@ -296,6 +557,10 @@ export const useLiveDashboard = defineStore('LiveDashboard', () => {
   async function stop() {
     if (!started) return
     started = false
+    sessionSeq++
+    backfillController?.abort()
+    backfillController = undefined
+    backfilling.value = false
     client.offEvent('all', ingest)
     pausePolling()
     if (flushTimer) {
@@ -345,7 +610,15 @@ export const useLiveDashboard = defineStore('LiveDashboard', () => {
     }
     await flushWrites()
     if (seq !== historyQuerySeq) return
-    const loaded = await dashboardDB.events.where('time').between(range[0], range[1], true, true).sortBy('time')
+    const aid = currentAccountId()
+    if (aid <= 0) {
+      historyEvents.value = []
+      return
+    }
+    const loaded = await dashboardDB.events
+      .where('[accountId+time]')
+      .between([aid, range[0]], [aid, range[1]], true, true)
+      .toArray()
     if (seq !== historyQuerySeq) return
     historyEvents.value = loaded
     for (const event of loaded) {
@@ -443,6 +716,8 @@ export const useLiveDashboard = defineStore('LiveDashboard', () => {
   })
 
   return {
+    accountId,
+    backfilling,
     settings,
     notes,
     fans,
@@ -471,6 +746,7 @@ export const useLiveDashboard = defineStore('LiveDashboard', () => {
     pausePolling,
     resumePolling,
     reloadArchive,
+    clearLocalArchive,
     ingest,
     isRead,
     setRead,

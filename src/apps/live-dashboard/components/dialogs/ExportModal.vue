@@ -23,7 +23,6 @@ import { useMessage } from '@/shared/utils'
 
 import type { ExportFormat } from '../../core/archive'
 import {
-  clearArchive,
   countArchiveInRange,
   countByType,
   exportArchive,
@@ -72,8 +71,8 @@ const resolvedRange = computed<[number, number] | undefined>(() => {
 async function refreshPreview() {
   await dashboard.flushWrites()
   const [count, counts] = await Promise.all([
-    countArchiveInRange(resolvedRange.value),
-    countByType(),
+    countArchiveInRange(dashboard.accountId, resolvedRange.value),
+    countByType(dashboard.accountId),
   ])
   previewCount.value = count
   typeCounts.value = counts
@@ -98,7 +97,7 @@ async function handleExport() {
   busy.value = true
   try {
     await dashboard.flushWrites()
-    const count = await exportArchive(format.value, resolvedRange.value)
+    const count = await exportArchive(format.value, dashboard.accountId, resolvedRange.value)
     message.success(`已导出 ${count} 条记录（${format.value.toUpperCase()}）`)
     ui.exportOpen = false
   } catch (error) {
@@ -118,7 +117,7 @@ function handleImport() {
     onSelect: async ([file]) => {
       busy.value = true
       try {
-        const count = await importArchive(file)
+        const count = await importArchive(file, dashboard.accountId)
         await dashboard.reloadArchive()
         await refreshPreview()
         message.success(`已导入并恢复 ${count} 条历史记录`)
@@ -134,8 +133,7 @@ function handleImport() {
 async function handleClearAll() {
   busy.value = true
   try {
-    await clearArchive()
-    await dashboard.reloadArchive()
+    await dashboard.clearLocalArchive()
     await refreshPreview()
     message.success('本地事件已清空')
   } finally {

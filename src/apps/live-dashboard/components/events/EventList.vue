@@ -1,4 +1,5 @@
 <script setup lang="ts" generic="T extends { key: string }">
+import { Loader2, Radio, WifiOff } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { Button } from '@/shared/ui/button'
@@ -10,7 +11,13 @@ import { useLiveDashboard } from '../../store/useLiveDashboard'
  * anchor=bottom 时新消息在底部（弹幕），用户上翻后暂停跟随并提示新消息数；
  * anchor=top 时列表已按新到旧排序（付费面板）。
  */
-const props = defineProps<{ items: T[]; itemSize: number; anchor: 'top' | 'bottom' }>()
+const props = defineProps<{
+  items: T[]
+  itemSize: number
+  anchor: 'top' | 'bottom'
+  emptyText?: string
+  hasFilter?: boolean
+}>()
 defineSlots<{ default: (props: { item: T }) => unknown }>()
 
 const OVERSCAN = 6
@@ -180,6 +187,41 @@ watch(
   { immediate: true },
 )
 
+const hasActiveFilter = computed(() =>
+  Boolean(
+    props.hasFilter ||
+      dashboard.search.trim() ||
+      dashboard.userFilter ||
+      dashboard.onlyCurrentSession,
+  ),
+)
+
+const emptyState = computed(() => {
+  if (dashboard.historyRange) {
+    return { icon: null, text: '所选时间段暂无记录', spinning: false, retry: false }
+  }
+  if (hasActiveFilter.value) {
+    return { icon: null, text: '无匹配事件', spinning: false, retry: false }
+  }
+  if (dashboard.backfilling) {
+    return { icon: Loader2, text: '正在载入本场记录', spinning: true, retry: false }
+  }
+  const phase = dashboard.client.phase
+  if (phase === 'electing' || phase === 'connecting') {
+    return { icon: Loader2, text: '正在连接弹幕源', spinning: true, retry: false }
+  }
+  if (phase === 'reconnecting') {
+    return { icon: Loader2, text: '正在重连弹幕源', spinning: true, retry: false }
+  }
+  if (phase === 'error') {
+    return { icon: WifiOff, text: dashboard.client.lastError || '弹幕源连接失败', spinning: false, retry: true }
+  }
+  if (phase === 'connected' || dashboard.client.hasRemoteSource) {
+    return { icon: Radio, text: props.emptyText ?? '已连接，等待新事件', spinning: false, retry: false }
+  }
+  return { icon: null, text: '暂无事件', spinning: false, retry: false }
+})
+
 watch(
   () => dashboard.scrollTarget,
   async (key) => {
@@ -230,9 +272,26 @@ watch(
     </div>
     <div
       v-if="!items.length"
-      class="absolute inset-0 grid place-items-center text-muted-foreground text-[13px] pointer-events-none"
+      class="absolute inset-0 flex-col-center gap-2 px-4 text-center text-muted-foreground text-[13px] pointer-events-none"
     >
-      暂无事件
+      <div class="inline-flex items-center gap-1.5">
+        <component
+          :is="emptyState.icon"
+          v-if="emptyState.icon"
+          class="size-4 shrink-0"
+          :class="{ 'animate-spin': emptyState.spinning }"
+        />
+        <span>{{ emptyState.text }}</span>
+      </div>
+      <Button
+        v-if="emptyState.retry"
+        size="xs"
+        variant="outline"
+        class="pointer-events-auto"
+        @click="dashboard.client.reconnect()"
+      >
+        重新连接
+      </Button>
     </div>
     <Button
       v-if="!following"

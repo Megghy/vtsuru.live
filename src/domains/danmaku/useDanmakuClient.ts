@@ -184,13 +184,18 @@ export const useDanmakuClient = defineStore('DanmakuClient', () => {
     }
   }
 
+  function isInternalOpenLiveIntent(intent: SourceIntent | undefined) {
+    return intent?.type === 'openlive' && !intent.scope.startsWith('openlive:external:')
+  }
+
   async function initOpenlive(auth?: AuthInfo) {
     return activateIntent(createOpenLiveIntent(auth))
   }
 
   async function ensureOpenlive(options: { connect?: boolean } = {}) {
-    if (connected.value) return useDanmakuClient()
-    const intent = currentIntent ?? createOpenLiveIntent()
+    const intent =
+      !currentIntent || isInternalOpenLiveIntent(currentIntent) ? createOpenLiveIntent() : currentIntent
+    if (connected.value && currentIntent?.scope === intent.scope) return useDanmakuClient()
     return activateIntent(intent, false, options.connect !== false)
   }
 

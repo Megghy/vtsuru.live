@@ -1,10 +1,15 @@
 import type { EventModel } from '@/api/client-types'
+import type { DanmakuModel } from '@/api/generated/model'
 import { EventDataTypes } from '@/api/generated/model'
+import { AVATAR_URL } from '@/shared/config'
+import { normalizeEmojiUrl } from '@/shared/utils/danmakuEmoji'
 
 /** 中控台内部统一事件：来源字段归一化 + 已读标记，本地库与内存列表共用 */
 export interface DashboardEvent {
   /** 稳定事件 ID，重连/跨标签页重放时用于去重 */
   key: string
+  /** 所属 VTsuru 账号 ID，用于本地库跨账号与 ?as= 模拟隔离 */
+  accountId?: number
   type: EventDataTypes
   /** Unix 毫秒 */
   time: number
@@ -128,11 +133,63 @@ export function panelOf(type: EventDataTypes): 'danmaku' | 'sc' | 'gift' | 'inte
   return 'danmaku'
 }
 
+export const SERVER_BACKFILL_KEY_PREFIX = 'live:'
+
+export function isServerBackfillKey(key: string) {
+  return key.startsWith(SERVER_BACKFILL_KEY_PREFIX)
+}
+
+export function scopeEventKey(rawKey: string, accountId?: number): string {
+  if (!accountId || accountId <= 0) return rawKey
+  const stripped = rawKey.replace(/^acc:\d+:/, '')
+  if (isServerBackfillKey(stripped)) {
+    const rest = stripped.slice(SERVER_BACKFILL_KEY_PREFIX.length).replace(/^acc:\d+:/, '')
+    return `${SERVER_BACKFILL_KEY_PREFIX}acc:${accountId}:${rest}`
+  }
+  return `acc:${accountId}:${stripped}`
+}
+
+export function inferGuardLevelFromMsg(msg?: string | null): number {
+  const text = msg?.trim()
+  if (text === '总督') return 1
+  if (text === '提督') return 2
+  if (text === '舰长') return 3
+  return 0
+}
+
+/** 跨来源语义指纹：用于服务端本场回填与本地缓存/实时推送事件去重 */
+export function eventFingerprint(
+  event: Pick<DashboardEvent, 'type' | 'time' | 'uid' | 'ouid' | 'uname' | 'msg' | 'emoji' | 'price' | 'num'>,
+): string {
+  const sec = Math.floor(event.time / 1000)
+  const actor =
+    event.uid > 0 ? `u:${event.uid}` : event.ouid ? `o:${event.ouid.toLowerCase()}` : `n:${event.uname.trim()}`
+  if (event.type === EventDataTypes.Enter || event.type === EventDataTypes.Follow) {
+    return `${event.type}|${sec}|${actor}`
+  }
+  if (event.type === EventDataTypes.Like) {
+    return `${event.type}|${sec}|${actor}|${event.num || 0}`
+  }
+  if (event.type === EventDataTypes.Message) {
+    const content = event.emoji
+      ? `e:${normalizeEmojiUrl(event.emoji) ?? event.emoji.trim()}`
+      : `t:${event.msg.trim()}`
+    return `${event.type}|${sec}|${actor}|${content}`
+  }
+  const cents = Math.round(Math.max(0, event.price) * 100)
+  if (event.type === EventDataTypes.SC) {
+    return `${event.type}|${sec}|${actor}|t:${event.msg.trim()}|${cents}`
+  }
+  return `${event.type}|${sec}|${actor}|t:${event.msg.trim()}|${cents}|${event.num || 0}`
+}
+
 /** 来源边界归一化：开放平台 timestamp 为秒，直连为毫秒 */
-export function normalizeEvent(event: EventModel): DashboardEvent {
+export function normalizeEvent(event: EventModel, accountId?: number): DashboardEvent {
   const time = event.time < 1e12 ? event.time * 1000 : event.time
+  const rawKey = event.eventId ?? `${event.type}:${event.ouid || event.uid}:${time}:${event.msg}:${event.num}`
   return {
-    key: event.eventId ?? `${event.type}:${event.ouid || event.uid}:${time}:${event.msg}:${event.num}`,
+    key: scopeEventKey(rawKey, accountId),
+    ...(accountId && accountId > 0 ? { accountId } : {}),
     type: event.type,
     time,
     uid: event.uid,
@@ -154,6 +211,67 @@ export function normalizeEvent(event: EventModel): DashboardEvent {
     read: false,
     deleted: false,
   }
+}
+
+/** 服务端场次详情 DanmakuModel 归一化：与实时事件共享渲染与去重结构 */
+export function normalizeServerDanmaku(
+  danmaku: DanmakuModel,
+  liveId: string,
+  occurrence = 0,
+  accountId?: number,
+): DashboardEvent {
+  const time = danmaku.time < 1e12 ? danmaku.time * 1000 : danmaku.time
+  const uid = danmaku.uId && danmaku.uId > 0 ? danmaku.uId : 0
+  const ouid = danmaku.ouId?.trim() ?? ''
+  const rawMsg = danmaku.msg ?? ''
+  const emoji =
+    danmaku.type === EventDataTypes.Message && danmaku.isEmoji
+      ? (normalizeEmojiUrl(rawMsg) ?? undefined)
+      : undefined
+  const msg = emoji ? '' : rawMsg
+  const base: Omit<DashboardEvent, 'key'> = {
+    ...(accountId && accountId > 0 ? { accountId } : {}),
+    type: danmaku.type,
+    time,
+    uid,
+    ouid,
+    uname: danmaku.uName,
+    uface: uid > 0 ? `${AVATAR_URL}${uid}` : '',
+    msg,
+    emoji,
+    price: Math.max(0, danmaku.price ?? 0),
+    num: danmaku.num ?? 1,
+    guardLevel: danmaku.type === EventDataTypes.Guard ? inferGuardLevelFromMsg(rawMsg) : 0,
+    medalLevel: 0,
+    medalName: '',
+    medalWearing: false,
+    mysteryBoxName: danmaku.mysteryBoxName ?? undefined,
+    mysteryBoxPrice: danmaku.mysteryBoxPrice ?? undefined,
+    read: false,
+    deleted: false,
+  }
+  const fp = eventFingerprint(base)
+  return {
+    ...base,
+    key: scopeEventKey(`${SERVER_BACKFILL_KEY_PREFIX}${liveId}:${fp}:${occurrence}`, accountId),
+  }
+}
+
+export function normalizeServerDanmakuList(
+  danmakus: readonly DanmakuModel[],
+  liveId: string,
+  accountId?: number,
+): DashboardEvent[] {
+  const seen = new Map<string, number>()
+  return danmakus.map((danmaku) => {
+    const draft = normalizeServerDanmaku(danmaku, liveId, 0, accountId)
+    const fp = eventFingerprint(draft)
+    const count = seen.get(fp) ?? 0
+    seen.set(fp, count + 1)
+    return count === 0
+      ? draft
+      : { ...draft, key: scopeEventKey(`${SERVER_BACKFILL_KEY_PREFIX}${liveId}:${fp}:${count}`, accountId) }
+  })
 }
 
 /** 用户身份：直连有 uid，开放平台只有 ouid */

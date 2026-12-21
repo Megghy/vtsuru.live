@@ -20,7 +20,7 @@ import { Switch } from '@/shared/ui/switch'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { useMessage } from '@/shared/utils'
 
-import { clearArchive, countByType } from '../../core/archive'
+import { countByType } from '../../core/archive'
 import type { ToolbarStatOption } from '../../store/settings'
 import { DEFAULT_TOOLBAR_ORDER, TOOLBAR_STAT_OPTIONS } from '../../store/settings'
 import { useDashboardUi } from '../../store/ui'
@@ -34,7 +34,7 @@ const counts = ref<{ label: string; count: number }[]>([])
 
 async function refreshCounts() {
   await dashboard.flushWrites()
-  counts.value = await countByType()
+  counts.value = await countByType(dashboard.accountId)
 }
 
 watch(
@@ -74,8 +74,7 @@ function exportNotes() {
 }
 
 async function clearAll() {
-  await clearArchive()
-  await dashboard.reloadArchive()
+  await dashboard.clearLocalArchive()
   await refreshCounts()
   message.success('本地事件已清空')
 }

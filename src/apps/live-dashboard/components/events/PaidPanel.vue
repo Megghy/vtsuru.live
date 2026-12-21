@@ -71,6 +71,12 @@ const readFilter = computed({
 const readFilterLabel = computed(() =>
   readFilter.value === 'unread' ? '未读' : readFilter.value === 'read' ? '已读' : '',
 )
+const hasPanelFilter = computed(
+  () =>
+    readFilter.value !== 'all' ||
+    dashboard.settings.hideRead ||
+    (props.panel === 'gift' && (giftTypeFilter.value !== 'all' || dashboard.settings.giftMinPrice > 0)),
+)
 
 function markAllRead() {
   dashboard.setRead(
@@ -242,6 +248,8 @@ function saveLongImage() {
           :items="filteredItems"
           :item-size="panel === 'sc' ? 96 : 56"
           anchor="top"
+          :empty-text="panel === 'sc' ? '已连接，暂无醒目留言' : '已连接，暂无礼物记录'"
+          :has-filter="hasPanelFilter"
         >
           <template #default="{ item }">
             <PaidCard :event="item" />

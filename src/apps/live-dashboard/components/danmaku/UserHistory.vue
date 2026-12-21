@@ -20,14 +20,14 @@ const history = ref<DashboardEvent[]>()
 let requestSeq = 0
 
 watch(
-  () => props.event.key,
-  async (key) => {
+  () => [props.event.key, dashboard.accountId] as const,
+  async ([key, accountId]) => {
     const seq = ++requestSeq
     const targetEvent = props.event
     history.value = undefined
     await dashboard.flushWrites()
     if (seq !== requestSeq || props.event.key !== key) return
-    const rows = await queryUserHistory(targetEvent)
+    const rows = await queryUserHistory(targetEvent, accountId)
     if (seq !== requestSeq) return
     history.value = rows
   },

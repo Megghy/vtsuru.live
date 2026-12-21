@@ -384,4 +384,37 @@ describe('useDanmakuClient event sharing', () => {
     expect(startMock).toHaveBeenCalledTimes(2)
     warnSpy.mockRestore()
   })
+
+  it('switches internal openlive intent when ensureOpenlive is called after account switch', async () => {
+    const store = await createStore()
+    await initUpstream(store)
+    expect(startMock).toHaveBeenCalledTimes(1)
+
+    // 同账号再次 ensureOpenlive 复用现有连接
+    await store.ensureOpenlive()
+    expect(startMock).toHaveBeenCalledTimes(1)
+
+    // 切换账号（如 ?as= 模拟）后重新建立新账号作用域的连接
+    account.value = { id: 2002 }
+    const switchPromise = store.ensureOpenlive()
+    await vi.advanceTimersByTimeAsync(600)
+    await switchPromise
+
+    expect(stopMock).toHaveBeenCalledTimes(1)
+    expect(startMock).toHaveBeenCalledTimes(2)
+    expect(store.connected).toBe(true)
+  })
+
+  it('keeps existing direct connection when ensureOpenlive is called', async () => {
+    const store = await createStore()
+    const starting = store.initDirect({ roomId: 1, tokenUserId: 2, token: 'initial', buvid: 'buvid' })
+    await vi.advanceTimersByTimeAsync(600)
+    await starting
+    expect(startMock).toHaveBeenCalledTimes(1)
+
+    account.value = { id: 2002 }
+    await store.ensureOpenlive()
+    expect(startMock).toHaveBeenCalledTimes(1)
+    expect(store.danmakuClient).toMatchObject({ authInfo: { token: 'initial' } })
+  })
 })

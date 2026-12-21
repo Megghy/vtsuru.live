@@ -82,6 +82,12 @@ function onResized({ panes }: { panes: { size: number }[] }) {
             :items="part === 'main' ? dashboard.danmakuList : dashboard.interactionList"
             :item-size="part === 'main' ? 64 : 28"
             anchor="bottom"
+            :empty-text="part === 'main' ? '已连接，等待新弹幕' : '已连接，等待进场与点赞'"
+            :has-filter="
+              part === 'main'
+                ? dashboard.questionOnly || dashboard.settings.hideRead
+                : dashboard.settings.hideRead
+            "
           >
             <template #default="{ item }">
               <DanmakuRow

@@ -18,6 +18,7 @@ import { saveAs } from 'file-saver'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
+import { useAccount } from '@/api/account'
 import { getLiveDanmakuSentiment, type LiveDanmakuSentimentReport } from '@/api/ai-tools'
 import type { DanmakuModel } from '@/api/client-types'
 import { getApiLiveRanking } from '@/api/generated/live/live'
@@ -48,6 +49,8 @@ const props = defineProps<{
   live: ResponseLiveInfoModel
   danmakus: DanmakuModel[]
 }>()
+
+const account = useAccount()
 
 const rankingList = ref<ResponseLiveRankingEntryModel[]>([])
 const isRankingLoading = ref(false)
@@ -284,9 +287,9 @@ onMounted(() => {
   void loadLocalMarkers()
 })
 watch(
-  () => props.live.liveId,
-  () => {
-    void fetchRanking()
+  () => [props.live.liveId, account.value.id] as const,
+  ([liveId], [prevLiveId]) => {
+    if (liveId !== prevLiveId) void fetchRanking()
     void loadLocalMarkers()
   },
 )
@@ -300,16 +303,26 @@ const includeAutoSc = ref(true)
 const includeAutoGuard = ref(false)
 const offsetAdjustSec = ref(0)
 
+let markerLoadSeq = 0
+
 async function loadLocalMarkers() {
+  const seq = ++markerLoadSeq
   const start = Number(props.live.startAt) || 0
-  if (!start) {
+  const accountId = account.value.id
+  if (!start || accountId <= 0) {
     localMarkers.value = []
     return
   }
   const end = props.live.isFinish ? Number(props.live.stopAt) || start + 86400_000 : Date.now()
   try {
-    localMarkers.value = await dashboardDB.markers.where('time').between(start, end, true, true).sortBy('time')
+    const loaded = await dashboardDB.markers
+      .where('[accountId+time]')
+      .between([accountId, start], [accountId, end], true, true)
+      .toArray()
+    if (seq !== markerLoadSeq) return
+    localMarkers.value = loaded
   } catch {
+    if (seq !== markerLoadSeq) return
     localMarkers.value = []
   }
 }
