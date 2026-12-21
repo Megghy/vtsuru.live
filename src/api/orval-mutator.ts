@@ -6,7 +6,6 @@ import {
   QueryGetAPI,
   QueryPatchAPI,
   QueryPostAPIWithParams,
-  type QueryParams,
   type QueryRequestOptions,
 } from './query'
 
@@ -30,13 +29,9 @@ function headerTuples(headers?: HeadersInit): [string, string][] | undefined {
   return entries.length ? entries : undefined
 }
 
-function splitUrl(url: string): { endpoint: string; params: QueryParams } {
+function splitUrl(url: string): { endpoint: string; params: URLSearchParams } {
   const parsed = new URL(toFullUrl(url))
-  const params: Record<string, string> = {}
-  parsed.searchParams.forEach((value, key) => {
-    params[key] = value
-  })
-  return { endpoint: `${parsed.origin}${parsed.pathname}`, params }
+  return { endpoint: `${parsed.origin}${parsed.pathname}`, params: parsed.searchParams }
 }
 
 function parseBody(init?: RequestInit): unknown {

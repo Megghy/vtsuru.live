@@ -86,17 +86,23 @@ export const useNotificationStore = defineStore('notification', () => {
     throw new Error(result.message)
   }
 
+  const READ_BATCH_SIZE = 50
+
   async function markRead(ids: string[]) {
-    if (!ids.length) return
+    const uniqueIds = [...new Set(ids.filter(Boolean))]
+    if (!uniqueIds.length) return
 
-    const result = await postApiNotificationRead({ id: ids as any })
-    if (result.code !== 200) {
-      throw new Error(result.message)
+    for (let i = 0; i < uniqueIds.length; i += READ_BATCH_SIZE) {
+      const batch = uniqueIds.slice(i, i + READ_BATCH_SIZE)
+      const result = await postApiNotificationRead({ id: batch })
+      if (result.code !== 200) {
+        throw new Error(result.message)
+      }
+
+      const batchSet = new Set(batch)
+      unread.value = unread.value.filter((n) => !batchSet.has(n.id))
+      latest.value = latest.value.map((n) => (batchSet.has(n.id) ? { ...n, isReaded: true } : n))
     }
-
-    const idSet = new Set(ids)
-    unread.value = unread.value.filter((n) => !idSet.has(n.id))
-    latest.value = latest.value.map((n) => (idSet.has(n.id) ? { ...n, isReaded: true } : n))
   }
 
   async function updateUnread() {

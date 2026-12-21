@@ -55,10 +55,11 @@ describe('useQuestionDisplayOBS', () => {
     expect(obs.state.value).toBe('ready')
     expect(querySpy).toHaveBeenCalledWith(
       QUESTION_DISPLAY_OBS_ENDPOINTS.snapshot,
-      { id: '42' },
+      expect.any(URLSearchParams),
       undefined,
       expect.anything(),
     )
+    expect((querySpy.mock.calls[0][1] as URLSearchParams).get('id')).toBe('42')
   })
 
   it('有 token 时首次 refresh 成功拉取快照并设为 ready', async () => {

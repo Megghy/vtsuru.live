@@ -52,7 +52,13 @@ vi.mock('@/api/auth', () => ({
   getActiveAuthToken: () => authState.cookie?.cookie || authState.demoToken || undefined,
 }))
 
-import { DEMO_READ_ONLY_HEADER, QueryGetAPI, QueryRequestError, registerDemoReadOnlyHandler } from '../query'
+import {
+  DEMO_READ_ONLY_HEADER,
+  QueryGetAPI,
+  QueryPostAPIWithParams,
+  QueryRequestError,
+  registerDemoReadOnlyHandler,
+} from '../query'
 
 const MAIN = 'https://api.vtsuru.suki.club/api/point/get-orders'
 const FAILOVER = 'https://failover-api.vtsuru.suki.club/api/point/get-orders'
@@ -195,5 +201,24 @@ describe('QueryGetAPI failover', () => {
 
     await expect(QueryGetAPI(MAIN)).rejects.toBeInstanceOf(QueryRequestError)
     expect(onBlocked).toHaveBeenCalledWith('当前为演示模式，注册后可保存修改')
+  })
+
+  it('QueryPostAPIWithParams 保留 URLSearchParams 中的重复键', async () => {
+    let requestedUrl = ''
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        requestedUrl = String(input)
+        return jsonResponse({ code: 200, message: 'ok', data: 3 })
+      }),
+    )
+
+    const params = new URLSearchParams()
+    params.append('id', 'a')
+    params.append('id', 'b')
+    params.append('id', 'c')
+    await QueryPostAPIWithParams('https://api.vtsuru.suki.club/api/notification/read', params)
+
+    expect(requestedUrl).toBe('https://api.vtsuru.suki.club/api/notification/read?id=a&id=b&id=c')
   })
 })

@@ -106,12 +106,13 @@ describe('useQuestionBox store', () => {
       await store.addTag('新话题')
       expect(postSpy).toHaveBeenCalledWith(
         expect.stringContaining('add-tag'),
-        expect.objectContaining({ tag: '新话题' }),
+        expect.any(URLSearchParams),
         undefined,
         'application/json',
         undefined,
         expect.anything(),
       )
+      expect((postSpy.mock.calls[0][1] as URLSearchParams).get('tag')).toBe('新话题')
     })
 
     it('delTag 正确调用 POST delete-tag', async () => {
@@ -121,12 +122,13 @@ describe('useQuestionBox store', () => {
       await store.delTag('旧话题')
       expect(postSpy).toHaveBeenCalledWith(
         expect.stringContaining('delete-tag'),
-        expect.objectContaining({ tag: '旧话题' }),
+        expect.any(URLSearchParams),
         undefined,
         'application/json',
         undefined,
         expect.anything(),
       )
+      expect((postSpy.mock.calls[0][1] as URLSearchParams).get('tag')).toBe('旧话题')
     })
 
     it('changeTagVisiable 正确调用 POST update-tag-visible', async () => {
@@ -136,12 +138,15 @@ describe('useQuestionBox store', () => {
       await store.changeTagVisiable('话题A', false)
       expect(postSpy).toHaveBeenCalledWith(
         expect.stringContaining('update-tag-visible'),
-        expect.objectContaining({ tag: '话题A', visiable: 'false' }),
+        expect.any(URLSearchParams),
         undefined,
         'application/json',
         undefined,
         expect.anything(),
       )
+      const params = postSpy.mock.calls[0][1] as URLSearchParams
+      expect(params.get('tag')).toBe('话题A')
+      expect(params.get('visiable')).toBe('false')
     })
 
     it('reply 正确调用 POST reply 且字段为 message', async () => {

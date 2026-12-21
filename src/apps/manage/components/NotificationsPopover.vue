@@ -28,6 +28,7 @@ const notificationStore = useNotificationStore()
 
 const popoverOpen = ref(false)
 const loading = ref(false)
+const markingAllRead = ref(false)
 
 function resolveOpenUrl(item: any): string | undefined {
   const openUrl = item?.extra?.openUrl
@@ -64,12 +65,16 @@ async function onPopoverUpdate(show: boolean) {
 }
 
 async function markAllRead() {
+  if (markingAllRead.value) return
+  const ids = notificationStore.unread.map((n) => n.id)
+  if (!ids.length) return
+  markingAllRead.value = true
   try {
-    const ids = notificationStore.unread.map((n) => n.id)
-    if (!ids.length) return
     await notificationStore.markRead(ids)
   } catch (err) {
     message.error(err instanceof Error ? err.message : '操作失败')
+  } finally {
+    markingAllRead.value = false
   }
 }
 
@@ -199,7 +204,7 @@ watch(
           size="xs"
           variant="ghost"
           class="text-muted-foreground"
-          :disabled="notificationStore.unreadCount === 0"
+          :disabled="notificationStore.unreadCount === 0 || markingAllRead"
           @click.stop="markAllRead"
         >
           全部已读
