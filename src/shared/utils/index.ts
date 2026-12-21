@@ -14,6 +14,7 @@ import { getVtsuruApiUrl } from '@/shared/config'
 import { syncThemeHintToStorage } from '@/shared/config/theme/hint'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { Button } from '@/shared/ui/button'
+import { isSafeHttpUrl } from '@/shared/utils/songMedia'
 import FiveSingIcon from '@/assets/svgs/fivesing.svg'
 import NeteaseIcon from '@/assets/svgs/netease.svg'
 
@@ -266,7 +267,9 @@ if (typeof window !== 'undefined') {
 }
 
 export function NavigateToNewTab(url: string) {
-  window.open(url, '_blank')
+  const safeUrl = isSafeHttpUrl(url)
+  if (!safeUrl) return
+  window.open(safeUrl, '_blank', 'noopener,noreferrer')
 }
 
 function copyWithExecCommand(text: string) {
@@ -498,7 +501,7 @@ export function GetPlayButton(song: ResponseSongModel) {
           size: 'xs',
           class: 'gap-1 px-2 border-[#00BBB3] text-[#00BBB3] hover:bg-[#00BBB3]/10 hover:text-[#00BBB3]',
           title: '在5sing打开',
-          onClick: () => window.open(`http://5sing.kugou.com/bz/${song.id}.html`),
+          onClick: () => window.open(`http://5sing.kugou.com/bz/${song.id}.html`, '_blank', 'noopener,noreferrer'),
         },
         () => [h(FiveSingIcon, { class: 'svg-icon fivesing !size-3.5' }), '5sing'],
       )
@@ -511,12 +514,13 @@ export function GetPlayButton(song: ResponseSongModel) {
           size: 'xs',
           class: 'gap-1 px-2 border-[#C20C0C] text-[#C20C0C] hover:bg-[#C20C0C]/10 hover:text-[#C20C0C]',
           title: '在网易云打开',
-          onClick: () => window.open(`https://music.163.com/#/song?id=${song.id}`),
+          onClick: () => window.open(`https://music.163.com/#/song?id=${song.id}`, '_blank', 'noopener,noreferrer'),
         },
         () => [h(NeteaseIcon, { class: 'svg-icon netease !size-3.5' }), '网易云'],
       )
-    case SongPlatform.Custom:
-      return song.url
+    case SongPlatform.Custom: {
+      const safeCustomUrl = isSafeHttpUrl(song.url)
+      return safeCustomUrl
         ? h(
             Button,
             {
@@ -524,11 +528,12 @@ export function GetPlayButton(song: ResponseSongModel) {
               size: 'xs',
               class: 'gap-1 px-2 border-muted-foreground/30 text-foreground hover:bg-muted',
               title: '打开链接',
-              onClick: () => window.open(song.url),
+              onClick: () => window.open(safeCustomUrl, '_blank', 'noopener,noreferrer'),
             },
             () => [h(SquareArrowForward24Filled, { class: '!size-3.5' }), '打开链接'],
           )
         : null
+    }
   }
 }
 

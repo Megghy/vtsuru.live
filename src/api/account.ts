@@ -132,8 +132,12 @@ const inFlightGetSelf = new Map<string, Promise<ResponseAccountInfo | undefined>
 const inFlightRefreshCookie = new Map<string, Promise<void>>()
 let isHandlingUnauthorized = false
 
-export async function GetSelfAccount(token?: string): Promise<ResponseAccountInfo | undefined> {
-  const flightKey = token ?? '__cookie__'
+export async function GetSelfAccount(
+  token?: string,
+  options?: { persistCookie?: boolean },
+): Promise<ResponseAccountInfo | undefined> {
+  const persistCookie = options?.persistCookie ?? true
+  const flightKey = `${token ?? '__cookie__'}|${persistCookie ? '1' : '0'}`
   const existing = inFlightGetSelf.get(flightKey)
   if (existing) return existing
 
@@ -168,9 +172,12 @@ export async function GetSelfAccount(token?: string): Promise<ResponseAccountInf
             await whenPersistedReady(cookie)
             if (requestEpoch !== authSessionEpoch) return undefined
           }
-          const needsTokenPersist = Boolean(token && (!cookie.value?.cookie || cookie.value.cookie !== token))
+          const needsTokenPersist = Boolean(persistCookie && token && (!cookie.value?.cookie || cookie.value.cookie !== token))
           const needsDailyRefresh = Boolean(
-            cookie.value?.cookie && !cookie.value.staticToken && !isSameDay(new Date(), cookie.value.refreshDate ?? 0),
+            persistCookie &&
+              cookie.value?.cookie &&
+              !cookie.value.staticToken &&
+              !isSameDay(new Date(), cookie.value.refreshDate ?? 0),
           )
           // 显式 token 登录时先确保凭据写入 cookie，再原子发布 ACCOUNT 与结束加载态，避免工作台携带空/旧凭据发请求
           if (needsTokenPersist) {
@@ -190,7 +197,9 @@ export async function GetSelfAccount(token?: string): Promise<ResponseAccountInf
             isLoadingAccount.value = false
             return undefined
           }
-          await persistedRemoveItem('JWT_Token')
+          if (persistCookie || !token) {
+            await persistedRemoveItem('JWT_Token')
+          }
           if (requestEpoch !== authSessionEpoch) return undefined
           if (!token && !isHandlingUnauthorized) {
             authSessionEpoch += 1

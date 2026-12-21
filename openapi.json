@@ -47064,7 +47064,7 @@
             "$ref": "#/components/schemas/ShippingAddressInfo"
           },
           "goods": {
-            "$ref": "#/components/schemas/ResponsePointGoodsModel"
+            "$ref": "#/components/schemas/ResponseUserOrderPointGoodsModel"
           },
           "status": {
             "$ref": "#/components/schemas/PointOrderStatus"
@@ -54662,6 +54662,200 @@
           },
           "enableGiftCatalog": {
             "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResponseUserOrderPointGoodsModel": {
+        "required": [
+          "id",
+          "name",
+          "price",
+          "originalPrice",
+          "isOnDiscount",
+          "salePhase",
+          "tags",
+          "images",
+          "status",
+          "type",
+          "isPinned",
+          "isAllowRebuy",
+          "maxBuyCount",
+          "createAt",
+          "embedCollectUrl",
+          "canFreeBuy",
+          "hasGuardFreePrivilege",
+          "allowGuardLevel",
+          "grantOnly",
+          "showGrantOnlyInShop",
+          "previews",
+          "purchasedCount",
+          "soldCount",
+          "hasPurchased",
+          "canPurchase"
+        ],
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "nullable": true
+          },
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "price": {
+            "type": "number",
+            "format": "double"
+          },
+          "originalPrice": {
+            "type": "number",
+            "format": "double"
+          },
+          "saleStartTime": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "saleEndTime": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "discountPrice": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "discountStartTime": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "discountEndTime": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "isOnDiscount": {
+            "type": "boolean"
+          },
+          "salePhase": {
+            "$ref": "#/components/schemas/GoodsSalePhase"
+          },
+          "categoryId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "status": {
+            "$ref": "#/components/schemas/GoodsStatus"
+          },
+          "type": {
+            "$ref": "#/components/schemas/GoodsTypes"
+          },
+          "isPinned": {
+            "type": "boolean"
+          },
+          "isAllowRebuy": {
+            "type": "boolean"
+          },
+          "maxBuyCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxSubItemSelections": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "createAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "collectUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "embedCollectUrl": {
+            "type": "boolean"
+          },
+          "serviceConfig": {
+            "$ref": "#/components/schemas/ServiceConfigData"
+          },
+          "canFreeBuy": {
+            "type": "boolean"
+          },
+          "hasGuardFreePrivilege": {
+            "type": "boolean"
+          },
+          "allowGuardLevel": {
+            "$ref": "#/components/schemas/GuardLevel"
+          },
+          "grantOnly": {
+            "type": "boolean"
+          },
+          "showGrantOnlyInShop": {
+            "type": "boolean"
+          },
+          "cover": {
+            "$ref": "#/components/schemas/APIFileModel"
+          },
+          "previews": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResponseGoodsPreviewModel"
+            }
+          },
+          "purchasedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "soldCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hasPurchased": {
+            "type": "boolean"
+          },
+          "canPurchase": {
+            "type": "boolean"
+          },
+          "cannotPurchaseReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "subItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResponseSubPointGoodsModel"
+            },
+            "nullable": true
           }
         },
         "additionalProperties": false

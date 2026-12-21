@@ -7,8 +7,8 @@
  */
 import type { GoodsTypes } from './goodsTypes'
 import type { PointOrderStatus } from './pointOrderStatus'
-import type { ResponsePointGoodsModel } from './responsePointGoodsModel'
 import type { ResponseSelectedSubItemOrderInfo } from './responseSelectedSubItemOrderInfo'
+import type { ResponseUserOrderPointGoodsModel } from './responseUserOrderPointGoodsModel'
 import type { ServiceOrderData } from './serviceOrderData'
 import type { ShippingAddressInfo } from './shippingAddressInfo'
 import type { VirtualAttachmentModel } from './virtualAttachmentModel'
@@ -21,7 +21,7 @@ export interface ResponsePointOrder2UserModel {
   streamerName?: string | null
   type: GoodsTypes
   address?: ShippingAddressInfo
-  goods: ResponsePointGoodsModel
+  goods: ResponseUserOrderPointGoodsModel
   status: PointOrderStatus
   /** @nullable */
   remark?: string | null

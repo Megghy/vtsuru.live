@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import { isSafeHttpUrl } from '@/shared/utils/songMedia'
+
 import BlockCard from '../../BlockCard.vue'
 
 const props = defineProps<{ blockProps: unknown; userInfo?: unknown; biliInfo?: unknown }>()
@@ -12,7 +14,12 @@ const propsObj = computed<Record<string, any>>(() => {
       : {}
   return o
 })
-const items = computed(() => (Array.isArray(propsObj.value.items) ? propsObj.value.items : []))
+const items = computed(() =>
+  (Array.isArray(propsObj.value.items) ? propsObj.value.items : []).flatMap((it: any) => {
+    const url = typeof it?.url === 'string' ? isSafeHttpUrl(it.url) : undefined
+    return url ? [{ ...it, url }] : []
+  }),
+)
 const framed = computed(() => (typeof propsObj.value.framed === 'boolean' ? propsObj.value.framed : true))
 const backgrounded = computed(() =>
   typeof propsObj.value.backgrounded === 'boolean' ? propsObj.value.backgrounded : true,

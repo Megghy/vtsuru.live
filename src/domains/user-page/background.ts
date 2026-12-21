@@ -5,6 +5,7 @@ import { getShadcnCssVars } from '@/shared/config/theme/shadcn'
 import { buildSiteTokens } from '@/shared/config/theme/tokens'
 import { transformImageUrl } from '@/shared/services/imageTransform'
 import { hexToRgba } from '@/shared/utils'
+import { toSafeCssUrlValue } from '@/shared/utils/songMedia'
 
 import type {
   PageBackgroundBlurMode,
@@ -379,7 +380,7 @@ export function resolvePageBackgroundImageUrl(bg: ResolvedPageBackground | null 
 
 export function getPageBackgroundCssVars(bg: ResolvedPageBackground, effectiveIsDark: boolean) {
   const img = resolvePageBackgroundImageUrl(bg)
-  const safeUrl = img ? img.replaceAll('"', '\\"') : ''
+  const safeUrl = toSafeCssUrlValue(img)
 
   const blurPx = bg.blurMode === 'none' ? 0 : bg.blurPx
 

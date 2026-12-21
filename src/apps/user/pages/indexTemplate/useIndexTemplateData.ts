@@ -6,6 +6,7 @@ import { getApiUserIndexGet } from '@/api/generated/user-index/user-index'
 import type { BiliProfile } from '@/domains/user-page/types'
 import { toast } from '@/shared/utils'
 import { formatBiliLiveReserveTime } from '@/shared/utils/formatBiliLiveReserve'
+import { isSafeHttpUrl } from '@/shared/utils/songMedia'
 
 export interface IndexTemplateProps {
   userInfo: ResponseUserInfo | undefined
@@ -112,7 +113,10 @@ export function useIndexTemplateData(props: IndexTemplateProps) {
   })
 
   const orderedLinks = computed<[string, string][]>(() => {
-    const entries = Object.entries(indexInfo.value.links || {})
+    const entries = Object.entries(indexInfo.value.links || {}).flatMap(([key, rawUrl]) => {
+      const safeUrl = isSafeHttpUrl(rawUrl)
+      return safeUrl ? ([[key, safeUrl]] as [string, string][]) : []
+    })
     const order = indexInfo.value.linkOrder?.length
       ? indexInfo.value.linkOrder
       : isOwner.value
@@ -165,7 +169,9 @@ export function useIndexTemplateData(props: IndexTemplateProps) {
   )
 
   function navigate(url: string) {
-    window.open(url, '_blank', 'noopener,noreferrer')
+    const safeUrl = isSafeHttpUrl(url)
+    if (!safeUrl) return
+    window.open(safeUrl, '_blank', 'noopener,noreferrer')
   }
 
   return {

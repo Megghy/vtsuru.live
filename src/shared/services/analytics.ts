@@ -3,6 +3,7 @@ import type { RouteLocationNormalized } from 'vue-router'
 
 import type { ResponseAccountInfo } from '@/api/generated/model'
 import { isTauri } from '@/shared/config'
+import { isObsRoutePath } from '@/shared/utils/network'
 
 const POSTHOG_KEY =
   import.meta.env.VITE_POSTHOG_KEY?.trim() || 'phc_xoWy9iMXuhtqNAiw6hguyrjvGmy9KnXXSAWZpWBdpS76'
@@ -10,6 +11,37 @@ const POSTHOG_HOST = import.meta.env.VITE_POSTHOG_HOST?.trim() || 'https://us.i.
 const UMAMI_SCRIPT_URL = import.meta.env.VITE_UMAMI_SCRIPT_URL?.trim() || ''
 const UMAMI_WEBSITE_ID = import.meta.env.VITE_UMAMI_WEBSITE_ID?.trim() || ''
 const ATTRIBUTION_STORAGE_KEY = 'vtsuru_growth_attribution_v1'
+const SENSITIVE_QUERY_PARAMS = new Set(['token', 'access_token', 'refresh_token', 'id_token', 'jwt', 'key', 'api_key', 'apikey', 'as', 'auth', 'secret'])
+
+export function sanitizeAnalyticsUrl(rawUrl: string): string {
+  if (!rawUrl) return ''
+  try {
+    const base = typeof window !== 'undefined' ? window.location.origin : 'https://vtsuru.live'
+    const parsed = new URL(rawUrl, base)
+    if (isObsRoutePath(parsed.pathname)) {
+      return `${parsed.origin}${parsed.pathname}`
+    }
+    const keysToDelete: string[] = []
+    parsed.searchParams.forEach((_value, key) => {
+      if (SENSITIVE_QUERY_PARAMS.has(key.toLowerCase())) keysToDelete.push(key)
+    })
+    for (const key of keysToDelete) parsed.searchParams.delete(key)
+    return parsed.toString()
+  } catch {
+    return ''
+  }
+}
+
+function sanitizePostHogEvent<T extends { properties?: Record<string, unknown> } | null>(event: T): T {
+  if (!event?.properties) return event
+  for (const field of ['$current_url', '$initial_current_url', '$referrer', '$initial_referrer']) {
+    const value = event.properties[field]
+    if (typeof value === 'string') {
+      event.properties[field] = sanitizeAnalyticsUrl(value)
+    }
+  }
+  return event
+}
 
 interface UmamiTracker {
   track: (event?: string | Record<string, unknown>, data?: Record<string, unknown>) => void
@@ -189,6 +221,7 @@ export function initAnalytics(): Promise<PostHog | null> {
         autocapture: false,
         disable_session_recording: true,
         persistence: 'localStorage+cookie',
+        before_send: sanitizePostHogEvent,
       })
       posthogClient = client
 
@@ -352,8 +385,12 @@ export function trackPageView(to: RouteLocationNormalized) {
     }
   }
 
+  if (isObsRoutePath(to.path)) {
+    return
+  }
+
   captureAnalyticsEvent('$pageview', {
-    $current_url: window.location.href,
+    $current_url: sanitizeAnalyticsUrl(window.location.href),
     route_name: routeName,
     page_title: title,
     section: resolved.section,

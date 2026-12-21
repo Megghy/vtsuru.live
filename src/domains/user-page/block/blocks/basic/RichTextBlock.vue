@@ -24,7 +24,7 @@ const config = computed(() => {
 })
 
 const safeHtml = computed(() =>
-  transformHtmlImages(resolveRichTextImageUrls(sanitizeRichText(config.value.html), config.value.imagesFile)),
+  transformHtmlImages(sanitizeRichText(resolveRichTextImageUrls(config.value.html, config.value.imagesFile))),
 )
 const richTextImagePreview = useHtmlImagePreview()
 </script>

@@ -6,6 +6,7 @@ import { type BiliSpaceDynamicItem, fetchBiliSpaceDynamics } from '@/api/bili-ex
 import type { ResponseUserInfo } from '@/api/generated/model'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Skeleton } from '@/shared/ui/skeleton'
+import { isSafeHttpUrl } from '@/shared/utils/songMedia'
 
 import BlockCard from '../../BlockCard.vue'
 
@@ -113,7 +114,7 @@ watch(
         <a
           v-for="item in dynamics"
           :key="item.id"
-          :href="item.jumpUrl"
+          :href="isSafeHttpUrl(item.jumpUrl)"
           target="_blank"
           rel="noopener noreferrer"
           class="block rounded-[var(--radius)] border border-border bg-card p-3 space-y-2 no-underline text-inherit transition-colors hover:border-primary/50"

@@ -12,6 +12,7 @@ import type {
   RpcStreamProxyResult,
 } from '@/shared/rpc/contract'
 import { usePersistedStorage, whenPersistedReady } from '@/shared/storage/persist'
+import { base64ToBytes, isPrivateOrLocalHostname } from '@/shared/utils/network'
 
 const DEFAULT_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
@@ -42,7 +43,6 @@ const ALLOWED_TAURI_COMMANDS = new Set([
   'probe_local_port',
   'read_obs_websocket_config',
   'read_vts_api_config',
-  'get_media_server_info',
   'list_local_audio_files',
   'get_local_music_dirs',
   'host_get_authorized_dirs',
@@ -55,6 +55,20 @@ const ALLOWED_TAURI_COMMANDS = new Set([
   'netease_resolve_audio',
   'netease_lyric',
 ])
+
+const REDACTED_TAURI_RESULT_COMMANDS = new Set(['get_managed_tools_status', 'read_obs_websocket_config'])
+const REDACTED_SECRET_KEYS = new Set(['serverPassword', 'server_password'])
+
+export function stripSensitiveSecrets(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stripSensitiveSecrets)
+  if (!value || typeof value !== 'object') return value
+  const out: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    if (REDACTED_SECRET_KEYS.has(k)) continue
+    out[k] = stripSensitiveSecrets(v)
+  }
+  return out
+}
 
 const persistedMusicDirs = usePersistedStorage<string[]>(LEGACY_MUSIC_DIRS_KEY, [])
 const persistedScopedDirs = usePersistedStorage<Record<string, string[]>>(SCOPED_DIRS_KEY, {})
@@ -75,20 +89,6 @@ function normalizeScope(scope?: string): string {
 export function isBilibiliDomain(hostname: string): boolean {
   const h = hostname.trim().toLowerCase()
   return h === 'bilibili.com' || h.endsWith('.bilibili.com')
-}
-
-function isPrivateOrLocalHostname(hostname: string): boolean {
-  const h = hostname.trim().toLowerCase().replace(/^\[|\]$/g, '')
-  if (!h || h === 'localhost' || h.endsWith('.localhost') || h === '::1') return true
-  const ipv4 = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)
-  if (!ipv4) return false
-  const [a, b] = [Number(ipv4[1]), Number(ipv4[2])]
-  if (a === 10 || a === 127 || a === 0) return true
-  if (a === 169 && b === 254) return true
-  if (a === 172 && b >= 16 && b <= 31) return true
-  if (a === 192 && b === 168) return true
-  if (a === 100 && b >= 64 && b <= 127) return true
-  return false
 }
 
 export function assertSafeFallbackHttpsUrl(rawUrl: string): URL {
@@ -114,15 +114,6 @@ function bytesToBase64(bytes: Uint8Array): string {
     binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize))
   }
   return btoa(binary)
-}
-
-function base64ToBytes(b64: string): Uint8Array {
-  const binary = atob(b64)
-  const out = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i++) {
-    out[i] = binary.charCodeAt(i)
-  }
-  return out
 }
 
 function sanitizeResponseHeaders(raw: Record<string, string>): Record<string, string> {
@@ -1065,7 +1056,8 @@ export function ensureBuiltinActionsRegistered(): void {
       if (!cmd || !ALLOWED_TAURI_COMMANDS.has(cmd)) {
         throw new Error(`未在白名单中的 Tauri 命令: ${cmd ?? ''}`)
       }
-      return invoke(cmd, payload.args ?? {})
+      const result = await invoke(cmd, payload.args ?? {})
+      return REDACTED_TAURI_RESULT_COMMANDS.has(cmd) ? stripSensitiveSecrets(result) : result
     },
   })
 

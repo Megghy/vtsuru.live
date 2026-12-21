@@ -38,13 +38,23 @@ import { useMusicRequestProvider } from '@/domains/music/useMusicRequest'
 
 import { useDanmakuClient } from '../../../domains/danmaku/useDanmakuClient'
 
-// 写操作 origin 白名单 (与 Rust 端保持一致; 读操作已由 Rust 层门禁)
-const WRITE_ALLOWED_HOSTS = new Set(['vtsuru.suki.club', 'vtsuru.live', 'localhost', '127.0.0.1', 'tauri.localhost'])
+// 写操作 origin 白名单 (严格校验协议、主机与端口; 读操作已由 Rust 层门禁)
+const WRITE_ALLOWED_ORIGINS = new Set([
+  'https://vtsuru.suki.club',
+  'https://vtsuru.live',
+  'https://tauri.localhost',
+  'http://tauri.localhost',
+])
 
-function isWriteAllowed(origin: string): boolean {
+export function isWriteAllowed(origin: string, isDev = import.meta.env.DEV): boolean {
   if (!origin) return false
   try {
-    return WRITE_ALLOWED_HOSTS.has(new URL(origin).hostname)
+    const parsed = new URL(origin)
+    if (WRITE_ALLOWED_ORIGINS.has(parsed.origin)) return true
+    if (parsed.protocol === 'http:' && (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')) {
+      return isDev || parsed.port === '5100'
+    }
+    return false
   } catch {
     return false
   }

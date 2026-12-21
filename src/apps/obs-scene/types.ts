@@ -1,4 +1,6 @@
 import type { DanmujiPreset, DanmujiRenderMode } from '@/shared/danmujiStyle'
+import { isPrivateOrLocalHostname } from '@/shared/utils/network'
+import { isSafeHttpUrl as isSafeAbsoluteHttpUrl } from '@/shared/utils/songMedia'
 import { getObsComponentById } from '@/apps/obs-store/registry'
 import type { ObsComponentResolution } from '@/apps/obs-store/registry/types'
 import type { GamepadRenderStyle, GamepadStickIndicatorMode, GamepadType } from '@/shared/types/gamepad'
@@ -1183,4 +1185,13 @@ export function isSafeHttpUrl(raw: string): boolean {
   } catch {
     return false
   }
+}
+
+export function getSafeExternalIframeUrl(raw?: string | null): string | undefined {
+  const safe = isSafeAbsoluteHttpUrl(raw)
+  if (!safe) return undefined
+  const parsed = new URL(safe)
+  if (isPrivateOrLocalHostname(parsed.hostname)) return undefined
+  if (typeof window !== 'undefined' && parsed.origin === window.location.origin) return undefined
+  return safe
 }

@@ -113,8 +113,18 @@ export function getAPIUrl(key: APIKey): string {
   return availableAPIs.find((api) => api.key === key)?.url || releaseAPI
 }
 
+function hasSameOrigin(url: string, base: string): boolean {
+  try {
+    return new URL(url).origin === new URL(base).origin
+  } catch {
+    return false
+  }
+}
+
 export function isManagedAPIUrl(url: string): boolean {
-  return url.startsWith(releaseAPI) || url.startsWith(failoverAPI)
+  if (hasSameOrigin(url, releaseAPI) || hasSameOrigin(url, failoverAPI)) return true
+  if (isDev && hasSameOrigin(url, debugAPI)) return true
+  return hasSameOrigin(url, getCurrentAPIUrl())
 }
 
 export function getCurrentAPIUrl(): string {

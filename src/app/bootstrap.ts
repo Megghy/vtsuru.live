@@ -21,6 +21,7 @@ import { getTauriWindowLabel, listenTauri } from '@/shared/platform'
 import { identifyAnalyticsUser, initAnalytics } from '@/shared/services/analytics'
 import { FRONTEND_OVERLAY_RELOAD_EVENT, markFrontendUpdatePending } from '@/shared/services/frontendUpdate'
 import { persistedGetItemRaw, persistedSetItemRaw, whenPersistedReady } from '@/shared/storage/persist'
+import { isObsRoutePath } from '@/shared/utils/network'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 import { useNotificationStore } from '@/domains/notifications/useNotificationStore'
 
@@ -29,7 +30,7 @@ let isHaveNewVersion = false
 
 function isObsOverlay() {
   const path = window.location.pathname
-  return path.startsWith('/obs') && !path.endsWith('-manage')
+  return isObsRoutePath(path) && !path.endsWith('-manage')
 }
 
 export function InitVTsuru() {
@@ -111,7 +112,7 @@ function canInitHyperDX(): boolean {
     (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
   )
     return false
-  if (typeof window !== 'undefined' && window.location.pathname.startsWith('/obs')) return false
+  if (typeof window !== 'undefined' && isObsRoutePath(window.location.pathname)) return false
   // 夸克/UC 的 Observer 实现不完整, HyperDX 点击插桩会炸 takeRecords
   if (/Quark|UCBrowser/i.test(navigator.userAgent)) return false
   if (typeof MutationObserver === 'undefined' || typeof MutationObserver.prototype.takeRecords !== 'function') {
@@ -129,7 +130,7 @@ async function initHyperDX() {
       apiKey: '7d1eb66c-24b8-445e-a406-dc2329fa9423',
       service: 'vtsuru.live',
       tracePropagationTargets: [/^https:\/\/(api|failover-api)\.vtsuru\.suki\.club\//i],
-      advancedNetworkCapture: true,
+      advancedNetworkCapture: false,
       ignoreUrls: [/localhost/i, /^https:\/\/files\.vtsuru\.suki\.club\//i],
     })
     ;(window as any).__HyperDX__ = HyperDX
@@ -184,19 +185,31 @@ async function InitOther() {
     })
   })
 
+  const pathname = typeof window !== 'undefined' ? window.location.pathname : ''
+  const isObsRoute = isObsRoutePath(pathname)
+  const isInviteJoinRoute = pathname === '/join' || pathname === '/org/join'
+  const urlSearch = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams()
+  const routeToken = isInviteJoinRoute
+    ? undefined
+    : urlSearch.get('token')?.trim() || undefined
+
+  // 先剥离非 /obs 路由地址栏中的 ?token=，再初始化分析与可观测性 SDK，避免明文凭据外泄
+  if (routeToken && typeof window !== 'undefined' && !isObsRoute && !isInviteJoinRoute) {
+    const cleanUrl = new URL(window.location.href)
+    cleanUrl.searchParams.delete('token')
+    window.history.replaceState(window.history.state, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash)
+  }
+
   // 并发初始化分析、HyperDX 与本地 TTS，不阻塞账号鉴权请求
   void initAnalytics()
   const hyperdxPromise = initHyperDX()
   void InitTTS()
   await devAutoLogin()
   const account = useAccount()
-  const pathname = typeof window !== 'undefined' ? window.location.pathname : ''
-  const isInviteJoinRoute = pathname === '/join' || pathname === '/org/join'
-  const urlSearch = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams()
-  const routeToken = isInviteJoinRoute
-    ? undefined
-    : urlSearch.get('token')?.trim() || undefined
-  const wantsDemo = urlSearch.get('demo') === '1' && !routeToken && !cookie.value?.cookie
+  const hasExistingSession = Boolean(cookie.value?.cookie?.trim()) || account.value.id > 0
+  const effectiveRouteToken =
+    routeToken && (!hasExistingSession || isObsRoute || import.meta.env.DEV) ? routeToken : undefined
+  const wantsDemo = urlSearch.get('demo') === '1' && !effectiveRouteToken && !cookie.value?.cookie
   if (wantsDemo && !(account.value.id > 0)) {
     const demoRes = await enterDemoMode()
     if (!demoRes.ok) {
@@ -208,18 +221,9 @@ async function InitOther() {
       cleanUrl.searchParams.delete('demo')
       window.history.replaceState(window.history.state, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash)
     }
-  } else if (routeToken || !(account.value.id > 0)) {
-    await GetSelfAccount(routeToken)
-  }
-  if (
-    routeToken &&
-    typeof window !== 'undefined' &&
-    !window.location.pathname.startsWith('/obs') &&
-    !isInviteJoinRoute
-  ) {
-    const cleanUrl = new URL(window.location.href)
-    cleanUrl.searchParams.delete('token')
-    window.history.replaceState(window.history.state, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash)
+  } else if (effectiveRouteToken || !(account.value.id > 0)) {
+    // OBS 路由的 ?token= 仅作当前覆盖层页面临时凭据，禁止持久化覆写浏览器主账号登录态
+    await GetSelfAccount(effectiveRouteToken, { persistCookie: !isObsRoute })
   }
   const useAuth = useBiliAuth()
   if (account.value.id && !isDemoAccount.value) {

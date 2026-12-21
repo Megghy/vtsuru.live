@@ -1,8 +1,10 @@
 import { appCacheDir, join } from '@tauri-apps/api/path'
 import { mkdir, writeFile, writeTextFile } from '@tauri-apps/plugin-fs'
-import { fetch as tauriFetch } from '@tauri-apps/plugin-http'
 
+import { executeHostHttpRequest } from '@/apps/client/rpc/internalActionRegistry'
 import type { RpcObsStageFilterAssetParams, RpcObsStageFilterAssetResult } from '@/shared/rpc/contract'
+import { base64ToBytes, isPrivateOrLocalHostname } from '@/shared/utils/network'
+import { isSafeHttpUrl } from '@/shared/utils/songMedia'
 
 const ALLOWED_EXTENSIONS = new Set(['.cube', '.png', '.shader', '.effect', '.hlsl'])
 const MAX_ASSET_BYTES = 16 * 1024 * 1024
@@ -47,12 +49,25 @@ export async function stageObsFilterAssetLocally(
       return { ok: true, localPath }
     }
 
-    if (params.url && /^https?:\/\//i.test(params.url.trim())) {
-      const resp = await tauriFetch(params.url.trim())
-      if (!resp.ok) {
+    if (params.url) {
+      const safeUrl = isSafeHttpUrl(params.url)
+      if (!safeUrl) {
+        return { ok: false, message: '滤镜资产 URL 非法（仅允许 http/https 公网地址）' }
+      }
+      const parsed = new URL(safeUrl)
+      if (parsed.username || parsed.password || isPrivateOrLocalHostname(parsed.hostname)) {
+        return { ok: false, message: '禁止从内网、回环或携带凭据的地址下载滤镜资产' }
+      }
+      const resp = await executeHostHttpRequest({
+        url: safeUrl,
+        method: 'GET',
+        responseType: 'base64',
+        timeoutMs: 30_000,
+      })
+      if (!resp.ok || !resp.bodyBase64) {
         return { ok: false, message: `下载滤镜资产失败 (HTTP ${resp.status})` }
       }
-      const bytes = new Uint8Array(await resp.arrayBuffer())
+      const bytes = base64ToBytes(resp.bodyBase64)
       if (bytes.byteLength === 0 || bytes.byteLength > MAX_ASSET_BYTES) {
         return { ok: false, message: '下载的滤镜资产为空或超过 16 MB 上限' }
       }

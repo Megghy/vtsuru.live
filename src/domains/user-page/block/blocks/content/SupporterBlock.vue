@@ -11,6 +11,8 @@ import {
 } from 'lucide-vue-next'
 import { computed } from 'vue'
 
+import { isSafeHttpUrl } from '@/shared/utils/songMedia'
+
 import BlockCard from '../../BlockCard.vue'
 
 type Platform = 'afdian' | 'kofi' | 'patreon' | 'paypal' | 'twitch' | 'youtube' | 'fanbox' | 'other'
@@ -46,14 +48,14 @@ const cfg = computed<BlockConfig>(() => {
 })
 
 function normalize(items: SupportItem[]) {
-  return items
-    .filter((it) => it && typeof it.url === 'string' && it.url.trim().length)
-    .map((it) => {
-      const url = it.url.trim()
-      const platform = (it.platform || 'other').toLowerCase() as Platform
-      const label = typeof it.label === 'string' && it.label.trim().length ? it.label.trim() : ''
-      return { url, platform, label }
-    })
+  return items.flatMap((it) => {
+    if (!it || typeof it.url !== 'string') return []
+    const url = isSafeHttpUrl(it.url)
+    if (!url) return []
+    const platform = (it.platform || 'other').toLowerCase() as Platform
+    const label = typeof it.label === 'string' && it.label.trim().length ? it.label.trim() : ''
+    return [{ url, platform, label }]
+  })
 }
 
 function getIcon(p: Platform) {

@@ -3,9 +3,20 @@ import type { CssNode } from 'css-tree'
 
 import { resolveFileUrl } from '@/shared/config'
 
+import { CUSTOM_HTML_ASSET_KEY_PATTERN } from './customHtmlContract'
 import type { CustomHtmlAsset } from './customHtmlContract'
 
 const ALLOWED_AT_RULES = new Set(['container', 'keyframes', 'media', 'supports'])
+const FORBIDDEN_CSS_FUNCTIONS = new Set([
+  'url',
+  'image-set',
+  '-webkit-image-set',
+  'image',
+  'cross-fade',
+  'src',
+  'expression',
+])
+const FORBIDDEN_RAW_FUNCTION_RE = /(?:^|[\s,:;([+/=-])(?:url|image-set|-webkit-image-set|image|cross-fade|src|expression)\s*\(/i
 const MAX_CSS_RULES = 2000
 const MAX_CSS_DECLARATIONS = 8000
 const STYLE_BLOCK_RE = /<style\b[^>]*>([\s\S]*?)<\/style>/gi
@@ -60,10 +71,22 @@ function isSafeAssetPath(value: string) {
   }
 }
 
+export function decodeCssEscapes(value: string): string {
+  return value.replace(/\\(?:([0-9a-fA-F]{1,6})(?:\r\n|[ \t\r\n\f])?|(\r\n|[\r\n\f])|(.))/g, (_m, hex?: string, newline?: string, ch?: string) => {
+    if (newline) return ''
+    if (hex) {
+      const code = Number.parseInt(hex, 16)
+      if (code === 0 || (code >= 0xd800 && code <= 0xdfff) || code > 0x10ffff) return '\uFFFD'
+      return String.fromCodePoint(code)
+    }
+    return ch ?? ''
+  })
+}
+
 export function resolveCustomHtmlAssetMap(assets: CustomHtmlAsset[]) {
   return new Map(
     assets
-      .filter((asset) => isSafeAssetPath(asset.file.path))
+      .filter((asset) => CUSTOM_HTML_ASSET_KEY_PATTERN.test(asset.key) && isSafeAssetPath(asset.file.path))
       .map((asset) => [asset.key, { ...asset.file, path: resolveFileUrl(asset.file.path) }]),
   )
 }
@@ -94,26 +117,48 @@ export function inspectCustomCss(css: string, assets?: CustomHtmlAsset[]) {
   let rules = 0
   let declarations = 0
   walk(ast, (node) => {
+    if (node.type === 'Raw') {
+      const { line, column } = locationOf(node)
+      issues.push(issue('css', '存在无法可靠解析的 CSS 片段', line, column))
+      return
+    }
     if (node.type === 'Atrule') {
-      const name = node.name.toLowerCase()
+      const name = decodeCssEscapes(node.name).toLowerCase()
       const { line, column } = locationOf(node)
       if (name === 'import' || !ALLOWED_AT_RULES.has(name)) {
         issues.push(issue('css', name === 'import' ? '不允许使用 @import' : `不允许使用 @${name}`, line, column))
       }
     }
-    if (node.type === 'Rule') rules += 1
+    if (node.type === 'Rule') {
+      rules += 1
+      if (node.prelude.type !== 'SelectorList') {
+        const { line, column } = locationOf(node)
+        issues.push(issue('css', '存在无法可靠解析的选择器', line, column))
+      }
+    }
     if (node.type === 'Declaration') {
       declarations += 1
-      const name = node.property.toLowerCase()
-      const value = css.slice(node.value.loc?.start.offset ?? 0, node.value.loc?.end.offset ?? 0)
+      const name = decodeCssEscapes(node.property).toLowerCase()
+      const { line, column } = locationOf(node)
       if (name === 'behavior' || name === '-moz-binding') {
-        issues.push(issue('css', `不允许使用属性 ${name}`, locationOf(node).line, locationOf(node).column))
+        issues.push(issue('css', `不允许使用属性 ${name}`, line, column))
       }
-      if (/url\s*\(/i.test(value)) {
-        issues.push(issue('css', '不允许直接加载 URL', locationOf(node).line, locationOf(node).column))
+      if (node.value.type === 'Raw') {
+        const normalizedRaw = decodeCssEscapes(node.value.value).replace(/\/\*[\s\S]*?\*\//g, '')
+        if (FORBIDDEN_RAW_FUNCTION_RE.test(normalizedRaw)) {
+          issues.push(issue('css', '不允许直接加载外部资源或使用危险函数', line, column))
+        }
       }
-      if (/expression\s*\(/i.test(value)) {
-        issues.push(issue('css', '不允许使用 expression()', locationOf(node).line, locationOf(node).column))
+    }
+    if (node.type === 'Url') {
+      const { line, column } = locationOf(node)
+      issues.push(issue('css', '不允许直接加载 URL', line, column))
+    }
+    if (node.type === 'Function') {
+      const name = decodeCssEscapes(node.name).toLowerCase()
+      if (FORBIDDEN_CSS_FUNCTIONS.has(name)) {
+        const { line, column } = locationOf(node)
+        issues.push(issue('css', name === 'expression' ? '不允许使用 expression()' : `不允许使用函数 ${name}()`, line, column))
       }
     }
   })

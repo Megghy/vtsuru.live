@@ -98,6 +98,7 @@ export function normalizeCustomHtmlProps(value: unknown): CustomHtmlProps {
         if (
           !asset ||
           typeof asset.key !== 'string' ||
+          !CUSTOM_HTML_ASSET_KEY_PATTERN.test(asset.key) ||
           !file ||
           typeof file.id !== 'number' ||
           typeof file.path !== 'string'

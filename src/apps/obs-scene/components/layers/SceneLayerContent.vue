@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import { resolveFontFamilyCss, useGoogleFont } from '@/shared/fonts/googleFonts'
 
 import type { ObsSceneLayer } from '../../types'
-import { isSafeHttpUrl } from '../../types'
+import { getSafeExternalIframeUrl } from '../../types'
 import { buildMaskShapePath } from '../../utils/maskShapes'
 import SceneMarqueeLayer from './SceneMarqueeLayer.vue'
 import SceneObsModuleLayer from './SceneObsModuleLayer.vue'
@@ -48,6 +48,10 @@ function hasCustomShapeMask(layer: Extract<ObsSceneLayer, { type: 'shape' }>): b
 function getShapeMaskPath(layer: Extract<ObsSceneLayer, { type: 'shape' }>): string {
   return buildMaskShapePath(layer.maskShape, layer.width, layer.height, layer.borderRadius ?? 0)
 }
+
+const safeIframeUrl = computed(() =>
+  props.layer.type === 'iframe' ? getSafeExternalIframeUrl(props.layer.iframe.url) : undefined,
+)
 
 function getShapeStyle(layer: Extract<ObsSceneLayer, { type: 'shape' }>) {
   const s = layer.shape
@@ -166,9 +170,9 @@ function getShapeStyle(layer: Extract<ObsSceneLayer, { type: 'shape' }>) {
   </div>
 
   <iframe
-    v-else-if="layer.type === 'iframe' && layer.iframe.url && isSafeHttpUrl(layer.iframe.url)"
-    :src="layer.iframe.url"
-    sandbox="allow-scripts allow-same-origin"
+    v-else-if="layer.type === 'iframe' && safeIframeUrl"
+    :src="safeIframeUrl"
+    sandbox="allow-scripts"
     referrerpolicy="no-referrer"
     class="w-full h-full border-0 bg-transparent"
   />
@@ -176,6 +180,6 @@ function getShapeStyle(layer: Extract<ObsSceneLayer, { type: 'shape' }>) {
     v-else-if="layer.type === 'iframe'"
     class="w-full h-full flex-center bg-muted/40 border border-dashed border-border text-muted-foreground text-base"
   >
-    请填写有效的 http(s) 网页地址
+    请填写有效的外部 http(s) 网页地址（不允许同源或本机回环地址）
   </div>
 </template>

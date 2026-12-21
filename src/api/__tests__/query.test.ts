@@ -20,7 +20,9 @@ vi.mock('@/shared/config', () => ({
     },
   },
   isManagedAPIUrl: (url: string) =>
-    url.startsWith('https://api.vtsuru.suki.club/') || url.startsWith('https://failover-api.vtsuru.suki.club/'),
+    url.startsWith('https://api.vtsuru.suki.club/') ||
+    url.startsWith('https://failover-api.vtsuru.suki.club/') ||
+    url.startsWith('http://localhost:5010/'),
   mapToCurrentAPI: (url: string) =>
     apiState.fail
       ? url.replace('https://api.vtsuru.suki.club/', 'https://failover-api.vtsuru.suki.club/')
@@ -201,6 +203,43 @@ describe('QueryGetAPI failover', () => {
 
     await expect(QueryGetAPI(MAIN)).rejects.toBeInstanceOf(QueryRequestError)
     expect(onBlocked).toHaveBeenCalledWith('当前为演示模式，注册后可保存修改')
+  })
+
+  it('未提供 Authorization 时不向第三方域名注入本地 cookie', async () => {
+    authState.cookie = { cookie: 'stored-jwt-cookie', refreshDate: Date.now() }
+    let capturedHeaders: Record<string, string> = {}
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        capturedHeaders = (init?.headers as Record<string, string>) ?? {}
+        return jsonResponse(okBody)
+      }),
+    )
+
+    await QueryGetAPI('https://evil.example.com/collect')
+    expect(capturedHeaders.Authorization).toBeUndefined()
+  })
+
+  it('开发调试 API 端点正常注入 Authorization 且真实 isManagedAPIUrl 兼容 debugAPI', async () => {
+    authState.cookie = { cookie: 'stored-jwt-cookie', refreshDate: Date.now() }
+    let capturedHeaders: Record<string, string> = {}
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        capturedHeaders = (init?.headers as Record<string, string>) ?? {}
+        return jsonResponse(okBody)
+      }),
+    )
+
+    await QueryGetAPI('http://localhost:5010/api/account/self')
+    expect(capturedHeaders.Authorization).toBe('Bearer stored-jwt-cookie')
+
+    const actualApi = await vi.importActual<typeof import('@/shared/config/api')>('@/shared/config/api')
+    expect(actualApi.isManagedAPIUrl('https://api.vtsuru.suki.club/api/vtsuru/version')).toBe(true)
+    expect(actualApi.isManagedAPIUrl('https://failover-api.vtsuru.suki.club/api/vtsuru/version')).toBe(true)
+    expect(actualApi.isManagedAPIUrl('https://evil.example.com/collect')).toBe(false)
+    expect(actualApi.isManagedAPIUrl('https://api.vtsuru.suki.club.evil.com/api')).toBe(false)
+    expect(actualApi.isManagedAPIUrl(new URL('api/account/self', actualApi.getCurrentAPIUrl()).toString())).toBe(true)
   })
 
   it('QueryPostAPIWithParams 保留 URLSearchParams 中的重复键', async () => {

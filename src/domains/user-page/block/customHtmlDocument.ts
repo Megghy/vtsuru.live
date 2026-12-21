@@ -24,15 +24,27 @@ function createNonce() {
   return crypto.randomUUID().replaceAll('-', '')
 }
 
+const CSP_UNSAFE_SOURCE_RE = /[;"'\s\\]/
+
+function toSafeCspSource(raw: string): string | null {
+  try {
+    const url = new URL(raw, location.href)
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null
+    const source = `${url.origin}${url.pathname}`
+    return CSP_UNSAFE_SOURCE_RE.test(source) ? null : source
+  } catch {
+    return null
+  }
+}
+
 function imageSources(props: CustomHtmlProps) {
-  const urls = [...resolveCustomHtmlAssetMap(props.assets).values()].map((file) => {
-    const url = new URL(file.path, location.href)
-    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('Invalid asset URL')
-    return url.href.replace(/[?#].*$/, '')
-  })
-  return ['data:', 'blob:', 'https://*.hdslb.com', FILE_BASE_URL, new URL('/f/', getCurrentAPIUrl()).href, ...urls].join(
-    ' ',
-  )
+  const baseSources = [FILE_BASE_URL, new URL('/f/', getCurrentAPIUrl()).href]
+    .map(toSafeCspSource)
+    .filter((value): value is string => Boolean(value))
+  const assetSources = [...resolveCustomHtmlAssetMap(props.assets).values()]
+    .map((file) => toSafeCspSource(file.path))
+    .filter((value): value is string => Boolean(value))
+  return ['data:', 'blob:', 'https://*.hdslb.com', ...baseSources, ...assetSources].join(' ')
 }
 
 export function buildCustomHtmlDocument(

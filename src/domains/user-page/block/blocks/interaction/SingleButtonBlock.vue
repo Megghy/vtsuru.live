@@ -4,6 +4,8 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
+import { isSafeHttpUrl } from '@/shared/utils/songMedia'
+
 import BlockCard from '../../BlockCard.vue'
 import { buttonAppearanceClass, buttonAppearanceStyle, normalizeButtonAppearance } from '../../buttonAppearance'
 import { isBlockPropertyAvailable } from '../../propertyCapabilities'
@@ -79,7 +81,7 @@ const copiedMessage = computed(() => {
 
 const externalHref = computed(() => {
   const v = propsObj.value.url
-  return typeof v === 'string' ? v : 'https://'
+  return typeof v === 'string' ? isSafeHttpUrl(v) : undefined
 })
 
 async function handleClick() {
@@ -138,7 +140,7 @@ const justifyClass = computed(() => {
         <span>{{ label }}</span>
       </button>
       <a
-        v-else
+        v-else-if="externalHref"
         target="_blank"
         rel="noopener noreferrer"
         :href="externalHref"
@@ -148,6 +150,16 @@ const justifyClass = computed(() => {
       >
         {{ label }}
       </a>
+      <button
+        v-else
+        type="button"
+        disabled
+        class="inline-flex-center font-medium opacity-50 cursor-not-allowed"
+        :class="btnClass"
+        :style="btnStyle"
+      >
+        {{ label }}
+      </button>
     </div>
   </BlockCard>
 </template>

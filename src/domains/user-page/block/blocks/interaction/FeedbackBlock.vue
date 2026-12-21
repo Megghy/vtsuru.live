@@ -6,6 +6,7 @@ import type { ResponseUserInfo } from '@/api/generated/model'
 import QuestionBoxView from '@/apps/user/pages/QuestionBoxView.vue'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
+import { isSafeHttpUrl } from '@/shared/utils/songMedia'
 
 import BlockCard from '../../BlockCard.vue'
 import { parseFeedbackEmbedUrl } from '../../embed'
@@ -60,6 +61,7 @@ const cfg = computed<BlockConfig>(() => {
 })
 
 const url = computed(() => (cfg.value.url ?? '').trim())
+const safeUrl = computed(() => isSafeHttpUrl(url.value))
 
 function isInternalQuestionBoxUrl(raw: string): boolean {
   if (!raw.trim()) return false
@@ -153,11 +155,24 @@ const externalEmbedRejected = computed(() => cfg.value.embed && embedMode.value 
         <template v-else>
           <div class="action-row flex items-center gap-3 mb-4">
             <Button
+              v-if="safeUrl"
               as="a"
               variant="outline"
               target="_blank"
               rel="noopener noreferrer"
-              :href="url"
+              :href="safeUrl"
+              class="open-btn font-semibold"
+            >
+              <component
+                :is="OpenOutline"
+                class="size-3.5 mr-1.5"
+              />
+              {{ cfg.buttonText }}
+            </Button>
+            <Button
+              v-else
+              variant="outline"
+              disabled
               class="open-btn font-semibold"
             >
               <component

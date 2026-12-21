@@ -19,6 +19,8 @@ import XiaohongshuIcon from '@/assets/svgs/social/xiaohongshu.svg?component'
 import YoutubeIcon from '@/assets/svgs/social/youtube.svg?component'
 import ZhihuIcon from '@/assets/svgs/social/zhihu.svg?component'
 
+import { isSafeHttpUrl } from '@/shared/utils/songMedia'
+
 import BlockCard from '../../BlockCard.vue'
 import { SOCIAL_PLATFORM_NAMES } from '../../socialPlatforms'
 import type { SocialPlatform } from '../../socialPlatforms'
@@ -85,14 +87,14 @@ function inferPlatform(url: string): SocialPlatform {
 }
 
 function normalize(items: SocialItem[]) {
-  return items
-    .filter((it) => it && typeof it.url === 'string' && it.url.trim().length)
-    .map((it) => {
-      const url = it.url.trim()
-      const platform = it.platform && String(it.platform).length ? it.platform : inferPlatform(url)
-      const label = typeof it.label === 'string' && it.label.trim().length ? it.label.trim() : ''
-      return { platform, url, label }
-    })
+  return items.flatMap((it) => {
+    if (!it || typeof it.url !== 'string') return []
+    const url = isSafeHttpUrl(it.url)
+    if (!url) return []
+    const platform = it.platform && String(it.platform).length ? it.platform : inferPlatform(url)
+    const label = typeof it.label === 'string' && it.label.trim().length ? it.label.trim() : ''
+    return [{ platform, url, label }]
+  })
 }
 
 const items = computed(() => normalize(cfg.value.items ?? []))

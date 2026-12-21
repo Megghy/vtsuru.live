@@ -28,6 +28,15 @@ export function isSafeHttpUrl(url?: string | null): string | undefined {
 }
 
 /**
+ * 校验并转义拼入 CSS `url("...")` 的图片地址，防止引号、反斜杠或换行符逃逸。
+ */
+export function toSafeCssUrlValue(url?: string | null): string {
+  const safe = isSafeHttpUrl(url)
+  if (!safe) return ''
+  return safe.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replace(/[\r\n\f]/g, '')
+}
+
+/**
  * 判断链接是否指向可直接播放的音频文件或直链流。
  */
 export function isAudioFileUrl(url?: string | null): boolean {

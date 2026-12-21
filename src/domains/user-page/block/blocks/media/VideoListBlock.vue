@@ -9,6 +9,7 @@ import SimpleVideoCard from '@/shared/components/SimpleVideoCard.vue'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
 import { Spin } from '@/shared/ui/spin'
+import { isSafeHttpUrl } from '@/shared/utils/songMedia'
 
 import BlockCard from '../../BlockCard.vue'
 import { isBlockPropertyAvailable } from '../../propertyCapabilities'
@@ -111,7 +112,13 @@ const videos = computed(() => {
 const manualItems = computed(() => {
   const list = cfg.value.items ?? []
   const max = cfg.value.maxItems ?? 6
-  return list.filter((it) => it && typeof it.url === 'string' && it.url.trim().length).slice(0, max)
+  return list
+    .flatMap((it) => {
+      if (!it || typeof it.url !== 'string') return []
+      const url = isSafeHttpUrl(it.url)
+      return url ? [{ ...it, url }] : []
+    })
+    .slice(0, max)
 })
 
 const containerStyle = computed(() => {

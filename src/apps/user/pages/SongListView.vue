@@ -23,7 +23,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/shared/ui/di
 import { Spin } from '@/shared/ui/spin'
 import { TooltipProvider } from '@/shared/ui/tooltip'
 import { useMessage } from '@/shared/utils'
-import { isSafeHttpUrl } from '@/shared/utils/songMedia'
+import { isSafeHttpUrl, toSafeCssUrlValue } from '@/shared/utils/songMedia'
 
 import SongFloatingPlayer from '../../../domains/song-list/templates/components/SongFloatingPlayer.vue'
 import SongQueueDrawer from '../../../domains/song-list/templates/components/SongQueueDrawer.vue'
@@ -110,8 +110,8 @@ provide(SONG_LIST_BG_HOSTED_KEY, true)
 const sharedBgStyle = computed(() => {
   const path = currentConfig.value?.backgroundFile?.[0]?.path
   if (!path) return undefined
-  const url = transformImageUrl(path, '1920w_90q')
-  return url ? { '--song-list-bg-image': `url("${url}")` } : undefined
+  const safeUrl = toSafeCssUrlValue(transformImageUrl(path, '1920w_90q'))
+  return safeUrl ? { '--song-list-bg-image': `url("${safeUrl}")` } : undefined
 })
 
 const sharedCustomLinks = computed(() => {

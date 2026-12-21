@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { resolveRichTextImageUrls } from '../richTextImages'
 import { sanitizeForumHtml, sanitizeRichText } from '../richTextSanitizer'
 
 describe('sanitizeRichText', () => {
@@ -53,5 +54,44 @@ describe('sanitizeForumHtml', () => {
     expect(html).toContain('<table><tbody><tr><td colspan="2">ok</td></tr></tbody></table>')
     expect(html).toContain('src="https://cdn.example.com/a.png"')
     expect(html).toContain('referrerpolicy="no-referrer"')
+  })
+})
+
+describe('resolveRichTextImageUrls', () => {
+  it('拒绝 javascript:/data:/协议相对/反斜杠路径且防止属性逃逸', () => {
+    const html = '<img src="https://files.vtsuru.suki.club/file-object/7?fid=7&amp;sig=old" alt="图">'
+    expect(
+      resolveRichTextImageUrls(html, [{ id: 7, path: 'javascript:alert(1)' }]),
+    ).toBe(html)
+    expect(
+      resolveRichTextImageUrls(html, [{ id: 7, path: 'data:text/html,<script>alert(1)</script>' }]),
+    ).toBe(html)
+    expect(
+      resolveRichTextImageUrls(html, [{ id: 7, path: '//evil.test/x.png' }]),
+    ).toBe(html)
+    expect(
+      resolveRichTextImageUrls(html, [{ id: 7, path: '\\\\evil.test/x.png' }]),
+    ).toBe(html)
+
+    const escaped = resolveRichTextImageUrls(html, [
+      { id: 7, path: 'https://files.vtsuru.suki.club/file-object/7?fid=7&sig=a" onerror="alert(1)' },
+    ])
+    const sanitized = sanitizeRichText(escaped)
+    const parsed = new DOMParser().parseFromString(sanitized, 'text/html')
+    const img = parsed.querySelector('img')
+    expect(img).not.toBeNull()
+    expect(img?.hasAttribute('onerror')).toBe(false)
+    expect(sanitized).not.toContain('" onerror=')
+    expect(img?.getAttribute('src')).toContain('%22%20onerror=%22alert(1)')
+  })
+
+  it('先回填签名再执行 sanitizeRichText 可拦截回填后的危险地址', () => {
+    const raw = '<img src="https://files.vtsuru.suki.club/file-object/9?fid=9" alt="ok">'
+    const output = sanitizeRichText(
+      resolveRichTextImageUrls(raw, [{ id: 9, path: 'https://files.vtsuru.suki.club/file-object/9?fid=9&sig=new' }]),
+    )
+    expect(output).toBe(
+      '<img src="https://files.vtsuru.suki.club/file-object/9?fid=9&amp;sig=new" alt="ok" loading="lazy" decoding="async" referrerpolicy="no-referrer">',
+    )
   })
 })

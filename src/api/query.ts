@@ -9,6 +9,7 @@ import {
 } from '@/shared/config'
 
 import { getActiveAuthToken } from './auth'
+import { isObsRoutePath } from '@/shared/utils/network'
 
 export const DEMO_READ_ONLY_HEADER = 'X-VTsuru-Demo-ReadOnly'
 
@@ -135,7 +136,13 @@ function shouldRetryOnFailover(error: QueryRequestError, retryOnFailover: boolea
   return !requestUrl.startsWith(getAPIUrl('failover'))
 }
 
-function buildAuthHeaders(headers?: [string, string][]) {
+function isTrustedAuthTargetUrl(targetUrl?: string): boolean {
+  if (!targetUrl) return true
+  if (targetUrl.startsWith('/') && !targetUrl.startsWith('//')) return true
+  return isManagedAPIUrl(targetUrl)
+}
+
+function buildAuthHeaders(headers?: [string, string][], targetUrl?: string) {
   const h: Record<string, string> = {}
   let hasAuthorization = false
   ;(headers ?? []).forEach((header) => {
@@ -145,7 +152,7 @@ function buildAuthHeaders(headers?: [string, string][]) {
     }
   })
   const activeToken = getActiveAuthToken()
-  if (!hasAuthorization && activeToken) {
+  if (!hasAuthorization && activeToken && isTrustedAuthTargetUrl(targetUrl)) {
     h.Authorization = `Bearer ${activeToken}`
   }
   return h
@@ -186,7 +193,7 @@ export async function QueryPatchAPI<T>(
     {
       method: 'patch',
       headers: {
-        ...buildAuthHeaders(headers),
+        ...buildAuthHeaders(headers, url.toString()),
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(body),
@@ -220,8 +227,8 @@ async function QueryPostAPIWithParamsInternal<T>(
   } catch {
     throw new Error(`无效的API地址: ${urlString}`)
   }
-  url.search = getParams(params)
-  const h = buildAuthHeaders(headers)
+  url.search = getParams(params, url.toString())
+  const h = buildAuthHeaders(headers, url.toString())
 
   // 当使用FormData时，不手动设置Content-Type，让浏览器自动添加boundary
   if (!(body instanceof FormData)) {
@@ -295,12 +302,12 @@ export async function QueryDeleteAPI<T>(
   options?: QueryRequestOptions,
 ): Promise<APIRoot<T>> {
   const url = new URL(urlString)
-  url.search = getParams(params)
+  url.search = getParams(params, url.toString())
   return QueryAPIInternal<APIRoot<T>>(
     url,
     {
       method: 'delete',
-      headers: buildAuthHeaders(headers),
+      headers: buildAuthHeaders(headers, url.toString()),
     },
     options,
   )
@@ -319,15 +326,15 @@ async function QueryGetAPIInternal<T>(
     } catch {
       throw new Error(`无效的API地址: ${urlString}`)
     }
-    url.search = getParams(params)
-    const h = buildAuthHeaders(headers)
+    url.search = getParams(params, url.toString())
+    const h = buildAuthHeaders(headers, url.toString())
     return await QueryAPIInternal<T>(url, { method: 'get', headers: h }, options)
   } catch (err) {
     console.log(`url:${urlString}, error:${err}`)
     throw err
   }
 }
-function getParams(params?: QueryParams) {
+function getParams(params?: QueryParams, targetUrl?: string) {
   const urlParams = new URLSearchParams(window.location.search)
 
   // 避免修改调用方传入的 params，并过滤掉 undefined（URLSearchParams 会把它序列化成字符串 "undefined"）
@@ -342,6 +349,11 @@ function getParams(params?: QueryParams) {
     return new URLSearchParams(cleanedParams)
   })()
 
+  // 仅向受管 API 源站透传敏感查询参数，防止第三方请求泄漏 `as` 或 `token`
+  if (!isTrustedAuthTargetUrl(targetUrl)) {
+    return resultParams.toString()
+  }
+
   // 全站透传 `as`（管理员模拟登录用），不覆盖调用方显式传入的参数
   if (urlParams.has('as') && !resultParams.has('as')) {
     resultParams.set('as', urlParams.get('as') || '')
@@ -349,7 +361,7 @@ function getParams(params?: QueryParams) {
 
   // `token` 更敏感：仅在特定页面透传，避免普通页面意外把 token 带到所有请求中
   const pathname = window.location.pathname
-  const allowTokenPassthrough = pathname.startsWith('/obs') || pathname === '/join'
+  const allowTokenPassthrough = isObsRoutePath(pathname) || pathname === '/join'
   if (allowTokenPassthrough && urlParams.has('token') && !resultParams.has('token')) {
     resultParams.set('token', urlParams.get('token') || '')
   }

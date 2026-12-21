@@ -39,8 +39,10 @@ import {
   executeHostHttpRequest,
   listClientInternalActions,
   registerClientInternalAction,
+  stripSensitiveSecrets,
   unregisterClientInternalAction,
 } from '@/apps/client/rpc/internalActionRegistry'
+import { isWriteAllowed } from '@/apps/client/store/useFetcherRpcServer'
 import { clientCapabilities, clientVersion } from '@/shared/config/clientVersion'
 import {
   desktopCapabilities,
@@ -122,7 +124,51 @@ describe('internalActionRegistry & desktopBridge', () => {
         { origin: 'https://vtsuru.suki.club', writeAllowed: true },
       ),
     ).rejects.toThrow('白名单')
+    await expect(
+      executeClientInternalAction(
+        'tauri.invoke',
+        { command: 'get_media_server_info', args: {} },
+        { origin: 'https://vtsuru.suki.club', writeAllowed: true },
+      ),
+    ).rejects.toThrow('白名单')
     expect(mockState.invoke).not.toHaveBeenCalled()
+  })
+
+  it('redacts OBS websocket passwords from tauri.invoke results', async () => {
+    mockState.isTauri = true
+    mockState.invoke.mockResolvedValue({
+      obs: {
+        serverPort: 4455,
+        serverPassword: 'super-secret-password',
+        nested: [{ server_password: 'legacy-secret', ok: true }],
+      },
+    })
+    const result = await executeClientInternalAction(
+      'tauri.invoke',
+      { command: 'read_obs_websocket_config', args: {} },
+      { origin: 'https://vtsuru.suki.club', writeAllowed: true },
+    )
+    expect(result).toEqual({
+      obs: {
+        serverPort: 4455,
+        nested: [{ ok: true }],
+      },
+    })
+    expect(stripSensitiveSecrets({ serverPassword: 'x', ok: 1 })).toEqual({ ok: 1 })
+  })
+
+  it('restricts RPC write origins strictly by protocol, host, and dev/port 5100', () => {
+    expect(isWriteAllowed('https://vtsuru.suki.club', false)).toBe(true)
+    expect(isWriteAllowed('https://vtsuru.live', false)).toBe(true)
+    expect(isWriteAllowed('https://tauri.localhost', false)).toBe(true)
+    expect(isWriteAllowed('http://tauri.localhost', false)).toBe(true)
+    expect(isWriteAllowed('http://vtsuru.suki.club', false)).toBe(false)
+    expect(isWriteAllowed('http://localhost:5100', false)).toBe(true)
+    expect(isWriteAllowed('http://127.0.0.1:5100', false)).toBe(true)
+    expect(isWriteAllowed('http://localhost:8080', false)).toBe(false)
+    expect(isWriteAllowed('http://127.0.0.1:9999', false)).toBe(false)
+    expect(isWriteAllowed('http://localhost:8080', true)).toBe(true)
+    expect(isWriteAllowed('https://evil.example.com', false)).toBe(false)
   })
 
   it('falls back to @tauri-apps/plugin-http for HTTPS on pre-v3 Tauri shells and rejects plain HTTP', async () => {
