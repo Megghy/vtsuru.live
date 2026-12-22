@@ -184,7 +184,7 @@ export interface OfflineTranscriptJobView {
 export function submitOfflineTranscriptJob(
   liveId: string,
   file: File,
-  language = 'auto',
+  language = 'zh',
   signal?: AbortSignal,
 ): Promise<OfflineTranscriptJobView> {
   const form = new FormData()

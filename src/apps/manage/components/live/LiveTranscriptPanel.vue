@@ -97,7 +97,7 @@ const searchKeyword = ref('')
 const selectedSpeaker = ref<string>('all')
 
 // 录播离线补转写（手动上传）与服务端后台转写任务（自动回放 / 刷新恢复）
-const offlineLanguage = ref('auto')
+const offlineLanguage = ref('zh')
 const offlineUploading = ref(false)
 const offlineJob = ref<OfflineTranscriptJobView | null>(null)
 const offlinePollFailed = ref(false)
@@ -292,8 +292,8 @@ const serverTaskLabel = computed(() => {
 })
 
 const offlineLanguageOptions = [
-  { label: '自动识别', value: 'auto' },
   { label: '中文', value: 'zh' },
+  { label: '自动识别', value: 'auto' },
   { label: '日语', value: 'ja' },
   { label: '英语', value: 'en' },
   { label: '粤语', value: 'yue' },
@@ -588,7 +588,7 @@ const activePreviewTrack = computed<TranscriptTrack | null>(() => {
 
   const source = manualActive ? 'manual' : (serverTask.value?.source ?? 'auto-replay')
   const model = manualActive ? 'sense-voice' : (serverTask.value?.model || 'sense-voice')
-  const language = manualActive ? (offlineJob.value?.language || offlineLanguage.value) : 'auto'
+  const language = manualActive ? (offlineJob.value?.language || offlineLanguage.value) : 'zh'
   const count = Math.max(
     activePreviewSegments.value.length,
     manualActive ? (offlineJob.value?.segmentCount ?? 0) : (serverTask.value?.segmentCount ?? 0),
