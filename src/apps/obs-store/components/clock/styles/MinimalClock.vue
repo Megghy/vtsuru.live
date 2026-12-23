@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { ref } from 'vue'
 
-import { loadObsStoreFonts } from '@/apps/obs-store/utils/fontLoader'
+import { useGoogleFonts } from '@/shared/fonts/googleFonts'
 
 import type { ClockState } from '../types'
 
@@ -32,9 +32,7 @@ const props = defineProps<{
   }
 }>()
 
-onMounted(() => {
-  loadObsStoreFonts(['Space+Grotesk:wght@700'])
-})
+useGoogleFonts(ref(['Space+Grotesk:wght@700']))
 </script>
 
 <template>
@@ -81,15 +79,23 @@ onMounted(() => {
           class="minimal-finished"
           >{{ props.state.timerEndText || 'LIVE NOW' }}</span
         >
-        <span
-          v-else
-          class="minimal-timer"
-          >{{ props.countdownData.displayTime }}</span
-        >
+        <template v-else>
+          <span class="minimal-timer">{{ props.countdownData.displayTime }}</span>
+          <span
+            v-if="props.state.showMilliseconds"
+            class="minimal-ms"
+            >.{{ props.countdownData.ms }}</span
+          >
+        </template>
       </template>
 
       <template v-else-if="props.state.mode === 'stopwatch'">
         <span class="minimal-timer">{{ props.stopwatchData.displayTime }}</span>
+        <span
+          v-if="props.state.showMilliseconds"
+          class="minimal-ms"
+          >.{{ props.stopwatchData.ms }}</span
+        >
       </template>
     </div>
 

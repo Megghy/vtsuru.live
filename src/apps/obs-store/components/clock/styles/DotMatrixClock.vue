@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import { resolveClockBgCss } from '../clockPresentation'
 import type { ClockState } from '../types'
 
 const props = defineProps<{
@@ -55,17 +56,26 @@ const FONT_MAP: Record<string, number[]> = {
   G: [0b01110, 0b10001, 0b10000, 0b10111, 0b10001, 0b10001, 0b01110],
   H: [0b10001, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001],
   I: [0b01110, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110],
+  J: [0b00111, 0b00010, 0b00010, 0b00010, 0b10010, 0b10010, 0b01100],
+  K: [0b10001, 0b10010, 0b10100, 0b11000, 0b10100, 0b10010, 0b10001],
   L: [0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b11111],
+  M: [0b10001, 0b11011, 0b10101, 0b10101, 0b10001, 0b10001, 0b10001],
   N: [0b10001, 0b11001, 0b10101, 0b10011, 0b10001, 0b10001, 0b10001],
   O: [0b01110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110],
   P: [0b11110, 0b10001, 0b10001, 0b11110, 0b10000, 0b10000, 0b10000],
+  Q: [0b01110, 0b10001, 0b10001, 0b10001, 0b10101, 0b10010, 0b01101],
   R: [0b11110, 0b10001, 0b10001, 0b11110, 0b10100, 0b10010, 0b10001],
   S: [0b01111, 0b10000, 0b10000, 0b01110, 0b00001, 0b00001, 0b11110],
   T: [0b11111, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100],
   U: [0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110],
   V: [0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01010, 0b00100],
   W: [0b10001, 0b10001, 0b10001, 0b10101, 0b10101, 0b11011, 0b10001],
+  X: [0b10001, 0b10001, 0b01010, 0b00100, 0b01010, 0b10001, 0b10001],
+  Y: [0b10001, 0b10001, 0b01010, 0b00100, 0b00100, 0b00100, 0b00100],
+  Z: [0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b10000, 0b11111],
 }
+
+const resolvedBg = computed(() => resolveClockBgCss(props.state.bgColor, props.state.bgOpacity, '#0c0a09'))
 
 // 点阵矩阵网格参数
 const ROWS = 7
@@ -127,8 +137,7 @@ const dotMatrix = computed(() => {
     :style="{
       '--accent': props.state.accentColor || '#facc15',
       '--unlit-dot': '#282810',
-      '--board-bg': props.state.bgColor || '#0c0a09',
-      '--user-opacity': props.state.bgOpacity / 100,
+      '--resolved-bg': resolvedBg,
     }"
   >
     <div class="dot-panel">
@@ -161,7 +170,7 @@ const dotMatrix = computed(() => {
 
       <!-- 底部日期 -->
       <div
-        v-if="props.state.showDate || props.state.showDayOfWeek"
+        v-if="props.state.showDate || props.state.showDayOfWeek || (!props.state.is24Hour && props.clockData.ampm)"
         class="dot-panel-footer"
       >
         <span v-if="props.state.showDate">{{ props.clockData.dateStr }}</span>
@@ -183,8 +192,7 @@ const dotMatrix = computed(() => {
 }
 
 .dot-panel {
-  background: var(--board-bg);
-  background-color: rgba(12, 10, 9, var(--user-opacity, 0.96));
+  background-color: var(--resolved-bg);
   border: 3px solid #292524;
   border-radius: 8px;
   padding: 10px 14px 10px 14px;

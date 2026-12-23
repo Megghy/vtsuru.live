@@ -100,6 +100,11 @@ export interface StaticSceneCallbacks {
   setCursor: (cursor: string) => void
 }
 
+export interface StaticSceneVirtualState {
+  activeVirtualKeys: Set<string>
+  activeVirtualMouse: Set<MouseButtonName>
+}
+
 let cachedPaths: {
   left?: Path2D
   right?: Path2D
@@ -190,12 +195,13 @@ export function buildStaticKonvaScene(
   interactive: boolean,
   callbacks: StaticSceneCallbacks,
   fontFamily?: string,
+  virtualState?: StaticSceneVirtualState,
 ) {
   staticLayer.destroyChildren()
   const keyFont = fontFamily || DEFAULT_MONO_FONT
 
-  const activeVirtualKeys = new Set<string>()
-  const activeVirtualMouse = new Set<MouseButtonName>()
+  const activeVirtualKeys = virtualState?.activeVirtualKeys ?? new Set<string>()
+  const activeVirtualMouse = virtualState?.activeVirtualMouse ?? new Set<MouseButtonName>()
 
   if (pal.shellFill !== 'transparent' || pal.shellStrokeWidth > 0) {
     staticLayer.add(

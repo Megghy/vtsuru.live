@@ -27,15 +27,20 @@ import {
   Zap,
 } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
 import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
 import type { EventModel } from '@/api/client-types'
 import { EventDataTypes } from '@/api/generated/model'
 import ObsChannelSwitcher from '@/apps/obs-store/components/store/ObsChannelSwitcher.vue'
-import { OBS_SYNC_CHANNEL_HINT, parseObsSyncChannel, resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
+import {
+  OBS_SYNC_CHANNEL_HINT,
+  parseObsSyncChannel,
+  useObsBridge,
+  useObsChannelParam,
+} from '@/apps/obs-store/sync'
 import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
+import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
@@ -48,6 +53,7 @@ import { Slider } from '@/shared/ui/slider'
 import { Switch } from '@/shared/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
+import { getUserErrorMessage } from '@/shared/utils'
 import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 
 import TypingCatAppearanceTab from './TypingCatAppearanceTab.vue'
@@ -75,23 +81,16 @@ import type {
 } from './types'
 
 const { copy, isSupported: isCopySupported } = useClipboard()
-const route = useRoute()
 const account = useAccount()
 const danmakuClient = useDanmakuClient()
 
 const props = defineProps<{ channelId?: string }>()
-const channelId = ref(resolveObsSyncChannel(props.channelId ?? route.query.channel))
+const channelId = useObsChannelParam(() => props.channelId)
 const channelDraft = ref(channelId.value)
 
-watch(
-  () => props.channelId,
-  (val) => {
-    if (!val) return
-    const resolved = resolveObsSyncChannel(val)
-    channelId.value = resolved
-    channelDraft.value = resolved
-  },
-)
+watch(channelId, (val) => {
+  channelDraft.value = val
+})
 
 const copied = ref(false)
 const captureFocused = ref(true)
@@ -100,13 +99,22 @@ const previewBg = ref<'checker' | 'dark' | 'transparent'>('checker')
 const previewDisplayRef = ref<InstanceType<typeof TypingCatDisplay> | null>(null)
 const importFileInputRef = ref<HTMLInputElement | null>(null)
 
-const { state, updateState, sendAction, currentHash, isSyncing, lastSyncError, hasPendingChanges, retry } =
-  useObsBridge<TypingCatState, TypingCatAction>({
-    componentId: 'typing-cat',
-    channelId,
-    defaultState: DEFAULT_TYPING_CAT_STATE,
-    role: 'controller',
-  })
+const {
+  state,
+  updateState,
+  updateStateDebounced,
+  sendAction,
+  currentHash,
+  isSyncing,
+  lastSyncError,
+  hasPendingChanges,
+  retry,
+} = useObsBridge<TypingCatState, TypingCatAction>({
+  componentId: 'typing-cat',
+  channelId,
+  defaultState: DEFAULT_TYPING_CAT_STATE,
+  role: 'controller',
+})
 
 function emitAction(action: TypingCatAction) {
   previewDisplayRef.value?.applyAction(action)
@@ -284,7 +292,7 @@ async function copyObsUrl() {
   try {
     await copy(obsAbsoluteUrl.value)
     copied.value = true
-    toast.success('OBS 浏览器源链接已复制到剪贴板')
+    toast.success('已复制 OBS 源链接')
     setTimeout(() => {
       copied.value = false
     }, 2000)
@@ -322,7 +330,7 @@ async function handleImportFile(event: Event) {
     await updateState(imported)
     toast.success('已导入小猫打字配置文件')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '配置文件导入失败')
+    toast.error(getUserErrorMessage(err, '配置文件导入失败'))
   } finally {
     if (input) input.value = ''
   }
@@ -340,7 +348,7 @@ function updateShapeParam(key: keyof TypingCatShapeParams, val: number) {
   } else {
     nextShape[key] = Number(val.toFixed(2))
   }
-  void updateState({ shape: nextShape })
+  updateStateDebounced({ shape: nextShape })
 }
 
 function resetShape() {
@@ -358,6 +366,28 @@ function triggerMouseTap(button: string) {
 // 预览区键盘与鼠标实时捕获
 const activePreviewCodes = new Set<string>()
 const activePreviewButtons = new Set<string>()
+let moveThrottleTimer: ReturnType<typeof setTimeout> | undefined
+let pendingMoveDx = 0
+let pendingMoveDy = 0
+
+function flushPendingMouseMove() {
+  moveThrottleTimer = undefined
+  if (pendingMoveDx === 0 && pendingMoveDy === 0) return
+  const dx = pendingMoveDx
+  const dy = pendingMoveDy
+  pendingMoveDx = 0
+  pendingMoveDy = 0
+  emitAction({ type: 'MOUSE_MOVE', dx, dy })
+}
+
+function clearPendingMouseMove() {
+  if (moveThrottleTimer !== undefined) {
+    clearTimeout(moveThrottleTimer)
+    moveThrottleTimer = undefined
+  }
+  pendingMoveDx = 0
+  pendingMoveDy = 0
+}
 
 function isEditableTarget(target: EventTarget | null) {
   const el = target as HTMLElement | null
@@ -386,8 +416,11 @@ function onWindowKeyup(event: KeyboardEvent) {
 
 function onMonitorMousemove(event: MouseEvent) {
   if (!captureFocused.value) return
-  if (event.movementX !== 0 || event.movementY !== 0) {
-    emitAction({ type: 'MOUSE_MOVE', dx: event.movementX, dy: event.movementY })
+  if (event.movementX === 0 && event.movementY === 0) return
+  pendingMoveDx += event.movementX
+  pendingMoveDy += event.movementY
+  if (moveThrottleTimer === undefined) {
+    moveThrottleTimer = setTimeout(flushPendingMouseMove, 33)
   }
 }
 
@@ -407,10 +440,19 @@ function onWindowMouseup(event: MouseEvent) {
 }
 
 function releaseAllCaptured() {
+  clearPendingMouseMove()
   for (const code of activePreviewCodes) emitAction({ type: 'KEY_UP', code })
   for (const btn of activePreviewButtons) emitAction({ type: 'MOUSE_UP', button: btn })
   activePreviewCodes.clear()
   activePreviewButtons.clear()
+}
+
+function handleAppearanceUpdate(patch: Partial<TypingCatState>) {
+  if (!('coat' in patch) && 'colors' in patch) {
+    updateStateDebounced(patch)
+  } else {
+    void updateState(patch)
+  }
 }
 
 onMounted(() => {
@@ -441,13 +483,7 @@ const workbench = useObsWorkbench()
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div class="flex items-center gap-2">
-              <span class="text-base font-bold text-foreground">小猫打字 (Typing Cat)</span>
-              <Badge
-                variant="secondary"
-                size="xs"
-              >
-                Three.js 3D
-              </Badge>
+              <span class="text-base font-bold text-foreground">小猫打字</span>
             </div>
             <div class="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
               <span
@@ -457,7 +493,7 @@ const workbench = useObsWorkbench()
               <span v-if="lastSyncError">同步失败，请重试</span>
               <span v-else-if="isSyncing">正在同步配置...</span>
               <span v-else-if="hasPendingChanges">有修改尚未保存</span>
-              <span v-else-if="currentHash">已同步 (Hash: {{ currentHash.slice(0, 8) }})</span>
+              <span v-else-if="currentHash">已同步</span>
               <span v-else>就绪</span>
             </div>
           </div>
@@ -521,6 +557,12 @@ const workbench = useObsWorkbench()
 
         <Separator />
 
+        <Alert variant="info">
+          <AlertDescription class="m-0">
+            受浏览器限制，页面仅捕获浏览器焦点内输入，切入全屏游戏后网页无法后台捕获键盘与鼠标；直播间事件联动需保持本控制台页打开。
+          </AlertDescription>
+        </Alert>
+
         <!-- 主体分栏：左侧吸顶实时预览 + 快捷测试，右侧分组配置 -->
         <div class="grid grid-cols-1 lg:grid-cols-[380px_minmax(0,1fr)] xl:grid-cols-[430px_minmax(0,1fr)] gap-4 items-start">
           <!-- 左侧：吸顶实时预览与互动动作 -->
@@ -568,7 +610,7 @@ const workbench = useObsWorkbench()
 
               <div class="flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-muted-foreground">
                 <span>
-                  推荐分辨率：<b class="text-foreground tabular-nums">420 × 360 px</b>
+                  推荐尺寸：<b class="text-foreground tabular-nums">420 × 360 px</b>
                 </span>
                 <span>敲键盘拍键，按住小猫头部可抚摸</span>
               </div>
@@ -753,7 +795,7 @@ const workbench = useObsWorkbench()
               >
                 <TypingCatAppearanceTab
                   :state="state"
-                  @update="(patch) => updateState(patch)"
+                  @update="handleAppearanceUpdate"
                 />
               </TabsContent>
 
@@ -870,7 +912,7 @@ const workbench = useObsWorkbench()
                       :max="30"
                       :step="2"
                       class="pt-2"
-                      @update:model-value="(vals) => vals && updateState({ cameraYaw: vals[0] })"
+                      @update:model-value="(vals) => vals && updateStateDebounced({ cameraYaw: vals[0] })"
                     />
                   </FormField>
 
@@ -885,7 +927,7 @@ const workbench = useObsWorkbench()
                       :max="140"
                       :step="5"
                       class="pt-2"
-                      @update:model-value="(vals) => vals && updateState({ scale: vals[0] })"
+                      @update:model-value="(vals) => vals && updateStateDebounced({ scale: vals[0] })"
                     />
                   </FormField>
 
@@ -900,7 +942,7 @@ const workbench = useObsWorkbench()
                       :max="100"
                       :step="5"
                       class="pt-2"
-                      @update:model-value="(vals) => vals && updateState({ opacity: vals[0] })"
+                      @update:model-value="(vals) => vals && updateStateDebounced({ opacity: vals[0] })"
                     />
                   </FormField>
                 </div>

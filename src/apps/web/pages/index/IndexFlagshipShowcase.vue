@@ -140,7 +140,7 @@ const activeClientPreview = computed(
               浏览器里编排多场景，OBS 只贴一个源
             </h3>
             <p class="mt-3 text-sm leading-relaxed text-muted-foreground">
-              在浏览器中自由拖拽图层、分组嵌套并设置圆角与异形遮罩。可将弹幕机、歌单、点播、投票与 {{ readyObsCount }} 款独立挂件直接嵌入画布，配合客户端或 OBS WebSocket 随场景自动切换。
+              在浏览器中自由拖拽图层、分组嵌套并设置圆角与异形遮罩。可将弹幕机、歌单、点播、投票与 {{ readyObsCount }} 款独立组件直接嵌入画布，配合客户端或 OBS WebSocket 随场景自动切换。
             </p>
 
             <ul class="mt-5 space-y-2 text-xs sm:text-sm text-muted-foreground">
@@ -156,7 +156,7 @@ const activeClientPreview = computed(
                 class="flex items-center gap-2"
               >
                 <CheckCircle2 class="size-4 text-brand shrink-0" />
-                <span>共享或独立实例配置，Alt+点击穿透选中底层图层</span>
+                <span>共享或独立频道配置，Alt+点击穿透选中底层图层</span>
               </li>
               <li
                 v-reveal="'row'"
@@ -179,7 +179,7 @@ const activeClientPreview = computed(
                 variant="outline"
                 @click="openObsStore()"
               >
-                逛逛 OBS 组件库
+                浏览 OBS 组件库
               </Button>
             </div>
           </div>
@@ -322,7 +322,7 @@ const activeClientPreview = computed(
                       />
                       <span class="pointer-events-none absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-md bg-zinc-950/80 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm opacity-90 transition-opacity group-hover:opacity-100">
                         <Maximize2 class="size-3.5" />
-                        放大看编辑器原图
+                        放大原图
                       </span>
                     </button>
                   </template>
@@ -418,7 +418,7 @@ const activeClientPreview = computed(
                 VTsuru 桌面客户端
               </span>
               <span class="rounded-full bg-amber-500/12 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
-                Tauri 本地轻量运行
+                本地桌面运行
               </span>
             </div>
 
@@ -426,7 +426,7 @@ const activeClientPreview = computed(
               开播推流、自动回复、VTS 联动与本地字幕
             </h3>
             <p class="mt-3 text-sm leading-relaxed text-muted-foreground">
-              补齐浏览器端无法直接执行的本地能力：开关播 OBS 推流、模板与 JS 脚本自动化、弹幕签到、透明桌面浮窗、VTube Studio 热键触发以及本地实时语音转写字幕。
+              补齐浏览器端无法直接执行的本地能力：开关播 OBS 推流、模板与脚本自动化、弹幕签到、透明桌面浮窗、VTube Studio 热键触发以及本地实时语音转写字幕。
             </p>
 
             <div class="mt-5 grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
@@ -554,7 +554,7 @@ const activeClientPreview = computed(
                 <span class="text-muted-foreground">{{ activeClientPreview.summary }}</span>
                 <span class="inline-flex shrink-0 items-center gap-1.5 font-semibold text-amber-700 dark:text-amber-300">
                   <Radio class="size-3.5" />
-                  本地 RPC · EventFetcher · VTS 联动
+                  本地连接 · 弹幕采集 · VTS 联动
                 </span>
               </div>
             </div>

@@ -60,6 +60,44 @@ export interface PublicRankingsResult {
   items: PublicRankingEntry[]
 }
 
+export interface PublicRecentLiveItem {
+  id: string
+  title: string
+  coverUrl?: string | null
+  area?: string | null
+  parentArea?: string | null
+  startAt: number
+  stopAt?: number | null
+  durationMinutes: number
+  isLive: boolean
+}
+
+export interface PublicChannelProfile {
+  fansCount?: number | null
+  likeCount?: number | null
+  archiveCount?: number | null
+  guardsCount?: number | null
+  governorCount?: number | null
+  admiralCount?: number | null
+  captainCount?: number | null
+  fansClubCount?: number | null
+  recentLives: PublicRecentLiveItem[]
+}
+
+export async function fetchPublicChannelProfile(
+  routeId: string | number,
+  recentLivesLimit = 6,
+  signal?: AbortSignal,
+): Promise<PublicChannelProfile> {
+  const resp = await QueryGetAPI<PublicChannelProfile>(
+    api('public-stats/channel-profile'),
+    { id: String(routeId), recentLivesLimit },
+    undefined,
+    signal ? { signal } : undefined,
+  )
+  return unwrapOk(resp, '无法获取频道公开概况')
+}
+
 export async function fetchPublicLiveStatsOverview(
   routeId: string | number,
   days = 30,

@@ -9,17 +9,15 @@ import { useAccount } from '@/api/account'
 import { EventDataTypes, GuardLevel } from '@/api/generated/model'
 import AssistantTriggerButton from '@/domains/assistant/components/AssistantTriggerButton.vue'
 import { onAssistantProposalExecuted } from '@/domains/assistant/events/assistantEvents'
-import { createSampleAlertPayload, type AlertBoxAction } from '@/apps/obs-store/components/alert-box/types'
-import type { EmoteHypeAction } from '@/apps/obs-store/components/emote-hype/types'
+import { createSampleAlertPayload } from '@/apps/obs-store/components/alert-box/types'
 import { computeGoalEventDelta } from '@/apps/obs-store/components/goal/goalEngine'
-import { DEFAULT_GOAL_STATE, type GoalAction, type GoalState } from '@/apps/obs-store/components/goal/types'
-import type { MysteryBoxAction } from '@/apps/obs-store/components/mystery-box/types'
+import { DEFAULT_GOAL_STATE } from '@/apps/obs-store/components/goal/types'
 import ObsChannelSwitcher from '@/apps/obs-store/components/store/ObsChannelSwitcher.vue'
-import type { TypingCatAction } from '@/apps/obs-store/components/typing-cat/types'
 import { getCategoryMeta } from '@/apps/obs-store/registry'
 import type { ObsComponentDefinition } from '@/apps/obs-store/registry'
-import { parseObsSyncChannel, resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
+import { OBS_SYNC_CHANNEL_HINT, parseObsSyncChannel, resolveObsSyncChannel } from '@/apps/obs-store/sync'
 import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
+import { getRealtimeBus } from '@/shared/realtime'
 import { trackGrowthEvent } from '@/shared/services/analytics'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
@@ -82,7 +80,7 @@ provide(obsWorkbenchKey, workbench)
 const { copy, isSupported: isCopySupported } = useClipboard()
 const copied = ref(false)
 
-const isReady = computed(() => props.component.status === 'ready')
+const isReady = computed(() => props.component.status === 'ready' || props.component.status === 'beta')
 const statusLabel = computed(() => (props.component.status === 'beta' ? '内测' : isReady.value ? '已就绪' : '规划中'))
 const categoryMeta = computed(() => getCategoryMeta(props.component.category))
 const AI_SUPPORTED_OBS_COMPONENTS = new Set(['wheel', 'mystery-box', 'goal'])
@@ -108,7 +106,7 @@ watch(channelId, (value) => {
 function changeChannel() {
   const channel = parseObsSyncChannel(channelDraft.value)
   if (!channel) {
-    toast.warning('频道名仅支持字母、数字、下划线和短横线')
+    toast.warning(OBS_SYNC_CHANNEL_HINT)
     return
   }
   channelDraft.value = channel
@@ -124,76 +122,92 @@ const events = {
   like: { label: '模拟点赞', type: EventDataTypes.Like, price: 0 },
 } as const
 type TestEvent = keyof typeof events
-type WidgetAction = AlertBoxAction | EmoteHypeAction | TypingCatAction | MysteryBoxAction
 
-function createTestDispatcher(id: string): (kind: TestEvent) => boolean {
-  const options = { componentId: id, channelId, persist: false }
-  if (id === 'goal') {
-    const bridge = useObsBridge<GoalState, GoalAction>({ ...options, defaultState: DEFAULT_GOAL_STATE })
-    return (kind) => {
-      const event = events[kind]
-      const delta = computeGoalEventDelta(bridge.state.value, {
-        type: event.type,
-        priceYuan: event.price,
-        guardLevel: GuardLevel.Jianzhang,
-        giftName: bridge.state.value.targetGiftName,
-        num: 1,
-      })
-      if (!delta) return false
-      bridge.sendAction(
-        delta.addedSeconds
-          ? { type: 'DELTA_TIME', seconds: delta.addedSeconds, label: delta.deltaText }
-          : { type: 'DELTA_PROGRESS', amount: delta.addedProgress, label: delta.deltaText },
-      )
-      return true
-    }
-  }
-  if (!['alert-box', 'typing-cat', 'mystery-box', 'emote-hype'].includes(id)) return () => false
-  const { sendAction } = useObsBridge<Record<string, never>, WidgetAction>({ ...options, defaultState: {} })
-  return (kind) => {
-    if (id === 'alert-box' && kind !== 'danmaku' && kind !== 'like') {
-      const payload = createSampleAlertPayload(kind)
-      sendAction({ type: 'TRIGGER_ALERT', payload: { ...payload, price: events[kind].price, count: 1 } })
-    } else if (id === 'typing-cat' && kind !== 'like' && kind !== 'follow') {
-      if (kind === 'danmaku') sendAction({ type: 'KEY_TAP', code: 'KeyA' })
-      else if (kind === 'gift') {
-        sendAction({ type: 'PET' })
-        sendAction({ type: 'SPIN' })
-      } else {
-        sendAction({ type: 'SPIN' })
-        sendAction({ type: 'POUNCE' })
+function publishWidgetActionFallback(id: string, action: unknown) {
+  const uid = account.value.id
+  if (!uid) return
+  const targetChannel = channelId.value
+  const topic = `obs-store:state:${uid}:${id}:${targetChannel}`
+  void getRealtimeBus().publish(topic, 'Action', action).catch(() => {
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        const bc = new BroadcastChannel(`vtsuru:obs:${uid}:${id}:${targetChannel}`)
+        bc.postMessage({ type: 'action', action })
+        bc.close()
+      } catch {
+        // ignore local channel errors
       }
-    } else if (id === 'emote-hype' && kind !== 'guard' && kind !== 'follow') {
-      const gain = { danmaku: 4, gift: 18, sc: 36, like: 2.4 }
-      sendAction({ type: 'HYPE_ADD', delta: gain[kind], isHot: kind === 'gift' || kind === 'sc' })
-    } else if (id === 'mystery-box' && kind === 'gift') {
-      sendAction({
-        type: 'PULL_FLASH',
-        pull: {
-          id: crypto.randomUUID(),
-          uname: '测试观众',
-          boxName: '测试盲盒',
-          giftName: '小花花',
-          num: 1,
-          cost: 10,
-          value: 10,
-          profit: 0,
-          timestamp: Date.now(),
-        },
-      })
-    } else return false
-    return true
-  }
+    }
+  })
 }
 
-const dispatchTest = createTestDispatcher(props.component.id)
+function dispatchTestFallback(id: string, kind: TestEvent): boolean {
+  if (id === 'goal') {
+    const event = events[kind]
+    const delta = computeGoalEventDelta(DEFAULT_GOAL_STATE, {
+      type: event.type,
+      priceYuan: event.price,
+      guardLevel: GuardLevel.Jianzhang,
+      giftName: DEFAULT_GOAL_STATE.targetGiftName,
+      num: 1,
+    })
+    if (!delta) return false
+    publishWidgetActionFallback(
+      id,
+      delta.addedSeconds
+        ? { type: 'DELTA_TIME', seconds: delta.addedSeconds, label: delta.deltaText }
+        : { type: 'DELTA_PROGRESS', amount: delta.addedProgress, label: delta.deltaText },
+    )
+    return true
+  }
+  if (id === 'alert-box' && kind !== 'danmaku' && kind !== 'like') {
+    const payload = createSampleAlertPayload(kind)
+    publishWidgetActionFallback(id, { type: 'TRIGGER_ALERT', payload: { ...payload, price: events[kind].price, count: 1 } })
+    return true
+  }
+  if (id === 'typing-cat' && kind !== 'like' && kind !== 'follow') {
+    if (kind === 'danmaku') publishWidgetActionFallback(id, { type: 'KEY_TAP', code: 'KeyA' })
+    else if (kind === 'gift') {
+      publishWidgetActionFallback(id, { type: 'PET' })
+      publishWidgetActionFallback(id, { type: 'SPIN' })
+    } else {
+      publishWidgetActionFallback(id, { type: 'SPIN' })
+      publishWidgetActionFallback(id, { type: 'POUNCE' })
+    }
+    return true
+  }
+  if (id === 'emote-hype' && kind !== 'guard' && kind !== 'follow') {
+    const gain = { danmaku: 4, gift: 18, sc: 36, like: 2.4 }
+    publishWidgetActionFallback(id, { type: 'HYPE_ADD', delta: gain[kind], isHot: kind === 'gift' || kind === 'sc' })
+    return true
+  }
+  if (id === 'mystery-box' && kind === 'gift') {
+    publishWidgetActionFallback(id, {
+      type: 'PULL_FLASH',
+      pull: {
+        id: crypto.randomUUID(),
+        uname: '测试观众',
+        boxName: '测试盲盒',
+        giftName: '小花花',
+        num: 1,
+        cost: 10,
+        value: 10,
+        profit: 0,
+        timestamp: Date.now(),
+      },
+    })
+    return true
+  }
+  return false
+}
+
 function testEvent(kind: TestEvent) {
   if (!account.value.id && !props.guestPreview) {
     toast.info('请登录后测试频道联动')
     return
   }
   if (workbench.simulate) workbench.simulate(kind)
-  else if (!dispatchTest(kind)) {
+  else if (!dispatchTestFallback(props.component.id, kind)) {
     toast.info('当前组件暂不支持此模拟事件')
     return
   }
@@ -203,6 +217,14 @@ function testEvent(kind: TestEvent) {
   }
   toast.success(`已向频道 ${channelId.value} 发送${events[kind].label.slice(2)}测试`)
 }
+
+const standaloneManageHref = computed(() => {
+  const basePath = `/obs-store/${props.component.id}-manage`
+  if (props.component.requiresAccount && !props.component.managesOwnObsUrl) {
+    return `${basePath}?channel=${encodeURIComponent(channelId.value)}`
+  }
+  return basePath
+})
 
 const needsLoginForObsUrl = computed(() => Boolean(props.guestPreview && props.component.requiresAccount && !account.value.id))
 
@@ -229,7 +251,7 @@ async function handleCopy() {
   }
 
   if (!absoluteObsUrl.value) {
-    toast.warning(props.component.requiresAccount ? '请登录后生成 OBS 浏览器源链接' : '当前组件暂不可用')
+    toast.warning(props.component.requiresAccount ? '请登录后生成 OBS 源链接' : '当前组件暂不可用')
     return
   }
 
@@ -246,7 +268,7 @@ async function handleCopy() {
       source: 'workbench',
       is_logged_in: Boolean(account.value.id),
     })
-    toast.success(`已复制 ${props.component.name} 的 OBS 浏览器源链接`)
+    toast.success(`已复制 ${props.component.name} 的 OBS 源链接`)
     setTimeout(() => {
       copied.value = false
     }, 2000)
@@ -331,7 +353,7 @@ async function handleCopy() {
           v-if="props.component.defaultResolution"
           class="hidden xl:flex items-center gap-1.5 text-xs text-muted-foreground bg-muted/70 px-2 py-1 rounded"
         >
-          <span class="opacity-75">推荐源尺寸:</span>
+          <span class="opacity-75">推荐尺寸:</span>
           <span class="font-medium text-foreground">
             {{ props.component.defaultResolution.width }} × {{ props.component.defaultResolution.height }} px
           </span>
@@ -339,7 +361,7 @@ async function handleCopy() {
 
         <SimpleTooltip
           v-if="props.component.obsPath && !props.component.managesOwnObsUrl"
-          :content="needsLoginForObsUrl ? '登录后可云端保存配置并生成专属 OBS 浏览器源链接' : '复制直接粘贴进 OBS 浏览器源的完整 URL'"
+          :content="needsLoginForObsUrl ? '登录后可云端保存配置并生成专属 OBS 源链接' : '复制可直接添加到 OBS 浏览器源的链接'"
         >
           <Button
             :variant="needsLoginForObsUrl ? 'default' : 'secondary'"
@@ -359,35 +381,44 @@ async function handleCopy() {
               v-else
               class="size-4"
             />
-            <span class="hidden sm:inline">{{ needsLoginForObsUrl ? '登录获取 OBS 链接' : '复制 OBS 源链接' }}</span>
+            <span class="hidden sm:inline">{{ needsLoginForObsUrl ? '登录获取 OBS 源链接' : '复制 OBS 源链接' }}</span>
             <span class="sm:hidden">{{ needsLoginForObsUrl ? '登录复制' : '复制链接' }}</span>
           </Button>
         </SimpleTooltip>
 
         <SimpleTooltip
           v-if="props.component.obsPath && !props.component.managesOwnObsUrl && !needsLoginForObsUrl"
-          content="在新标签页打开 OBS 浏览器源渲染画面"
+          content="在新标签页打开 OBS 渲染画面"
         >
           <Button
+            v-if="absoluteObsUrl"
             variant="outline"
             class="gap-1.5"
             as-child
-            :disabled="!absoluteObsUrl"
           >
             <a
-              :href="absoluteObsUrl || undefined"
+              :href="absoluteObsUrl"
               target="_blank"
               rel="noopener"
             >
               <ExternalLink class="size-4" />
-              <span class="hidden sm:inline">OBS 画面预览</span>
+              <span class="hidden sm:inline">预览画面</span>
             </a>
+          </Button>
+          <Button
+            v-else
+            variant="outline"
+            class="gap-1.5"
+            disabled
+          >
+            <ExternalLink class="size-4" />
+            <span class="hidden sm:inline">预览画面</span>
           </Button>
         </SimpleTooltip>
 
         <SimpleTooltip
           v-if="props.component.managePath && !guestPreview"
-          content="在新标签页打开独立全屏控制台"
+          content="在新标签页打开独立控制台"
         >
           <Button
             variant="outline"
@@ -395,12 +426,12 @@ async function handleCopy() {
             as-child
           >
             <a
-              :href="props.component.requiresAccount && !props.component.managesOwnObsUrl ? `${props.component.managePath}${props.component.managePath.includes('?') ? '&' : '?'}channel=${channelId}` : props.component.managePath"
+              :href="standaloneManageHref"
               target="_blank"
               rel="noopener"
             >
               <ExternalLink class="size-4" />
-              <span class="hidden md:inline">独立窗口</span>
+              <span class="hidden md:inline">独立控制台</span>
             </a>
           </Button>
         </SimpleTooltip>
@@ -413,7 +444,7 @@ async function handleCopy() {
     >
       <AlertDescription class="flex flex-wrap items-center justify-between gap-2.5 text-xs">
         <span class="text-foreground">
-          当前为免登录交互预览，可直接调整参数并触发模拟动效；登录后即可云端保存配置并生成专属 OBS 浏览器源链接。
+          当前为免登录交互预览，可直接调整参数并触发模拟动效；登录后即可云端保存配置并生成专属 OBS 源链接。
         </span>
         <Button
           size="xs"

@@ -29,15 +29,18 @@ const props = withDefaults(
 const route = useRoute()
 const targetChannel = computed(() => resolveObsSyncChannel(props.channelId ?? route.query.channel))
 
-const { state: syncedState, onAction } = useObsBridge<TypingCatState, TypingCatAction>({
-  componentId: 'typing-cat',
-  channelId: targetChannel,
-  userId: () => props.userId,
-  defaultState: DEFAULT_TYPING_CAT_STATE,
-  role: 'viewer',
-})
+// 控制台内联预览直接传入 previewState，跳过内部桥接订阅避免双倍连接
+const bridge = props.previewState
+  ? null
+  : useObsBridge<TypingCatState, TypingCatAction>({
+      componentId: 'typing-cat',
+      channelId: targetChannel,
+      userId: () => props.userId,
+      defaultState: DEFAULT_TYPING_CAT_STATE,
+      role: 'viewer',
+    })
 
-const state = computed(() => props.previewState ?? syncedState.value)
+const state = computed(() => props.previewState ?? bridge!.state.value)
 
 const stageRef = ref<HTMLElement | null>(null)
 const webglUnavailable = ref(false)
@@ -69,6 +72,7 @@ function buildEngineOptions() {
     showSpeedBadge: state.value.showSpeedBadge,
     showOutline: effectiveOutline.value,
     cameraYaw: state.value.cameraYaw,
+    mirror: state.value.mirror,
     sleepMinutes: state.value.sleepMinutes,
     autoTyping: state.value.autoTyping,
     idleActivity: state.value.idleActivity,
@@ -82,15 +86,80 @@ function buildEngineOptions() {
   }
 }
 
-function syncEngineOptions() {
-  if (!engine) return
-  engine.setOptions(buildEngineOptions())
-}
+// 轻量视角/镜像属性独立监听，避免触发材质纹理重绘与网格重建
+watch(
+  () => state.value.cameraYaw,
+  (cameraYaw) => {
+    engine?.setOptions({ cameraYaw })
+  },
+)
 
 watch(
-  () => [state.value, effectiveOutline.value],
+  () => state.value.mirror,
+  (mirror) => {
+    engine?.setOptions({ mirror })
+  },
+)
+
+watch(
+  () => [
+    state.value.showKeyboard,
+    state.value.showMouse,
+    state.value.leftMouse,
+    state.value.followKeys,
+    state.value.showKeyChips,
+    state.value.showSpeedBadge,
+    effectiveOutline.value,
+    state.value.sleepMinutes,
+    state.value.autoTyping,
+    state.value.idleActivity,
+    state.value.loafOnIdle,
+    state.value.allowPetting,
+    state.value.turboTailTyping,
+    state.value.turboSensitivity,
+    state.value.deskTheme,
+  ],
   () => {
-    syncEngineOptions()
+    engine?.setOptions({
+      showKeyboard: state.value.showKeyboard,
+      showMouse: state.value.showMouse,
+      leftMouse: state.value.leftMouse,
+      followKeys: state.value.followKeys,
+      showKeyChips: state.value.showKeyChips,
+      showSpeedBadge: state.value.showSpeedBadge,
+      showOutline: effectiveOutline.value,
+      sleepMinutes: state.value.sleepMinutes,
+      autoTyping: state.value.autoTyping,
+      idleActivity: state.value.idleActivity,
+      loafOnIdle: state.value.loafOnIdle,
+      allowPetting: state.value.allowPetting,
+      turboTailTyping: state.value.turboTailTyping,
+      turboSensitivity: state.value.turboSensitivity,
+      deskTheme: state.value.deskTheme,
+    })
+  },
+)
+
+watch(
+  () => [state.value.coat, state.value.colors],
+  () => {
+    engine?.setOptions({ coat: state.value.coat, colors: state.value.colors })
+  },
+  { deep: true },
+)
+
+watch(
+  () => state.value.accessories,
+  () => {
+    engine?.setOptions({ accessories: state.value.accessories })
+  },
+  { deep: true },
+)
+
+watch(
+  () => state.value.shape,
+  () => {
+    engine?.setOptions({ shape: state.value.shape })
   },
   { deep: true },
 )
@@ -202,10 +271,9 @@ onMounted(() => {
     }
   }
 
-  stopActionListener = onAction((action) => {
-    if (props.previewState) return
-    applyAction(action)
-  })
+  if (bridge) {
+    stopActionListener = bridge.onAction(applyAction)
+  }
 
   window.addEventListener('keydown', handleWindowKeydown)
   window.addEventListener('keyup', handleWindowKeyup)

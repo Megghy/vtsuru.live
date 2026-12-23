@@ -61,7 +61,7 @@ describe('PngtuberCollabPage', () => {
 
   it('renders waiting banner when no room code provided', () => {
     const wrapper = mount(PngtuberCollabPage)
-    expect(wrapper.text()).toContain('OBS 组队画面已就绪')
+    expect(wrapper.text()).toContain('请通过组队房间链接打开此画面')
     wrapper.unmount()
   })
 

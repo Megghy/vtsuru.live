@@ -168,10 +168,11 @@ const hiddenOverflowCount = computed(() => Math.max(0, filteredItems.value.lengt
   width: 100%;
   height: 100%;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   padding: 6px;
   box-sizing: border-box;
+  overflow-y: auto;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   user-select: none;
 }
@@ -226,8 +227,10 @@ const hiddenOverflowCount = computed(() => Math.max(0, filteredItems.value.lengt
   color: #ffffff;
 }
 
-.is-no-shadow .chk-card {
+.is-no-shadow .chk-card,
+.is-no-shadow .chk-active-bar {
   box-shadow: none !important;
+  text-shadow: none !important;
 }
 
 /* 头部 */

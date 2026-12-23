@@ -68,7 +68,7 @@ const scaleStyle = computed(() => {
 })
 
 const widgetRenderKey = computed(() => {
-  return props.layer.widget.componentId
+  return `${props.layer.widget.componentId}:${props.layer.widget.channelId || 'default'}`
 })
 
 const componentProps = computed(() => {

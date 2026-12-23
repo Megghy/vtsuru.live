@@ -6,7 +6,6 @@ import { toast } from 'vue-sonner'
 import type { ObsDisplayFeedback } from '@/apps/obs/components/shared/obsDisplay'
 import { getSampleObsFeedback } from '@/apps/obs/components/shared/useObsListFeedback'
 import {
-  DEFAULT_OBS_PROFILE_ID,
   type ObsListContentConfig,
   type ObsWidgetConfig,
   type ObsWidgetModuleId,
@@ -25,7 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
-import { copyToClipboard } from '@/shared/utils'
+import { copyToClipboard, getUserErrorMessage } from '@/shared/utils'
 
 import ObsAppearanceEditor from './ObsAppearanceEditor.vue'
 import ObsListContentEditor from './ObsListContentEditor.vue'
@@ -58,8 +57,8 @@ const props = withDefaults(
     hideListLayoutControls?: boolean
   }>(),
   {
-    title: 'OBS 挂件外观预览与配置',
-    recommendedSize: '推荐 OBS 来源尺寸：标准竖卡 380×560，横向条 720×92',
+    title: 'OBS 组件外观预览与配置',
+    recommendedSize: '推荐尺寸：竖卡 380×540 / 横条 680×88',
     hideListLayoutControls: false,
   },
 )
@@ -125,8 +124,8 @@ const isCurrentActiveProfile = computed(() => store.value.activeProfileId === se
 
 const obsUrl = computed(() => {
   const params: Record<string, string> = {}
-  // 默认激活方案或默认 profile 可保持极简短链；非激活方案附带 ?profile=xxx
-  if (!isCurrentActiveProfile.value && selectedProfileId.value !== DEFAULT_OBS_PROFILE_ID) {
+  // 仅当前已激活默认方案保持短链；切换到其他方案（含切回 default）均显式附带 ?profile=
+  if (!isCurrentActiveProfile.value) {
     params.profile = selectedProfileId.value
   }
   if (props.extraParams) {
@@ -150,7 +149,7 @@ async function handleSave(activate = false) {
     await saveCurrentProfile(activate)
     toast.success(activate ? '已保存并设为主方案，OBS 端将实时更新' : '配置已保存并热推送至 OBS')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '保存失败')
+    toast.error(getUserErrorMessage(err, '保存失败'))
   }
 }
 
@@ -165,7 +164,7 @@ async function handleCreateProfile() {
     creatingProfile.value = false
     toast.success('已创建新方案')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '创建方案失败')
+    toast.error(getUserErrorMessage(err, '创建方案失败'))
   }
 }
 
@@ -174,7 +173,7 @@ async function handleDeleteProfile() {
     await deleteProfile(selectedProfileId.value)
     toast.success('方案已删除')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '删除失败')
+    toast.error(getUserErrorMessage(err, '删除失败'))
   }
 }
 
@@ -183,7 +182,7 @@ async function handleSetActive() {
     await setActiveProfile(selectedProfileId.value)
     toast.success('已切换为主默认方案')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '切换失败')
+    toast.error(getUserErrorMessage(err, '切换失败'))
   }
 }
 
@@ -192,7 +191,7 @@ async function copyObsLink() {
     toast.warning('尚未登录或未生成有效链接')
     return
   }
-  await copyToClipboard(obsUrl.value, 'OBS 浏览器源链接已复制')
+  await copyToClipboard(obsUrl.value, '已复制 OBS 源链接')
 }
 </script>
 
@@ -271,7 +270,7 @@ async function copyObsLink() {
           }"
         >
           <div
-            class="max-w-full shrink-0 transition-all duration-200"
+            class="max-w-full shrink-0"
             :class="currentFrameClass"
           >
             <slot
@@ -291,7 +290,7 @@ async function copyObsLink() {
               @click="copyObsLink"
             >
               <Copy class="size-3.5 mr-1.5" />
-              复制 OBS 链接
+              复制 OBS 源链接
             </Button>
           </div>
         </div>

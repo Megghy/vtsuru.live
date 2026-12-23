@@ -106,6 +106,7 @@ async function signWbiQuery(params: Record<string, string | number>): Promise<st
 export function resetOfficialLiveStatsWbiCacheForTests() {
   cachedWbiKeys = null
   pendingWbiKeys = null
+  lastFetchedRoomId = null
 }
 
 export interface OfficialLiveStats {
@@ -121,6 +122,10 @@ export interface OfficialLiveStats {
   watchedText: string | null
   /** 最近更新时间戳 (毫秒) */
   updatedAt: number | null
+  /** 当前统计所属房间号 */
+  roomId?: number | null
+  /** 最近一次拉取是否至少有一项上游接口成功 */
+  lastFetchOk?: boolean
 }
 
 export interface ResponseLiveRoomStats {
@@ -157,8 +162,24 @@ export function updateOfficialStats(partial: Partial<OfficialLiveStats>) {
 }
 
 let isFetching = false
+let lastFetchedRoomId: number | null = null
 
-async function fetchOfficialLiveStatsLocally(roomId: number, uid?: number): Promise<void> {
+function resetOfficialStatsForRoom(roomId: number) {
+  officialLiveStats.value = {
+    onlineRank: null,
+    onlineRankText: null,
+    popularity: null,
+    totalLikes: null,
+    watchedCount: null,
+    watchedText: null,
+    updatedAt: null,
+    roomId,
+    lastFetchOk: false,
+  }
+  lastFetchedRoomId = roomId
+}
+
+async function fetchOfficialLiveStatsLocally(roomId: number, uid?: number): Promise<boolean> {
   const liveHeaders = createBiliHeaders('live')
   let targetUid = uid && uid > 0 ? uid : 0
 
@@ -177,6 +198,7 @@ async function fetchOfficialLiveStatsLocally(roomId: number, uid?: number): Prom
     }
   }
 
+  let anyOk = false
   const partial: Partial<OfficialLiveStats> = {}
   const promises: Promise<void>[] = []
 
@@ -193,6 +215,7 @@ async function fetchOfficialLiveStatsLocally(roomId: number, uid?: number): Prom
             data?: { onlineNum?: number; onlineNumText?: string }
           }
           if (json.code === 0 && json.data) {
+            anyOk = true
             if (typeof json.data.onlineNum === 'number') partial.onlineRank = json.data.onlineNum
             if (typeof json.data.onlineNumText === 'string') partial.onlineRankText = json.data.onlineNumText
           }
@@ -222,6 +245,7 @@ async function fetchOfficialLiveStatsLocally(roomId: number, uid?: number): Prom
         }
         if (json.code === 0 && json.data) {
           infoOk = true
+          anyOk = true
           if (typeof json.data.like_info_v3?.total_likes === 'number') {
             partial.totalLikes = json.data.like_info_v3.total_likes
           }
@@ -250,6 +274,7 @@ async function fetchOfficialLiveStatsLocally(roomId: number, uid?: number): Prom
           )
           const json = (await r.json()) as { code: number; data?: { online?: number } }
           if (json.code === 0 && typeof json.data?.online === 'number') {
+            anyOk = true
             partial.popularity = json.data.online
           }
         } catch (e) {
@@ -260,7 +285,10 @@ async function fetchOfficialLiveStatsLocally(roomId: number, uid?: number): Prom
   )
 
   await Promise.allSettled(promises)
-  updateOfficialStats(partial)
+  if (anyOk) {
+    updateOfficialStats(partial)
+  }
+  return anyOk
 }
 
 /**
@@ -268,12 +296,49 @@ async function fetchOfficialLiveStatsLocally(roomId: number, uid?: number): Prom
  * Tauri 桌面端直接在本机匿名调用 B 站接口（不经服务端）；网页端/OBS 受 CORS 限制走后端聚合接口
  */
 export async function fetchOfficialLiveStats(roomId: number, uid?: number): Promise<OfficialLiveStats> {
-  if (!roomId || isFetching) return officialLiveStats.value
+  if (!roomId) {
+    return {
+      onlineRank: null,
+      onlineRankText: null,
+      popularity: null,
+      totalLikes: null,
+      watchedCount: null,
+      watchedText: null,
+      updatedAt: null,
+      roomId: null,
+      lastFetchOk: false,
+    }
+  }
+  if (isFetching) {
+    if (lastFetchedRoomId !== roomId) {
+      return {
+        onlineRank: null,
+        onlineRankText: null,
+        popularity: null,
+        totalLikes: null,
+        watchedCount: null,
+        watchedText: null,
+        updatedAt: null,
+        roomId,
+        lastFetchOk: false,
+      }
+    }
+    return { ...officialLiveStats.value, lastFetchOk: false }
+  }
+
+  // 切换房间时先清空旧房间缓存，避免失败或部分缺字段时串入旧数据
+  if (lastFetchedRoomId !== roomId) {
+    resetOfficialStatsForRoom(roomId)
+  }
+
   isFetching = true
+  let ok = false
 
   try {
     if (isTauri()) {
-      await fetchOfficialLiveStatsLocally(roomId, uid)
+      ok = await fetchOfficialLiveStatsLocally(roomId, uid)
+      officialLiveStats.value.roomId = roomId
+      officialLiveStats.value.lastFetchOk = ok
       return officialLiveStats.value
     }
 
@@ -283,6 +348,7 @@ export async function fetchOfficialLiveStats(roomId: number, uid?: number): Prom
     })
 
     if (res.code === 200 && res.data) {
+      ok = true
       updateOfficialStats({
         onlineRank: res.data.onlineRank ?? null,
         onlineRankText: res.data.onlineRankText ?? null,
@@ -295,6 +361,8 @@ export async function fetchOfficialLiveStats(roomId: number, uid?: number): Prom
   } catch (err) {
     console.warn('[OfficialLiveStats] 后端 room-stats 请求异常', err)
   } finally {
+    officialLiveStats.value.roomId = roomId
+    officialLiveStats.value.lastFetchOk = ok
     isFetching = false
   }
 

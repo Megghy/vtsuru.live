@@ -37,10 +37,11 @@ const pingPongOffsetCss = computed(() => {
 
 const durationCss = computed(() => {
   const speed = Math.max(0.25, props.speedMultiplier || 1)
+  const overflowPx = Math.max(0, innerHeight.value - containerHeight.value)
   const baseSec =
     props.scrollMode === 'marquee'
       ? Math.max(6, (innerHeight.value / 28) / speed)
-      : Math.max(2.5, (props.itemCount * 1.15) / speed)
+      : Math.max(2.5, (overflowPx / 26 + 2.4) / speed)
   return `${baseSec.toFixed(2)}s`
 })
 </script>
@@ -55,11 +56,14 @@ const durationCss = computed(() => {
       v-if="scrollMode === 'marquee' && isOverflowing"
       class="obs-scroll-track obs-scroll-marquee flex flex-col"
     >
-      <div ref="innerRef">
+      <div
+        ref="innerRef"
+        class="pb-1.5"
+      >
         <slot />
       </div>
       <div
-        class="pt-1.5"
+        class="pb-1.5"
         aria-hidden="true"
       >
         <slot />

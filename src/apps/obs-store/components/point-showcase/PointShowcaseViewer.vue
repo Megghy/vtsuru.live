@@ -1,19 +1,19 @@
 <script setup lang="ts">
-import { Gift, RefreshCw, SkipForward } from 'lucide-vue-next'
-import { ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { AlertTriangle, Gift, RefreshCw, SkipForward } from 'lucide-vue-next'
+import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
 import { getApiCheckinRanking } from '@/api/generated/check-in/check-in'
-import { GoodsStatus } from '@/api/generated/model'
+import { FunctionTypes, GoodsStatus } from '@/api/generated/model'
 import { getApiPointGetGoods } from '@/api/generated/point/point'
 import { OBS_WIDGET_THEME_OPTIONS } from '@/apps/obs-store/components/shared/theme'
 import type { ObsWidgetTheme } from '@/apps/obs-store/components/shared/theme'
 import ObsWidgetWorkbench from '@/apps/obs-store/components/store/ObsWidgetWorkbench.vue'
-import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
+import { useObsBridge, useObsChannelParam } from '@/apps/obs-store/sync'
 import GoogleFontPicker from '@/shared/components/GoogleFontPicker.vue'
 import { SYSTEM_CHINESE_FONT_OPTIONS } from '@/shared/questionDisplayPresets'
+import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { ColorPicker } from '@/shared/ui/color-picker'
@@ -29,19 +29,17 @@ import { DEFAULT_POINT_SHOWCASE_STATE, POINT_SHOWCASE_MODE_OPTIONS } from './typ
 import type { PointShowcaseAction, PointShowcaseMode, PointShowcaseState } from './types'
 
 const props = defineProps<{ channelId?: string }>()
-const route = useRoute()
 const account = useAccount()
 
-const channelId = ref(resolveObsSyncChannel(props.channelId ?? route.query.channel))
+const channelId = useObsChannelParam(() => props.channelId)
 
-watch(
-  () => [props.channelId, route.query.channel] as const,
-  ([propVal, queryVal]) => {
-    channelId.value = resolveObsSyncChannel(propVal ?? queryVal)
-  },
-)
+const isCheckInRankingEnabled = computed(() => {
+  const list = account.value.settings?.enableFunctions
+  if (!Array.isArray(list)) return true
+  return list.includes(FunctionTypes.CheckInRanking)
+})
 
-const { state, updateState, sendAction, currentHash, isSyncing, lastSyncError, hasPendingChanges, retry } =
+const { state, updateState, updateStateDebounced, sendAction, currentHash, isSyncing, lastSyncError, hasPendingChanges, retry } =
   useObsBridge<PointShowcaseState, PointShowcaseAction>({
     componentId: 'point-showcase',
     channelId,
@@ -147,6 +145,17 @@ function triggerNextSlide() {
         </div>
       </div>
 
+      <Alert
+        v-if="!isCheckInRankingEnabled"
+        variant="warning"
+        size="sm"
+      >
+        <AlertTriangle class="size-4" />
+        <AlertDescription>
+          当前账号未开启「签到排行」公开功能，OBS 匿名端将无法读取签到榜数据，请在功能设置中开启。
+        </AlertDescription>
+      </Alert>
+
       <div class="rounded-md border border-border bg-card p-2.5 space-y-1.5 text-xs">
         <div class="flex-between gap-2">
           <span class="text-muted-foreground">在售积分商品</span>
@@ -198,7 +207,7 @@ function triggerNextSlide() {
             :max="60"
             class="w-full"
             @update:model-value="
-              (val) => updateState({ rotateIntervalSeconds: Math.max(3, Math.min(60, Number(val) || 8)) })
+              (val) => updateStateDebounced({ rotateIntervalSeconds: Math.max(3, Math.min(60, Number(val) || 8)) })
             "
           />
         </FormField>
@@ -212,7 +221,7 @@ function triggerNextSlide() {
             :min="3"
             :max="10"
             class="w-full"
-            @update:model-value="(val) => updateState({ maxItems: Math.max(3, Math.min(10, Number(val) || 5)) })"
+            @update:model-value="(val) => updateStateDebounced({ maxItems: Math.max(3, Math.min(10, Number(val) || 5)) })"
           />
         </FormField>
       </div>
@@ -244,7 +253,7 @@ function triggerNextSlide() {
           <Input
             :model-value="state.title"
             placeholder="例如：积分商城 · 签到榜"
-            @update:model-value="(val) => updateState({ title: String(val ?? '') })"
+            @update:model-value="(val) => updateStateDebounced({ title: String(val ?? '') })"
           />
         </FormField>
 
@@ -255,7 +264,7 @@ function triggerNextSlide() {
           <Input
             :model-value="state.ctaText"
             placeholder="例如：直播间发送「签到」领积分兑换好礼"
-            @update:model-value="(val) => updateState({ ctaText: String(val ?? '') })"
+            @update:model-value="(val) => updateStateDebounced({ ctaText: String(val ?? '') })"
           />
         </FormField>
 

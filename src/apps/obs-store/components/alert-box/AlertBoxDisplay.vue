@@ -9,10 +9,10 @@ import {
   Sparkles,
   UserPlus,
 } from 'lucide-vue-next'
-import { computed, onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
-import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
+import { createEventDeduper, resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
 import { resolveFontFamilyCss, useGoogleFont } from '@/shared/fonts/googleFonts'
 
 import {
@@ -54,7 +54,9 @@ const customFontCss = computed(() => resolveFontFamilyCss(state.value.fontFamily
 const queue = ref<AlertPayload[]>([])
 const activeAlert = ref<AlertPayload | null>(null)
 const progressKey = ref(0)
-const seenIds = new Set<string>()
+const mediaLoadFailed = ref(false)
+const avatarLoadFailed = ref(false)
+const eventDeduper = createEventDeduper(200)
 
 let activeTimer: ReturnType<typeof setTimeout> | undefined
 let gapTimer: ReturnType<typeof setTimeout> | undefined
@@ -79,8 +81,8 @@ function getAudioContext(): AudioContext | null {
   return sharedAudioCtx
 }
 
-function playSynthChime(kind: AlertEventKind) {
-  if (!state.value.playSound) return
+function playSynthChime(kind: AlertEventKind, force = false) {
+  if (!force && !state.value.playSound) return
   const volume = Math.max(0, Math.min(100, state.value.soundVolume ?? 45)) / 100
   if (volume <= 0) return
 
@@ -161,12 +163,7 @@ function playNext() {
 
 function enqueueAlert(payload: AlertPayload) {
   if (!payload?.id) return
-  if (seenIds.has(payload.id)) return
-  seenIds.add(payload.id)
-  if (seenIds.size > 200) {
-    const first = seenIds.values().next().value
-    if (first) seenIds.delete(first)
-  }
+  if (eventDeduper.hasOrAdd(payload.id)) return
 
   if (queue.value.length >= 25) {
     queue.value.shift()
@@ -189,17 +186,42 @@ const unbindAction = onAction((action) => {
   }
 })
 
+function playTestSound(kind: AlertEventKind) {
+  try {
+    playSynthChime(kind, true)
+  } catch {
+    // 浏览器音频策略阻止或无音频设备时忽略
+  }
+}
+
 onUnmounted(() => {
   unbindAction()
   clearTimers()
+  if (sharedAudioCtx) {
+    void sharedAudioCtx.close().catch(() => {})
+    sharedAudioCtx = null
+  }
 })
 
 defineExpose({
   enqueueAlert,
   clearQueue,
+  playTestSound,
 })
 
 const activeRule = computed(() => (activeAlert.value ? getAlertRule(state.value, activeAlert.value.kind) : null))
+const safeMediaUrl = computed(() => {
+  const url = activeRule.value?.mediaUrl?.trim() || ''
+  return /^https?:\/\//i.test(url) ? url : ''
+})
+
+watch(
+  () => [activeAlert.value?.id, safeMediaUrl.value],
+  () => {
+    mediaLoadFailed.value = false
+    avatarLoadFailed.value = false
+  },
+)
 const activeAccent = computed(() => activeRule.value?.accentColor || '#38bdf8')
 const activeMessage = computed(() =>
   activeAlert.value && activeRule.value
@@ -248,16 +270,20 @@ const durationCss = computed(() => `${Math.max(1500, Math.min(20000, state.value
         <div class="alert-body">
           <div class="alert-visual">
             <img
-              v-if="activeRule.mediaUrl"
-              :src="activeRule.mediaUrl"
+              v-if="safeMediaUrl && !mediaLoadFailed"
+              :src="safeMediaUrl"
+              referrerpolicy="no-referrer"
               alt=""
               class="alert-media-img"
+              @error="mediaLoadFailed = true"
             >
             <img
-              v-else-if="state.showAvatar && activeAlert.avatar"
+              v-else-if="state.showAvatar && activeAlert.avatar && !avatarLoadFailed"
               :src="activeAlert.avatar"
+              referrerpolicy="no-referrer"
               alt=""
               class="alert-avatar-img"
+              @error="avatarLoadFailed = true"
             >
             <div
               v-else
@@ -313,8 +339,8 @@ const durationCss = computed(() => `${Math.max(1500, Math.min(20000, state.value
           <BellRing class="size-4" />
         </div>
         <div class="alert-idle-text">
-          <div class="alert-idle-title">播报待机中（独立 OBS 源无事件时完全透明）</div>
-          <div class="alert-idle-desc">点击左侧「一键模拟」按钮，即可在此与 OBS 同步预览播报动效</div>
+          <div class="alert-idle-title">播报待机中</div>
+          <div class="alert-idle-desc">无事件时 OBS 画面保持透明</div>
         </div>
       </div>
     </Transition>

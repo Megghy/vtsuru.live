@@ -7,7 +7,7 @@ import { isLoggedIn } from '@/api/account'
 import { EventDataTypes, GuardLevel } from '@/api/generated/model'
 import { computeClockData, computeCountdownData, computeStopwatchData } from '@/apps/obs-store/components/clock/clockPresentation'
 import DotMatrixClock from '@/apps/obs-store/components/clock/styles/DotMatrixClock.vue'
-import { DEFAULT_CLOCK_STATE, type ClockState } from '@/apps/obs-store/components/clock/types'
+import { CLOCK_THEME_PRESETS, DEFAULT_CLOCK_STATE, type ClockState } from '@/apps/obs-store/components/clock/types'
 import {
   computeGoalEventDelta,
   computeGoalProgressPercent,
@@ -95,7 +95,7 @@ const clockState = reactive<ClockState>({
 
 const goalState = reactive<GoalState>({
   ...structuredClone(DEFAULT_GOAL_STATE),
-  title: '十月百舰耐久冲刺',
+  title: '十月 30 舰耐久冲刺',
   current: 16,
   target: 30,
   unit: '舰',
@@ -444,10 +444,10 @@ onBeforeUnmount(() => {
       >
         <div class="max-w-2xl">
           <h2 class="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            OBS 组件库：{{ readyObsCount }} 款直播挂件即配即用
+            OBS 组件库：{{ readyObsCount }} 款实时直播组件
           </h2>
           <p class="mt-2 text-sm text-muted-foreground sm:text-base">
-            下方由真实组件引擎驱动，可直接点击试玩；进入商店调好样式后复制链接贴入 OBS 浏览器源即可生效。
+            下方为真实组件交互演示，可直接点击试用；在组件库调好样式后复制 OBS 源链接即可使用。
           </p>
         </div>
 
@@ -456,7 +456,7 @@ onBeforeUnmount(() => {
           class="self-start sm:self-auto gap-1.5"
           @click="openObsStore()"
         >
-          {{ isLoggedIn ? `进入 OBS 组件库（${readyObsCount} 款）` : `免登录试玩 ${readyObsCount} 款组件` }}
+          {{ isLoggedIn ? `进入 OBS 组件库（${readyObsCount} 款）` : `免登录试用 ${readyObsCount} 款组件` }}
           <ArrowUpRight class="size-3.5" />
         </Button>
       </div>
@@ -498,10 +498,10 @@ onBeforeUnmount(() => {
             <span class="text-[11px] text-zinc-400">
               {{
                 activeWidget === 'wheel'
-                  ? '权重概率 · 真实阻尼物理'
+                  ? '自定义权重 · 物理减速'
                   : activeWidget === 'goal'
                     ? '监听舰长与 SC · 自动加钟'
-                    : '13 套样式预设 · 实时本地时间'
+                    : `${CLOCK_THEME_PRESETS.length} 套样式预设 · 本地时间`
               }}
             </span>
           </div>
@@ -548,13 +548,13 @@ onBeforeUnmount(() => {
                     v-else-if="isWheelSpinning"
                     class="text-brand"
                   >
-                    阻尼减速中…
+                    抽取中…
                   </span>
                   <span
                     v-else
                     class="text-sm font-normal text-zinc-500"
                   >
-                    点击下方体验真实开奖
+                    点击下方开始抽取
                   </span>
                 </div>
                 <button
@@ -564,7 +564,7 @@ onBeforeUnmount(() => {
                   @click="spinWheel"
                 >
                   <Dices class="size-3.5" />
-                  {{ isWheelSpinning ? '旋转中' : '转一下试试' }}
+                  {{ isWheelSpinning ? '旋转中' : '开始抽取' }}
                 </button>
               </div>
             </div>
@@ -624,14 +624,14 @@ onBeforeUnmount(() => {
                     @click="triggerGoalEvent('guard')"
                   >
                     <Sparkles class="size-3.5" />
-                    模拟 +1 舰长 (+30m)
+                    模拟 +1 舰长（+30 分）
                   </button>
                   <button
                     type="button"
                     class="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/[0.05] px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/10 cursor-pointer"
                     @click="triggerGoalEvent('sc')"
                   >
-                    模拟 +SC ￥30 (+5m)
+                    模拟 SC ￥30（+5 分）
                   </button>
                 </div>
 
@@ -836,7 +836,7 @@ onBeforeUnmount(() => {
           </div>
 
           <p class="mt-3.5 text-xs text-muted-foreground">
-            另含实时语音字幕条、直播日程挂件、互动计数、语音头像框、弹幕盲盒等，均支持 OBS 浏览器源直贴。
+            另含实时语音字幕、直播日程、计数器、语音头像框、盲盒盈亏统计等，均可直接添加为 OBS 浏览器源。
           </p>
         </div>
       </div>

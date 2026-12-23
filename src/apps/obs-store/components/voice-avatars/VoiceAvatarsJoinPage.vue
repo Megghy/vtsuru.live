@@ -6,6 +6,7 @@ import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
 import { OBS_ACCENT_PRESETS } from '@/apps/obs-store/components/shared/theme'
+import { useAudioReactive } from '@/domains/pngtuber/useAudioReactive'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -16,6 +17,7 @@ import { Input } from '@/shared/ui/input'
 import { Progress } from '@/shared/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Slider } from '@/shared/ui/slider'
+import { getUserErrorMessage } from '@/shared/utils'
 
 import { getMemberMonogram, type VoiceCollabRoomInfo } from './types'
 import {
@@ -25,7 +27,6 @@ import {
   normalizeVoiceRoomCode,
   saveGuestIdentity,
   scrubVoiceInviteFromAddressBar,
-  useMicVad,
   useVoiceCollabSession,
 } from './useVoiceCollabRoom'
 
@@ -58,11 +59,17 @@ const avatarUrl = ref(savedIdentity.avatarUrl || '')
 const accentColor = ref(savedIdentity.accentColor || OBS_ACCENT_PRESETS[0])
 
 const session = useVoiceCollabSession()
-const mic = useMicVad({
+const micMuted = ref(false)
+const micDeviceId = ref<string>('default')
+const mic = useAudioReactive({
   threshold,
-  onFrame({ speaking, level, muted }) {
+  closeThreshold: () => Math.max(1, Math.round(threshold.value * 0.7)),
+  deviceId: micDeviceId,
+  muted: micMuted,
+  noiseSuppression: true,
+  onVolume(volume, speaking) {
     if (session.joined.value) {
-      session.sendAudio(speaking, level, muted)
+      session.sendAudio(speaking, Math.round(volume), micMuted.value)
     }
   },
 })
@@ -76,7 +83,7 @@ const thresholdSlider = computed({
 
 const deviceOptions = computed(() => [
   { value: 'default', label: '系统默认麦克风' },
-  ...mic.devices.value
+  ...mic.deviceList.value
     .filter((d) => Boolean(d.deviceId) && d.deviceId !== 'default')
     .map((d, idx) => ({ value: d.deviceId, label: d.label || `麦克风 ${idx + 1}` })),
 ])
@@ -123,10 +130,16 @@ async function handleJoin() {
       accentColor: accentColor.value,
     })
 
-    if (!mic.active.value) {
-      await mic.start()
+    if (!mic.isListening.value) {
+      const okMic = await mic.startListening()
+      if (!okMic) {
+        if (opEpoch === joinOpEpoch && mic.errorMessage.value) {
+          toast.error(getUserErrorMessage(mic.errorMessage.value, '麦克风开启失败'))
+        }
+        return
+      }
     }
-    if (opEpoch !== joinOpEpoch || !mic.active.value) {
+    if (opEpoch !== joinOpEpoch || !mic.isListening.value) {
       return
     }
 
@@ -136,7 +149,7 @@ async function handleJoin() {
       name: cleanName,
       avatarUrl: avatarUrl.value.trim(),
       accentColor: accentColor.value,
-      muted: mic.muted.value,
+      muted: micMuted.value,
       guestId: savedIdentity.guestId,
       guestKey: savedIdentity.guestKey,
     })
@@ -145,8 +158,8 @@ async function handleJoin() {
     }
   } catch (err) {
     if (opEpoch === joinOpEpoch) {
-      mic.stop()
-      toast.error(err instanceof Error ? err.message : '加入连麦失败')
+      void mic.stopListening()
+      toast.error(getUserErrorMessage(err, '加入连麦失败'))
     }
   } finally {
     if (opEpoch === joinOpEpoch) {
@@ -159,14 +172,15 @@ function handleLeave() {
   joinOpEpoch++
   joining.value = false
   session.leaveRoom(true)
-  mic.stop()
+  void mic.stopListening()
   toast.info('已离开连麦房间')
 }
 
 async function handleToggleMute() {
-  const next = !mic.muted.value
-  mic.setMuted(next)
+  const next = !micMuted.value
+  micMuted.value = next
   if (session.joined.value) {
+    session.sendAudio(false, 0, next)
     await session.updateProfile({ muted: next }).catch(() => {})
   }
 }
@@ -192,20 +206,12 @@ async function handleSyncProfile() {
     })
     toast.success('资料已同步至房间')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '更新资料失败')
+    toast.error(getUserErrorMessage(err, '更新资料失败'))
   }
 }
 
 async function handleDeviceChange(nextId: string) {
-  mic.selectedDeviceId.value = nextId
-  if (mic.active.value) {
-    mic.stop()
-    try {
-      await mic.start()
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : '切换麦克风失败')
-    }
-  }
+  micDeviceId.value = nextId
 }
 
 // 会话终止（被踢 / 房主解散 / 主动退出）时立即释放麦克风
@@ -213,7 +219,7 @@ watch(
   () => session.joined.value,
   (isJoined, wasJoined) => {
     if (wasJoined && !isJoined) {
-      mic.stop()
+      void mic.stopListening()
     }
   },
 )
@@ -222,7 +228,7 @@ watch(roomCode, () => {
   joinOpEpoch++
   joining.value = false
   session.leaveRoom(true)
-  mic.stop()
+  void mic.stopListening()
   inviteToken.value = ''
   captureInviteToken()
   void refreshRoomInfo()
@@ -249,7 +255,7 @@ onUnmounted(() => {
   window.removeEventListener('hashchange', handleHashChange)
   joinOpEpoch++
   session.leaveRoom(true)
-  mic.stop()
+  void mic.stopListening()
 })
 </script>
 
@@ -328,19 +334,19 @@ onUnmounted(() => {
           <div class="flex items-center gap-2">
             <Button
               v-if="session.joined.value"
-              :variant="mic.muted.value ? 'destructive' : 'outline'"
+              :variant="micMuted ? 'destructive' : 'outline'"
               class="gap-1.5"
               @click="handleToggleMute"
             >
               <MicOff
-                v-if="mic.muted.value"
+                v-if="micMuted"
                 class="size-3.5"
               />
               <Mic
                 v-else
                 class="size-3.5"
               />
-              {{ mic.muted.value ? '已闭麦' : '闭麦' }}
+              {{ micMuted ? '已闭麦' : '闭麦' }}
             </Button>
             <Button
               v-if="session.joined.value"
@@ -392,7 +398,7 @@ onUnmounted(() => {
               class="min-w-0"
             >
               <Select
-                :model-value="mic.selectedDeviceId.value"
+                :model-value="micDeviceId"
                 @update:model-value="(v) => handleDeviceChange(String(v ?? 'default'))"
               >
                 <SelectTrigger class="w-full">
@@ -432,12 +438,12 @@ onUnmounted(() => {
               </span>
               <span
                 class="tabular-nums font-medium"
-                :class="mic.speaking.value && !mic.muted.value ? 'text-primary' : 'text-muted-foreground'"
+                :class="mic.isSpeaking.value && !micMuted ? 'text-primary' : 'text-muted-foreground'"
               >
-                {{ mic.muted.value ? '已静音' : mic.active.value ? `${mic.level.value}% · ${mic.speaking.value ? '说话中' : '安静'}` : '未开启' }}
+                {{ micMuted ? '已静音' : mic.isListening.value ? `${Math.round(mic.smoothedVolume.value)}% · ${mic.isSpeaking.value ? '说话中' : '安静'}` : '未开启' }}
               </span>
             </div>
-            <Progress :model-value="mic.muted.value ? 0 : mic.level.value" />
+            <Progress :model-value="micMuted ? 0 : Math.round(mic.smoothedVolume.value)" />
           </div>
 
           <div class="flex items-center justify-end gap-2">

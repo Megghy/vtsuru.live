@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useIntervalFn } from '@vueuse/core'
 import { Coins, Flame, Gift, Package, Sparkles, Tag, Trophy } from 'lucide-vue-next'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { getApiCheckinRanking } from '@/api/generated/check-in/check-in'
@@ -42,17 +42,34 @@ const customFontCss = computed(() => resolveFontFamilyCss(state.value.fontFamily
 
 const rawGoods = ref<ResponseBasePointGoodsModel[]>([])
 const rawRanking = ref<ResponseUserCheckInModel[]>([])
+const activeGoodsIndex = ref(0)
+const cycleStage = ref<'goods' | 'checkin'>('goods')
 const isLoading = ref(false)
 const hasFetched = ref(false)
+const failedCoverUrls = ref<Record<string, boolean>>({})
 let requestSeq = 0
+let lastFetchedUserId = 0
+
+function onCoverError(url: string) {
+  failedCoverUrls.value = { ...failedCoverUrls.value, [url]: true }
+}
 
 async function fetchData() {
   const uid = resolvedUserId.value
   if (!uid) {
+    lastFetchedUserId = 0
     rawGoods.value = []
     rawRanking.value = []
     hasFetched.value = true
     return
+  }
+  if (lastFetchedUserId !== uid) {
+    lastFetchedUserId = uid
+    rawGoods.value = []
+    rawRanking.value = []
+    activeGoodsIndex.value = 0
+    cycleStage.value = 'goods'
+    hasFetched.value = false
   }
   const seq = ++requestSeq
   isLoading.value = true
@@ -62,15 +79,12 @@ async function fetchData() {
       getApiCheckinRanking({ vId: uid, count: 10 }),
     ])
     if (seq !== requestSeq) return
+    // 失败或非 200 时保留已有数据，避免画面闪烁清空
     if (goodsRes.status === 'fulfilled' && goodsRes.value.code === 200 && Array.isArray(goodsRes.value.data)) {
       rawGoods.value = goodsRes.value.data
-    } else {
-      rawGoods.value = []
     }
     if (rankRes.status === 'fulfilled' && rankRes.value.code === 200 && Array.isArray(rankRes.value.data)) {
       rawRanking.value = rankRes.value.data
-    } else {
-      rawRanking.value = []
     }
   } finally {
     if (seq === requestSeq) {
@@ -117,9 +131,6 @@ const displayRanking = computed(() => {
   return list.slice(0, maxItems.value)
 })
 
-const activeGoodsIndex = ref(0)
-const cycleStage = ref<'goods' | 'checkin'>('goods')
-
 const activePanel = computed<'goods' | 'checkin'>(() => {
   if (state.value.mode === 'goods') return 'goods'
   if (state.value.mode === 'checkin') return 'checkin'
@@ -155,10 +166,21 @@ function advanceSlide() {
 }
 
 watch(
-  () => [state.value.mode, displayGoods.value.length],
+  () => state.value.mode,
   () => {
     activeGoodsIndex.value = 0
     cycleStage.value = 'goods'
+  },
+)
+
+watch(
+  () => displayGoods.value.length,
+  (len) => {
+    if (len <= 0) {
+      activeGoodsIndex.value = 0
+    } else if (activeGoodsIndex.value >= len) {
+      activeGoodsIndex.value = 0
+    }
   },
 )
 
@@ -168,8 +190,10 @@ useIntervalFn(() => {
   advanceSlide()
 }, rotateMs)
 
+let disposeAction: (() => void) | undefined
+
 onMounted(() => {
-  onAction((action) => {
+  disposeAction = onAction((action) => {
     if (action.type === 'REFRESH') {
       void fetchData()
     } else if (action.type === 'NEXT_SLIDE') {
@@ -177,6 +201,20 @@ onMounted(() => {
     }
   })
 })
+
+onUnmounted(() => {
+  disposeAction?.()
+})
+
+function formatRankingMetric(user: ResponseUserCheckInModel): string {
+  if (typeof user.points === 'number' && user.points >= 0) {
+    return String(user.points)
+  }
+  if (typeof user.totalCheckInCount === 'number' && user.totalCheckInCount >= 0) {
+    return `累计 ${user.totalCheckInCount} 次`
+  }
+  return `本月 ${user.monthlyCheckInCount ?? 0} 次`
+}
 
 function getGoodCoverUrl(item: ResponseBasePointGoodsModel) {
   return item.cover?.path ? resolveFileUrl(item.cover.path) : null
@@ -261,10 +299,12 @@ function getStockLabel(item: ResponseBasePointGoodsModel) {
               <div class="goods-card">
                 <div class="goods-cover">
                   <img
-                    v-if="getGoodCoverUrl(currentGood)"
+                    v-if="getGoodCoverUrl(currentGood) && !failedCoverUrls[getGoodCoverUrl(currentGood)!]"
                     :src="getGoodCoverUrl(currentGood)!"
                     :alt="currentGood.name"
+                    referrerpolicy="no-referrer"
                     class="cover-img"
+                    @error="onCoverError(getGoodCoverUrl(currentGood)!)"
                   />
                   <div
                     v-else
@@ -355,7 +395,12 @@ function getStockLabel(item: ResponseBasePointGoodsModel) {
             >
               <Gift class="empty-icon" />
               <span class="empty-title">暂未上架积分商品</span>
-              <span class="empty-hint">可在积分商城上架礼物，或开启示例预览</span>
+              <span
+                v-if="inlineMode"
+                class="empty-hint"
+              >
+                可在积分商城上架礼物，或开启示例预览
+              </span>
             </div>
           </div>
 
@@ -381,7 +426,7 @@ function getStockLabel(item: ResponseBasePointGoodsModel) {
                   <Flame class="streak-icon" />
                   {{ user.consecutiveDays }}天
                 </span>
-                <span class="rank-points">{{ user.points }}</span>
+                <span class="rank-points">{{ formatRankingMetric(user) }}</span>
               </div>
             </div>
 

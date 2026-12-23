@@ -55,8 +55,12 @@ if (queryFlag('mock')) {
 
 const members = computed(() => (isMockCollab.value ? mockMembers.value : realMembers.value))
 
+function isMemberSpeaking(m: CollabMemberItem) {
+  return Boolean(m.isSpeaking && !m.muted && !m.away)
+}
+
 const hasActiveSpeaker = computed(() => {
-  return effectiveSettings.value.spotlight && members.value.some((m) => m.isSpeaking)
+  return effectiveSettings.value.spotlight && members.value.some(isMemberSpeaking)
 })
 
 const containerLayoutClasses = computed(() => {
@@ -80,14 +84,14 @@ const transformOriginClass = computed(() => {
 
 function getMemberTransform(m: CollabMemberItem) {
   const s = effectiveSettings.value
-  if (s.spotlight && m.isSpeaking) {
+  if (s.spotlight && isMemberSpeaking(m)) {
     return `scale(${Number((s.scale * s.activeScale).toFixed(3))})`
   }
   return `scale(${s.scale})`
 }
 
 function getMemberOpacity(m: CollabMemberItem) {
-  if (hasActiveSpeaker.value && !m.isSpeaking) return effectiveSettings.value.inactiveOpacity
+  if (hasActiveSpeaker.value && !isMemberSpeaking(m)) return effectiveSettings.value.inactiveOpacity
   return 1
 }
 </script>
@@ -105,13 +109,13 @@ function getMemberOpacity(m: CollabMemberItem) {
       v-if="!roomCode && !isMockCollab"
       class="text-xs text-muted-foreground/80 bg-black/40 backdrop-blur-md px-3.5 py-2 rounded-lg border border-white/10 pointer-events-auto"
     >
-      OBS 组队画面已就绪 · 请附加 ?room=房间码
+      请通过组队房间链接打开此画面
       <Button
         variant="link"
         class="ml-1 h-auto px-1 text-xs"
         @click="startMockCollab()"
       >
-        开启前端模拟测试
+        演示预览
       </Button>
     </div>
 
@@ -133,7 +137,7 @@ function getMemberOpacity(m: CollabMemberItem) {
       v-for="member in members"
       :key="member.userId"
       class="collab-slot transition-all duration-200 ease-out flex flex-col items-center"
-      :class="[transformOriginClass, { 'z-10': member.isSpeaking }]"
+      :class="[transformOriginClass, { 'z-10': isMemberSpeaking(member) }]"
       :style="{
         transform: getMemberTransform(member),
         opacity: getMemberOpacity(member),
@@ -152,19 +156,19 @@ function getMemberOpacity(m: CollabMemberItem) {
         v-if="effectiveSettings.showNames"
         class="member-nametag mt-1 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/15 flex flex-col items-center gap-1 shadow-lg transition-all"
         :class="{
-          'border-primary/80 ring-1 ring-primary/50 scale-105': member.isSpeaking,
+          'border-primary/80 ring-1 ring-primary/50 scale-105': isMemberSpeaking(member),
         }"
       >
         <div class="flex items-center gap-1.5 text-[11px] text-white/90 font-medium">
           <span
             class="size-2 rounded-full shrink-0 transition-colors"
-            :class="member.isSpeaking ? 'bg-emerald-400 animate-pulse' : 'bg-white/30'"
+            :class="isMemberSpeaking(member) ? 'bg-emerald-400 animate-pulse' : 'bg-white/30'"
           />
           <span class="truncate max-w-[120px]">{{ member.name }}</span>
         </div>
 
         <Progress
-          v-if="effectiveSettings.showVolumeBar && member.isSpeaking"
+          v-if="effectiveSettings.showVolumeBar && isMemberSpeaking(member)"
           :model-value="Math.min(100, Math.max(0, Math.round(member.volume)))"
           class="h-1 w-16 bg-white/20"
         />
@@ -221,7 +225,7 @@ function getMemberOpacity(m: CollabMemberItem) {
 
       <div class="space-y-1.5 pt-1 border-t border-white/10">
         <div class="flex justify-between items-center text-[11px] text-white/80">
-          <span>间距 (Gap)</span>
+          <span>间距</span>
           <span class="font-mono text-amber-300">{{ effectiveSettings.gap }}px</span>
         </div>
         <Slider
@@ -235,7 +239,7 @@ function getMemberOpacity(m: CollabMemberItem) {
 
       <div class="space-y-1.5">
         <div class="flex justify-between items-center text-[11px] text-white/80">
-          <span>大小 (Scale)</span>
+          <span>缩放比例</span>
           <span class="font-mono text-amber-300">{{ Math.round(effectiveSettings.scale * 100) }}%</span>
         </div>
         <Slider

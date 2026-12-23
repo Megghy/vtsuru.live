@@ -4,20 +4,26 @@ import {
   Check as Checkmark24Regular,
   Copy as Copy24Regular,
   ExternalLink as Open24Regular,
+  RefreshCw,
   Send as Send24Regular,
   Trash2 as Delete24Regular,
 } from 'lucide-vue-next'
 import { useClipboard } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
 import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
 import ObsChannelSwitcher from '@/apps/obs-store/components/store/ObsChannelSwitcher.vue'
-import { OBS_SYNC_CHANNEL_HINT, parseObsSyncChannel, resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
+import {
+  OBS_SYNC_CHANNEL_HINT,
+  parseObsSyncChannel,
+  useObsBridge,
+  useObsChannelParam,
+} from '@/apps/obs-store/sync'
 import GoogleFontPicker from '@/shared/components/GoogleFontPicker.vue'
 import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
 import { SYSTEM_CHINESE_FONT_OPTIONS } from '@/shared/questionDisplayPresets'
+import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
@@ -25,36 +31,36 @@ import { ColorPicker } from '@/shared/ui/color-picker'
 import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { NumberField } from '@/shared/ui/number-field'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { Switch } from '@/shared/ui/switch'
+import { SettingRow } from '@/shared/ui/setting-row'
+import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 
 import SubtitleDisplay from './SubtitleDisplay.vue'
 import { DEFAULT_SUBTITLE_STATE } from './types'
 import type { SubtitleAction, SubtitleAlign, SubtitleState } from './types'
 
 const { copy, isSupported: isCopySupported } = useClipboard()
-const route = useRoute()
 const account = useAccount()
 
 const props = defineProps<{ channelId?: string }>()
-const channelId = ref(resolveObsSyncChannel(props.channelId ?? route.query.channel))
+const channelId = useObsChannelParam(() => props.channelId)
 const channelDraft = ref(channelId.value)
-watch(
-  () => props.channelId,
-  (val) => {
-    if (!val) return
-    const resolved = resolveObsSyncChannel(val)
-    channelId.value = resolved
-    channelDraft.value = resolved
-  },
-)
+watch(channelId, (val) => {
+  channelDraft.value = val
+})
 const copied = ref(false)
 const testSentence = ref('')
+const previewBg = ref<'checker' | 'dark' | 'light'>('dark')
 
-const { state, updateState, currentHash, isSyncing, lastSyncError, hasPendingChanges } = useObsBridge<
-  SubtitleState,
-  SubtitleAction
->({
+const {
+  state,
+  updateState,
+  updateStateDebounced,
+  currentHash,
+  isSyncing,
+  lastSyncError,
+  hasPendingChanges,
+  retry,
+} = useObsBridge<SubtitleState, SubtitleAction>({
   componentId: 'subtitle',
   channelId,
   defaultState: DEFAULT_SUBTITLE_STATE,
@@ -65,6 +71,13 @@ const alignOptions: { label: string; value: SubtitleAlign }[] = [
   { label: '左对齐', value: 'left' },
   { label: '居中', value: 'center' },
   { label: '右对齐', value: 'right' },
+]
+
+const fontWeightOptions = [
+  { label: '常规', value: '400' },
+  { label: '中等', value: '500' },
+  { label: '加粗', value: '700' },
+  { label: '特粗', value: '800' },
 ]
 
 const obsUrl = computed(() => {
@@ -78,14 +91,24 @@ const obsUrl = computed(() => {
   })
 })
 
-watch(
-  () => route.query.channel,
-  (val) => {
-    const resolved = resolveObsSyncChannel(val)
-    channelId.value = resolved
-    channelDraft.value = resolved
-  },
-)
+function onAlignChange(v: unknown) {
+  if (v === 'left' || v === 'center' || v === 'right') {
+    void updateState({ align: v })
+  }
+}
+
+function onFontWeightChange(v: unknown) {
+  const num = Number(v)
+  if (num === 400 || num === 500 || num === 700 || num === 800) {
+    void updateState({ fontWeight: num })
+  }
+}
+
+function onPreviewBgChange(v: unknown) {
+  if (v === 'checker' || v === 'dark' || v === 'light') {
+    previewBg.value = v
+  }
+}
 
 function applyChannel() {
   const parsed = parseObsSyncChannel(channelDraft.value)
@@ -103,23 +126,23 @@ async function copyObsUrl() {
   }
   await copy(obsUrl.value)
   copied.value = true
-  toast.success('已复制 OBS 字幕源链接')
+  toast.success('已复制 OBS 源链接')
   setTimeout(() => (copied.value = false), 2000)
 }
 
 function sendTestLine() {
   const text = testSentence.value.trim() || '这是一条实时语音转写 OBS 字幕测试文本'
   const nextLines = [...state.value.lines, { text, ts: Date.now() }].slice(-6)
-  updateState({
+  updateStateDebounced({
     lines: nextLines,
     partialText: '',
     updatedAt: Date.now(),
-  })
+  }, 120)
   testSentence.value = ''
 }
 
 function clearSubtitles() {
-  updateState({
+  void updateState({
     lines: [],
     partialText: '',
     updatedAt: Date.now(),
@@ -154,13 +177,24 @@ const workbench = useObsWorkbench()
                         : '就绪'
               }}
             </Badge>
+            <Button
+              v-if="lastSyncError"
+              variant="outline"
+              size="xs"
+              class="gap-1"
+              :disabled="isSyncing"
+              @click="retry"
+            >
+              <RefreshCw class="size-3.5" />
+              重试
+            </Button>
           </div>
           <div v-if="!workbench" class="flex items-center gap-2">
             <ObsChannelSwitcher
               v-model="channelDraft"
               button-variant="outline"
-              button-label="切换实例"
-              placeholder="实例名 (default)"
+              button-label="切换频道"
+              placeholder="频道名 (default)"
               input-class="w-36"
               @submit="applyChannel"
             />
@@ -172,7 +206,7 @@ const workbench = useObsWorkbench()
                 :is="copied ? Checkmark24Regular : Copy24Regular"
                 class="size-3.5 mr-1"
               />
-              {{ copied ? '已复制' : '复制 OBS 链接' }}
+              {{ copied ? '已复制' : '复制 OBS 源链接' }}
             </Button>
             <Button
               as="a"
@@ -184,16 +218,44 @@ const workbench = useObsWorkbench()
                 :is="Open24Regular"
                 class="size-3.5 mr-1"
               />
-              新窗口预览
+              预览画面
             </Button>
           </div>
         </div>
 
-        <div class="rounded-lg border border-border bg-zinc-900/90 overflow-hidden">
-          <SubtitleDisplay
-            :channel-id="channelId"
-            inline-mode
-          />
+        <Alert variant="info">
+          <AlertDescription class="m-0">
+            实时字幕由 VTsuru 桌面端「语音转写」模块推送；请打开桌面端并启用向当前频道（{{ channelId }}）输出字幕，或在下方发送测试文本预览效果。
+          </AlertDescription>
+        </Alert>
+
+        <div class="space-y-2">
+          <div class="flex justify-end">
+            <ToggleGroup
+              type="single"
+              size="xs"
+              :model-value="previewBg"
+              @update:model-value="onPreviewBgChange"
+            >
+              <ToggleGroupItem value="checker">网格</ToggleGroupItem>
+              <ToggleGroupItem value="dark">深色</ToggleGroupItem>
+              <ToggleGroupItem value="light">浅色</ToggleGroupItem>
+            </ToggleGroup>
+          </div>
+          <div
+            class="rounded-lg border border-border overflow-hidden"
+            :class="{
+              'bg-zinc-900/90': previewBg === 'dark',
+              'bg-slate-100': previewBg === 'light',
+              'bg-[linear-gradient(45deg,rgba(128,128,128,0.14)_25%,transparent_25%,transparent_75%,rgba(128,128,128,0.14)_75%),linear-gradient(45deg,rgba(128,128,128,0.14)_25%,transparent_25%,transparent_75%,rgba(128,128,128,0.14)_75%)] bg-[length:16px_16px] bg-[position:0_0,8px_8px]':
+                previewBg === 'checker',
+            }"
+          >
+            <SubtitleDisplay
+              :channel-id="channelId"
+              inline-mode
+            />
+          </div>
         </div>
 
         <div class="flex items-center gap-2">
@@ -233,21 +295,40 @@ const workbench = useObsWorkbench()
           label="对齐方向"
           class="min-w-0"
         >
-          <Select
+          <ToggleGroup
+            type="single"
+            class="w-full grid grid-cols-3"
             :model-value="state.align"
-            @update:model-value="(v) => updateState({ align: v as SubtitleAlign })"
+            @update:model-value="onAlignChange"
           >
-            <SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem
-                v-for="opt in alignOptions"
-                :key="opt.value"
-                :value="opt.value"
-              >
-                {{ opt.label }}
-              </SelectItem>
-            </SelectContent>
-          </Select>
+            <ToggleGroupItem
+              v-for="opt in alignOptions"
+              :key="opt.value"
+              :value="opt.value"
+            >
+              {{ opt.label }}
+            </ToggleGroupItem>
+          </ToggleGroup>
+        </FormField>
+
+        <FormField
+          label="字重"
+          class="min-w-0"
+        >
+          <ToggleGroup
+            type="single"
+            class="w-full grid grid-cols-4"
+            :model-value="String(state.fontWeight || 700)"
+            @update:model-value="onFontWeightChange"
+          >
+            <ToggleGroupItem
+              v-for="opt in fontWeightOptions"
+              :key="opt.value"
+              :value="opt.value"
+            >
+              {{ opt.label }}
+            </ToggleGroupItem>
+          </ToggleGroup>
         </FormField>
 
         <FormField
@@ -258,7 +339,7 @@ const workbench = useObsWorkbench()
             :model-value="state.maxLines"
             :min="1"
             :max="5"
-            @update:model-value="(v) => updateState({ maxLines: Number(v) || 2 })"
+            @update:model-value="(v) => updateStateDebounced({ maxLines: Math.max(1, Math.min(5, Math.round(Number(v) || 2))) })"
           />
         </FormField>
 
@@ -270,7 +351,7 @@ const workbench = useObsWorkbench()
             :model-value="state.fadeSeconds"
             :min="0"
             :max="120"
-            @update:model-value="(v) => updateState({ fadeSeconds: Math.max(0, Number(v) || 0) })"
+            @update:model-value="(v) => updateStateDebounced({ fadeSeconds: Math.max(0, Number(v) || 0) })"
           />
         </FormField>
 
@@ -282,7 +363,7 @@ const workbench = useObsWorkbench()
             :model-value="state.fontSize"
             :min="14"
             :max="72"
-            @update:model-value="(v) => updateState({ fontSize: Math.max(14, Number(v) || 32) })"
+            @update:model-value="(v) => updateStateDebounced({ fontSize: Math.max(14, Math.min(72, Number(v) || 32)) })"
           />
         </FormField>
 
@@ -304,22 +385,39 @@ const workbench = useObsWorkbench()
         >
           <ColorPicker
             :model-value="state.textColor"
-            @update:model-value="(v) => updateState({ textColor: String(v || '#ffffff') })"
+            @update:model-value="(v) => updateStateDebounced({ textColor: String(v || '#ffffff') })"
           />
         </FormField>
 
         <FormField
-          label="显示识别中临时句子"
+          label="描边 / 阴影色"
           class="min-w-0"
         >
-          <div class="flex items-center gap-2 pt-1">
-            <Switch
-              :checked="state.showPartial"
-              @update:checked="(v) => updateState({ showPartial: Boolean(v) })"
-            />
-            <span>{{ state.showPartial ? '开启（更低延迟）' : '仅输出定稿句' }}</span>
-          </div>
+          <ColorPicker
+            :model-value="state.strokeColor || '#000000'"
+            @update:model-value="(v) => updateStateDebounced({ strokeColor: String(v || '#000000') })"
+          />
         </FormField>
+
+        <FormField
+          label="背景颜色"
+          class="min-w-0"
+        >
+          <ColorPicker
+            :model-value="state.bgColor || 'rgba(15, 23, 42, 0.55)'"
+            @update:model-value="(v) => updateStateDebounced({ bgColor: String(v || 'rgba(15, 23, 42, 0.55)') })"
+          />
+        </FormField>
+
+        <SettingRow
+          type="switch"
+          variant="card"
+          title="显示识别中临时句子"
+          :description="state.showPartial ? '低延迟输出' : '仅输出定稿句'"
+          :model-value="state.showPartial"
+          class="min-w-0 md:col-span-2 lg:col-span-3"
+          @update:model-value="(v) => updateState({ showPartial: Boolean(v) })"
+        />
       </CardContent>
     </Card>
   </div>

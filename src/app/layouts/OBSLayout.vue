@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { useAccount } from '@/api/account'
+import { firstQueryValue } from '@/shared/obs/obsUrl'
 import type { AuthInfo } from '@/shared/services/DanmakuClients/OpenLiveClient'
 import { Spin } from '@/shared/ui/spin'
 
@@ -11,15 +12,14 @@ const visible = ref(true)
 const active = ref(true)
 const accountInfo = useAccount()
 
-const code = computed(() => (accountInfo.value.id ? accountInfo.value.biliAuthCode : route.query.code?.toString()))
+const code = computed(() => {
+  const queryCode = firstQueryValue(route.query.code).trim()
+  if (queryCode) return queryCode
+  return accountInfo.value.id ? accountInfo.value.biliAuthCode : undefined
+})
 const openLiveAuth = computed(() => (accountInfo.value.id ? undefined : (route.query as unknown as AuthInfo)))
 
-onMounted(async () => {
-  if (accountInfo.value.id) {
-    const { useWebFetcher } = await import('@/domains/danmaku/useWebFetcher')
-    await useWebFetcher().Start()
-  }
-
+onMounted(() => {
   if (window.obsstudio) {
     window.obsstudio.onVisibilityChange = function (visibility: boolean) {
       visible.value = visibility
@@ -34,7 +34,7 @@ onMounted(async () => {
 <template>
   <div class="obs-container">
     <RouterView v-slot="{ Component }">
-      <KeepAlive>
+      <KeepAlive :max="4">
         <Suspense>
           <component
             :is="Component"
@@ -56,11 +56,6 @@ onMounted(async () => {
 
 <style>
 .obs-container {
-  --obs-classic-card-bg: rgba(15, 15, 15, 0.16);
-  --obs-classic-surface-bg: rgba(15, 15, 15, 0.2);
-  --obs-classic-chip-bg: rgba(0, 0, 0, 0.12);
-  --obs-classic-footer-bg: rgba(0, 0, 0, 0.16);
-  --obs-classic-tag-bg: rgba(255, 255, 255, 0.08);
   height: 100vh;
   overflow: hidden;
   position: relative;

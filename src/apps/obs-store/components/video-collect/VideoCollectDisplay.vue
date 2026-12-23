@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { useIntervalFn, useNow } from '@vueuse/core'
+import { useIntervalFn } from '@vueuse/core'
 import { Clapperboard, Clock, Film, MessageSquareQuote, Timer, User, Video } from 'lucide-vue-next'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { VideoStatus } from '@/api/generated/model'
@@ -13,6 +13,7 @@ import type {
 import { getApiVideoCollectGet, getApiVideoCollectGetActive } from '@/api/generated/video-collect/video-collect'
 import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
 import { resolveFontFamilyCss, useGoogleFont } from '@/shared/fonts/googleFonts'
+import { normalizeTimestamp } from '@/shared/utils/videoCollect'
 
 import {
   createSampleVideoCollectItems,
@@ -49,55 +50,95 @@ const {
 useGoogleFont(computed(() => state.value.fontFamily || undefined))
 const customFontCss = computed(() => resolveFontFamilyCss(state.value.fontFamily))
 
-const now = useNow({ scheduler: (cb) => useIntervalFn(cb, 1000) })
+const nowMs = ref(Date.now())
+const { pause: pauseCountdown, resume: resumeCountdown } = useIntervalFn(
+  () => {
+    nowMs.value = Date.now()
+  },
+  1000,
+  { immediate: false },
+)
+
+watch(
+  () => state.value.mode === 'summary',
+  (isSummary) => {
+    if (isSummary) {
+      nowMs.value = Date.now()
+      resumeCountdown()
+    } else {
+      pauseCountdown()
+    }
+  },
+  { immediate: true },
+)
 
 const activeTables = ref<ResponseVideoCollectModel[]>([])
 const detailData = ref<ResponseVideoCollectDetail | null>(null)
 const isLoading = ref(false)
 const hasFetched = ref(false)
+const coverLoadFailed = ref(false)
 let activeReqSeq = 0
 let detailReqSeq = 0
+let lastFetchedUserId = 0
+let disposeAction: (() => void) | undefined
 
 async function fetchDetail(tableId: string) {
   if (!tableId) {
+    detailReqSeq++
     detailData.value = null
     return
+  }
+  const sameTable = detailData.value?.table?.id === tableId
+  if (!sameTable) {
+    detailData.value = null
   }
   const seq = ++detailReqSeq
   try {
     const res = await getApiVideoCollectGet({ id: tableId })
     if (seq !== detailReqSeq) return
-    detailData.value = res.code === 200 && res.data ? res.data : null
+    // 同表刷新失败保留上一帧数据避免闪烁；跨表请求在发包前已清空旧表数据
+    if (res.code === 200 && res.data) {
+      detailData.value = res.data
+    }
   } catch {
-    if (seq !== detailReqSeq) return
-    detailData.value = null
+    // 网络抖动保留同表上一帧数据
   }
 }
 
 async function fetchActiveTables() {
   const uid = resolvedUserId.value
   if (!uid) {
+    activeReqSeq++
+    detailReqSeq++
+    lastFetchedUserId = 0
     activeTables.value = []
     detailData.value = null
     hasFetched.value = true
     return
+  }
+  if (lastFetchedUserId !== uid) {
+    detailReqSeq++
+    lastFetchedUserId = uid
+    activeTables.value = []
+    detailData.value = null
+    hasFetched.value = false
   }
   const seq = ++activeReqSeq
   isLoading.value = true
   try {
     const res = await getApiVideoCollectGetActive({ id: String(uid) })
     if (seq !== activeReqSeq) return
-    activeTables.value = res.code === 200 && Array.isArray(res.data) ? res.data : []
+    if (res.code === 200 && Array.isArray(res.data)) {
+      activeTables.value = res.data
+    }
     const preferredId = state.value.selectedTableId || activeTables.value[0]?.id || ''
     if (preferredId) {
       await fetchDetail(preferredId)
-    } else {
+    } else if (!state.value.selectedTableId && activeTables.value.length === 0) {
       detailData.value = null
     }
   } catch {
-    if (seq !== activeReqSeq) return
-    activeTables.value = []
-    detailData.value = null
+    // 网络抖动保留上一帧数据
   } finally {
     if (seq === activeReqSeq) {
       isLoading.value = false
@@ -119,7 +160,11 @@ watch(
   (nextId) => {
     if (state.value.useSampleData || state.value.mode === 'manual') return
     const targetId = nextId || activeTables.value[0]?.id || ''
-    if (targetId && detailData.value?.table?.id !== targetId) {
+    if (!targetId) {
+      detailData.value = null
+      return
+    }
+    if (detailData.value?.table?.id !== targetId) {
       void fetchDetail(targetId)
     }
   },
@@ -133,11 +178,16 @@ useIntervalFn(() => {
 }, 2 * 60_000)
 
 onMounted(() => {
-  onAction((action) => {
+  disposeAction = onAction((action) => {
     if (action.type === 'REFRESH') {
       void fetchActiveTables()
     }
   })
+})
+
+onUnmounted(() => {
+  pauseCountdown()
+  disposeAction?.()
 })
 
 const sampleTable = createSampleVideoCollectTable()
@@ -187,20 +237,35 @@ const currentSubmission = computed(() => {
   }
   const target = list[resolvedIdx]
   if (!target) return null
-  const primarySender = target.info.senders[0]
+  const senders = target.info.senders ?? []
+  const primarySender = senders[0]
+  const senderLabel =
+    senders.length > 1
+      ? `${primarySender?.sender || '匿名观众'} 等 ${senders.length} 人`
+      : primarySender?.sender || '匿名观众'
+  const mergedMessages = senders
+    .map((s) => s.description?.trim())
+    .filter((msg): msg is string => Boolean(msg))
   const startTime = getEffectiveVideoStartTime(target.info)
   return {
     key: target.info.bvid || target.video.id || String(resolvedIdx),
     title: target.video.title,
     cover: normalizeBiliCoverUrl(target.video.cover),
-    senderName: primarySender?.sender || '匿名观众',
+    senderName: senderLabel,
     upName: target.video.ownerName || '',
-    message: primarySender?.description || '',
+    message: mergedMessages.join(' / '),
     indexLabel: `${resolvedIdx + 1} / ${list.length}`,
     duration: formatVideoDuration(target.video.length),
     startTimeLabel: startTime ? formatVideoDuration(startTime) : '',
   }
 })
+
+watch(
+  () => currentSubmission.value?.cover,
+  () => {
+    coverLoadFailed.value = false
+  },
+)
 
 const summaryProgress = computed(() => {
   const table = activeTable.value
@@ -211,12 +276,14 @@ const summaryProgress = computed(() => {
 const summaryCountdown = computed(() => {
   const table = activeTable.value
   if (!table) return ''
-  const nowMs = now.value.getTime()
-  if (table.isFinish || (table.endAt > 0 && table.endAt <= nowMs)) {
+  const now = nowMs.value
+  const startAtMs = normalizeTimestamp(table.startAt)
+  const endAtMs = normalizeTimestamp(table.endAt)
+  if (table.isFinish || (table.endAt > 0 && endAtMs <= now)) {
     return '征集已结束'
   }
-  const isUpcoming = table.startAt > nowMs
-  const diff = Math.max(0, (isUpcoming ? table.startAt : table.endAt) - nowMs)
+  const isUpcoming = table.startAt > 0 && startAtMs > now
+  const diff = Math.max(0, (isUpcoming ? startAtMs : endAtMs) - now)
   const totalSec = Math.floor(diff / 1000)
   const days = Math.floor(totalSec / 86400)
   const hours = Math.floor((totalSec % 86400) / 3600)
@@ -254,11 +321,12 @@ const summaryCountdown = computed(() => {
           >
             <div class="video-thumb">
               <img
-                v-if="currentSubmission.cover"
+                v-if="currentSubmission.cover && !coverLoadFailed"
                 :src="currentSubmission.cover"
                 :alt="currentSubmission.title"
                 referrerpolicy="no-referrer"
                 class="thumb-img"
+                @error="coverLoadFailed = true"
               />
               <div
                 v-else
@@ -329,7 +397,12 @@ const summaryCountdown = computed(() => {
             <Video class="empty-icon" />
             <div class="empty-copy">
               <span class="empty-title">暂无已通过审核的视频投稿</span>
-              <span class="empty-hint">可在控制台切换「手动编辑」或开启示例数据预览</span>
+              <span
+                v-if="inlineMode"
+                class="empty-hint"
+              >
+                可在控制台切换「手动编辑」或开启示例数据预览
+              </span>
             </div>
           </div>
         </Transition>
@@ -386,7 +459,12 @@ const summaryCountdown = computed(() => {
           <Video class="empty-icon" />
           <div class="empty-copy">
             <span class="empty-title">当前没有进行中的视频征集</span>
-            <span class="empty-hint">新建征集表或开启「示例数据预览」即可查看效果</span>
+            <span
+              v-if="inlineMode"
+              class="empty-hint"
+            >
+              新建征集表或开启「示例数据预览」即可查看效果
+            </span>
           </div>
         </div>
       </template>

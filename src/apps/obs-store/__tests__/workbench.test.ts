@@ -27,7 +27,7 @@ describe('ObsComponentWorkbench', () => {
     expect(wrapper.findComponent(ObsWidgetWorkbench).exists()).toBe(true)
     expect(wrapper.findAllComponents(ObsChannelSwitcher)).toHaveLength(1)
     expect(wrapper.text().match(/复制 OBS/g)).toHaveLength(1)
-    expect(wrapper.text().match(/新窗预览|OBS 画面预览/g)).toHaveLength(1)
+    expect(wrapper.text().match(/预览画面/g)).toHaveLength(1)
     expect(wrapper.find('[aria-label="直播事件联动测试"]').exists()).toBe(false)
     wrapper.unmount()
   })

@@ -7,7 +7,7 @@ import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
 import ObsChannelSwitcher from '@/apps/obs-store/components/store/ObsChannelSwitcher.vue'
-import { parseObsSyncChannel } from '@/apps/obs-store/sync'
+import { OBS_SYNC_CHANNEL_HINT, parseObsSyncChannel } from '@/apps/obs-store/sync'
 import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
@@ -48,7 +48,7 @@ const emit = defineEmits<{
 const account = useAccount()
 const { copy, isSupported: isCopySupported } = useClipboard()
 const channelDraft = ref(props.channelId)
-const previewBg = ref<'checker' | 'dark' | 'transparent'>('checker')
+const previewBg = ref<'checker' | 'light' | 'dark' | 'transparent'>('checker')
 const copied = ref(false)
 
 watch(
@@ -71,7 +71,7 @@ const obsAbsoluteUrl = computed(() =>
 function handleChannelSubmit() {
   const parsed = parseObsSyncChannel(channelDraft.value)
   if (!parsed) {
-    toast.warning('频道名仅支持 1~32 位字母、数字、下划线或连字符')
+    toast.warning(OBS_SYNC_CHANNEL_HINT)
     channelDraft.value = props.channelId
     return
   }
@@ -80,6 +80,10 @@ function handleChannelSubmit() {
 }
 
 async function copyObsUrl() {
+  if (!obsAbsoluteUrl.value) {
+    toast.warning('请登录后生成 OBS 源链接')
+    return
+  }
   if (!isCopySupported.value) {
     toast.warning('当前环境不支持剪贴板，请手动复制')
     return
@@ -87,7 +91,7 @@ async function copyObsUrl() {
   try {
     await copy(obsAbsoluteUrl.value)
     copied.value = true
-    toast.success('OBS 浏览器源链接已复制')
+    toast.success('OBS 源链接已复制')
     setTimeout(() => {
       copied.value = false
     }, 2000)
@@ -97,7 +101,10 @@ async function copyObsUrl() {
 }
 
 function openObsPreview() {
-  if (typeof window === 'undefined') return
+  if (typeof window === 'undefined' || !obsAbsoluteUrl.value) {
+    toast.warning('请登录后预览画面')
+    return
+  }
   window.open(obsAbsoluteUrl.value, '_blank', 'noopener,noreferrer')
 }
 
@@ -106,7 +113,7 @@ const workbench = useObsWorkbench()
 
 <template>
   <div class="w-full max-w-[1040px] mx-auto min-w-0">
-    <Card class="p-4 overflow-hidden">
+    <Card class="p-4 overflow-x-clip">
       <CardContent class="p-0 space-y-4 min-w-0">
         <!-- 头部与同步栏 -->
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -131,9 +138,7 @@ const workbench = useObsWorkbench()
               <span v-if="lastSyncError">同步失败，请重试</span>
               <span v-else-if="isSyncing">正在同步云端状态...</span>
               <span v-else-if="hasPendingChanges">有修改尚未保存</span>
-              <span v-else-if="currentHash" class="tabular-nums">
-                已同步 ({{ currentHash.slice(0, 8) }})
-              </span>
+              <span v-else-if="currentHash">已同步</span>
               <span v-else>就绪</span>
             </div>
           </div>
@@ -159,21 +164,23 @@ const workbench = useObsWorkbench()
             <Button
               v-if="!workbench"
               variant="outline"
+              :disabled="!obsAbsoluteUrl"
               class="gap-1.5"
               @click="openObsPreview"
             >
               <ExternalLink class="size-3.5" />
-              新窗预览
+              预览画面
             </Button>
 
             <Button
               v-if="!workbench"
+              :disabled="!obsAbsoluteUrl"
               class="gap-1.5"
               @click="copyObsUrl"
             >
               <Check v-if="copied" class="size-3.5" />
               <Copy v-else class="size-3.5" />
-              复制 OBS 链接
+              复制 OBS 源链接
             </Button>
           </div>
         </div>
@@ -186,18 +193,18 @@ const workbench = useObsWorkbench()
             <slot name="controls" />
           </div>
 
-          <div class="xl:col-span-7 rounded-lg border border-border bg-inset/60 p-3 flex flex-col min-w-0 overflow-hidden">
+          <div class="xl:col-span-7 xl:sticky xl:top-4 xl:self-start rounded-lg border border-border bg-inset/60 p-3 flex flex-col min-w-0">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
               <span class="text-xs font-semibold text-foreground">OBS 实时监视器</span>
               <div class="flex flex-wrap items-center gap-2">
                 <slot name="stage-actions" />
                 <ToggleGroup
                   type="single"
-                  size="xs"
                   :model-value="previewBg"
                   @update:model-value="(val) => val && (previewBg = val as any)"
                 >
                   <ToggleGroupItem value="checker">网格底</ToggleGroupItem>
+                  <ToggleGroupItem value="light">浅色底</ToggleGroupItem>
                   <ToggleGroupItem value="dark">暗黑底</ToggleGroupItem>
                   <ToggleGroupItem value="transparent">透明底</ToggleGroupItem>
                 </ToggleGroup>
@@ -213,7 +220,7 @@ const workbench = useObsWorkbench()
             </div>
 
             <div v-if="!workbench" class="mt-2 flex-between gap-2 text-[11px] text-muted-foreground">
-              <span>推荐 OBS 尺寸：<strong class="text-foreground font-medium">{{ recommendedSize }}</strong></span>
+              <span>推荐尺寸：<strong class="text-foreground font-medium">{{ recommendedSize }}</strong></span>
               <span class="truncate">频道：{{ channelId }}</span>
             </div>
           </div>
@@ -240,6 +247,10 @@ const workbench = useObsWorkbench()
     linear-gradient(-45deg, transparent 75%, rgba(128, 128, 128, 0.14) 75%);
   background-size: 16px 16px;
   background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+.obs-stage-light {
+  background: #f1f5f9;
 }
 
 .obs-stage-dark {

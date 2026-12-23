@@ -111,7 +111,7 @@ export const INDEX_SCREENSHOTS = {
 export const CLIENT_PREVIEWS: readonly ClientPreviewItem[] = [
   {
     id: 'fetcher',
-    label: 'EventFetcher 采集',
+    label: '弹幕采集',
     src: INDEX_SCREENSHOTS.clientFetcher,
     summary: '支持开放平台与直连双模式，独立本地进程维持长连接心跳，不受浏览器休眠影响。',
   },
@@ -119,7 +119,7 @@ export const CLIENT_PREVIEWS: readonly ClientPreviewItem[] = [
     id: 'auto',
     label: '自动操作与脚本',
     src: INDEX_SCREENSHOTS.clientAutoAction,
-    summary: '按弹幕、礼物、上舰事件触发模板回复、私信答谢或 JS 脚本，支持辅助账号池发送。',
+    summary: '按弹幕、礼物、上舰事件触发模板回复、私信答谢或脚本，支持辅助账号池发送。',
   },
   {
     id: 'vts',
@@ -245,7 +245,7 @@ export const INDEX_FEATURES: readonly IndexFeatureItem[] = [
   {
     id: 'live-request',
     name: '弹幕点播',
-    desc: '支持弹幕搜索直放视频或音乐，附带今日已处理清单与多种极简无背景 OBS 风格。',
+    desc: '支持弹幕搜索直放视频或音乐，附带今日已处理清单与多种纯文字描边 OBS 风格。',
     category: 'live',
     route: 'manage-liveRequest',
     icon: MonitorPlay,
@@ -263,7 +263,7 @@ export const INDEX_FEATURES: readonly IndexFeatureItem[] = [
   {
     id: 'live-lottery',
     name: '直播间抽奖',
-    desc: '从直播间实时弹幕、口令或礼物中抽取中奖观众，内置多款风格 OBS 开奖挂件。',
+    desc: '从直播间实时弹幕、口令或礼物中抽取中奖观众，内置多款风格 OBS 开奖组件。',
     category: 'live',
     route: 'manage-liveLottery',
     icon: Ticket,
@@ -284,7 +284,7 @@ export const INDEX_FEATURES: readonly IndexFeatureItem[] = [
   {
     id: 'schedule',
     name: '直播日程表',
-    desc: '内置 10 套风格迥异的公开日程模板（手帐、周刊、海报、复古桌面等），填写即出片。',
+    desc: '内置 10 套公开日程模板（手帐、周刊、海报、复古桌面等），填写后即可生成公开日程页与分享图。',
     category: 'page',
     route: 'manage-schedule',
     icon: CalendarDays,
@@ -331,7 +331,7 @@ export const INDEX_FEATURES: readonly IndexFeatureItem[] = [
   {
     id: 'point-mall',
     name: '积分兑换商城',
-    desc: '打通上舰、SC、礼物、弹幕签到与每日首次互动，支持实体物流、服务类与随机 Key 虚拟兑换码。',
+    desc: '打通上舰、SC、礼物、弹幕签到与每日首次互动，支持实物寄送、服务类与虚拟兑换码。',
     category: 'data',
     route: 'manage-point',
     icon: Coins,
@@ -388,7 +388,7 @@ export const INDEX_FEATURES: readonly IndexFeatureItem[] = [
   {
     id: 'ai-assistant',
     name: 'VTsuru 助手',
-    desc: '工作台顶栏随时呼出：结合当前站点上下文对话与识图，并支持带风险分级的审批提案自动操作。',
+    desc: '工作台顶栏随时呼出：结合当前站点上下文对话与识图，并支持需确认的自动配置操作。',
     category: 'efficiency',
     route: 'manage-index',
     icon: Bot,
@@ -425,7 +425,7 @@ export const CLIENT_CAPABILITIES: readonly ClientCapabilityItem[] = [
   {
     id: 'auto-action',
     title: '自动操作与弹幕签到',
-    desc: '弹幕回复、礼物/SC 感谢、上舰私信、入场欢迎与定时发送，内置模板与 JS 脚本沙箱。',
+    desc: '弹幕回复、礼物/SC 感谢、上舰私信、入场欢迎与定时发送，内置模板与自定义脚本。',
     icon: Sparkles,
   },
   {

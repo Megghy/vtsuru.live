@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, ref } from 'vue'
 
-import { loadObsStoreFonts } from '@/apps/obs-store/utils/fontLoader'
+import { useGoogleFonts } from '@/shared/fonts/googleFonts'
 
+import { resolveClockBgCss } from '../clockPresentation'
 import type { ClockState } from '../types'
 
 const props = defineProps<{
@@ -32,9 +33,9 @@ const props = defineProps<{
   }
 }>()
 
-onMounted(() => {
-  loadObsStoreFonts(['Chakra+Petch:wght@700', 'Share+Tech+Mono'])
-})
+useGoogleFonts(ref(['Chakra+Petch:wght@700', 'Share+Tech+Mono']))
+
+const resolvedBg = computed(() => resolveClockBgCss(props.state.bgColor, props.state.bgOpacity, '#1c1917'))
 
 // 解析倒计时或正计时的分与秒
 const parsedTimerParts = computed(() => {
@@ -54,8 +55,7 @@ const parsedTimerParts = computed(() => {
     :style="{
       '--accent': props.state.accentColor || '#ff7700',
       '--user-text': props.state.textColor || '#ff8800',
-      '--user-bg': props.state.bgColor || '#1c1917',
-      '--user-opacity': props.state.bgOpacity / 100,
+      '--resolved-bg': resolvedBg,
     }"
   >
     <!-- 辉光管外壳与底座 -->
@@ -177,7 +177,7 @@ const parsedTimerParts = computed(() => {
 
       <!-- 底部日期与状态指示条 -->
       <div
-        v-if="props.state.showDate || props.state.showDayOfWeek"
+        v-if="props.state.showDate || props.state.showDayOfWeek || (!props.state.is24Hour && props.clockData.ampm)"
         class="nixie-footer"
       >
         <span v-if="props.state.showDate">{{ props.clockData.dateStr }}</span>
@@ -199,8 +199,7 @@ const parsedTimerParts = computed(() => {
 }
 
 .nixie-chassis {
-  background: var(--user-bg);
-  background-color: rgba(28, 25, 23, var(--user-opacity, 0.96));
+  background-color: var(--resolved-bg);
   border: 3px solid #44403c;
   border-radius: 10px;
   padding: 10px 14px 12px 14px;

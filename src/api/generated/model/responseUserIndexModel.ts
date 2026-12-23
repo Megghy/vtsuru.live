@@ -13,4 +13,5 @@ export interface ResponseUserIndexModel {
   notification: string
   links: ResponseUserIndexModelLinks
   linkOrder: string[]
+  hiddenSections?: string[]
 }

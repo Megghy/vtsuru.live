@@ -21098,6 +21098,54 @@
         ]
       }
     },
+    "/api/public-stats/channel-profile": {
+      "get": {
+        "tags": [
+          "PublicStats"
+        ],
+        "operationId": "getApiPublicStatsChannelProfile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "recentLivesLimit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 6
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfPublicChannelProfile"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfPublicChannelProfile"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseResultOfPublicChannelProfile"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/public-stats/guards": {
       "get": {
         "tags": [
@@ -39526,6 +39574,61 @@
         "additionalProperties": false,
         "description": "单个预览项的编辑: Index 对齐 BuildPreview 下标, Values 为 字段Key -> 新值。"
       },
+      "PublicChannelProfile": {
+        "required": [
+          "recentLives"
+        ],
+        "type": "object",
+        "properties": {
+          "fansCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "likeCount": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "archiveCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "guardsCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "governorCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "admiralCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "captainCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "fansClubCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "recentLives": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicRecentLiveItem"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "PublicFanCardResponse": {
         "required": [
           "canonicalOUId",
@@ -39721,6 +39824,54 @@
             "type": "boolean"
           },
           "showContent": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PublicRecentLiveItem": {
+        "required": [
+          "id",
+          "title",
+          "startAt",
+          "durationMinutes",
+          "isLive"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "coverUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "area": {
+            "type": "string",
+            "nullable": true
+          },
+          "parentArea": {
+            "type": "string",
+            "nullable": true
+          },
+          "startAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "stopAt": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "durationMinutes": {
+            "type": "number",
+            "format": "double"
+          },
+          "isLive": {
             "type": "boolean"
           }
         },
@@ -42694,6 +42845,21 @@
           },
           "isBiliVerified": {
             "type": "boolean"
+          },
+          "fansCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "likeCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "guardsCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
           },
           "biliId": {
             "type": "integer",
@@ -50880,6 +51046,28 @@
         "additionalProperties": false,
         "description": "统一响应信封：code / message / data"
       },
+      "ResponseResultOfPublicChannelProfile": {
+        "required": [
+          "code",
+          "data",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PublicChannelProfile"
+          }
+        },
+        "additionalProperties": false,
+        "description": "统一响应信封：code / message / data"
+      },
       "ResponseResultOfPublicFanCardResponse": {
         "required": [
           "code",
@@ -54520,6 +54708,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "hiddenSections": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "additionalProperties": false
@@ -54547,6 +54741,21 @@
           },
           "isBiliVerified": {
             "type": "boolean"
+          },
+          "fansCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "likeCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "guardsCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
           },
           "biliId": {
             "type": "integer",
@@ -55938,6 +56147,12 @@
             }
           },
           "linkOrder": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hiddenSections": {
             "type": "array",
             "items": {
               "type": "string"

@@ -195,19 +195,34 @@ export async function fetchGiftConfig(roomId = 0): Promise<BiliGiftConfigItem[]>
 export async function fetchBiliSpaceVideos(
   uid: number,
   options?: { page?: number; pageSize?: number; keyword?: string; seasonId?: number },
+  signal?: AbortSignal,
 ): Promise<BiliSpaceVideoItem[]> {
-  const resp = await QueryGetAPI<BiliSpaceVideoItem[]>(api('bili/space-videos'), {
-    uid,
-    page: options?.page ?? 1,
-    pageSize: options?.pageSize ?? 12,
-    keyword: options?.keyword || undefined,
-    seasonId: options?.seasonId && options.seasonId > 0 ? options.seasonId : undefined,
-  })
+  const resp = await QueryGetAPI<BiliSpaceVideoItem[]>(
+    api('bili/space-videos'),
+    {
+      uid,
+      page: options?.page ?? 1,
+      pageSize: options?.pageSize ?? 12,
+      keyword: options?.keyword || undefined,
+      seasonId: options?.seasonId && options.seasonId > 0 ? options.seasonId : undefined,
+    },
+    undefined,
+    signal ? { signal } : undefined,
+  )
   return unwrapOk(resp, '获取 B 站投稿列表失败')
 }
 
-export async function fetchBiliSpaceDynamics(uid: number, limit = 10): Promise<BiliSpaceDynamicItem[]> {
-  const resp = await QueryGetAPI<BiliSpaceDynamicItem[]>(api('bili/space-dynamics'), { uid, limit })
+export async function fetchBiliSpaceDynamics(
+  uid: number,
+  limit = 10,
+  signal?: AbortSignal,
+): Promise<BiliSpaceDynamicItem[]> {
+  const resp = await QueryGetAPI<BiliSpaceDynamicItem[]>(
+    api('bili/space-dynamics'),
+    { uid, limit },
+    undefined,
+    signal ? { signal } : undefined,
+  )
   return unwrapOk(resp, '获取 B 站动态列表失败')
 }
 

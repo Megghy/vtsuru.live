@@ -55,7 +55,7 @@ async function handleCopy() {
   }
 
   if (!absoluteObsUrl.value) {
-    toast.warning(props.item.requiresAccount ? '请登录后生成 OBS 浏览器源链接' : '当前组件暂不可用')
+    toast.warning(props.item.requiresAccount ? '请登录后生成 OBS 源链接' : '当前组件暂不可用')
     return
   }
 
@@ -72,7 +72,7 @@ async function handleCopy() {
       source: 'card',
       is_logged_in: Boolean(account.value.id),
     })
-    toast.success(`已复制 ${props.item.name} 的 OBS 浏览器源链接`)
+    toast.success(`已复制 ${props.item.name} 的 OBS 源链接`)
     setTimeout(() => {
       copied.value = false
     }, 2000)
@@ -205,11 +205,11 @@ async function handleCopy() {
         </Button>
 
         <div class="flex items-center gap-1.5">
-          <SimpleTooltip :content="needsLoginForObsUrl ? '登录后复制默认 OBS 浏览器源链接' : '复制默认 OBS 浏览器源链接'">
+          <SimpleTooltip :content="needsLoginForObsUrl ? '登录后复制默认 OBS 源链接' : '复制默认 OBS 源链接'">
             <Button
               variant="secondary"
               size="icon-sm"
-              :aria-label="needsLoginForObsUrl ? '登录后复制 OBS 链接' : '复制 OBS 链接'"
+              :aria-label="needsLoginForObsUrl ? '登录后复制 OBS 源链接' : '复制 OBS 源链接'"
               @click="handleCopy"
             >
               <Check
@@ -225,22 +225,31 @@ async function handleCopy() {
 
           <SimpleTooltip
             v-if="item.obsPath && !needsLoginForObsUrl"
-            content="在新标签页预览 OBS 源"
+            content="在新标签页预览画面"
           >
             <Button
+              v-if="absoluteObsUrl"
               variant="secondary"
               size="icon-sm"
               as-child
-              :disabled="!absoluteObsUrl"
             >
               <a
-                :href="absoluteObsUrl || undefined"
+                :href="absoluteObsUrl"
                 target="_blank"
                 rel="noopener"
-                aria-label="在新标签页预览 OBS 源"
+                aria-label="在新标签页预览画面"
               >
                 <ExternalLink class="size-4" />
               </a>
+            </Button>
+            <Button
+              v-else
+              variant="secondary"
+              size="icon-sm"
+              disabled
+              aria-label="在新标签页预览画面"
+            >
+              <ExternalLink class="size-4" />
             </Button>
           </SimpleTooltip>
         </div>

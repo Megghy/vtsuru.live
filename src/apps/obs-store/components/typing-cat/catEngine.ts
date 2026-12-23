@@ -28,6 +28,7 @@ export interface TypingCatEngineOptions {
   showSpeedBadge?: boolean
   showOutline?: boolean
   cameraYaw?: number
+  mirror?: boolean
   sleepMinutes?: number
   autoTyping?: TypingCatAutoMode
   idleActivity?: TypingCatIdleActivity
@@ -114,6 +115,7 @@ export function createTypingCatEngine(
   }
 
   let dead = false
+  let contextLost = false
   let raf = 0
   let followKeys = initialOptions.followKeys ?? true
   let showKeyChips = initialOptions.showKeyChips ?? true
@@ -125,6 +127,7 @@ export function createTypingCatEngine(
     autoTyping: initialOptions.autoTyping ?? 'off',
     idleActivity: initialOptions.idleActivity ?? 'normal',
     loafOnIdle: initialOptions.loafOnIdle ?? true,
+    mirror: initialOptions.mirror ?? false,
     cameraYawRad: ((initialOptions.cameraYaw ?? 0) * Math.PI) / 180,
     sleepAfterMs: initialOptions.sleepMinutes === 0 ? 0 : clamp(initialOptions.sleepMinutes ?? 5, 1, 120) * 60_000,
   } satisfies {
@@ -135,6 +138,7 @@ export function createTypingCatEngine(
     autoTyping: TypingCatAutoMode
     idleActivity: TypingCatIdleActivity
     loafOnIdle: boolean
+    mirror: boolean
     cameraYawRad: number
     sleepAfterMs: number
   }
@@ -171,6 +175,58 @@ export function createTypingCatEngine(
   speedHud.style.display = 'none'
   stageEl.appendChild(speedHud)
 
+  function scheduleNextFrame(nextFrame: FrameRequestCallback) {
+    if (dead || contextLost || (typeof document !== 'undefined' && document.hidden)) {
+      raf = 0
+      return
+    }
+    raf = requestAnimationFrame((ts) => {
+      raf = 0
+      nextFrame(ts)
+    })
+  }
+
+  function wakeLoop() {
+    if (dead || contextLost || (typeof document !== 'undefined' && document.hidden)) return
+    if (!raf) {
+      S.last = performance.now()
+      scheduleNextFrame(frame)
+    }
+  }
+
+  const handleContextLost = (event: Event) => {
+    event.preventDefault()
+    contextLost = true
+    if (raf) {
+      cancelAnimationFrame(raf)
+      raf = 0
+    }
+  }
+  let currentDeskTheme = initialOptions.deskTheme
+  const handleContextRestored = () => {
+    if (dead) return
+    contextLost = false
+    applyDeskTheme(currentDeskTheme)
+    applyCoat(coat.id)
+    wakeLoop()
+  }
+  renderer.domElement.addEventListener('webglcontextlost', handleContextLost)
+  renderer.domElement.addEventListener('webglcontextrestored', handleContextRestored)
+
+  const handleVisibilityChange = () => {
+    if (typeof document === 'undefined') return
+    if (document.hidden) {
+      if (raf) {
+        cancelAnimationFrame(raf)
+        raf = 0
+      }
+    } else {
+      wakeLoop()
+    }
+  }
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+  offs.push(() => document.removeEventListener('visibilitychange', handleVisibilityChange))
+
   const wake = (t = performance.now()) => {
     if (S.sleepAt) {
       S.sleepAt = 0
@@ -181,6 +237,7 @@ export function createTypingCatEngine(
     }
     S.wantLoaf = false
     S.lastInput = t
+    wakeLoop()
   }
 
   function recordKeystroke(t: number) {
@@ -370,7 +427,9 @@ export function createTypingCatEngine(
     if (!target || !stageEl.contains(target) || target.closest('button, input, a')) return 0
     const r = renderer.domElement.getBoundingClientRect()
     if (!r.width || !r.height) return 0
-    petAt.set(((e.clientX - r.left) / r.width) * 2 - 1, -(((e.clientY - r.top) / r.height) * 2 - 1))
+    const rawNdcX = ((e.clientX - r.left) / r.width) * 2 - 1
+    const ndcX = display.mirror ? -rawNdcX : rawNdcX
+    petAt.set(ndcX, -(((e.clientY - r.top) / r.height) * 2 - 1))
     petRay.setFromCamera(petAt, camera)
     if (!petRay.intersectObject(head, true).length) return 0
     proj.setFromMatrixPosition(head.matrixWorld).project(camera)
@@ -380,13 +439,14 @@ export function createTypingCatEngine(
   on('pointermove', (e) => {
     const r = stageEl.getBoundingClientRect()
     if (!r.width || !r.height) return
+    const rawNdcX = ((e.clientX - r.left) / r.width) * 2 - 1
     S.pointer = {
-      x: ((e.clientX - r.left) / r.width) * 2 - 1,
+      x: display.mirror ? -rawNdcX : rawNdcX,
       y: ((e.clientY - r.top) / r.height) * 2 - 1,
     }
     if (e.pointerType === 'touch') return
     if (lastPointer && stageEl.contains(e.target as Node | null)) {
-      const dx = e.clientX - lastPointer.x
+      const dx = (e.clientX - lastPointer.x) * (display.mirror ? -1 : 1)
       const dy = e.clientY - lastPointer.y
       if (Math.abs(dx) + Math.abs(dy) > 2) {
         const t = performance.now()
@@ -397,6 +457,7 @@ export function createTypingCatEngine(
       }
     }
     lastPointer = { x: e.clientX, y: e.clientY }
+    wakeLoop()
   })
 
   on('pointerdown', (e) => {
@@ -529,9 +590,8 @@ export function createTypingCatEngine(
     reduceMotion,
     display,
     isDead: () => dead,
-    scheduleFrame: (nextFrame) => {
-      raf = requestAnimationFrame(nextFrame)
-    },
+    isPaused: () => contextLost,
+    scheduleFrame: scheduleNextFrame,
     M,
     desk,
     rig,
@@ -546,28 +606,42 @@ export function createTypingCatEngine(
     runBurst,
   })
 
-  // Stuck-key guard
+  // Stuck-key guard（仅在存在按住键鼠时运行，无活动立即停止）
   let shownKeys = new Set<string>()
   const activeButtons = new Set<string>()
   let buttonsAt = 0
   const HOLD_MAX = 1400
   const downAt = new Map<string, number>()
+  let letGo: ReturnType<typeof setInterval> | undefined
 
-  const letGo = setInterval(() => {
-    const t = performance.now()
-    for (const [code, at] of downAt) {
-      if (t - at > HOLD_MAX) {
-        keyUpInternal(code)
-        downAt.delete(code)
-        shownKeys.delete(code)
+  function stopLetGoTimer() {
+    if (letGo !== undefined) {
+      clearInterval(letGo)
+      letGo = undefined
+    }
+  }
+
+  function ensureLetGoTimer() {
+    if (letGo !== undefined) return
+    letGo = setInterval(() => {
+      const t = performance.now()
+      for (const [code, at] of downAt) {
+        if (t - at > HOLD_MAX) {
+          keyUpInternal(code)
+          downAt.delete(code)
+          shownKeys.delete(code)
+        }
       }
-    }
-    if (S.mouseDown && buttonsAt && t - buttonsAt > HOLD_MAX) {
-      S.mouseDown = false
-      activeButtons.clear()
-      buttonsAt = 0
-    }
-  }, 200)
+      if (S.mouseDown && buttonsAt && t - buttonsAt > HOLD_MAX) {
+        S.mouseDown = false
+        activeButtons.clear()
+        buttonsAt = 0
+      }
+      if (downAt.size === 0 && activeButtons.size === 0 && !S.mouseDown) {
+        stopLetGoTimer()
+      }
+    }, 200)
+  }
 
   function setOptions(o: TypingCatEngineOptions) {
     if ('showKeyboard' in o) board.visible = Boolean(o.showKeyboard)
@@ -598,6 +672,9 @@ export function createTypingCatEngine(
     if ('cameraYaw' in o) {
       display.cameraYawRad = (clamp(Number(o.cameraYaw) || 0, -30, 30) * Math.PI) / 180
     }
+    if ('mirror' in o) {
+      display.mirror = Boolean(o.mirror)
+    }
     if ('allowPetting' in o) allowPetting = Boolean(o.allowPetting)
     if ('turboTailTyping' in o) display.turboTailTyping = Boolean(o.turboTailTyping)
     if ('turboSensitivity' in o && o.turboSensitivity) display.turboSensitivity = o.turboSensitivity
@@ -610,7 +687,10 @@ export function createTypingCatEngine(
       if (!display.loafOnIdle) S.wantLoaf = false
     }
     if ('leftMouse' in o) setHanded(Boolean(o.leftMouse))
-    if ('deskTheme' in o && o.deskTheme) applyDeskTheme(o.deskTheme)
+    if ('deskTheme' in o && o.deskTheme) {
+      currentDeskTheme = o.deskTheme
+      applyDeskTheme(o.deskTheme)
+    }
     if ('accessories' in o && o.accessories) accessoriesRig.setAccessories(o.accessories)
     if ('coat' in o || 'colors' in o) {
       applyCoat(o.coat ?? coat.id, 'colors' in o ? (o.colors ?? {}) : undefined)
@@ -631,6 +711,7 @@ export function createTypingCatEngine(
     if ('shape' in o && o.shape) {
       setShape(o.shape)
     }
+    wakeLoop()
   }
 
   function setShape(nextShape: Partial<TypingCatShapeParams>) {
@@ -648,7 +729,7 @@ export function createTypingCatEngine(
   if (initialOptions.shape) setShape(initialOptions.shape)
   else applyShape()
   setOptions(initialOptions)
-  raf = requestAnimationFrame(frame)
+  wakeLoop()
 
   return {
     coats: TYPING_CAT_COATS.map((c) => c.id),
@@ -676,28 +757,34 @@ export function createTypingCatEngine(
         S.mouseDown = nextDown
         buttonsAt = nextDown ? t : 0
       }
+      if (downAt.size > 0 || S.mouseDown) ensureLetGoTimer()
+      else stopLetGoTimer()
     },
     keyDown(code) {
       const t = performance.now()
       lastManualInputAt = t
       shownKeys.add(code)
       downAt.set(code, t)
+      ensureLetGoTimer()
       keyDownInternal(code, t)
     },
     keyUp(code) {
       shownKeys.delete(code)
       downAt.delete(code)
       keyUpInternal(code)
+      if (downAt.size === 0 && activeButtons.size === 0 && !S.mouseDown) stopLetGoTimer()
     },
     tapKey(code, durationMs = 130) {
       const t = performance.now()
       lastManualInputAt = t
       keyDownInternal(code, t)
       downAt.set(code, t)
+      ensureLetGoTimer()
       scheduleTimeout(() => {
         keyUpInternal(code)
         downAt.delete(code)
         shownKeys.delete(code)
+        if (downAt.size === 0 && activeButtons.size === 0 && !S.mouseDown) stopLetGoTimer()
       }, durationMs)
     },
     mouseDown(button = 'left') {
@@ -708,12 +795,14 @@ export function createTypingCatEngine(
       S.lastMouse = t
       S.mouseDown = true
       buttonsAt = t
+      ensureLetGoTimer()
     },
     mouseUp(button = 'left') {
       activeButtons.delete(button)
       if (activeButtons.size === 0) {
         S.mouseDown = false
         buttonsAt = 0
+        if (downAt.size === 0) stopLetGoTimer()
       }
     },
     mouseMoved(dx, dy) {
@@ -744,6 +833,7 @@ export function createTypingCatEngine(
       S.sleepAt = performance.now() + 80
       S.lastKey = -1e9
       S.lastMouse = -1e9
+      wakeLoop()
     },
     wake() {
       wake()
@@ -790,6 +880,7 @@ export function createTypingCatEngine(
       activeButtons.clear()
       buttonsAt = 0
       S.mouseDown = false
+      stopLetGoTimer()
     },
     state() {
       const t = performance.now()
@@ -801,10 +892,12 @@ export function createTypingCatEngine(
     },
     destroy() {
       dead = true
-      clearInterval(letGo)
+      stopLetGoTimer()
       timers.forEach((id) => clearTimeout(id))
       timers.clear()
-      cancelAnimationFrame(raf)
+      if (raf) cancelAnimationFrame(raf)
+      renderer.domElement.removeEventListener('webglcontextlost', handleContextLost)
+      renderer.domElement.removeEventListener('webglcontextrestored', handleContextRestored)
       offs.forEach((f) => f())
       S.chips.forEach((c) => c.el.remove())
       S.chips = []

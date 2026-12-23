@@ -20,7 +20,7 @@ import { BLOCK_TYPES } from '@/domains/user-page/block/schemaTypes'
 import { getReadyComponentsCount } from '@/apps/obs-store/registry'
 import vtb from '@/assets/svgs/ic_vtuber.svg'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip'
-import { toast } from '@/shared/utils'
+import { getUserErrorMessage, toast } from '@/shared/utils'
 
 import { EXTERNAL_LINKS } from './indexData'
 import { useAnimatedNumber } from './useIndexMotion'
@@ -87,7 +87,7 @@ async function openDemoManage() {
   try {
     const res = await enterDemoMode()
     if (!res.ok) {
-      toast.error(res.message || '暂时无法进入体验模式')
+      toast.error(getUserErrorMessage(res.message, '暂时无法进入体验模式'))
       return
     }
     void router.push({ name: 'manage-index' })
@@ -370,7 +370,7 @@ const formattedElapsed = computed(() => {
             <dd class="text-xl font-bold tracking-tight text-foreground sm:text-2xl leading-none tabular-nums">
               {{ readyObsCount }}
             </dd>
-            <dt class="mt-1.5 text-xs text-muted-foreground">款 OBS 挂件</dt>
+            <dt class="mt-1.5 text-xs text-muted-foreground">款 OBS 组件</dt>
           </div>
           <div>
             <dd class="text-xl font-bold tracking-tight text-foreground sm:text-2xl leading-none tabular-nums">

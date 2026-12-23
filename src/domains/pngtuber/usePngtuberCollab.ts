@@ -34,6 +34,22 @@ const members = ref<CollabMemberItem[]>([])
 const collabError = ref('')
 let activeScope: ReturnType<typeof effectScope> | null = null
 let activeTopicPublish: ((eventName: string, payload?: unknown) => Promise<void>) | null = null
+let activeJoinPayload: {
+  userId: number
+  name: string
+  avatar: string
+  passcode: string
+  config: PngtuberState | Record<string, never>
+} | null = null
+let lastAudioBroadcastAt = 0
+let lastBroadcastSpeaking = false
+let lastBroadcastVolume = 0
+
+function resetAudioThrottle() {
+  lastAudioBroadcastAt = 0
+  lastBroadcastSpeaking = false
+  lastBroadcastVolume = 0
+}
 
 export function parseMemberConfig(raw: unknown): PngtuberState {
   try {
@@ -138,10 +154,14 @@ export function watchCollabRoom(
   topic.on<{ userId?: number; volume?: number; isSpeaking?: boolean }>('member_audio', (payload) => {
     if (!payload?.userId) return
     const m = list.value.find((item) => item.userId === payload.userId)
-    if (m) {
-      m.volume = Number(payload.volume) || 0
-      m.isSpeaking = Boolean(payload.isSpeaking)
+    if (!m) return
+    if (m.muted || m.away) {
+      m.volume = 0
+      m.isSpeaking = false
+      return
     }
+    m.volume = Number(payload.volume) || 0
+    m.isSpeaking = Boolean(payload.isSpeaking)
   })
 
   topic.on<{
@@ -225,9 +245,19 @@ export function usePngtuberCollab() {
 
     const scope = effectScope()
     activeScope = scope
+    const joinPayload = {
+      userId: account.value.id,
+      name: account.value.name,
+      avatar: '',
+      passcode: passcode?.trim() || '',
+      config: currentConfig || {},
+    }
+    activeJoinPayload = joinPayload
 
     let publishFn: ((eventName: string, payload?: unknown) => Promise<void>) | null = null
+    let syncPromise: Promise<void> | undefined
     scope.run(() => {
+      const bus = getRealtimeBus()
       const topic = watchCollabRoom(cleanCode, members, {
         onMeta(meta) {
           hostUserId.value = meta.hostUserId
@@ -247,17 +277,20 @@ export function usePngtuberCollab() {
       })
       publishFn = topic.publish
       activeTopicPublish = topic.publish
+      syncPromise = topic.syncSubscription()
+
+      watch(bus.getReconnectedCount(), () => {
+        if (!currentRoomCode.value || !publishFn) return
+        void publishFn('join', joinPayload).catch(() => {})
+      })
     })
 
     try {
-      await publishFn?.('join', {
-        userId: account.value.id,
-        name: account.value.name,
-        avatar: '',
-        passcode: passcode?.trim() || '',
-        config: currentConfig || {},
-      })
+      await syncPromise
+      if (activeScope !== scope) return
+      await publishFn?.('join', joinPayload)
     } catch (cause) {
+      if (activeScope !== scope) return
       const msg = cause instanceof Error ? cause.message : String(cause)
       leaveRoom()
       collabError.value = msg
@@ -269,6 +302,8 @@ export function usePngtuberCollab() {
     const code = currentRoomCode.value
     const publish = activeTopicPublish
     activeTopicPublish = null
+    activeJoinPayload = null
+    resetAudioThrottle()
     if (code && publish) {
       void publish('leave', { userId: account.value.id }).catch(() => {})
     }
@@ -285,6 +320,14 @@ export function usePngtuberCollab() {
 
   function broadcastAudio(volume: number, isSpeaking: boolean) {
     if (!currentRoomCode.value || !account.value.id) return
+    const now = performance.now()
+    const speakingChanged = isSpeaking !== lastBroadcastSpeaking
+    const silentStable = !isSpeaking && !lastBroadcastSpeaking && Math.abs(volume - lastBroadcastVolume) < 1
+    if (!speakingChanged && silentStable) return
+    if (!speakingChanged && now - lastAudioBroadcastAt < 50) return
+    lastAudioBroadcastAt = now
+    lastBroadcastSpeaking = isSpeaking
+    lastBroadcastVolume = volume
     void getRealtimeBus()
       .publish(`pngtuber:room:${currentRoomCode.value}`, 'audio', {
         userId: account.value.id,
@@ -307,6 +350,9 @@ export function usePngtuberCollab() {
 
   function broadcastConfig(config: PngtuberState) {
     if (!currentRoomCode.value || !account.value.id) return
+    if (activeJoinPayload) {
+      activeJoinPayload.config = config
+    }
     void getRealtimeBus()
       .publish(`pngtuber:room:${currentRoomCode.value}`, 'update_config', { config })
       .catch(() => {})

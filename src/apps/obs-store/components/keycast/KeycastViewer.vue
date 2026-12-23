@@ -3,15 +3,20 @@ import { useObsWorkbench } from '../../sync/previewContext'
 import { Check, Copy, Keyboard, Play, RotateCcw, Square } from 'lucide-vue-next'
 import { useClipboard } from '@vueuse/core'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
 import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
 import ObsChannelSwitcher from '@/apps/obs-store/components/store/ObsChannelSwitcher.vue'
-import { OBS_SYNC_CHANNEL_HINT, parseObsSyncChannel, resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
+import {
+  OBS_SYNC_CHANNEL_HINT,
+  parseObsSyncChannel,
+  useObsBridge,
+  useObsChannelParam,
+} from '@/apps/obs-store/sync'
 import GoogleFontPicker from '@/shared/components/GoogleFontPicker.vue'
 import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
 import { SYSTEM_CHINESE_FONT_OPTIONS } from '@/shared/questionDisplayPresets'
+import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
 import { ColorPicker } from '@/shared/ui/color-picker'
@@ -47,37 +52,39 @@ import type {
 } from './types'
 
 const { copy, isSupported: isCopySupported } = useClipboard()
-const route = useRoute()
 const account = useAccount()
 
 const props = defineProps<{ channelId?: string }>()
-const channelId = ref(resolveObsSyncChannel(props.channelId ?? route.query.channel))
+const channelId = useObsChannelParam(() => props.channelId)
 const channelDraft = ref(channelId.value)
-watch(
-  () => props.channelId,
-  (val) => {
-    if (!val) return
-    const resolved = resolveObsSyncChannel(val)
-    channelId.value = resolved
-    channelDraft.value = resolved
-  },
-)
+watch(channelId, (val) => {
+  channelDraft.value = val
+})
 const copied = ref(false)
 const captureFocused = ref(true)
 const isSimulating = ref(false)
 const previewBg = ref<'checker' | 'dark' | 'transparent'>('checker')
 
-const { state, updateState, sendAction, currentHash, isSyncing, lastSyncError, hasPendingChanges, retry } =
-  useObsBridge<KeycastState, KeycastAction>({
-    componentId: 'keycast',
-    channelId,
-    defaultState: DEFAULT_KEYCAST_STATE,
-    role: 'controller',
-  })
+const {
+  state,
+  updateState,
+  updateStateDebounced,
+  sendAction,
+  currentHash,
+  isSyncing,
+  lastSyncError,
+  hasPendingChanges,
+  retry,
+} = useObsBridge<KeycastState, KeycastAction>({
+  componentId: 'keycast',
+  channelId,
+  defaultState: DEFAULT_KEYCAST_STATE,
+  role: 'controller',
+})
 
 const displayModeOptions: { label: string; value: KeycastDisplayMode }[] = [
-  { label: '键鼠可视化画布 (Canvas)', value: 'overlay' },
-  { label: '按键弹幕流 (Stream)', value: 'stream' },
+  { label: '可视化画布', value: 'overlay' },
+  { label: '按键弹幕流', value: 'stream' },
 ]
 
 const layoutOptions = Object.values(KEYBOARD_LAYOUTS).map((l) => ({
@@ -87,11 +94,11 @@ const layoutOptions = Object.values(KEYBOARD_LAYOUTS).map((l) => ({
 }))
 
 const themeOptions: { label: string; value: KeycastTheme }[] = [
-  { label: '机械键帽 (Mechanical)', value: 'mechanical' },
-  { label: '游戏沉浸无框 (Immersive)', value: 'immersive' },
-  { label: '赛博霓虹 (Neon)', value: 'neon' },
-  { label: '极简暗夜 (Minimal)', value: 'minimal' },
-  { label: '玻璃拟态 (Glass)', value: 'glass' },
+  { label: '机械键帽', value: 'mechanical' },
+  { label: '游戏沉浸无框', value: 'immersive' },
+  { label: '赛博霓虹', value: 'neon' },
+  { label: '极简暗夜', value: 'minimal' },
+  { label: '玻璃拟态', value: 'glass' },
 ]
 
 const directionOptions: { label: string; value: KeycastDirection }[] = [
@@ -108,10 +115,40 @@ const pressEffectOptions: { label: string; value: KeycastPressEffect }[] = [
 ]
 
 const colorModeOptions: { label: string; value: KeycastColorMode }[] = [
-  { label: '单色强调 (跟随强调色)', value: 'solid' },
-  { label: '流动 RGB 彩虹', value: 'rainbow' },
-  { label: '电竞功能分区着色', value: 'zone' },
+  { label: '单色', value: 'solid' },
+  { label: '彩虹', value: 'rainbow' },
+  { label: '分区', value: 'zone' },
 ]
+
+function onPreviewBgChange(val: unknown) {
+  if (val === 'checker' || val === 'dark' || val === 'transparent') {
+    previewBg.value = val
+  }
+}
+
+function onDisplayModeChange(val: unknown) {
+  if (val === 'overlay' || val === 'stream') {
+    void updateState({ displayMode: val })
+  }
+}
+
+function onLayoutChange(val: unknown) {
+  if (typeof val === 'string' && val in KEYBOARD_LAYOUTS) {
+    void updateState({ keyboardLayout: val as KeyboardLayoutPreset })
+  }
+}
+
+function onDirectionChange(val: unknown) {
+  if (val === 'row' || val === 'column') {
+    void updateState({ direction: val })
+  }
+}
+
+function onColorModeChange(val: unknown) {
+  if (val === 'solid' || val === 'rainbow' || val === 'zone') {
+    void updateState({ colorMode: val })
+  }
+}
 
 const afterglowOptions: { label: string; value: string }[] = [
   { label: '即时熄灭 (无余晖)', value: '0' },
@@ -190,7 +227,7 @@ async function copyObsUrl() {
   try {
     await copy(obsAbsoluteUrl.value)
     copied.value = true
-    toast.success('OBS 浏览器源链接已复制到剪贴板！')
+    toast.success('OBS 源链接已复制')
     setTimeout(() => {
       copied.value = false
     }, 2000)
@@ -202,6 +239,39 @@ async function copyObsUrl() {
 // 预览区键盘与鼠标实时捕获
 const activePreviewCodes = new Set<string>()
 const activePreviewMouse = new Set<MouseButtonName>()
+let lastVirtualDownAt = 0
+let moveThrottleTimer: ReturnType<typeof setTimeout> | undefined
+let pendingMoveDx = 0
+let pendingMoveDy = 0
+
+function flushPendingMouseMove() {
+  moveThrottleTimer = undefined
+  if (pendingMoveDx === 0 && pendingMoveDy === 0) return
+  const dx = pendingMoveDx
+  const dy = pendingMoveDy
+  pendingMoveDx = 0
+  pendingMoveDy = 0
+  sendAction({ type: 'MOUSE_MOVE', dx, dy })
+}
+
+function clearPendingMouseMove() {
+  if (moveThrottleTimer !== undefined) {
+    clearTimeout(moveThrottleTimer)
+    moveThrottleTimer = undefined
+  }
+  pendingMoveDx = 0
+  pendingMoveDy = 0
+}
+
+function handleVirtualKeyDown(code: string) {
+  lastVirtualDownAt = performance.now()
+  sendAction({ type: 'KEY_DOWN', code })
+}
+
+function handleVirtualMouseDown(button: MouseButtonName) {
+  lastVirtualDownAt = performance.now()
+  sendAction({ type: 'MOUSE_DOWN', button })
+}
 
 function isEditableTarget(target: EventTarget | null) {
   const el = target as HTMLElement | null
@@ -225,6 +295,8 @@ function onPreviewKeyup(event: KeyboardEvent) {
 
 function onMonitorMousedown(event: MouseEvent) {
   if (!captureFocused.value) return
+  // 内层 Konva 虚拟键鼠 pointerdown 触发后紧随原生 mousedown，避免双重转发
+  if (performance.now() - lastVirtualDownAt < 60) return
   const btn = mapMouseButton(event.button)
   if (!btn) return
   activePreviewMouse.add(btn)
@@ -244,12 +316,16 @@ function onMonitorWheel(event: WheelEvent) {
 
 function onMonitorMousemove(event: MouseEvent) {
   if (!captureFocused.value) return
-  if (event.movementX !== 0 || event.movementY !== 0) {
-    sendAction({ type: 'MOUSE_MOVE', dx: event.movementX, dy: event.movementY })
+  if (event.movementX === 0 && event.movementY === 0) return
+  pendingMoveDx += event.movementX
+  pendingMoveDy += event.movementY
+  if (moveThrottleTimer === undefined) {
+    moveThrottleTimer = setTimeout(flushPendingMouseMove, 33)
   }
 }
 
 function releaseAllCaptured() {
+  clearPendingMouseMove()
   for (const code of activePreviewCodes) sendAction({ type: 'KEY_UP', code })
   for (const btn of activePreviewMouse) sendAction({ type: 'MOUSE_UP', button: btn })
   activePreviewCodes.clear()
@@ -363,8 +439,7 @@ const workbench = useObsWorkbench()
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div class="flex items-center gap-2">
-              <span class="text-base font-bold text-foreground">键鼠映射与按键投屏 (Keycast)</span>
-              <span class="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">Canvas 2D</span>
+              <span class="text-base font-bold text-foreground">键鼠映射与按键投屏</span>
             </div>
             <div class="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
               <span
@@ -374,7 +449,7 @@ const workbench = useObsWorkbench()
               <span v-if="lastSyncError">同步失败，请重试</span>
               <span v-else-if="isSyncing">正在同步状态...</span>
               <span v-else-if="hasPendingChanges">有修改尚未保存</span>
-              <span v-else-if="currentHash">已同步 (Hash: {{ currentHash.slice(0, 8) }})</span>
+              <span v-else-if="currentHash">已同步</span>
               <span v-else>就绪</span>
             </div>
           </div>
@@ -415,17 +490,21 @@ const workbench = useObsWorkbench()
 
         <Separator class="my-2.5" />
 
+        <Alert variant="info">
+          <AlertDescription class="m-0">
+            受浏览器权限限制，切入全屏游戏后网页无法后台捕获全局键鼠；当前仅支持窗口焦点内采集、虚拟键鼠点按与操作仿真。
+          </AlertDescription>
+        </Alert>
+
         <!-- 实时预览监视器 -->
         <div class="rounded-lg border border-border bg-muted/20 p-3.5 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-xs font-semibold text-foreground">
-              OBS 透明画布实时监视器（可直接点击画布键鼠或移动测试）
-            </span>
+            <span class="text-xs font-semibold text-foreground">实时预览</span>
             <ToggleGroup
               type="single"
               size="xs"
               :model-value="previewBg"
-              @update:model-value="(val) => val && (previewBg = val as any)"
+              @update:model-value="onPreviewBgChange"
             >
               <ToggleGroupItem value="checker">网格底</ToggleGroupItem>
               <ToggleGroupItem value="dark">暗黑底</ToggleGroupItem>
@@ -450,19 +529,15 @@ const workbench = useObsWorkbench()
               :channel-id="channelId"
               :inline-mode="true"
               :interactive="true"
-              @virtual-key-down="(code) => sendAction({ type: 'KEY_DOWN', code })"
+              @virtual-key-down="handleVirtualKeyDown"
               @virtual-key-up="(code) => sendAction({ type: 'KEY_UP', code })"
-              @virtual-mouse-down="(button) => sendAction({ type: 'MOUSE_DOWN', button })"
+              @virtual-mouse-down="handleVirtualMouseDown"
               @virtual-mouse-up="(button) => sendAction({ type: 'MOUSE_UP', button })"
             />
           </div>
 
-          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
-            <span>
-              当前布局推荐 OBS 分辨率: <b class="text-foreground">{{ recommendedResolutionText }}</b
-              >（浏览器源已原生透明）
-            </span>
-            <span>点击预览画布内任意键帽/鼠标区域可直接测试亮起与波纹效果</span>
+          <div class="text-[11px] text-muted-foreground">
+            推荐尺寸：<b class="text-foreground">{{ recommendedResolutionText }}</b>
           </div>
         </div>
 
@@ -554,23 +629,20 @@ const workbench = useObsWorkbench()
             label="展示形式"
             class="min-w-0"
           >
-            <Select
+            <ToggleGroup
+              type="single"
+              class="w-full grid grid-cols-2"
               :model-value="state.displayMode"
-              @update:model-value="(val) => updateState({ displayMode: val as KeycastDisplayMode })"
+              @update:model-value="onDisplayModeChange"
             >
-              <SelectTrigger class="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem
-                  v-for="opt in displayModeOptions"
-                  :key="opt.value"
-                  :value="opt.value"
-                >
-                  {{ opt.label }}
-                </SelectItem>
-              </SelectContent>
-            </Select>
+              <ToggleGroupItem
+                v-for="opt in displayModeOptions"
+                :key="opt.value"
+                :value="opt.value"
+              >
+                {{ opt.label }}
+              </ToggleGroupItem>
+            </ToggleGroup>
           </FormField>
 
           <FormField
@@ -578,23 +650,20 @@ const workbench = useObsWorkbench()
             label="键盘布局预设"
             class="min-w-0"
           >
-            <Select
+            <ToggleGroup
+              type="single"
+              class="w-full grid grid-cols-2 sm:grid-cols-4"
               :model-value="state.keyboardLayout"
-              @update:model-value="(val) => updateState({ keyboardLayout: val as KeyboardLayoutPreset })"
+              @update:model-value="onLayoutChange"
             >
-              <SelectTrigger class="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem
-                  v-for="opt in layoutOptions"
-                  :key="opt.value"
-                  :value="opt.value"
-                >
-                  {{ opt.label }}
-                </SelectItem>
-              </SelectContent>
-            </Select>
+              <ToggleGroupItem
+                v-for="opt in layoutOptions"
+                :key="opt.value"
+                :value="opt.value"
+              >
+                {{ opt.label }}
+              </ToggleGroupItem>
+            </ToggleGroup>
           </FormField>
 
           <FormField
@@ -602,23 +671,20 @@ const workbench = useObsWorkbench()
             label="排列方向"
             class="min-w-0"
           >
-            <Select
+            <ToggleGroup
+              type="single"
+              class="w-full grid grid-cols-2"
               :model-value="state.direction"
-              @update:model-value="(val) => updateState({ direction: val as KeycastDirection })"
+              @update:model-value="onDirectionChange"
             >
-              <SelectTrigger class="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem
-                  v-for="opt in directionOptions"
-                  :key="opt.value"
-                  :value="opt.value"
-                >
-                  {{ opt.label }}
-                </SelectItem>
-              </SelectContent>
-            </Select>
+              <ToggleGroupItem
+                v-for="opt in directionOptions"
+                :key="opt.value"
+                :value="opt.value"
+              >
+                {{ opt.label }}
+              </ToggleGroupItem>
+            </ToggleGroup>
           </FormField>
 
           <FormField
@@ -650,7 +716,7 @@ const workbench = useObsWorkbench()
           >
             <ColorPicker
               :model-value="state.accentColor"
-              @update:model-value="(val) => updateState({ accentColor: val })"
+              @update:model-value="(val) => updateStateDebounced({ accentColor: val })"
             />
           </FormField>
 
@@ -662,7 +728,7 @@ const workbench = useObsWorkbench()
               :model-value="state.fontSize"
               :min="11"
               :max="26"
-              @update:model-value="(val) => updateState({ fontSize: Number(val ?? 15) })"
+              @update:model-value="(val) => updateStateDebounced({ fontSize: Number(val ?? 15) })"
             />
           </FormField>
 
@@ -689,7 +755,7 @@ const workbench = useObsWorkbench()
               :max="100"
               :step="5"
               class="pt-2"
-              @update:model-value="(vals) => vals && updateState({ opacity: vals[0] })"
+              @update:model-value="(vals) => vals && updateStateDebounced({ opacity: vals[0] })"
             />
           </FormField>
 
@@ -698,23 +764,20 @@ const workbench = useObsWorkbench()
               label="配色方案"
               class="min-w-0"
             >
-              <Select
+              <ToggleGroup
+                type="single"
+                class="w-full grid grid-cols-3"
                 :model-value="state.colorMode || 'solid'"
-                @update:model-value="(val) => updateState({ colorMode: val as KeycastColorMode })"
+                @update:model-value="onColorModeChange"
               >
-                <SelectTrigger class="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem
-                    v-for="opt in colorModeOptions"
-                    :key="opt.value"
-                    :value="opt.value"
-                  >
-                    {{ opt.label }}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
+                <ToggleGroupItem
+                  v-for="opt in colorModeOptions"
+                  :key="opt.value"
+                  :value="opt.value"
+                >
+                  {{ opt.label }}
+                </ToggleGroupItem>
+              </ToggleGroup>
             </FormField>
 
             <FormField
@@ -726,7 +789,7 @@ const workbench = useObsWorkbench()
                 @update:model-value="
                   (val) => {
                     const eff = val as KeycastPressEffect
-                    updateState({ pressEffect: eff, enableRipple: eff !== 'none' })
+                    void updateState({ pressEffect: eff })
                   }
                 "
               >
@@ -754,7 +817,7 @@ const workbench = useObsWorkbench()
                 @update:model-value="
                   (val) => {
                     const ms = Number(val ?? 340)
-                    updateState({ afterglowMs: ms, enableAfterglow: ms > 0 })
+                    void updateState({ afterglowMs: ms })
                   }
                 "
               >
@@ -783,7 +846,7 @@ const workbench = useObsWorkbench()
                 :model-value="state.maxKeys"
                 :min="1"
                 :max="12"
-                @update:model-value="(val) => updateState({ maxKeys: Number(val ?? 6) })"
+                @update:model-value="(val) => updateStateDebounced({ maxKeys: Number(val ?? 6) })"
               />
             </FormField>
 
@@ -796,7 +859,7 @@ const workbench = useObsWorkbench()
                 :min="400"
                 :max="10000"
                 :step="200"
-                @update:model-value="(val) => updateState({ fadeDelayMs: Number(val ?? 2200) })"
+                @update:model-value="(val) => updateStateDebounced({ fadeDelayMs: Number(val ?? 2200) })"
               />
             </FormField>
           </template>

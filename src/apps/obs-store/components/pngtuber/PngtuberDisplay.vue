@@ -63,7 +63,11 @@ watch(
   scheduleBlink,
   { immediate: true },
 )
-onBeforeUnmount(() => clearTimeout(blinkTimer))
+let activeDragCleanup: (() => void) | null = null
+onBeforeUnmount(() => {
+  clearTimeout(blinkTimer)
+  activeDragCleanup?.()
+})
 
 const root = ref<HTMLElement>()
 const { width, height } = useElementSize(root)
@@ -264,6 +268,8 @@ function onAccessoryPointerDown(event: PointerEvent, accessory: PngtuberAccessor
   const totalScale = Math.max(0.05, fit.value * viewState.value.scale)
   const flipSign = viewState.value.flipH ? -1 : 1
 
+  activeDragCleanup?.()
+
   const onMove = (e: PointerEvent) => {
     if (!dragState.value) return
     const dx = ((e.clientX - dragState.value.startClientX) / totalScale) * flipSign
@@ -274,10 +280,15 @@ function onAccessoryPointerDown(event: PointerEvent, accessory: PngtuberAccessor
     dragState.value.currentY = nextY
   }
 
-  const onUp = () => {
+  const cleanupListeners = () => {
     window.removeEventListener('pointermove', onMove)
     window.removeEventListener('pointerup', onUp)
     window.removeEventListener('pointercancel', onUp)
+    if (activeDragCleanup === cleanupListeners) activeDragCleanup = null
+  }
+
+  const onUp = () => {
+    cleanupListeners()
     if (dragState.value) {
       const { id, currentX, currentY, originX, originY } = dragState.value
       dragState.value = null
@@ -287,6 +298,7 @@ function onAccessoryPointerDown(event: PointerEvent, accessory: PngtuberAccessor
     }
   }
 
+  activeDragCleanup = cleanupListeners
   window.addEventListener('pointermove', onMove)
   window.addEventListener('pointerup', onUp)
   window.addEventListener('pointercancel', onUp)

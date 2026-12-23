@@ -95,12 +95,21 @@ let rafId: number | null = null
 
 const keyReleaseTs = new Map<string, number>()
 const mouseReleaseTs = new Map<MouseButtonName, number>()
+const activeVirtualKeys = new Set<string>()
+const activeVirtualMouse = new Set<MouseButtonName>()
 const effects: PressEffectInstance[] = []
 const sparks: SparkParticle[] = []
 const mouseTrail: TrailPoint[] = []
 let wheelUpTs = 0
 let wheelDownTs = 0
 let radarCursor = { x: 0, y: 0, lastMoveTs: 0 }
+
+function releaseAllVirtualInputs() {
+  for (const code of activeVirtualKeys) emit('virtualKeyUp', code)
+  for (const btn of activeVirtualMouse) emit('virtualMouseUp', btn)
+  activeVirtualKeys.clear()
+  activeVirtualMouse.clear()
+}
 
 function scheduleFrame() {
   if (rafId !== null) return
@@ -161,6 +170,9 @@ function spawnPressEffect(cx: number, cy: number, width: number, height: number,
 function rebuildStaticScene() {
   if (!stage || !staticLayer) return
   stage.size({ width: stageWidth.value, height: stageHeight.value })
+  const pixelRatio = Math.max(window.devicePixelRatio || 1, 2)
+  staticLayer.getCanvas().setPixelRatio(pixelRatio)
+  dynamicLayer?.getCanvas().setPixelRatio(pixelRatio)
   buildStaticKonvaScene(
     staticLayer,
     keyboardGeom.value,
@@ -178,6 +190,7 @@ function rebuildStaticScene() {
       },
     },
     resolveFontFamilyCss(props.state.fontFamily),
+    { activeVirtualKeys, activeVirtualMouse },
   )
   scheduleFrame()
 }
@@ -273,7 +286,7 @@ defineExpose({
 
 onMounted(() => {
   if (!containerRef.value) return
-  Konva.pixelRatio = Math.max(window.devicePixelRatio || 1, 2)
+  const pixelRatio = Math.max(window.devicePixelRatio || 1, 2)
 
   stage = new Konva.Stage({
     container: containerRef.value,
@@ -282,6 +295,8 @@ onMounted(() => {
   })
   staticLayer = new Konva.Layer({ listening: props.interactive })
   dynamicLayer = new Konva.Layer({ listening: false })
+  staticLayer.getCanvas().setPixelRatio(pixelRatio)
+  dynamicLayer.getCanvas().setPixelRatio(pixelRatio)
 
   dynamicShape = new Konva.Shape({
     listening: false,
@@ -318,6 +333,7 @@ onMounted(() => {
   dynamicLayer.add(dynamicShape)
   stage.add(staticLayer)
   stage.add(dynamicLayer)
+  window.addEventListener('blur', releaseAllVirtualInputs)
   document.fonts?.addEventListener('loadingdone', rebuildStaticScene)
   rebuildStaticScene()
 })
@@ -346,8 +362,6 @@ watch(
     () => props.state.pressEffect,
     () => props.state.colorMode,
     () => props.state.afterglowMs,
-    () => props.state.enableAfterglow,
-    () => props.state.enableRipple,
     () => props.state.enableMouseTrail,
     () => props.kps,
     () => props.apm,
@@ -359,6 +373,8 @@ watch(
 )
 
 onBeforeUnmount(() => {
+  releaseAllVirtualInputs()
+  window.removeEventListener('blur', releaseAllVirtualInputs)
   document.fonts?.removeEventListener('loadingdone', rebuildStaticScene)
   if (rafId !== null) {
     cancelAnimationFrame(rafId)

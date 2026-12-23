@@ -54,7 +54,7 @@ const emit = defineEmits<{
         </Button>
       </TooltipTrigger>
       <TooltipContent class="max-w-xs leading-relaxed">
-        <div class="font-medium mb-0.5">多开实例同步频道</div>
+        <div class="font-medium mb-0.5">同步频道</div>
         <div class="text-muted-foreground">
           仅频道名一致的控制台与 OBS 源会实时同步；可在不同 OBS 场景填写不同频道名实现独立控制。{{
             OBS_SYNC_CHANNEL_HINT

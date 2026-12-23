@@ -6,6 +6,7 @@ import { AVATAR_URL } from '@/shared/config'
 import { updateOfficialStats } from '@/shared/services/officialLiveStats'
 import { GuidUtils } from '@/shared/utils'
 
+import { parseMysteryBoxSource, type MysteryBoxPayloadFields } from './DanmakuEventEmitter'
 import BaseDanmakuClient from './BaseDanmakuClient'
 import { decodeInteractWord } from './interactWord'
 import type { InteractionData } from './interactWord'
@@ -119,7 +120,7 @@ export default class DirectClient extends BaseDanmakuClient {
   }
 
   public onGift(command: DirectCommand<'SEND_GIFT'>): void {
-    const data = command.data
+    const data = command.data as DirectCommand<'SEND_GIFT'>['data'] & MysteryBoxPayloadFields
     const uinfoMedal = data.sender_uinfo?.medal
     const medalInfo = data.medal_info || undefined
     const isCurrentRoomMedal =
@@ -129,6 +130,7 @@ export default class DirectClient extends BaseDanmakuClient {
     const medalWearing = uinfoMedal
       ? uinfoMedal.is_light === 1
       : isCurrentRoomMedal && medalInfo !== undefined && (medalInfo.medal_level > 0 || medalInfo.medal_name !== '')
+    const { mysteryBoxName, mysteryBoxPrice } = parseMysteryBoxSource(data)
     this.emitGift(
       {
         uid: data.uid,
@@ -142,6 +144,8 @@ export default class DirectClient extends BaseDanmakuClient {
         giftNum: data.num,
         price: data.total_coin / 1000,
         time: data.timestamp ? data.timestamp * 1000 : Date.now(),
+        mysteryBoxName,
+        mysteryBoxPrice,
       },
       data,
       command,

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { ref } from 'vue'
 
-import { loadObsStoreFonts } from '@/apps/obs-store/utils/fontLoader'
+import { useGoogleFonts } from '@/shared/fonts/googleFonts'
 
 import type { ClockState } from '../types'
 
@@ -32,9 +32,7 @@ const props = defineProps<{
   }
 }>()
 
-onMounted(() => {
-  loadObsStoreFonts(['Great+Vibes'])
-})
+useGoogleFonts(ref(['Great+Vibes']))
 </script>
 
 <template>
@@ -92,7 +90,7 @@ onMounted(() => {
 
     <!-- 底部典雅斜体日期与星期 -->
     <div
-      v-if="props.state.showDate || props.state.showDayOfWeek"
+      v-if="props.state.showDate || props.state.showDayOfWeek || (!props.state.is24Hour && props.clockData.ampm)"
       class="calligraphy-footer"
     >
       <span

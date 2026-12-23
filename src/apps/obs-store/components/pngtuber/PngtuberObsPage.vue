@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
@@ -11,6 +11,7 @@ import { usePngtuberRuntime } from '@/domains/pngtuber/usePngtuberRuntime'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
+import { getUserErrorMessage } from '@/shared/utils'
 
 import PngtuberCollabPage from './PngtuberCollabPage.vue'
 import PngtuberDisplay from './PngtuberDisplay.vue'
@@ -30,7 +31,7 @@ const normalized = computed(() => {
   try {
     return { state: normalizePngtuberState(bridge.state.value), error: '' }
   } catch (error) {
-    return { state: structuredClone(DEFAULT_PNGTUBER_STATE), error: String(error) }
+    return { state: structuredClone(DEFAULT_PNGTUBER_STATE), error: getUserErrorMessage(error, '加载失败，请稍后重试') }
   }
 })
 const state = computed(() => normalized.value.state)
@@ -40,7 +41,83 @@ const { isReady, errorMessage, userId } = bridge
 const localVolume = ref(0)
 const localSpeaking = ref(false)
 const assetError = ref('')
+const micError = ref('')
+const micRef = ref<InstanceType<typeof PngtuberMicrophone> | null>(null)
 const microphone = computed(() => state.value.inputMode === 'microphone')
+
+let micRetryTimer: ReturnType<typeof setTimeout> | undefined
+let interactionListening = false
+
+function removeInteractionRetry() {
+  if (micRetryTimer !== undefined) {
+    clearTimeout(micRetryTimer)
+    micRetryTimer = undefined
+  }
+  if (interactionListening) {
+    interactionListening = false
+    window.removeEventListener('pointerdown', retryMicAfterGesture)
+    window.removeEventListener('keydown', retryMicAfterGesture)
+  }
+}
+
+function retryMicAfterGesture() {
+  const mic = micRef.value
+  if (!mic || !microphone.value || mic.isListening) {
+    removeInteractionRetry()
+    return
+  }
+  console.info('[PNGTuber OBS] 尝试恢复麦克风采集')
+  void mic.startListening().then((ok) => {
+    if (ok) {
+      micError.value = ''
+      removeInteractionRetry()
+    }
+  })
+}
+
+function scheduleMicRetry(reason: string) {
+  micError.value = reason
+  console.warn('[PNGTuber OBS] 麦克风自动启动失败，将等待用户交互或延迟重试:', reason)
+  if (!interactionListening) {
+    interactionListening = true
+    window.addEventListener('pointerdown', retryMicAfterGesture, { once: true })
+    window.addEventListener('keydown', retryMicAfterGesture, { once: true })
+  }
+  if (micRetryTimer === undefined) {
+    micRetryTimer = setTimeout(() => {
+      micRetryTimer = undefined
+      retryMicAfterGesture()
+    }, 2500)
+  }
+}
+
+watch(
+  () => micRef.value?.errorMessage,
+  (err) => {
+    if (microphone.value && err) {
+      scheduleMicRetry(err)
+    } else if (!err) {
+      micError.value = ''
+    }
+  },
+)
+
+watch(
+  () => micRef.value?.isListening,
+  (listening) => {
+    if (listening) {
+      micError.value = ''
+      removeInteractionRetry()
+    }
+  },
+)
+
+watch(microphone, (active) => {
+  if (!active) removeInteractionRetry()
+})
+
+onBeforeUnmount(removeInteractionRetry)
+
 function sample(volume: number, speaking: boolean) {
   localVolume.value = volume
   localSpeaking.value = speaking
@@ -78,13 +155,13 @@ function retry() {
           {{ Math.round(microphone ? localVolume : runtime.volume) }} ·
           {{ runtime.muted ? '静音' : runtime.away ? '暂离' : '正常' }}
         </div>
-        <Alert size="sm" variant="warning" v-if="normalized.error || errorMessage || runtimeError || assetError">
+        <Alert size="sm" variant="warning" v-if="normalized.error || errorMessage || runtimeError || assetError || micError">
           <AlertDescription class="m-0">
-            {{ normalized.error || errorMessage || runtimeError || assetError }}
+            {{ normalized.error || errorMessage || runtimeError || assetError || micError }}
           </AlertDescription>
         </Alert>
         <Alert size="sm" variant="warning" v-if="!userId">
-          <AlertDescription class="m-0"> 链接缺少用户 ID，请从管理页重新复制浏览器源链接。 </AlertDescription>
+          <AlertDescription class="m-0"> 缺少用户信息，请从管理页重新复制 OBS 源链接。 </AlertDescription>
         </Alert>
         <Alert size="sm" variant="info" v-if="state.inputMode === 'client' || state.inputMode === 'obs'">
           <AlertDescription class="m-0">
@@ -101,7 +178,7 @@ function retry() {
           重新加载 / 重试连接
         </Button>
         <div class="text-[11px] text-muted-foreground">
-          通过 OBS 浏览器源「交互」选择设备；完成后移除链接的 debug 参数即可恢复透明画面。
+          通过 OBS「交互」窗口选择设备；完成后恢复正常地址即可显示透明画面。
         </div>
       </CardContent>
     </Card>
@@ -110,6 +187,7 @@ function retry() {
       :class="{ 'microphone-panel': debug }"
     >
       <PngtuberMicrophone
+        ref="micRef"
         :key="`${userId}:${channel}`"
         :state="state"
         :muted="runtime.muted || runtime.away"
@@ -117,6 +195,7 @@ function retry() {
         obs
         auto-start
         @sample="sample"
+        @error="scheduleMicRetry"
       />
     </div>
     </div>

@@ -2,13 +2,17 @@
 import { useObsWorkbench } from '../../sync/previewContext'
 import { Check, Copy, ExternalLink, Minus, Play, Plus, RotateCw } from 'lucide-vue-next'
 import { useClipboard } from '@vueuse/core'
-import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
 import ObsChannelSwitcher from '@/apps/obs-store/components/store/ObsChannelSwitcher.vue'
-import { OBS_SYNC_CHANNEL_HINT, parseObsSyncChannel, resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
+import {
+  OBS_SYNC_CHANNEL_HINT,
+  parseObsSyncChannel,
+  useObsBridge,
+  useObsChannelParam,
+} from '@/apps/obs-store/sync'
 import GoogleFontPicker from '@/shared/components/GoogleFontPicker.vue'
 import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
 import { SYSTEM_CHINESE_FONT_OPTIONS } from '@/shared/questionDisplayPresets'
@@ -19,11 +23,11 @@ import { ColorPicker } from '@/shared/ui/color-picker'
 import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { NumberField } from '@/shared/ui/number-field'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Separator } from '@/shared/ui/separator'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { Switch } from '@/shared/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 
 import { DEFAULT_WHEEL_STATE, WHEEL_PRESETS } from './types'
 import type { WheelAction, WheelSegment, WheelSpinRecord, WheelState, WheelTheme } from './types'
@@ -33,39 +37,66 @@ import { computeSpinTargetAngle, pickWeightedIndex } from './wheelPhysics'
 const SEGMENT_PALETTE = ['#f43f5e', '#3b82f6', '#8b5cf6', '#10b981', '#f59e0b', '#06b6d4', '#ec4899', '#6366f1']
 
 const { copy, isSupported: isCopySupported } = useClipboard()
-const route = useRoute()
 const account = useAccount()
 
 const props = defineProps<{ channelId?: string }>()
-const channelId = ref(resolveObsSyncChannel(props.channelId ?? route.query.channel))
+const channelId = useObsChannelParam(() => props.channelId)
 const channelDraft = ref(channelId.value)
-watch(
-  () => props.channelId,
-  (val) => {
-    if (!val) return
-    const resolved = resolveObsSyncChannel(val)
-    channelId.value = resolved
-    channelDraft.value = resolved
-  },
-)
 const copied = ref(false)
 const previewBg = ref<'checker' | 'dark' | 'transparent'>('checker')
 const isSpinningLock = ref(false)
+let spinLockTimer: ReturnType<typeof setTimeout> | undefined
 const spinHistory = ref<WheelSpinRecord[]>([])
 
-const { state, updateState, sendAction, currentHash, isSyncing, lastSyncError, hasPendingChanges, retry } =
-  useObsBridge<WheelState, WheelAction>({
-    componentId: 'wheel',
-    channelId,
-    defaultState: DEFAULT_WHEEL_STATE,
-    role: 'controller',
-  })
+function clearSpinLock() {
+  if (spinLockTimer) {
+    clearTimeout(spinLockTimer)
+    spinLockTimer = undefined
+  }
+  isSpinningLock.value = false
+}
+
+watch(channelId, (val) => {
+  channelDraft.value = val
+  clearSpinLock()
+})
+
+onBeforeUnmount(clearSpinLock)
+
+const {
+  state,
+  updateState,
+  updateStateDebounced,
+  sendAction,
+  currentHash,
+  isSyncing,
+  lastSyncError,
+  hasPendingChanges,
+  retry,
+} = useObsBridge<WheelState, WheelAction>({
+  componentId: 'wheel',
+  channelId,
+  defaultState: DEFAULT_WHEEL_STATE,
+  role: 'controller',
+})
 
 const themeOptions: { label: string; value: WheelTheme }[] = [
-  { label: '经典高亮 (Classic)', value: 'classic' },
-  { label: '赛博霓虹 (Neon)', value: 'neon' },
-  { label: '柔和糖果 (Pastel)', value: 'pastel' },
+  { label: '经典', value: 'classic' },
+  { label: '霓虹', value: 'neon' },
+  { label: '糖果', value: 'pastel' },
 ]
+
+function onPreviewBgChange(val: unknown) {
+  if (val === 'checker' || val === 'dark' || val === 'transparent') {
+    previewBg.value = val
+  }
+}
+
+function onThemeChange(val: unknown) {
+  if (val === 'classic' || val === 'neon' || val === 'pastel') {
+    void updateState({ theme: val })
+  }
+}
 
 const obsAbsoluteUrl = computed(() =>
   buildObsSourceUrl({
@@ -104,20 +135,22 @@ function triggerSpin() {
     startedAt: Date.now(),
   }
 
+  clearSpinLock()
   isSpinningLock.value = true
-  updateState({ lastSpin: spin })
+  void updateState({ lastSpin: spin })
   sendAction({ type: 'SPIN', spin })
   spinHistory.value.unshift(spin)
   if (spinHistory.value.length > 20) spinHistory.value.pop()
 
-  setTimeout(() => {
+  spinLockTimer = setTimeout(() => {
+    spinLockTimer = undefined
     isSpinningLock.value = false
   }, spin.durationMs + 150)
 }
 
 function resetRotation() {
-  isSpinningLock.value = false
-  updateState({ lastSpin: null })
+  clearSpinLock()
+  void updateState({ lastSpin: null })
   sendAction({ type: 'RESET_ROTATION' })
 }
 
@@ -141,7 +174,7 @@ function removeSegment(id: string) {
 }
 
 function patchSegment(id: string, patch: Partial<WheelSegment>) {
-  updateState({
+  updateStateDebounced({
     segments: state.value.segments.map((s) => (s.id === id ? { ...s, ...patch } : s)),
   })
 }
@@ -163,14 +196,14 @@ async function copyObsUrl() {
   }
   await copy(obsAbsoluteUrl.value)
   copied.value = true
-  toast.success('OBS 浏览器源链接已复制')
+  toast.success('已复制 OBS 源链接')
   setTimeout(() => {
     copied.value = false
   }, 2000)
 }
 
 function openPopoutWindow() {
-  const url = `/manage/obs-store?component=wheel&channel=${encodeURIComponent(channelId.value)}`
+  const url = `/obs-store/wheel-manage?channel=${encodeURIComponent(channelId.value)}`
   window.open(url, 'VtsuruWheelPopout', 'width=520,height=720,menubar=no,toolbar=no,location=no,status=no')
 }
 
@@ -207,7 +240,7 @@ const workbench = useObsWorkbench()
               <span v-if="lastSyncError">同步失败，请重试</span>
               <span v-else-if="isSyncing">正在同步状态...</span>
               <span v-else-if="hasPendingChanges">有修改尚未保存</span>
-              <span v-else-if="currentHash">已同步 (Hash: {{ currentHash.slice(0, 8) }})</span>
+              <span v-else-if="currentHash">已同步</span>
               <span v-else>就绪</span>
             </div>
           </div>
@@ -232,7 +265,7 @@ const workbench = useObsWorkbench()
               @click="openPopoutWindow"
             >
               <ExternalLink class="size-4" />
-              独立小窗
+              独立控制台
             </Button>
             <Button
               v-if="!workbench"
@@ -327,39 +360,49 @@ const workbench = useObsWorkbench()
                 </Button>
               </div>
 
-              <div class="max-h-[260px] overflow-y-auto scrollbar-thin space-y-1.5 pr-1">
+              <div class="max-h-[280px] overflow-y-auto scrollbar-thin space-y-1.5 pr-1">
                 <div
                   v-for="seg in state.segments"
                   :key="seg.id"
-                  class="flex items-center gap-2 rounded-md border bg-background px-2.5 py-1.5 text-xs"
+                  class="space-y-1.5 rounded-md border bg-background px-2.5 py-2 text-xs"
                 >
-                  <ColorPicker
-                    :model-value="seg.color"
-                    class="shrink-0"
-                    @update:model-value="(val) => patchSegment(seg.id, { color: val })"
-                  />
-                  <Input
-                    :model-value="seg.label"
-                    class="flex-1 min-w-0"
-                    placeholder="奖项名称"
-                    @update:model-value="(val) => patchSegment(seg.id, { label: String(val) })"
-                  />
-                  <span class="text-muted-foreground shrink-0">权重</span>
-                  <NumberField
-                    :model-value="seg.weight"
-                    :min="1"
-                    :max="100"
-                    class="w-20 shrink-0"
-                    @update:model-value="(val) => patchSegment(seg.id, { weight: val ?? 1 })"
-                  />
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    class="shrink-0"
-                    @click="removeSegment(seg.id)"
-                  >
-                    <Minus class="size-3.5" />
-                  </Button>
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <Input
+                      :model-value="seg.label"
+                      class="flex-1 min-w-0"
+                      placeholder="奖项名称"
+                      @update:model-value="(val) => patchSegment(seg.id, { label: String(val) })"
+                    />
+                    <SimpleTooltip content="删除选项">
+                      <Button
+                        size="icon-xs"
+                        variant="ghost"
+                        class="shrink-0"
+                        aria-label="删除选项"
+                        @click="removeSegment(seg.id)"
+                      >
+                        <Minus class="size-3.5" />
+                      </Button>
+                    </SimpleTooltip>
+                  </div>
+                  <div class="flex items-center justify-between gap-2 min-w-0">
+                    <ColorPicker
+                      :model-value="seg.color"
+                      class="w-28 shrink-0"
+                      @update:model-value="(val) => patchSegment(seg.id, { color: val })"
+                    />
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <span class="text-muted-foreground">权重</span>
+                      <NumberField
+                        :model-value="seg.weight"
+                        :min="0.1"
+                        :max="100"
+                        :step="0.5"
+                        class="w-20"
+                        @update:model-value="(val) => patchSegment(seg.id, { weight: Number(val) > 0 ? Number(val) : 1 })"
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -373,7 +416,7 @@ const workbench = useObsWorkbench()
                 type="single"
                 size="xs"
                 :model-value="previewBg"
-                @update:model-value="(v) => v && (previewBg = v as any)"
+                @update:model-value="onPreviewBgChange"
               >
                 <ToggleGroupItem value="checker">网格底</ToggleGroupItem>
                 <ToggleGroupItem value="dark">暗黑底</ToggleGroupItem>
@@ -407,7 +450,7 @@ const workbench = useObsWorkbench()
           >
             <Input
               :model-value="state.title"
-              @update:model-value="(v) => updateState({ title: String(v) })"
+              @update:model-value="(v) => updateStateDebounced({ title: String(v) })"
             />
           </FormField>
 
@@ -415,23 +458,20 @@ const workbench = useObsWorkbench()
             label="视觉风格"
             class="min-w-0"
           >
-            <Select
+            <ToggleGroup
+              type="single"
+              class="w-full grid grid-cols-3"
               :model-value="state.theme"
-              @update:model-value="(v) => updateState({ theme: v as WheelTheme })"
+              @update:model-value="onThemeChange"
             >
-              <SelectTrigger class="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem
-                  v-for="opt in themeOptions"
-                  :key="opt.value"
-                  :value="opt.value"
-                >
-                  {{ opt.label }}
-                </SelectItem>
-              </SelectContent>
-            </Select>
+              <ToggleGroupItem
+                v-for="opt in themeOptions"
+                :key="opt.value"
+                :value="opt.value"
+              >
+                {{ opt.label }}
+              </ToggleGroupItem>
+            </ToggleGroup>
           </FormField>
 
           <FormField
@@ -440,7 +480,7 @@ const workbench = useObsWorkbench()
           >
             <ColorPicker
               :model-value="state.pointerColor"
-              @update:model-value="(v) => updateState({ pointerColor: v })"
+              @update:model-value="(v) => updateStateDebounced({ pointerColor: v })"
             />
           </FormField>
 

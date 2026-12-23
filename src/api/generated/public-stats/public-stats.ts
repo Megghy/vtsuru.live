@@ -7,13 +7,41 @@ import { vtsuruMutator } from '../../orval-mutator'
  * OpenAPI spec version: v1
  */
 import type {
+  GetApiPublicStatsChannelProfileParams,
   GetApiPublicStatsGuardsParams,
   GetApiPublicStatsOverviewParams,
   GetApiPublicStatsRankingsParams,
   ResponseResultOfGuardStats,
   ResponseResultOfOverviewStats,
+  ResponseResultOfPublicChannelProfile,
   ResponseResultOfRankingStats,
 } from '../model'
+
+export const getGetApiPublicStatsChannelProfileUrl = (params?: GetApiPublicStatsChannelProfileParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/public-stats/channel-profile?${stringifiedParams}`
+    : `/api/public-stats/channel-profile`
+}
+
+export const getApiPublicStatsChannelProfile = async (
+  params?: GetApiPublicStatsChannelProfileParams,
+  options?: Parameters<typeof vtsuruMutator>[1],
+): Promise<ResponseResultOfPublicChannelProfile> => {
+  return vtsuruMutator<ResponseResultOfPublicChannelProfile>(getGetApiPublicStatsChannelProfileUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
 
 export const getGetApiPublicStatsGuardsUrl = (params?: GetApiPublicStatsGuardsParams) => {
   const normalizedParams = new URLSearchParams()

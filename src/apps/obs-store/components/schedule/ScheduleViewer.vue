@@ -1,24 +1,26 @@
 <script setup lang="ts">
-import { CalendarDays, RefreshCw } from 'lucide-vue-next'
+import { AlertTriangle, CalendarDays, RefreshCw } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
 import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
+import { FunctionTypes } from '@/api/generated/model'
 import type { ResponseScheduleModel } from '@/api/generated/model'
 import { getApiScheduleGet } from '@/api/generated/schedule/schedule'
 import { OBS_WIDGET_THEME_OPTIONS } from '@/apps/obs-store/components/shared/theme'
 import type { ObsWidgetTheme } from '@/apps/obs-store/components/shared/theme'
 import ObsWidgetWorkbench from '@/apps/obs-store/components/store/ObsWidgetWorkbench.vue'
-import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
+import { useObsBridge, useObsChannelParam } from '@/apps/obs-store/sync'
 import {
   buildScheduleDays,
   getCurrentWeekOrder,
   getWeekDateRange,
   getWeekOrder,
+  useScheduleNow,
 } from '@/domains/schedule/templates/scheduleTemplateUtils'
 import GoogleFontPicker from '@/shared/components/GoogleFontPicker.vue'
 import { SYSTEM_CHINESE_FONT_OPTIONS } from '@/shared/questionDisplayPresets'
+import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { ColorPicker } from '@/shared/ui/color-picker'
@@ -34,19 +36,18 @@ import { DEFAULT_SCHEDULE_STATE, SCHEDULE_LAYOUT_OPTIONS } from './types'
 import type { ScheduleLayout, ScheduleWidgetAction, ScheduleWidgetState } from './types'
 
 const props = defineProps<{ channelId?: string }>()
-const route = useRoute()
 const account = useAccount()
+const now = useScheduleNow()
 
-const channelId = ref(resolveObsSyncChannel(props.channelId ?? route.query.channel))
+const channelId = useObsChannelParam(() => props.channelId)
 
-watch(
-  () => [props.channelId, route.query.channel] as const,
-  ([propVal, queryVal]) => {
-    channelId.value = resolveObsSyncChannel(propVal ?? queryVal)
-  },
-)
+const isScheduleEnabled = computed(() => {
+  const list = account.value.settings?.enableFunctions
+  if (!Array.isArray(list)) return true
+  return list.includes(FunctionTypes.Schedule)
+})
 
-const { state, updateState, sendAction, currentHash, isSyncing, lastSyncError, hasPendingChanges, retry } =
+const { state, updateState, updateStateDebounced, sendAction, currentHash, isSyncing, lastSyncError, hasPendingChanges, retry } =
   useObsBridge<ScheduleWidgetState, ScheduleWidgetAction>({
     componentId: 'schedule',
     channelId,
@@ -87,11 +88,10 @@ watch(
 
 const activeWeekSummary = computed(() => {
   if (!weeks.value.length) return null
-  const now = new Date()
-  const order = getCurrentWeekOrder(now)
+  const order = getCurrentWeekOrder(now.value)
   const target = weeks.value.find((w) => getWeekOrder(w.year, w.week) === order) ?? weeks.value[0]
   if (!target) return null
-  const days = buildScheduleDays(target, now)
+  const days = buildScheduleDays(target, now.value)
   const eventCount = days.reduce((sum, d) => sum + d.items.length, 0)
   return {
     range: getWeekDateRange(target.year, target.week),
@@ -107,7 +107,7 @@ const stageMinHeight = computed(() => (state.value.layout === 'strip' ? 210 : 38
 <template>
   <ObsWidgetWorkbench
     component-id="schedule"
-    title="直播日程表挂件"
+    title="直播日程表组件"
     version="v1.0"
     obs-path="/obs-store/schedule"
     :recommended-size="recommendedSize"
@@ -140,6 +140,17 @@ const stageMinHeight = computed(() => (state.value.layout === 'strip' ? 210 : 38
           立即刷新
         </Button>
       </div>
+
+      <Alert
+        v-if="!isScheduleEnabled"
+        variant="warning"
+        size="sm"
+      >
+        <AlertTriangle class="size-4" />
+        <AlertDescription>
+          当前账号未开启「直播日程」公开功能，OBS 匿名端将无法读取日程数据，请在功能设置中开启。
+        </AlertDescription>
+      </Alert>
 
       <div class="rounded-md border border-border bg-card p-2.5 space-y-1.5 text-xs">
         <div class="flex-between gap-2">
@@ -241,7 +252,7 @@ const stageMinHeight = computed(() => (state.value.layout === 'strip' ? 210 : 38
           <Input
             :model-value="state.title"
             placeholder="例如：本周直播日程"
-            @update:model-value="(val) => updateState({ title: String(val ?? '') })"
+            @update:model-value="(val) => updateStateDebounced({ title: String(val ?? '') })"
           />
         </FormField>
 
@@ -252,7 +263,7 @@ const stageMinHeight = computed(() => (state.value.layout === 'strip' ? 210 : 38
           <Input
             :model-value="state.subtitle"
             placeholder="例如：每晚 20:00 不见不散"
-            @update:model-value="(val) => updateState({ subtitle: String(val ?? '') })"
+            @update:model-value="(val) => updateStateDebounced({ subtitle: String(val ?? '') })"
           />
         </FormField>
 
@@ -264,7 +275,7 @@ const stageMinHeight = computed(() => (state.value.layout === 'strip' ? 210 : 38
             :model-value="state.restDayText"
             placeholder="例如：休息日 / 自由摸鱼"
             :disabled="state.hideEmptyDays"
-            @update:model-value="(val) => updateState({ restDayText: String(val ?? '') })"
+            @update:model-value="(val) => updateStateDebounced({ restDayText: String(val ?? '') })"
           />
         </FormField>
 
@@ -323,7 +334,7 @@ const stageMinHeight = computed(() => (state.value.layout === 'strip' ? 210 : 38
             :max="60"
             class="w-full"
             @update:model-value="
-              (val) => updateState({ refreshIntervalMinutes: Math.max(1, Math.min(60, Number(val) || 10)) })
+              (val) => updateStateDebounced({ refreshIntervalMinutes: Math.max(1, Math.min(60, Number(val) || 10)) })
             "
           />
         </FormField>

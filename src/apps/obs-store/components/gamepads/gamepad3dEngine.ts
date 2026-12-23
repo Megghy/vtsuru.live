@@ -216,10 +216,12 @@ export function createGamepad3dEngine(
     if (!currentModelRoot) return
     for (const part of parts) {
       if (part.decal) {
+        part.group.remove(part.decal.mesh)
         part.decal.normalTex.dispose()
         part.decal.activeTex.dispose()
         part.decal.material.dispose()
         part.decal.mesh.geometry.dispose()
+        part.decal = null
       }
     }
     currentModelRoot.traverse((obj) => {
@@ -454,6 +456,15 @@ export function createGamepad3dEngine(
       changed ||= c
     }
 
+    let nextTiltY = 0
+    if (options.renderStyle !== 'flat') {
+      const tiltTargetY = (smooth.lx + smooth.rx) * 0.035
+      ;[nextTiltY, c] = lerpStep(modelPivot.rotation.y, tiltTargetY, 0.2)
+      changed ||= c
+    } else if (modelPivot.rotation.y !== 0) {
+      changed = true
+    }
+
     if (!changed) return null
     dirty = false
 
@@ -530,12 +541,7 @@ export function createGamepad3dEngine(
     }
 
     // 根据摇杆合力让整个手柄产生极其克制的微倾呼吸感（极简平面风保持稳固零晃动）
-    if (options.renderStyle !== 'flat') {
-      const tiltTargetY = (smooth.lx + smooth.rx) * 0.035
-      modelPivot.rotation.y += (tiltTargetY - modelPivot.rotation.y) * 0.2
-    } else {
-      modelPivot.rotation.y = 0
-    }
+    modelPivot.rotation.y = options.renderStyle !== 'flat' ? nextTiltY : 0
 
     modelPivot.updateMatrixWorld(true)
     renderer.render(scene, camera)

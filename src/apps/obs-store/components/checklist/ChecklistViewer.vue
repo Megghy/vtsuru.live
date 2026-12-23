@@ -11,14 +11,14 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-vue-next'
-import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
 
+import { useAccount } from '@/api/account'
 import { OBS_ACCENT_PRESETS, OBS_WIDGET_THEME_OPTIONS } from '@/apps/obs-store/components/shared/theme'
 import type { ObsWidgetTheme } from '@/apps/obs-store/components/shared/theme'
 import ObsWidgetWorkbench from '@/apps/obs-store/components/store/ObsWidgetWorkbench.vue'
-import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
+import { useObsBridge, useObsChannelParam } from '@/apps/obs-store/sync'
 import GoogleFontPicker from '@/shared/components/GoogleFontPicker.vue'
 import { SYSTEM_CHINESE_FONT_OPTIONS } from '@/shared/questionDisplayPresets'
 import { Button } from '@/shared/ui/button'
@@ -26,41 +26,36 @@ import { ColorPicker } from '@/shared/ui/color-picker'
 import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { NumberField } from '@/shared/ui/number-field'
+import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { SettingRow } from '@/shared/ui/setting-row'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 
 import ChecklistDisplay from './ChecklistDisplay.vue'
 import { CHECKLIST_TEMPLATES, createChecklistItemId, DEFAULT_CHECKLIST_STATE } from './types'
 import type { ChecklistAction, ChecklistItem, ChecklistItemStatus, ChecklistState, ChecklistTemplate } from './types'
 
 const props = defineProps<{ channelId?: string }>()
-const route = useRoute()
+const account = useAccount()
 
-const channelId = ref(resolveObsSyncChannel(props.channelId ?? route.query.channel))
+const channelId = useObsChannelParam(() => props.channelId)
 
-watch(
-  () => props.channelId,
-  (val) => {
-    if (val) channelId.value = resolveObsSyncChannel(val)
-  },
-)
-
-watch(
-  () => route.query.channel,
-  (val) => {
-    if (!props.channelId && val) {
-      channelId.value = resolveObsSyncChannel(val)
-    }
-  },
-)
-
-const { state, updateState, sendAction, currentHash, isSyncing, lastSyncError, hasPendingChanges, retry } =
-  useObsBridge<ChecklistState, ChecklistAction>({
-    componentId: 'checklist',
-    channelId,
-    defaultState: DEFAULT_CHECKLIST_STATE,
-    role: 'controller',
-  })
+const {
+  state,
+  updateState,
+  updateStateDebounced,
+  sendAction,
+  currentHash,
+  isSyncing,
+  lastSyncError,
+  hasPendingChanges,
+  retry,
+} = useObsBridge<ChecklistState, ChecklistAction>({
+  componentId: 'checklist',
+  channelId,
+  defaultState: DEFAULT_CHECKLIST_STATE,
+  role: 'controller',
+})
 
 const newItemText = ref('')
 
@@ -91,7 +86,24 @@ function setItemStatus(id: string, status: ChecklistItemStatus) {
 
 function updateItemText(id: string, text: string) {
   const next = state.value.items.map((item) => (item.id === id ? { ...item, text } : item))
-  updateState({ items: next })
+  updateStateDebounced({ items: next })
+}
+
+function handleSingleActiveToggle(enabled: boolean) {
+  if (!enabled) {
+    updateState({ singleActive: false })
+    return
+  }
+  let keptFirst = false
+  const next = state.value.items.map((item) => {
+    if (item.status !== 'active') return item
+    if (!keptFirst) {
+      keptFirst = true
+      return item
+    }
+    return { ...item, status: 'pending' as const }
+  })
+  updateState({ singleActive: true, items: next })
 }
 
 function moveItem(index: number, delta: -1 | 1) {
@@ -109,11 +121,14 @@ function removeItem(id: string) {
 
 function advanceNextStep() {
   const items = state.value.items.map((item) => ({ ...item }))
-  const activeIdx = items.findIndex((item) => item.status === 'active')
-  if (activeIdx >= 0) {
-    items[activeIdx].status = 'done'
+  let lastActiveIdx = -1
+  for (let i = 0; i < items.length; i++) {
+    if (items[i].status === 'active') {
+      items[i].status = 'done'
+      lastActiveIdx = i
+    }
   }
-  const nextPendingIdx = items.findIndex((item, idx) => idx > activeIdx && item.status === 'pending')
+  const nextPendingIdx = items.findIndex((item, idx) => idx > lastActiveIdx && item.status === 'pending')
   const fallbackPendingIdx = nextPendingIdx >= 0 ? nextPendingIdx : items.findIndex((item) => item.status === 'pending')
   if (fallbackPendingIdx >= 0) {
     items[fallbackPendingIdx].status = 'active'
@@ -193,16 +208,22 @@ function applyTemplate(tpl: ChecklistTemplate) {
           <SkipForward class="size-3" />
           推进下一项
         </Button>
-        <Button
-          variant="outline"
-          size="xs"
-          :disabled="state.items.length === 0"
-          class="gap-1"
-          @click="resetAllToPending"
+        <Popconfirm
+          title="确定重置全部事项状态？"
+          description="所有事项都将恢复为「待进行」状态"
+          ok-text="重置"
+          @confirm="resetAllToPending"
         >
-          <RotateCcw class="size-3" />
-          全部重置
-        </Button>
+          <Button
+            variant="outline"
+            size="xs"
+            :disabled="state.items.length === 0"
+            class="gap-1"
+          >
+            <RotateCcw class="size-3" />
+            全部重置
+          </Button>
+        </Popconfirm>
       </div>
 
       <div class="flex flex-wrap items-center gap-1.5">
@@ -226,7 +247,7 @@ function applyTemplate(tpl: ChecklistTemplate) {
         <div
           v-for="(item, index) in state.items"
           :key="item.id"
-          class="flex items-center gap-1.5 rounded-md border px-2 py-1.5 transition-colors"
+          class="flex flex-col gap-1.5 rounded-md border px-2.5 py-2 transition-colors"
           :class="
             item.status === 'active'
               ? 'border-brand/50 bg-brand-soft/40'
@@ -235,75 +256,89 @@ function applyTemplate(tpl: ChecklistTemplate) {
                 : 'border-border bg-card'
           "
         >
-          <!-- 三态快速切换按钮组 -->
-          <div class="flex items-center gap-0.5 shrink-0">
-            <Button
-              size="none"
-              :variant="item.status === 'pending' ? 'secondary' : 'ghost'"
-              class="size-6 rounded-sm"
-              title="设为待进行"
-              @click="setItemStatus(item.id, 'pending')"
-            >
-              <Circle class="size-3" />
-            </Button>
-            <Button
-              size="none"
-              :variant="item.status === 'active' ? 'brand' : 'ghost'"
-              class="size-6 rounded-sm"
-              title="设为当前进行中"
-              @click="setItemStatus(item.id, 'active')"
-            >
-              <Play class="size-3" />
-            </Button>
-            <Button
-              size="none"
-              :variant="item.status === 'done' ? 'default' : 'ghost'"
-              class="size-6 rounded-sm"
-              title="标记已完成"
-              @click="setItemStatus(item.id, 'done')"
-            >
-              <Check class="size-3" />
-            </Button>
-          </div>
-
           <Input
             :model-value="item.text"
             size="xs"
-            class="flex-1 min-w-0"
+            class="w-full min-w-0"
             :class="{ 'line-through text-muted-foreground': item.status === 'done' }"
             @update:model-value="updateItemText(item.id, String($event))"
           />
 
-          <div class="flex items-center gap-0.5 shrink-0">
-            <Button
-              size="none"
-              variant="ghost"
-              class="size-6 rounded-sm"
-              :disabled="index === 0"
-              title="上移"
-              @click="moveItem(index, -1)"
-            >
-              <ArrowUp class="size-3" />
-            </Button>
-            <Button
-              size="none"
-              variant="ghost"
-              class="size-6 rounded-sm"
-              :disabled="index === state.items.length - 1"
-              title="下移"
-              @click="moveItem(index, 1)"
-            >
-              <ArrowDown class="size-3" />
-            </Button>
-            <Button
-              size="none"
-              variant="ghost"
-              class="size-6 rounded-sm text-muted-foreground hover:text-destructive"
-              title="删除"
-              @click="removeItem(item.id)"
-            >
-              <Trash2 class="size-3" />
-            </Button>
+          <div class="flex items-center justify-between gap-2">
+            <!-- 三态快速切换按钮组 -->
+            <div class="flex items-center gap-0.5 shrink-0">
+              <SimpleTooltip content="设为待进行">
+                <Button
+                  size="none"
+                  :variant="item.status === 'pending' ? 'secondary' : 'ghost'"
+                  class="size-6 rounded-sm"
+                  aria-label="设为待进行"
+                  @click="setItemStatus(item.id, 'pending')"
+                >
+                  <Circle class="size-3" />
+                </Button>
+              </SimpleTooltip>
+              <SimpleTooltip content="设为当前进行中">
+                <Button
+                  size="none"
+                  :variant="item.status === 'active' ? 'brand' : 'ghost'"
+                  class="size-6 rounded-sm"
+                  aria-label="设为当前进行中"
+                  @click="setItemStatus(item.id, 'active')"
+                >
+                  <Play class="size-3" />
+                </Button>
+              </SimpleTooltip>
+              <SimpleTooltip content="标记已完成">
+                <Button
+                  size="none"
+                  :variant="item.status === 'done' ? 'default' : 'ghost'"
+                  class="size-6 rounded-sm"
+                  aria-label="标记已完成"
+                  @click="setItemStatus(item.id, 'done')"
+                >
+                  <Check class="size-3" />
+                </Button>
+              </SimpleTooltip>
+            </div>
+
+            <div class="flex items-center gap-0.5 shrink-0">
+              <SimpleTooltip content="上移">
+                <Button
+                  size="none"
+                  variant="ghost"
+                  class="size-6 rounded-sm"
+                  :disabled="index === 0"
+                  aria-label="上移"
+                  @click="moveItem(index, -1)"
+                >
+                  <ArrowUp class="size-3" />
+                </Button>
+              </SimpleTooltip>
+              <SimpleTooltip content="下移">
+                <Button
+                  size="none"
+                  variant="ghost"
+                  class="size-6 rounded-sm"
+                  :disabled="index === state.items.length - 1"
+                  aria-label="下移"
+                  @click="moveItem(index, 1)"
+                >
+                  <ArrowDown class="size-3" />
+                </Button>
+              </SimpleTooltip>
+              <SimpleTooltip content="删除">
+                <Button
+                  size="none"
+                  variant="ghost"
+                  class="size-6 rounded-sm text-muted-foreground hover:text-destructive"
+                  aria-label="删除"
+                  @click="removeItem(item.id)"
+                >
+                  <Trash2 class="size-3" />
+                </Button>
+              </SimpleTooltip>
+            </div>
           </div>
         </div>
 
@@ -319,6 +354,7 @@ function applyTemplate(tpl: ChecklistTemplate) {
     <template #preview>
       <ChecklistDisplay
         :channel-id="channelId"
+        :user-id="account.id"
         :inline-mode="true"
       />
     </template>
@@ -332,7 +368,7 @@ function applyTemplate(tpl: ChecklistTemplate) {
           <Input
             :model-value="state.title"
             placeholder="例如：今日直播清单"
-            @update:model-value="updateState({ title: String($event) })"
+            @update:model-value="updateStateDebounced({ title: String($event) })"
           />
         </FormField>
 
@@ -343,7 +379,7 @@ function applyTemplate(tpl: ChecklistTemplate) {
           <Input
             :model-value="state.subtitle"
             placeholder="例如：STREAM PLAN"
-            @update:model-value="updateState({ subtitle: String($event) })"
+            @update:model-value="updateStateDebounced({ subtitle: String($event) })"
           />
         </FormField>
 
@@ -415,7 +451,7 @@ function applyTemplate(tpl: ChecklistTemplate) {
           variant="compact"
           type="switch"
           :model-value="state.singleActive"
-          @update:model-value="updateState({ singleActive: Boolean($event) })"
+          @update:model-value="handleSingleActiveToggle(Boolean($event))"
         />
         <SettingRow
           title="隐藏已完成项"

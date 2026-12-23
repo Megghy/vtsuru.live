@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
+import {
+  MILLISECOND_SUPPORTED_THEMES,
+  resolveClockBgCss,
+  TRANSPARENT_CLOCK_THEMES,
+} from '../components/clock/clockPresentation'
 import { CLOCK_THEME_PRESETS, DEFAULT_CLOCK_STATE } from '../components/clock/types'
 import { clockComponent } from '../registry/items/clock'
 
@@ -38,6 +43,21 @@ describe('OBS Clock & Timer Component', () => {
         expect(preset.description).toBeTruthy()
         expect(preset.tag).toBeTruthy()
       }
+    })
+  })
+
+  describe('背景色合成与主题能力常量', () => {
+    it('resolveClockBgCss 应正确合成自定义 hex/rgb 背景与透明度', () => {
+      expect(resolveClockBgCss('#ff0000', 50, '#000000')).toBe('rgba(255, 0, 0, 0.5)')
+      expect(resolveClockBgCss('#0f0', 100, '#000000')).toBe('rgba(0, 255, 0, 1)')
+      expect(resolveClockBgCss('rgb(10, 20, 30)', 80, '#000000')).toBe('rgba(10, 20, 30, 0.8)')
+      expect(resolveClockBgCss('', 90, '#1e2024')).toBe('rgba(30, 32, 36, 0.9)')
+      expect(resolveClockBgCss('rebeccapurple', 40, '#000000')).toBe('color-mix(in srgb, rebeccapurple 40%, transparent)')
+    })
+
+    it('应仅对支持毫秒与纯透明的主题声明对应集合', () => {
+      expect([...MILLISECOND_SUPPORTED_THEMES].toSorted()).toEqual(['casio', 'minimal', 'tactical'])
+      expect([...TRANSPARENT_CLOCK_THEMES].toSorted()).toEqual(['minimal', 'vintage'])
     })
   })
 

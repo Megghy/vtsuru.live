@@ -4,16 +4,16 @@ import ObsLiveStatus from '../store/ObsLiveStatus.vue'
 import { useLiveTracking } from '../../sync/useLiveTracking'
 import { Download, Gift, Sparkles, Trash2 } from 'lucide-vue-next'
 import { onUnmounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
 import { toast } from 'vue-sonner'
 
+import { useAccount } from '@/api/account'
 import type { EventModel } from '@/api/client-types'
 import { getApiLiveCurrent, getApiLiveRanking } from '@/api/generated/live/live'
 import { GuardLevel } from '@/api/generated/model'
 import { OBS_WIDGET_THEME_OPTIONS } from '@/apps/obs-store/components/shared/theme'
 import type { ObsWidgetTheme } from '@/apps/obs-store/components/shared/theme'
 import ObsWidgetWorkbench from '@/apps/obs-store/components/store/ObsWidgetWorkbench.vue'
-import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
+import { createEventDeduper, getGuardLevelLabel, useObsBridge, useObsChannelParam } from '@/apps/obs-store/sync'
 import GoogleFontPicker from '@/shared/components/GoogleFontPicker.vue'
 import { SYSTEM_CHINESE_FONT_OPTIONS } from '@/shared/questionDisplayPresets'
 import { Button } from '@/shared/ui/button'
@@ -21,11 +21,13 @@ import { ColorPicker } from '@/shared/ui/color-picker'
 import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { NumberField } from '@/shared/ui/number-field'
+import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Separator } from '@/shared/ui/separator'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
+import { formatUserError } from '@/shared/utils'
 
 import GiftBoardDisplay from './GiftBoardDisplay.vue'
 import {
@@ -44,29 +46,30 @@ import type {
 } from './types'
 
 const props = defineProps<{ channelId?: string }>()
-const route = useRoute()
+const account = useAccount()
 const danmakuClient = useDanmakuClient()
 
-const channelId = ref(resolveObsSyncChannel(props.channelId ?? route.query.channel))
-watch(
-  () => props.channelId ?? route.query.channel,
-  (val) => {
-    if (!val) return
-    channelId.value = resolveObsSyncChannel(val)
-  },
-)
+const channelId = useObsChannelParam(() => props.channelId)
 
-const { state, updateState, currentHash, isSyncing, lastSyncError, hasPendingChanges, retry } =
-  useObsBridge<GiftBoardState, GiftBoardAction>({
-    componentId: 'gift-board',
-    channelId,
-    defaultState: DEFAULT_GIFT_BOARD_STATE,
-    role: 'controller',
-  })
+const {
+  state,
+  updateState,
+  updateStateDebounced,
+  currentHash,
+  isSyncing,
+  lastSyncError,
+  hasPendingChanges,
+  retry,
+} = useObsBridge<GiftBoardState, GiftBoardAction>({
+  componentId: 'gift-board',
+  channelId,
+  defaultState: DEFAULT_GIFT_BOARD_STATE,
+  role: 'controller',
+})
 
 const autoTrack = useLiveTracking('gift-board', channelId)
 const isLoadingRanking = ref(false)
-const seenEventKeys = new Set<string>()
+const eventDeduper = createEventDeduper(400)
 
 const viewModeOptions: { label: string; value: GiftBoardViewMode }[] = [
   { label: '投喂榜', value: 'ranking' },
@@ -75,20 +78,8 @@ const viewModeOptions: { label: string; value: GiftBoardViewMode }[] = [
   { label: '轮播', value: 'auto_cycle' },
 ]
 
-function guardTitle(level?: number): string {
-  if (level === GuardLevel.Zongdu) return '总督'
-  if (level === GuardLevel.Tidu) return '提督'
-  return '舰长'
-}
-
 function recordSeenKey(key: string): boolean {
-  if (seenEventKeys.has(key)) return false
-  seenEventKeys.add(key)
-  if (seenEventKeys.size > 400) {
-    const first = seenEventKeys.values().next().value
-    if (first) seenEventKeys.delete(first)
-  }
-  return true
+  return !eventDeduper.hasOrAdd(key)
 }
 
 function mergeIncomingContribution(input: {
@@ -200,6 +191,8 @@ function mergeIncomingContribution(input: {
 
 function handleGiftEvent(event: EventModel) {
   if (!autoTrack.value) return
+  const price = event.price || 0
+  if (price < (state.value.minGiftYuan ?? 0)) return
   const key = event.eventId || `gift:${event.uid || event.ouid}:${event.time}:${event.msg}:${event.num}`
   if (!recordSeenKey(key)) return
   mergeIncomingContribution({
@@ -209,7 +202,7 @@ function handleGiftEvent(event: EventModel) {
     kind: 'gift',
     itemName: event.msg || '礼物',
     count: event.num || 1,
-    price: event.price || 0,
+    price,
     guardLevel: event.guard_level > 0 ? event.guard_level : undefined,
   })
 }
@@ -240,7 +233,7 @@ function handleGuardEvent(event: EventModel) {
     uname: event.uname || '神秘舰长',
     uface: event.uface || undefined,
     kind: 'guard',
-    itemName: guardTitle(level),
+    itemName: getGuardLevelLabel(level),
     count: event.num || 1,
     price: event.price || 198,
     guardLevel: level,
@@ -259,7 +252,7 @@ async function fetchLiveRanking() {
 
     const rankingRes = await getApiLiveRanking({ liveId, limit: 20 })
     if (rankingRes.code !== 200) {
-      toast.error(rankingRes.message || '拉取本场排行失败')
+      toast.error(formatUserError('拉取本场排行失败', rankingRes.message))
       return
     }
 
@@ -330,7 +323,7 @@ watch(autoTrack, async (enabled) => {
     try {
       await danmakuClient.ensureOpenlive()
     } catch {
-      toast.warning('直播事件追踪已挂起（请先在弹幕姬或中控台连接直播间）')
+      toast.warning('未连接直播间，请先在弹幕姬或中控台连接')
     }
   } else {
     unbindDanmaku()
@@ -355,7 +348,7 @@ if (workbench) {
 <template>
   <ObsWidgetWorkbench
     component-id="gift-board"
-    title="本场感谢榜与舰长墙 (Gift Board)"
+    title="本场感谢榜与舰长墙"
     obs-path="/obs-store/gift-board"
     recommended-size="360 × 440 px"
     :channel-id="channelId"
@@ -391,7 +384,7 @@ if (workbench) {
         type="switch"
         variant="card"
         title="自动追踪直播间礼物 / SC / 上舰"
-        description="实时合并感谢记录、更新本场付费排行与新上舰名单"
+        description="实时弹幕监听需保持本控制台页打开，自动合并感谢、排行与舰长"
       />
 
       <div class="grid grid-cols-2 gap-1.5">
@@ -420,14 +413,20 @@ if (workbench) {
           <Sparkles class="size-3.5" />
           注入示例数据
         </Button>
-        <Button
-          variant="ghost"
-          class="gap-1.5 text-muted-foreground"
-          @click="clearRecords"
+        <Popconfirm
+          title="确定清空本场记录？"
+          description="将清空当前投喂排行、感谢流与舰长墙数据"
+          ok-text="清空"
+          @confirm="clearRecords"
         >
-          <Trash2 class="size-3.5" />
-          清空本场记录
-        </Button>
+          <Button
+            variant="ghost"
+            class="gap-1.5 text-muted-foreground"
+          >
+            <Trash2 class="size-3.5" />
+            清空本场记录
+          </Button>
+        </Popconfirm>
       </div>
 
       <SettingRow
@@ -472,6 +471,7 @@ if (workbench) {
     <template #preview>
       <GiftBoardDisplay
         :channel-id="channelId"
+        :user-id="account.id"
         inline-mode
       />
     </template>
@@ -518,21 +518,21 @@ if (workbench) {
         <FormField label="投喂榜标题" class="min-w-0">
           <Input
             :model-value="state.titleRanking"
-            @update:model-value="(val) => updateState({ titleRanking: String(val) })"
+            @update:model-value="(val) => updateStateDebounced({ titleRanking: String(val) })"
           />
         </FormField>
 
         <FormField label="感谢流标题" class="min-w-0">
           <Input
             :model-value="state.titleThanks"
-            @update:model-value="(val) => updateState({ titleThanks: String(val) })"
+            @update:model-value="(val) => updateStateDebounced({ titleThanks: String(val) })"
           />
         </FormField>
 
         <FormField label="舰长墙标题" class="min-w-0">
           <Input
             :model-value="state.titleGuards"
-            @update:model-value="(val) => updateState({ titleGuards: String(val) })"
+            @update:model-value="(val) => updateStateDebounced({ titleGuards: String(val) })"
           />
         </FormField>
 
@@ -544,7 +544,20 @@ if (workbench) {
             :model-value="state.maxItems"
             :min="3"
             :max="30"
-            @update:model-value="(val) => updateState({ maxItems: val ?? 8 })"
+            @update:model-value="(val) => updateStateDebounced({ maxItems: val ?? 8 })"
+          />
+        </FormField>
+
+        <FormField
+          label="礼物最低金额阈值 (元)"
+          description="低于该金额的礼物不记入榜单与感谢流"
+          class="min-w-0"
+        >
+          <NumberField
+            :model-value="state.minGiftYuan"
+            :min="0"
+            :step="1"
+            @update:model-value="(val) => updateStateDebounced({ minGiftYuan: val ?? 0 })"
           />
         </FormField>
 
@@ -557,7 +570,7 @@ if (workbench) {
             :model-value="state.cycleIntervalSec"
             :min="3"
             :max="60"
-            @update:model-value="(val) => updateState({ cycleIntervalSec: val ?? 10 })"
+            @update:model-value="(val) => updateStateDebounced({ cycleIntervalSec: val ?? 10 })"
           />
         </FormField>
 

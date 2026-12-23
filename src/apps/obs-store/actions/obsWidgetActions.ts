@@ -288,7 +288,7 @@ async function broadcastObsAction(userId: number, componentId: string, channelId
   if (typeof BroadcastChannel !== 'undefined') {
     try {
       const bc = new BroadcastChannel(`vtsuru:obs:${userId}:${componentId}:${channelId}`)
-      bc.postMessage({ type: 'ACTION', action })
+      bc.postMessage({ type: 'action', action })
       bc.close()
     } catch {
       // ignore local channel errors
@@ -328,7 +328,7 @@ async function mutateObsStateWithRetry<TState extends Record<string, any>>(
       if (typeof BroadcastChannel !== 'undefined') {
         try {
           const bc = new BroadcastChannel(`vtsuru:obs:${userId}:${componentId}:${channelId}`)
-          bc.postMessage({ type: 'STATE_UPDATE', state: nextState })
+          bc.postMessage({ type: 'refresh' })
           bc.close()
         } catch {
           // ignore

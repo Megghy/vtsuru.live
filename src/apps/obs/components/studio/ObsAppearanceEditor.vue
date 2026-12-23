@@ -115,7 +115,7 @@ const fontWeights = [
           <span class="truncate flex-1">{{ preset.label }}</span>
           <span
             v-if="preset.badgeText"
-            class="text-[10px] text-muted-foreground shrink-0"
+            class="text-[11px] text-muted-foreground shrink-0"
           >
             {{ preset.badgeText }}
           </span>

@@ -24,6 +24,7 @@ import { Empty } from '@/shared/ui/empty'
 import { Spin } from '@/shared/ui/spin'
 import BilibiliIcon from '@/assets/svgs/social/bilibili.svg?component'
 
+import IndexAutoShowcase from './IndexAutoShowcase.vue'
 import { useIndexTemplateData } from './useIndexTemplateData'
 
 const props = defineProps<{
@@ -37,6 +38,11 @@ const {
   showHeaderImage,
   showAvatarFrame,
   indexInfo,
+  hiddenSections,
+  autoFeed,
+  manualVideoIds,
+  autoSectionOffset,
+  hasAnyContent,
   avatar,
   headerImage,
   avatarFrame,
@@ -413,7 +419,7 @@ export const Config = defineTemplateConfig([])
 
       <!-- ==================== 下层窗口：PORTALS.DIR & PLAYER.MOV ==================== -->
       <div
-        v-if="orderedLinks.length || indexInfo.videos?.length"
+        v-if="hasAnyContent"
         class="acid-lower-stack"
       >
         <section
@@ -514,6 +520,16 @@ export const Config = defineTemplateConfig([])
             </div>
           </div>
         </section>
+
+        <IndexAutoShowcase
+          v-if="autoFeed.hasAutoContent.value"
+          variant="acid"
+          :user-info="props.userInfo"
+          :auto-feed="autoFeed"
+          :hidden-sections="hiddenSections"
+          :manual-video-ids="manualVideoIds"
+          :section-offset="autoSectionOffset"
+        />
       </div>
 
       <section

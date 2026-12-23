@@ -13,6 +13,7 @@ import { Empty } from '@/shared/ui/empty'
 import { Spin } from '@/shared/ui/spin'
 import BilibiliIcon from '@/assets/svgs/social/bilibili.svg?component'
 
+import IndexAutoShowcase from './IndexAutoShowcase.vue'
 import { useIndexTemplateData } from './useIndexTemplateData'
 
 const props = defineProps<{
@@ -26,6 +27,11 @@ const {
   showHeaderImage,
   showAvatarFrame,
   indexInfo,
+  hiddenSections,
+  autoFeed,
+  manualVideoIds,
+  autoSectionOffset,
+  hasAnyContent,
   avatar,
   headerImage,
   avatarFrame,
@@ -287,7 +293,7 @@ export const Config = defineTemplateConfig([])
 
       <!-- ==================== 正文：目录索引外链 + 画册映像 ==================== -->
       <main
-        v-if="orderedLinks.length || indexInfo.videos?.length"
+        v-if="hasAnyContent"
         class="zine-body"
       >
         <!-- 目录索引外链 -->
@@ -353,6 +359,16 @@ export const Config = defineTemplateConfig([])
             </figure>
           </div>
         </section>
+
+        <IndexAutoShowcase
+          v-if="autoFeed.hasAutoContent.value"
+          variant="zine"
+          :user-info="props.userInfo"
+          :auto-feed="autoFeed"
+          :hidden-sections="hiddenSections"
+          :manual-video-ids="manualVideoIds"
+          :section-offset="autoSectionOffset"
+        />
       </main>
 
       <div

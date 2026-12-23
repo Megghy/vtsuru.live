@@ -5,7 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { isLoggedIn } from '@/api/account'
 import OBSComponentStoreView from '@/apps/obs-store/pages/OBSComponentStoreView.vue'
-import { getObsComponentById } from '@/apps/obs-store/registry'
+import { getObsComponentById, obsComponentList } from '@/apps/obs-store/registry'
 import { resolveObsStoreRoute } from '@/apps/obs-store/useObsStoreNavigation'
 import vtb from '@/assets/svgs/ic_vtuber.svg'
 import RegisterAndLogin from '@/domains/auth/RegisterAndLogin.vue'
@@ -33,10 +33,12 @@ const seoTitle = computed(() =>
     : 'OBS 组件商店 · 免登录在线试玩 · VTsuru',
 )
 
+const availableComponentCount = obsComponentList.filter((item) => item.status !== 'planned').length
+
 const seoDescription = computed(() =>
   selectedComponent.value
     ? `${selectedComponent.value.name}：${selectedComponent.value.shortDescription} 免登录在线交互试玩，登录后一键复制 OBS 浏览器源链接。`
-    : '免登录在线试玩 VTsuru 21 款 OBS 直播组件：PNGtuber、3D 打字猫、物理大转盘、游戏手柄投屏、键鼠显示、耐久目标与事件播报。',
+    : `免登录在线试玩 VTsuru ${availableComponentCount} 款 OBS 直播组件：PNGtuber、3D 打字猫、物理大转盘、游戏手柄投屏、键鼠显示、耐久目标与事件播报。`,
 )
 
 const seoImage = computed(() => (typeof window !== 'undefined' ? `${window.location.origin}/docs-images/obs-store.png` : ''))

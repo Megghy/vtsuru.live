@@ -59,7 +59,9 @@ describe('useQuestionDisplayOBS', () => {
       undefined,
       expect.anything(),
     )
-    expect((querySpy.mock.calls[0][1] as URLSearchParams).get('id')).toBe('42')
+    const snapshotCall = querySpy.mock.calls.find((call) => call[0] === QUESTION_DISPLAY_OBS_ENDPOINTS.snapshot)
+    expect(snapshotCall).toBeDefined()
+    expect((snapshotCall![1] as URLSearchParams).get('id')).toBe('42')
   })
 
   it('有 token 时首次 refresh 成功拉取快照并设为 ready', async () => {
@@ -179,6 +181,7 @@ describe('useQuestionDisplayOBS', () => {
 
     let resolveVersionRequest: ((value: any) => void) | undefined
     let snapshotCallCount = 0
+    let versionCallCount = 0
 
     vi.spyOn(queryApi, 'QueryGetAPI').mockImplementation(async (url: string) => {
       if (url === QUESTION_DISPLAY_OBS_ENDPOINTS.snapshot) {
@@ -193,6 +196,10 @@ describe('useQuestionDisplayOBS', () => {
         } as any
       }
       if (url === QUESTION_DISPLAY_OBS_ENDPOINTS.version) {
+        versionCallCount += 1
+        if (versionCallCount === 1) {
+          return { code: 200, message: 'OK', data: 'hash_v1' } as any
+        }
         return await new Promise((resolve) => {
           resolveVersionRequest = resolve
         })
@@ -225,5 +232,48 @@ describe('useQuestionDisplayOBS', () => {
     expect(snapshotCallCount).toBe(2)
     expect(obs.question.value?.id).toBe(102)
     expect(obs.version.value).toBe('hash_v2')
+  })
+
+  it('首轮快照后服务端发生切题时，下次版本探测不会跳过快照拉取', async () => {
+    const mockQuestion1 = createMockQuestion({ id: 201, question: { message: '初始提问' } })
+    const mockQuestion2 = createMockQuestion({ id: 202, question: { message: '并发切题' } })
+    const mockSetting = createMockQuestionDisplaySetting()
+
+    let currentHash = 'hash_a'
+    let currentQuestion = mockQuestion1
+
+    vi.spyOn(queryApi, 'QueryGetAPI').mockImplementation(async (url: string) => {
+      if (url === QUESTION_DISPLAY_OBS_ENDPOINTS.snapshot) {
+        return {
+          code: 200,
+          message: 'OK',
+          data: { question: currentQuestion, setting: mockSetting },
+        } as any
+      }
+      if (url === QUESTION_DISPLAY_OBS_ENDPOINTS.version) {
+        return { code: 200, message: 'OK', data: currentHash } as any
+      }
+      return { code: 200, message: 'OK', data: null } as any
+    })
+
+    const obs = useQuestionDisplayOBS({
+      userId: 42,
+      active: true,
+      visible: true,
+      pollIntervalMs: 60000,
+    })
+
+    obs.resume()
+    await obs.refresh(true)
+    expect(obs.question.value?.id).toBe(201)
+    expect(obs.version.value).toBe('hash_a')
+
+    // 首轮快照完成后、首次 poll 前服务端切题
+    currentHash = 'hash_b'
+    currentQuestion = mockQuestion2
+
+    await obs.refresh(false)
+    expect(obs.question.value?.id).toBe(202)
+    expect(obs.version.value).toBe('hash_b')
   })
 })

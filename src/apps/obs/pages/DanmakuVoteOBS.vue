@@ -106,8 +106,10 @@ async function pollHash() {
         return
       }
       if (hash !== lastHash.value) {
-        await fetchFullData()
-        lastHash.value = hash
+        const ok = await fetchFullData()
+        if (ok) {
+          lastHash.value = hash
+        }
       }
     }
   } catch (err) {
@@ -117,20 +119,22 @@ async function pollHash() {
   }
 }
 
-async function fetchFullData() {
+async function fetchFullData(): Promise<boolean> {
   try {
     const params: Record<string, any> = {}
     if (targetUserId.value) params.id = targetUserId.value
     if (token.value) params.token = token.value
 
     const res = await getApiVoteObsData(params)
-    if (res.code === 200 && res.data) {
-      voteData.value = res.data as VoteOBSDataModel
-    } else {
-      voteData.value = null
+    if (res.code === 200) {
+      voteData.value = (res.data as VoteOBSDataModel | null) ?? null
+      return true
     }
+    voteData.value = null
+    return false
   } catch (err) {
     console.error('[DanmakuVoteOBS] 获取数据失败:', err)
+    return false
   }
 }
 
@@ -184,7 +188,7 @@ watch([targetUserId, token], () => {
     />
     <span
       v-if="props.previewMode && !voteData"
-      class="pointer-events-none absolute top-1.5 right-2 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white/80"
+      class="pointer-events-none absolute top-1.5 right-2 rounded bg-black/60 px-1.5 py-0.5 text-[11px] text-white/80"
     >
       示例预览（有投票时自动切换实时画面）
     </span>

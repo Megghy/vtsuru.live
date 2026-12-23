@@ -17,8 +17,10 @@ export interface KeycastState {
   pressEffect: KeycastPressEffect
   colorMode: KeycastColorMode
   afterglowMs: number
-  enableAfterglow: boolean
-  enableRipple: boolean
+  /** @deprecated 仅保留兼容旧快照读取 */
+  enableAfterglow?: boolean
+  /** @deprecated 仅保留兼容旧快照读取 */
+  enableRipple?: boolean
   enableHeatmap: boolean
   enableMouseTrail: boolean
   opacity: number
@@ -58,8 +60,6 @@ export const DEFAULT_KEYCAST_STATE: KeycastState = {
   pressEffect: 'ripple',
   colorMode: 'solid',
   afterglowMs: 340,
-  enableAfterglow: true,
-  enableRipple: true,
   enableHeatmap: false,
   enableMouseTrail: true,
   opacity: 100,

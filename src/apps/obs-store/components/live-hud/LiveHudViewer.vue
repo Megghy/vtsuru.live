@@ -2,7 +2,6 @@
 import { useLiveTracking } from '../../sync/useLiveTracking'
 import { RefreshCw, Sparkles } from 'lucide-vue-next'
 import { computed, onUnmounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
 import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
@@ -11,7 +10,7 @@ import { getApiLiveCurrent } from '@/api/generated/live/live'
 import { OBS_WIDGET_THEME_OPTIONS } from '@/apps/obs-store/components/shared/theme'
 import type { ObsWidgetTheme } from '@/apps/obs-store/components/shared/theme'
 import ObsWidgetWorkbench from '@/apps/obs-store/components/store/ObsWidgetWorkbench.vue'
-import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
+import { useObsBridge, useObsChannelParam } from '@/apps/obs-store/sync'
 import GoogleFontPicker from '@/shared/components/GoogleFontPicker.vue'
 import { SYSTEM_CHINESE_FONT_OPTIONS } from '@/shared/questionDisplayPresets'
 import { fetchOfficialLiveStats } from '@/shared/services/officialLiveStats'
@@ -35,19 +34,11 @@ import {
 import type { LiveHudAction, LiveHudLayout, LiveHudMetricKey, LiveHudMetrics, LiveHudSize, LiveHudState } from './types'
 
 const props = defineProps<{ channelId?: string }>()
-const route = useRoute()
 const account = useAccount()
 
-const channelId = ref(resolveObsSyncChannel(props.channelId ?? route.query.channel))
-watch(
-  () => props.channelId ?? route.query.channel,
-  (val) => {
-    if (!val) return
-    channelId.value = resolveObsSyncChannel(val)
-  },
-)
+const channelId = useObsChannelParam(() => props.channelId)
 
-const { state, updateState, currentHash, isSyncing, lastSyncError, hasPendingChanges, retry } =
+const { state, updateState, updateStateDebounced, currentHash, isSyncing, lastSyncError, hasPendingChanges, retry } =
   useObsBridge<LiveHudState, LiveHudAction>({
     componentId: 'live-hud',
     channelId,
@@ -89,7 +80,7 @@ function toggleMetric(key: LiveHudMetricKey, enabled: boolean) {
 }
 
 function patchMetrics(patch: Partial<LiveHudMetrics>) {
-  void updateState({
+  updateStateDebounced({
     useSampleData: false,
     metrics: {
       ...DEFAULT_LIVE_HUD_STATE.metrics,
@@ -133,29 +124,63 @@ async function syncRealMetrics(silent = false) {
     }
 
     let okCount = 0
-
-    if (officialRes.status === 'fulfilled' && officialRes.value) {
-      const stats = officialRes.value
-      if (stats.onlineRank !== null) next.onlineRank = stats.onlineRank
-      if (stats.totalLikes !== null) next.totalLikes = stats.totalLikes
-      if (stats.watchedCount !== null) next.watchedCount = stats.watchedCount
-      okCount++
-    }
+    let officialUpdatedLikes = false
+    let sessionOffline = false
 
     if (liveRes.status === 'fulfilled' && liveRes.value.code === 200) {
       const live = liveRes.value.data?.live
       if (live && !live.isFinish) {
+        const nextStartAt = normalizeEpochMs(live.startAt)
+        const isNewSession =
+          !current.isLive ||
+          (nextStartAt > 0 && current.liveStartAt > 0 && Math.abs(nextStartAt - current.liveStartAt) > 60_000)
+        if (isNewSession) {
+          next.onlineRank = 0
+          next.totalLikes = 0
+          next.watchedCount = 0
+          next.danmakuCount = 0
+        }
         next.isLive = true
-        next.liveStartAt = normalizeEpochMs(live.startAt)
+        next.liveStartAt = nextStartAt
         next.danmakuCount = live.danmakusCount ?? next.danmakuCount
-        if (next.totalLikes === 0 && live.likeCount > 0) {
+        if (live.likeCount > 0) {
           next.totalLikes = live.likeCount
         }
       } else {
+        sessionOffline = true
         next.isLive = false
         next.liveStartAt = 0
+        next.onlineRank = 0
+        next.totalLikes = 0
+        next.watchedCount = 0
+        next.danmakuCount = 0
       }
       okCount++
+    }
+
+    if (
+      officialRes.status === 'fulfilled' &&
+      officialRes.value &&
+      officialRes.value.lastFetchOk === true &&
+      officialRes.value.roomId === roomId
+    ) {
+      const stats = officialRes.value
+      if (!sessionOffline) {
+        if (stats.onlineRank !== null) next.onlineRank = stats.onlineRank
+        if (stats.totalLikes !== null) {
+          next.totalLikes = stats.totalLikes
+          officialUpdatedLikes = true
+        }
+        if (stats.watchedCount !== null) next.watchedCount = stats.watchedCount
+      }
+      okCount++
+    }
+
+    if (!officialUpdatedLikes && !sessionOffline && liveRes.status === 'fulfilled' && liveRes.value.code === 200) {
+      const live = liveRes.value.data?.live
+      if (live && !live.isFinish && live.likeCount > 0) {
+        next.totalLikes = live.likeCount
+      }
     }
 
     if (fansRes.status === 'fulfilled' && fansRes.value.code === 200) {
@@ -216,7 +241,7 @@ onUnmounted(() => {
 <template>
   <ObsWidgetWorkbench
     component-id="live-hud"
-    title="直播间状态看板 (Live HUD)"
+    title="直播间状态看板"
     obs-path="/obs-store/live-hud"
     recommended-size="620 × 84 px"
     :channel-id="channelId"
@@ -234,7 +259,7 @@ onUnmounted(() => {
         type="switch"
         variant="card"
         title="自动同步真实数据（每 20 秒）"
-        :description="lastUpdatedLabel"
+        :description="`需保持本控制台页开启 · ${lastUpdatedLabel}`"
       />
 
       <div class="flex flex-wrap gap-2">
@@ -306,6 +331,7 @@ onUnmounted(() => {
     <template #preview>
       <LiveHudDisplay
         :channel-id="channelId"
+        :user-id="account.id"
         inline-mode
       />
     </template>
@@ -389,7 +415,7 @@ onUnmounted(() => {
               :model-value="state.liveLabel"
               class="flex-1 min-w-0"
               placeholder="LIVE"
-              @update:model-value="(val) => updateState({ liveLabel: String(val) })"
+              @update:model-value="(val) => updateStateDebounced({ liveLabel: String(val) })"
             />
             <SettingRow
               type="switch"

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Award, Crown, Gift, HeartHandshake, MessageSquareQuote, Shield, Sparkles } from 'lucide-vue-next'
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
@@ -78,7 +78,19 @@ const unbindAction = onAction((action) => {
 onUnmounted(() => {
   if (cycleTimer) clearInterval(cycleTimer)
   unbindAction()
+  scrollObserver?.disconnect()
 })
+
+const failedAvatars = ref<Record<string, boolean>>({})
+
+function markAvatarFailed(url?: string) {
+  if (!url || failedAvatars.value[url]) return
+  failedAvatars.value = { ...failedAvatars.value, [url]: true }
+}
+
+function canShowAvatar(url?: string): boolean {
+  return Boolean(url && !failedAvatars.value[url])
+}
 
 const activeTab = computed<GiftBoardTab>(() =>
   state.value.viewMode === 'auto_cycle' ? cycleTab.value : state.value.viewMode,
@@ -123,8 +135,8 @@ const guardsList = computed(() => {
       : state.value.showEmptySample
         ? SAMPLE_GIFT_BOARD_GUARDS
         : []
-  return src
-    .toSorted((a, b) => (a.guardLevel || 9) - (b.guardLevel || 9) || b.updatedAt - a.updatedAt)
+  return [...src]
+    .sort((a, b) => (a.guardLevel || 9) - (b.guardLevel || 9) || b.updatedAt - a.updatedAt)
     .slice(0, maxItems.value)
 })
 
@@ -140,9 +152,63 @@ const headerIcon = computed(() => {
   return Shield
 })
 
-const shouldMarqueeThanks = computed(() => state.value.autoScroll && thanksList.value.length >= 5)
-const shouldMarqueeGuards = computed(() => state.value.autoScroll && guardsList.value.length >= 6)
-const shouldMarqueeRanking = computed(() => state.value.autoScroll && restRanking.value.length >= 5)
+// 基于真实容器与内容高度差动态计算滚动距离与时长
+const scrollViewportRef = ref<HTMLElement | null>(null)
+const scrollTrackRef = ref<HTMLElement | null>(null)
+const scrollDistancePx = ref(0)
+let scrollObserver: ResizeObserver | undefined
+
+function recomputeScrollMetrics() {
+  if (!state.value.autoScroll) {
+    scrollDistancePx.value = 0
+    return
+  }
+  const viewport = scrollViewportRef.value
+  const track = scrollTrackRef.value
+  if (!viewport || !track) {
+    scrollDistancePx.value = 0
+    return
+  }
+  const overflow = Math.max(0, Math.ceil(track.scrollHeight - viewport.clientHeight))
+  scrollDistancePx.value = overflow > 8 ? overflow : 0
+}
+
+function bindScrollObserver() {
+  scrollObserver?.disconnect()
+  if (typeof ResizeObserver === 'undefined') return
+  scrollObserver = new ResizeObserver(recomputeScrollMetrics)
+  if (scrollViewportRef.value) scrollObserver.observe(scrollViewportRef.value)
+  if (scrollTrackRef.value) scrollObserver.observe(scrollTrackRef.value)
+}
+
+onMounted(() => {
+  void nextTick(() => {
+    bindScrollObserver()
+    recomputeScrollMetrics()
+  })
+})
+
+watch(
+  [
+    activeTab,
+    () => state.value.autoScroll,
+    () => rankingList.value.length,
+    () => thanksList.value.length,
+    () => guardsList.value.length,
+  ],
+  () => {
+    void nextTick(() => {
+      bindScrollObserver()
+      recomputeScrollMetrics()
+    })
+  },
+)
+
+const shouldScroll = computed(() => state.value.autoScroll && scrollDistancePx.value > 0)
+const scrollStyle = computed(() => ({
+  '--scroll-distance': `-${scrollDistancePx.value}px`,
+  '--scroll-duration': `${Math.max(8, Math.round(scrollDistancePx.value / 18 + 6))}s`,
+}))
 </script>
 
 <template>
@@ -210,10 +276,12 @@ const shouldMarqueeRanking = computed(() => state.value.autoScroll && restRankin
                     class="avatar-circle is-boss"
                   >
                     <img
-                      v-if="topBoss.uface"
+                      v-if="canShowAvatar(topBoss.uface)"
                       :src="topBoss.uface"
+                      referrerpolicy="no-referrer"
                       alt=""
                       class="avatar-img"
+                      @error="markAvatarFailed(topBoss.uface)"
                     >
                     <span v-else>{{ getAvatarInitial(topBoss.uname) }}</span>
                   </div>
@@ -238,11 +306,15 @@ const shouldMarqueeRanking = computed(() => state.value.autoScroll && restRankin
                 </div>
               </div>
 
-              <div class="scroll-viewport">
+              <div
+                ref="scrollViewportRef"
+                class="scroll-viewport"
+              >
                 <div
+                  ref="scrollTrackRef"
                   class="scroll-track"
-                  :class="{ 'is-scrolling': shouldMarqueeRanking }"
-                  :style="{ '--scroll-duration': `${Math.max(10, restRanking.length * 2.4)}s` }"
+                  :class="{ 'is-scrolling': shouldScroll }"
+                  :style="scrollStyle"
                 >
                   <div
                     v-for="(item, idx) in restRanking"
@@ -264,10 +336,12 @@ const shouldMarqueeRanking = computed(() => state.value.autoScroll && restRankin
                       class="avatar-circle"
                     >
                       <img
-                        v-if="item.uface"
+                        v-if="canShowAvatar(item.uface)"
                         :src="item.uface"
+                        referrerpolicy="no-referrer"
                         alt=""
                         class="avatar-img"
+                        @error="markAvatarFailed(item.uface)"
                       >
                       <span v-else>{{ getAvatarInitial(item.uname) }}</span>
                     </div>
@@ -311,12 +385,14 @@ const shouldMarqueeRanking = computed(() => state.value.autoScroll && restRankin
           >
             <div
               v-if="thanksList.length > 0"
+              ref="scrollViewportRef"
               class="scroll-viewport"
             >
               <div
+                ref="scrollTrackRef"
                 class="scroll-track"
-                :class="{ 'is-scrolling': shouldMarqueeThanks }"
-                :style="{ '--scroll-duration': `${Math.max(12, thanksList.length * 2.6)}s` }"
+                :class="{ 'is-scrolling': shouldScroll }"
+                :style="scrollStyle"
               >
                 <div
                   v-for="item in thanksList"
@@ -324,7 +400,24 @@ const shouldMarqueeRanking = computed(() => state.value.autoScroll && restRankin
                   class="thanks-row"
                   :class="`kind-${item.kind}`"
                 >
-                  <div class="thanks-kind-icon">
+                  <div
+                    v-if="state.showAvatar"
+                    class="avatar-circle"
+                  >
+                    <img
+                      v-if="canShowAvatar(item.uface)"
+                      :src="item.uface"
+                      referrerpolicy="no-referrer"
+                      alt=""
+                      class="avatar-img"
+                      @error="markAvatarFailed(item.uface)"
+                    >
+                    <span v-else>{{ getAvatarInitial(item.uname) }}</span>
+                  </div>
+                  <div
+                    v-else
+                    class="thanks-kind-icon"
+                  >
                     <Crown
                       v-if="item.kind === 'guard'"
                       class="size-3.5"
@@ -390,12 +483,14 @@ const shouldMarqueeRanking = computed(() => state.value.autoScroll && restRankin
           >
             <div
               v-if="guardsList.length > 0"
+              ref="scrollViewportRef"
               class="scroll-viewport"
             >
               <div
+                ref="scrollTrackRef"
                 class="scroll-track"
-                :class="{ 'is-scrolling': shouldMarqueeGuards }"
-                :style="{ '--scroll-duration': `${Math.max(12, guardsList.length * 2.5)}s` }"
+                :class="{ 'is-scrolling': shouldScroll }"
+                :style="scrollStyle"
               >
                 <div
                   v-for="item in guardsList"
@@ -408,10 +503,12 @@ const shouldMarqueeRanking = computed(() => state.value.autoScroll && restRankin
                     class="avatar-circle"
                   >
                     <img
-                      v-if="item.uface"
+                      v-if="canShowAvatar(item.uface)"
                       :src="item.uface"
+                      referrerpolicy="no-referrer"
                       alt=""
                       class="avatar-img"
+                      @error="markAvatarFailed(item.uface)"
                     >
                     <span v-else>{{ getAvatarInitial(item.uname) }}</span>
                   </div>
@@ -652,7 +749,7 @@ const shouldMarqueeRanking = computed(() => state.value.autoScroll && restRankin
     transform: translateY(0);
   }
   85%, 100% {
-    transform: translateY(-28%);
+    transform: translateY(var(--scroll-distance, 0px));
   }
 }
 

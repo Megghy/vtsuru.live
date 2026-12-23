@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useIntervalFn } from '@vueuse/core'
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { useAccount } from '@/api/account'
@@ -11,10 +11,10 @@ import ObsSyncedLyricRenderer, {
   type ObsLyricSongInfo,
 } from '@/apps/obs/components/request/ObsSyncedLyricRenderer.vue'
 import { useMusicRequestObsView } from '@/apps/obs/components/request/useMusicRequestObsView'
-import type { ObsLyricContentConfig, ObsTextAlign, ObsWidgetConfig } from '@/apps/obs/core/obsWidgetConfig'
+import type { ObsLyricContentConfig, ObsWidgetConfig } from '@/apps/obs/core/obsWidgetConfig'
 import { useObsPlaybackProgress } from '@/apps/obs/core/useObsPlaybackProgress'
+import { useObsLyricQueryAlign, useObsSyncedLyric } from '@/apps/obs/core/useObsSyncedLyric'
 import { useObsWidgetRuntimeConfig } from '@/apps/obs/core/useObsWidgetConfig'
-import { fetchUnifiedSyncedLyric, type SyncedLyricLine } from '@/domains/music/lyric'
 import { useObsRealtimeSync } from '@/domains/obs/useObsRealtimeSync'
 import { firstQueryValue, parsePositiveId } from '@/shared/obs/obsUrl'
 
@@ -55,11 +55,7 @@ const targetUserId = computed(
   () => parsePositiveId(currentId.value) || (account.value.id > 0 ? String(account.value.id) : ''),
 )
 
-const queryAlign = computed<ObsTextAlign | undefined>(() => {
-  const a = firstQueryValue(route.query.align).trim().toLowerCase()
-  if (a === 'left' || a === 'center' || a === 'right') return a
-  return undefined
-})
+const queryAlign = useObsLyricQueryAlign()
 
 const { config } = useObsWidgetRuntimeConfig<ObsLyricContentConfig>({
   moduleId: 'music-request-lyric',
@@ -129,9 +125,6 @@ on<PlaybackSyncState>('PlaybackState', (payload) => {
   playback.applyPlaybackState(payload)
 })
 
-const lyricCache = new Map<string, SyncedLyricLine[]>()
-const lyricLines = ref<SyncedLyricLine[]>([])
-const isLoadingLyric = ref(false)
 const nowMs = ref(Date.now())
 
 useIntervalFn(
@@ -197,45 +190,22 @@ const activeLyricKey = computed(() => {
   return `${track.platform ?? ''}::${track.sourceId}::${track.songName}::${track.authorText}`
 })
 
-watch(
-  [activeLyricKey, isDemoMode],
-  async ([key, demo]) => {
-    if (demo || !key) {
-      lyricLines.value = []
-      isLoadingLyric.value = false
-      return
-    }
-    const cached = lyricCache.get(key)
-    if (cached) {
-      lyricLines.value = cached
-      isLoadingLyric.value = false
-      return
-    }
+const { lyricLines, isLoadingLyric } = useObsSyncedLyric({
+  key: activeLyricKey,
+  disabled: isDemoMode,
+  getParams: () => {
     const track = activeTrackMeta.value
-    if (!track) return
-    lyricLines.value = []
-    isLoadingLyric.value = true
-    try {
-      const res = await fetchUnifiedSyncedLyric({
-        platform: track.platform,
-        sourceId: track.sourceId || undefined,
-        id: track.id,
-        name: track.songName,
-        artist: track.authorText || undefined,
-        durationMs: track.durationMs || undefined,
-      })
-      lyricCache.set(key, res.lines)
-      if (activeLyricKey.value === key) {
-        lyricLines.value = res.lines
-      }
-    } finally {
-      if (activeLyricKey.value === key) {
-        isLoadingLyric.value = false
-      }
+    if (!track) return null
+    return {
+      platform: track.platform,
+      sourceId: track.sourceId || undefined,
+      id: track.id,
+      name: track.songName,
+      artist: track.authorText || undefined,
+      durationMs: track.durationMs || undefined,
     }
   },
-  { immediate: true },
-)
+})
 
 const playbackPositionMs = computed(() => {
   if (isDemoMode.value) {
@@ -255,7 +225,7 @@ const elapsedMs = computed(() => {
   if (!track) return 0
   const sync = matchedPlaybackSync.value
   const extraOffset = config.value.content.offsetMs + queryOffsetMs.value
-  const effectiveOffset = (sync?.lyricOffsetMs ?? track.lyricOffsetMs) + extraOffset
+  const effectiveOffset = (sync ? sync.lyricOffsetMs || track.lyricOffsetMs : track.lyricOffsetMs) + extraOffset
   return Math.max(0, playbackPositionMs.value + effectiveOffset)
 })
 

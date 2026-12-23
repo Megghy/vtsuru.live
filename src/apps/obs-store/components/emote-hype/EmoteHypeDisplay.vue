@@ -58,11 +58,15 @@ const canvasRef = ref<HTMLCanvasElement | null>(null)
 
 const heat = ref(0)
 const feverActive = ref(false)
-const pulseTick = ref(0)
+const hasActiveParticles = ref(false)
 
 const showMeter = computed(() => state.value.mode === 'combo' || state.value.mode === 'meter')
 const showFountain = computed(() => state.value.mode === 'combo' || state.value.mode === 'fountain')
-const displayPercent = computed(() => Math.min(100, Math.max(0, Math.round(heat.value))))
+const rawPercent = computed(() => Math.min(100, Math.max(0, heat.value)))
+const displayPercent = computed(() => Math.round(rawPercent.value))
+const showFountainIdleHint = computed(
+  () => props.inlineMode && state.value.mode === 'fountain' && !feverActive.value && !hasActiveParticles.value,
+)
 
 const particles: CanvasParticle[] = []
 const imageCache = new Map<string, CachedImageEntry>()
@@ -82,7 +86,6 @@ function getCachedImage(url: string): CachedImageEntry {
     if (firstKey) imageCache.delete(firstKey)
   }
   const img = new Image()
-  img.crossOrigin = 'anonymous'
   const entry: CachedImageEntry = { img, ready: false, failed: false }
   img.onload = () => {
     entry.ready = true
@@ -114,16 +117,17 @@ function syncCanvasSize() {
 }
 
 function pushParticle(particle: CanvasParticle) {
-  const cap = Math.max(12, Math.min(160, state.value.maxParticles || 64))
+  const cap = Math.max(12, Math.min(160, state.value.maxParticles ?? 64))
   if (particles.length >= cap) {
     particles.splice(0, particles.length - cap + 1)
   }
   particles.push(particle)
+  hasActiveParticles.value = true
 }
 
 function spawnFountainItems(items: FountainBurstItem[]) {
   if (!showFountain.value || !items.length) return
-  const baseScale = Math.max(0.6, Math.min(1.8, state.value.particleScale || 1))
+  const baseScale = Math.max(0.6, Math.min(1.8, state.value.particleScale ?? 1))
   const originY = state.value.mode === 'combo' ? canvasHeight - 54 : canvasHeight - 16
   for (const item of items) {
     if (item.kind === 'image') {
@@ -173,6 +177,27 @@ function spawnFeverSparks(count = 26) {
   }
 }
 
+function clearCanvas() {
+  const ctx = canvasRef.value?.getContext('2d')
+  if (ctx) {
+    ctx.clearRect(0, 0, canvasWidth, canvasHeight)
+  }
+}
+
+function startLoop() {
+  if (rafId !== undefined) return
+  lastFrameTime = 0
+  rafId = requestAnimationFrame(renderLoop)
+}
+
+function stopLoop() {
+  if (rafId !== undefined) {
+    cancelAnimationFrame(rafId)
+    rafId = undefined
+  }
+  lastFrameTime = 0
+}
+
 function activateFever(extraParticles?: FountainBurstItem[]) {
   heat.value = 100
   feverActive.value = true
@@ -181,6 +206,7 @@ function activateFever(extraParticles?: FountainBurstItem[]) {
   if (extraParticles?.length) {
     spawnFountainItems(extraParticles)
   }
+  startLoop()
 }
 
 function handleAction(action: EmoteHypeAction) {
@@ -189,11 +215,15 @@ function handleAction(action: EmoteHypeAction) {
     feverActive.value = false
     feverUntil = 0
     particles.length = 0
+    hasActiveParticles.value = false
+    clearCanvas()
+    stopLoop()
     return
   }
 
   if (action.type === 'FOUNTAIN_BURST') {
     spawnFountainItems(action.particles)
+    if (particles.length > 0) startLoop()
     return
   }
 
@@ -206,7 +236,6 @@ function handleAction(action: EmoteHypeAction) {
     const prev = heat.value
     const next = Math.min(100, Math.max(0, prev + action.delta))
     heat.value = next
-    pulseTick.value++
     if (action.particles?.length) {
       spawnFountainItems(action.particles)
     }
@@ -214,6 +243,9 @@ function handleAction(action: EmoteHypeAction) {
       activateFever()
     } else if (action.isHot) {
       spawnFeverSparks(6)
+    }
+    if (heat.value > 0 || particles.length > 0 || feverActive.value) {
+      startLoop()
     }
   }
 }
@@ -246,11 +278,11 @@ function renderLoop(now: number) {
     if (now >= feverUntil) {
       feverActive.value = false
     } else if (now > feverUntil - 1600) {
-      const decay = Math.max(0, state.value.decayPerSec || 3.5)
+      const decay = Math.max(0, state.value.decayPerSec ?? 3.5)
       heat.value = Math.max(0, heat.value - decay * dt)
     }
   } else if (heat.value > 0) {
-    const decay = Math.max(0, state.value.decayPerSec || 3.5)
+    const decay = Math.max(0, state.value.decayPerSec ?? 3.5)
     heat.value = Math.max(0, heat.value - decay * dt)
   }
 
@@ -333,6 +365,14 @@ function renderLoop(now: number) {
     }
   }
 
+  hasActiveParticles.value = particles.length > 0
+
+  if (heat.value <= 0 && particles.length === 0 && !feverActive.value) {
+    rafId = undefined
+    lastFrameTime = 0
+    return
+  }
+
   rafId = requestAnimationFrame(renderLoop)
 }
 
@@ -343,11 +383,10 @@ onMounted(() => {
     resizeObserver.observe(rootRef.value)
   }
   disposeAction = onAction(handleAction)
-  rafId = requestAnimationFrame(renderLoop)
 })
 
 onUnmounted(() => {
-  if (rafId !== undefined) cancelAnimationFrame(rafId)
+  stopLoop()
   resizeObserver?.disconnect()
   disposeAction?.()
 })
@@ -401,7 +440,7 @@ onUnmounted(() => {
       <div class="hype-bar-track">
         <div
           class="hype-bar-fill"
-          :style="{ transform: `scaleX(${displayPercent / 100})` }"
+          :style="{ transform: `scaleX(${rawPercent / 100})` }"
         />
         <div
           class="hype-bar-ticks"
@@ -428,6 +467,14 @@ onUnmounted(() => {
         </span>
         <span class="hype-scale-hint">100% 触发高能</span>
       </div>
+    </div>
+
+    <div
+      v-else-if="showFountainIdleHint"
+      class="hype-fountain-idle"
+    >
+      <Sparkles class="size-4 opacity-70" />
+      <span>喷泉待机中</span>
     </div>
   </div>
 </template>
@@ -678,5 +725,18 @@ onUnmounted(() => {
 .no-shadow .hype-meter-card {
   box-shadow: none !important;
   text-shadow: none !important;
+}
+
+.hype-fountain-idle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: 1px dashed rgba(148, 163, 184, 0.45);
+  background: rgba(15, 23, 42, 0.48);
+  color: #e2e8f0;
+  font-size: 12px;
+  margin: auto;
 }
 </style>

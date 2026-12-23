@@ -17,6 +17,26 @@ import SemanticMessageList from './SemanticMessageList.vue'
 import TextMessage from './TextMessage.vue'
 import Ticker from './Ticker.vue'
 
+let previewScopeSeq = 0
+
+function scopePreviewCss(rawCss, scopeId) {
+  if (!rawCss || !rawCss.trim()) return ''
+  const hoisted = []
+  const bodyLines = []
+  for (const line of rawCss.split('\n')) {
+    const trimmed = line.trim()
+    if (/^@import\b[^;{]*;\s*$/i.test(trimmed) || /^@layer\b[^;{]*;\s*$/i.test(trimmed)) {
+      hoisted.push(trimmed)
+    } else {
+      bodyLines.push(line)
+    }
+  }
+  const body = bodyLines.join('\n').trim()
+  const prefix = hoisted.length > 0 ? `${hoisted.join('\n')}\n` : ''
+  if (!body) return prefix
+  return `${prefix}@scope ([data-danmuji-scope="${scopeId}"]) {\n${body}\n}`
+}
+
 export default defineComponent({
   name: 'ChatRenderer',
   mixins: [messageScroll, messageMerge, messageQueue],
@@ -44,8 +64,13 @@ export default defineComponent({
       type: String,
       default: '',
     },
+    preview: {
+      type: Boolean,
+      default: false,
+    },
   },
   data() {
+    const scopeId = `danmuji-preview-${++previewScopeSeq}`
     return {
       MESSAGE_TYPE_TEXT: constants.MESSAGE_TYPE_TEXT,
       MESSAGE_TYPE_GIFT: constants.MESSAGE_TYPE_GIFT,
@@ -76,6 +101,11 @@ export default defineComponent({
 
       customStyleElement: null,
       expiryTimer: null,
+      previewScopeId: scopeId,
+      disposed: false,
+      flushing: false,
+      flushPending: false,
+      clearVersion: 0,
     }
   },
   computed: {
@@ -126,6 +156,7 @@ export default defineComponent({
     this.scrollToBottom()
   },
   beforeUnmount() {
+    this.disposed = true
     window.clearInterval(this.expiryTimer)
     if (this.emitSmoothedMessageTimerId) {
       window.clearTimeout(this.emitSmoothedMessageTimerId)
@@ -137,6 +168,7 @@ export default defineComponent({
     this.smoothedMessageQueue = []
     this.messagesBuffer = []
     this.customStyleElement?.remove()
+    this.customStyleElement = null
   },
   methods: {
     getGiftShowContent(message) {
@@ -154,11 +186,15 @@ export default defineComponent({
       this.enqueueMessages(messages)
     },
     setCss(css) {
+      if (this.disposed) return
       if (!this.customStyleElement) {
         this.customStyleElement = document.createElement('style')
+        if (this.preview) {
+          this.customStyleElement.dataset.danmujiPreview = this.previewScopeId
+        }
         document.head.appendChild(this.customStyleElement)
       }
-      this.customStyleElement.textContent = css
+      this.customStyleElement.textContent = this.preview ? scopePreviewCss(css, this.previewScopeId) : css
     },
     // 从新到老迭代num条消息，注意会迭代smoothedMessageQueue，不会迭代paidMessages
     *iterRecentMessages(num, onlyCountAddMessages = true) {
@@ -201,6 +237,8 @@ export default defineComponent({
       )
     },
     clearMessages() {
+      this.clearVersion++
+      this.flushPending = false
       this.resetSmoothScroll()
       if (this.emitSmoothedMessageTimerId) {
         window.clearTimeout(this.emitSmoothedMessageTimerId)
@@ -265,6 +303,7 @@ export default defineComponent({
 
       if (
         message.type === constants.MESSAGE_TYPE_SUPER_CHAT ||
+        message.type === constants.MESSAGE_TYPE_MEMBER ||
         (message.type === constants.MESSAGE_TYPE_GIFT && message.price >= this.appearance.pinnedMinPrice)
       ) {
         this.paidMessages.unshift(cloneDeep(message))
@@ -333,34 +372,56 @@ export default defineComponent({
     },
 
     async flushMessagesBuffer() {
-      if (this.messagesBuffer.length <= 0) {
+      if (this.flushing) {
+        this.flushPending = true
         return
       }
-      if (!this.canScrollToBottomOrTimedOut()) {
-        if (this.messagesBuffer.length > this.maxNumber) {
-          // 未显示消息数 > 最大可显示数，丢弃
-          this.messagesBuffer.splice(0, this.messagesBuffer.length - this.maxNumber)
-        }
-        return
-      }
+      this.flushing = true
+      try {
+        do {
+          this.flushPending = false
+          if (this.disposed || this.messagesBuffer.length <= 0) {
+            break
+          }
+          if (!this.canScrollToBottomOrTimedOut()) {
+            if (this.messagesBuffer.length > this.maxNumber) {
+              // 未显示消息数 > 最大可显示数，丢弃
+              this.messagesBuffer.splice(0, this.messagesBuffer.length - this.maxNumber)
+            }
+            break
+          }
 
-      const removeNum = Math.max(this.messages.length + this.messagesBuffer.length - this.maxNumber, 0)
-      if (removeNum > 0) {
-        this.messages.splice(0, removeNum)
-        // 防止同时添加和删除项目时所有的项目重新渲染 https://github.com/vuejs/vue/issues/6857
-        await this.$nextTick()
-      }
+          const currentClearVersion = this.clearVersion
+          if (this.messagesBuffer.length > this.maxNumber) {
+            this.messagesBuffer.splice(0, this.messagesBuffer.length - this.maxNumber)
+          }
+          const removeNum = Math.max(this.messages.length + this.messagesBuffer.length - this.maxNumber, 0)
+          if (removeNum > 0) {
+            this.messages.splice(0, removeNum)
+            // 防止同时添加和删除项目时所有的项目重新渲染 https://github.com/vuejs/vue/issues/6857
+            await this.$nextTick()
+            if (this.disposed || this.clearVersion !== currentClearVersion) {
+              break
+            }
+          }
 
-      const refs = this.scrollRefs()
-      if (!refs) return
-      this.preinsertHeight = refs.items.clientHeight
-      for (const message of this.messagesBuffer) {
-        this.messages.push(message)
+          const refs = this.scrollRefs()
+          if (!refs || this.messagesBuffer.length <= 0) break
+          this.preinsertHeight = refs.items.clientHeight
+          for (const message of this.messagesBuffer) {
+            this.messages.push(message)
+          }
+          this.messagesBuffer = []
+          // 等items高度变化
+          await this.$nextTick()
+          if (this.disposed || this.clearVersion !== currentClearVersion) {
+            break
+          }
+          this.showNewMessages()
+        } while (this.flushPending && this.messagesBuffer.length > 0 && !this.disposed)
+      } finally {
+        this.flushing = false
       }
-      this.messagesBuffer = []
-      // 等items高度变化
-      await this.$nextTick()
-      this.showNewMessages()
     },
   },
 })
@@ -371,6 +432,7 @@ export default defineComponent({
   <yt-live-chat-renderer
     v-if="renderMode === 'youtube'"
     class="style-scope yt-live-chat-app"
+    :data-danmuji-scope="preview ? previewScopeId : undefined"
     style="--scrollbar-width: 11px"
     hide-timestamps
     @mousemove="refreshCantScrollStartTime"
@@ -461,19 +523,16 @@ export default defineComponent({
   <div
     v-else-if="renderMode === 'semantic'"
     class="vtsuru-danmuji-root w-full h-full overflow-hidden flex flex-col"
+    :data-danmuji-scope="preview ? previewScopeId : undefined"
     :data-preset="appearance.preset"
     @mousemove="refreshCantScrollStartTime"
   >
     <SemanticMessageList
-      :messages="displayMessages"
       :paid-messages="paidMessages"
       :appearance="appearance"
-      :show-gift-name="showGiftName"
-      :get-show-content-parts="getShowContentParts"
       :get-show-content="getShowContent"
       :get-show-author-name="getShowAuthorName"
       :get-gift-show-content="(msg) => getGiftShowContent(msg)"
-      :get-gift-show-name-and-num="getGiftShowNameAndNum"
     >
       <div
         id="item-scroller"
@@ -519,6 +578,7 @@ export default defineComponent({
   <div
     v-else
     class="laplace-chat w-full h-full overflow-hidden flex flex-col"
+    :data-danmuji-scope="preview ? previewScopeId : undefined"
     :data-preset="appearance.preset"
     @mousemove="refreshCantScrollStartTime"
   >

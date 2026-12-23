@@ -1,18 +1,19 @@
 <script setup lang="ts">
-import { Dices, History, ListPlus, Music2, RefreshCw, RotateCcw, Trash2 } from 'lucide-vue-next'
+import { AlertTriangle, Dices, History, ListPlus, Music2, RefreshCw, RotateCcw, Trash2 } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
 import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
 import { postApiLiveRequestAdd } from '@/api/generated/live-request/live-request'
+import { FunctionTypes } from '@/api/generated/model'
 import { getApiSongListGet } from '@/api/generated/song-list/song-list'
 import { OBS_ACCENT_PRESETS, OBS_WIDGET_THEME_OPTIONS } from '@/apps/obs-store/components/shared/theme'
 import type { ObsWidgetTheme } from '@/apps/obs-store/components/shared/theme'
 import ObsWidgetWorkbench from '@/apps/obs-store/components/store/ObsWidgetWorkbench.vue'
-import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
+import { useObsBridge, useObsChannelParam } from '@/apps/obs-store/sync'
 import GoogleFontPicker from '@/shared/components/GoogleFontPicker.vue'
 import { SYSTEM_CHINESE_FONT_OPTIONS } from '@/shared/questionDisplayPresets'
+import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { ColorPicker } from '@/shared/ui/color-picker'
@@ -22,6 +23,8 @@ import { NumberField } from '@/shared/ui/number-field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
+import { formatUserError } from '@/shared/utils'
 
 import SongPickerDisplay from './SongPickerDisplay.vue'
 import {
@@ -37,28 +40,17 @@ import type { PickerSongItem, SongPickerAction, SongPickerMode, SongPickerState 
 const ALL_VALUE = '__all__'
 
 const props = defineProps<{ channelId?: string }>()
-const route = useRoute()
 const account = useAccount()
 
-const channelId = ref(resolveObsSyncChannel(props.channelId ?? route.query.channel))
+const channelId = useObsChannelParam(() => props.channelId)
 
-watch(
-  () => props.channelId,
-  (val) => {
-    if (val) channelId.value = resolveObsSyncChannel(val)
-  },
-)
+const isSongListEnabled = computed(() => {
+  const list = account.value.settings?.enableFunctions
+  if (!Array.isArray(list)) return true
+  return list.includes(FunctionTypes.SongList)
+})
 
-watch(
-  () => route.query.channel,
-  (val) => {
-    if (!props.channelId && val) {
-      channelId.value = resolveObsSyncChannel(val)
-    }
-  },
-)
-
-const { state, updateState, sendAction, currentHash, isSyncing, lastSyncError, hasPendingChanges, retry } =
+const { state, updateState, updateStateDebounced, sendAction, currentHash, isSyncing, lastSyncError, hasPendingChanges, retry } =
   useObsBridge<SongPickerState, SongPickerAction>({
     componentId: 'song-picker',
     channelId,
@@ -73,22 +65,26 @@ const queuingSongName = ref<string | null>(null)
 async function pushSongToLiveQueue(songName: string) {
   const name = songName.trim()
   if (!name || queuingSongName.value) return
+  if (name.length > 30) {
+    toast.warning('曲名超过 30 字上限，请精简后再加入待唱队列')
+    return
+  }
   queuingSongName.value = name
   try {
     const res = await postApiLiveRequestAdd({ name })
     if (res.code === 200) {
       toast.success(`已将「${name}」加入待唱队列`)
     } else {
-      toast.error(`加入待唱队列失败：${res.message || '未知错误'}`)
+      toast.error(formatUserError('加入待唱队列失败', res.message))
     }
   } catch (err) {
-    toast.error(`加入待唱队列失败：${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('加入待唱队列失败', err))
   } finally {
     queuingSongName.value = null
   }
 }
 
-async function fetchOwnSongs() {
+async function fetchOwnSongs(notifyObs = false) {
   const uid = account.value.id
   if (!uid) return
   isLoadingSongs.value = true
@@ -96,6 +92,10 @@ async function fetchOwnSongs() {
     const res = await getApiSongListGet({ id: String(uid) })
     if (res.code === 200 && Array.isArray(res.data)) {
       remoteSongs.value = res.data.map(normalizeSongModel)
+    }
+    if (notifyObs) {
+      sendAction({ type: 'REFRESH' })
+      toast.success('已刷新歌单并通知 OBS 画面')
     }
   } catch {
     toast.error('加载站内歌单失败')
@@ -216,6 +216,17 @@ function handleClearHistory() {
         </ToggleGroup>
       </FormField>
 
+      <Alert
+        v-if="!isSongListEnabled"
+        variant="warning"
+        size="sm"
+      >
+        <AlertTriangle class="size-4" />
+        <AlertDescription>
+          当前账号未开启「歌单」公开功能，OBS 匿名端将无法读取站内歌单，请在功能设置中开启。
+        </AlertDescription>
+      </Alert>
+
       <!-- 曲库状态与池子筛选 -->
       <div class="rounded-md border border-border bg-card p-3 space-y-2.5">
         <div class="flex-between gap-2">
@@ -236,7 +247,7 @@ function handleClearHistory() {
             size="xs"
             :disabled="isLoadingSongs || state.useDemoSongs"
             class="gap-1"
-            @click="fetchOwnSongs"
+            @click="fetchOwnSongs(true)"
           >
             <RefreshCw
               class="size-3"
@@ -382,16 +393,18 @@ function handleClearHistory() {
                 <span class="text-[11px] text-muted-foreground truncate max-w-[100px]">
                   {{ item.author || '未知歌手' }}
                 </span>
-                <Button
-                  size="icon-xs"
-                  variant="ghost"
-                  class="text-muted-foreground hover:text-primary"
-                  :loading="queuingSongName === item.name"
-                  title="加入待唱队列"
-                  @click="pushSongToLiveQueue(item.name)"
-                >
-                  <ListPlus class="size-3" />
-                </Button>
+                <SimpleTooltip content="加入待唱队列">
+                  <Button
+                    size="icon-xs"
+                    variant="ghost"
+                    class="text-muted-foreground hover:text-primary"
+                    :loading="queuingSongName === item.name"
+                    aria-label="加入待唱队列"
+                    @click="pushSongToLiveQueue(item.name)"
+                  >
+                    <ListPlus class="size-3" />
+                  </Button>
+                </SimpleTooltip>
               </div>
             </div>
           </div>
@@ -409,6 +422,7 @@ function handleClearHistory() {
     <template #preview>
       <SongPickerDisplay
         :channel-id="channelId"
+        :user-id="account.id"
         :inline-mode="true"
       />
     </template>
@@ -416,13 +430,13 @@ function handleClearHistory() {
     <template #settings>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         <FormField
-          label="挂件标题"
+          label="组件标题"
           class="min-w-0"
         >
           <Input
             :model-value="state.title"
             placeholder="例如：歌单曲库"
-            @update:model-value="updateState({ title: String($event) })"
+            @update:model-value="updateStateDebounced({ title: String($event) })"
           />
         </FormField>
 
@@ -437,7 +451,7 @@ function handleClearHistory() {
             :max="3"
             :step="0.25"
             class="w-full"
-            @update:model-value="updateState({ scrollSpeed: Math.min(3, Math.max(0.5, Number($event) || 1)) })"
+            @update:model-value="updateStateDebounced({ scrollSpeed: Math.min(3, Math.max(0.5, Number($event) || 1)) })"
           />
         </FormField>
 
@@ -451,7 +465,7 @@ function handleClearHistory() {
             :min="0"
             :max="20"
             class="w-full"
-            @update:model-value="updateState({ avoidRecentCount: Math.min(20, Math.max(0, Number($event) || 0)) })"
+            @update:model-value="updateStateDebounced({ avoidRecentCount: Math.min(20, Math.max(0, Number($event) || 0)) })"
           />
         </FormField>
 

@@ -5,9 +5,9 @@ import type { ObsComponentDefinition } from '../types'
 export const wheelComponent: ObsComponentDefinition = {
   id: 'wheel',
   name: '直播大转盘',
-  shortDescription: '物理阻尼 Canvas 大转盘，支持权重配置、预设切换与跨端同步开奖动效',
+  shortDescription: '物理阻尼大转盘，支持权重配置、预设切换与跨端同步开奖动效',
   description:
-    '为直播惩罚、歌回盲抽、粉丝福利打造的物理阻尼大转盘。无需新建后端表，直接通过平台同步通道将控制台开奖结果与阻尼动画实时同步至 OBS 浏览器源。',
+    '用于直播惩罚、歌回盲抽与福利抽奖的大转盘组件。控制端先抽取结果再广播目标角度，将开奖结果与减速动画实时同步至 OBS 源链接。',
   category: 'interactive',
   status: 'ready',
   tags: ['大转盘', '互动惩罚', '盲抽', '概率权重', '实时同步'],
@@ -22,10 +22,10 @@ export const wheelComponent: ObsComponentDefinition = {
     { width: 360, height: 420, label: '紧凑悬浮 (360×420 px)' },
   ],
   features: [
-    '高精度 HiDPI Canvas 绘制，支持按概率权重比例或等分绘制扇区',
-    '四次方物理阻尼缓动曲线与过界震颤指针 + Web Audio 合成拨片音效',
-    '控制台先抽取结果再广播目标角度，确保控制台与 OBS 画面 100% 停在同一选项',
-    '内置惩罚大转盘、歌回盲抽、舰长福利三种预设，支持自由增删选项与配色',
+    '高清绘制转盘，支持按权重比例或等分绘制扇区',
+    '内置平滑减速缓动、过界指针震颤与合成拨片音效',
+    '控制台先抽取结果再广播目标角度，确保控制台与 OBS 画面停在同一选项',
+    '内置整活惩罚转盘、歌回随机盲抽、福利抽奖转盘 3 种预设，支持自由增删选项与配色',
   ],
   version: '1.0.0',
   manageComponent: async () => import('@/apps/obs-store/components/wheel/WheelViewer.vue'),

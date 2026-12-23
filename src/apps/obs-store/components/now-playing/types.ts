@@ -94,58 +94,13 @@ export const DEFAULT_NOW_PLAYING_STATE: NowPlayingState = {
   requester: '星野观众',
   durationSec: 260,
   elapsedSec: 0,
-  startedAt: Date.now(),
+  startedAt: 0,
   isPlaying: true,
   loopPlayback: true,
   lyricsText: SAMPLE_LYRICS,
   showRequester: true,
   showProgress: true,
   showVisualizer: true,
-}
-
-const LRC_TIME_RE = /^\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]\s*(.*)$/
-
-/**
- * 解析 LRC 时间轴歌词或普通多行文本。
- * 若不含时间戳，则按总时长均匀分配每行时间点。
- */
-export function parseLyrics(raw: string, durationSec: number): ParsedLyricLine[] {
-  const lines = raw
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-
-  if (!lines.length) return []
-
-  const timed: ParsedLyricLine[] = []
-  const plain: string[] = []
-
-  for (const line of lines) {
-    const match = LRC_TIME_RE.exec(line)
-    if (match) {
-      const minutes = Number(match[1])
-      const seconds = Number(match[2])
-      const fracRaw = match[3] ?? '0'
-      const frac = Number(fracRaw.padEnd(3, '0')) / 1000
-      const text = match[4].trim()
-      if (text) {
-        timed.push({ timeSec: minutes * 60 + seconds + frac, text })
-      }
-    } else if (!/^\[[a-zA-Z]+:.*\]$/.test(line)) {
-      plain.push(line)
-    }
-  }
-
-  if (timed.length > 0) {
-    return timed.toSorted((a, b) => a.timeSec - b.timeSec)
-  }
-
-  const safeDuration = Math.max(plain.length * 4, durationSec || plain.length * 4)
-  const step = Math.min(8, safeDuration / plain.length)
-  return plain.map((text, index) => ({
-    timeSec: Number((index * step).toFixed(2)),
-    text,
-  }))
 }
 
 export function computeElapsedSec(state: NowPlayingState, nowMs: number): number {

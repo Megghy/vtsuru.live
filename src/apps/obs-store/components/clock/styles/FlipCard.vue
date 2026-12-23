@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { onUnmounted, ref, watch } from 'vue'
 
 const props = defineProps<{
   value: string | number
@@ -11,6 +11,23 @@ const frontVal = ref(String(props.value))
 const backVal = ref(String(props.value))
 const isFlipping = ref(false)
 let flipTimer: ReturnType<typeof setTimeout> | null = null
+let rafId1: number | null = null
+let rafId2: number | null = null
+
+function clearPendingAnimation() {
+  if (flipTimer !== null) {
+    clearTimeout(flipTimer)
+    flipTimer = null
+  }
+  if (rafId1 !== null) {
+    cancelAnimationFrame(rafId1)
+    rafId1 = null
+  }
+  if (rafId2 !== null) {
+    cancelAnimationFrame(rafId2)
+    rafId2 = null
+  }
+}
 
 watch(
   () => props.value,
@@ -18,18 +35,17 @@ watch(
     const nextStr = String(newVal)
     if (nextStr === backVal.value && !isFlipping.value) return
 
-    if (flipTimer) {
-      clearTimeout(flipTimer)
-      flipTimer = null
-    }
+    clearPendingAnimation()
 
     frontVal.value = backVal.value
     backVal.value = nextStr
     isFlipping.value = false
 
     // 双 requestAnimationFrame 确保 Vue 响应式状态与 CSS 动画重置生效
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
+    rafId1 = requestAnimationFrame(() => {
+      rafId1 = null
+      rafId2 = requestAnimationFrame(() => {
+        rafId2 = null
         isFlipping.value = true
         // 动画时长 520ms，结束后重置状态
         flipTimer = setTimeout(() => {
@@ -41,6 +57,8 @@ watch(
     })
   },
 )
+
+onUnmounted(clearPendingAnimation)
 </script>
 
 <template>
@@ -121,7 +139,7 @@ watch(
   height: 84px;
   perspective: 600px;
   border-radius: 8px;
-  background: var(--user-bg, #141417);
+  background-color: var(--resolved-bg, #141417);
   box-shadow:
     0 10px 24px rgba(0, 0, 0, 0.6),
     0 2px 6px rgba(0, 0, 0, 0.4);
@@ -133,7 +151,7 @@ watch(
   left: 0;
   right: 0;
   overflow: hidden;
-  background: var(--user-bg, #141417);
+  background-color: var(--resolved-bg, #141417);
   box-sizing: border-box;
 }
 

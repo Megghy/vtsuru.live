@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useIntervalFn } from '@vueuse/core'
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 
 import type { PlaybackSyncState } from '@/api/generated/model'
 import ObsListRenderer from '@/apps/obs/components/list/ObsListRenderer.vue'
@@ -11,7 +11,7 @@ import { getObsListDemoData } from '@/apps/obs/core/obsDemoData'
 import type { ObsListContentConfig, ObsWidgetConfig } from '@/apps/obs/core/obsWidgetConfig'
 import { useObsListPage } from '@/apps/obs/core/useObsListPage'
 import { useObsPlaybackProgress } from '@/apps/obs/core/useObsPlaybackProgress'
-import { fetchUnifiedSyncedLyric, type SyncedLyricLine } from '@/domains/music/lyric'
+import { useObsSyncedLyric } from '@/apps/obs/core/useObsSyncedLyric'
 import { useObsRealtimeSync } from '@/domains/obs/useObsRealtimeSync'
 
 const props = withDefaults(
@@ -60,19 +60,7 @@ on<PlaybackSyncState>('PlaybackState', (payload) => {
   playback.applyPlaybackState(payload)
 })
 
-const lyricCache = new Map<string, SyncedLyricLine[]>()
-const lyricLines = ref<SyncedLyricLine[]>([])
 const nowMs = ref(Date.now())
-
-useIntervalFn(
-  () => {
-    if (playback.playbackState.value?.isPlaying && lyricLines.value.length > 0) {
-      nowMs.value = Date.now()
-    }
-  },
-  250,
-  { immediate: true },
-)
 
 const activeLyricKey = computed(() => {
   if (props.demoMode || !config.value.content.showCurrentLyric) return ''
@@ -82,34 +70,29 @@ const activeLyricKey = computed(() => {
   return `${music.from ?? ''}::${sid}::${music.name}::${music.author?.join(' / ') ?? ''}`
 })
 
-watch(
-  activeLyricKey,
-  async (key) => {
-    if (!key) {
-      lyricLines.value = []
-      return
-    }
-    const cached = lyricCache.get(key)
-    if (cached) {
-      lyricLines.value = cached
-      return
-    }
+const { lyricLines } = useObsSyncedLyric({
+  key: activeLyricKey,
+  getParams: () => {
     const music = view.playing.value?.music
-    if (!music) return
-    lyricLines.value = []
-    const res = await fetchUnifiedSyncedLyric({
+    if (!music) return null
+    return {
       platform: music.from,
       sourceId: music.sourceId ?? undefined,
       id: music.id,
       name: music.name,
       artist: music.author?.join(' / '),
       durationMs: music.durationMs,
-    })
-    lyricCache.set(key, res.lines)
-    if (activeLyricKey.value === key) {
-      lyricLines.value = res.lines
     }
   },
+})
+
+useIntervalFn(
+  () => {
+    if (playback.playbackState.value?.isPlaying && lyricLines.value.length > 0) {
+      nowMs.value = Date.now()
+    }
+  },
+  250,
   { immediate: true },
 )
 
@@ -129,7 +112,7 @@ const currentLyricText = computed(() => {
         0,
         sync.positionMs +
           (sync.isPlaying ? Math.max(0, nowMs.value - playback.receivedAtMs.value) : 0) +
-          (sync.lyricOffsetMs ?? songOffset),
+          (sync.lyricOffsetMs || songOffset),
       )
     : Math.max(0, songOffset)
   let idx = 0

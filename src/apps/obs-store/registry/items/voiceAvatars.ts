@@ -4,13 +4,13 @@ import type { ObsComponentDefinition } from '../types'
 
 export const voiceAvatarsComponent: ObsComponentDefinition = {
   id: 'voice-avatars',
-  name: '极简连麦语音头像 (Voice Reactive Avatars)',
-  shortDescription: '支持最多 8 人连麦头像亮灯与弹性跳动，内置本机麦克风 VAD 实时音量检测同步 OBS',
+  name: '连麦语音头像',
+  shortDescription: '支持最多 8 人连麦头像亮灯与弹性跳动，内置本机麦克风音量检测并同步 OBS',
   description:
-    '低门槛多人连麦状态灯挂件。支持自由管理最多 8 位成员头像与专属强调色，内置 Web Audio API 实时麦克风语音活动检测（VAD）与点击模拟说话测试，说话时头像发光弹性上跳、静音时自动收拢变暗。',
+    '多人连麦状态灯组件。支持管理最多 8 位成员头像与专属强调色，内置本机麦克风实时音量检测与点击模拟说话测试，说话时头像发光并弹性上跳，静音时自动变暗收拢。',
   category: 'interactive',
   status: 'ready',
-  tags: ['连麦头像', '语音亮灯', 'VAD', '麦克风检测', '多人联动'],
+  tags: ['连麦头像', '语音亮灯', '麦克风检测', '多人联动'],
   icon: Mic,
   obsPath: '/obs-store/voice-avatars',
   requiresAccount: true,
@@ -22,10 +22,10 @@ export const voiceAvatarsComponent: ObsComponentDefinition = {
     { width: 420, height: 320, label: '多人网格 (420×320 px)' },
   ],
   features: [
-    '支持最多 8 位连麦成员槽位，自由定制昵称、头像图片与专属高亮色',
-    '内置本机麦克风 Web Audio API 实时 VAD 检测、灵敏度滑杆与音量条预览',
+    '支持最多 8 位连麦成员槽位，自由设置昵称、头像图片与专属高亮色',
+    '内置本机麦克风实时音量检测、灵敏度调节与音量条预览',
     '说话时触发发光描边、脉冲光环、弹性上跳与昵称底色点亮，支持隐藏静音成员',
-    '提供横排/竖排/网格布局、圆形/圆角方形头像、4 套视觉主题与自定义字体',
+    '提供横排、竖排、网格布局，圆形/圆角方形头像，4 套视觉主题与自定义字体',
   ],
   version: '1.0.0',
   manageComponent: async () => import('@/apps/obs-store/components/voice-avatars/VoiceAvatarsViewer.vue'),

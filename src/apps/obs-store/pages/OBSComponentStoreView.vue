@@ -50,6 +50,17 @@ const components = computed(() =>
   }),
 )
 
+const groupedComponents = computed(() =>
+  OBS_CATEGORIES.filter((cat) => cat.id !== 'all')
+    .map((meta) => ({
+      meta,
+      items: components.value.filter((item) => item.category === meta.id),
+    }))
+    .filter((group) => group.items.length > 0),
+)
+
+const showGroupedDirectory = computed(() => category.value === 'all' && groupedComponents.value.length > 1)
+
 const queryComponentId = computed(() => firstQueryValue(route.query.component || route.query.active).trim())
 
 const selectedComponent = computed(() => {
@@ -134,15 +145,15 @@ watch(
     class="min-h-[calc(100dvh-var(--vtsuru-header-height))] py-5 px-6 pb-7 box-border max-w-[1480px] mx-auto max-sm:py-3.5 max-sm:px-3 max-sm:pb-5.5"
   >
     <div
-      v-if="!isGuestPreview"
+      v-if="!isGuestPreview && !selectedComponent"
       class="mb-3 flex justify-end"
     >
       <AssistantTriggerButton
-        label="AI 配转盘/盲盒/目标"
+        label="AI 配置互动组件"
         tooltip="让 AI 直接设计大转盘奖池、盲盒价格表或目标进度并写入云端配置"
         prompt="请帮我设计并配置一个 OBS 互动组件（大转盘 wheel / 盲盒 mystery-box / 目标进度 goal），我的直播主题是："
         entity-type="obs_store"
-        entity-label="OBS 组件商店"
+        entity-label="OBS 组件库"
       />
     </div>
     <MotionContentSwap
@@ -198,21 +209,50 @@ watch(
           class="max-h-[64dvh] overflow-y-auto scrollbar-thin space-y-1"
           aria-label="选择组件"
         >
-          <Button
-            v-for="item in components"
-            :key="item.id"
-            :variant="selectedComponent.id === item.id ? 'secondary' : 'ghost'"
-            :aria-current="selectedComponent.id === item.id ? 'true' : undefined"
-            :disabled="!item.manageComponent || item.status === 'planned'"
-            class="w-full justify-start"
-            @click="openConfig(item)"
-          >
-            <component
-              :is="item.icon"
-              class="size-4 shrink-0"
-            />
-            <span class="truncate">{{ item.name }}</span>
-          </Button>
+          <template v-if="showGroupedDirectory">
+            <div
+              v-for="group in groupedComponents"
+              :key="group.meta.id"
+              class="space-y-1 pt-2 first:pt-0"
+            >
+              <div class="flex items-center justify-between px-2 pb-0.5 text-[11px] font-medium text-muted-foreground">
+                <span>{{ group.meta.name }}</span>
+                <span class="tabular-nums">{{ group.items.length }}</span>
+              </div>
+              <Button
+                v-for="item in group.items"
+                :key="item.id"
+                :variant="selectedComponent.id === item.id ? 'secondary' : 'ghost'"
+                :aria-current="selectedComponent.id === item.id ? 'true' : undefined"
+                :disabled="!item.manageComponent || item.status === 'planned'"
+                class="w-full justify-start"
+                @click="openConfig(item)"
+              >
+                <component
+                  :is="item.icon"
+                  class="size-4 shrink-0"
+                />
+                <span class="truncate">{{ item.name }}</span>
+              </Button>
+            </div>
+          </template>
+          <template v-else>
+            <Button
+              v-for="item in components"
+              :key="item.id"
+              :variant="selectedComponent.id === item.id ? 'secondary' : 'ghost'"
+              :aria-current="selectedComponent.id === item.id ? 'true' : undefined"
+              :disabled="!item.manageComponent || item.status === 'planned'"
+              class="w-full justify-start"
+              @click="openConfig(item)"
+            >
+              <component
+                :is="item.icon"
+                class="size-4 shrink-0"
+              />
+              <span class="truncate">{{ item.name }}</span>
+            </Button>
+          </template>
           <Empty
             v-if="!components.length"
             description="没有匹配的组件"
@@ -262,17 +302,58 @@ watch(
         class="flex-between gap-3 -mt-1 mb-3.5 text-xs text-muted-foreground max-sm:flex-col max-sm:items-start max-sm:gap-1"
       >
         <span class="text-foreground font-semibold">{{ components.length }} 个组件</span>
-        <span class="text-right max-sm:text-left">
-          {{
-            isGuestPreview
-              ? '免登录即可交互试玩，登录后可云端保存并复制专属 OBS 源链接'
-              : '点击卡片进入配置台，OBS 源链接可直接复制'
-          }}
+        <span
+          v-if="isGuestPreview"
+          class="text-right max-sm:text-left"
+        >
+          免登录即可交互试玩，登录后可云端保存并复制专属 OBS 源链接
         </span>
       </div>
 
       <div
-        v-if="components.length"
+        v-if="showGroupedDirectory"
+        class="space-y-7"
+      >
+        <section
+          v-for="group in groupedComponents"
+          :key="group.meta.id"
+          class="space-y-3"
+        >
+          <div class="flex flex-wrap items-baseline justify-between gap-2 pb-2 border-b border-border/75">
+            <div class="flex items-center gap-2 min-w-0">
+              <component
+                :is="group.meta.icon"
+                v-if="group.meta.icon"
+                class="size-4 text-brand shrink-0"
+              />
+              <h2 class="m-0 text-sm font-semibold text-foreground">
+                {{ group.meta.name }}
+              </h2>
+              <span class="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
+                {{ group.items.length }}
+              </span>
+            </div>
+            <span class="text-xs text-muted-foreground">
+              {{ group.meta.description }}
+            </span>
+          </div>
+
+          <div class="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-3.5 items-stretch max-sm:grid-cols-1">
+            <ObsComponentCard
+              v-for="item in group.items"
+              :key="item.id"
+              v-reveal="'card'"
+              :item="item"
+              :guest-preview="isGuestPreview"
+              @configure="openConfig"
+              @request-login="emit('requestLogin', $event)"
+            />
+          </div>
+        </section>
+      </div>
+
+      <div
+        v-else-if="components.length"
         class="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-3.5 items-stretch max-sm:grid-cols-1"
       >
         <ObsComponentCard

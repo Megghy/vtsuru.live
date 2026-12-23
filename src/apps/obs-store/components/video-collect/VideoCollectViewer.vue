@@ -1,19 +1,19 @@
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight, Clapperboard, Film, RefreshCw } from 'lucide-vue-next'
+import { AlertTriangle, ChevronLeft, ChevronRight, Clapperboard, Film, RefreshCw } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
 import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
-import { VideoStatus } from '@/api/generated/model'
+import { FunctionTypes, VideoStatus } from '@/api/generated/model'
 import type { ReponseVideoCollectVideo, ResponseVideoCollectModel } from '@/api/generated/model'
 import { getApiVideoCollectGet, getApiVideoCollectGetAll } from '@/api/generated/video-collect/video-collect'
 import { OBS_WIDGET_THEME_OPTIONS } from '@/apps/obs-store/components/shared/theme'
 import type { ObsWidgetTheme } from '@/apps/obs-store/components/shared/theme'
 import ObsWidgetWorkbench from '@/apps/obs-store/components/store/ObsWidgetWorkbench.vue'
-import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
+import { useObsBridge, useObsChannelParam } from '@/apps/obs-store/sync'
 import GoogleFontPicker from '@/shared/components/GoogleFontPicker.vue'
 import { SYSTEM_CHINESE_FONT_OPTIONS } from '@/shared/questionDisplayPresets'
+import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { ColorPicker } from '@/shared/ui/color-picker'
@@ -36,19 +36,17 @@ import type { VideoCollectAction, VideoCollectMode, VideoCollectState } from './
 import VideoCollectDisplay from './VideoCollectDisplay.vue'
 
 const props = defineProps<{ channelId?: string }>()
-const route = useRoute()
 const account = useAccount()
 
-const channelId = ref(resolveObsSyncChannel(props.channelId ?? route.query.channel))
+const channelId = useObsChannelParam(() => props.channelId)
 
-watch(
-  () => [props.channelId, route.query.channel] as const,
-  ([propVal, queryVal]) => {
-    channelId.value = resolveObsSyncChannel(propVal ?? queryVal)
-  },
-)
+const isVideoCollectEnabled = computed(() => {
+  const list = account.value.settings?.enableFunctions
+  if (!Array.isArray(list)) return true
+  return list.includes(FunctionTypes.VideoCollect)
+})
 
-const { state, updateState, sendAction, currentHash, isSyncing, lastSyncError, hasPendingChanges, retry } =
+const { state, updateState, updateStateDebounced, sendAction, currentHash, isSyncing, lastSyncError, hasPendingChanges, retry } =
   useObsBridge<VideoCollectState, VideoCollectAction>({
     componentId: 'video-collect',
     channelId,
@@ -58,10 +56,23 @@ const { state, updateState, sendAction, currentHash, isSyncing, lastSyncError, h
 
 const tables = ref<ResponseVideoCollectModel[]>([])
 const acceptedVideos = ref<ReponseVideoCollectVideo[]>([])
+const localSelectedTableId = ref('')
+const failedCovers = ref<Record<string, boolean>>({})
 const loadingData = ref(false)
 const sampleVideos = createSampleVideoCollectItems()
 let tableSeq = 0
 let detailSeq = 0
+
+function onCoverError(url: string) {
+  failedCovers.value = { ...failedCovers.value, [url]: true }
+}
+
+const effectiveSelectedTableId = computed(() => {
+  if (state.value.selectedTableId && tables.value.some((t) => t.id === state.value.selectedTableId)) {
+    return state.value.selectedTableId
+  }
+  return localSelectedTableId.value || tables.value[0]?.id || ''
+})
 
 async function loadTableDetail(tableId: string) {
   const seq = ++detailSeq
@@ -95,7 +106,7 @@ async function loadTables(notify = false) {
     const res = await getApiVideoCollectGetAll()
     if (seq !== tableSeq) return
     const raw = res.code === 200 && Array.isArray(res.data) ? res.data : []
-    tables.value = [...raw].sort(
+    tables.value = raw.toSorted(
       (a, b) =>
         Number(getVideoCollectLifecycleState(a) === 'finished') -
           Number(getVideoCollectLifecycleState(b) === 'finished') || b.createAt - a.createAt,
@@ -103,9 +114,8 @@ async function loadTables(notify = false) {
 
     const selectedExists = tables.value.some((t) => t.id === state.value.selectedTableId)
     const targetId = selectedExists ? state.value.selectedTableId : (tables.value[0]?.id ?? '')
-    if (targetId && targetId !== state.value.selectedTableId && account.value.id) {
-      updateState({ selectedTableId: targetId, currentIndex: 0, currentBvid: '' })
-    }
+    // 仅更新本地预览选中项，避免进入管理页时静默写库与重置播放序号
+    localSelectedTableId.value = targetId
     if (targetId) {
       await loadTableDetail(targetId)
     } else {
@@ -201,6 +211,17 @@ function formatTableOption(table: ResponseVideoCollectModel) {
         </Button>
       </div>
 
+      <Alert
+        v-if="!isVideoCollectEnabled"
+        variant="warning"
+        size="sm"
+      >
+        <AlertTriangle class="size-4" />
+        <AlertDescription>
+          当前账号未开启「视频征集」公开功能，OBS 匿名端将无法读取征集活动与投稿，请在功能设置中开启。
+        </AlertDescription>
+      </Alert>
+
       <FormField label="展示模式">
         <ToggleGroup
           type="single"
@@ -226,7 +247,7 @@ function formatTableOption(table: ResponseVideoCollectModel) {
           description="支持选择进行中与已结束的征集活动进行茶话会鉴赏"
         >
           <Select
-            :model-value="state.selectedTableId || tables[0]?.id || ''"
+            :model-value="effectiveSelectedTableId"
             :disabled="tables.length === 0"
             @update:model-value="(val) => handleSelectTable(String(val || ''))"
           >
@@ -304,11 +325,12 @@ function formatTableOption(table: ResponseVideoCollectModel) {
             >
               <div class="w-12 aspect-video rounded-sm overflow-hidden bg-muted shrink-0 flex-center">
                 <img
-                  v-if="item.video.cover"
+                  v-if="item.video.cover && !failedCovers[normalizeBiliCoverUrl(item.video.cover)]"
                   :src="normalizeBiliCoverUrl(item.video.cover)"
                   :alt="item.video.title"
                   referrerpolicy="no-referrer"
                   class="w-full h-full object-cover"
+                  @error="onCoverError(normalizeBiliCoverUrl(item.video.cover))"
                 />
                 <Film
                   v-else
@@ -354,7 +376,7 @@ function formatTableOption(table: ResponseVideoCollectModel) {
           <Input
             :model-value="state.manualTitle"
             placeholder="输入正在播放的视频标题"
-            @update:model-value="(val) => updateState({ manualTitle: String(val ?? '') })"
+            @update:model-value="(val) => updateStateDebounced({ manualTitle: String(val ?? '') })"
           />
         </FormField>
 
@@ -366,7 +388,7 @@ function formatTableOption(table: ResponseVideoCollectModel) {
             <Input
               :model-value="state.manualSender"
               placeholder="观众昵称"
-              @update:model-value="(val) => updateState({ manualSender: String(val ?? '') })"
+              @update:model-value="(val) => updateStateDebounced({ manualSender: String(val ?? '') })"
             />
           </FormField>
           <FormField
@@ -376,7 +398,7 @@ function formatTableOption(table: ResponseVideoCollectModel) {
             <Input
               :model-value="state.manualUpName"
               placeholder="原作者昵称"
-              @update:model-value="(val) => updateState({ manualUpName: String(val ?? '') })"
+              @update:model-value="(val) => updateStateDebounced({ manualUpName: String(val ?? '') })"
             />
           </FormField>
         </div>
@@ -385,7 +407,7 @@ function formatTableOption(table: ResponseVideoCollectModel) {
           <Input
             :model-value="state.manualMessage"
             placeholder="可选：观众推荐语"
-            @update:model-value="(val) => updateState({ manualMessage: String(val ?? '') })"
+            @update:model-value="(val) => updateStateDebounced({ manualMessage: String(val ?? '') })"
           />
         </FormField>
 
@@ -397,7 +419,7 @@ function formatTableOption(table: ResponseVideoCollectModel) {
             <Input
               :model-value="state.manualIndexLabel"
               placeholder="例如：3 / 24"
-              @update:model-value="(val) => updateState({ manualIndexLabel: String(val ?? '') })"
+              @update:model-value="(val) => updateStateDebounced({ manualIndexLabel: String(val ?? '') })"
             />
           </FormField>
           <FormField
@@ -407,7 +429,7 @@ function formatTableOption(table: ResponseVideoCollectModel) {
             <Input
               :model-value="state.manualDuration"
               placeholder="例如：03:42"
-              @update:model-value="(val) => updateState({ manualDuration: String(val ?? '') })"
+              @update:model-value="(val) => updateStateDebounced({ manualDuration: String(val ?? '') })"
             />
           </FormField>
         </div>
@@ -420,7 +442,7 @@ function formatTableOption(table: ResponseVideoCollectModel) {
             <Input
               :model-value="state.manualStartTime"
               placeholder="例如：01:30"
-              @update:model-value="(val) => updateState({ manualStartTime: String(val ?? '') })"
+              @update:model-value="(val) => updateStateDebounced({ manualStartTime: String(val ?? '') })"
             />
           </FormField>
           <FormField
@@ -430,7 +452,7 @@ function formatTableOption(table: ResponseVideoCollectModel) {
             <Input
               :model-value="state.manualCover"
               placeholder="https://..."
-              @update:model-value="(val) => updateState({ manualCover: String(val ?? '') })"
+              @update:model-value="(val) => updateStateDebounced({ manualCover: String(val ?? '') })"
             />
           </FormField>
         </div>
@@ -454,7 +476,7 @@ function formatTableOption(table: ResponseVideoCollectModel) {
           <Input
             :model-value="state.badgeLabel"
             placeholder="例如：正在鉴赏 / 茶话会"
-            @update:model-value="(val) => updateState({ badgeLabel: String(val ?? '') })"
+            @update:model-value="(val) => updateStateDebounced({ badgeLabel: String(val ?? '') })"
           />
         </FormField>
 

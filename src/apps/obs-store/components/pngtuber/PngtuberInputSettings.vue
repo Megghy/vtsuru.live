@@ -8,6 +8,12 @@ import { SettingRow } from '@/shared/ui/setting-row'
 defineProps<{ state: PngtuberState; disabled: boolean }>()
 const emit = defineEmits<{ change: [patch: Partial<PngtuberState>] }>()
 
+function onInputModeChange(val: unknown) {
+  if (val === 'microphone' || val === 'controller' || val === 'client' || val === 'obs') {
+    emit('change', { inputMode: val })
+  }
+}
+
 const fields = [
   { key: 'threshold', label: '开口阈值', min: 1, max: 100, step: 1 },
   { key: 'closeThreshold', label: '闭口阈值', min: 0, max: 100, step: 1 },
@@ -20,25 +26,23 @@ const fields = [
 
 <template>
   <div class="space-y-3">
-    <Select
-      :model-value="state.inputMode"
-      :disabled="disabled"
-      @update:model-value="emit('change', { inputMode: $event as any })"
-    >
-      <SelectTrigger class="w-full">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value="microphone">麦克风（各展示端独立采集）</SelectItem
-        >
-        <SelectItem value="controller">控制页麦克风（同步音量）</SelectItem
-        >
-        <SelectItem value="client">客户端麦克风</SelectItem
-        >
-        <SelectItem value="obs">OBS 音量（客户端连接）</SelectItem
-        >
-      </SelectContent>
-    </Select>
+    <FormField label="输入来源">
+      <Select
+        :model-value="state.inputMode"
+        :disabled="disabled"
+        @update:model-value="onInputModeChange"
+      >
+        <SelectTrigger class="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="microphone">麦克风（各展示端独立采集）</SelectItem>
+          <SelectItem value="controller">控制页麦克风（同步音量）</SelectItem>
+          <SelectItem value="client">客户端麦克风</SelectItem>
+          <SelectItem value="obs">OBS 音量（客户端连接）</SelectItem>
+        </SelectContent>
+      </Select>
+    </FormField>
 
     <Alert size="sm" class="bg-muted/40 border-muted">
       <AlertDescription class="text-muted-foreground m-0 leading-relaxed">

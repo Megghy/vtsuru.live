@@ -191,7 +191,7 @@ const manageRoute: RouteRecordRaw = {
       name: 'manage-obsStore',
       component: async () => import('@/apps/obs-store/pages/OBSComponentStoreView.vue'),
       meta: {
-        title: 'OBS组件库',
+        title: 'OBS 组件库',
         keepAlive: true,
         danmaku: true,
         pageWidth: 'xl',
@@ -202,7 +202,7 @@ const manageRoute: RouteRecordRaw = {
       name: 'manage-obsSceneEditor',
       component: async () => import('@/apps/obs-scene/pages/ObsSceneEditorView.vue'),
       meta: {
-        title: 'OBS场景编辑器',
+        title: 'OBS 场景编辑器',
         keepAlive: true,
         pageWidth: 'full',
       },

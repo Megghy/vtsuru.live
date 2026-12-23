@@ -43,6 +43,7 @@ export interface GiftBoardState {
   titleThanks: string
   titleGuards: string
   maxItems: number
+  minGiftYuan: number
   autoScroll: boolean
   showEmptySample: boolean
   showAvatar: boolean
@@ -132,6 +133,7 @@ export const DEFAULT_GIFT_BOARD_STATE: GiftBoardState = {
   titleThanks: '实时感谢流',
   titleGuards: '本场大航海',
   maxItems: 8,
+  minGiftYuan: 0,
   autoScroll: true,
   showEmptySample: true,
   showAvatar: true,

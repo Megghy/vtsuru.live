@@ -45,6 +45,12 @@ export interface ResponseAccountInfo {
   createAt: number
   isBiliVerified: boolean
   /** @nullable */
+  fansCount?: number | null
+  /** @nullable */
+  likeCount?: number | null
+  /** @nullable */
+  guardsCount?: number | null
+  /** @nullable */
   biliId?: number | null
   /** @nullable */
   biliRoomId?: number | null

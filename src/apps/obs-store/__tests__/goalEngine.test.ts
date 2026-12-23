@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest'
 
 import { EventDataTypes, GuardLevel } from '@/api/generated/model'
 
-import { computeGoalEventDelta, computeGoalProgressPercent, formatCountdownClock } from '../components/goal/goalEngine'
+import {
+  computeGoalEventDelta,
+  computeGoalProgressPercent,
+  formatCountdownClock,
+  getSortedMilestones,
+} from '../components/goal/goalEngine'
 import { DEFAULT_GOAL_STATE } from '../components/goal/types'
 
 describe('goalEngine', () => {
@@ -61,5 +66,36 @@ describe('goalEngine', () => {
     expect(res?.addedProgress).toBe(0)
     expect(res?.addedSeconds).toBe(300)
     expect(res?.patch.pausedRemainingMs).toBe(2_100_000)
+  })
+
+  it('小额礼物加钟保留浮点精度而非被四舍五入为 0 秒', () => {
+    const now = 1_700_000_000_000
+    const state = {
+      ...DEFAULT_GOAL_STATE,
+      mode: 'subathon' as const,
+      countdownPaused: true,
+      pausedRemainingMs: 100_000,
+      secondsPerYuan: 2,
+    }
+
+    const res = computeGoalEventDelta(
+      state,
+      { type: EventDataTypes.Gift, priceYuan: 0.1, num: 1 },
+      now,
+    )
+
+    expect(res).not.toBeNull()
+    expect(res?.addedSeconds).toBe(0.2)
+    expect(res?.patch.pausedRemainingMs).toBe(100_200)
+  })
+
+  it('getSortedMilestones 不修改原数组且按目标值升序排序', () => {
+    const origin = [
+      { id: 'b', target: 30, label: 'B' },
+      { id: 'a', target: 10, label: 'A' },
+    ]
+    const sorted = getSortedMilestones(origin)
+    expect(sorted.map((m) => m.id)).toEqual(['a', 'b'])
+    expect(origin.map((m) => m.id)).toEqual(['b', 'a'])
   })
 })

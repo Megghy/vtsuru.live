@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { useIntervalFn } from '@vueuse/core'
 import { FastForward, Pause, Play, Radio, RefreshCw, Rewind, RotateCcw, Sparkles } from 'lucide-vue-next'
 import { computed, onUnmounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
 import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
@@ -10,7 +10,7 @@ import { getApiMusicRequestGetWaiting } from '@/api/generated/music-request/musi
 import { OBS_ACCENT_PRESETS, OBS_WIDGET_THEME_OPTIONS } from '@/apps/obs-store/components/shared/theme'
 import type { ObsWidgetTheme } from '@/apps/obs-store/components/shared/theme'
 import ObsWidgetWorkbench from '@/apps/obs-store/components/store/ObsWidgetWorkbench.vue'
-import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
+import { useObsBridge, useObsChannelParam } from '@/apps/obs-store/sync'
 import GoogleFontPicker from '@/shared/components/GoogleFontPicker.vue'
 import { SYSTEM_CHINESE_FONT_OPTIONS } from '@/shared/questionDisplayPresets'
 import { Badge } from '@/shared/ui/badge'
@@ -30,28 +30,11 @@ import { computeElapsedSec, DEFAULT_NOW_PLAYING_STATE, formatTrackTime, NOW_PLAY
 import type { NowPlayingAction, NowPlayingLayout, NowPlayingSource, NowPlayingState } from './types'
 
 const props = defineProps<{ channelId?: string }>()
-const route = useRoute()
 const account = useAccount()
 
-const channelId = ref(resolveObsSyncChannel(props.channelId ?? route.query.channel))
+const channelId = useObsChannelParam(() => props.channelId)
 
-watch(
-  () => props.channelId,
-  (val) => {
-    if (val) channelId.value = resolveObsSyncChannel(val)
-  },
-)
-
-watch(
-  () => route.query.channel,
-  (val) => {
-    if (!props.channelId && val) {
-      channelId.value = resolveObsSyncChannel(val)
-    }
-  },
-)
-
-const { state, updateState, sendAction, currentHash, isSyncing, lastSyncError, hasPendingChanges, retry } =
+const { state, updateState, updateStateDebounced, sendAction, currentHash, isSyncing, lastSyncError, hasPendingChanges, retry } =
   useObsBridge<NowPlayingState, NowPlayingAction>({
     componentId: 'now-playing',
     channelId,
@@ -60,14 +43,29 @@ const { state, updateState, sendAction, currentHash, isSyncing, lastSyncError, h
   })
 
 const nowMs = ref(Date.now())
-const clockTimer = window.setInterval(() => {
-  if (state.value.isPlaying) {
+const { pause: pauseClock, resume: resumeClock } = useIntervalFn(
+  () => {
     nowMs.value = Date.now()
-  }
-}, 500)
+  },
+  500,
+  { immediate: false },
+)
+
+watch(
+  () => state.value.isPlaying && state.value.source === 'manual',
+  (running) => {
+    if (running) {
+      nowMs.value = Date.now()
+      resumeClock()
+    } else {
+      pauseClock()
+    }
+  },
+  { immediate: true },
+)
 
 onUnmounted(() => {
-  window.clearInterval(clockTimer)
+  pauseClock()
 })
 
 const currentElapsed = computed(() => computeElapsedSec(state.value, nowMs.value))
@@ -338,7 +336,7 @@ const recommendedSize = computed(() => {
             <Input
               :model-value="state.title"
               placeholder="输入歌名"
-              @update:model-value="updateState({ title: String($event) })"
+              @update:model-value="updateStateDebounced({ title: String($event) })"
             />
           </FormField>
           <FormField
@@ -348,7 +346,7 @@ const recommendedSize = computed(() => {
             <Input
               :model-value="state.artist"
               placeholder="输入歌手"
-              @update:model-value="updateState({ artist: String($event) })"
+              @update:model-value="updateStateDebounced({ artist: String($event) })"
             />
           </FormField>
         </div>
@@ -361,7 +359,7 @@ const recommendedSize = computed(() => {
             <Input
               :model-value="state.requester"
               placeholder="留空则不显示"
-              @update:model-value="updateState({ requester: String($event) })"
+              @update:model-value="updateStateDebounced({ requester: String($event) })"
             />
           </FormField>
           <FormField
@@ -373,7 +371,7 @@ const recommendedSize = computed(() => {
               :min="10"
               :max="3600"
               class="w-full"
-              @update:model-value="updateState({ durationSec: Math.max(10, Number($event) || 180) })"
+              @update:model-value="updateStateDebounced({ durationSec: Math.max(10, Number($event) || 180) })"
             />
           </FormField>
         </div>
@@ -382,7 +380,7 @@ const recommendedSize = computed(() => {
           <Input
             :model-value="state.coverUrl"
             placeholder="可选，支持 https:// 图片链接"
-            @update:model-value="updateState({ coverUrl: String($event) })"
+            @update:model-value="updateStateDebounced({ coverUrl: String($event) })"
           />
         </FormField>
 
@@ -395,7 +393,7 @@ const recommendedSize = computed(() => {
             :rows="4"
             placeholder="[00:00.00] 粘贴 LRC 歌词或逐行文本"
             class="font-mono scrollbar-thin"
-            @update:model-value="updateState({ lyricsText: String($event) })"
+            @update:model-value="updateStateDebounced({ lyricsText: String($event) })"
           />
         </FormField>
       </template>
@@ -404,6 +402,7 @@ const recommendedSize = computed(() => {
     <template #preview>
       <NowPlayingDisplay
         :channel-id="channelId"
+        :user-id="account.id"
         :inline-mode="true"
       />
     </template>
@@ -493,7 +492,7 @@ const recommendedSize = computed(() => {
         />
         <SettingRow
           title="显示底部进度条"
-          description="手动模式下渲染播放进度细线"
+          description="有曲目时长时渲染底部播放进度细线"
           variant="compact"
           type="switch"
           :model-value="state.showProgress"

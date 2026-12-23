@@ -3,7 +3,6 @@ import ObsLiveStatus from '../store/ObsLiveStatus.vue'
 import { useLiveTracking } from '../../sync/useLiveTracking'
 import { Flame, RotateCcw, Sparkles, Zap } from 'lucide-vue-next'
 import { computed, onUnmounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
 import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
@@ -12,7 +11,7 @@ import { EventDataTypes } from '@/api/generated/model'
 import { OBS_ACCENT_PRESETS, OBS_WIDGET_THEME_OPTIONS } from '@/apps/obs-store/components/shared/theme'
 import type { ObsWidgetTheme } from '@/apps/obs-store/components/shared/theme'
 import ObsWidgetWorkbench from '@/apps/obs-store/components/store/ObsWidgetWorkbench.vue'
-import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
+import { createEventDeduper, useObsBridge, useObsChannelParam } from '@/apps/obs-store/sync'
 import GoogleFontPicker from '@/shared/components/GoogleFontPicker.vue'
 import { SYSTEM_CHINESE_FONT_OPTIONS } from '@/shared/questionDisplayPresets'
 import { Button } from '@/shared/ui/button'
@@ -29,31 +28,64 @@ import { DEFAULT_EMOTE_HYPE_STATE, parseCustomEmoteUrls, parseHotWords } from '.
 import type { EmoteHypeAction, EmoteHypeMode, EmoteHypeState, FountainBurstItem } from './types'
 
 const props = defineProps<{ channelId?: string }>()
-const route = useRoute()
 const account = useAccount()
 const danmakuClient = useDanmakuClient()
 
-const channelId = ref(resolveObsSyncChannel(props.channelId ?? route.query.channel))
+const channelId = useObsChannelParam(() => props.channelId)
 
-watch(
-  () => props.channelId ?? route.query.channel,
-  (val) => {
-    if (!val) return
-    channelId.value = resolveObsSyncChannel(val)
-  },
-)
-
-const { state, updateState, sendAction, currentHash, isSyncing, lastSyncError, hasPendingChanges, retry } =
-  useObsBridge<EmoteHypeState, EmoteHypeAction>({
-    componentId: 'emote-hype',
-    channelId,
-    defaultState: DEFAULT_EMOTE_HYPE_STATE,
-    role: 'controller',
-  })
+const {
+  state,
+  updateState,
+  updateStateDebounced,
+  sendAction,
+  currentHash,
+  isSyncing,
+  lastSyncError,
+  hasPendingChanges,
+  retry,
+} = useObsBridge<EmoteHypeState, EmoteHypeAction>({
+  componentId: 'emote-hype',
+  channelId,
+  defaultState: DEFAULT_EMOTE_HYPE_STATE,
+  role: 'controller',
+})
 
 const autoTrackEvents = useLiveTracking('emote-hype', channelId)
-const seenEventIds = new Set<string>()
+const eventDeduper = createEventDeduper(500)
 const burstTimers = new Set<ReturnType<typeof setTimeout>>()
+
+// 150ms 窗口合批发送 HYPE_ADD，防高频弹幕刷爆 SignalR
+let pendingDelta = 0
+let pendingParticles: FountainBurstItem[] = []
+let pendingIsHot = false
+let batchTimer: ReturnType<typeof setTimeout> | undefined
+
+function flushHypeBatch() {
+  if (batchTimer !== undefined) {
+    clearTimeout(batchTimer)
+    batchTimer = undefined
+  }
+  if (pendingDelta <= 0 && pendingParticles.length === 0) return
+  const delta = pendingDelta
+  const particles = pendingParticles
+  const isHot = pendingIsHot
+  pendingDelta = 0
+  pendingParticles = []
+  pendingIsHot = false
+  sendAction({ type: 'HYPE_ADD', delta, particles: particles.length ? particles : undefined, isHot })
+}
+
+function queueHypeAdd(delta: number, particles?: FountainBurstItem[], isHot = false) {
+  pendingDelta += delta
+  if (particles?.length) {
+    const remaining = Math.max(0, 12 - pendingParticles.length)
+    if (remaining > 0) pendingParticles.push(...particles.slice(0, remaining))
+  }
+  if (isHot) pendingIsHot = true
+  if (batchTimer === undefined) {
+    batchTimer = setTimeout(flushHypeBatch, 150)
+  }
+}
 
 const hotWordList = computed(() => parseHotWords(state.value.hotWords))
 const customEmoteList = computed(() => parseCustomEmoteUrls(state.value.customEmoteUrls))
@@ -88,12 +120,7 @@ function handleIncomingEvent(event: EventModel) {
   if (!autoTrackEvents.value) return
 
   const key = event.eventId || `${event.type}:${event.uid}:${event.time}:${event.msg}:${event.price}`
-  if (seenEventIds.has(key)) return
-  seenEventIds.add(key)
-  if (seenEventIds.size > 500) {
-    const first = seenEventIds.values().next().value
-    if (first) seenEventIds.delete(first)
-  }
+  if (eventDeduper.hasOrAdd(key)) return
 
   if (event.type === EventDataTypes.Message) {
     const msg = event.msg?.trim() || ''
@@ -109,7 +136,7 @@ function handleIncomingEvent(event: EventModel) {
 
     const baseGain = Math.max(0.5, Number(state.value.danmakuGain) || 4)
     const delta = matchedHot ? baseGain * 2 : baseGain
-    sendAction({ type: 'HYPE_ADD', delta, particles, isHot: Boolean(matchedHot) })
+    queueHypeAdd(delta, particles, Boolean(matchedHot))
     return
   }
 
@@ -122,38 +149,47 @@ function handleIncomingEvent(event: EventModel) {
     } else if (event.msg) {
       particles.push({ kind: 'text', content: event.msg, color: '#fbbf24', scale: 1.1 })
     }
-    sendAction({ type: 'HYPE_ADD', delta, particles, isHot: true })
+    queueHypeAdd(delta, particles, true)
     return
   }
 
   if (event.type === EventDataTypes.SC) {
     const baseGift = Math.max(4, Number(state.value.giftGain) || 18)
     const delta = Math.min(60, Math.max(baseGift * 1.5, Math.round((event.price || 0) * 1.2)))
-    sendAction({
-      type: 'HYPE_ADD',
+    queueHypeAdd(
       delta,
-      particles: [{ kind: 'text', content: `SC ¥${event.price || 30}`, color: '#f59e0b', scale: 1.18 }],
-      isHot: true,
-    })
+      [{ kind: 'text', content: `SC ¥${event.price || 30}`, color: '#f59e0b', scale: 1.18 }],
+      true,
+    )
     return
   }
 
   if (event.type === EventDataTypes.Like) {
     const delta = Math.max(1, (Number(state.value.danmakuGain) || 4) * 0.6)
-    sendAction({ type: 'HYPE_ADD', delta })
+    queueHypeAdd(delta)
   }
+}
+
+const TRACKED_EVENTS = ['danmaku', 'gift', 'sc', 'like'] as const
+
+function bindDanmakuEvents() {
+  for (const evt of TRACKED_EVENTS) danmakuClient.onEvent(evt, handleIncomingEvent)
+}
+
+function unbindDanmakuEvents() {
+  for (const evt of TRACKED_EVENTS) danmakuClient.offEvent(evt, handleIncomingEvent)
 }
 
 watch(autoTrackEvents, async (enabled) => {
   if (enabled) {
-    danmakuClient.onEvent('all', handleIncomingEvent)
+    bindDanmakuEvents()
     try {
       await danmakuClient.ensureOpenlive()
     } catch {
-      toast.warning('互动监听已挂起（请先在弹幕姬或中控台连接直播间）')
+      toast.warning('未连接直播间，请先在弹幕姬或中控台连接')
     }
   } else {
-    danmakuClient.offEvent('all', handleIncomingEvent)
+    unbindDanmakuEvents()
   }
 }, { immediate: true })
 
@@ -192,7 +228,14 @@ function resetHype() {
 }
 
 onUnmounted(() => {
-  danmakuClient.offEvent('all', handleIncomingEvent)
+  unbindDanmakuEvents()
+  if (batchTimer !== undefined) {
+    clearTimeout(batchTimer)
+    batchTimer = undefined
+  }
+  pendingDelta = 0
+  pendingParticles = []
+  pendingIsHot = false
   for (const timer of burstTimers) clearTimeout(timer)
   burstTimers.clear()
 })
@@ -218,7 +261,7 @@ onUnmounted(() => {
       <SettingRow
         v-model="autoTrackEvents"
         title="自动监听弹幕 / 礼物 / SC / 点赞"
-        description="命中热词获得双倍充能并自动触发表情/词条喷泉"
+        description="实时弹幕监听需保持本控制台页打开，命中热词双倍充能并触发喷泉"
         :badge="danmakuClient.connected ? '已连线' : undefined"
         type="switch"
         variant="card"
@@ -290,7 +333,7 @@ onUnmounted(() => {
           :model-value="state.title"
           placeholder="直播间氛围热度"
           class="min-w-0"
-          @update:model-value="(val) => updateState({ title: String(val ?? '') })"
+          @update:model-value="(val) => updateStateDebounced({ title: String(val ?? '') })"
         />
 
         <FormField
@@ -298,7 +341,7 @@ onUnmounted(() => {
           :model-value="state.feverText"
           placeholder="FEVER 高能满槽"
           class="min-w-0"
-          @update:model-value="(val) => updateState({ feverText: String(val ?? '') })"
+          @update:model-value="(val) => updateStateDebounced({ feverText: String(val ?? '') })"
         />
 
         <FormField
@@ -353,7 +396,7 @@ onUnmounted(() => {
           :model-value="state.hotWords"
           placeholder="草,666,哈哈哈,打call,牛"
           class="min-w-0"
-          @update:model-value="(val) => updateState({ hotWords: String(val ?? '') })"
+          @update:model-value="(val) => updateStateDebounced({ hotWords: String(val ?? '') })"
         />
 
         <FormField
@@ -405,7 +448,22 @@ onUnmounted(() => {
             :max="1.8"
             :step="0.1"
             @update:model-value="
-              (val) => updateState({ particleScale: Math.max(0.6, Math.min(1.8, Number(val) || 1)) })
+              (val) => updateState({ particleScale: Math.max(0.6, Math.min(1.8, val ?? 1)) })
+            "
+          />
+        </FormField>
+
+        <FormField
+          label="同屏最大粒子数"
+          class="min-w-0"
+        >
+          <NumberField
+            :model-value="state.maxParticles"
+            :min="12"
+            :max="160"
+            :step="4"
+            @update:model-value="
+              (val) => updateState({ maxParticles: Math.max(12, Math.min(160, Math.round(val ?? 64))) })
             "
           />
         </FormField>
@@ -418,7 +476,7 @@ onUnmounted(() => {
           :model-value="state.customEmoteUrls"
           placeholder="https://example.com/emote.png"
           class="min-w-0 md:col-span-2"
-          @update:model-value="(val) => updateState({ customEmoteUrls: String(val ?? '') })"
+          @update:model-value="(val) => updateStateDebounced({ customEmoteUrls: String(val ?? '') })"
         />
       </div>
     </template>

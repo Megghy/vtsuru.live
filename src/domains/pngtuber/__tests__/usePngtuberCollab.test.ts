@@ -13,15 +13,18 @@ vi.mock('@/api/query', () => ({
 
 const topicListeners = new Map<string, (payload: any) => void>()
 const publishedEvents: Array<{ topic: string; eventName: string; payload: any }> = []
+const mockReconnectedCount = ref(0)
 
 vi.mock('@/shared/realtime', () => ({
   getRealtimeBus: () => ({
+    getReconnectedCount: () => mockReconnectedCount,
     publish: vi.fn(async (topic: string, eventName: string, payload: unknown) => {
       publishedEvents.push({ topic, eventName, payload })
     }),
   }),
   useRealtimeTopic: (topic: MaybeRefOrGetter<string>) => {
     return {
+      syncSubscription: vi.fn(async () => {}),
       on: (eventName: string, handler: (payload: any) => void) => {
         topicListeners.set(eventName, handler)
         return () => topicListeners.delete(eventName)

@@ -37,9 +37,9 @@ export function formatCountdownClock(ms: number): string {
 /** 返回按目标值升序排列的有效里程碑 */
 export function getSortedMilestones(milestones?: GoalMilestone[]): GoalMilestone[] {
   if (!milestones?.length) return []
-  return milestones
+  return [...milestones]
     .filter((m) => Number.isFinite(m.target) && m.target > 0 && m.label.trim().length > 0)
-    .toSorted((a, b) => a.target - b.target)
+    .sort((a, b) => a.target - b.target)
 }
 
 /** 获取下一个尚未达成的里程碑 */
@@ -90,7 +90,7 @@ export function computeGoalEventDelta(
         addedSeconds = Math.round(state.secondsPerJianzhang * count)
       }
     } else if ((event.type === EventDataTypes.Gift || event.type === EventDataTypes.SC) && priceYuan > 0) {
-      addedSeconds = Math.round(priceYuan * Math.max(0, state.secondsPerYuan))
+      addedSeconds = Number((priceYuan * Math.max(0, state.secondsPerYuan)).toFixed(2))
     }
   }
 
@@ -106,7 +106,7 @@ export function computeGoalEventDelta(
   if (addedProgress > 0) parts.push(`+${addedProgress}${state.unit ? ` ${state.unit}` : ''}`)
   if (addedSeconds > 0) {
     const mins = Math.floor(addedSeconds / 60)
-    const secs = addedSeconds % 60
+    const secs = Number((addedSeconds % 60).toFixed(2))
     parts.push(mins > 0 && secs === 0 ? `+${mins}m` : `+${addedSeconds}s`)
   }
   const deltaText = parts.join(' / ')

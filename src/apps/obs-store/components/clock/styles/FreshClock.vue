@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { Leaf, Sprout } from 'lucide-vue-next'
+import { computed, ref } from 'vue'
 
-import { loadObsStoreFonts } from '@/apps/obs-store/utils/fontLoader'
+import { useGoogleFonts } from '@/shared/fonts/googleFonts'
 
+import { resolveClockBgCss } from '../clockPresentation'
 import type { ClockState } from '../types'
 
 const props = defineProps<{
@@ -32,9 +34,9 @@ const props = defineProps<{
   }
 }>()
 
-onMounted(() => {
-  loadObsStoreFonts(['Quicksand:wght@600;700'])
-})
+useGoogleFonts(ref(['Quicksand:wght@600;700']))
+
+const resolvedBg = computed(() => resolveClockBgCss(props.state.bgColor, props.state.bgOpacity, '#ecfdf5'))
 </script>
 
 <template>
@@ -43,14 +45,13 @@ onMounted(() => {
     :style="{
       '--accent': props.state.accentColor || '#10b981',
       '--user-text': props.state.textColor || '#064e3b',
-      '--user-bg': props.state.bgColor || '#ecfdf5',
-      '--user-opacity': props.state.bgOpacity / 100,
+      '--resolved-bg': resolvedBg,
     }"
   >
     <div class="fresh-card">
       <!-- 顶部清新叶片与微标 -->
       <div class="fresh-header">
-        <div class="leaf-icon">🍃</div>
+        <div class="leaf-icon"><Leaf class="leaf-icon-svg" /></div>
         <span class="fresh-title">{{ props.state.title || 'NATURAL BREEZE' }}</span>
       </div>
 
@@ -73,7 +74,7 @@ onMounted(() => {
             v-if="props.countdownData.isFinished"
             class="fresh-finished"
           >
-            🌱 {{ props.state.timerEndText || 'STARTING' }}
+            <Sprout class="fresh-finished-icon" />{{ props.state.timerEndText || 'STARTING' }}
           </div>
           <div
             v-else
@@ -93,7 +94,7 @@ onMounted(() => {
 
       <!-- 底部日期与自然小标 -->
       <div
-        v-if="props.state.showDate || props.state.showDayOfWeek"
+        v-if="props.state.showDate || props.state.showDayOfWeek || (!props.state.is24Hour && props.clockData.ampm)"
         class="fresh-footer"
       >
         <span
@@ -131,8 +132,7 @@ onMounted(() => {
 
 .fresh-card {
   min-width: 270px;
-  background: var(--user-bg);
-  background-color: rgba(236, 253, 245, var(--user-opacity, 0.95));
+  background-color: var(--resolved-bg);
   border: 1.5px solid rgba(16, 185, 129, 0.3);
   border-radius: 18px;
   padding: 8px 20px 10px 20px;
@@ -152,8 +152,15 @@ onMounted(() => {
 }
 
 .leaf-icon {
-  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
   animation: leafSway 3s infinite ease-in-out;
+}
+
+.leaf-icon-svg {
+  width: 12px;
+  height: 12px;
 }
 
 @keyframes leafSway {
@@ -215,9 +222,17 @@ onMounted(() => {
 }
 
 .fresh-finished {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 26px;
   font-weight: 700;
   color: var(--accent);
+}
+
+.fresh-finished-icon {
+  width: 22px;
+  height: 22px;
 }
 
 .fresh-footer {

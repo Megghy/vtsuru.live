@@ -22,8 +22,8 @@ import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Input } from '@/shared/ui/input'
 import { Progress } from '@/shared/ui/progress'
+import { SettingRow } from '@/shared/ui/setting-row'
 import { Slider } from '@/shared/ui/slider'
-import { Switch } from '@/shared/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 
 const props = defineProps<{
@@ -198,30 +198,31 @@ const displayMembers = computed(() => {
           <CardTitle>多人联动（组队模式）</CardTitle>
         </div>
 
-        <Badge
-          v-if="inRoom"
-          variant="success"
-          class="gap-1 font-mono"
-        >
-          组队中 · {{ currentRoomCode }}
-          <span class="font-sans">({{ isHost ? '房主' : '队员' }})</span>
-        </Badge>
+        <template v-if="inRoom">
+          <Badge
+            variant="success"
+            class="gap-1 font-mono"
+          >
+            组队中 · {{ currentRoomCode }}
+            <span class="font-sans">({{ isHost ? '房主' : '队员' }})</span>
+          </Badge>
 
-        <Badge
-          v-if="inRoom && isLocked"
-          variant="outline"
-          size="xs"
-        >
-          已锁定
-        </Badge>
+          <Badge
+            v-if="isLocked"
+            variant="outline"
+            size="xs"
+          >
+            已锁定
+          </Badge>
 
-        <Badge
-          v-if="inRoom && hasPasscode"
-          variant="outline"
-          size="xs"
-        >
-          密码保护
-        </Badge>
+          <Badge
+            v-if="hasPasscode"
+            variant="outline"
+            size="xs"
+          >
+            密码保护
+          </Badge>
+        </template>
 
         <Badge
           v-else-if="isMockCollab"
@@ -408,30 +409,31 @@ const displayMembers = computed(() => {
           </div>
         </div>
 
-        <div class="pt-2 border-t border-border/60 flex flex-wrap items-center gap-x-6 gap-y-2">
-          <label class="flex items-center gap-2 cursor-pointer select-none">
-            <Switch
-              :checked="settings.spotlight"
-              @update:checked="updateCollabSetting({ spotlight: $event })"
-            />
-            <span class="text-muted-foreground">聚光灯聚焦模式 (发言者放大、未发言压暗)</span>
-          </label>
+        <div class="pt-2 border-t border-border/60 grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <SettingRow
+            type="switch"
+            variant="compact"
+            title="聚光灯聚焦模式"
+            description="发言者放大、未发言压暗"
+            :model-value="settings.spotlight"
+            @update:model-value="updateCollabSetting({ spotlight: Boolean($event) })"
+          />
 
-          <label class="flex items-center gap-2 cursor-pointer select-none">
-            <Switch
-              :checked="settings.showNames"
-              @update:checked="updateCollabSetting({ showNames: $event })"
-            />
-            <span class="text-muted-foreground">显示主播名牌</span>
-          </label>
+          <SettingRow
+            type="switch"
+            variant="compact"
+            title="显示主播名牌"
+            :model-value="settings.showNames"
+            @update:model-value="updateCollabSetting({ showNames: Boolean($event) })"
+          />
 
-          <label class="flex items-center gap-2 cursor-pointer select-none">
-            <Switch
-              :checked="settings.showVolumeBar"
-              @update:checked="updateCollabSetting({ showVolumeBar: $event })"
-            />
-            <span class="text-muted-foreground">名牌微型音量条</span>
-          </label>
+          <SettingRow
+            type="switch"
+            variant="compact"
+            title="名牌微型音量条"
+            :model-value="settings.showVolumeBar"
+            @update:model-value="updateCollabSetting({ showVolumeBar: Boolean($event) })"
+          />
         </div>
 
         <div class="text-[11px] text-muted-foreground/80 leading-relaxed">

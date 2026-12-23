@@ -10,6 +10,11 @@ import {
   postApiUserIndexDeleteVideo,
 } from '@/api/generated/user-index/user-index'
 import {
+  INDEX_AUTO_SECTIONS,
+  type IndexAutoSectionKey,
+  normalizeHiddenIndexSections,
+} from '@/apps/user/pages/indexTemplate/indexAutoSections'
+import {
   getSiteTemplate,
   resolveSiteTemplateId,
   SITE_TEMPLATES,
@@ -24,6 +29,7 @@ import { Empty } from '@/shared/ui/empty'
 import { Input } from '@/shared/ui/input'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
+import { SettingRow } from '@/shared/ui/setting-row'
 import { Tag } from '@/shared/ui/tag'
 import { Textarea } from '@/shared/ui/textarea'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
@@ -41,6 +47,7 @@ function normalizeIndexSetting(raw?: Partial<SettingIndex> | null): SettingIndex
     notification: raw?.notification ?? '',
     links,
     linkOrder,
+    hiddenSections: normalizeHiddenIndexSections(raw?.hiddenSections),
   }
 }
 
@@ -123,6 +130,24 @@ async function toggleAllowDisplayInIndex(checked: boolean) {
   isLoading.value = true
   try {
     const ok = await PatchSetting('Index', { allowDisplayInIndex: checked })
+    if (ok) message.success('已保存')
+  } catch (e) {
+    message.error(`保存失败: ${(e as Error).message || String(e)}`)
+  } finally {
+    isLoading.value = false
+  }
+}
+
+const hiddenSectionSet = computed(() => new Set(normalizeHiddenIndexSections(currentIndexSetting.value.hiddenSections)))
+
+async function toggleAutoSection(key: IndexAutoSectionKey, visible: boolean) {
+  const next = new Set(hiddenSectionSet.value)
+  if (visible) next.delete(key)
+  else next.add(key)
+
+  isLoading.value = true
+  try {
+    const ok = await PatchSetting('Index', { hiddenSections: Array.from(next) })
     if (ok) message.success('已保存')
   } catch (e) {
     message.error(`保存失败: ${(e as Error).message || String(e)}`)
@@ -417,6 +442,23 @@ onMounted(() => {
         />
         允许显示在网站主页与直播列表
       </label>
+    </div>
+
+    <!-- 自动展示模块 -->
+    <div class="flex flex-col gap-2 pt-2 border-t border-border">
+      <div class="text-xs font-semibold text-muted-foreground">默认展示模块 · 保存后立即生效</div>
+      <div class="flex flex-col gap-1.5">
+        <SettingRow
+          v-for="section in INDEX_AUTO_SECTIONS"
+          :key="section.key"
+          variant="compact"
+          type="switch"
+          :title="section.label"
+          :model-value="!hiddenSectionSet.has(section.key)"
+          :disabled="isLoading"
+          @change="(val) => toggleAutoSection(section.key, Boolean(val))"
+        />
+      </div>
     </div>
 
     <!-- 通知 -->

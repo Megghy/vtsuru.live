@@ -14,6 +14,7 @@ export function createCatFrame({
   reduceMotion,
   display,
   isDead,
+  isPaused,
   scheduleFrame,
   M,
   desk: { KB, board, boardBase, keys, capColor, hitColor, MOUSE_AT, mouseGroup, handedness, mouseBodyMat },
@@ -65,6 +66,7 @@ export function createCatFrame({
     sleepAfterMs: number
   }
   isDead: () => boolean
+  isPaused: () => boolean
   scheduleFrame: (frame: FrameRequestCallback) => void
   M: ReturnType<typeof createCatMaterials>['M']
   desk: ReturnType<typeof createCatDesk>
@@ -87,7 +89,7 @@ export function createCatFrame({
   const tmpGoal = V(0, 0, 0)
 
   function frame() {
-    if (isDead()) return
+    if (isDead() || isPaused() || (typeof document !== 'undefined' && document.hidden)) return
     const t = performance.now()
     const realDt = Math.min(1, (t - S.last) / 1000)
     const dt = Math.min(0.05, realDt)
@@ -110,6 +112,36 @@ export function createCatFrame({
     const hover = t - S.lastKey < 900
     const asleep = isSleeping(t)
     const happy = t < S.happyUntil
+
+    const idleDuration = t - Math.max(S.lastKey, S.lastMouse, S.wokeAt || 0, S.lastInput || 0)
+    const pendingScheduledBehavior =
+      reduceMotion &&
+      display.autoTyping === 'off' &&
+      !asleep &&
+      ((display.sleepAfterMs > 0 && t - S.lastInput <= display.sleepAfterMs) ||
+        (display.loafOnIdle && !S.wantLoaf && t - S.lastInput <= 15_000))
+    const fullySettledSleep =
+      asleep &&
+      S.tailDown > 0.99 &&
+      S.lid > 0.99 &&
+      !S.pet &&
+      !S.act &&
+      !S.spinning &&
+      display.autoTyping === 'off' &&
+      t >= S.burstUntil &&
+      S.chips.length === 0
+    const fullySettledReduceIdle =
+      reduceMotion &&
+      !pendingScheduledBehavior &&
+      !typing &&
+      !S.pet &&
+      !S.act &&
+      !S.spinning &&
+      !happy &&
+      display.autoTyping === 'off' &&
+      t >= S.burstUntil &&
+      S.chips.length === 0 &&
+      idleDuration > 2800
 
     if (display.autoTyping !== 'off' && t < S.demoMouse) {
       S.lastMouse = t
@@ -590,6 +622,9 @@ export function createCatFrame({
       return true
     })
 
+    if (fullySettledSleep || fullySettledReduceIdle) {
+      return
+    }
     scheduleFrame(frame)
   }
 

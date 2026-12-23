@@ -8,7 +8,6 @@ import { useObsStoreNavigation } from '@/apps/obs-store/useObsStoreNavigation'
 import vtb from '@/assets/svgs/ic_vtuber.svg'
 import { COMMUNITY_INFO } from '@/shared/config/community'
 import { Button } from '@/shared/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip'
 
 import { EXTERNAL_LINKS } from './indexData'
 import { lerp, useElementScrollProgress } from './useIndexMotion'
@@ -95,7 +94,7 @@ function scrollToTop() {
               开始配置你的直播间与个人主页
             </h2>
             <p class="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
-              可以只接入单个 OBS 挂件与直播日程，也可以完整搭建包含 OC 设定、约稿价目与歌单的个人主页。
+              可以只接入单个 OBS 组件与直播日程，也可以完整搭建包含 OC 设定、约稿价目与歌单的个人主页。
             </p>
           </div>
 
@@ -261,20 +260,14 @@ function scrollToTop() {
         <div class="mt-6 flex flex-wrap items-center justify-between gap-4 text-xs text-muted-foreground">
           <span>面向 B 站主播与虚拟主播的直播工具与主页平台</span>
 
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <button
-                type="button"
-                aria-label="回到顶部"
-                class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-muted-foreground shadow-xs transition-colors duration-200 hover:border-foreground/30 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
-                @click="scrollToTop"
-              >
-                <span>回到顶部</span>
-                <ArrowUp class="size-3.5" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent>回到顶部</TooltipContent>
-          </Tooltip>
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-muted-foreground shadow-xs transition-colors duration-200 hover:border-foreground/30 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+            @click="scrollToTop"
+          >
+            <span>回到顶部</span>
+            <ArrowUp class="size-3.5" />
+          </button>
         </div>
       </div>
     </div>

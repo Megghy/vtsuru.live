@@ -7,9 +7,39 @@ const ADD_MESSAGE_TYPES = new Set([
 ])
 const MESSAGE_MIN_INTERVAL = 80
 const MESSAGE_MAX_INTERVAL = 1000
+const MAX_SMOOTHED_QUEUE_SIZE = 500
 
 export default {
   methods: {
+    pruneSmoothedMessageQueue() {
+      if (this.smoothedMessageQueue.length <= MAX_SMOOTHED_QUEUE_SIZE) {
+        return
+      }
+      const isPlainTextGroup = (group) =>
+        group.every((msg) => msg.type === constants.MESSAGE_TYPE_TEXT)
+      const isNonPaidGroup = (group) =>
+        group.every(
+          (msg) =>
+            msg.type !== constants.MESSAGE_TYPE_SUPER_CHAT &&
+            msg.type !== constants.MESSAGE_TYPE_MEMBER &&
+            !(msg.type === constants.MESSAGE_TYPE_GIFT && msg.price >= (this.appearance?.pinnedMinPrice ?? 0)),
+        )
+
+      for (let i = 0; i < this.smoothedMessageQueue.length && this.smoothedMessageQueue.length > MAX_SMOOTHED_QUEUE_SIZE; ) {
+        if (isPlainTextGroup(this.smoothedMessageQueue[i])) {
+          this.smoothedMessageQueue.splice(i, 1)
+        } else {
+          i++
+        }
+      }
+      for (let i = 0; i < this.smoothedMessageQueue.length && this.smoothedMessageQueue.length > MAX_SMOOTHED_QUEUE_SIZE; ) {
+        if (isNonPaidGroup(this.smoothedMessageQueue[i])) {
+          this.smoothedMessageQueue.splice(i, 1)
+        } else {
+          i++
+        }
+      }
+    },
     enqueueMessages(messages) {
       // 估计进队列时间间隔
       if (!this.lastEnqueueTime) {
@@ -52,6 +82,8 @@ export default {
           this.smoothedMessageQueue.push(messageGroup)
         }
       }
+
+      this.pruneSmoothedMessageQueue()
 
       if (!this.emitSmoothedMessageTimerId) {
         this.emitSmoothedMessageTimerId = window.setTimeout(this.emitSmoothedMessages)

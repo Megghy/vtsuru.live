@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
@@ -55,6 +55,30 @@ const activeMembers = computed(() => {
   }
   return state.value.members || []
 })
+
+// 成员头像 URL 变更时清除对应错误记录，允许修改链接后重新加载
+const prevAvatarUrls = new Map<string, string>()
+watch(
+  () => activeMembers.value.map((m) => [m.id, m.avatarUrl] as const),
+  (entries) => {
+    let changed = false
+    const nextBroken = new Set(brokenImages.value)
+    const activeIds = new Set<string>()
+    for (const [id, url] of entries) {
+      activeIds.add(id)
+      const prev = prevAvatarUrls.get(id)
+      if (prev !== undefined && prev !== url) {
+        if (nextBroken.delete(prev)) changed = true
+        if (url && nextBroken.delete(url)) changed = true
+      }
+      prevAvatarUrls.set(id, url)
+    }
+    for (const id of prevAvatarUrls.keys()) {
+      if (!activeIds.has(id)) prevAvatarUrls.delete(id)
+    }
+    if (changed) brokenImages.value = nextBroken
+  },
+)
 
 function isSpeaking(memberId: string): boolean {
   if (isCollabMode.value) {
@@ -183,6 +207,7 @@ onUnmounted(() => {
               v-if="hasUsableAvatar(member.avatarUrl)"
               :src="member.avatarUrl"
               :alt="member.name"
+              referrerpolicy="no-referrer"
               class="va-avatar-img"
               @error="markImageBroken(member.avatarUrl)"
             />

@@ -57,7 +57,7 @@ const statusOptions: { label: string; value: ObsComponentStatus | 'all' }[] = [
           :model-value="props.search"
           placeholder="搜索组件或标签..."
           class="pl-8 w-full"
-          @input="emit('update:search', ($event.target as HTMLInputElement).value)"
+          @update:model-value="(val) => emit('update:search', String(val ?? ''))"
         />
       </div>
     </div>

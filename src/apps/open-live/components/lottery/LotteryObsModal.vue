@@ -57,15 +57,15 @@ const selectedStyle = ref<LotteryObsStyle>('slate')
 const modeOptions: Array<{ value: LotteryObsMode; label: string; desc: string }> = [
   { value: 'card', label: '标准卡片', desc: '侧边栏' },
   { value: 'banner', label: '横向长条', desc: '顶底栏' },
-  { value: 'compact', label: '悬浮胶囊', desc: '小挂件' },
+  { value: 'compact', label: '悬浮胶囊', desc: '小组件' },
   { value: 'grid', label: '舞台网格', desc: '多列墙' },
 ]
 
 const styleOptions: Array<{ value: LotteryObsStyle; label: string; desc: string }> = [
   { value: 'slate', label: '深色毛玻璃', desc: '推荐' },
   { value: 'transparent', label: '纯文字描边', desc: '无底框' },
-  { value: 'champagne', label: '经典高对比', desc: '高可读' },
-  { value: 'classic', label: '经典卡片', desc: '兼容' },
+  { value: 'champagne', label: '高对比卡片', desc: '高可读' },
+  { value: 'classic', label: '兼容卡片', desc: '兼容' },
 ]
 
 const showModel = computed({
@@ -80,9 +80,9 @@ const url = computed(() =>
 const recommendedSize = computed(() => {
   switch (selectedMode.value) {
     case 'banner':
-      return { width: '680px', height: '64px', text: '宽 680px，高 64px（适合贴在画面顶部或底部）' }
+      return { width: '640px', height: '64px', text: '宽 640px，高 64px（适合贴在画面顶部或底部）' }
     case 'compact':
-      return { width: '240px', height: '76px', text: '宽 240px，高 76px（适合贴在角落作为微型小挂件）' }
+      return { width: '240px', height: '76px', text: '宽 240px，高 76px（适合贴在角落作为紧凑小组件）' }
     case 'grid':
       return { width: '400px', height: '300px', text: '宽 400px，高 300px（适合切屏到大舞台头像墙）' }
     case 'card':
@@ -140,7 +140,7 @@ const previewBoxStyle = computed(() => {
           :frame-options="lotteryFrameOptions"
           default-frame="card"
           :variant-options="lotteryVariantOptions"
-          recommended-size="推荐 OBS 来源尺寸：竖卡 300×440 / 横条 640×64 / 胶囊 240×76"
+          recommended-size="推荐尺寸：竖卡 300×440 / 横条 640×64 / 胶囊 240×76"
         >
           <template #toolbar>
             <ToggleGroup
@@ -186,53 +186,51 @@ const previewBoxStyle = computed(() => {
 
             <div class="flex flex-col gap-2">
               <div class="text-[13px] font-medium text-foreground">显示版型</div>
-              <div class="grid grid-cols-2 gap-1.5 w-full">
-                <Button
+              <ToggleGroup
+                v-model="selectedMode"
+                type="single"
+                class="grid grid-cols-2 gap-1.5 w-full"
+              >
+                <ToggleGroupItem
                   v-for="opt in modeOptions"
                   :key="opt.value"
-                  variant="outline"
-                  class="flex-between py-1.5 px-2.5 h-auto font-normal"
-                  :class="{
-                    'bg-[var(--brand-soft,rgba(56,189,248,0.12))] border-[var(--brand,#38bdf8)] text-[var(--brand,#38bdf8)] font-semibold':
-                      selectedMode === opt.value,
-                  }"
-                  @click="selectedMode = opt.value"
+                  :value="opt.value"
+                  class="flex-between py-1.5 px-2.5 h-auto font-normal border border-border data-[state=on]:border-primary data-[state=on]:bg-primary/10 data-[state=on]:text-primary"
                 >
                   <span class="text-xs">{{ opt.label }}</span>
-                  <span class="text-[10px] text-muted-foreground bg-muted py-px px-1.5 rounded">{{ opt.desc }}</span>
-                </Button>
-              </div>
+                  <span class="text-[11px] text-muted-foreground bg-muted py-px px-1.5 rounded">{{ opt.desc }}</span>
+                </ToggleGroupItem>
+              </ToggleGroup>
             </div>
 
             <div class="flex flex-col gap-2">
               <div class="text-[13px] font-medium text-foreground">视觉风格</div>
-              <div class="grid grid-cols-2 gap-1.5 w-full">
-                <Button
+              <ToggleGroup
+                v-model="selectedStyle"
+                type="single"
+                class="grid grid-cols-2 gap-1.5 w-full"
+              >
+                <ToggleGroupItem
                   v-for="opt in styleOptions"
                   :key="opt.value"
-                  variant="outline"
-                  class="flex-between py-1.5 px-2.5 h-auto font-normal"
-                  :class="{
-                    'bg-[var(--brand-soft,rgba(56,189,248,0.12))] border-[var(--brand,#38bdf8)] text-[var(--brand,#38bdf8)] font-semibold':
-                      selectedStyle === opt.value,
-                  }"
-                  @click="selectedStyle = opt.value"
+                  :value="opt.value"
+                  class="flex-between py-1.5 px-2.5 h-auto font-normal border border-border data-[state=on]:border-primary data-[state=on]:bg-primary/10 data-[state=on]:text-primary"
                 >
                   <span class="text-xs">{{ opt.label }}</span>
-                  <span class="text-[10px] text-muted-foreground bg-muted py-px px-1.5 rounded">{{ opt.desc }}</span>
-                </Button>
-              </div>
+                  <span class="text-[11px] text-muted-foreground bg-muted py-px px-1.5 rounded">{{ opt.desc }}</span>
+                </ToggleGroupItem>
+              </ToggleGroup>
             </div>
 
             <div class="flex flex-col gap-2">
-              <div class="text-[13px] font-medium text-foreground">OBS 浏览器源链接</div>
+              <div class="text-[13px] font-medium text-foreground">OBS 源链接</div>
               <Alert
                 v-if="!url"
                 size="sm"
                 variant="warning"
               >
                 <AlertDescription class="text-amber-700 dark:text-amber-400">
-                  未获取到用户信息，无法生成 OBS 链接。请先登录，或通过幻星平台打开本页。
+                  未获取到用户信息，无法生成 OBS 源链接。请先登录，或通过幻星平台打开本页。
                 </AlertDescription>
               </Alert>
               <div
@@ -267,7 +265,7 @@ const previewBoxStyle = computed(() => {
                 <AccordionContent class="text-muted-foreground text-xs pb-3 space-y-1">
                   <p>1. 在 OBS 来源中添加一个新的「浏览器」源。</p>
                   <p>2. 将上方链接复制并粘贴到「URL」栏中。</p>
-                  <p>3. 当前推荐尺寸：{{ recommendedSize.text }}。</p>
+                  <p>3. 推荐尺寸：{{ recommendedSize.text }}。</p>
                 </AccordionContent>
               </AccordionItem>
             </Accordion>

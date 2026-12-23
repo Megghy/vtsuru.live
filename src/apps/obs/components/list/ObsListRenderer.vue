@@ -49,6 +49,7 @@ useIntervalFn(
 const displayTitle = computed(() => props.content.customTitle.trim() || props.title)
 const isBare = computed(() => props.appearance.surface.mode === 'bare')
 const isMinimal = computed(() => props.appearance.surface.mode === 'minimal')
+const isLight = computed(() => props.appearance.surface.mode !== 'bare' && props.appearance.presetId === 'glass-light')
 const isReverse = computed(() => props.appearance.layout.direction === 'reverse')
 const variant = computed(() => props.appearance.layout.variant)
 const density = computed(() => props.appearance.layout.density)
@@ -192,16 +193,17 @@ const alignJustifyClass = computed(() => {
 
 function badgeToneClass(tone: ObsDisplayTone = 'muted'): string {
   const style = props.appearance.surface.badgeStyle
+  const light = isLight.value
   if (style === 'plain-text') {
     switch (tone) {
       case 'accent':
         return 'text-[var(--obs-accent)] font-bold'
       case 'success':
-        return 'text-emerald-300 font-bold'
+        return light ? 'text-emerald-700 font-bold' : 'text-emerald-300 font-bold'
       case 'warning':
-        return 'text-amber-300 font-bold'
+        return light ? 'text-amber-700 font-bold' : 'text-amber-300 font-bold'
       case 'danger':
-        return 'text-rose-300 font-bold'
+        return light ? 'text-rose-700 font-bold' : 'text-rose-300 font-bold'
       case 'default':
         return 'text-[var(--obs-fg)] font-semibold'
       default:
@@ -213,11 +215,11 @@ function badgeToneClass(tone: ObsDisplayTone = 'muted'): string {
       case 'accent':
         return 'border border-[var(--obs-accent)]/50 text-[var(--obs-accent)]'
       case 'success':
-        return 'border border-emerald-400/45 text-emerald-300'
+        return light ? 'border border-emerald-600/45 text-emerald-700' : 'border border-emerald-400/45 text-emerald-300'
       case 'warning':
-        return 'border border-amber-400/45 text-amber-300'
+        return light ? 'border border-amber-600/50 text-amber-700' : 'border border-amber-400/45 text-amber-300'
       case 'danger':
-        return 'border border-rose-400/45 text-rose-300'
+        return light ? 'border border-rose-600/45 text-rose-700' : 'border border-rose-400/45 text-rose-300'
       default:
         return 'border border-current/20 text-[var(--obs-muted)]'
     }
@@ -227,15 +229,15 @@ function badgeToneClass(tone: ObsDisplayTone = 'muted'): string {
     case 'accent':
       return 'bg-[var(--obs-accent)]/18 text-[var(--obs-accent)]'
     case 'success':
-      return 'bg-emerald-500/18 text-emerald-300'
+      return light ? 'bg-emerald-500/15 text-emerald-800' : 'bg-emerald-500/18 text-emerald-300'
     case 'warning':
-      return 'bg-amber-500/18 text-amber-300'
+      return light ? 'bg-amber-500/18 text-amber-800' : 'bg-amber-500/18 text-amber-300'
     case 'danger':
-      return 'bg-rose-500/18 text-rose-300'
+      return light ? 'bg-rose-500/15 text-rose-800' : 'bg-rose-500/18 text-rose-300'
     case 'default':
-      return 'bg-white/14 text-[var(--obs-fg)]'
+      return light ? 'bg-slate-900/10 text-[var(--obs-fg)]' : 'bg-white/14 text-[var(--obs-fg)]'
     default:
-      return 'bg-white/8 text-[var(--obs-muted)]'
+      return light ? 'bg-slate-900/6 text-[var(--obs-muted)]' : 'bg-white/8 text-[var(--obs-muted)]'
   }
 }
 
@@ -246,19 +248,33 @@ function formatPlainBadge(badge: ObsDisplayBadge): string {
 const feedbackBoxClass = computed(() => {
   if (!props.feedback) return ''
   const isDanger = props.feedback.tone === 'danger'
+  const light = isLight.value
   if (isBare.value || isMinimal.value) {
+    if (light) {
+      return isDanger
+        ? 'border-l-2 border-rose-500/90 pl-2 py-0.5 text-rose-800'
+        : 'border-l-2 border-emerald-600/90 pl-2 py-0.5 text-emerald-800'
+    }
     return isDanger
       ? 'border-l-2 border-rose-400/90 pl-2 py-0.5 text-rose-200'
       : 'border-l-2 border-emerald-400/90 pl-2 py-0.5 text-emerald-200'
+  }
+  if (light) {
+    return isDanger
+      ? 'px-2.5 py-1.5 border border-rose-500/40 bg-rose-500/12 text-rose-800'
+      : 'px-2.5 py-1.5 border border-emerald-600/40 bg-emerald-500/12 text-emerald-800'
   }
   return isDanger
     ? 'px-2.5 py-1.5 border border-rose-400/35 bg-rose-500/18 text-rose-100'
     : 'px-2.5 py-1.5 border border-emerald-400/35 bg-emerald-500/18 text-emerald-100'
 })
 
-const feedbackIconClass = computed(() =>
-  props.feedback?.tone === 'danger' ? 'text-rose-300' : 'text-emerald-300',
-)
+const feedbackIconClass = computed(() => {
+  if (props.feedback?.tone === 'danger') {
+    return isLight.value ? 'text-rose-600' : 'text-rose-300'
+  }
+  return isLight.value ? 'text-emerald-600' : 'text-emerald-300'
+})
 </script>
 
 <template>
@@ -293,22 +309,32 @@ const feedbackIconClass = computed(() =>
         <template v-if="feedback">
           <AlertCircle
             v-if="feedback.tone === 'danger'"
-            class="size-[0.95em] shrink-0 text-rose-300"
+            class="size-[0.95em] shrink-0"
+            :class="isLight ? 'text-rose-600' : 'text-rose-300'"
           />
           <CheckCircle2
             v-else
-            class="size-[0.95em] shrink-0 text-emerald-300"
+            class="size-[0.95em] shrink-0"
+            :class="isLight ? 'text-emerald-600' : 'text-emerald-300'"
           />
           <span
             v-if="feedback.userName"
             class="font-bold truncate shrink-0 max-w-[35%]"
-            :class="feedback.tone === 'danger' ? 'text-rose-200' : 'text-emerald-200'"
+            :class="
+              feedback.tone === 'danger'
+                ? isLight ? 'text-rose-800' : 'text-rose-200'
+                : isLight ? 'text-emerald-800' : 'text-emerald-200'
+            "
           >
             {{ feedback.userName }}
           </span>
           <span
             class="truncate"
-            :class="feedback.tone === 'danger' ? 'text-rose-100' : 'text-emerald-100'"
+            :class="
+              feedback.tone === 'danger'
+                ? isLight ? 'text-rose-700' : 'text-rose-100'
+                : isLight ? 'text-emerald-700' : 'text-emerald-100'
+            "
           >
             {{ feedback.text }}
           </span>
@@ -393,7 +419,9 @@ const feedbackIconClass = computed(() =>
           :class="
             appearance.surface.badgeStyle === 'plain-text'
               ? 'text-[var(--obs-muted)] font-semibold px-0'
-              : 'bg-white/10 text-[var(--obs-muted)] font-semibold'
+              : isLight
+                ? 'bg-slate-900/8 text-[var(--obs-muted)] font-semibold'
+                : 'bg-white/10 text-[var(--obs-muted)] font-semibold'
           "
         >
           {{ countText }}
@@ -403,7 +431,7 @@ const feedbackIconClass = computed(() =>
       <!-- 2. 当前进行中焦点区 -->
       <div
         v-if="content.showCurrent"
-        class="w-full shrink-0 transition-all"
+        class="w-full shrink-0"
         :class="
           isMinimal
             ? 'py-1.5'
@@ -421,7 +449,8 @@ const feedbackIconClass = computed(() =>
             v-if="content.showCurrentAvatar && current.active && current.avatarUrl && !current.hideAvatar"
             :src="current.avatarUrl"
             alt=""
-            class="size-8 rounded-full object-cover shrink-0 ring-1 ring-white/20"
+            class="size-8 rounded-full object-cover shrink-0 ring-1"
+            :class="isLight ? 'ring-slate-900/15' : 'ring-white/20'"
             referrerpolicy="no-referrer"
           />
           <div class="flex-1 min-w-0">
@@ -511,7 +540,7 @@ const feedbackIconClass = computed(() =>
         >
           <div class="w-full h-1 rounded-full bg-current/15 overflow-hidden">
             <div
-              class="h-full rounded-full bg-[var(--obs-accent)] transition-all duration-300"
+              class="h-full rounded-full bg-[var(--obs-accent)]"
               :style="{ width: `${(progressRatio * 100).toFixed(1)}%` }"
             />
           </div>
@@ -555,10 +584,16 @@ const feedbackIconClass = computed(() =>
                   content.indexStyle === 'badge' && !isBare
                     ? 'min-w-5 h-5 px-1 rounded flex-center text-[0.74em] ' +
                       (index === 0
-                        ? 'bg-[var(--obs-accent)] text-slate-950'
+                        ? isLight
+                          ? 'bg-[var(--obs-accent)] text-white'
+                          : 'bg-[var(--obs-accent)] text-slate-950'
                         : index < 3
-                          ? 'bg-white/15 text-[var(--obs-fg)]'
-                          : 'bg-white/8 text-[var(--obs-muted)]')
+                          ? isLight
+                            ? 'bg-slate-900/12 text-[var(--obs-fg)]'
+                            : 'bg-white/15 text-[var(--obs-fg)]'
+                          : isLight
+                            ? 'bg-slate-900/6 text-[var(--obs-muted)]'
+                            : 'bg-white/8 text-[var(--obs-muted)]')
                     : 'text-[0.84em] min-w-5 ' + (index === 0 ? 'text-[var(--obs-accent)]' : 'text-[var(--obs-muted)]'),
                 ]"
               >
@@ -720,7 +755,8 @@ const feedbackIconClass = computed(() =>
           <span
             v-for="tag in footerTags"
             :key="tag.type"
-            class="inline-flex items-baseline gap-1 px-1.5 py-0.5 rounded bg-white/[0.06]"
+            class="inline-flex items-baseline gap-1 px-1.5 py-0.5 rounded"
+            :class="isLight ? 'bg-slate-900/6' : 'bg-white/[0.06]'"
           >
             <span class="text-[var(--obs-muted)]">{{ tag.label }}</span>
             <span class="font-semibold text-[var(--obs-fg)]">{{ tag.value }}</span>

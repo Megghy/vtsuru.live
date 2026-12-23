@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useIntervalFn } from '@vueuse/core'
 import { Disc3, Music2, Pause, Radio, User } from 'lucide-vue-next'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -10,17 +11,18 @@ import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
 import { useObsRealtimeSync } from '@/domains/obs/useObsRealtimeSync'
 import { resolveFontFamilyCss, useGoogleFont } from '@/shared/fonts/googleFonts'
 import { AVATAR_URL } from '@/shared/config'
-import { fetchUnifiedSyncedLyric, type SyncedLyricLine } from '@/domains/music/lyric'
+import { fetchUnifiedSyncedLyric, parseSyncedLrcLines, type SyncedLyricLine } from '@/domains/music/lyric'
 
 import {
   computeElapsedSec,
   DEFAULT_NOW_PLAYING_STATE,
   formatTrackTime,
-  parseLyrics,
   resolveActiveLyricIndex,
   type ParsedLyricLine,
 } from './types'
 import type { NowPlayingAction, NowPlayingState } from './types'
+
+type BroadcastPlaybackSyncState = PlaybackSyncState & { ownerUserId?: number }
 
 const props = defineProps<{
   channelId?: string
@@ -48,18 +50,29 @@ const requestPlaying = ref<WaitingMusicModel | null>(null)
 const musicPlaybackSync = ref<PlaybackSyncState | null>(null)
 const playbackReceivedAtMs = ref(0)
 const requestSyncedLyrics = ref<SyncedLyricLine[]>([])
-const requestLyricCache = new Map<string, SyncedLyricLine[]>()
+const mountedAt = Date.now()
 let requestSeq = 0
 let requestLyricSeq = 0
+let lastSyncedAtUnixMs = 0
 
 function applyMusicPlaybackSync(payload?: PlaybackSyncState | null) {
   if (!payload || payload.source !== 'music_request') return
+  const incomingTs = Number(payload.syncedAtUnixMs ?? 0)
+  if (incomingTs > 0 && lastSyncedAtUnixMs > 0 && incomingTs < lastSyncedAtUnixMs) {
+    return
+  }
+  if (incomingTs > 0) {
+    lastSyncedAtUnixMs = incomingTs
+  }
+  const now = Date.now()
   if (!payload.title && payload.durationMs <= 0 && !payload.isPlaying) {
     musicPlaybackSync.value = null
+    playbackReceivedAtMs.value = now
     return
   }
   musicPlaybackSync.value = payload
-  playbackReceivedAtMs.value = Date.now()
+  // 使用 syncedAtUnixMs 补偿传输延迟，限制补偿窗避免时钟偏移导致跳变
+  playbackReceivedAtMs.value = incomingTs > 0 ? Math.min(now, Math.max(now - 5000, incomingTs)) : now
 }
 
 function applyMusicRequestSnapshot(snapshot: { playing?: WaitingMusicModel | null }) {
@@ -110,32 +123,34 @@ onMusicRequestEvent<PlaybackSyncState>('PlaybackState', (payload) => {
 let syncBc: BroadcastChannel | null = null
 if (typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined') {
   syncBc = new BroadcastChannel('vtsuru:playback-sync')
-  syncBc.onmessage = (evt: MessageEvent<PlaybackSyncState>) => {
-    if (state.value.source === 'music_request' && evt.data?.source === 'music_request') {
-      applyMusicPlaybackSync(evt.data)
-    }
+  syncBc.onmessage = (evt: MessageEvent<BroadcastPlaybackSyncState>) => {
+    if (state.value.source !== 'music_request' || evt.data?.source !== 'music_request') return
+    const targetUid = resolvedUserId.value
+    if (typeof evt.data.ownerUserId !== 'number' || evt.data.ownerUserId <= 0 || targetUid <= 0) return
+    if (evt.data.ownerUserId !== targetUid) return
+    applyMusicPlaybackSync(evt.data)
   }
 }
 
-watch(
-  () => [state.value.source, resolvedUserId.value] as const,
-  ([src]) => {
-    if (src === 'music_request') {
-      void fetchMusicRequestPlaying()
-    }
+watch(resolvedUserId, () => {
+  lastSyncedAtUnixMs = 0
+  musicPlaybackSync.value = null
+  requestPlaying.value = null
+  requestSyncedLyrics.value = []
+})
+
+// 播放进度时钟（仅在动效播放态运行，避免空闲/暂停态空转）
+const nowMs = ref(Date.now())
+const { pause: pauseProgressTick, resume: resumeProgressTick } = useIntervalFn(
+  () => {
+    nowMs.value = Date.now()
   },
+  250,
+  { immediate: false },
 )
 
-// 播放进度时钟
-const nowMs = ref(Date.now())
-const timer = window.setInterval(() => {
-  if (state.value.isPlaying || (isRequestMode.value && musicPlaybackSync.value?.isPlaying)) {
-    nowMs.value = Date.now()
-  }
-}, 250)
-
 onUnmounted(() => {
-  window.clearInterval(timer)
+  pauseProgressTick()
   syncBc?.close()
   syncBc = null
 })
@@ -183,6 +198,14 @@ const activeTrack = computed(() => {
   }
 })
 
+const coverLoadFailed = ref(false)
+watch(
+  () => activeTrack.value.coverUrl,
+  () => {
+    coverLoadFailed.value = false
+  },
+)
+
 watch(
   () => {
     if (!isRequestMode.value || !activeTrack.value.hasTrack) return ''
@@ -195,11 +218,6 @@ watch(
   async (key) => {
     if (!key) {
       requestSyncedLyrics.value = []
-      return
-    }
-    const cached = requestLyricCache.get(key)
-    if (cached) {
-      requestSyncedLyrics.value = cached
       return
     }
     const seq = ++requestLyricSeq
@@ -215,7 +233,6 @@ watch(
         durationMs: m?.durationMs ?? sync?.durationMs,
       })
       if (seq !== requestLyricSeq) return
-      requestLyricCache.set(key, res.lines)
       requestSyncedLyrics.value = res.lines
     } catch {
       if (seq === requestLyricSeq) requestSyncedLyrics.value = []
@@ -225,11 +242,25 @@ watch(
 )
 
 const isAnimating = computed(() => {
+  if (!activeTrack.value.hasTrack || !state.value.isPlaying) return false
   if (isRequestMode.value) {
-    return Boolean(musicPlaybackSync.value ? musicPlaybackSync.value.isPlaying : true) && activeTrack.value.hasTrack
+    return musicPlaybackSync.value ? musicPlaybackSync.value.isPlaying : true
   }
-  return state.value.isPlaying && activeTrack.value.hasTrack
+  return true
 })
+
+watch(
+  isAnimating,
+  (running) => {
+    if (running) {
+      nowMs.value = Date.now()
+      resumeProgressTick()
+    } else {
+      pauseProgressTick()
+    }
+  },
+  { immediate: true },
+)
 
 const hasRequestProgress = computed(
   () => isRequestMode.value && Boolean(musicPlaybackSync.value && musicPlaybackSync.value.durationMs > 0),
@@ -247,11 +278,12 @@ const currentSec = computed(() => {
   if (isRequestMode.value) {
     const sync = musicPlaybackSync.value
     if (!sync || !activeTrack.value.hasTrack) return 0
-    const deltaMs = sync.isPlaying ? Math.max(0, nowMs.value - playbackReceivedAtMs.value) : 0
+    const deltaMs = isAnimating.value && sync.isPlaying ? Math.max(0, nowMs.value - playbackReceivedAtMs.value) : 0
     const totalMs = Math.min(sync.durationMs || Number.MAX_SAFE_INTEGER, sync.positionMs + deltaMs)
     return Math.max(0, totalMs / 1000)
   }
-  return computeElapsedSec(state.value, nowMs.value)
+  const effectiveState = state.value.startedAt > 0 ? state.value : { ...state.value, startedAt: mountedAt }
+  return computeElapsedSec(effectiveState, nowMs.value)
 })
 
 const progressRatio = computed(() => {
@@ -265,9 +297,36 @@ const parsedLyrics = computed<ParsedLyricLine[]>(() => {
       text: l.text,
     }))
   }
-  return parseLyrics(state.value.lyricsText, state.value.durationSec)
+  const raw = state.value.lyricsText || ''
+  const timed = parseSyncedLrcLines(raw)
+  if (timed.length > 0) {
+    return timed.map((l) => ({
+      timeSec: l.timeMs / 1000,
+      text: l.text,
+    }))
+  }
+  const plain = raw
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => Boolean(line) && !/^\[[a-zA-Z]+:.*\]$/.test(line))
+  if (!plain.length) return []
+  const safeDuration = Math.max(plain.length * 4, state.value.durationSec || plain.length * 4)
+  const step = Math.min(8, safeDuration / plain.length)
+  return plain.map((text, index) => ({
+    timeSec: Number((index * step).toFixed(2)),
+    text,
+  }))
 })
-const activeLyricIndex = computed(() => resolveActiveLyricIndex(parsedLyrics.value, currentSec.value))
+
+const effectiveLyricOffsetSec = computed(() => {
+  if (!isRequestMode.value) return 0
+  const offsetMs = musicPlaybackSync.value?.lyricOffsetMs ?? requestPlaying.value?.music?.lyricOffsetMs ?? 0
+  return offsetMs / 1000
+})
+
+const activeLyricIndex = computed(() =>
+  resolveActiveLyricIndex(parsedLyrics.value, Math.max(0, currentSec.value + effectiveLyricOffsetSec.value)),
+)
 
 const currentLyricLine = computed(() => {
   if (activeLyricIndex.value < 0) return ''
@@ -308,10 +367,12 @@ const nextLyricLine = computed(() => {
           <div class="np-vinyl-grooves" />
           <div class="np-vinyl-label">
             <img
-              v-if="activeTrack.coverUrl"
+              v-if="activeTrack.coverUrl && !coverLoadFailed"
               :src="activeTrack.coverUrl"
               :alt="activeTrack.title"
+              referrerpolicy="no-referrer"
               class="np-cover-img"
+              @error="coverLoadFailed = true"
             />
             <Disc3
               v-else
@@ -410,10 +471,12 @@ const nextLyricLine = computed(() => {
         :class="{ 'is-spinning': isAnimating }"
       >
         <img
-          v-if="activeTrack.coverUrl"
+          v-if="activeTrack.coverUrl && !coverLoadFailed"
           :src="activeTrack.coverUrl"
           :alt="activeTrack.title"
+          referrerpolicy="no-referrer"
           class="np-cover-img"
+          @error="coverLoadFailed = true"
         />
         <Music2
           v-else
@@ -548,7 +611,7 @@ const nextLyricLine = computed(() => {
 .np-card {
   position: relative;
   width: 100%;
-  max-width: 420px;
+  max-width: 100%;
   overflow: hidden;
   transition:
     background-color 180ms ease,
@@ -599,6 +662,7 @@ const nextLyricLine = computed(() => {
 
 /* 布局 1：黑胶唱片 */
 .np-vinyl-card {
+  max-width: 420px;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -808,6 +872,7 @@ const nextLyricLine = computed(() => {
 
 /* 布局 2：紧凑胶囊横条 */
 .np-bar-card {
+  max-width: 520px;
   border-radius: 9999px !important;
   display: flex;
   align-items: center;
@@ -879,6 +944,7 @@ const nextLyricLine = computed(() => {
 
 /* 布局 3：大字歌词卡 */
 .np-lyric-card {
+  max-width: 460px;
   padding: 12px 16px 14px;
   display: flex;
   flex-direction: column;

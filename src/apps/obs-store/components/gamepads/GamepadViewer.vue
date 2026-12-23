@@ -3,7 +3,7 @@ import { watchEffect } from 'vue'
 import { useObsWorkbench } from '../../sync/previewContext'
 import { useClipboard } from '@vueuse/core'
 import { Copy, ExternalLink, Gamepad2, Play, RotateCcw, Square } from 'lucide-vue-next'
-import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
 import {
@@ -33,6 +33,26 @@ const GamepadDisplay = defineAsyncComponent(() => import('./GamepadDisplay.vue')
 
 const { copy, isSupported: isCopySupported } = useClipboard()
 const gamepadStore = useGamepadStore()
+
+let pollingAcquired = false
+function startPolling() {
+  if (pollingAcquired) return
+  pollingAcquired = true
+  gamepadStore.acquirePolling()
+}
+function stopPolling() {
+  if (!pollingAcquired) return
+  pollingAcquired = false
+  gamepadStore.releasePolling()
+}
+onMounted(startPolling)
+onActivated(startPolling)
+onDeactivated(stopPolling)
+onBeforeUnmount(stopPolling)
+
+const showGamepadSelector = computed(
+  () => gamepadStore.preferredGamepadIndex !== null || gamepadStore.connectedGamepadsList.length > 1,
+)
 
 // --- 手柄型号、外观与渲染风格 ---
 const selectedType = usePersistedStorage<GamepadType>('Setting.Gamepad.SelectedType', 'xbox')
@@ -167,7 +187,7 @@ async function copyObsUrl() {
   }
   try {
     await copy(displayAbsoluteUrl.value)
-    toast.success('OBS 浏览器源链接已复制')
+    toast.success('OBS 源链接已复制')
   } catch {
     toast.error('复制失败，请手动复制')
   }
@@ -207,7 +227,7 @@ if (workbench) watchEffect(() => { workbench.sourceUrl = displayAbsoluteUrl.valu
             </Button>
             <Button v-if="!workbench" @click="copyObsUrl">
               <Copy class="size-3.5" />
-              <span>复制 OBS 链接</span>
+              <span>复制 OBS 源链接</span>
             </Button>
             <Button
               variant="outline"
@@ -218,7 +238,7 @@ if (workbench) watchEffect(() => { workbench.sourceUrl = displayAbsoluteUrl.valu
                 target="_blank"
               >
                 <ExternalLink class="size-3.5" />
-                <span>独立窗口</span>
+                <span>预览画面</span>
               </a>
             </Button>
           </div>
@@ -231,7 +251,7 @@ if (workbench) watchEffect(() => { workbench.sourceUrl = displayAbsoluteUrl.valu
         >
           <div class="flex items-center justify-between gap-2">
             <AlertDescription class="m-0">
-              正在演示实时动画（双摇杆全向倾转、压感扳机渐变、肩键与四面键交替触发）
+              正在演示手柄动作
             </AlertDescription>
             <Badge variant="outline">演示中</Badge>
           </div>
@@ -246,7 +266,7 @@ if (workbench) watchEffect(() => { workbench.sourceUrl = displayAbsoluteUrl.valu
             </AlertDescription>
             <div class="flex items-center gap-2">
               <Select
-                v-if="gamepadStore.connectedGamepadsList.length > 1"
+                v-if="showGamepadSelector"
                 v-model="selectedGamepadIndexValue"
               >
                 <SelectTrigger class="w-[180px]">
@@ -261,6 +281,15 @@ if (workbench) watchEffect(() => { workbench.sourceUrl = displayAbsoluteUrl.valu
                   >
                     #{{ gp.index + 1 }} {{ gp.id.slice(0, 22) }}
                   </SelectItem>
+                  <SelectItem
+                    v-if="
+                      gamepadStore.preferredGamepadIndex !== null &&
+                      !gamepadStore.connectedGamepadsList.some((gp) => gp.index === gamepadStore.preferredGamepadIndex)
+                    "
+                    :value="String(gamepadStore.preferredGamepadIndex)"
+                  >
+                    #{{ gamepadStore.preferredGamepadIndex + 1 }}（已断开）
+                  </SelectItem>
                 </SelectContent>
               </Select>
               <Badge variant="outline">已连接</Badge>
@@ -271,10 +300,46 @@ if (workbench) watchEffect(() => { workbench.sourceUrl = displayAbsoluteUrl.valu
           v-else
           variant="warning"
         >
-          <AlertDescription class="m-0">
-            未检测到手柄。按任意键唤醒已连接设备，或直接在下方预览区域拖动摇杆、点击按键进行交互测试。
-          </AlertDescription>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <AlertDescription class="m-0">
+              {{
+                gamepadStore.preferredGamepadIndex !== null
+                  ? `已锁定的手柄 #${gamepadStore.preferredGamepadIndex + 1} 当前未连接，请按任意键唤醒或切回自动选择。`
+                  : '未检测到手柄。按任意键唤醒已连接设备，或直接在下方预览区域拖动摇杆、点击按键进行交互测试。'
+              }}
+            </AlertDescription>
+            <Select
+              v-if="showGamepadSelector"
+              v-model="selectedGamepadIndexValue"
+            >
+              <SelectTrigger class="w-[180px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="auto">自动选择</SelectItem>
+                <SelectItem
+                  v-for="gp in gamepadStore.connectedGamepadsList"
+                  :key="gp.index"
+                  :value="String(gp.index)"
+                >
+                  #{{ gp.index + 1 }} {{ gp.id.slice(0, 22) }}
+                </SelectItem>
+                <SelectItem
+                  v-if="
+                    gamepadStore.preferredGamepadIndex !== null &&
+                    !gamepadStore.connectedGamepadsList.some((gp) => gp.index === gamepadStore.preferredGamepadIndex)
+                  "
+                  :value="String(gamepadStore.preferredGamepadIndex)"
+                >
+                  #{{ gamepadStore.preferredGamepadIndex + 1 }}（已断开）
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </Alert>
+        <div class="text-[11px] text-muted-foreground leading-relaxed">
+          若 OBS 浏览器源无法读取手柄输入，请右键该源选择「交互」，在弹出窗口内按一次手柄任意键。
+        </div>
 
         <!-- 实时预览舞台 -->
         <div
@@ -416,7 +481,7 @@ if (workbench) watchEffect(() => { workbench.sourceUrl = displayAbsoluteUrl.valu
         <!-- 摇杆、肩键与压感扳机调校 -->
         <div class="space-y-3">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold text-foreground">摇杆、扳机与 HUD 调校</span>
+            <span class="text-xs font-semibold text-foreground">摇杆、扳机与压力条</span>
             <Button
               variant="ghost"
               size="xs"

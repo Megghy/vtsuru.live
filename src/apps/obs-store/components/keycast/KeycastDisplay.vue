@@ -84,8 +84,35 @@ const apm = computed(() => {
   return Math.round((recent.length * 60000) / windowMs)
 })
 
+function stopTickTimer() {
+  if (tickTimer) {
+    clearInterval(tickTimer)
+    tickTimer = null
+  }
+}
+
+function ensureTickTimer() {
+  if (tickTimer) return
+  tickTimer = setInterval(() => {
+    const now = Date.now()
+    nowTs.value = now
+    const ttl = Math.max(400, state.value.fadeDelayMs || 2200)
+    if (items.value.some((it) => now - it.ts > ttl)) {
+      items.value = items.value.filter((it) => now - it.ts <= ttl)
+    }
+    if (pressTimestamps.value.some((t) => now - t > 15000)) {
+      pressTimestamps.value = pressTimestamps.value.filter((t) => now - t <= 15000)
+    }
+    if (items.value.length === 0 && pressTimestamps.value.length === 0 && pressedCodes.value.size === 0 && pressedMouse.value.size === 0) {
+      stopTickTimer()
+    }
+  }, 150)
+}
+
 function recordTimestamp(ts = Date.now()) {
+  nowTs.value = ts
   pressTimestamps.value = [...pressTimestamps.value.filter((t) => ts - t < 15000), ts]
+  ensureTickTimer()
 }
 
 function pushStreamKeyPress(payload: KeyPressPayload) {
@@ -185,6 +212,7 @@ function triggerMouseUp(btn: MouseButtonName) {
 
 function triggerWheel(dir: MouseWheelDirection) {
   recordTimestamp()
+  totalPresses.value += 1
   canvasOverlayRef.value?.notifyWheel(dir)
 }
 
@@ -193,6 +221,7 @@ function triggerMouseMove(dx: number, dy: number) {
 }
 
 function clearAll() {
+  stopTickTimer()
   for (const timer of activePressTimers.values()) clearTimeout(timer)
   activePressTimers.clear()
   items.value = []
@@ -293,18 +322,6 @@ onMounted(() => {
   window.addEventListener('wheel', handleWindowWheel, { passive: true })
   window.addEventListener('mousemove', handleWindowMousemove, { passive: true })
   window.addEventListener('blur', releaseAllHeldInputs)
-
-  tickTimer = setInterval(() => {
-    const now = Date.now()
-    nowTs.value = now
-    const ttl = Math.max(400, state.value.fadeDelayMs || 2200)
-    if (items.value.some((it) => now - it.ts > ttl)) {
-      items.value = items.value.filter((it) => now - it.ts <= ttl)
-    }
-    if (pressTimestamps.value.some((t) => now - t > 15000)) {
-      pressTimestamps.value = pressTimestamps.value.filter((t) => now - t <= 15000)
-    }
-  }, 150)
 })
 
 onBeforeUnmount(() => {
@@ -318,7 +335,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('wheel', handleWindowWheel)
   window.removeEventListener('mousemove', handleWindowMousemove)
   window.removeEventListener('blur', releaseAllHeldInputs)
-  if (tickTimer) clearInterval(tickTimer)
+  stopTickTimer()
 })
 
 useGoogleFont(computed(() => state.value.fontFamily || undefined))

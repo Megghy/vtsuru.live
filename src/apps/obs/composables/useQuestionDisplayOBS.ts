@@ -111,6 +111,21 @@ export function useQuestionDisplayOBS(options: UseQuestionDisplayOBSOptions) {
     return true
   }
 
+  async function fetchCurrentHash(signal: AbortSignal, seq: number): Promise<string | undefined> {
+    if (!hasIdentity.value) return undefined
+    try {
+      const response = await getApiQaGetHash(identityParams(), {
+        signal,
+        timeoutMs: REQUEST_TIMEOUT_MS,
+        retryOnFailover: false,
+      } as any)
+      if (seq !== requestSeq || signal.aborted || response.code !== 200) return undefined
+      return response.data ?? ''
+    } catch {
+      return undefined
+    }
+  }
+
   async function fetchVersion(signal: AbortSignal, seq: number): Promise<void> {
     if (!hasIdentity.value) return
 
@@ -128,14 +143,8 @@ export function useQuestionDisplayOBS(options: UseQuestionDisplayOBSOptions) {
     }
 
     const newHash = response.data ?? ''
-    // 若首次还没有记录 version，但已有了快照数据，说明是首次快照后的初次哈希探测，直接对齐版本号，无需重复请求快照
-    if (!version.value && lastUpdatedAt.value) {
-      version.value = newHash
-      return
-    }
-
-    // 哈希确实发生变化时才拉取全量快照
-    if (newHash !== version.value) {
+    // 哈希为空基线或发生变化时拉取快照，避免首轮快照后漏掉中间切题
+    if (!version.value || newHash !== version.value) {
       const ok = await fetchSnapshot(signal, newHash, seq)
       if (ok && seq === requestSeq) {
         version.value = newHash
@@ -175,8 +184,12 @@ export function useQuestionDisplayOBS(options: UseQuestionDisplayOBSOptions) {
     const currentFlight = (async () => {
       try {
         if (mode === 'snapshot') {
-          const ok = await fetchSnapshot(controller.signal, expectedVersion, seq)
-          if (ok && expectedVersion === undefined && seq === requestSeq) {
+          // 未指定期望版本时先探测哈希作为快照下界，确保并发切题不会被误当作基线跳过
+          const baseVersion =
+            expectedVersion !== undefined ? expectedVersion : await fetchCurrentHash(controller.signal, seq)
+          if (seq !== requestSeq || controller.signal.aborted) return
+          const ok = await fetchSnapshot(controller.signal, baseVersion, seq)
+          if (ok && baseVersion === undefined && seq === requestSeq) {
             version.value = ''
           }
         } else {

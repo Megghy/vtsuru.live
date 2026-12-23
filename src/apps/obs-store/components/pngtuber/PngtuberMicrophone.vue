@@ -9,6 +9,7 @@ import { Button } from '@/shared/ui/button'
 import { FormField } from '@/shared/ui/form-field'
 import { Progress } from '@/shared/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
+import { formatUserError } from '@/shared/utils'
 
 const props = withDefaults(
   defineProps<{
@@ -57,12 +58,20 @@ async function calibrate() {
   try {
     emit('change', await audio.calibrateNoise())
   } catch (error) {
-    emit('error', error instanceof Error ? error.message : String(error))
+    emit('error', formatUserError('噪声校准失败', error))
   }
 }
 
 const currentDeviceLabel = computed(() => {
   return deviceList.value.find((d) => d.deviceId === deviceId.value)?.label || deviceId.value
+})
+
+defineExpose({
+  isListening,
+  isStarting,
+  errorMessage,
+  startListening: () => audio.startListening(),
+  stopListening: () => audio.stopListening(),
 })
 </script>
 

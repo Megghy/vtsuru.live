@@ -19,6 +19,7 @@ import { Spin } from '@/shared/ui/spin'
 import { formatBiliLiveReserveTime } from '@/shared/utils/formatBiliLiveReserve'
 import BilibiliIcon from '@/assets/svgs/social/bilibili.svg?component'
 
+import IndexAutoShowcase from './IndexAutoShowcase.vue'
 import { useIndexTemplateData } from './useIndexTemplateData'
 
 const props = defineProps<{
@@ -32,6 +33,11 @@ const {
   showHeaderImage,
   showAvatarFrame,
   indexInfo,
+  hiddenSections,
+  autoFeed,
+  manualVideoIds,
+  autoSectionOffset,
+  hasAnyContent,
   avatar,
   headerImage,
   avatarFrame,
@@ -261,64 +267,77 @@ export const Config = defineTemplateConfig([])
       </section>
 
       <main class="main-content">
-        <div
-          v-if="orderedLinks.length || indexInfo.videos?.length"
-          class="content-grid"
-        >
-          <section
-            v-if="orderedLinks.length"
-            class="content-section links-section"
+        <template v-if="hasAnyContent">
+          <div
+            v-if="orderedLinks.length || indexInfo.videos?.length"
+            class="content-grid"
           >
-            <div class="section-heading">
-              <div>
-                <span class="section-index">01</span>
-                <h2>找到我</h2>
+            <section
+              v-if="orderedLinks.length"
+              class="content-section links-section"
+            >
+              <div class="section-heading">
+                <div>
+                  <span class="section-index">01</span>
+                  <h2>找到我</h2>
+                </div>
+                <span>LINKS / {{ orderedLinks.length.toString().padStart(2, '0') }}</span>
               </div>
-              <span>LINKS / {{ orderedLinks.length.toString().padStart(2, '0') }}</span>
-            </div>
-            <div class="link-list">
-              <a
-                v-for="link in orderedLinks"
-                :key="link[0]"
-                :href="link[1]"
-                target="_blank"
-                rel="noreferrer"
-                class="link-tile"
-              >
-                <span>{{ link[0] }}</span>
-                <component
-                  :is="ArrowUpOutline"
-                  class="size-3.5 inline"
-                />
-              </a>
-            </div>
-          </section>
+              <div class="link-list">
+                <a
+                  v-for="link in orderedLinks"
+                  :key="link[0]"
+                  :href="link[1]"
+                  target="_blank"
+                  rel="noreferrer"
+                  class="link-tile"
+                >
+                  <span>{{ link[0] }}</span>
+                  <component
+                    :is="ArrowUpOutline"
+                    class="size-3.5 inline"
+                  />
+                </a>
+              </div>
+            </section>
 
-          <section
-            v-if="indexInfo.videos?.length"
-            class="content-section videos-section"
-          >
-            <div class="section-heading">
-              <div>
-                <span class="section-index">02</span>
-                <h2>精选片段</h2>
+            <section
+              v-if="indexInfo.videos?.length"
+              class="content-section videos-section"
+            >
+              <div class="section-heading">
+                <div>
+                  <span class="section-index">02</span>
+                  <h2>精选片段</h2>
+                </div>
+                <span>WATCH / {{ indexInfo.videos.length.toString().padStart(2, '0') }}</span>
               </div>
-              <span>WATCH / {{ indexInfo.videos.length.toString().padStart(2, '0') }}</span>
-            </div>
-            <div class="video-grid">
-              <div
-                v-for="video in indexInfo.videos"
-                :key="video.id"
-                class="video-item"
-              >
-                <SimpleVideoCard
-                  :video="video"
-                  full-width
-                />
+              <div class="video-grid">
+                <div
+                  v-for="video in indexInfo.videos"
+                  :key="video.id"
+                  class="video-item"
+                >
+                  <SimpleVideoCard
+                    :video="video"
+                    full-width
+                  />
+                </div>
               </div>
-            </div>
-          </section>
-        </div>
+            </section>
+          </div>
+
+          <IndexAutoShowcase
+            v-if="autoFeed.hasAutoContent.value"
+            variant="default"
+            :class="{ 'mt-8': orderedLinks.length || indexInfo.videos?.length }"
+            :user-info="props.userInfo"
+            :auto-feed="autoFeed"
+            :hidden-sections="hiddenSections"
+            :manual-video-ids="manualVideoIds"
+            :section-offset="autoSectionOffset"
+          />
+        </template>
 
         <Empty
           v-else

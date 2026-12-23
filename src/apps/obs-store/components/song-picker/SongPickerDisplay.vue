@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useIntervalFn } from '@vueuse/core'
 import { Disc3, Music2, Pin, Sparkles } from 'lucide-vue-next'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -81,6 +82,11 @@ const filteredSongs = computed<PickerSongItem[]>(() =>
 
 const MAX_MARQUEE_SONGS = 120
 const marqueeSongs = computed(() => filteredSongs.value.slice(0, MAX_MARQUEE_SONGS))
+const marqueeCountLabel = computed(() =>
+  filteredSongs.value.length > MAX_MARQUEE_SONGS
+    ? `${marqueeSongs.value.length} / ${filteredSongs.value.length} 首`
+    : `${filteredSongs.value.length} 首`,
+)
 const shouldScrollMarquee = computed(() => marqueeSongs.value.length > 5)
 const marqueeDurationSec = computed(() => {
   const count = Math.max(6, marqueeSongs.value.length)
@@ -102,9 +108,18 @@ const gachaPhase = ref<GachaPhase>('idle')
 const rollingPreview = ref<PickerSongItem | null>(null)
 const revealedSong = ref<PickerSongItem | null>(null)
 const burstTick = ref(0)
+const coverLoadFailed = ref(false)
+
+watch(
+  () => revealedSong.value?.cover,
+  () => {
+    coverLoadFailed.value = false
+  },
+)
 
 let lastPlayedDrawId = ''
 let rollTimeout: ReturnType<typeof setTimeout> | undefined
+let disposeAction: (() => void) | undefined
 
 function clearRollTimers() {
   if (rollTimeout !== undefined) {
@@ -159,12 +174,21 @@ function resetGachaCard() {
   lastPlayedDrawId = ''
 }
 
+// 每 5 分钟自动刷新公开歌单
+useIntervalFn(() => {
+  if (!state.value.useDemoSongs && resolvedUserId.value) {
+    void loadSongList()
+  }
+}, 5 * 60_000)
+
 onMounted(() => {
-  onAction((action) => {
+  disposeAction = onAction((action) => {
     if (action.type === 'DRAW_SONG') {
       playDrawAnimation(action, false)
     } else if (action.type === 'CLEAR_DRAW') {
       resetGachaCard()
+    } else if (action.type === 'REFRESH') {
+      void loadSongList()
     }
   })
 })
@@ -185,6 +209,7 @@ watch(
 )
 
 onUnmounted(() => {
+  disposeAction?.()
   clearRollTimers()
 })
 
@@ -215,7 +240,7 @@ function songBadges(song: PickerSongItem): string[] {
             {{ activeFilterLabel }}
           </span>
         </div>
-        <span class="sp-count tabular-nums">{{ filteredSongs.length }} 首</span>
+        <span class="sp-count tabular-nums">{{ marqueeCountLabel }}</span>
       </div>
 
       <div
@@ -347,7 +372,13 @@ function songBadges(song: PickerSongItem): string[] {
             </div>
             <div class="sp-idle-title">等待盲抽翻牌</div>
             <div class="sp-idle-sub">
-              {{ activeFilterLabel ? `当前池：${activeFilterLabel}` : '点击控制台「随机盲抽一首」揭晓曲目' }}
+              {{
+                activeFilterLabel
+                  ? `当前池：${activeFilterLabel}`
+                  : inlineMode
+                    ? '点击控制台「随机盲抽一首」揭晓曲目'
+                    : '等待揭晓'
+              }}
             </div>
           </div>
         </div>
@@ -377,10 +408,12 @@ function songBadges(song: PickerSongItem): string[] {
           >
             <div class="sp-winner-cover">
               <img
-                v-if="revealedSong.cover"
+                v-if="revealedSong.cover && !coverLoadFailed"
                 :src="revealedSong.cover"
                 :alt="revealedSong.name"
+                referrerpolicy="no-referrer"
                 class="sp-cover-img"
+                @error="coverLoadFailed = true"
               />
               <Disc3
                 v-else
@@ -474,13 +507,19 @@ function songBadges(song: PickerSongItem): string[] {
 /* Marquee 卡片 */
 .sp-marquee-card {
   width: 100%;
-  max-width: 420px;
-  height: 316px;
+  max-width: 100%;
+  height: 100%;
+  min-height: 200px;
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
   overflow: hidden;
+}
+
+.sp-root.is-inline .sp-marquee-card {
+  max-width: 480px;
+  height: 316px;
 }
 
 .sp-header {

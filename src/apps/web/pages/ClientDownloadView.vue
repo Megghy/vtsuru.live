@@ -73,7 +73,7 @@ const previewTab = ref<'fetcher' | 'auto' | 'vts'>('fetcher')
 const previewScreens = [
   {
     id: 'fetcher',
-    label: 'EventFetcher 采集',
+    label: '弹幕采集',
     src: '/docs-images/client-fetcher.png',
     caption: '支持开放平台 / 直接连接双模式，实时监控长连接心跳、采集统计与浮窗开关',
   },
@@ -103,7 +103,7 @@ const capabilities = [
   },
   {
     icon: ShieldCheck,
-    title: 'EventFetcher 稳定采集',
+    title: '弹幕稳定采集',
     desc: '独立本地进程持续维持直播间事件流，不受浏览器后台标签页休眠限制，实时同步礼物、SC 与舰长。',
   },
   {

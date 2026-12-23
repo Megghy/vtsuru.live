@@ -55,7 +55,13 @@ const messageRender = ref<InstanceType<typeof MessageRender> | null>(null)
 const danmakuClient = useDanmakuClient()
 let client: Awaited<ReturnType<typeof danmakuClient.initOpenlive>> | null = null
 let disposed = false
+let messageSeq = 0
 const pronunciationConverter = new pronunciation.PronunciationConverter()
+
+function nextMessageId(prefix: string, uid?: number | string): string {
+  messageSeq += 1
+  return uid === undefined ? `${prefix}-${Date.now()}-${messageSeq}` : `${prefix}-${Date.now()}-${uid}-${messageSeq}`
+}
 
 watch(
   () => effectiveConfig.value.giftUsernamePronunciation,
@@ -134,7 +140,7 @@ async function onAddText(event: EventModel, _command: unknown) {
   }
 
   const message = {
-    id: `msg-${new Date().getTime()}-${event.uid}`,
+    id: nextMessageId('msg', event.uid),
     type: constants.MESSAGE_TYPE_TEXT,
     avatarUrl: event.uface,
     time: new Date(),
@@ -142,6 +148,7 @@ async function onAddText(event: EventModel, _command: unknown) {
     authorType: getAuthorType(event.open_id, event.guard_level),
     content: event.msg,
     richContent,
+    contentParts: richContent,
     privilegeType: event.guard_level,
     medalName: event.fans_medal_name ?? '',
     medalLevel: event.fans_medal_level ?? 0,
@@ -172,7 +179,7 @@ function onAddGift(event: EventModel, _command: unknown) {
   }
 
   const message = {
-    id: `gift-${new Date().getTime()}-${event.uid}`,
+    id: nextMessageId('gift', event.uid),
     type: constants.MESSAGE_TYPE_GIFT,
     avatarUrl: event.uface,
     time: new Date(),
@@ -194,7 +201,7 @@ function onAddMember(event: EventModel, _command: unknown) {
   }
 
   const message = {
-    id: `${event.type}-${new Date().getTime()}-${event.uid}`,
+    id: nextMessageId(String(event.type), event.uid),
     type: constants.MESSAGE_TYPE_MEMBER,
     avatarUrl: event.uface,
     time: new Date(),
@@ -219,7 +226,7 @@ function onAddSuperChat(event: EventModel, _command: unknown) {
   }
 
   const message = {
-    id: event.id === undefined ? `${event.type}-${new Date().getTime()}-${event.uid}` : String(event.id),
+    id: event.id === undefined ? nextMessageId(String(event.type), event.uid) : String(event.id),
     type: constants.MESSAGE_TYPE_SUPER_CHAT,
     avatarUrl: event.uface,
     authorName: event.uname,
@@ -397,20 +404,23 @@ async function testAddMessage(rawEventData: Partial<EventModel> & { type: EventD
 function addSystemNotice(message: string) {
   if (!messageRender.value) return
 
+  const systemContentParts = [
+    {
+      type: constants.CONTENT_TYPE_TEXT,
+      text: message,
+    },
+  ]
+
   const systemMessage = {
-    id: `system-${Date.now()}`,
+    id: nextMessageId('system'),
     type: constants.MESSAGE_TYPE_TEXT,
     avatarUrl: '',
     time: new Date(),
     authorName: '系统通知',
     authorType: 2, // 使用特殊类型标识系统消息
     content: message,
-    richContent: [
-      {
-        type: constants.CONTENT_TYPE_TEXT,
-        text: message,
-      },
-    ],
+    richContent: systemContentParts,
+    contentParts: systemContentParts,
     privilegeType: 0,
     repeated: 1,
     translation: '',
@@ -489,7 +499,7 @@ onUnmounted(() => {
     v-if="!preview && isOBS && !$route?.query?.token"
     variant="destructive"
   >
-    <AlertDescription>未携带token参数</AlertDescription>
+    <AlertDescription>缺少访问凭证，请重新从控制台复制 OBS 源链接</AlertDescription>
   </Alert>
   <MessageRender
     v-else
@@ -498,12 +508,7 @@ onUnmounted(() => {
     :max-number="effectiveConfig.maxNumber"
     :appearance="effectiveConfig.style"
     :show-gift-name="effectiveConfig.showGiftName"
+    :preview="preview"
     style="height: 100%; width: 100%"
   />
 </template>
-
-<style scoped>
-.body {
-  background-color: transparent;
-}
-</style>

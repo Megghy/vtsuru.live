@@ -26,6 +26,7 @@ const props = withDefaults(
 const isDrawing = computed(() => props.lotteryType === LiveLotteryTypes.Drawing)
 const isResult = computed(() => props.lotteryType === LiveLotteryTypes.Result)
 const isBare = computed(() => props.appearance.surface.mode === 'bare')
+const isLight = computed(() => props.appearance.surface.mode !== 'bare' && props.appearance.presetId === 'glass-light')
 const mode = computed(() => {
   const v = props.appearance.layout.variant
   return v === 'banner' || v === 'compact' || v === 'grid' ? v : 'card'
@@ -107,7 +108,9 @@ const alignJustifyClass = computed(() => {
           :class="
             appearance.surface.badgeStyle === 'plain-text'
               ? 'text-[var(--obs-accent)] font-bold'
-              : 'px-1.5 py-0.5 rounded bg-white/10 text-[var(--obs-muted)] font-semibold'
+              : isLight
+                ? 'px-1.5 py-0.5 rounded bg-slate-900/8 text-[var(--obs-muted)] font-semibold'
+                : 'px-1.5 py-0.5 rounded bg-white/10 text-[var(--obs-muted)] font-semibold'
           "
         >
           {{ appearance.surface.badgeStyle === 'plain-text' ? `[${countBadgeText}]` : countBadgeText }}
@@ -328,7 +331,9 @@ const alignJustifyClass = computed(() => {
           :class="
             appearance.surface.badgeStyle === 'plain-text'
               ? 'text-[var(--obs-accent)]'
-              : 'px-2 py-0.5 rounded-full bg-white/10 text-[var(--obs-fg)]'
+              : isLight
+                ? 'px-2 py-0.5 rounded-full bg-slate-900/8 text-[var(--obs-fg)]'
+                : 'px-2 py-0.5 rounded-full bg-white/10 text-[var(--obs-fg)]'
           "
         >
           {{ appearance.surface.badgeStyle === 'plain-text' ? `[${countBadgeText}]` : countBadgeText }}

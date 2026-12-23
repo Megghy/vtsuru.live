@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Clock, Crown, Eye, Flame, Heart, MessageCircle, Users } from 'lucide-vue-next'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
@@ -43,10 +43,20 @@ const { state } = useObsBridge<LiveHudState, LiveHudAction>({
 useGoogleFont(computed(() => state.value.fontFamily || undefined))
 const customFontCss = computed(() => resolveFontFamilyCss(state.value.fontFamily))
 
-const mountedAt = Date.now()
-const sampleStartAt = mountedAt - (1 * 3600 + 42 * 60 + 18) * 1000
+const SAMPLE_OFFSET_MS = (1 * 3600 + 42 * 60 + 18) * 1000
+const sampleStartAt = ref(Date.now() - SAMPLE_OFFSET_MS)
 const nowMs = ref(Date.now())
 let timer: ReturnType<typeof setInterval> | undefined
+
+watch(
+  () => state.value.useSampleData,
+  (enabled) => {
+    if (enabled) {
+      sampleStartAt.value = Date.now() - SAMPLE_OFFSET_MS
+      nowMs.value = Date.now()
+    }
+  },
+)
 
 onMounted(() => {
   timer = setInterval(() => {
@@ -72,7 +82,7 @@ const effectiveMetrics = computed<LiveHudMetrics>(() => {
   if (state.value.useSampleData) {
     return {
       ...SAMPLE_LIVE_HUD_METRICS,
-      liveStartAt: sampleStartAt,
+      liveStartAt: sampleStartAt.value,
     }
   }
   return state.value.metrics ?? DEFAULT_LIVE_HUD_STATE.metrics
@@ -111,6 +121,7 @@ const metricItems = computed(() => {
       {
         'is-inline': props.inlineMode,
         'is-no-shadow': props.noShadow,
+        'is-dense': metricItems.length >= 6,
       },
     ]"
     :style="{
@@ -298,29 +309,71 @@ const metricItems = computed(() => {
 /* 布局 1: pill（单行胶囊条） */
 .layout-pill .hud-shell {
   border-radius: 999px;
-  padding: 10px 18px;
+  padding: 10px 16px;
+  gap: 10px;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.layout-pill.is-dense .hud-shell {
+  padding: 8px 12px;
+  gap: 8px;
 }
 
 .layout-pill.size-compact .hud-shell {
-  padding: 7px 14px;
-  gap: 10px;
+  padding: 7px 12px;
+  gap: 8px;
 }
 
 .layout-pill .hud-metrics-list {
+  flex: 1 1 auto;
   flex-wrap: nowrap;
   gap: 0;
+  min-width: 0;
 }
 
 .layout-pill .hud-metric-item {
+  flex: 0 1 auto;
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  padding: 0 14px;
+  padding: 0 12px;
+  min-width: 0;
   position: relative;
 }
 
+.layout-pill.is-dense .hud-metric-item {
+  padding: 0 8px;
+}
+
+.layout-pill.is-dense .hud-metric-value {
+  font-size: 13px;
+}
+
+.layout-pill.is-dense .hud-metric-label {
+  font-size: 10px;
+}
+
+.layout-pill.is-dense .hud-metric-icon {
+  width: 12px;
+  height: 12px;
+}
+
+.layout-pill.is-dense .hud-live-badge {
+  padding: 3px 7px;
+  gap: 4px;
+}
+
 .layout-pill.size-compact .hud-metric-item {
-  padding: 0 10px;
+  padding: 0 8px;
+}
+
+.layout-pill.size-compact.is-dense .hud-metric-item {
+  padding: 0 6px;
+}
+
+.layout-pill.size-compact.is-dense .hud-metric-value {
+  font-size: 12px;
 }
 
 .layout-pill .hud-metric-item + .hud-metric-item::before {

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { computed, ref } from 'vue'
 
-import { loadObsStoreFonts } from '@/apps/obs-store/utils/fontLoader'
+import { useGoogleFonts } from '@/shared/fonts/googleFonts'
 
+import { resolveClockBgCss } from '../clockPresentation'
 import type { ClockState } from '../types'
 
 const props = defineProps<{
@@ -32,9 +33,9 @@ const props = defineProps<{
   }
 }>()
 
-onMounted(() => {
-  loadObsStoreFonts(['Rajdhani:wght@600;700', 'Share+Tech+Mono'])
-})
+useGoogleFonts(ref(['Rajdhani:wght@600;700', 'Share+Tech+Mono']))
+
+const resolvedBg = computed(() => resolveClockBgCss(props.state.bgColor, props.state.bgOpacity, '#050c14'))
 </script>
 
 <template>
@@ -43,8 +44,7 @@ onMounted(() => {
     :style="{
       '--accent': props.state.accentColor,
       '--user-text': props.state.textColor || '#38bdf8',
-      '--user-bg': props.state.bgColor || '#050c14',
-      '--user-opacity': props.state.bgOpacity / 100,
+      '--resolved-bg': resolvedBg,
     }"
   >
     <!-- 战术四角瞄准角标 -->
@@ -135,8 +135,7 @@ onMounted(() => {
   display: inline-flex;
   flex-direction: column;
   min-width: 320px;
-  background: var(--user-bg);
-  background-color: rgba(5, 12, 20, var(--user-opacity, 0.92));
+  background-color: var(--resolved-bg);
   border: 1px solid rgba(56, 189, 248, 0.35);
   padding: 10px 18px;
   font-family: 'Rajdhani', 'Share Tech Mono', monospace;

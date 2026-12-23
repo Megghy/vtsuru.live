@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useIntervalFn } from '@vueuse/core'
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { useAccount } from '@/api/account'
@@ -11,10 +11,10 @@ import ObsSyncedLyricRenderer, {
   type ObsLyricSongInfo,
 } from '@/apps/obs/components/request/ObsSyncedLyricRenderer.vue'
 import { useLiveRequestData } from '@/apps/obs/components/request/useLiveRequestData'
-import type { ObsLyricContentConfig, ObsTextAlign, ObsWidgetConfig } from '@/apps/obs/core/obsWidgetConfig'
+import type { ObsLyricContentConfig, ObsWidgetConfig } from '@/apps/obs/core/obsWidgetConfig'
 import { useObsPlaybackProgress } from '@/apps/obs/core/useObsPlaybackProgress'
+import { useObsLyricQueryAlign, useObsSyncedLyric } from '@/apps/obs/core/useObsSyncedLyric'
 import { useObsWidgetRuntimeConfig } from '@/apps/obs/core/useObsWidgetConfig'
-import { fetchUnifiedSyncedLyric, type SyncedLyricLine } from '@/domains/music/lyric'
 import { useObsRealtimeSync } from '@/domains/obs/useObsRealtimeSync'
 import { firstQueryValue, parsePositiveId } from '@/shared/obs/obsUrl'
 import { normalizeTimestampMs } from '@/shared/utils/queue'
@@ -56,11 +56,7 @@ const targetUserId = computed(
   () => parsePositiveId(currentId.value) || (account.value.id > 0 ? String(account.value.id) : ''),
 )
 
-const queryAlign = computed<ObsTextAlign | undefined>(() => {
-  const a = firstQueryValue(route.query.align).trim().toLowerCase()
-  if (a === 'left' || a === 'center' || a === 'right') return a
-  return undefined
-})
+const queryAlign = useObsLyricQueryAlign()
 
 const { config } = useObsWidgetRuntimeConfig<ObsLyricContentConfig>({
   moduleId: 'live-request-lyric',
@@ -128,9 +124,6 @@ on<PlaybackSyncState>('PlaybackState', (payload) => {
   playback.applyPlaybackState(payload)
 })
 
-const lyricCache = new Map<string, SyncedLyricLine[]>()
-const lyricLines = ref<SyncedLyricLine[]>([])
-const isLoadingLyric = ref(false)
 const nowMs = ref(Date.now())
 
 useIntervalFn(
@@ -158,45 +151,23 @@ function resolveLyricPlatform(song?: { from?: SongPlatform; lyricSource?: string
   return song?.from
 }
 
-watch(
-  [activeLyricKey, isDemoMode],
-  async ([key, demo]) => {
-    if (demo || !key) {
-      lyricLines.value = []
-      isLoadingLyric.value = false
-      return
-    }
-    const cached = lyricCache.get(key)
-    if (cached) {
-      lyricLines.value = cached
-      isLoadingLyric.value = false
-      return
-    }
+const { lyricLines, isLoadingLyric } = useObsSyncedLyric({
+  key: activeLyricKey,
+  disabled: isDemoMode,
+  getParams: () => {
     const cur = singing.value
-    if (!cur) return
+    if (!cur) return null
     const song = cur.song
-    isLoadingLyric.value = true
-    try {
-      const res = await fetchUnifiedSyncedLyric({
-        platform: resolveLyricPlatform(song),
-        sourceId: song?.lyricSourceId ?? song?.sourceId,
-        id: song?.id,
-        name: cur.songName,
-        artist: song?.author?.join(' '),
-        durationMs: song?.durationMs,
-      })
-      lyricCache.set(key, res.lines)
-      if (activeLyricKey.value === key) {
-        lyricLines.value = res.lines
-      }
-    } finally {
-      if (activeLyricKey.value === key) {
-        isLoadingLyric.value = false
-      }
+    return {
+      platform: resolveLyricPlatform(song),
+      sourceId: song?.lyricSourceId ?? song?.sourceId,
+      id: song?.id,
+      name: cur.songName,
+      artist: song?.author?.join(' '),
+      durationMs: song?.durationMs,
     }
   },
-  { immediate: true },
-)
+})
 
 const startSingMs = computed(() => {
   if (!singing.value) return 0
@@ -213,6 +184,20 @@ const matchedPlaybackSync = computed(() => {
   return null
 })
 
+const playbackPositionMs = computed(() => {
+  if (isDemoMode.value) {
+    return nowMs.value % 17000
+  }
+  if (!singing.value) return 0
+  const sync = matchedPlaybackSync.value
+  if (sync) {
+    const delta = sync.isPlaying ? Math.max(0, nowMs.value - playback.receivedAtMs.value) : 0
+    return Math.max(0, sync.positionMs + delta)
+  }
+  if (!startSingMs.value) return 0
+  return Math.max(0, nowMs.value - startSingMs.value)
+})
+
 const elapsedMs = computed(() => {
   if (isDemoMode.value) {
     return nowMs.value % 17000
@@ -221,13 +206,8 @@ const elapsedMs = computed(() => {
   const songOffset = singing.value.song?.lyricOffsetMs ?? 0
   const sync = matchedPlaybackSync.value
   const extraOffset = config.value.content.offsetMs + queryOffsetMs.value
-  if (sync) {
-    const delta = sync.isPlaying ? Math.max(0, nowMs.value - playback.receivedAtMs.value) : 0
-    const effectiveOffset = (sync.lyricOffsetMs || songOffset) + extraOffset
-    return Math.max(0, sync.positionMs + delta + effectiveOffset)
-  }
-  if (!startSingMs.value) return 0
-  return Math.max(0, nowMs.value - startSingMs.value + songOffset + extraOffset)
+  const effectiveOffset = (sync ? sync.lyricOffsetMs || songOffset : songOffset) + extraOffset
+  return Math.max(0, playbackPositionMs.value + effectiveOffset)
 })
 
 const activeLinesSource = computed(() => (isDemoMode.value ? OBS_DEMO_LYRIC_LINES : lyricLines.value))
@@ -252,7 +232,7 @@ const activeSongInfo = computed<ObsLyricSongInfo | null>(() => {
     authorText: cur.song?.author?.join(' / ') ?? '',
     requester: cur.user?.name ?? '',
     durationMs,
-    currentMs: durationMs > 0 ? Math.min(durationMs, elapsedMs.value) : 0,
+    currentMs: durationMs > 0 ? Math.min(durationMs, playbackPositionMs.value) : 0,
     nextSongName: waiting.value[0]?.songName ?? '',
   }
 })

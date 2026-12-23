@@ -5,7 +5,7 @@ import { useRoute } from 'vue-router'
 
 import { useAccount } from '@/api/account'
 import type { EventModel } from '@/api/client-types'
-import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
+import { createEventDeduper, resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
 import { resolveFontFamilyCss, useGoogleFont } from '@/shared/fonts/googleFonts'
 import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 
@@ -32,7 +32,7 @@ const account = useAccount()
 const danmakuClient = useDanmakuClient()
 const targetChannel = computed(() => resolveObsSyncChannel(props.channelId ?? route.query.channel))
 
-const { state, onAction } = useObsBridge<GoalState, GoalAction>({
+const { state, onAction, userId } = useObsBridge<GoalState, GoalAction>({
   componentId: 'goal',
   channelId: targetChannel,
   userId: () => props.userId,
@@ -43,13 +43,28 @@ const { state, onAction } = useObsBridge<GoalState, GoalAction>({
 // 当 OBS 端携带登录态且开启 directTrackOnObs 时，在本地保留临时增量（服务端新快照到达时归零防重复）
 const localProgressOffset = ref(0)
 const localAddedMs = ref(0)
-const seenDirectIds = new Set<string>()
+const directDeduper = createEventDeduper(400)
 
 watch(
-  () => [state.value.current, state.value.countdownEndAt, state.value.pausedRemainingMs],
+  () => state.value.current,
   () => {
     localProgressOffset.value = 0
-    localAddedMs.value = 0
+  },
+)
+
+watch(
+  () => [state.value.countdownEndAt, state.value.pausedRemainingMs] as const,
+  (next, prev) => {
+    if (!prev) return
+    const [nextEnd, nextPaused] = next
+    const [prevEnd, prevPaused] = prev
+    // 仅当服务端时间基准实际变更且并非单纯暂停/继续切换时才清空本地偏移
+    const endChanged = nextEnd !== prevEnd
+    const pausedChanged = nextPaused !== prevPaused
+    if (endChanged && pausedChanged) return
+    if (endChanged || pausedChanged) {
+      localAddedMs.value = 0
+    }
   },
 )
 
@@ -61,22 +76,37 @@ const effectiveState = computed<GoalState>(() => ({
   pausedRemainingMs: state.value.pausedRemainingMs + localAddedMs.value,
 }))
 
+const showProgress = computed(() => state.value.mode === 'goal' || state.value.mode === 'combo')
+const showCountdown = computed(() => state.value.mode === 'subathon' || state.value.mode === 'combo')
+
 const nowMs = ref(Date.now())
 let clockTimer: ReturnType<typeof setInterval> | undefined
 
-onMounted(() => {
-  clockTimer = setInterval(() => {
+function syncClockTimer() {
+  const shouldTick = showCountdown.value && !state.value.countdownPaused
+  if (shouldTick) {
     nowMs.value = Date.now()
-  }, 250)
-})
+    if (clockTimer === undefined) {
+      clockTimer = setInterval(() => {
+        nowMs.value = Date.now()
+      }, 250)
+    }
+  } else if (clockTimer !== undefined) {
+    clearInterval(clockTimer)
+    clockTimer = undefined
+  }
+}
+
+watch([showCountdown, () => state.value.countdownPaused], syncClockTimer, { immediate: true })
+
+let unbindAction: (() => void) | undefined
 
 onUnmounted(() => {
-  if (clockTimer) clearInterval(clockTimer)
+  if (clockTimer !== undefined) clearInterval(clockTimer)
+  if (deltaTimer !== undefined) clearTimeout(deltaTimer)
+  unbindAction?.()
   danmakuClient.offEvent('all', handleDirectEvent)
 })
-
-const showProgress = computed(() => state.value.mode === 'goal' || state.value.mode === 'combo')
-const showCountdown = computed(() => state.value.mode === 'subathon' || state.value.mode === 'combo')
 
 const progressPercent = computed(() => computeGoalProgressPercent(effectiveCurrent.value, state.value.target))
 const displayPercentText = computed(() => {
@@ -111,13 +141,9 @@ function showDelta(text: string) {
 
 function handleDirectEvent(event: EventModel) {
   if (props.inlineMode || !state.value.directTrackOnObs) return
+  if (account.value.id <= 0 || account.value.id !== userId.value) return
   const key = event.eventId || `${event.type}:${event.uid}:${event.time}:${event.price}`
-  if (seenDirectIds.has(key)) return
-  seenDirectIds.add(key)
-  if (seenDirectIds.size > 400) {
-    const first = seenDirectIds.values().next().value
-    if (first) seenDirectIds.delete(first)
-  }
+  if (directDeduper.hasOrAdd(key)) return
   const res = computeGoalEventDelta(effectiveState.value, {
     type: event.type,
     priceYuan: event.price ?? 0,
@@ -136,7 +162,7 @@ function handleDirectEvent(event: EventModel) {
 }
 
 watch(
-  () => [!props.inlineMode && state.value.directTrackOnObs && account.value.id > 0],
+  () => [!props.inlineMode && state.value.directTrackOnObs && account.value.id > 0 && account.value.id === userId.value],
   async ([enabled]) => {
     if (enabled) {
       danmakuClient.onEvent('all', handleDirectEvent)
@@ -162,7 +188,7 @@ watch(
 )
 
 onMounted(() => {
-  onAction((action) => {
+  unbindAction = onAction((action) => {
     if (action.type === 'DELTA_TIME' || action.type === 'DELTA_PROGRESS') {
       showDelta(action.label)
     }
@@ -176,7 +202,7 @@ const customFontCss = computed(() => resolveFontFamilyCss(state.value.fontFamily
 <template>
   <div
     class="goal-obs-root"
-    :class="[`theme-${state.theme}`, { 'is-inline': props.inlineMode }]"
+    :class="[`theme-${state.theme}`, { 'is-inline': props.inlineMode, 'is-no-shadow': props.noShadow }]"
     :style="{ '--goal-accent': state.accentColor, fontFamily: customFontCss }"
   >
     <div class="goal-container">
@@ -235,7 +261,7 @@ const customFontCss = computed(() => resolveFontFamilyCss(state.value.fontFamily
               class="milestone-tick"
               :class="{ 'is-reached': effectiveCurrent >= ms.target }"
               :style="{ left: `${Math.min(100, (ms.target / state.target) * 100)}%` }"
-              :title="`${ms.target}${state.unit} · ${ms.label}`"
+              :aria-label="`${ms.target}${state.unit} · ${ms.label}`"
             />
           </div>
         </div>
@@ -289,7 +315,7 @@ const customFontCss = computed(() => resolveFontFamilyCss(state.value.fontFamily
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 8px;
+  padding: 18px 8px 8px;
   box-sizing: border-box;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   user-select: none;
@@ -366,8 +392,9 @@ const customFontCss = computed(() => resolveFontFamilyCss(state.value.fontFamily
 
 .goal-delta-chip {
   position: absolute;
-  top: -10px;
+  top: -14px;
   right: 12px;
+  z-index: 2;
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--goal-accent, #f43f5e);
@@ -548,12 +575,20 @@ const customFontCss = computed(() => resolveFontFamilyCss(state.value.fontFamily
 
 /* 主题 4: glass */
 .theme-glass .goal-container {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.06));
-  color: #ffffff;
+  background: rgba(15, 23, 42, 0.72);
+  color: #f8fafc;
   border: 1px solid rgba(255, 255, 255, 0.28);
   backdrop-filter: blur(16px);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
   padding: 16px 20px;
   border-radius: 16px;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
+}
+
+.is-no-shadow .goal-container,
+.is-no-shadow .goal-delta-chip,
+.is-no-shadow .clock-text {
+  box-shadow: none !important;
+  text-shadow: none !important;
 }
 </style>

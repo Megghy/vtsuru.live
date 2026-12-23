@@ -110,11 +110,14 @@ export function useObsBridge<TState extends Record<string, any>, TAction = unkno
   const actionHandlers = new Set<(action: TAction) => void>()
   let generation = 0
   let revision = 0
+  let lastUpdatedAt = 0
   let pending: Partial<TState> = {}
   let channel: BroadcastChannel | undefined
   let unsubscribeLocalPreviewAction: (() => void) | undefined
   let unsubscribeLocalPreviewState: (() => void) | undefined
   let writeTask: Promise<void> | undefined
+  let debounceTimer: ReturnType<typeof setTimeout> | undefined
+  let fallbackPollTimer: ReturnType<typeof setInterval> | undefined
   let destroyed = false
   let active = true
 
@@ -127,10 +130,33 @@ export function useObsBridge<TState extends Record<string, any>, TAction = unkno
       console.warn('OBS 本地缓存不可用', error)
     }
   }
-  function apply(snapshot: ResponseObsSyncState) {
+  function parseSnapshotData(raw: string): Partial<TState> | null {
+    try {
+      const parsed: unknown = JSON.parse(raw)
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
+      return parsed as Partial<TState>
+    } catch (error) {
+      console.warn('OBS 云端状态解析失败，已忽略损坏快照', error)
+      return null
+    }
+  }
+  function apply(snapshot: ResponseObsSyncState, fromPush = false) {
+    if (fromPush && (!active || destroyed)) return
+    if (snapshot.updatedAt && lastUpdatedAt > 0 && snapshot.updatedAt < lastUpdatedAt) return
+    if (fromPush && snapshot.hash && snapshot.hash === currentHash.value && isReady.value) return
+    if (snapshot.updatedAt && snapshot.updatedAt > lastUpdatedAt) {
+      lastUpdatedAt = snapshot.updatedAt
+    }
+    if (fromPush) {
+      revision++
+    }
     currentHash.value = snapshot.hash
-    if (snapshot.changed && snapshot.data)
-      state.value = { ...structuredClone(options.defaultState), ...JSON.parse(snapshot.data), ...pending }
+    if (snapshot.changed && snapshot.data) {
+      const parsed = parseSnapshotData(snapshot.data)
+      if (parsed) {
+        state.value = { ...structuredClone(options.defaultState), ...parsed, ...pending }
+      }
+    }
     isReady.value = true
     saveLocal()
   }
@@ -168,25 +194,35 @@ export function useObsBridge<TState extends Record<string, any>, TAction = unkno
         apply(snapshot)
       }
       let conflicts = 0
+      let lastSentPayload = ''
       while (Object.keys(pending).length) {
         if (epoch !== generation) return
         const patch = pending
         pending = {}
+        const serialized = JSON.stringify(state.value)
+        if (serialized === lastSentPayload && currentHash.value) {
+          continue
+        }
         try {
           const snapshot = await updateObsSyncState(
             options.componentId,
             targetChannel,
-            JSON.stringify(state.value),
+            serialized,
             currentHash.value,
           )
           if (epoch !== generation) return
+          lastSentPayload = serialized
           currentHash.value = snapshot.hash
+          if (snapshot.updatedAt && snapshot.updatedAt > lastUpdatedAt) {
+            lastUpdatedAt = snapshot.updatedAt
+          }
           conflicts = 0
           channel?.postMessage({ type: 'refresh' })
         } catch (error) {
           if (epoch !== generation) return
           pending = { ...patch, ...pending }
           if (!(error instanceof ObsSyncConflict) || ++conflicts > 3) throw error
+          lastSentPayload = ''
           apply(error.snapshot)
         }
       }
@@ -200,7 +236,14 @@ export function useObsBridge<TState extends Record<string, any>, TAction = unkno
       if (epoch === generation) isSyncing.value = false
     }
   }
+  function clearDebounceTimer() {
+    if (debounceTimer !== undefined) {
+      clearTimeout(debounceTimer)
+      debounceTimer = undefined
+    }
+  }
   async function retry() {
+    clearDebounceTimer()
     if (destroyed) return Promise.resolve()
     if (!writable) return poll()
     if (writeTask || !userId.value || !isObsSyncChannel(channelId.value)) return writeTask ?? Promise.resolve()
@@ -210,9 +253,7 @@ export function useObsBridge<TState extends Record<string, any>, TAction = unkno
     })
     return writeTask
   }
-  // This boundary intentionally throws synchronously so button handlers and callers can reject invalid writes immediately.
-  // eslint-disable-next-line ts/promise-function-async
-  function updateState(value: Partial<TState> | ((previous: TState) => Partial<TState>)) {
+  function applyLocalPatch(value: Partial<TState> | ((previous: TState) => Partial<TState>)) {
     if (destroyed || !writable) throw new Error('请登录后修改自己的组件配置')
     if (isLocalPreview.value) {
       revision++
@@ -220,7 +261,7 @@ export function useObsBridge<TState extends Record<string, any>, TAction = unkno
       const next = { ...state.value, ...patch }
       state.value = next
       publishLocalPreviewState(localPreviewTopic.value, next)
-      return Promise.resolve()
+      return true
     }
     if (!userId.value || userId.value !== account.value.id) throw new Error('请登录后修改自己的组件配置')
     revision++
@@ -228,7 +269,23 @@ export function useObsBridge<TState extends Record<string, any>, TAction = unkno
     pending = { ...pending, ...patch }
     hasPendingChanges.value = true
     state.value = { ...state.value, ...patch }
+    return false
+  }
+  // This boundary intentionally throws synchronously so button handlers and callers can reject invalid writes immediately.
+  // eslint-disable-next-line ts/promise-function-async
+  function updateState(value: Partial<TState> | ((previous: TState) => Partial<TState>)) {
+    const handledLocally = applyLocalPatch(value)
+    if (handledLocally) return Promise.resolve()
     return retry()
+  }
+  function updateStateDebounced(value: Partial<TState> | ((previous: TState) => Partial<TState>), delayMs = 280) {
+    const handledLocally = applyLocalPatch(value)
+    if (handledLocally) return
+    clearDebounceTimer()
+    debounceTimer = setTimeout(() => {
+      debounceTimer = undefined
+      void retry()
+    }, delayMs)
   }
   function sendAction(action: TAction) {
     if (!writable) throw new Error('展示页不能发送控制操作')
@@ -253,18 +310,60 @@ export function useObsBridge<TState extends Record<string, any>, TAction = unkno
       ? `obs-store:state:${userId.value}:${options.componentId}:${channelId.value}`
       : '',
   )
-  const { on: onRealtimeEvent, publish: publishRealtimeEvent } = useRealtimeTopic(realtimeTopic)
+  const { status: realtimeStatus, on: onRealtimeEvent, publish: publishRealtimeEvent } = useRealtimeTopic(realtimeTopic)
   onRealtimeEvent<ResponseObsSyncState>('StateChanged', (snapshot) => {
-    if (snapshot && !writeTask && !Object.keys(pending).length) {
-      apply(snapshot)
+    if (snapshot && active && !destroyed && !writeTask && !Object.keys(pending).length) {
+      apply(snapshot, true)
     }
   })
   onRealtimeEvent<TAction>('Action', (action) => {
+    if (!active || destroyed) return
     actionHandlers.forEach((handler) => handler(action))
   })
 
+  function stopFallbackPoll() {
+    if (fallbackPollTimer !== undefined) {
+      clearInterval(fallbackPollTimer)
+      fallbackPollTimer = undefined
+    }
+  }
+  function syncFallbackPoll() {
+    stopFallbackPoll()
+    if (
+      destroyed ||
+      !active ||
+      isLocalPreview.value ||
+      !userId.value ||
+      !isObsSyncChannel(channelId.value) ||
+      realtimeStatus.value.connected
+    ) {
+      return
+    }
+    fallbackPollTimer = setInterval(() => {
+      void poll()
+    }, 15_000)
+  }
+  watch([() => realtimeStatus.value.connected, userId, channelId, isLocalPreview], ([connected], [wasConnected]) => {
+    syncFallbackPoll()
+    if (connected && wasConnected === false && active && !destroyed && !isLocalPreview.value && userId.value) {
+      void poll()
+    }
+  })
+
+  function flushDetachedPending(targetChannel: string, payload: string, baseHash: string, prevTask?: Promise<void>) {
+    const run = async () => {
+      if (prevTask) {
+        await prevTask.catch(() => {})
+      }
+      await updateObsSyncState(options.componentId, targetChannel, payload, baseHash)
+    }
+    void run().catch(() => {})
+  }
+
   function cleanup() {
     generation++
+    clearDebounceTimer()
+    stopFallbackPoll()
     channel?.close()
     channel = undefined
     unsubscribeLocalPreviewAction?.()
@@ -279,18 +378,33 @@ export function useObsBridge<TState extends Record<string, any>, TAction = unkno
 
   function pausePolling() {
     active = false
+    stopFallbackPoll()
   }
 
   function resumePolling() {
     if (destroyed || active) return
     active = true
+    syncFallbackPoll()
     if (userId.value) void refresh(generation)
   }
   watch(
     [userId, channelId, isLocalPreview],
-    () => {
+    (_next, prev) => {
+      if (
+        prev &&
+        debounceTimer !== undefined &&
+        writable &&
+        !prev[2] &&
+        prev[0] &&
+        prev[0] === account.value.id &&
+        isObsSyncChannel(prev[1]) &&
+        Object.keys(pending).length
+      ) {
+        flushDetachedPending(prev[1], JSON.stringify(state.value), currentHash.value, writeTask)
+      }
       cleanup()
       pending = {}
+      lastUpdatedAt = 0
       hasPendingChanges.value = false
       state.value = structuredClone(options.defaultState)
       currentHash.value = ''
@@ -316,7 +430,10 @@ export function useObsBridge<TState extends Record<string, any>, TAction = unkno
       if (options.persist !== false) {
         try {
           const saved = localStorage.getItem(storageKey.value)
-          if (saved) state.value = { ...state.value, ...JSON.parse(saved) }
+          if (saved) {
+            const parsed = parseSnapshotData(saved)
+            if (parsed) state.value = { ...state.value, ...parsed }
+          }
         } catch (error) {
           console.warn('OBS 本地缓存读取失败', error)
         }
@@ -324,16 +441,40 @@ export function useObsBridge<TState extends Record<string, any>, TAction = unkno
       if (typeof BroadcastChannel !== 'undefined') {
         channel = new BroadcastChannel(channelName.value)
         channel.onmessage = ({ data }) => {
-          if (data.type === 'refresh') void poll()
-          if (data.type === 'action') actionHandlers.forEach((handler) => handler(data.action))
+          if (!active || destroyed || !data || typeof data !== 'object') return
+          if (data.type === 'refresh' || data.type === 'STATE_UPDATE') void poll()
+          if (data.type === 'action' || data.type === 'ACTION') {
+            actionHandlers.forEach((handler) => handler(data.action))
+          }
         }
       }
 
+      syncFallbackPoll()
       void refresh(generation)
     },
     { immediate: true },
   )
   function destroy() {
+    if (
+      debounceTimer !== undefined &&
+      writable &&
+      !isLocalPreview.value &&
+      userId.value &&
+      userId.value === account.value.id &&
+      Object.keys(pending).length
+    ) {
+      clearDebounceTimer()
+      const targetChannel = channelId.value
+      const snapshotPayload = JSON.stringify(state.value)
+      const prevTask = writeTask
+      const run = async () => {
+        if (prevTask) {
+          await prevTask.catch(() => {})
+        }
+        await updateObsSyncState(options.componentId, targetChannel, snapshotPayload, currentHash.value)
+      }
+      void run().catch(() => {})
+    }
     destroyed = true
     cleanup()
     actionHandlers.clear()
@@ -344,6 +485,7 @@ export function useObsBridge<TState extends Record<string, any>, TAction = unkno
   return {
     state,
     updateState,
+    updateStateDebounced,
     // eslint-disable-next-line ts/promise-function-async
     setState: (value: TState) => updateState(value),
     sendAction,

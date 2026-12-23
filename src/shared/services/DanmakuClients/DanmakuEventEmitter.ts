@@ -10,6 +10,30 @@ import type { EventModel } from '@/api/client-types'
 
 export type DanmakuClientType = 'openlive' | 'direct' | 'local' | 'broadcast'
 
+export interface MysteryBoxPayloadFields {
+  blind_gift?: {
+    original_gift_name?: string
+    original_gift_price?: number
+    gift_tip_price?: number
+  }
+  mystery_box?: {
+    box_name?: string
+    box_price?: number
+  }
+}
+
+export function parseMysteryBoxSource(data: MysteryBoxPayloadFields): {
+  mysteryBoxName?: string
+  mysteryBoxPrice?: number
+} {
+  const blindGift = data.blind_gift
+  const mysteryBox = data.mystery_box
+  const mysteryBoxName = blindGift?.original_gift_name || mysteryBox?.box_name || undefined
+  const rawUnitBoxPrice = blindGift?.original_gift_price ?? mysteryBox?.box_price
+  const mysteryBoxPrice = typeof rawUnitBoxPrice === 'number' && rawUnitBoxPrice > 0 ? rawUnitBoxPrice / 1000 : undefined
+  return { mysteryBoxName, mysteryBoxPrice }
+}
+
 export type EventArgsMap = Record<string, unknown[]>
 export type EventListener<TArgs extends unknown[]> = (...args: TArgs) => void
 export type EventListenersMap<TEvents extends EventArgsMap> = {

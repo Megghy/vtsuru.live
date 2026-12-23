@@ -15,6 +15,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { ImageLightbox } from '@/shared/ui/image-preview'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Spin } from '@/shared/ui/spin'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
+import { formatUserError } from '@/shared/utils'
 
 const props = withDefaults(
   defineProps<{
@@ -64,7 +66,7 @@ async function load() {
   try {
     assets.value = await listPngtuberAssets()
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : String(error))
+    toast.error(formatUserError('加载素材库失败', error))
   } finally {
     loading.value = false
   }
@@ -88,9 +90,9 @@ async function remove(asset: PngtuberAssetItem) {
   try {
     await deletePngtuberAsset(asset.assetId, asset.inUse)
     assets.value = assets.value.filter((a) => a.assetId !== asset.assetId)
-    toast.success('已删除素材（后台回收后释放配额）')
+    toast.success('已删除素材')
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : String(error))
+    toast.error(formatUserError('删除素材失败', error))
   } finally {
     deletingId.value = ''
   }
@@ -107,7 +109,7 @@ async function cleanupUnused() {
       toast.info('当前没有未引用的闲置素材')
     }
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : String(error))
+    toast.error(formatUserError('清理未引用素材失败', error))
   } finally {
     cleaning.value = false
   }
@@ -242,15 +244,16 @@ async function cleanupUnused() {
               >
                 {{ asset.frameCount }}帧
               </Badge>
-              <button
-                type="button"
-                aria-label="放大查看素材"
-                title="放大查看素材"
-                class="absolute bottom-1.5 right-1.5 size-6 rounded-full bg-black/55 text-white hover:bg-black/80 flex-center opacity-80 group-hover:opacity-100 transition-opacity cursor-zoom-in"
-                @click.stop="openPreview(idx)"
-              >
-                <ZoomIn class="size-3.5" />
-              </button>
+              <SimpleTooltip content="放大查看素材">
+                <button
+                  type="button"
+                  aria-label="放大查看素材"
+                  class="absolute bottom-1.5 right-1.5 size-6 rounded-full bg-black/55 text-white hover:bg-black/80 flex-center opacity-80 group-hover:opacity-100 transition-opacity cursor-zoom-in"
+                  @click.stop="openPreview(idx)"
+                >
+                  <ZoomIn class="size-3.5" />
+                </button>
+              </SimpleTooltip>
             </div>
 
             <div

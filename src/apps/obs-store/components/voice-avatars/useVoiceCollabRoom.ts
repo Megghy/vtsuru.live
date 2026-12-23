@@ -3,6 +3,7 @@ import { computed, effectScope, onScopeDispose, ref, toValue, watch, type MaybeR
 import { QueryGetAPI, QueryPostAPI } from '@/api/query'
 import { OBS_STORE_API_URL } from '@/shared/config/endpoints'
 import { getRealtimeBus, useRealtimeTopic } from '@/shared/realtime'
+import { getUserErrorMessage } from '@/shared/utils'
 
 import type { VoiceCollabCreateResult, VoiceCollabMemberItem, VoiceCollabRoomInfo } from './types'
 
@@ -287,8 +288,19 @@ export function useVoiceCollabSession() {
     let localPublish: ((eventName: string, payload?: unknown) => Promise<void>) | null = null
     let syncPromise: Promise<void> | undefined
     let resolveAck: (() => void) | null = null
-    const ackPromise = new Promise<void>((resolve) => {
-      resolveAck = resolve
+    let ackTimer: ReturnType<typeof setTimeout> | undefined
+    const ackPromise = new Promise<'ack' | 'timeout'>((resolve) => {
+      resolveAck = () => {
+        if (ackTimer !== undefined) {
+          clearTimeout(ackTimer)
+          ackTimer = undefined
+        }
+        resolve('ack')
+      }
+      ackTimer = setTimeout(() => {
+        ackTimer = undefined
+        resolve('timeout')
+      }, 1500)
     })
 
     scope.run(() => {
@@ -309,7 +321,7 @@ export function useVoiceCollabSession() {
         },
         onClosed(reason) {
           if (epoch !== sessionEpoch) return
-          error.value = reason
+          error.value = getUserErrorMessage(reason, '连麦房间已关闭')
           leaveRoom(false)
         },
         onKicked(kickedMemberId) {
@@ -352,18 +364,26 @@ export function useVoiceCollabSession() {
         guestId: joinSnapshot.guestId || '',
         guestKey: joinSnapshot.guestKey || '',
       })
-      if (epoch !== sessionEpoch) return false
-      await Promise.race([ackPromise, new Promise<void>((resolve) => setTimeout(resolve, 1500))])
-      if (epoch !== sessionEpoch) return false
-      if (!joined.value) {
-        joined.value = true
+      if (epoch !== sessionEpoch) {
+        if (ackTimer !== undefined) clearTimeout(ackTimer)
+        return false
       }
-      return true
-    } catch (err) {
+      const outcome = await ackPromise
       if (epoch !== sessionEpoch) return false
-      const msg = err instanceof Error ? err.message : String(err)
+      if (outcome === 'timeout' && !joined.value) {
+        leaveRoom(false)
+        error.value = '等待房间响应超时，请稍后重试'
+        throw new Error(error.value)
+      }
+      return joined.value
+    } catch (err) {
+      if (ackTimer !== undefined) {
+        clearTimeout(ackTimer)
+        ackTimer = undefined
+      }
+      if (epoch !== sessionEpoch) return false
       leaveRoom(false)
-      error.value = msg
+      error.value = getUserErrorMessage(err, '加入连麦房间失败，请稍后重试')
       throw err
     }
   }
@@ -452,171 +472,5 @@ export function useVoiceCollabSession() {
     kickMember,
     setLocked,
     closeRoom,
-  }
-}
-
-export function useMicVad(options: {
-  threshold: MaybeRefOrGetter<number>
-  onFrame?: (state: { speaking: boolean; level: number; muted: boolean }) => void
-}) {
-  const active = ref(false)
-  const muted = ref(false)
-  const level = ref(0)
-  const speaking = ref(false)
-  const devices = ref<MediaDeviceInfo[]>([])
-  const selectedDeviceId = ref('default')
-
-  let mediaStream: MediaStream | null = null
-  let audioContext: AudioContext | null = null
-  let sourceNode: MediaStreamAudioSourceNode | null = null
-  let analyserNode: AnalyserNode | null = null
-  let rafId: number | undefined
-  let timeDomainBuffer: Uint8Array<ArrayBuffer> | null = null
-  let holdUntilMs = 0
-  let startEpoch = 0
-  let disposed = false
-
-  async function refreshDevices() {
-    if (!navigator.mediaDevices?.enumerateDevices) return
-    try {
-      const list = await navigator.mediaDevices.enumerateDevices()
-      if (!disposed) {
-        devices.value = list.filter((d) => d.kind === 'audioinput')
-      }
-    } catch {
-      // ignore permission errors before getUserMedia
-    }
-  }
-
-  function stop() {
-    startEpoch++
-    if (rafId !== undefined) {
-      cancelAnimationFrame(rafId)
-      rafId = undefined
-    }
-    sourceNode?.disconnect()
-    analyserNode?.disconnect()
-    sourceNode = null
-    analyserNode = null
-    timeDomainBuffer = null
-    if (audioContext) {
-      void audioContext.close().catch(() => {})
-      audioContext = null
-    }
-    if (mediaStream) {
-      for (const track of mediaStream.getTracks()) track.stop()
-      mediaStream = null
-    }
-    active.value = false
-    level.value = 0
-    speaking.value = false
-    options.onFrame?.({ speaking: false, level: 0, muted: muted.value })
-  }
-
-  function loop() {
-    if (disposed || !active.value || !analyserNode || !timeDomainBuffer) return
-    if (muted.value) {
-      level.value = 0
-      speaking.value = false
-      options.onFrame?.({ speaking: false, level: 0, muted: true })
-      rafId = requestAnimationFrame(loop)
-      return
-    }
-
-    analyserNode.getByteTimeDomainData(timeDomainBuffer)
-    let sumSq = 0
-    for (let i = 0; i < timeDomainBuffer.length; i++) {
-      const normalized = (timeDomainBuffer[i] - 128) / 128
-      sumSq += normalized * normalized
-    }
-    const rms = Math.sqrt(sumSq / timeDomainBuffer.length)
-    const nextLevel = Math.min(100, Math.round(rms * 280))
-    level.value = nextLevel
-
-    const now = performance.now()
-    const threshold = Number(toValue(options.threshold)) || 12
-    if (nextLevel >= threshold) {
-      holdUntilMs = now + 220
-    }
-    const nextSpeaking = now < holdUntilMs
-    speaking.value = nextSpeaking
-    options.onFrame?.({ speaking: nextSpeaking, level: nextLevel, muted: false })
-    rafId = requestAnimationFrame(loop)
-  }
-
-  async function start() {
-    if (active.value || disposed) return
-    if (!navigator.mediaDevices?.getUserMedia) {
-      throw new Error('当前浏览器不支持麦克风权限')
-    }
-    const epoch = ++startEpoch
-    const audioConstraint: MediaTrackConstraints = {
-      echoCancellation: true,
-      noiseSuppression: true,
-      autoGainControl: true,
-    }
-    if (selectedDeviceId.value && selectedDeviceId.value !== 'default') {
-      audioConstraint.deviceId = { exact: selectedDeviceId.value }
-    }
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraint, video: false })
-    if (disposed || epoch !== startEpoch) {
-      for (const track of stream.getTracks()) track.stop()
-      return
-    }
-
-    await refreshDevices()
-    if (disposed || epoch !== startEpoch) {
-      for (const track of stream.getTracks()) track.stop()
-      return
-    }
-
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
-    const ctx = new AudioCtx()
-    if (ctx.state === 'suspended') {
-      await ctx.resume()
-    }
-    if (disposed || epoch !== startEpoch) {
-      for (const track of stream.getTracks()) track.stop()
-      void ctx.close().catch(() => {})
-      return
-    }
-
-    mediaStream = stream
-    audioContext = ctx
-    sourceNode = ctx.createMediaStreamSource(stream)
-    analyserNode = ctx.createAnalyser()
-    analyserNode.fftSize = 512
-    analyserNode.smoothingTimeConstant = 0.65
-    sourceNode.connect(analyserNode)
-    timeDomainBuffer = new Uint8Array(new ArrayBuffer(analyserNode.fftSize))
-    active.value = true
-    rafId = requestAnimationFrame(loop)
-  }
-
-  function setMuted(next: boolean) {
-    muted.value = next
-    if (next) {
-      speaking.value = false
-      level.value = 0
-    }
-    options.onFrame?.({ speaking: false, level: 0, muted: next })
-  }
-
-  onScopeDispose(() => {
-    disposed = true
-    stop()
-  })
-
-  return {
-    active,
-    muted,
-    level,
-    speaking,
-    devices,
-    selectedDeviceId,
-    refreshDevices,
-    start,
-    stop,
-    setMuted,
   }
 }

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { computed, ref } from 'vue'
 
-import { loadObsStoreFonts } from '@/apps/obs-store/utils/fontLoader'
+import { useGoogleFonts } from '@/shared/fonts/googleFonts'
 
+import { resolveClockBgCss } from '../clockPresentation'
 import type { ClockState } from '../types'
 
 const props = defineProps<{
@@ -32,9 +33,9 @@ const props = defineProps<{
   }
 }>()
 
-onMounted(() => {
-  loadObsStoreFonts(['Chakra+Petch:ital,wght@1,700'])
-})
+useGoogleFonts(ref(['Chakra+Petch:ital,wght@1,700']))
+
+const resolvedBg = computed(() => resolveClockBgCss(props.state.bgColor, props.state.bgOpacity, '#c8cfbb'))
 </script>
 
 <template>
@@ -43,8 +44,7 @@ onMounted(() => {
     :style="{
       '--accent': props.state.accentColor || '#3f3f46',
       '--user-text': props.state.textColor || '#18181b',
-      '--user-bg': props.state.bgColor || '#c8cfbb',
-      '--user-opacity': props.state.bgOpacity / 100,
+      '--resolved-bg': resolvedBg,
     }"
   >
     <div class="calc-chassis">
@@ -127,7 +127,7 @@ onMounted(() => {
 
         <!-- 底部日期与星期 -->
         <div
-          v-if="props.state.showDate || props.state.showDayOfWeek"
+          v-if="props.state.showDate || props.state.showDayOfWeek || (!props.state.is24Hour && props.clockData.ampm)"
           class="calc-footer"
         >
           <span
@@ -221,8 +221,7 @@ onMounted(() => {
 
 /* 黄灰泛青液晶屏幕 */
 .calc-screen {
-  background: var(--user-bg);
-  background-color: rgba(200, 207, 187, var(--user-opacity, 0.95));
+  background-color: var(--resolved-bg);
   border: 2px solid #18181b;
   border-radius: 4px;
   padding: 4px 10px 6px 10px;

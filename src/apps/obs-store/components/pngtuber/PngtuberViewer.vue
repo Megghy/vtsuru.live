@@ -27,6 +27,7 @@ import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Slider } from '@/shared/ui/slider'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
+import { getUserErrorMessage } from '@/shared/utils'
 
 import PngtuberAppearance from './PngtuberAppearance.vue'
 import PngtuberAssetLibraryDialog from './PngtuberAssetLibraryDialog.vue'
@@ -99,7 +100,7 @@ const normalized = computed(() => {
   try {
     return { state: normalizePngtuberState(bridge.state.value), error: '' }
   } catch (error) {
-    return { state: structuredClone(DEFAULT_PNGTUBER_STATE), error: String(error) }
+    return { state: structuredClone(DEFAULT_PNGTUBER_STATE), error: getUserErrorMessage(error, '配置加载失败') }
   }
 })
 const state = computed(() => normalized.value.state)
@@ -171,7 +172,7 @@ const obsUrl = computed(() =>
 )
 
 function failed(error: unknown) {
-  toast.error(error instanceof Error ? error.message : String(error))
+  toast.error(getUserErrorMessage(error, '操作失败，请稍后重试'))
 }
 
 async function setState(next: PngtuberState) {
@@ -341,7 +342,7 @@ async function copyUrl() {
   }
   try {
     await copy(obsUrl.value)
-    toast.success('已复制 OBS 链接')
+    toast.success('已复制 OBS 源链接')
   } catch (error) {
     failed(error)
   }
@@ -698,7 +699,7 @@ function handleUpdateAccessoryFromCanvas(payload: { id: string; x?: number; y?: 
             class="w-full"
           >
             <TabsList class="w-full grid grid-cols-3">
-              <TabsTrigger value="obs">OBS 链接</TabsTrigger>
+              <TabsTrigger value="obs">OBS 源链接</TabsTrigger>
               <TabsTrigger value="collab">多人联动</TabsTrigger>
               <TabsTrigger value="assets">模型包与素材</TabsTrigger>
             </TabsList>
@@ -727,7 +728,7 @@ function handleUpdateAccessoryFromCanvas(payload: { id: string; x?: number; y?: 
                       :disabled="!obsUrl"
                       @click="copyUrl"
                     >
-                      复制链接
+                      复制 OBS 源链接
                     </Button>
                     <Button
                       v-if="obsUrl"
@@ -739,7 +740,7 @@ function handleUpdateAccessoryFromCanvas(payload: { id: string; x?: number; y?: 
                         target="_blank"
                         rel="noopener"
                       >
-                        打开画面
+                        预览画面
                       </a>
                     </Button>
                     <Button
@@ -747,7 +748,7 @@ function handleUpdateAccessoryFromCanvas(payload: { id: string; x?: number; y?: 
                       variant="outline"
                       disabled
                     >
-                      打开画面
+                      预览画面
                     </Button>
                     <Button
                       v-if="obsUrl"
@@ -772,8 +773,7 @@ function handleUpdateAccessoryFromCanvas(payload: { id: string; x?: number; y?: 
                   </div>
 
                   <div class="text-xs text-muted-foreground leading-relaxed">
-                    浏览器源尺寸：{{ state.canvasWidth }} × {{ state.canvasHeight }}。麦克风模式请在 OBS「交互」窗口访问带
-                    debug=1 的链接选择设备，完成后移除 debug 参数。
+                    推荐尺寸：{{ state.canvasWidth }} × {{ state.canvasHeight }}。麦克风模式请在 OBS「交互」窗口点击「OBS 诊断」选择设备，完成后恢复正常地址。
                   </div>
                 </CardContent>
               </Card>

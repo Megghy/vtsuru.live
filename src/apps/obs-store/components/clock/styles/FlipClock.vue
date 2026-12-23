@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, ref } from 'vue'
 
-import { loadObsStoreFonts } from '@/apps/obs-store/utils/fontLoader'
+import { useGoogleFonts } from '@/shared/fonts/googleFonts'
 
+import { resolveClockBgCss } from '../clockPresentation'
 import type { ClockState } from '../types'
 import FlipCard from './FlipCard.vue'
 
@@ -33,9 +34,9 @@ const props = defineProps<{
   }
 }>()
 
-onMounted(() => {
-  loadObsStoreFonts(['Bebas+Neue', 'Oswald:wght@600;700'])
-})
+useGoogleFonts(ref(['Bebas+Neue', 'Oswald:wght@600;700']))
+
+const resolvedBg = computed(() => resolveClockBgCss(props.state.bgColor, props.state.bgOpacity, '#141417'))
 
 // 解析倒计时显示时间段 (MM:SS 或 HH:MM:SS)
 const parsedTimerParts = computed(() => {
@@ -55,8 +56,7 @@ const parsedTimerParts = computed(() => {
     :style="{
       '--accent': props.state.accentColor,
       '--user-text': props.state.textColor || '#ffffff',
-      '--user-bg': props.state.bgColor || '#141417',
-      '--user-opacity': props.state.bgOpacity / 100,
+      '--resolved-bg': resolvedBg,
     }"
   >
     <!-- 顶部微型标题 -->
@@ -171,7 +171,7 @@ const parsedTimerParts = computed(() => {
 
     <!-- 底部日期与星期小胶囊 -->
     <div
-      v-if="props.state.showDate || props.state.showDayOfWeek"
+      v-if="props.state.showDate || props.state.showDayOfWeek || (!props.state.is24Hour && props.clockData.ampm)"
       class="flip-footer"
     >
       <span

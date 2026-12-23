@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
@@ -12,6 +12,7 @@ const props = defineProps<{
   channelId?: string
   userId?: number
   inlineMode?: boolean
+  noShadow?: boolean
 }>()
 
 const route = useRoute()
@@ -27,27 +28,32 @@ const { state, onAction } = useObsBridge<CounterState, CounterAction>({
 
 // 数字跳动动画状态
 const bumpState = ref<'up' | 'down' | null>(null)
-let bumpTimer: any = null
+let bumpTimer: ReturnType<typeof setTimeout> | undefined
+let unbindAction: (() => void) | undefined
 
 function triggerBump(direction: 'up' | 'down') {
   bumpState.value = direction
-  clearTimeout(bumpTimer)
+  if (bumpTimer !== undefined) clearTimeout(bumpTimer)
   bumpTimer = setTimeout(() => {
     bumpState.value = null
+    bumpTimer = undefined
   }, 220)
 }
 
 // 监听动作广播
 onMounted(() => {
-  onAction((action) => {
+  unbindAction = onAction((action) => {
     if (action.type === 'INCREMENT') {
       triggerBump('up')
-    } else if (action.type === 'DECREMENT') {
-      triggerBump('down')
-    } else if (action.type === 'RESET') {
+    } else if (action.type === 'DECREMENT' || action.type === 'RESET') {
       triggerBump('down')
     }
   })
+})
+
+onUnmounted(() => {
+  unbindAction?.()
+  if (bumpTimer !== undefined) clearTimeout(bumpTimer)
 })
 
 // 监听数值变化
@@ -72,7 +78,7 @@ const customFontCss = computed(() => resolveFontFamilyCss(state.value.fontFamily
 <template>
   <div
     class="counter-obs-root"
-    :class="[`theme-${state.theme}`, { 'is-inline': props.inlineMode }]"
+    :class="[`theme-${state.theme}`, { 'is-inline': props.inlineMode, 'is-no-shadow': props.noShadow }]"
     :style="{ '--counter-accent': state.accentColor, fontFamily: customFontCss }"
   >
     <div class="counter-container">
@@ -147,7 +153,9 @@ const customFontCss = computed(() => resolveFontFamilyCss(state.value.fontFamily
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s ease;
+  max-width: 100%;
+  box-sizing: border-box;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
 /* 主题 1: card (卡片微光) */
@@ -222,7 +230,7 @@ const customFontCss = computed(() => resolveFontFamilyCss(state.value.fontFamily
   padding: 14px 28px;
   border-radius: 8px;
   box-shadow:
-    0 0 16px var(--counter-accent),
+    0 0 14px color-mix(in srgb, var(--counter-accent) 42%, transparent),
     inset 0 0 8px rgba(0, 0, 0, 0.5);
 }
 
@@ -245,7 +253,7 @@ const customFontCss = computed(() => resolveFontFamilyCss(state.value.fontFamily
   font-weight: 900;
   color: #ffffff;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 0 12px var(--counter-accent);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--counter-accent) 55%, transparent);
   line-height: 1.1;
 }
 
@@ -284,12 +292,49 @@ const customFontCss = computed(() => resolveFontFamilyCss(state.value.fontFamily
 .counter-header {
   display: flex;
   align-items: center;
+  max-width: 100%;
+  min-width: 0;
   margin-bottom: 2px;
+}
+
+.counter-prefix,
+.counter-title,
+.counter-suffix {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.counter-prefix {
+  max-width: 140px;
+  flex-shrink: 0;
+}
+
+.counter-title {
+  min-width: 0;
+  max-width: 240px;
 }
 
 .counter-body {
   display: flex;
   align-items: baseline;
+  max-width: 100%;
+}
+
+.counter-suffix {
+  font-size: 14px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.7);
+  margin-left: 4px;
+  max-width: 100px;
+}
+
+.is-no-shadow .counter-container,
+.is-no-shadow .counter-prefix,
+.is-no-shadow .counter-title,
+.is-no-shadow .counter-value {
+  box-shadow: none !important;
+  text-shadow: none !important;
 }
 
 .counter-number-wrap {

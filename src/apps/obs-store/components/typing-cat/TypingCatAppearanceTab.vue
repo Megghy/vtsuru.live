@@ -7,6 +7,7 @@ import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { ColorPicker } from '@/shared/ui/color-picker'
 import { FormField } from '@/shared/ui/form-field'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
 
 import {
   DEFAULT_TYPING_CAT_ACCESSORIES,
@@ -149,12 +150,12 @@ function resetAllColors() {
     <!-- 3D 配饰穿戴 -->
     <div class="space-y-2">
       <div class="text-xs font-semibold text-foreground">3D 穿戴配饰（可自由叠戴）</div>
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <div class="grid grid-cols-2 gap-2">
         <button
           v-for="spec in TYPING_CAT_ACCESSORY_SPECS"
           :key="spec.key"
           type="button"
-          class="flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-left text-xs transition-colors cursor-pointer"
+          class="flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-xs transition-colors cursor-pointer min-w-0"
           :class="
             currentAccessories[spec.key]
               ? 'border-brand bg-brand-soft text-foreground font-semibold'
@@ -178,12 +179,12 @@ function resetAllColors() {
         <Keyboard class="size-3.5 text-muted-foreground" />
         <span>键鼠配色主题</span>
       </div>
-      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+      <div class="grid grid-cols-2 gap-2">
         <button
           v-for="theme in TYPING_CAT_DESK_THEMES"
           :key="theme.id"
           type="button"
-          class="flex items-center gap-1.5 rounded-lg border px-2 py-2 text-left text-xs transition-colors cursor-pointer"
+          class="flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-xs transition-colors cursor-pointer min-w-0"
           :class="
             (state.deskTheme ?? 'classic') === theme.id
               ? 'border-brand bg-brand-soft text-foreground font-semibold'
@@ -250,15 +251,17 @@ function resetAllColors() {
             v-if="isPartColorCustomized(spec.key)"
             #extra
           >
-            <button
-              type="button"
-              class="ml-auto inline-flex items-center gap-0.5 text-[11px] text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-              :title="`恢复${spec.label}默认色`"
-              @click="resetPartColor(spec.key)"
-            >
-              <RotateCcw class="size-3" />
-              重置
-            </button>
+            <SimpleTooltip :content="`恢复${spec.label}默认色`">
+              <button
+                type="button"
+                class="ml-auto inline-flex items-center gap-0.5 text-[11px] text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                :aria-label="`恢复${spec.label}默认色`"
+                @click="resetPartColor(spec.key)"
+              >
+                <RotateCcw class="size-3" />
+                重置
+              </button>
+            </SimpleTooltip>
           </template>
           <ColorPicker
             :model-value="resolvedColors[spec.key]"

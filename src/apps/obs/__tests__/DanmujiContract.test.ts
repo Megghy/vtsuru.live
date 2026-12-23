@@ -521,4 +521,120 @@ describe('多引擎弹幕姬切换契约', () => {
     expect(wrapper.find('.vtsuru-danmuji-root[data-preset="bare-stroke"] .vd-item-text').exists()).toBe(true)
     wrapper.unmount()
   })
+
+  it('onAddText 将官方表情与文本表情正确写入 contentParts 并渲染图片', async () => {
+    setActivePinia(createPinia())
+    const wrapper = mount(DanmujiOBS, {
+      props: {
+        preview: true,
+        config: normalizeDanmujiConfig({
+          showDanmaku: true,
+          emoticons: [{ keyword: '[赞]', url: 'https://example.com/zan.png' }],
+          style: { renderMode: 'semantic' },
+        }),
+      },
+    })
+    await nextTick()
+    const render = wrapper.findComponent(MessageRender)
+
+    // 官方表情 (event.emoji)
+    await wrapper.vm.testAddMessage({
+      type: EventDataTypes.Message,
+      uname: '观众A',
+      msg: '贴纸',
+      uid: 101,
+      emoji: 'https://example.com/sticker.png',
+    })
+
+    // 文本表情 (emoticons trie) — 在 jsdom 下触发 img.onerror 以立即结束尺寸探测
+    const origCreateElement = document.createElement.bind(document)
+    const createSpy = vi.spyOn(document, 'createElement').mockImplementation((tagName: string, options?: any) => {
+      const el = origCreateElement(tagName, options)
+      if (tagName.toLowerCase() === 'img') {
+        queueMicrotask(() => el.onerror?.(new Event('error')))
+      }
+      return el
+    })
+    try {
+      await wrapper.vm.testAddMessage({
+        type: EventDataTypes.Message,
+        uname: '观众B',
+        msg: '太强了[赞]',
+        uid: 102,
+      })
+    } finally {
+      createSpy.mockRestore()
+    }
+
+    const recent = Array.from(render.vm.iterRecentMessages(10, false)) as any[]
+    const emojiMsg = recent.find((m) => m.authorName === '观众A')
+    const textEmoticonMsg = recent.find((m) => m.authorName === '观众B')
+
+    expect(emojiMsg.contentParts).toEqual([
+      expect.objectContaining({
+        type: messageTypes.CONTENT_TYPE_IMAGE,
+        text: '贴纸',
+        url: 'https://example.com/sticker.png@256w_256h_1e_1c',
+      }),
+    ])
+    expect(textEmoticonMsg.contentParts).toEqual([
+      { type: messageTypes.CONTENT_TYPE_TEXT, text: '太强了' },
+      expect.objectContaining({
+        type: messageTypes.CONTENT_TYPE_IMAGE,
+        text: '[赞]',
+        url: 'https://example.com/zan.png',
+      }),
+    ])
+
+    render.vm.messages = [emojiMsg, textEmoticonMsg]
+    await nextTick()
+    const imgs = wrapper.findAll('.vd-message img')
+    expect(imgs.map((i) => i.attributes('src'))).toEqual([
+      'https://example.com/sticker.png@256w_256h_1e_1c',
+      'https://example.com/zan.png',
+    ])
+    wrapper.unmount()
+  })
+
+  it('mergeSimilarText 遇到礼物或上舰消息时不抛 TypeError', () => {
+    const wrapper = mount(MessageRender)
+    wrapper.vm.messages = [
+      { id: 'gift-1', type: messageTypes.MESSAGE_TYPE_GIFT, giftName: '小心心', price: 0.1, num: 1, time: new Date() },
+      { id: 'member-1', type: messageTypes.MESSAGE_TYPE_MEMBER, title: '新舰长', time: new Date() },
+    ]
+    expect(() => wrapper.vm.mergeSimilarText('你好')).not.toThrow()
+    expect(wrapper.vm.mergeSimilarText('你好')).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('handleAddMessage 将舰长消息纳入 paidMessages 置顶列表', () => {
+    const wrapper = mount(MessageRender)
+    wrapper.vm.handleAddMessage({
+      id: 'member-1',
+      type: messageTypes.MESSAGE_TYPE_MEMBER,
+      authorName: '新舰长观众',
+      title: '新舰长',
+      time: new Date(),
+    })
+    expect(wrapper.vm.paidMessages.map((m: any) => m.id)).toEqual(['member-1'])
+    wrapper.unmount()
+  })
+
+  it('preview 模式使用 @scope 隔离注入样式且卸载后彻底移除', () => {
+    const wrapper = mount(MessageRender, {
+      props: {
+        preview: true,
+        customCss: '@layer template, remote-css, custom-css;\nbody { background: red; }',
+      },
+    })
+    const scopeId = wrapper.find('yt-live-chat-renderer').attributes('data-danmuji-scope')
+    expect(scopeId).toBeTruthy()
+    const styleEl = document.head.querySelector(`style[data-danmuji-preview="${scopeId}"]`)
+    expect(styleEl).not.toBeNull()
+    expect(styleEl?.textContent).toContain(`@scope ([data-danmuji-scope="${scopeId}"])`)
+    expect(styleEl?.textContent).toContain('@layer template, remote-css, custom-css;')
+
+    wrapper.unmount()
+    expect(document.head.querySelector(`style[data-danmuji-preview="${scopeId}"]`)).toBeNull()
+  })
 })

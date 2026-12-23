@@ -8,6 +8,7 @@ import { Button } from '@/shared/ui/button'
 import { SmartImage } from '@/shared/ui/image'
 import { Input } from '@/shared/ui/input'
 import { Popconfirm } from '@/shared/ui/popconfirm'
+import { formatUserError } from '@/shared/utils'
 
 import PngtuberAssetLibraryDialog from './PngtuberAssetLibraryDialog.vue'
 
@@ -36,7 +37,7 @@ async function upload(file?: File) {
     const asset = await uploadPngtuberAsset(file)
     if (!disposed && !props.disabled) emit('change', asset.url)
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : String(error))
+    toast.error(formatUserError('上传图片失败', error))
   } finally {
     busy.value = false
   }

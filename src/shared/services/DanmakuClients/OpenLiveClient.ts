@@ -11,6 +11,7 @@ import {
 import { GuidUtils } from '@/shared/utils'
 
 import BaseDanmakuClient from './BaseDanmakuClient'
+import { parseMysteryBoxSource, type MysteryBoxPayloadFields } from './DanmakuEventEmitter'
 
 const OPEN_LIVE_HEARTBEAT_INTERVAL_MS = 15_000
 const OPEN_LIVE_HEARTBEAT_RETRY_MS = 3_000
@@ -233,8 +234,9 @@ export default class OpenLiveClient extends BaseDanmakuClient {
   }
 
   public onGift(command: any) {
-    const data = command.data as GiftInfo
+    const data = command.data as GiftInfo & MysteryBoxPayloadFields
     const price = (data.price * data.gift_num) / 1000
+    const { mysteryBoxName, mysteryBoxPrice } = parseMysteryBoxSource(data)
     this.emitParsedEvent(
       'gift',
       data,
@@ -254,6 +256,8 @@ export default class OpenLiveClient extends BaseDanmakuClient {
         open_id: data.open_id,
         ouid: GuidUtils.toOuid(data.uid, data.open_id),
         gift_icon: data.gift_icon,
+        mystery_box_name: mysteryBoxName,
+        mystery_box_price: mysteryBoxPrice,
       },
       command,
     )

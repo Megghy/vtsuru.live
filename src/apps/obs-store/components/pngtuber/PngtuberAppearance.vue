@@ -4,9 +4,18 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { ColorPicker } from '@/shared/ui/color-picker'
 import { FormField } from '@/shared/ui/form-field'
 import { SettingRow } from '@/shared/ui/setting-row'
+import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 
 defineProps<{ state: PngtuberState; disabled: boolean }>()
 const emit = defineEmits<{ change: [patch: Partial<PngtuberState>] }>()
+
+function onSelectChange(key: 'speakingAnimation' | 'idleAnimation' | 'intensity' | 'motionMode', value: unknown) {
+  if (typeof value !== 'string' || !value) return
+  if (key === 'speakingAnimation') emit('change', { speakingAnimation: value as PngtuberState['speakingAnimation'] })
+  else if (key === 'idleAnimation') emit('change', { idleAnimation: value as PngtuberState['idleAnimation'] })
+  else if (key === 'intensity') emit('change', { intensity: value as PngtuberState['intensity'] })
+  else emit('change', { motionMode: value as PngtuberState['motionMode'] })
+}
 
 const selects = [
   {
@@ -79,16 +88,40 @@ const switches = [
     </CardHeader>
     <CardContent class="space-y-3">
       <div class="fields">
-        <FormField
+        <template
           v-for="f in selects"
           :key="f.key"
-          type="select"
-          :label="f.label"
-          :disabled="disabled"
-          :options="f.options.map(([value, label]) => ({ value, label }))"
-          :model-value="state[f.key]"
-          @change="emit('change', { [f.key]: $event as any })"
-        />
+        >
+          <FormField
+            v-if="f.options.length <= 3"
+            :label="f.label"
+          >
+            <ToggleGroup
+              type="single"
+              class="w-full grid grid-cols-3"
+              :disabled="disabled"
+              :model-value="state[f.key]"
+              @update:model-value="onSelectChange(f.key, $event)"
+            >
+              <ToggleGroupItem
+                v-for="[value, label] in f.options"
+                :key="value"
+                :value="value"
+              >
+                {{ label }}
+              </ToggleGroupItem>
+            </ToggleGroup>
+          </FormField>
+          <FormField
+            v-else
+            type="select"
+            :label="f.label"
+            :disabled="disabled"
+            :options="f.options.map(([value, label]) => ({ value, label }))"
+            :model-value="state[f.key]"
+            @change="onSelectChange(f.key, $event)"
+          />
+        </template>
 
         <FormField
           v-for="f in numbers"

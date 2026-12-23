@@ -178,7 +178,11 @@ export function renderAlertTemplate(template: string, payload: AlertPayload): st
   for (const [token, value] of Object.entries(vars)) {
     output = output.split(token).join(value)
   }
-  return output.replace(/\s+/g, ' ').trim()
+  return output
+    .replace(/\s+/g, ' ')
+    .replace(/(?:\s*[·•]\s*){2,}/g, ' · ')
+    .replace(/[\s:：·•\-—，,、]+$/g, '')
+    .trim()
 }
 
 export function createSampleAlertPayload(kind: AlertEventKind): AlertPayload {

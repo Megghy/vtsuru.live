@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { computed, ref } from 'vue'
 
-import { loadObsStoreFonts } from '@/apps/obs-store/utils/fontLoader'
+import { useGoogleFonts } from '@/shared/fonts/googleFonts'
 
+import { resolveClockBgCss } from '../clockPresentation'
 import type { ClockState } from '../types'
 
 const props = defineProps<{
@@ -32,9 +33,9 @@ const props = defineProps<{
   }
 }>()
 
-onMounted(() => {
-  loadObsStoreFonts(['Press+Start+2P'])
-})
+useGoogleFonts(ref(['Press+Start+2P']))
+
+const resolvedBg = computed(() => resolveClockBgCss(props.state.bgColor, props.state.bgOpacity, '#18181b'))
 </script>
 
 <template>
@@ -43,8 +44,7 @@ onMounted(() => {
     :style="{
       '--accent': props.state.accentColor || '#facc15',
       '--user-text': props.state.textColor || '#ffffff',
-      '--user-bg': props.state.bgColor || '#18181b',
-      '--user-opacity': props.state.bgOpacity / 100,
+      '--resolved-bg': resolvedBg,
     }"
   >
     <div class="pixel-box">
@@ -97,7 +97,7 @@ onMounted(() => {
 
       <!-- 底部像素日期 -->
       <div
-        v-if="props.state.showDate || props.state.showDayOfWeek"
+        v-if="props.state.showDate || props.state.showDayOfWeek || (!props.state.is24Hour && props.clockData.ampm)"
         class="pixel-footer"
       >
         <span
@@ -132,8 +132,7 @@ onMounted(() => {
 
 .pixel-box {
   min-width: 270px;
-  background: var(--user-bg);
-  background-color: rgba(24, 24, 27, var(--user-opacity, 0.95));
+  background-color: var(--resolved-bg);
   border: 3px solid #000000;
   box-shadow:
     inset -3px -3px 0px 0px rgba(0, 0, 0, 0.6),

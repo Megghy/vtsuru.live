@@ -80,6 +80,16 @@ export function useDanmujiConfig(props: { preview: boolean; config?: DanmujiConf
       hash = undefined
       void refresh(true)
     })
+
+    watch(
+      () => realtimeStatus.value.connected,
+      (connected, wasConnected) => {
+        if (props.preview || disposed) return
+        if (wasConnected && !connected) {
+          scheduleNext()
+        }
+      },
+    )
   } catch {
     // 测试环境中若未初始化 realtimeBus 则回退定时轮询
   }
@@ -116,9 +126,13 @@ export function useDanmujiConfig(props: { preview: boolean; config?: DanmujiConf
     }, delay)
   }
 
-  async function refresh(force = false) {
+  async function refresh(force = false, propagateError = false) {
     try {
       const nextHash = await GetConfigHash('danmuji-config')
+      // GetConfigHash 失败时返回 null，已同步过有效哈希时避免把失败误判为配置变更并触发重复下载
+      if (!force && nextHash === null && hash !== undefined) {
+        return
+      }
       if (force || nextHash !== hash) {
         const result = await DownloadConfig<unknown>('danmuji-config')
         if (result.status === 'success') cloud.value = normalizeDanmujiConfig(result.data)
@@ -126,13 +140,18 @@ export function useDanmujiConfig(props: { preview: boolean; config?: DanmujiConf
         else throw new Error(result.msg || '读取弹幕姬配置失败')
         hash = nextHash
       }
+    } catch (error) {
+      if (propagateError) {
+        throw error
+      }
+      console.error('[useDanmujiConfig] 刷新配置失败:', error)
     } finally {
       scheduleNext()
     }
   }
 
   onMounted(() => {
-    if (!props.preview) return refresh()
+    if (!props.preview) return refresh(false, true)
   })
   onUnmounted(() => {
     disposed = true

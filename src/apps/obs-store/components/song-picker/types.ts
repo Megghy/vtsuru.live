@@ -47,6 +47,7 @@ export type SongPickerAction =
       drawnAt: number
     }
   | { type: 'CLEAR_DRAW' }
+  | { type: 'REFRESH' }
 
 export const DEMO_SONGS: PickerSongItem[] = [
   {
@@ -195,11 +196,16 @@ export function pickRandomSong(
 
   const winner = effectivePool[Math.floor(Math.random() * effectivePool.length)]
 
-  // 组装滚动揭晓用的候选列表（最多 12 首，确保覆盖真实池子）
-  const shuffled = pool.toSorted(() => Math.random() - 0.5).slice(0, 12)
-  if (!shuffled.some((item) => item.key === winner.key)) {
-    shuffled.push(winner)
+  // Fisher-Yates 洗牌组装滚动揭晓用的候选列表（最多 12 首，确保覆盖真实池子）
+  const shuffled = [...pool]
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
+  }
+  const candidates = shuffled.slice(0, 12)
+  if (!candidates.some((item) => item.key === winner.key)) {
+    candidates.push(winner)
   }
 
-  return { song: winner, candidates: shuffled }
+  return { song: winner, candidates }
 }

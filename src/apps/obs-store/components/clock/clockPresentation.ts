@@ -1,4 +1,35 @@
-import type { ClockState } from './types'
+import type { ClockState, ClockTheme } from './types'
+
+export const MILLISECOND_SUPPORTED_THEMES = new Set<ClockTheme>(['casio', 'tactical', 'minimal'])
+export const TRANSPARENT_CLOCK_THEMES = new Set<ClockTheme>(['minimal', 'vintage'])
+
+export function resolveClockBgCss(bgColor: string | undefined, bgOpacity: number, defaultColor: string): string {
+  const alpha = Math.max(0, Math.min(100, Number.isFinite(bgOpacity) ? bgOpacity : 100)) / 100
+  const raw = (bgColor || '').trim() || defaultColor
+
+  const hex = raw.startsWith('#') ? raw.slice(1) : ''
+  if (/^[0-9a-f]{3}$/i.test(hex)) {
+    const r = Number.parseInt(hex[0] + hex[0], 16)
+    const g = Number.parseInt(hex[1] + hex[1], 16)
+    const b = Number.parseInt(hex[2] + hex[2], 16)
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`
+  }
+  if (/^[0-9a-f]{6}$/i.test(hex) || /^[0-9a-f]{8}$/i.test(hex)) {
+    const r = Number.parseInt(hex.slice(0, 2), 16)
+    const g = Number.parseInt(hex.slice(2, 4), 16)
+    const b = Number.parseInt(hex.slice(4, 6), 16)
+    const baseAlpha = hex.length === 8 ? Number.parseInt(hex.slice(6, 8), 16) / 255 : 1
+    return `rgba(${r}, ${g}, ${b}, ${Number((baseAlpha * alpha).toFixed(3))})`
+  }
+
+  const rgbMatch = raw.match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/i)
+  if (rgbMatch) {
+    const baseAlpha = rgbMatch[4] !== undefined ? Math.max(0, Math.min(1, Number(rgbMatch[4]))) : 1
+    return `rgba(${rgbMatch[1]}, ${rgbMatch[2]}, ${rgbMatch[3]}, ${Number((baseAlpha * alpha).toFixed(3))})`
+  }
+
+  return `color-mix(in srgb, ${raw} ${Math.round(alpha * 100)}%, transparent)`
+}
 
 export interface ClockPresentationData {
   hours: string
@@ -66,7 +97,7 @@ export function computeClockData(state: Pick<ClockState, 'is24Hour'>, nowMs: num
   }
 }
 
-function computeTimerElapsedMs(
+export function computeTimerElapsedMs(
   state: Pick<ClockState, 'timerElapsed' | 'timerRunning' | 'timerStartTime'>,
   nowMs: number,
 ): number {

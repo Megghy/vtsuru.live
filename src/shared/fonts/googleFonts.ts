@@ -225,12 +225,27 @@ export function getGoogleFontFamilyCss(value: unknown) {
   return family ? `${JSON.stringify(family)}, ${fallback}` : fallback
 }
 
-/** 仅返回需要向 Google Fonts 请求样式表的字体名；本地系统字体与 CSS font stack 返回 undefined */
-export function resolveLoadableGoogleFont(value: unknown): string | undefined {
+const GOOGLE_FONT_SPEC_PATTERN = /^[a-z0-9 .&'()+-]{1,64}(?::(?:ital,)?wght@[0-9;,]+)?$/i
+
+function parseGoogleFontSpec(value: unknown): { family: string; spec: string } | undefined {
   if (typeof value !== 'string') return undefined
   const trimmed = value.trim()
   if (!trimmed || trimmed.includes(',') || NON_GOOGLE_FONT_FAMILIES.has(trimmed)) return undefined
-  return normalizeGoogleFontFamily(trimmed) || undefined
+  const normalizedSpec = trimmed.replace(/\+/g, ' ')
+  const colonIdx = normalizedSpec.indexOf(':')
+  if (colonIdx === -1) {
+    const family = normalizeGoogleFontFamily(normalizedSpec)
+    return family && !NON_GOOGLE_FONT_FAMILIES.has(family) ? { family, spec: family } : undefined
+  }
+  if (!GOOGLE_FONT_SPEC_PATTERN.test(normalizedSpec)) return undefined
+  const family = normalizeGoogleFontFamily(normalizedSpec.slice(0, colonIdx))
+  if (!family || NON_GOOGLE_FONT_FAMILIES.has(family)) return undefined
+  return { family, spec: `${family}${normalizedSpec.slice(colonIdx)}` }
+}
+
+/** 仅返回需要向 Google Fonts 请求样式表的字体名；本地系统字体与 CSS font stack 返回 undefined */
+export function resolveLoadableGoogleFont(value: unknown): string | undefined {
+  return parseGoogleFontSpec(value)?.family
 }
 
 /** 生成可直接用于 CSS fontFamily / Canvas 的字体字符串（兼容本地字体 stack 与 Google 字体名） */
@@ -290,43 +305,44 @@ export async function loadGoogleFontsCatalog() {
 }
 
 function acquireGoogleFont(value: unknown) {
-  const family = resolveLoadableGoogleFont(value)
-  if (!family || typeof document === 'undefined') return () => {}
+  const parsed = parseGoogleFontSpec(value)
+  if (!parsed || typeof document === 'undefined') return () => {}
+  const key = parsed.spec
 
-  const existing = fontLinks.get(family)
+  const existing = fontLinks.get(key)
   if (existing) {
     existing.references++
-    return () => releaseGoogleFont(family)
+    return () => releaseGoogleFont(key)
   }
 
   const url = new URL(GOOGLE_FONTS_CSS_URL)
-  url.searchParams.set('family', family)
+  url.searchParams.set('family', parsed.spec)
   url.searchParams.set('display', 'swap')
   const link = document.createElement('link')
   link.rel = 'stylesheet'
   link.href = url.toString()
-  link.dataset.vtsuruGoogleFont = family
+  link.dataset.vtsuruGoogleFont = key
   link.addEventListener(
     'error',
     () => {
-      if (fontLinks.get(family)?.link === link) fontLinks.delete(family)
+      if (fontLinks.get(key)?.link === link) fontLinks.delete(key)
       link.remove()
-      console.error(`Google Font 加载失败: ${family}`)
+      console.error(`Google Font 加载失败: ${key}`)
     },
     { once: true },
   )
   document.head.appendChild(link)
-  fontLinks.set(family, { link, references: 1 })
-  return () => releaseGoogleFont(family)
+  fontLinks.set(key, { link, references: 1 })
+  return () => releaseGoogleFont(key)
 }
 
-function releaseGoogleFont(family: string) {
-  const entry = fontLinks.get(family)
+function releaseGoogleFont(key: string) {
+  const entry = fontLinks.get(key)
   if (!entry) return
   entry.references--
   if (entry.references > 0) return
   entry.link.remove()
-  fontLinks.delete(family)
+  fontLinks.delete(key)
 }
 
 export function useGoogleFont(fontFamily: Readonly<Ref<string | undefined>>) {
@@ -346,10 +362,10 @@ export function useGoogleFonts(fontFamilies: Readonly<Ref<readonly (string | und
     (values, _previous, onCleanup) => {
       const unique = new Set<string>()
       for (const value of values) {
-        const family = resolveLoadableGoogleFont(value)
-        if (family) unique.add(family)
+        const parsed = parseGoogleFontSpec(value)
+        if (parsed) unique.add(parsed.spec)
       }
-      const releases = [...unique].map((family) => acquireGoogleFont(family))
+      const releases = [...unique].map((spec) => acquireGoogleFont(spec))
       onCleanup(() => {
         for (const release of releases) release()
       })

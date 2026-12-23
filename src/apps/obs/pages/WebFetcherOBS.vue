@@ -39,7 +39,25 @@ function onGetDanmaku(data: any) {
   rpc?.call('on-get-danmaku', data, false)
 }
 
-let timer: any
+let readyTimer: ReturnType<typeof setTimeout> | undefined
+let reconnectDelayTimer: ReturnType<typeof setTimeout> | undefined
+let reconnectTimer: ReturnType<typeof setInterval> | undefined
+let boundClient: typeof webFetcher.client | undefined
+let disposed = false
+
+function bindDanmakuListener() {
+  if (boundClient && boundClient !== webFetcher.client) {
+    boundClient.off('all', onGetDanmaku)
+  }
+  webFetcher.client?.off('all', onGetDanmaku)
+  if (!disposed && webFetcher.client) {
+    webFetcher.client.on('all', onGetDanmaku)
+    boundClient = webFetcher.client
+  } else {
+    boundClient = undefined
+  }
+}
+
 onMounted(async () => {
   if (window.frameElement) {
     // 当是客户端组件时不自动启动, 需要客户端来启动以获取启动响应
@@ -74,7 +92,7 @@ onMounted(async () => {
           webFetcher.Stop()
         }
         const result = await webFetcher.Start(data.type, data.directAuthInfo, true)
-        webFetcher.client?.on('all', onGetDanmaku)
+        bindDanmakuListener()
         return result
       },
     )
@@ -86,35 +104,41 @@ onMounted(async () => {
       return webFetcher.signalRClient?.invoke(data.name, ...data.args)
     })
 
-    setTimeout(() => {
-      rpc?.call('ready', {}, false)
+    readyTimer = setTimeout(() => {
+      if (!disposed) {
+        rpc?.call('ready', {}, false)
+      }
     }, 1000)
 
     console.log('[web-fetcher-iframe] RPC 初始化完成')
   } else {
     await webFetcher.Start()
   }
-  setTimeout(() => {
-    if (webFetcher.state !== 'connected' && window.obsstudio) {
-      timer = setInterval(() => {
-        if (webFetcher.state === 'connected') {
+  if (disposed) return
+  reconnectDelayTimer = setTimeout(() => {
+    if (!disposed && webFetcher.state !== 'connected' && window.obsstudio) {
+      if (reconnectTimer) clearInterval(reconnectTimer)
+      reconnectTimer = setInterval(() => {
+        if (disposed || webFetcher.state === 'connected') {
           return
         }
 
         reconnectCount.value += 1
         webFetcher.Stop()
-        webFetcher.Start()
+        void webFetcher.Start()
       }, 20000)
     }
   }, 10000)
 })
 onUnmounted(() => {
-  clearInterval(timer)
-  if (window.parent) {
-    webFetcher.client?.off('all', onGetDanmaku)
-
-    rpc?.destroy()
-  }
+  disposed = true
+  clearTimeout(readyTimer)
+  clearTimeout(reconnectDelayTimer)
+  clearInterval(reconnectTimer)
+  boundClient?.off('all', onGetDanmaku)
+  webFetcher.client?.off('all', onGetDanmaku)
+  boundClient = undefined
+  rpc?.destroy()
 })
 </script>
 
@@ -146,7 +170,6 @@ onUnmounted(() => {
   <div
     v-else
     class="web-fetcher-status"
-    :title="`WebFetcher: ${statusLabel}${roomId ? ` (#${roomId})` : ''}`"
     :style="{
       backgroundColor: webFetcher.state === 'connected' ? '#6dc56d' : '#e34a4a',
     }"

@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { PawPrint } from 'lucide-vue-next'
+import { computed, ref } from 'vue'
 
-import { loadObsStoreFonts } from '@/apps/obs-store/utils/fontLoader'
+import { useGoogleFonts } from '@/shared/fonts/googleFonts'
 
+import { resolveClockBgCss } from '../clockPresentation'
 import type { ClockState } from '../types'
 
 const props = defineProps<{
@@ -32,9 +34,9 @@ const props = defineProps<{
   }
 }>()
 
-onMounted(() => {
-  loadObsStoreFonts(['Gaegu:wght@700'])
-})
+useGoogleFonts(ref(['Gaegu:wght@700']))
+
+const resolvedBg = computed(() => resolveClockBgCss(props.state.bgColor, props.state.bgOpacity, '#fff1f2'))
 </script>
 
 <template>
@@ -43,8 +45,7 @@ onMounted(() => {
     :style="{
       '--accent': props.state.accentColor || '#f43f5e',
       '--user-text': props.state.textColor || '#475569',
-      '--user-bg': props.state.bgColor || '#fff1f2',
-      '--user-opacity': props.state.bgOpacity / 100,
+      '--resolved-bg': resolvedBg,
     }"
   >
     <!-- 猫耳轮廓耳朵 -->
@@ -107,13 +108,13 @@ onMounted(() => {
 
       <!-- 底部日期与星期萌系标签 -->
       <div
-        v-if="props.state.showDate || props.state.showDayOfWeek"
+        v-if="props.state.showDate || props.state.showDayOfWeek || (!props.state.is24Hour && props.clockData.ampm)"
         class="cute-footer"
       >
         <span
           v-if="props.state.showDate"
-          class="cute-tag"
-          >🐾 {{ props.clockData.dateShort }}</span
+          class="cute-tag cute-tag-with-icon"
+          ><PawPrint class="cute-tag-icon" />{{ props.clockData.dateShort }}</span
         >
         <span
           v-if="props.state.showDayOfWeek"
@@ -160,8 +161,7 @@ onMounted(() => {
 .ear {
   width: 24px;
   height: 20px;
-  background: var(--user-bg);
-  background-color: rgba(255, 241, 242, var(--user-opacity, 0.95));
+  background-color: var(--resolved-bg);
   border: 2px solid var(--accent);
   border-bottom: none;
   border-radius: 12px 12px 0 0;
@@ -191,8 +191,7 @@ onMounted(() => {
   position: relative;
   z-index: 2;
   min-width: 270px;
-  background: var(--user-bg);
-  background-color: rgba(255, 241, 242, var(--user-opacity, 0.95));
+  background-color: var(--resolved-bg);
   border: 2.5px solid var(--accent);
   border-radius: 24px;
   padding: 8px 18px 10px 18px;
@@ -319,6 +318,18 @@ onMounted(() => {
   background: rgba(244, 63, 94, 0.1);
   color: var(--user-text);
   border: 1px solid rgba(244, 63, 94, 0.2);
+}
+
+.cute-tag-with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.cute-tag-icon {
+  width: 11px;
+  height: 11px;
+  color: var(--accent);
 }
 
 .cute-tag.ampm {

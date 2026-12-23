@@ -440,6 +440,7 @@ export function useObsWidgetProfileManager<TContent = ObsListContentConfig>(
     nextApp.layout.variant = draftConfig.value.appearance.layout.variant
     nextApp.layout.align = draftConfig.value.appearance.layout.align
     nextApp.layout.direction = draftConfig.value.appearance.layout.direction
+    nextApp.layout.density = draftConfig.value.appearance.layout.density
     nextApp.layout.maxItems = draftConfig.value.appearance.layout.maxItems
     nextApp.layout.scrollMode = draftConfig.value.appearance.layout.scrollMode
     nextApp.layout.scrollSpeed = draftConfig.value.appearance.layout.scrollSpeed

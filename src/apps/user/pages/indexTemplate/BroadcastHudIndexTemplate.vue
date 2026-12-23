@@ -14,6 +14,7 @@ import { Empty } from '@/shared/ui/empty'
 import { Spin } from '@/shared/ui/spin'
 import BilibiliIcon from '@/assets/svgs/social/bilibili.svg?component'
 
+import IndexAutoShowcase from './IndexAutoShowcase.vue'
 import { useIndexTemplateData } from './useIndexTemplateData'
 
 const props = defineProps<{
@@ -27,6 +28,11 @@ const {
   showHeaderImage,
   showAvatarFrame,
   indexInfo,
+  hiddenSections,
+  autoFeed,
+  manualVideoIds,
+  autoSectionOffset,
+  hasAnyContent,
   avatar,
   headerImage,
   avatarFrame,
@@ -383,7 +389,7 @@ export const Config = defineTemplateConfig([])
 
       <!-- ==================== 下方主体：指令外链 + 录像切片 ==================== -->
       <div
-        v-if="orderedLinks.length || indexInfo.videos?.length"
+        v-if="hasAnyContent"
         class="hud-modules"
       >
         <!-- 外链指令台 -->
@@ -440,6 +446,16 @@ export const Config = defineTemplateConfig([])
             </article>
           </div>
         </section>
+
+        <IndexAutoShowcase
+          v-if="autoFeed.hasAutoContent.value"
+          variant="hud"
+          :user-info="props.userInfo"
+          :auto-feed="autoFeed"
+          :hidden-sections="hiddenSections"
+          :manual-video-ids="manualVideoIds"
+          :section-offset="autoSectionOffset"
+        />
       </div>
 
       <section

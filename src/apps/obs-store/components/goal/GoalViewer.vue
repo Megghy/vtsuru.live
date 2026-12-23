@@ -11,7 +11,6 @@ import {
   Trash2,
 } from 'lucide-vue-next'
 import { computed, onUnmounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
 import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
@@ -20,7 +19,7 @@ import { getApiHistoryFans, getApiHistoryGuardsStats } from '@/api/generated/his
 import { EventDataTypes, GuardLevel } from '@/api/generated/model'
 import { OBS_WIDGET_THEME_OPTIONS } from '@/apps/obs-store/components/shared/theme'
 import ObsWidgetWorkbench from '@/apps/obs-store/components/store/ObsWidgetWorkbench.vue'
-import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
+import { createEventDeduper, useObsBridge, useObsChannelParam } from '@/apps/obs-store/sync'
 import GoogleFontPicker from '@/shared/components/GoogleFontPicker.vue'
 import { SYSTEM_CHINESE_FONT_OPTIONS } from '@/shared/questionDisplayPresets'
 import { fetchOfficialLiveStats } from '@/shared/services/officialLiveStats'
@@ -29,50 +28,70 @@ import { ColorPicker } from '@/shared/ui/color-picker'
 import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { NumberField } from '@/shared/ui/number-field'
+import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Separator } from '@/shared/ui/separator'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { Switch } from '@/shared/ui/switch'
+import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
+import { formatUserError } from '@/shared/utils'
 
 import GoalDisplay from './GoalDisplay.vue'
 import { computeGoalEventDelta, formatCountdownClock, getVisibleRemainingMs } from './goalEngine'
 import { DEFAULT_GOAL_STATE } from './types'
 import type { GoalAction, GoalMetric, GoalMilestone, GoalMode, GoalState, GoalTheme } from './types'
 
-const route = useRoute()
 const account = useAccount()
 const danmakuClient = useDanmakuClient()
 
 const props = defineProps<{ channelId?: string }>()
-const channelId = ref(resolveObsSyncChannel(props.channelId ?? route.query.channel))
-watch(
-  () => props.channelId,
-  (val) => {
-    if (val) channelId.value = resolveObsSyncChannel(val)
-  },
-)
+const channelId = useObsChannelParam(() => props.channelId)
 
 const autoTrackEvents = useLiveTracking('goal', channelId)
 const isSyncingExternal = ref(false)
-const seenEventIds = new Set<string>()
+const eventDeduper = createEventDeduper(500)
 const nowMs = ref(Date.now())
-const clockTimer = setInterval(() => {
-  nowMs.value = Date.now()
-}, 500)
+let clockTimer: ReturnType<typeof setInterval> | undefined
 
-const { state, updateState, sendAction, currentHash, isSyncing, lastSyncError, hasPendingChanges, retry } =
-  useObsBridge<GoalState, GoalAction>({
-    componentId: 'goal',
-    channelId,
-    defaultState: DEFAULT_GOAL_STATE,
-    role: 'controller',
-  })
+const {
+  state,
+  updateState,
+  updateStateDebounced,
+  sendAction,
+  currentHash,
+  isSyncing,
+  lastSyncError,
+  hasPendingChanges,
+  retry,
+} = useObsBridge<GoalState, GoalAction>({
+  componentId: 'goal',
+  channelId,
+  defaultState: DEFAULT_GOAL_STATE,
+  role: 'controller',
+})
+
+function syncClockTimer() {
+  const shouldTick = state.value.mode !== 'goal' && !state.value.countdownPaused
+  if (shouldTick) {
+    nowMs.value = Date.now()
+    if (clockTimer === undefined) {
+      clockTimer = setInterval(() => {
+        nowMs.value = Date.now()
+      }, 500)
+    }
+  } else if (clockTimer !== undefined) {
+    clearInterval(clockTimer)
+    clockTimer = undefined
+  }
+}
+
+watch([() => state.value.mode, () => state.value.countdownPaused], syncClockTimer, { immediate: true })
 
 const modeOptions: { label: string; value: GoalMode }[] = [
-  { label: '目标 + 耐久双显', value: 'combo' },
-  { label: '仅目标进度条', value: 'goal' },
-  { label: '仅耐久倒计时', value: 'subathon' },
+  { label: '目标+耐久', value: 'combo' },
+  { label: '仅目标', value: 'goal' },
+  { label: '仅耐久', value: 'subathon' },
 ]
 
 const metricOptions: { label: string; value: GoalMetric; defaultUnit: string; defaultTitle: string }[] = [
@@ -95,7 +114,10 @@ function handleMetricChange(metric: GoalMetric) {
 }
 
 function handleProgressDelta(amount: number) {
-  const next = Math.max(0, Number((state.value.current + amount).toFixed(2)))
+  const rawNext = Math.max(0, Number((state.value.current + amount).toFixed(2)))
+  const next = state.value.allowOverflow
+    ? rawNext
+    : Math.min(state.value.target > 0 ? state.value.target : Infinity, rawNext)
   const label = amount > 0 ? `+${amount}${state.value.unit}` : `${amount}${state.value.unit}`
   updateState({
     current: next,
@@ -183,7 +205,7 @@ async function syncRealMetricBaseline() {
       }
     }
   } catch (err) {
-    toast.error(`同步失败：${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('同步失败', err))
   } finally {
     isSyncingExternal.value = false
   }
@@ -205,11 +227,15 @@ function addMilestone() {
   updateState({ milestones: list })
 }
 
-function updateMilestone(index: number, patch: Partial<GoalMilestone>) {
+function updateMilestone(index: number, patch: Partial<GoalMilestone>, debounced = false) {
   const list = [...(state.value.milestones ?? [])]
   if (!list[index]) return
   list[index] = { ...list[index], ...patch }
-  updateState({ milestones: list })
+  if (debounced) {
+    updateStateDebounced({ milestones: list })
+  } else {
+    updateState({ milestones: list })
+  }
 }
 
 function removeMilestone(index: number) {
@@ -230,12 +256,7 @@ function handleIncomingEvent(event: EventModel) {
     return
   }
   const key = event.eventId || `${event.type}:${event.uid}:${event.time}:${event.price}`
-  if (seenEventIds.has(key)) return
-  seenEventIds.add(key)
-  if (seenEventIds.size > 500) {
-    const first = seenEventIds.values().next().value
-    if (first) seenEventIds.delete(first)
-  }
+  if (eventDeduper.hasOrAdd(key)) return
 
   const res = computeGoalEventDelta(state.value, {
     type: event.type,
@@ -283,7 +304,7 @@ watch(autoTrackEvents, async (enabled) => {
     try {
       await danmakuClient.ensureOpenlive()
     } catch {
-      toast.warning('直播事件监听已挂起（请在弹幕姬或中控台先连接直播间）')
+      toast.warning('未连接直播间，请先在弹幕姬或中控台连接')
     }
   } else {
     danmakuClient.offEvent('all', handleIncomingEvent)
@@ -291,7 +312,7 @@ watch(autoTrackEvents, async (enabled) => {
 }, { immediate: true })
 
 onUnmounted(() => {
-  clearInterval(clockTimer)
+  if (clockTimer !== undefined) clearInterval(clockTimer)
   danmakuClient.offEvent('all', handleIncomingEvent)
 })
 </script>
@@ -363,15 +384,20 @@ onUnmounted(() => {
             <Minus class="size-3.5" />
             -1
           </Button>
-          <Button
-            size="xs"
-            variant="outline"
-            class="gap-1"
-            @click="updateState({ current: 0 })"
+          <Popconfirm
+            title="确定清零当前进度？"
+            ok-text="清零"
+            @confirm="updateState({ current: 0 })"
           >
-            <RotateCcw class="size-3.5" />
-            清零
-          </Button>
+            <Button
+              size="xs"
+              variant="outline"
+              class="gap-1"
+            >
+              <RotateCcw class="size-3.5" />
+              清零
+            </Button>
+          </Popconfirm>
           <Button
             v-if="canSyncBaseline"
             size="xs"
@@ -482,6 +508,7 @@ onUnmounted(() => {
     <template #preview>
       <GoalDisplay
         :channel-id="channelId"
+        :user-id="account.id"
         inline-mode
       />
     </template>
@@ -492,26 +519,24 @@ onUnmounted(() => {
           label="显示模式"
           class="min-w-0"
         >
-          <Select
+          <ToggleGroup
+            type="single"
+            class="w-full grid grid-cols-3"
             :model-value="state.mode"
-            @update:model-value="(v) => updateState({ mode: v as GoalMode })"
+            @update:model-value="(v) => v && updateState({ mode: v as GoalMode })"
           >
-            <SelectTrigger class="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem
-                v-for="opt in modeOptions"
-                :key="opt.value"
-                :value="opt.value"
-              >
-                {{ opt.label }}
-              </SelectItem>
-            </SelectContent>
-          </Select>
+            <ToggleGroupItem
+              v-for="opt in modeOptions"
+              :key="opt.value"
+              :value="opt.value"
+            >
+              {{ opt.label }}
+            </ToggleGroupItem>
+          </ToggleGroup>
         </FormField>
 
         <FormField
+          v-if="state.mode !== 'subathon'"
           label="进度追踪维度"
           class="min-w-0"
         >
@@ -563,7 +588,7 @@ onUnmounted(() => {
         >
           <Input
             :model-value="state.title"
-            @update:model-value="(v) => updateState({ title: String(v) })"
+            @update:model-value="(v) => updateStateDebounced({ title: String(v) })"
           />
         </FormField>
 
@@ -573,7 +598,7 @@ onUnmounted(() => {
         >
           <Input
             :model-value="state.subtitle"
-            @update:model-value="(v) => updateState({ subtitle: String(v) })"
+            @update:model-value="(v) => updateStateDebounced({ subtitle: String(v) })"
           />
         </FormField>
 
@@ -588,7 +613,7 @@ onUnmounted(() => {
         </FormField>
 
         <FormField
-          v-if="state.metric === 'gift_count'"
+          v-if="state.mode !== 'subathon' && state.metric === 'gift_count'"
           label="目标礼物名称关键词"
           description="留空则统计所有礼物个数"
           class="min-w-0"
@@ -596,11 +621,12 @@ onUnmounted(() => {
           <Input
             :model-value="state.targetGiftName"
             placeholder="例如：小花花"
-            @update:model-value="(v) => updateState({ targetGiftName: String(v) })"
+            @update:model-value="(v) => updateStateDebounced({ targetGiftName: String(v) })"
           />
         </FormField>
 
         <FormField
+          v-if="state.mode !== 'subathon'"
           label="目标值"
           class="min-w-0"
         >
@@ -612,12 +638,13 @@ onUnmounted(() => {
         </FormField>
 
         <FormField
+          v-if="state.mode !== 'subathon'"
           label="单位文案 (如 舰 / 元 / 个)"
           class="min-w-0"
         >
           <Input
             :model-value="state.unit"
-            @update:model-value="(v) => updateState({ unit: String(v) })"
+            @update:model-value="(v) => updateStateDebounced({ unit: String(v) })"
           />
         </FormField>
 
@@ -633,117 +660,123 @@ onUnmounted(() => {
           />
         </FormField>
 
-        <FormField
-          label="每 1 元礼物/SC 加钟 (秒)"
-          class="min-w-0"
-        >
-          <NumberField
-            :model-value="state.secondsPerYuan"
-            :min="0"
-            @update:model-value="(v) => updateState({ secondsPerYuan: v ?? 0 })"
-          />
-        </FormField>
+        <template v-if="state.mode !== 'goal'">
+          <FormField
+            label="每 1 元礼物/SC 加钟 (秒)"
+            class="min-w-0"
+          >
+            <NumberField
+              :model-value="state.secondsPerYuan"
+              :min="0"
+              @update:model-value="(v) => updateState({ secondsPerYuan: v ?? 0 })"
+            />
+          </FormField>
 
-        <FormField
-          label="舰长加钟 (秒)"
-          class="min-w-0"
-        >
-          <NumberField
-            :model-value="state.secondsPerJianzhang"
-            :min="0"
-            @update:model-value="(v) => updateState({ secondsPerJianzhang: v ?? 0 })"
-          />
-        </FormField>
+          <FormField
+            label="舰长加钟 (秒)"
+            class="min-w-0"
+          >
+            <NumberField
+              :model-value="state.secondsPerJianzhang"
+              :min="0"
+              @update:model-value="(v) => updateState({ secondsPerJianzhang: v ?? 0 })"
+            />
+          </FormField>
 
-        <FormField
-          label="提督加钟 (秒)"
-          class="min-w-0"
-        >
-          <NumberField
-            :model-value="state.secondsPerTidu"
-            :min="0"
-            @update:model-value="(v) => updateState({ secondsPerTidu: v ?? 0 })"
-          />
-        </FormField>
+          <FormField
+            label="提督加钟 (秒)"
+            class="min-w-0"
+          >
+            <NumberField
+              :model-value="state.secondsPerTidu"
+              :min="0"
+              @update:model-value="(v) => updateState({ secondsPerTidu: v ?? 0 })"
+            />
+          </FormField>
 
-        <FormField
-          label="总督加钟 (秒)"
-          class="min-w-0"
-        >
-          <NumberField
-            :model-value="state.secondsPerZongdu"
-            :min="0"
-            @update:model-value="(v) => updateState({ secondsPerZongdu: v ?? 0 })"
-          />
-        </FormField>
+          <FormField
+            label="总督加钟 (秒)"
+            class="min-w-0"
+          >
+            <NumberField
+              :model-value="state.secondsPerZongdu"
+              :min="0"
+              @update:model-value="(v) => updateState({ secondsPerZongdu: v ?? 0 })"
+            />
+          </FormField>
+        </template>
       </div>
 
-      <Separator />
+      <template v-if="state.mode !== 'subathon'">
+        <Separator />
 
-      <!-- 阶段里程碑配置 -->
-      <div class="space-y-3">
-        <div class="flex-between gap-2">
-          <div>
-            <div class="text-xs font-semibold text-foreground">阶段里程碑节点</div>
-            <div class="text-[11px] text-muted-foreground">在进度条上标记阶段福利，自动预告下一个待解锁节点</div>
-          </div>
-          <div class="flex items-center gap-2">
-            <Switch
-              :model-value="state.showMilestones"
-              @update:model-value="(v: boolean) => updateState({ showMilestones: v })"
-            />
-            <Button
-              size="xs"
-              variant="outline"
-              class="gap-1"
-              @click="addMilestone"
-            >
-              <Plus class="size-3.5" />
-              添加阶段
-            </Button>
-          </div>
-        </div>
-
-        <div
-          v-if="state.showMilestones && state.milestones?.length"
-          class="space-y-2"
-        >
-          <div
-            v-for="(ms, idx) in state.milestones"
-            :key="ms.id"
-            class="grid grid-cols-12 gap-2 items-center"
-          >
-            <div class="col-span-3 min-w-0">
-              <NumberField
-                :model-value="ms.target"
-                :min="1"
-                @update:model-value="(v) => updateMilestone(idx, { target: v ?? 1 })"
-              />
+        <!-- 阶段里程碑配置 -->
+        <div class="space-y-3">
+          <div class="flex-between gap-2">
+            <div>
+              <div class="text-xs font-semibold text-foreground">阶段里程碑节点</div>
+              <div class="text-[11px] text-muted-foreground">在进度条上标记阶段福利，自动预告下一个待解锁节点</div>
             </div>
-            <div class="col-span-8 min-w-0">
-              <Input
-                :model-value="ms.label"
-                placeholder="阶段解锁福利文案"
-                @update:model-value="(v) => updateMilestone(idx, { label: String(v) })"
+            <div class="flex items-center gap-2">
+              <Switch
+                :model-value="state.showMilestones"
+                @update:model-value="(v: boolean) => updateState({ showMilestones: v })"
               />
-            </div>
-            <div class="col-span-1 flex justify-end">
               <Button
-                size="icon-xs"
-                variant="ghost"
-                @click="removeMilestone(idx)"
+                size="xs"
+                variant="outline"
+                class="gap-1"
+                @click="addMilestone"
               >
-                <Trash2 class="size-3.5 text-muted-foreground" />
+                <Plus class="size-3.5" />
+                添加阶段
               </Button>
             </div>
           </div>
+
+          <div
+            v-if="state.showMilestones && state.milestones?.length"
+            class="space-y-2"
+          >
+            <div
+              v-for="(ms, idx) in state.milestones"
+              :key="ms.id"
+              class="grid grid-cols-12 gap-2 items-center"
+            >
+              <div class="col-span-3 min-w-0">
+                <NumberField
+                  :model-value="ms.target"
+                  :min="1"
+                  @update:model-value="(v) => updateMilestone(idx, { target: v ?? 1 })"
+                />
+              </div>
+              <div class="col-span-8 min-w-0">
+                <Input
+                  :model-value="ms.label"
+                  placeholder="阶段解锁福利文案"
+                  @update:model-value="(v) => updateMilestone(idx, { label: String(v) }, true)"
+                />
+              </div>
+              <div class="col-span-1 flex justify-end">
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  aria-label="删除阶段里程碑"
+                  @click="removeMilestone(idx)"
+                >
+                  <Trash2 class="size-3.5 text-muted-foreground" />
+                </Button>
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
+      </template>
 
       <Separator />
 
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
         <SettingRow
+          v-if="state.mode !== 'subathon'"
           title="显示完成百分比"
           variant="card"
         >
@@ -754,8 +787,20 @@ onUnmounted(() => {
         </SettingRow>
 
         <SettingRow
-          title="OBS 端携带登录态时本地直连保活"
-          description="关闭管理页后，已登录的 OBS 源仍可实时增量响应"
+          v-if="state.mode !== 'subathon'"
+          title="允许超出目标值"
+          description="关闭后达到目标值即封顶不再累计"
+          variant="card"
+        >
+          <Switch
+            :model-value="state.allowOverflow"
+            @update:model-value="(v: boolean) => updateState({ allowOverflow: v })"
+          />
+        </SettingRow>
+
+        <SettingRow
+          title="OBS 端独立接收事件"
+          description="关闭控制台后，已登录的 OBS 画面仍可继续计数"
           variant="card"
         >
           <Switch

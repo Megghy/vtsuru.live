@@ -3,7 +3,6 @@ import ObsLiveStatus from '../store/ObsLiveStatus.vue'
 import { useLiveTracking } from '../../sync/useLiveTracking'
 import { Dices, Plus, RotateCcw } from 'lucide-vue-next'
 import { computed, onUnmounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
 import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
@@ -12,13 +11,14 @@ import { EventDataTypes } from '@/api/generated/model'
 import { OBS_ACCENT_PRESETS, OBS_WIDGET_THEME_OPTIONS } from '@/apps/obs-store/components/shared/theme'
 import type { ObsWidgetTheme } from '@/apps/obs-store/components/shared/theme'
 import ObsWidgetWorkbench from '@/apps/obs-store/components/store/ObsWidgetWorkbench.vue'
-import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
+import { createEventDeduper, useObsBridge, useObsChannelParam } from '@/apps/obs-store/sync'
 import GoogleFontPicker from '@/shared/components/GoogleFontPicker.vue'
 import { SYSTEM_CHINESE_FONT_OPTIONS } from '@/shared/questionDisplayPresets'
 import { Button } from '@/shared/ui/button'
 import { ColorPicker } from '@/shared/ui/color-picker'
 import { FormField } from '@/shared/ui/form-field'
 import { NumberField } from '@/shared/ui/number-field'
+import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Separator } from '@/shared/ui/separator'
 import { SettingRow } from '@/shared/ui/setting-row'
@@ -30,21 +30,12 @@ import { applyMysteryBoxPull, DEFAULT_MYSTERY_BOX_STATE, formatYuan, roundYuan }
 import type { MysteryBoxAction, MysteryBoxState, MysteryBoxViewMode } from './types'
 
 const props = defineProps<{ channelId?: string }>()
-const route = useRoute()
 const account = useAccount()
 const danmakuClient = useDanmakuClient()
 
-const channelId = ref(resolveObsSyncChannel(props.channelId ?? route.query.channel))
+const channelId = useObsChannelParam(() => props.channelId)
 
-watch(
-  () => props.channelId ?? route.query.channel,
-  (val) => {
-    if (!val) return
-    channelId.value = resolveObsSyncChannel(val)
-  },
-)
-
-const { state, updateState, sendAction, currentHash, isSyncing, lastSyncError, hasPendingChanges, retry } =
+const { state, updateState, updateStateDebounced, sendAction, currentHash, isSyncing, lastSyncError, hasPendingChanges, retry } =
   useObsBridge<MysteryBoxState, MysteryBoxAction>({
     componentId: 'mystery-box',
     channelId,
@@ -53,7 +44,8 @@ const { state, updateState, sendAction, currentHash, isSyncing, lastSyncError, h
   })
 
 const autoTrackEvents = useLiveTracking('mystery-box', channelId)
-const seenEventIds = new Set<string>()
+const eventDeduper = createEventDeduper(500)
+let noIdEventSeq = 0
 
 // 手动记一笔表单状态
 const manualUname = ref('热心观众')
@@ -83,7 +75,7 @@ function recordPull(input: {
   value: number
 }) {
   const { patch, pull } = applyMysteryBoxPull(state.value, input)
-  updateState(patch)
+  updateStateDebounced(patch, 300)
   sendAction({ type: 'PULL_FLASH', pull })
   return pull
 }
@@ -91,13 +83,11 @@ function recordPull(input: {
 function handleIncomingEvent(event: EventModel) {
   if (!autoTrackEvents.value || event.type !== EventDataTypes.Gift) return
 
-  const key = event.eventId || `${event.type}:${event.uid}:${event.time}:${event.msg}:${event.price}:${event.num}`
-  if (seenEventIds.has(key)) return
-  seenEventIds.add(key)
-  if (seenEventIds.size > 500) {
-    const first = seenEventIds.values().next().value
-    if (first) seenEventIds.delete(first)
-  }
+  // 无 eventId 时附加单调递增序列，避免同批拆出多份相同礼物时去重键冲突
+  const key = event.eventId
+    ? `id:${event.eventId}`
+    : `noid:${event.type}:${event.uid}:${event.time}:${event.msg}:${event.price}:${event.num}:${++noIdEventSeq}`
+  if (eventDeduper.hasOrAdd(key)) return
 
   const rawBoxName = event.mystery_box_name?.trim() || ''
   const rawGiftName = event.msg?.trim() || ''
@@ -135,7 +125,7 @@ watch(autoTrackEvents, async (enabled) => {
     try {
       await danmakuClient.ensureOpenlive()
     } catch {
-      toast.warning('盲盒监听已挂起（请先在弹幕姬或中控台连接直播间）')
+      toast.warning('未连接直播间，请先在弹幕姬或中控台连接')
     }
   } else {
     danmakuClient.offEvent('all', handleIncomingEvent)
@@ -224,7 +214,7 @@ function resetStats() {
       <SettingRow
         v-model="autoTrackEvents"
         title="自动追踪盲盒礼物"
-        description="订阅直播间礼物事件，自动识别盲盒并累计投入与盈亏"
+        description="订阅直播间礼物事件，自动识别盲盒并累计投入与盈亏（需保持本控制台页开启）"
         :badge="danmakuClient.connected ? '已连线' : undefined"
         type="switch"
         variant="card"
@@ -258,14 +248,23 @@ function resetStats() {
           <Dices class="size-3.5" />
           模拟拆一发
         </Button>
-        <Button
-          variant="outline"
-          class="gap-1.5"
-          @click="resetStats"
+        <Popconfirm
+          title="确定清空盲盒盈亏统计？"
+          description="清空后所有拆盒记录与欧皇/非酋榜将被重置且无法恢复"
+          ok-text="确认清空"
+          cancel-text="取消"
+          @confirm="resetStats"
         >
-          <RotateCcw class="size-3.5" />
-          清空统计
-        </Button>
+          <template #trigger>
+            <Button
+              variant="outline"
+              class="gap-1.5"
+            >
+              <RotateCcw class="size-3.5" />
+              清空统计
+            </Button>
+          </template>
+        </Popconfirm>
       </div>
 
       <Separator />
@@ -348,7 +347,7 @@ function resetStats() {
           :model-value="state.title"
           placeholder="盲盒盈亏统计"
           class="min-w-0"
-          @update:model-value="(val) => updateState({ title: String(val ?? '') })"
+          @update:model-value="(val) => updateStateDebounced({ title: String(val ?? '') })"
         />
 
         <FormField
@@ -421,7 +420,7 @@ function resetStats() {
             :model-value="state.fallbackBoxPrice"
             :min="0"
             :step="1"
-            @update:model-value="(val) => updateState({ fallbackBoxPrice: Math.max(0, Number(val) || 0) })"
+            @update:model-value="(val) => updateStateDebounced({ fallbackBoxPrice: Math.max(0, Number(val) || 0) })"
           />
         </FormField>
 
@@ -431,7 +430,7 @@ function resetStats() {
           :model-value="state.boxKeywords"
           placeholder="留空匹配全部，或填：心动盲盒,星光盲盒"
           class="min-w-0 md:col-span-2"
-          @update:model-value="(val) => updateState({ boxKeywords: String(val ?? '') })"
+          @update:model-value="(val) => updateStateDebounced({ boxKeywords: String(val ?? '') })"
         />
 
         <SettingRow

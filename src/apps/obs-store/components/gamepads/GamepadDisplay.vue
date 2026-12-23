@@ -202,7 +202,21 @@ watch(
   },
 )
 
+let pollingAcquired = false
+function startPolling() {
+  if (pollingAcquired) return
+  pollingAcquired = true
+  gamepadStore.acquirePolling()
+}
+function stopPolling() {
+  if (!pollingAcquired) return
+  pollingAcquired = false
+  gamepadStore.releasePolling()
+}
+
 onMounted(() => {
+  startPolling()
+  window.addEventListener('blur', releaseInteractiveInput)
   if (!canvasHostRef.value) return
   engine = createGamepad3dEngine(
     canvasHostRef.value,
@@ -222,7 +236,9 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('blur', releaseInteractiveInput)
   releaseInteractiveInput()
+  stopPolling()
   engine?.dispose()
   engine = null
 })
@@ -242,10 +258,12 @@ const { pause: pauseRenderLoop, resume: resumeRenderLoop } = useRafFn(() => {
 
 onDeactivated(() => {
   releaseInteractiveInput()
+  stopPolling()
   pauseRenderLoop()
 })
 
 onActivated(() => {
+  startPolling()
   engine?.markDirty()
   resumeRenderLoop()
 })

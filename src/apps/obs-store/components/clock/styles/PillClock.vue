@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { computed, ref } from 'vue'
 
-import { loadObsStoreFonts } from '@/apps/obs-store/utils/fontLoader'
+import { useGoogleFonts } from '@/shared/fonts/googleFonts'
 
+import { resolveClockBgCss } from '../clockPresentation'
 import type { ClockState } from '../types'
 
 const props = defineProps<{
@@ -32,9 +33,9 @@ const props = defineProps<{
   }
 }>()
 
-onMounted(() => {
-  loadObsStoreFonts(['Plus+Jakarta+Sans:wght@700;800'])
-})
+useGoogleFonts(ref(['Plus+Jakarta+Sans:wght@700;800']))
+
+const resolvedBg = computed(() => resolveClockBgCss(props.state.bgColor, props.state.bgOpacity, '#18181b'))
 </script>
 
 <template>
@@ -43,8 +44,7 @@ onMounted(() => {
     :style="{
       '--accent': props.state.accentColor,
       '--user-text': props.state.textColor || '#ffffff',
-      '--user-bg': props.state.bgColor || '#18181b',
-      '--user-opacity': props.state.bgOpacity / 100,
+      '--resolved-bg': resolvedBg,
     }"
   >
     <!-- 左侧状态灯胶囊 -->
@@ -111,8 +111,7 @@ onMounted(() => {
   justify-content: center;
   min-width: 280px;
   gap: 12px;
-  background: var(--user-bg);
-  background-color: rgba(24, 24, 27, var(--user-opacity, 0.92));
+  background-color: var(--resolved-bg);
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 9999px;
   padding: 6px 16px;

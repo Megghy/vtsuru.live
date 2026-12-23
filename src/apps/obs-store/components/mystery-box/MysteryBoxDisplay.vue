@@ -39,9 +39,20 @@ const luckyRank = computed(() => {
 })
 
 const unluckyRank = computed(() => {
-  if (!state.value.userStats.length) return []
-  return state.value.userStats.toSorted((a, b) => a.netProfit - b.netProfit || b.totalCost - a.totalCost).slice(0, 2)
+  const users = state.value.userStats
+  if (!users.length) return []
+  const sorted = users.toSorted((a, b) => a.netProfit - b.netProfit || b.totalCost - a.totalCost)
+  if (users.length <= 2) {
+    const luckyKeys = new Set(luckyRank.value.map((u) => u.key))
+    return sorted.filter((u) => u.netProfit < 0 && !luckyKeys.has(u.key)).slice(0, 2)
+  }
+  return sorted.slice(0, 2)
 })
+
+const failedAvatars = ref<Record<string, boolean>>({})
+function onAvatarError(key: string) {
+  failedAvatars.value = { ...failedAvatars.value, [key]: true }
+}
 
 const topGifts = computed(() => state.value.giftStats.slice(0, 4))
 
@@ -49,6 +60,7 @@ const topGifts = computed(() => state.value.giftStats.slice(0, 4))
 const flashPull = ref<MysteryBoxLastPull | null>(null)
 let flashTimer: ReturnType<typeof setTimeout> | undefined
 let lastFlashedId = ''
+let hasInitialized = false
 
 function triggerFlash(pull: MysteryBoxLastPull) {
   if (!pull?.id || pull.id === lastFlashedId) return
@@ -62,8 +74,17 @@ function triggerFlash(pull: MysteryBoxLastPull) {
 
 watch(
   () => state.value.lastPull?.id,
-  (id, prevId) => {
-    if (prevId !== undefined && id && id !== prevId && state.value.lastPull) {
+  (id) => {
+    if (!hasInitialized) {
+      hasInitialized = true
+      lastFlashedId = id ?? ''
+      return
+    }
+    if (!id) {
+      lastFlashedId = ''
+      return
+    }
+    if (id !== lastFlashedId && state.value.lastPull) {
       triggerFlash(state.value.lastPull)
     }
   },
@@ -74,10 +95,13 @@ let disposeAction: (() => void) | undefined
 onMounted(() => {
   disposeAction = onAction((action) => {
     if (action.type === 'PULL_FLASH') {
+      hasInitialized = true
       triggerFlash(action.pull)
     } else if (action.type === 'RESET') {
+      hasInitialized = true
       flashPull.value = null
       lastFlashedId = ''
+      failedAvatars.value = {}
     }
   })
 })
@@ -188,7 +212,24 @@ onUnmounted(() => {
                 :key="user.key"
                 class="mb-rank-row"
               >
-                <span class="mb-rank-name">{{ idx + 1 }}. {{ user.uname }}</span>
+                <span class="mb-rank-user">
+                  <span class="mb-rank-idx">{{ idx + 1 }}</span>
+                  <img
+                    v-if="user.uface && !failedAvatars[user.key]"
+                    :src="user.uface"
+                    :alt="user.uname"
+                    referrerpolicy="no-referrer"
+                    class="mb-rank-avatar"
+                    @error="onAvatarError(user.key)"
+                  />
+                  <span
+                    v-else
+                    class="mb-rank-avatar-fallback"
+                  >
+                    {{ user.uname.slice(0, 1) || '?' }}
+                  </span>
+                  <span class="mb-rank-name">{{ user.uname }}</span>
+                </span>
                 <span
                   class="mb-rank-val"
                   :class="user.netProfit >= 0 ? 'text-gain' : 'text-loss'"
@@ -219,7 +260,24 @@ onUnmounted(() => {
                 :key="user.key"
                 class="mb-rank-row"
               >
-                <span class="mb-rank-name">{{ idx + 1 }}. {{ user.uname }}</span>
+                <span class="mb-rank-user">
+                  <span class="mb-rank-idx">{{ idx + 1 }}</span>
+                  <img
+                    v-if="user.uface && !failedAvatars[user.key]"
+                    :src="user.uface"
+                    :alt="user.uname"
+                    referrerpolicy="no-referrer"
+                    class="mb-rank-avatar"
+                    @error="onAvatarError(user.key)"
+                  />
+                  <span
+                    v-else
+                    class="mb-rank-avatar-fallback"
+                  >
+                    {{ user.uname.slice(0, 1) || '?' }}
+                  </span>
+                  <span class="mb-rank-name">{{ user.uname }}</span>
+                </span>
                 <span
                   class="mb-rank-val"
                   :class="user.netProfit >= 0 ? 'text-gain' : 'text-loss'"
@@ -546,6 +604,44 @@ onUnmounted(() => {
   justify-content: space-between;
   gap: 6px;
   font-size: 11px;
+}
+
+.mb-rank-user {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.mb-rank-idx {
+  font-size: 10px;
+  font-weight: 700;
+  opacity: 0.65;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.mb-rank-avatar,
+.mb-rank-avatar-fallback {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.mb-rank-avatar {
+  object-fit: cover;
+}
+
+.mb-rank-avatar-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.14);
+  color: #f8fafc;
 }
 
 .mb-rank-name {

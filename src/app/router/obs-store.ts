@@ -10,7 +10,7 @@ export default {
       component: async () => import('@/apps/obs-store/pages/ObsStorePublicView.vue'),
       meta: {
         layout: 'none' as const,
-        title: 'OBS 组件商店',
+        title: 'OBS 组件库',
       },
     },
     {
@@ -256,7 +256,7 @@ export default {
       component: async () => import('@/apps/obs-store/components/schedule/ScheduleViewer.vue'),
       meta: {
         layout: 'none' as const,
-        title: '直播日程表挂件控制台',
+        title: '直播日程表控制台',
         forceReload: true,
       },
     },
@@ -265,7 +265,7 @@ export default {
       name: 'obs-store-schedule-display',
       component: async () => import('@/apps/obs-store/components/schedule/ScheduleDisplay.vue'),
       meta: {
-        title: '直播日程表挂件',
+        title: '直播日程表',
         forceReload: true,
       },
     },

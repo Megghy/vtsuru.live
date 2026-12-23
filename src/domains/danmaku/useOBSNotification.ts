@@ -201,25 +201,28 @@ export const useOBSNotification = defineStore('obs-notification', () => {
     )
   })
 
-  function clearSubscription() {
+  function clearSubscription(resetHistory = false) {
     stopBusListener?.()
     stopBusListener = undefined
     if (currentSubscribedTopic) {
       void realtimeBus.bus.unsubscribe(currentSubscribedTopic)
       currentSubscribedTopic = ''
     }
+    if (resetHistory) {
+      recentBySource.value = {}
+    }
   }
 
   function syncSubscription(targetId: string) {
     if (!targetId) {
-      clearSubscription()
+      clearSubscription(subscribers.value.length === 0)
       return
     }
 
     const topic = `obs:notify:${targetId}`
     if (currentSubscribedTopic === topic) return
 
-    clearSubscription()
+    clearSubscription(Boolean(currentSubscribedTopic))
     currentSubscribedTopic = topic
     void realtimeBus.bus.subscribe(topic)
     stopBusListener = realtimeBus.on(topic, 'ObsNotification', (payload) => {

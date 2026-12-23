@@ -5,10 +5,10 @@ import type { ObsComponentDefinition } from '../types'
 export const giftBoardComponent: ObsComponentDefinition = {
   id: 'gift-board',
   liveEvents: ['gift', 'sc', 'guard'],
-  name: '本场感谢榜与舰长墙 (Gift Board)',
-  shortDescription: '本场投喂排行 Top 1 Boss 置顶、实时投喂合并感谢流与本场大航海舰长墙，支持定时轮播',
+  name: '本场感谢榜与舰长墙',
+  shortDescription: '本场投喂排行 Top 1 置顶、实时投喂合并感谢流与本场大航海舰长墙，支持定时轮播',
   description:
-    '专为主播打造的直播间投喂感谢与大航海展示看板。支持本场付费排行（Top 1 Boss 皇冠高亮 + 金银铜徽章）、实时礼物/SC/上舰合并感谢流、本场新舰长墙 3 种视图与自动轮播模式，可一键拉取本场排行并实时追踪直播间事件更新。',
+    '直播间投喂感谢与大航海展示看板。支持本场付费排行（榜首皇冠高亮与金银铜徽章）、实时礼物/SC/上舰合并感谢流、本场新舰长墙 3 种视图与自动轮播，可拉取本场排行并实时追踪直播间更新。',
   category: 'widget',
   status: 'ready',
   tags: ['感谢榜', '舰长墙', '投喂排行', '大航海', '实时同步'],
@@ -24,9 +24,9 @@ export const giftBoardComponent: ObsComponentDefinition = {
   ],
   features: [
     '支持本场投喂排行、实时合并感谢流、本场舰长墙及定时轮播 4 种展示模式',
-    'Top 1 榜一 Boss 皇冠置顶高亮，2/3 名银铜徽章与总督/提督/舰长等级色标',
-    '支持一键拉取当前场次付费排行，并开启直播间礼物/SC/上舰实时合并追踪',
-    '内置空数据示例占位与模拟投喂功能，未开播即可在场景编辑器中完成视觉排版',
+    '榜首皇冠置顶高亮，第 2/3 名显示银铜徽章，区分总督、提督、舰长等级色标',
+    '支持拉取当前场次付费排行，并实时合并追踪礼物、SC 与上舰事件',
+    '内置示例占位与模拟投喂功能，未开播时也可完成排版调整',
   ],
   version: '1.0.0',
   manageComponent: async () => import('@/apps/obs-store/components/gift-board/GiftBoardViewer.vue'),

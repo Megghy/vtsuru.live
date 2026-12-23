@@ -101,16 +101,24 @@ async function fillImageContentSizes(richContent: RichContentType[]) {
     promises.push(
       new Promise<void>((resolve) => {
         const img = document.createElement('img')
+        let settled = false
+        const finish = () => {
+          if (settled) return
+          settled = true
+          window.clearTimeout(timeoutId)
+          img.onload = null
+          img.onerror = null
+          resolve()
+        }
+        const timeoutId = window.setTimeout(finish, 5000)
         img.onload = () => {
           const size = urlSizeMap.get(url)
           size.width = img.naturalWidth
           size.height = img.naturalHeight
-          resolve()
+          finish()
         }
         // 获取失败了默认为0
-        img.onerror = () => resolve()
-        // 超时保底
-        window.setTimeout(() => resolve(), 5000)
+        img.onerror = finish
         img.src = url
       }),
     )

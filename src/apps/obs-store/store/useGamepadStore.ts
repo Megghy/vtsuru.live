@@ -318,75 +318,94 @@ export const useGamepadStore = defineStore('gamepad', () => {
     return true
   }
 
-  // 单 RAF 循环：同时驱动硬件轮询与仿真动画，避免多层 RAF 与深度 watch 开销
+  // 单 RAF 循环：仅在存在活跃消费者或模拟中运行时开启，避免后台空转
+  let consumerCount = 0
   let simulationTick = 0
   let idleFrameCounter = 0
 
-  useRafFn(() => {
-    if (isSimulating.value) {
-      simulationTick += 0.032
+  const { pause: pausePolling, resume: resumePolling } = useRafFn(
+    () => {
+      if (isSimulating.value) {
+        simulationTick += 0.032
 
-      // 双摇杆错相圆周与椭圆轨迹，展示全向立体旋转
-      normalizedGamepadState.sticks.LEFT_STICK.x = Math.cos(simulationTick) * 0.92
-      normalizedGamepadState.sticks.LEFT_STICK.y = Math.sin(simulationTick) * 0.92
-      normalizedGamepadState.sticks.RIGHT_STICK.x = Math.cos(-simulationTick * 0.72) * 0.78
-      normalizedGamepadState.sticks.RIGHT_STICK.y = Math.sin(-simulationTick * 0.72) * 0.78
+        // 双摇杆错相圆周与椭圆轨迹，展示全向立体旋转
+        normalizedGamepadState.sticks.LEFT_STICK.x = Math.cos(simulationTick) * 0.92
+        normalizedGamepadState.sticks.LEFT_STICK.y = Math.sin(simulationTick) * 0.92
+        normalizedGamepadState.sticks.RIGHT_STICK.x = Math.cos(-simulationTick * 0.72) * 0.78
+        normalizedGamepadState.sticks.RIGHT_STICK.y = Math.sin(-simulationTick * 0.72) * 0.78
 
-      // 左右压感扳机平滑渐变按压
-      const leftTrig = (Math.sin(simulationTick * 1.45) + 1) / 2
-      const rightTrig = (Math.sin(simulationTick * 1.45 + Math.PI * 0.85) + 1) / 2
-      normalizedGamepadState.buttons.LEFT_SHOULDER_2.value = leftTrig
-      normalizedGamepadState.buttons.LEFT_SHOULDER_2.pressed = leftTrig > 0.12
-      normalizedGamepadState.buttons.RIGHT_SHOULDER_2.value = rightTrig
-      normalizedGamepadState.buttons.RIGHT_SHOULDER_2.pressed = rightTrig > 0.12
+        // 左右压感扳机平滑渐变按压
+        const leftTrig = (Math.sin(simulationTick * 1.45) + 1) / 2
+        const rightTrig = (Math.sin(simulationTick * 1.45 + Math.PI * 0.85) + 1) / 2
+        normalizedGamepadState.buttons.LEFT_SHOULDER_2.value = leftTrig
+        normalizedGamepadState.buttons.LEFT_SHOULDER_2.pressed = leftTrig > 0.12
+        normalizedGamepadState.buttons.RIGHT_SHOULDER_2.value = rightTrig
+        normalizedGamepadState.buttons.RIGHT_SHOULDER_2.pressed = rightTrig > 0.12
 
-      // 左右肩键周期交替按下
-      const shoulderCycle = Math.floor(simulationTick * 1.5) % 4
-      normalizedGamepadState.buttons.LEFT_SHOULDER_1.pressed = shoulderCycle === 0
-      normalizedGamepadState.buttons.LEFT_SHOULDER_1.value = shoulderCycle === 0 ? 1 : 0
-      normalizedGamepadState.buttons.RIGHT_SHOULDER_1.pressed = shoulderCycle === 2
-      normalizedGamepadState.buttons.RIGHT_SHOULDER_1.value = shoulderCycle === 2 ? 1 : 0
+        // 左右肩键周期交替按下
+        const shoulderCycle = Math.floor(simulationTick * 1.5) % 4
+        normalizedGamepadState.buttons.LEFT_SHOULDER_1.pressed = shoulderCycle === 0
+        normalizedGamepadState.buttons.LEFT_SHOULDER_1.value = shoulderCycle === 0 ? 1 : 0
+        normalizedGamepadState.buttons.RIGHT_SHOULDER_1.pressed = shoulderCycle === 2
+        normalizedGamepadState.buttons.RIGHT_SHOULDER_1.value = shoulderCycle === 2 ? 1 : 0
 
-      // 四面键循环按下
-      const faceCycle = Math.floor(simulationTick * 2.1) % 4
-      normalizedGamepadState.buttons.ACTION_DOWN.pressed = faceCycle === 0
-      normalizedGamepadState.buttons.ACTION_DOWN.value = faceCycle === 0 ? 1 : 0
-      normalizedGamepadState.buttons.ACTION_RIGHT.pressed = faceCycle === 1
-      normalizedGamepadState.buttons.ACTION_RIGHT.value = faceCycle === 1 ? 1 : 0
-      normalizedGamepadState.buttons.ACTION_LEFT.pressed = faceCycle === 2
-      normalizedGamepadState.buttons.ACTION_LEFT.value = faceCycle === 2 ? 1 : 0
-      normalizedGamepadState.buttons.ACTION_UP.pressed = faceCycle === 3
-      normalizedGamepadState.buttons.ACTION_UP.value = faceCycle === 3 ? 1 : 0
+        // 四面键循环按下
+        const faceCycle = Math.floor(simulationTick * 2.1) % 4
+        normalizedGamepadState.buttons.ACTION_DOWN.pressed = faceCycle === 0
+        normalizedGamepadState.buttons.ACTION_DOWN.value = faceCycle === 0 ? 1 : 0
+        normalizedGamepadState.buttons.ACTION_RIGHT.pressed = faceCycle === 1
+        normalizedGamepadState.buttons.ACTION_RIGHT.value = faceCycle === 1 ? 1 : 0
+        normalizedGamepadState.buttons.ACTION_LEFT.pressed = faceCycle === 2
+        normalizedGamepadState.buttons.ACTION_LEFT.value = faceCycle === 2 ? 1 : 0
+        normalizedGamepadState.buttons.ACTION_UP.pressed = faceCycle === 3
+        normalizedGamepadState.buttons.ACTION_UP.value = faceCycle === 3 ? 1 : 0
 
-      // 十字键四向轮播
-      const dpadCycle = Math.floor(simulationTick * 1.4) % 4
-      normalizedGamepadState.buttons.DPAD_UP.pressed = dpadCycle === 0
-      normalizedGamepadState.buttons.DPAD_UP.value = dpadCycle === 0 ? 1 : 0
-      normalizedGamepadState.buttons.DPAD_RIGHT.pressed = dpadCycle === 1
-      normalizedGamepadState.buttons.DPAD_RIGHT.value = dpadCycle === 1 ? 1 : 0
-      normalizedGamepadState.buttons.DPAD_DOWN.pressed = dpadCycle === 2
-      normalizedGamepadState.buttons.DPAD_DOWN.value = dpadCycle === 2 ? 1 : 0
-      normalizedGamepadState.buttons.DPAD_LEFT.pressed = dpadCycle === 3
-      normalizedGamepadState.buttons.DPAD_LEFT.value = dpadCycle === 3 ? 1 : 0
+        // 十字键四向轮播
+        const dpadCycle = Math.floor(simulationTick * 1.4) % 4
+        normalizedGamepadState.buttons.DPAD_UP.pressed = dpadCycle === 0
+        normalizedGamepadState.buttons.DPAD_UP.value = dpadCycle === 0 ? 1 : 0
+        normalizedGamepadState.buttons.DPAD_RIGHT.pressed = dpadCycle === 1
+        normalizedGamepadState.buttons.DPAD_RIGHT.value = dpadCycle === 1 ? 1 : 0
+        normalizedGamepadState.buttons.DPAD_DOWN.pressed = dpadCycle === 2
+        normalizedGamepadState.buttons.DPAD_DOWN.value = dpadCycle === 2 ? 1 : 0
+        normalizedGamepadState.buttons.DPAD_LEFT.pressed = dpadCycle === 3
+        normalizedGamepadState.buttons.DPAD_LEFT.value = dpadCycle === 3 ? 1 : 0
 
-      // 周期性 L3 / R3 按下演示
-      const stickClick = Math.floor(simulationTick * 0.75) % 6
-      normalizedGamepadState.buttons.LEFT_STICK_PRESS.pressed = stickClick === 1
-      normalizedGamepadState.buttons.LEFT_STICK_PRESS.value = stickClick === 1 ? 1 : 0
-      normalizedGamepadState.buttons.RIGHT_STICK_PRESS.pressed = stickClick === 4
-      normalizedGamepadState.buttons.RIGHT_STICK_PRESS.value = stickClick === 4 ? 1 : 0
-      return
+        // 周期性 L3 / R3 按下演示
+        const stickClick = Math.floor(simulationTick * 0.75) % 6
+        normalizedGamepadState.buttons.LEFT_STICK_PRESS.pressed = stickClick === 1
+        normalizedGamepadState.buttons.LEFT_STICK_PRESS.value = stickClick === 1 ? 1 : 0
+        normalizedGamepadState.buttons.RIGHT_STICK_PRESS.pressed = stickClick === 4
+        normalizedGamepadState.buttons.RIGHT_STICK_PRESS.value = stickClick === 4 ? 1 : 0
+        return
+      }
+
+      if (isInteractiveTesting.value) return
+
+      // 无硬件连接时降频轮询（每 15 帧查一次），任一手柄连接后每帧满速采样
+      if (connectedGamepadsList.value.length === 0) {
+        idleFrameCounter = (idleFrameCounter + 1) % 15
+        if (idleFrameCounter !== 0) return
+      }
+      pollHardwareGamepads()
+    },
+    { immediate: false },
+  )
+
+  function acquirePolling() {
+    consumerCount++
+    if (consumerCount === 1) {
+      pollHardwareGamepads()
+      resumePolling()
     }
+  }
 
-    if (isInteractiveTesting.value) return
-
-    // 无硬件连接时降频轮询（每 15 帧查一次），任一手柄连接后每帧满速采样
-    if (connectedGamepadsList.value.length === 0) {
-      idleFrameCounter = (idleFrameCounter + 1) % 15
-      if (idleFrameCounter !== 0) return
+  function releasePolling() {
+    consumerCount = Math.max(0, consumerCount - 1)
+    if (consumerCount === 0 && !isSimulating.value) {
+      pausePolling()
     }
-    pollHardwareGamepads()
-  })
+  }
 
   if (typeof window !== 'undefined') {
     useEventListener(window, 'gamepadconnected', () => {
@@ -401,11 +420,15 @@ export const useGamepadStore = defineStore('gamepad', () => {
     isInteractiveTesting.value = false
     isSimulating.value = true
     simulationTick = 0
+    resumePolling()
   }
 
   function stopSimulation() {
     isSimulating.value = false
     resetNormalizedState()
+    if (consumerCount === 0) {
+      pausePolling()
+    }
   }
 
   function setInteractiveTesting(active: boolean) {
@@ -443,6 +466,8 @@ export const useGamepadStore = defineStore('gamepad', () => {
     sampleDisplayState,
     selectGamepad,
     pollHardwareGamepads,
+    acquirePolling,
+    releasePolling,
     resetNormalizedState,
     updateFromGamepad,
     startSimulation,

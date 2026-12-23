@@ -11,20 +11,19 @@ import {
   ShoppingBag,
   Trash2,
   UserPlus,
+  Volume2,
 } from 'lucide-vue-next'
 import { computed, onUnmounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
 import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
 import type { EventModel } from '@/api/client-types'
-import { GuardLevel } from '@/api/generated/model'
 import type { CheckInHubEvent } from '@/apps/client/store/autoAction/modules/checkin'
 import type { PointOrderRedeemedHubEvent } from '@/apps/client/store/autoAction/modules/pointRedeem'
 import { OBS_WIDGET_THEME_OPTIONS } from '@/apps/obs-store/components/shared/theme'
 import type { ObsWidgetTheme } from '@/apps/obs-store/components/shared/theme'
 import ObsWidgetWorkbench from '@/apps/obs-store/components/store/ObsWidgetWorkbench.vue'
-import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
+import { createEventDeduper, getGuardLevelLabel, useObsBridge, useObsChannelParam } from '@/apps/obs-store/sync'
 import GoogleFontPicker from '@/shared/components/GoogleFontPicker.vue'
 import { SYSTEM_CHINESE_FONT_OPTIONS } from '@/shared/questionDisplayPresets'
 import { useRealtimeTopic } from '@/shared/realtime'
@@ -51,31 +50,34 @@ import {
 import type { AlertAnimation, AlertBoxAction, AlertBoxState, AlertEventKind, AlertPayload, AlertRuleConfig } from './types'
 
 const props = defineProps<{ channelId?: string }>()
-const route = useRoute()
 const account = useAccount()
 const danmakuClient = useDanmakuClient()
 
-const channelId = ref(resolveObsSyncChannel(props.channelId ?? route.query.channel))
-watch(
-  () => props.channelId ?? route.query.channel,
-  (val) => {
-    if (!val) return
-    channelId.value = resolveObsSyncChannel(val)
-  },
-)
+const channelId = useObsChannelParam(() => props.channelId)
 
-const { state, updateState, sendAction, currentHash, isSyncing, lastSyncError, hasPendingChanges, retry } =
-  useObsBridge<AlertBoxState, AlertBoxAction>({
-    componentId: 'alert-box',
-    channelId,
-    defaultState: DEFAULT_ALERT_BOX_STATE,
-    role: 'controller',
-  })
+const {
+  state,
+  updateState,
+  updateStateDebounced,
+  sendAction,
+  currentHash,
+  isSyncing,
+  lastSyncError,
+  hasPendingChanges,
+  retry,
+} = useObsBridge<AlertBoxState, AlertBoxAction>({
+  componentId: 'alert-box',
+  channelId,
+  defaultState: DEFAULT_ALERT_BOX_STATE,
+  role: 'controller',
+})
 
 const displayRef = ref<InstanceType<typeof AlertBoxDisplay> | null>(null)
 const autoListen = useLiveTracking('alert-box', channelId)
 const activeRuleKind = ref<AlertEventKind>('guard')
-const seenEventKeys = new Set<string>()
+const eventDeduper = createEventDeduper(400)
+const mediaUrlDraft = ref('')
+const mediaUrlError = ref('')
 
 const animationOptions: { label: string; value: AlertAnimation }[] = [
   { label: '弹出', value: 'pop' },
@@ -94,8 +96,17 @@ const kindIcons = {
 
 const currentRule = computed(() => getAlertRule(state.value, activeRuleKind.value))
 
-function patchRule(kind: AlertEventKind, patch: Partial<AlertRuleConfig>) {
-  const merged = {
+watch(
+  () => [activeRuleKind.value, currentRule.value.mediaUrl],
+  () => {
+    mediaUrlDraft.value = currentRule.value.mediaUrl || ''
+    mediaUrlError.value = ''
+  },
+  { immediate: true },
+)
+
+function buildMergedRules(kind: AlertEventKind, patch: Partial<AlertRuleConfig>) {
+  return {
     ...DEFAULT_ALERT_RULES,
     ...state.value.rules,
     [kind]: {
@@ -103,7 +114,26 @@ function patchRule(kind: AlertEventKind, patch: Partial<AlertRuleConfig>) {
       ...patch,
     },
   }
-  void updateState({ rules: merged })
+}
+
+function patchRule(kind: AlertEventKind, patch: Partial<AlertRuleConfig>) {
+  void updateState({ rules: buildMergedRules(kind, patch) })
+}
+
+function patchRuleDebounced(kind: AlertEventKind, patch: Partial<AlertRuleConfig>) {
+  updateStateDebounced({ rules: buildMergedRules(kind, patch) })
+}
+
+function handleMediaUrlInput(val: string | number) {
+  const next = String(val)
+  mediaUrlDraft.value = next
+  const trimmed = next.trim()
+  if (trimmed && !/^https?:\/\//i.test(trimmed)) {
+    mediaUrlError.value = '配图地址须以 http:// 或 https:// 开头'
+    return
+  }
+  mediaUrlError.value = ''
+  patchRuleDebounced(activeRuleKind.value, { mediaUrl: trimmed })
 }
 
 function resetCurrentRule() {
@@ -112,13 +142,15 @@ function resetCurrentRule() {
 }
 
 function recordSeenKey(key: string): boolean {
-  if (seenEventKeys.has(key)) return false
-  seenEventKeys.add(key)
-  if (seenEventKeys.size > 400) {
-    const first = seenEventKeys.values().next().value
-    if (first) seenEventKeys.delete(first)
+  return !eventDeduper.hasOrAdd(key)
+}
+
+function handleTestSound() {
+  if ((state.value.soundVolume ?? 45) <= 0) {
+    toast.warning('当前音量为 0%，请先调高提示音音量')
+    return
   }
-  return true
+  displayRef.value?.playTestSound(activeRuleKind.value)
 }
 
 function dispatchAlert(payload: AlertPayload) {
@@ -141,12 +173,6 @@ function handleClearQueue() {
   toast.info('已清空播报队列')
 }
 
-function guardName(level?: GuardLevel): string {
-  if (level === GuardLevel.Zongdu) return '总督'
-  if (level === GuardLevel.Tidu) return '提督'
-  return '舰长'
-}
-
 function handleGuardEvent(event: EventModel) {
   if (!autoListen.value) return
   if (!getAlertRule(state.value, 'guard').enabled) return
@@ -157,7 +183,7 @@ function handleGuardEvent(event: EventModel) {
     kind: 'guard',
     user: event.uname || '神秘舰长',
     avatar: event.uface || undefined,
-    item: guardName(event.guard_level),
+    item: getGuardLevelLabel(event.guard_level),
     count: event.num || 1,
     price: event.price || 0,
     extra: event.msg || '',
@@ -306,7 +332,7 @@ watch(autoListen, async (enabled) => {
     try {
       await danmakuClient.ensureOpenlive()
     } catch {
-      toast.warning('站内事件监听已开启（直播间事件需先在弹幕姬或中控台连接）')
+      toast.warning('站内事件监听已开启；直播间事件需先在弹幕姬或中控台连接')
     }
   } else {
     unbindDanmaku()
@@ -321,7 +347,7 @@ onUnmounted(() => {
 <template>
   <ObsWidgetWorkbench
     component-id="alert-box"
-    title="事件播报弹窗 (Alert Box)"
+    title="事件播报弹窗"
     obs-path="/obs-store/alert-box"
     recommended-size="520 × 220 px"
     :channel-id="channelId"
@@ -340,7 +366,7 @@ onUnmounted(() => {
         type="switch"
         variant="card"
         title="自动监听直播间与站内事件"
-        description="订阅上舰、SC、礼物、关注以及积分兑换、弹幕签到并推送至 OBS"
+        description="实时弹幕监听需保持本控制台页打开（上舰/SC/礼物/关注/积分兑换/签到）"
       />
 
       <div class="space-y-2">
@@ -421,7 +447,7 @@ onUnmounted(() => {
             <FormField label="弹窗标题" class="min-w-0">
               <Input
                 :model-value="currentRule.title"
-                @update:model-value="(val) => patchRule(activeRuleKind, { title: String(val) })"
+                @update:model-value="(val) => patchRuleDebounced(activeRuleKind, { title: String(val) })"
               />
             </FormField>
 
@@ -440,18 +466,19 @@ onUnmounted(() => {
           >
             <Input
               :model-value="currentRule.template"
-              @update:model-value="(val) => patchRule(activeRuleKind, { template: String(val) })"
+              @update:model-value="(val) => patchRuleDebounced(activeRuleKind, { template: String(val) })"
             />
           </FormField>
 
           <FormField
             label="自定义配图 / GIF 地址（可选）"
-            description="留空时显示头像或事件图标徽章"
+            :description="mediaUrlError || '留空时显示头像或事件图标徽章'"
           >
             <Input
-              :model-value="currentRule.mediaUrl"
+              :model-value="mediaUrlDraft"
               placeholder="https://example.com/alert.gif"
-              @update:model-value="(val) => patchRule(activeRuleKind, { mediaUrl: String(val) })"
+              :aria-invalid="Boolean(mediaUrlError)"
+              @update:model-value="handleMediaUrlInput"
             />
           </FormField>
 
@@ -476,6 +503,15 @@ onUnmounted(() => {
         variant="outline"
         size="xs"
         class="gap-1"
+        @click="handleTestSound"
+      >
+        <Volume2 class="size-3.5" />
+        音效测试
+      </Button>
+      <Button
+        variant="outline"
+        size="xs"
+        class="gap-1"
         @click="handleSimulate(activeRuleKind)"
       >
         <BellRing class="size-3.5" />
@@ -487,6 +523,7 @@ onUnmounted(() => {
       <AlertBoxDisplay
         ref="displayRef"
         :channel-id="channelId"
+        :user-id="account.id"
         inline-mode
       />
     </template>

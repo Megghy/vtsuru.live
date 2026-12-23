@@ -36,11 +36,22 @@ const isSpinning = ref(false)
 const pointerKick = ref(false)
 const winnerToast = ref<string | null>(null)
 
+const PASTEL_PALETTE = ['#fda4af', '#93c5fd', '#c4b5fd', '#86efac', '#fcd34d', '#67e8f9', '#f9a8d4', '#a5b4fc']
+
 let animFrameId: number | null = null
 let lastPlayedSpinId = ''
 let lastTickSectorIdx = -1
 let audioCtx: AudioContext | null = null
 let winnerTimer: ReturnType<typeof setTimeout> | undefined
+let pointerKickTimer: ReturnType<typeof setTimeout> | undefined
+
+function clearPointerKick() {
+  if (pointerKickTimer) {
+    clearTimeout(pointerKickTimer)
+    pointerKickTimer = undefined
+  }
+  pointerKick.value = false
+}
 
 function playTickSound(isWin = false) {
   if (!state.value.soundEnabled) return
@@ -94,21 +105,34 @@ function drawWheel() {
   const arcs = computeSectorArcs(state.value.segments, state.value.proportionalAngles)
   const rotRad = (rotationDeg.value * Math.PI) / 180
 
+  const theme = state.value.theme
+  const isPastel = theme === 'pastel'
+  const isNeon = theme === 'neon'
+
   // 外环阴影与装饰边框
   ctx.save()
   ctx.beginPath()
   ctx.arc(cx, cy, outerRadius + 8, 0, Math.PI * 2)
-  ctx.fillStyle = state.value.theme === 'neon' ? '#090d16' : 'rgba(18, 18, 24, 0.92)'
+  ctx.fillStyle = isNeon ? '#090d16' : isPastel ? '#fff7ed' : 'rgba(18, 18, 24, 0.92)'
   ctx.fill()
-  if (state.value.theme === 'neon') {
+  if (isNeon) {
     ctx.strokeStyle = state.value.pointerColor || '#f43f5e'
     ctx.lineWidth = 3
+    ctx.stroke()
+  } else if (isPastel) {
+    ctx.strokeStyle = '#fed7aa'
+    ctx.lineWidth = 4
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.arc(cx, cy, outerRadius + 1.5, 0, Math.PI * 2)
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)'
+    ctx.lineWidth = 2
     ctx.stroke()
   }
   ctx.restore()
 
   // 绘制扇区（12 点钟为 0 度 -> Canvas 坐标系需减 PI/2）
-  for (const arc of arcs) {
+  arcs.forEach((arc, idx) => {
     const startRad = (arc.startDeg * Math.PI) / 180 + rotRad - Math.PI / 2
     const endRad = (arc.endDeg * Math.PI) / 180 + rotRad - Math.PI / 2
 
@@ -116,11 +140,11 @@ function drawWheel() {
     ctx.moveTo(cx, cy)
     ctx.arc(cx, cy, outerRadius, startRad, endRad)
     ctx.closePath()
-    ctx.fillStyle = arc.segment.color || '#3b82f6'
+    ctx.fillStyle = isPastel ? PASTEL_PALETTE[idx % PASTEL_PALETTE.length] : arc.segment.color || '#3b82f6'
     ctx.fill()
 
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)'
-    ctx.lineWidth = 1.5
+    ctx.strokeStyle = isPastel ? 'rgba(255, 255, 255, 0.9)' : 'rgba(255, 255, 255, 0.35)'
+    ctx.lineWidth = isPastel ? 2 : 1.5
     ctx.stroke()
 
     // 扇区文字
@@ -131,11 +155,11 @@ function drawWheel() {
       ctx.rotate(midRad)
       ctx.textAlign = 'right'
       ctx.textBaseline = 'middle'
-      ctx.fillStyle = '#ffffff'
+      ctx.fillStyle = isPastel ? '#44403c' : '#ffffff'
       const fontSize = Math.max(11, Math.min(16, Math.round(size * 0.036)))
       const fontFamily = customFontCss.value || '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
       ctx.font = `700 ${fontSize}px ${fontFamily}`
-      if (!props.noShadow) {
+      if (!props.noShadow && !isPastel) {
         ctx.shadowColor = 'rgba(0,0,0,0.65)'
         ctx.shadowBlur = 4
       }
@@ -144,7 +168,7 @@ function drawWheel() {
       ctx.fillText(label, outerRadius - 18, 0)
       ctx.restore()
     }
-  }
+  })
 
   // 外圈灯泡装饰点
   const bulbCount = 16
@@ -154,14 +178,14 @@ function drawWheel() {
     const by = cy + Math.sin(angle) * (outerRadius + 4)
     ctx.beginPath()
     ctx.arc(bx, by, 2.3, 0, Math.PI * 2)
-    ctx.fillStyle = i % 2 === 0 ? '#fef08a' : '#ffffff'
+    ctx.fillStyle = isPastel ? (i % 2 === 0 ? '#fde68a' : '#fbcfe8') : i % 2 === 0 ? '#fef08a' : '#ffffff'
     ctx.fill()
   }
 
   // 中心轴圆盘
   ctx.beginPath()
   ctx.arc(cx, cy, size * 0.065, 0, Math.PI * 2)
-  ctx.fillStyle = '#ffffff'
+  ctx.fillStyle = isPastel ? '#fffbeb' : '#ffffff'
   ctx.fill()
   ctx.lineWidth = 4
   ctx.strokeStyle = state.value.pointerColor || '#f43f5e'
@@ -170,20 +194,23 @@ function drawWheel() {
   ctx.restore()
 }
 
-function startSpinAnimation(spin: WheelSpinRecord) {
+function startSpinAnimation(spin: WheelSpinRecord, fromLiveAction = false) {
   if (lastPlayedSpinId === spin.spinId) return
   lastPlayedSpinId = spin.spinId
 
   if (animFrameId !== null) cancelAnimationFrame(animFrameId)
   if (winnerTimer) clearTimeout(winnerTimer)
+  clearPointerKick()
 
-  const elapsed = Date.now() - spin.startedAt
-  // 若加载的是历史陈旧记录，直接停留在结果角而不重放动画
-  if (elapsed > spin.durationMs + 2500) {
-    rotationDeg.value = spin.targetAngleDeg
-    isSpinning.value = false
-    drawWheel()
-    return
+  // 仅冷加载历史状态时按 startedAt 判定过期；实时 action 始终按本地接收时刻开播，规避跨端时钟偏差
+  if (!fromLiveAction) {
+    const elapsed = Date.now() - spin.startedAt
+    if (elapsed > spin.durationMs + 2500) {
+      rotationDeg.value = spin.targetAngleDeg
+      isSpinning.value = false
+      drawWheel()
+      return
+    }
   }
 
   winnerToast.value = null
@@ -207,7 +234,9 @@ function startSpinAnimation(spin: WheelSpinRecord) {
     if (currentSector && currentSector.index !== lastTickSectorIdx) {
       lastTickSectorIdx = currentSector.index
       pointerKick.value = true
-      setTimeout(() => {
+      if (pointerKickTimer) clearTimeout(pointerKickTimer)
+      pointerKickTimer = setTimeout(() => {
+        pointerKickTimer = undefined
         pointerKick.value = false
       }, 70)
       playTickSound(false)
@@ -257,9 +286,11 @@ onMounted(() => {
   document.fonts?.addEventListener('loadingdone', drawWheel)
   onAction((action) => {
     if (action.type === 'SPIN') {
-      startSpinAnimation(action.spin)
+      startSpinAnimation(action.spin, true)
     } else if (action.type === 'RESET_ROTATION') {
       if (animFrameId !== null) cancelAnimationFrame(animFrameId)
+      if (winnerTimer) clearTimeout(winnerTimer)
+      clearPointerKick()
       isSpinning.value = false
       winnerToast.value = null
       rotationDeg.value = 0
@@ -272,6 +303,7 @@ onUnmounted(() => {
   document.fonts?.removeEventListener('loadingdone', drawWheel)
   if (animFrameId !== null) cancelAnimationFrame(animFrameId)
   if (winnerTimer) clearTimeout(winnerTimer)
+  clearPointerKick()
   if (audioCtx) {
     void audioCtx.close().catch(() => {})
     audioCtx = null
@@ -289,7 +321,7 @@ watch(
 <template>
   <div
     class="wheel-obs-root"
-    :class="{ 'is-inline': props.inlineMode }"
+    :class="[`theme-${state.theme}`, { 'is-inline': props.inlineMode }]"
     :style="customFontCss ? { fontFamily: customFontCss } : undefined"
   >
     <div
@@ -432,5 +464,17 @@ watch(
 .winner-pop-leave-to {
   opacity: 0;
   transform: translateY(10px) scale(0.92);
+}
+
+.wheel-obs-root.theme-pastel .wheel-title-pill,
+.wheel-obs-root.theme-pastel .wheel-winner-banner {
+  background: rgba(255, 251, 235, 0.94);
+  color: #44403c;
+  box-shadow: 0 6px 18px rgba(120, 90, 70, 0.18);
+}
+
+.wheel-obs-root.theme-pastel .winner-kicker {
+  color: #78716c;
+  opacity: 1;
 }
 </style>

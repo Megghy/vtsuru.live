@@ -1,14 +1,15 @@
 <script setup lang="ts">
+import { useClipboard } from '@vueuse/core'
 import { Copy, Link2, Lock, Mic, MicOff, Plus, Radio, RefreshCw, Trash2, Unlock, UserMinus, Users, Volume2, VolumeX } from 'lucide-vue-next'
-import { computed, onUnmounted, reactive, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, reactive, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
 import { useAccount } from '@/api/account'
 import { OBS_ACCENT_PRESETS, OBS_WIDGET_THEME_OPTIONS } from '@/apps/obs-store/components/shared/theme'
 import type { ObsWidgetTheme } from '@/apps/obs-store/components/shared/theme'
 import ObsWidgetWorkbench from '@/apps/obs-store/components/store/ObsWidgetWorkbench.vue'
-import { resolveObsSyncChannel, useObsBridge } from '@/apps/obs-store/sync'
+import { useObsBridge, useObsChannelParam } from '@/apps/obs-store/sync'
+import { useAudioReactive } from '@/domains/pngtuber/useAudioReactive'
 import GoogleFontPicker from '@/shared/components/GoogleFontPicker.vue'
 import { SYSTEM_CHINESE_FONT_OPTIONS } from '@/shared/questionDisplayPresets'
 import { Badge } from '@/shared/ui/badge'
@@ -18,12 +19,15 @@ import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { NumberField } from '@/shared/ui/number-field'
 import { Popconfirm } from '@/shared/ui/popconfirm'
+import { Progress } from '@/shared/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Separator } from '@/shared/ui/separator'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { Slider } from '@/shared/ui/slider'
 import { Switch } from '@/shared/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
+import { SimpleTooltip } from '@/shared/ui/tooltip'
+import { formatUserError, getUserErrorMessage } from '@/shared/utils'
 
 import { DEFAULT_VOICE_AVATARS_STATE, getMemberMonogram, MAX_VOICE_MEMBERS } from './types'
 import type {
@@ -41,27 +45,49 @@ import {
 } from './useVoiceCollabRoom'
 import VoiceAvatarsDisplay from './VoiceAvatarsDisplay.vue'
 
+const HOST_INVITE_STORAGE_PREFIX = 'vtsuru:voice-room:host-invite:'
+
+function readHostInviteToken(code: string): string {
+  if (!code || typeof sessionStorage === 'undefined') return ''
+  try {
+    return sessionStorage.getItem(`${HOST_INVITE_STORAGE_PREFIX}${code}`) || ''
+  } catch {
+    return ''
+  }
+}
+
+function writeHostInviteToken(code: string, token: string) {
+  if (!code || typeof sessionStorage === 'undefined') return
+  try {
+    if (token) sessionStorage.setItem(`${HOST_INVITE_STORAGE_PREFIX}${code}`, token)
+    else sessionStorage.removeItem(`${HOST_INVITE_STORAGE_PREFIX}${code}`)
+  } catch {
+    // ignore storage restrictions
+  }
+}
+
 const props = defineProps<{ channelId?: string }>()
-const route = useRoute()
 const account = useAccount()
+const { copy, isSupported: isCopySupported } = useClipboard()
 
-const channelId = ref(resolveObsSyncChannel(props.channelId ?? route.query.channel))
+const channelId = useObsChannelParam(() => props.channelId)
 
-watch(
-  () => props.channelId ?? route.query.channel,
-  (val) => {
-    if (!val) return
-    channelId.value = resolveObsSyncChannel(val)
-  },
-)
-
-const { state, updateState, sendAction, currentHash, isSyncing, lastSyncError, hasPendingChanges, retry } =
-  useObsBridge<VoiceAvatarsState, VoiceAvatarsAction>({
-    componentId: 'voice-avatars',
-    channelId,
-    defaultState: DEFAULT_VOICE_AVATARS_STATE,
-    role: 'controller',
-  })
+const {
+  state,
+  updateState,
+  updateStateDebounced,
+  sendAction,
+  currentHash,
+  isSyncing,
+  lastSyncError,
+  hasPendingChanges,
+  retry,
+} = useObsBridge<VoiceAvatarsState, VoiceAvatarsAction>({
+  componentId: 'voice-avatars',
+  channelId,
+  defaultState: DEFAULT_VOICE_AVATARS_STATE,
+  role: 'controller',
+})
 
 const selectedMemberId = ref<string>(state.value.members[0]?.id ?? '')
 const simulatedSpeaking = reactive<Record<string, boolean>>({})
@@ -86,21 +112,29 @@ watch(
 
 const hasAnySimulated = computed(() => Object.values(simulatedSpeaking).some(Boolean))
 
-// 本机麦克风 Web Audio API VAD 状态
-const micActive = ref(false)
-const micLevel = ref(0)
-const micSpeaking = ref(false)
-
-let mediaStream: MediaStream | null = null
-let audioContext: AudioContext | null = null
-let sourceNode: MediaStreamAudioSourceNode | null = null
-let analyserNode: AnalyserNode | null = null
-let vadRafId: number | undefined
-let timeDomainBuffer: Uint8Array<ArrayBuffer> | null = null
-let holdUntilMs = 0
+// 复用统一后台保活 VAD（worker-timers）
 let lastSentLevelAt = 0
+let lastSentSpeaking = false
+const audio = useAudioReactive({
+  threshold: () => Math.max(1, Number(state.value.vadThreshold) || 12),
+  closeThreshold: () => Math.max(1, Math.round((Number(state.value.vadThreshold) || 12) * 0.7)),
+  noiseSuppression: true,
+  onVolume(volume, speaking) {
+    const level = Math.round(volume)
+    const now = performance.now()
+    if (speaking !== lastSentSpeaking || (speaking && now - lastSentLevelAt > 110)) {
+      lastSentSpeaking = speaking
+      lastSentLevelAt = now
+      broadcastMicBoundMembers(speaking, speaking ? level : 0)
+    }
+  },
+})
 
-// 多人连麦房间状态（inviteToken 仅保存在房主本机，绝不写入公开 obs-store state）
+const micActive = audio.isListening
+const micLevel = computed(() => Math.round(audio.smoothedVolume.value))
+const micSpeaking = audio.isSpeaking
+
+// 多人连麦房间状态（inviteToken 仅保存在房主本机 sessionStorage，绝不写入公开 obs-store state）
 const voiceSession = useVoiceCollabSession()
 const creatingRoom = ref(false)
 const rotatingInvite = ref(false)
@@ -108,6 +142,21 @@ const customRoomCode = ref('')
 const hostInviteToken = ref('')
 
 const activeCollabCode = computed(() => voiceSession.roomCode.value || (state.value.collabRoomCode || '').trim().toUpperCase())
+watch(
+  activeCollabCode,
+  (code) => {
+    if (!code) {
+      hostInviteToken.value = ''
+      return
+    }
+    const stored = readHostInviteToken(code)
+    if (stored && !hostInviteToken.value) {
+      hostInviteToken.value = stored
+    }
+  },
+  { immediate: true },
+)
+
 const inviteLink = computed(() =>
   activeCollabCode.value && hostInviteToken.value
     ? buildVoiceInviteUrl(activeCollabCode.value, hostInviteToken.value)
@@ -133,7 +182,8 @@ async function handleCreateCollabRoom() {
   try {
     const created = await createVoiceCollabRoom(customRoomCode.value)
     hostInviteToken.value = created.inviteToken
-    updateState({ collabRoomCode: created.roomCode })
+    writeHostInviteToken(created.roomCode, created.inviteToken)
+    void updateState({ collabRoomCode: created.roomCode })
     const profile = resolveHostProfile()
     await voiceSession.joinRoom({
       roomCode: created.roomCode,
@@ -145,7 +195,7 @@ async function handleCreateCollabRoom() {
     customRoomCode.value = ''
     toast.success(`已创建连麦房间 ${created.roomCode}`)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '创建连麦房间失败')
+    toast.error(getUserErrorMessage(err, '创建连麦房间失败'))
   } finally {
     creatingRoom.value = false
   }
@@ -157,9 +207,10 @@ async function handleRotateInvite() {
   try {
     const res = await rotateVoiceCollabInvite(activeCollabCode.value)
     hostInviteToken.value = res.inviteToken
+    writeHostInviteToken(activeCollabCode.value, res.inviteToken)
     toast.success('已重置邀请链接，旧链接立即失效')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '重置邀请链接失败')
+    toast.error(getUserErrorMessage(err, '重置邀请链接失败'))
   } finally {
     rotatingInvite.value = false
   }
@@ -170,8 +221,12 @@ async function copyInviteLink() {
     toast.warning('当前无可用邀请凭证，请点击“重置链接”生成新邀请链接')
     return
   }
+  if (!isCopySupported.value) {
+    toast.warning('当前环境不支持直接写入剪贴板，请手动复制')
+    return
+  }
   try {
-    await navigator.clipboard.writeText(inviteLink.value)
+    await copy(inviteLink.value)
     toast.success('已复制免登录嘉宾邀请链接')
   } catch {
     toast.error('复制失败，请手动复制')
@@ -183,7 +238,7 @@ async function handleToggleRoomLock() {
     await voiceSession.setLocked(!voiceSession.isLocked.value)
     toast.success(voiceSession.isLocked.value ? '房间已锁定' : '房间已解锁')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '切换锁房失败')
+    toast.error(getUserErrorMessage(err, '切换锁房失败'))
   }
 }
 
@@ -192,27 +247,42 @@ async function handleKickMember(memberId: string) {
     await voiceSession.kickMember(memberId)
     toast.info('已移出该成员')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '移出成员失败')
+    toast.error(getUserErrorMessage(err, '移出成员失败'))
   }
 }
 
+function isRoomNotFoundError(err: unknown): boolean {
+  if (err && typeof err === 'object' && 'status' in err && (err as { status?: number }).status === 404) {
+    return true
+  }
+  const msg = err instanceof Error ? err.message : String(err)
+  return msg.includes('404') || msg.includes('不存在') || msg.includes('已解散')
+}
+
 async function handleRejoinCollabRoom() {
-  if (!activeCollabCode.value || voiceSession.joined.value) return
+  const code = activeCollabCode.value
+  if (!code || voiceSession.joined.value) return
   try {
     const profile = resolveHostProfile()
     const ok = await voiceSession.joinRoom({
-      roomCode: activeCollabCode.value,
+      roomCode: code,
       name: profile.name,
       avatarUrl: profile.avatarUrl,
       accentColor: profile.accentColor,
       muted: !micActive.value,
     })
     if (ok) {
-      toast.success(`已重新接入房间 ${activeCollabCode.value}`)
+      toast.success(`已重新接入房间 ${code}`)
     }
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '房间已失效，请重新创建')
-    updateState({ collabRoomCode: '' })
+    if (isRoomNotFoundError(err)) {
+      writeHostInviteToken(code, '')
+      hostInviteToken.value = ''
+      void updateState({ collabRoomCode: '' })
+      toast.error('房间不存在或已解散，已切回本地模式')
+      return
+    }
+    toast.error(getUserErrorMessage(err, '接入房间失败，请检查网络后重试'))
   }
 }
 
@@ -233,19 +303,20 @@ async function handleCloseCollabRoom() {
       if (!joined) return
     }
     await voiceSession.closeRoom()
+    writeHostInviteToken(code, '')
     hostInviteToken.value = ''
-    updateState({ collabRoomCode: '' })
+    void updateState({ collabRoomCode: '' })
     toast.info('已解散多人连麦房间并切回本地模式')
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err)
-    if (msg.includes('不存在') || msg.includes('已解散')) {
+    if (isRoomNotFoundError(err)) {
       voiceSession.leaveRoom(false)
+      writeHostInviteToken(code, '')
       hostInviteToken.value = ''
-      updateState({ collabRoomCode: '' })
+      void updateState({ collabRoomCode: '' })
       toast.info('服务端房间已不存在，已切回本地模式')
       return
     }
-    toast.error(`关闭房间失败：${msg}`)
+    toast.error(formatUserError('关闭房间失败', err))
   }
 }
 
@@ -260,131 +331,28 @@ function broadcastMicBoundMembers(speaking: boolean, level: number) {
   }
 }
 
-function stopMic(silent = false) {
-  if (vadRafId !== undefined) {
-    cancelAnimationFrame(vadRafId)
-    vadRafId = undefined
-  }
-  if (sourceNode) {
-    try {
-      sourceNode.disconnect()
-    } catch {
-      // ignore disconnect error
-    }
-    sourceNode = null
-  }
-  if (analyserNode) {
-    try {
-      analyserNode.disconnect()
-    } catch {
-      // ignore disconnect error
-    }
-    analyserNode = null
-  }
-  if (mediaStream) {
-    for (const track of mediaStream.getTracks()) {
-      track.stop()
-    }
-    mediaStream = null
-  }
-  if (audioContext) {
-    void audioContext.close().catch(() => {})
-    audioContext = null
-  }
-  timeDomainBuffer = null
-  holdUntilMs = 0
-  micLevel.value = 0
-  if (micSpeaking.value) {
-    micSpeaking.value = false
-    broadcastMicBoundMembers(false, 0)
-  }
-  const wasActive = micActive.value
-  micActive.value = false
-  if (voiceSession.joined.value) {
-    voiceSession.sendAudio(false, 0, true)
-  }
-  if (wasActive && !silent) {
-    toast.info('已停止本机麦克风 VAD 检测')
-  }
-}
-
-function sampleVadLoop(now: number) {
-  if (!analyserNode || !timeDomainBuffer) return
-
-  analyserNode.getByteTimeDomainData(timeDomainBuffer)
-  let sumSq = 0
-  for (let i = 0; i < timeDomainBuffer.length; i++) {
-    const normalized = (timeDomainBuffer[i] - 128) / 128
-    sumSq += normalized * normalized
-  }
-  const rms = Math.sqrt(sumSq / timeDomainBuffer.length)
-  // 将 RMS 映射到 0-100 直观音量范围
-  const level = Math.min(100, Math.round(rms * 240))
-  micLevel.value = level
-
-  const threshold = Math.max(1, Number(state.value.vadThreshold) || 12)
-  if (level >= threshold) {
-    holdUntilMs = now + 220
-  }
-  const nextSpeaking = level >= threshold || now < holdUntilMs
-
-  if (nextSpeaking !== micSpeaking.value) {
-    micSpeaking.value = nextSpeaking
-    lastSentLevelAt = now
-    broadcastMicBoundMembers(nextSpeaking, nextSpeaking ? level : 0)
-  } else if (nextSpeaking && now - lastSentLevelAt > 110) {
-    lastSentLevelAt = now
-    broadcastMicBoundMembers(true, level)
-  }
-
-  vadRafId = requestAnimationFrame(sampleVadLoop)
-}
-
 async function toggleMic() {
   if (micActive.value) {
-    stopMic()
-    return
-  }
-
-  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-    toast.error('当前浏览器环境不支持麦克风采集')
-    return
-  }
-
-  try {
-    mediaStream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
-      },
-    })
-    audioContext = new AudioContext()
-    if (audioContext.state === 'suspended') {
-      await audioContext.resume()
-    }
-    sourceNode = audioContext.createMediaStreamSource(mediaStream)
-    analyserNode = audioContext.createAnalyser()
-    analyserNode.fftSize = 512
-    analyserNode.smoothingTimeConstant = 0.65
-    sourceNode.connect(analyserNode)
-    timeDomainBuffer = new Uint8Array(new ArrayBuffer(analyserNode.fftSize))
-    micActive.value = true
+    await audio.stopListening()
+    lastSentSpeaking = false
+    broadcastMicBoundMembers(false, 0)
     if (voiceSession.joined.value) {
-      voiceSession.sendAudio(false, 0, false)
+      voiceSession.sendAudio(false, 0, true)
     }
-    vadRafId = requestAnimationFrame(sampleVadLoop)
-    toast.success('已开启本机麦克风 VAD 检测')
-  } catch (error) {
-    stopMic(true)
-    const msg = error instanceof Error ? error.message : '无法访问麦克风'
-    toast.error(`麦克风开启失败：${msg}`)
+    toast.info('已停止本机麦克风说话检测')
+    return
   }
-}
 
-onUnmounted(() => {
-  stopMic(true)
-})
+  const ok = await audio.startListening()
+  if (!ok) {
+    toast.error(getUserErrorMessage(audio.errorMessage.value, '麦克风开启失败'))
+    return
+  }
+  if (voiceSession.joined.value) {
+    voiceSession.sendAudio(false, 0, false)
+  }
+  toast.success('已开启本机麦克风说话检测')
+}
 
 function toggleSimulateSpeaking(memberId: string) {
   const next = !simulatedSpeaking[memberId]
@@ -432,19 +400,23 @@ function removeMember(memberId: string) {
   updateState({ members: next })
 }
 
-function updateMember(memberId: string, patch: Partial<VoiceAvatarMember>) {
+function updateMember(memberId: string, patch: Partial<VoiceAvatarMember>, debounced = false) {
   const next = state.value.members.map((m) => (m.id === memberId ? { ...m, ...patch } : m))
   if (patch.bindMic === false && micSpeaking.value && !simulatedSpeaking[memberId]) {
     sendAction({ type: 'SPEAKING_STATE', memberId, speaking: false, level: 0 })
   }
-  updateState({ members: next })
+  if (debounced) {
+    updateStateDebounced({ members: next })
+  } else {
+    void updateState({ members: next })
+  }
 }
 
 const vadSliderValue = computed({
   get: () => [state.value.vadThreshold],
   set: (vals: number[]) => {
     const next = Math.max(1, Math.min(60, Math.round(vals[0] ?? 12)))
-    updateState({ vadThreshold: next })
+    updateStateDebounced({ vadThreshold: next })
   },
 })
 </script>
@@ -639,7 +611,7 @@ const vadSliderValue = computed({
       <div class="rounded-lg border border-border bg-card p-3 space-y-2.5">
         <div class="flex-between gap-2">
           <div class="min-w-0">
-            <div class="text-xs font-semibold text-foreground">本机麦克风 VAD 检测</div>
+            <div class="text-xs font-semibold text-foreground">本机麦克风说话检测</div>
             <div class="text-[11px] text-muted-foreground">自动驱动已绑定麦克风的成员亮灯</div>
           </div>
           <Button
@@ -667,17 +639,18 @@ const vadSliderValue = computed({
               {{ micActive ? (micSpeaking ? '说话中' : '静音') : '未开启' }}
             </span>
           </div>
-          <div class="relative h-2 w-full rounded-full bg-muted overflow-hidden">
-            <div
-              class="h-full w-full rounded-full origin-left transition-transform duration-150"
-              :class="micSpeaking ? 'bg-emerald-500' : 'bg-primary/60'"
-              :style="{ transform: `scaleX(${micLevel / 100})` }"
+          <div class="relative">
+            <Progress
+              :model-value="micLevel"
+              :class="micSpeaking ? '[&>div]:bg-emerald-500' : ''"
             />
-            <div
-              class="absolute top-0 bottom-0 w-0.5 bg-amber-500 pointer-events-none"
-              :style="{ left: `${Math.min(100, state.vadThreshold)}%` }"
-              title="VAD 触发阈值"
-            />
+            <SimpleTooltip content="触发阈值">
+              <div
+                class="absolute top-0 bottom-0 w-0.5 bg-amber-500"
+                :style="{ left: `${Math.min(100, state.vadThreshold)}%` }"
+                aria-label="触发阈值"
+              />
+            </SimpleTooltip>
           </div>
         </div>
 
@@ -741,64 +714,75 @@ const vadSliderValue = computed({
             @click="selectedMemberId = member.id"
           >
             <!-- 点击头像即时切换模拟说话 -->
-            <button
-              type="button"
-              class="relative size-8 rounded-full shrink-0 flex-center text-xs font-bold text-white border-2 transition-transform cursor-pointer"
-              :class="simulatedSpeaking[member.id] ? 'scale-105' : 'opacity-85 hover:opacity-100'"
-              :style="{
-                backgroundColor: member.accentColor,
-                borderColor: simulatedSpeaking[member.id] ? '#10b981' : 'transparent',
-              }"
-              title="点击切换模拟说话"
-              @click.stop="toggleSimulateSpeaking(member.id)"
-            >
-              <img
-                v-if="member.avatarUrl"
-                :src="member.avatarUrl"
-                :alt="member.name"
-                class="size-full rounded-full object-cover"
-              />
-              <span v-else>{{ getMemberMonogram(member.name) }}</span>
-            </button>
+            <SimpleTooltip content="点击切换模拟说话">
+              <button
+                type="button"
+                aria-label="点击切换模拟说话"
+                class="relative size-8 rounded-full shrink-0 flex-center text-xs font-bold text-white border-2 transition-transform cursor-pointer"
+                :class="simulatedSpeaking[member.id] ? 'scale-105' : 'opacity-85 hover:opacity-100'"
+                :style="{
+                  backgroundColor: member.accentColor,
+                  borderColor: simulatedSpeaking[member.id] ? '#10b981' : 'transparent',
+                }"
+                @click.stop="toggleSimulateSpeaking(member.id)"
+              >
+                <img
+                  v-if="member.avatarUrl"
+                  :src="member.avatarUrl"
+                  :alt="member.name"
+                  referrerpolicy="no-referrer"
+                  class="size-full rounded-full object-cover"
+                />
+                <span v-else>{{ getMemberMonogram(member.name) }}</span>
+              </button>
+            </SimpleTooltip>
 
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-1.5">
                 <span class="text-xs font-medium text-foreground truncate">{{ member.name }}</span>
-                <Mic
+                <SimpleTooltip
                   v-if="member.bindMic"
-                  class="size-3 text-emerald-500 shrink-0"
-                  title="已绑定本机麦克风"
-                />
+                  content="已绑定本机麦克风"
+                >
+                  <Mic
+                    class="size-3 text-emerald-500 shrink-0"
+                    aria-label="已绑定本机麦克风"
+                  />
+                </SimpleTooltip>
               </div>
               <div class="text-[11px] text-muted-foreground">
                 {{ simulatedSpeaking[member.id] ? '模拟说话中' : member.bindMic ? '本机麦驱动' : '点击头像测试' }}
               </div>
             </div>
 
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              :title="simulatedSpeaking[member.id] ? '停止模拟说话' : '模拟说话'"
-              @click.stop="toggleSimulateSpeaking(member.id)"
-            >
-              <Volume2
-                class="size-3.5"
-                :class="simulatedSpeaking[member.id] ? 'text-emerald-500' : 'text-muted-foreground'"
-              />
-            </Button>
+            <SimpleTooltip :content="simulatedSpeaking[member.id] ? '停止模拟说话' : '模拟说话'">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                :aria-label="simulatedSpeaking[member.id] ? '停止模拟说话' : '模拟说话'"
+                @click.stop="toggleSimulateSpeaking(member.id)"
+              >
+                <Volume2
+                  class="size-3.5"
+                  :class="simulatedSpeaking[member.id] ? 'text-emerald-500' : 'text-muted-foreground'"
+                />
+              </Button>
+            </SimpleTooltip>
 
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              class="text-muted-foreground hover:text-destructive"
-              title="删除成员"
-              :disabled="state.members.length <= 1"
-              @click.stop="removeMember(member.id)"
-            >
-              <Trash2 class="size-3.5" />
-            </Button>
+            <SimpleTooltip content="删除成员">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                class="text-muted-foreground hover:text-destructive"
+                aria-label="删除成员"
+                :disabled="state.members.length <= 1"
+                @click.stop="removeMember(member.id)"
+              >
+                <Trash2 class="size-3.5" />
+              </Button>
+            </SimpleTooltip>
           </div>
         </div>
       </div>
@@ -816,7 +800,7 @@ const vadSliderValue = computed({
               <Input
                 :model-value="selectedMember.name"
                 placeholder="输入昵称"
-                @update:model-value="(val) => updateMember(selectedMember!.id, { name: String(val ?? '') })"
+                @update:model-value="(val) => updateMember(selectedMember!.id, { name: String(val ?? '') }, true)"
               />
             </FormField>
 
@@ -828,7 +812,7 @@ const vadSliderValue = computed({
                 :model-value="selectedMember.accentColor"
                 :show-alpha="false"
                 :swatches="OBS_ACCENT_PRESETS"
-                @update:model-value="(val) => updateMember(selectedMember!.id, { accentColor: val })"
+                @update:model-value="(val) => updateMember(selectedMember!.id, { accentColor: val }, true)"
               />
             </FormField>
 
@@ -839,13 +823,13 @@ const vadSliderValue = computed({
               <Input
                 :model-value="selectedMember.avatarUrl"
                 placeholder="留空则自动显示昵称首字徽标"
-                @update:model-value="(val) => updateMember(selectedMember!.id, { avatarUrl: String(val ?? '') })"
+                @update:model-value="(val) => updateMember(selectedMember!.id, { avatarUrl: String(val ?? '') }, true)"
               />
             </FormField>
           </div>
 
           <SettingRow
-            title="绑定本机麦克风 VAD"
+            title="绑定本机麦克风"
             description="开启后由本机麦克风音量自动驱动此成员说话亮灯"
             variant="compact"
           >
@@ -943,7 +927,7 @@ const vadSliderValue = computed({
             :min="44"
             :max="140"
             :step="2"
-            @update:model-value="(val) => updateState({ avatarSize: Math.max(44, Math.min(140, Number(val) || 78)) })"
+            @update:model-value="(val) => updateStateDebounced({ avatarSize: Math.max(44, Math.min(140, Number(val) || 78)) })"
           />
         </FormField>
 
@@ -956,7 +940,7 @@ const vadSliderValue = computed({
             :min="6"
             :max="48"
             :step="2"
-            @update:model-value="(val) => updateState({ gap: Math.max(6, Math.min(48, Number(val) || 20)) })"
+            @update:model-value="(val) => updateStateDebounced({ gap: Math.max(6, Math.min(48, Number(val) || 20)) })"
           />
         </FormField>
 

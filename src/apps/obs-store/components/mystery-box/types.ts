@@ -16,6 +16,7 @@ export interface MysteryBoxUserStat {
   totalCost: number
   totalValue: number
   netProfit: number
+  lastPullAt?: number
 }
 
 export interface MysteryBoxLastPull {
@@ -142,6 +143,7 @@ export function applyMysteryBoxPull(
     existingUser.totalCost = roundYuan(existingUser.totalCost + cost)
     existingUser.totalValue = roundYuan(existingUser.totalValue + value)
     existingUser.netProfit = roundYuan(existingUser.totalValue - existingUser.totalCost)
+    existingUser.lastPullAt = timestamp
   } else {
     nextUserStats.push({
       key: userKey,
@@ -151,16 +153,39 @@ export function applyMysteryBoxPull(
       totalCost: cost,
       totalValue: value,
       netProfit: profit,
+      lastPullAt: timestamp,
     })
   }
 
-  // 控制列表上限，同时保留欧皇榜与非酋榜极值用户
+  // 控制列表上限（200 人）：保留欧皇/非酋极值，其余按总投入与最近活跃综合裁剪
+  const MAX_USER_STATS = 200
   let trimmedUsers = nextUserStats
-  if (nextUserStats.length > 60) {
+  if (nextUserStats.length > MAX_USER_STATS) {
     const byProfitDesc = nextUserStats.toSorted((a, b) => b.netProfit - a.netProfit)
     const keep = new Map<string, MysteryBoxUserStat>()
     for (const u of byProfitDesc.slice(0, 30)) keep.set(u.key, u)
     for (const u of byProfitDesc.slice(-30)) keep.set(u.key, u)
+
+    const remaining = nextUserStats.filter((u) => !keep.has(u.key))
+    const byCost = remaining.toSorted((a, b) => b.totalCost - a.totalCost)
+    const byRecent = remaining.toSorted((a, b) => (b.lastPullAt ?? 0) - (a.lastPullAt ?? 0))
+    const costRank = new Map<string, number>()
+    const recentRank = new Map<string, number>()
+    byCost.forEach((u, idx) => costRank.set(u.key, idx))
+    byRecent.forEach((u, idx) => recentRank.set(u.key, idx))
+
+    remaining.sort(
+      (a, b) =>
+        (costRank.get(a.key) ?? 0) +
+          (recentRank.get(a.key) ?? 0) -
+          ((costRank.get(b.key) ?? 0) + (recentRank.get(b.key) ?? 0)) ||
+        b.totalCost - a.totalCost ||
+        (b.lastPullAt ?? 0) - (a.lastPullAt ?? 0),
+    )
+
+    for (const u of remaining.slice(0, MAX_USER_STATS - keep.size)) {
+      keep.set(u.key, u)
+    }
     trimmedUsers = [...keep.values()]
   }
 

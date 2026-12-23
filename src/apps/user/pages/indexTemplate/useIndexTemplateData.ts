@@ -8,6 +8,9 @@ import { formatUserError, toast } from '@/shared/utils'
 import { formatBiliLiveReserveTime } from '@/shared/utils/formatBiliLiveReserve'
 import { isSafeHttpUrl } from '@/shared/utils/songMedia'
 
+import { type IndexAutoSectionKey, normalizeHiddenIndexSections } from './indexAutoSections'
+import { useIndexAutoFeed } from './useIndexAutoFeed'
+
 export interface IndexTemplateProps {
   userInfo: ResponseUserInfo | undefined
   biliInfo: BiliProfile | undefined
@@ -29,7 +32,25 @@ export function useIndexTemplateData(props: IndexTemplateProps) {
   const isLoading = ref(true)
   const showHeaderImage = ref(true)
   const showAvatarFrame = ref(true)
-  const indexInfo = ref<ResponseUserIndexModel>({ links: {}, linkOrder: [], videos: [], notification: '' })
+  const indexInfo = ref<ResponseUserIndexModel>({
+    links: {},
+    linkOrder: [],
+    videos: [],
+    notification: '',
+    hiddenSections: [],
+  })
+  const isOwner = computed(() => !!props.userInfo?.id && props.userInfo.id === accountInfo.value?.id)
+  const hiddenSections = computed<ReadonlySet<IndexAutoSectionKey>>(() => {
+    const raw = isOwner.value
+      ? (accountInfo.value?.settings?.index?.hiddenSections ?? indexInfo.value.hiddenSections)
+      : indexInfo.value.hiddenSections
+    return new Set(normalizeHiddenIndexSections(raw))
+  })
+  const autoFeed = useIndexAutoFeed(
+    () => props.userInfo,
+    () => hiddenSections.value,
+    () => !isLoading.value,
+  )
 
   const hasBiliBinding = computed(() => !!props.userInfo?.biliId)
   const avatar = computed(() => {
@@ -75,7 +96,6 @@ export function useIndexTemplateData(props: IndexTemplateProps) {
     if (width > 14) return 'is-medium'
     return ''
   })
-  const isOwner = computed(() => !!props.userInfo?.id && props.userInfo.id === accountInfo.value?.id)
   const isStreaming = computed(() => props.userInfo?.streamerInfo?.isStreaming === true)
   const liveReserve = computed(() => props.userInfo?.liveReserve)
   const liveReserveTimeText = computed(() =>
@@ -87,21 +107,38 @@ export function useIndexTemplateData(props: IndexTemplateProps) {
   })
 
   const profileStats = computed<IndexProfileStat[]>(() => {
+    if (hiddenSections.value.has('stats')) return []
+    const channel = autoFeed.channelProfile.value
     const values = [
       {
         label: '关注者',
         enLabel: 'FOLLOWERS',
-        value: props.biliInfo?.fans ?? props.biliInfo?.follower ?? props.biliInfo?.follower_count,
+        value:
+          props.biliInfo?.fans ??
+          props.biliInfo?.follower ??
+          props.biliInfo?.follower_count ??
+          channel?.fansCount ??
+          props.userInfo?.fansCount,
       },
       {
         label: '投稿',
         enLabel: 'VIDEOS',
-        value: props.biliInfo?.archive_count ?? props.biliInfo?.video,
+        value: props.biliInfo?.archive_count ?? props.biliInfo?.video ?? channel?.archiveCount,
       },
       {
         label: '获赞',
         enLabel: 'LIKES',
-        value: props.biliInfo?.likes ?? props.biliInfo?.like_num,
+        value: props.biliInfo?.likes ?? props.biliInfo?.like_num ?? channel?.likeCount ?? props.userInfo?.likeCount,
+      },
+      {
+        label: '大航海',
+        enLabel: 'GUARDS',
+        value: channel?.guardsCount ?? props.userInfo?.guardsCount,
+      },
+      {
+        label: '粉丝团',
+        enLabel: 'FANS CLUB',
+        value: channel?.fansClubCount,
       },
     ]
     return values
@@ -174,12 +211,27 @@ export function useIndexTemplateData(props: IndexTemplateProps) {
     window.open(safeUrl, '_blank', 'noopener,noreferrer')
   }
 
+  const manualVideoIds = computed(() => (indexInfo.value.videos ?? []).map((video) => video.id))
+  const autoSectionOffset = computed(() =>
+    indexInfo.value.videos?.length ? 2 : orderedLinks.value.length ? 1 : 0,
+  )
+  const hasCustomContent = computed(() => orderedLinks.value.length > 0 || (indexInfo.value.videos?.length ?? 0) > 0)
+  const hasAnyContent = computed(
+    () => hasCustomContent.value || autoFeed.hasAutoContent.value || autoFeed.loading.value,
+  )
+
   return {
     accountInfo,
     isLoading,
     showHeaderImage,
     showAvatarFrame,
     indexInfo,
+    hiddenSections,
+    autoFeed,
+    manualVideoIds,
+    autoSectionOffset,
+    hasCustomContent,
+    hasAnyContent,
     hasBiliBinding,
     avatar,
     headerImage,

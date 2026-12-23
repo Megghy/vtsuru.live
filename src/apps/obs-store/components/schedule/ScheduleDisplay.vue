@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useIntervalFn } from '@vueuse/core'
 import { CalendarDays, Clock, Coffee } from 'lucide-vue-next'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import type { ResponseScheduleModel } from '@/api/generated/model'
@@ -49,23 +49,32 @@ const weeks = ref<ResponseScheduleModel[]>([])
 const isLoading = ref(false)
 const hasFetched = ref(false)
 let requestSeq = 0
+let lastFetchedUserId = 0
 
 async function fetchSchedules() {
   const uid = resolvedUserId.value
   if (!uid) {
+    lastFetchedUserId = 0
     weeks.value = []
     hasFetched.value = true
     return
+  }
+  if (lastFetchedUserId !== uid) {
+    lastFetchedUserId = uid
+    weeks.value = []
+    hasFetched.value = false
   }
   const seq = ++requestSeq
   isLoading.value = true
   try {
     const res = await getApiScheduleGet({ id: String(uid) })
     if (seq !== requestSeq) return
-    weeks.value = res.code === 200 && Array.isArray(res.data) ? res.data : []
+    // 失败或非 200 时保留已有日程，避免画面清空
+    if (res.code === 200 && Array.isArray(res.data)) {
+      weeks.value = res.data
+    }
   } catch {
-    if (seq !== requestSeq) return
-    weeks.value = []
+    // 失败时保留已有日程，避免画面清空
   } finally {
     if (seq === requestSeq) {
       isLoading.value = false
@@ -90,12 +99,18 @@ useIntervalFn(() => {
   }
 }, refreshMs)
 
+let disposeAction: (() => void) | undefined
+
 onMounted(() => {
-  onAction((action) => {
+  disposeAction = onAction((action) => {
     if (action.type === 'REFRESH') {
       void fetchSchedules()
     }
   })
+})
+
+onUnmounted(() => {
+  disposeAction?.()
 })
 
 const currentWeekOrder = computed(() => getCurrentWeekOrder(now.value))
@@ -110,6 +125,11 @@ const activeWeek = computed<ResponseScheduleModel | null>(() => {
   )
 })
 
+const isFallbackWeek = computed(() => {
+  if (state.value.useSampleData || !activeWeek.value) return false
+  return getWeekOrder(activeWeek.value.year, activeWeek.value.week) !== currentWeekOrder.value
+})
+
 const allDays = computed(() => (activeWeek.value ? buildScheduleDays(activeWeek.value, now.value) : []))
 
 const visibleDays = computed(() => {
@@ -121,7 +141,22 @@ const weekRangeLabel = computed(() =>
   activeWeek.value ? getWeekDateRange(activeWeek.value.year, activeWeek.value.week) : '',
 )
 
-const headerSubtitle = computed(() => state.value.subtitle.trim() || weekRangeLabel.value)
+const headerTitle = computed(() => {
+  const custom = state.value.title.trim()
+  if (custom && custom !== '本周直播日程') return custom
+  return isFallbackWeek.value ? '直播日程' : custom || '本周直播日程'
+})
+
+const headerSubtitle = computed(() => {
+  const custom = state.value.subtitle.trim()
+  if (custom) {
+    return isFallbackWeek.value && weekRangeLabel.value ? `${custom} · ${weekRangeLabel.value}` : custom
+  }
+  if (isFallbackWeek.value && weekRangeLabel.value) {
+    return `${weekRangeLabel.value}（其他周次排期）`
+  }
+  return weekRangeLabel.value
+})
 const restText = computed(() => state.value.restDayText.trim() || '休息日')
 </script>
 
@@ -147,7 +182,7 @@ const restText = computed(() => state.value.restDayText.trim() || '休息日')
           </span>
           <div class="header-titles">
             <div class="header-title-row">
-              <span class="header-title">{{ state.title || '本周直播日程' }}</span>
+              <span class="header-title">{{ headerTitle }}</span>
               <span
                 v-if="state.useSampleData"
                 class="sample-pill"
@@ -172,7 +207,12 @@ const restText = computed(() => state.value.restDayText.trim() || '休息日')
       >
         <Coffee class="empty-icon" />
         <span class="empty-title">暂未排定本周直播日程</span>
-        <span class="empty-hint">可在直播日程管理页添加，或开启「示例数据预览」排版</span>
+        <span
+          v-if="inlineMode"
+          class="empty-hint"
+        >
+          可在直播日程管理页添加，或开启「示例数据预览」排版
+        </span>
       </div>
 
       <!-- 隐藏空日程日后无可展示项 -->
@@ -450,6 +490,7 @@ const restText = computed(() => state.value.restDayText.trim() || '休息日')
 
 .layout-strip .schedule-grid {
   gap: 6px;
+  align-items: stretch;
 }
 
 /* 单日条目 */
@@ -609,12 +650,27 @@ const restText = computed(() => state.value.restDayText.trim() || '休息日')
 }
 
 .layout-strip .day-entry {
-  padding: 7px 8px;
+  padding: 6px 7px;
+  gap: 4px;
+  height: auto;
+}
+
+.layout-strip .day-items {
+  gap: 4px;
+}
+
+.layout-strip .schedule-item {
+  gap: 1px;
 }
 
 .layout-strip .item-title {
   font-size: 11px;
-  -webkit-line-clamp: 2;
+  line-height: 1.28;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: normal;
+  word-break: break-word;
 }
 
 .day-rest {
