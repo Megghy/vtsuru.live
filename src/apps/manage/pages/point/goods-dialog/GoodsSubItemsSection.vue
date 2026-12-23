@@ -194,7 +194,7 @@ function updateSubItemInheritFlag(
     >
       <Info class="size-4" />
       <AlertDescription>
-        前台兑换时观众可选择具体款式；款式价格为最终兑换价，库存按款式独立计算，未单独配置的属性沿用主商品。
+        前台兑换时观众可选择具体款式；款式价格为最终兑换价，库存按款式独立计算，未单独配置的属性沿用主礼物。
       </AlertDescription>
     </Alert>
 
@@ -356,7 +356,7 @@ function updateSubItemInheritFlag(
             >
               <AccordionTrigger class="py-2 text-xs text-muted-foreground hover:no-underline">
                 <div class="flex items-center gap-2">
-                  <span>独立属性与试听预览 (可选，默认沿用主商品配置)</span>
+                  <span>独立属性与试听预览 (可选，默认沿用主礼物配置)</span>
                   <Badge
                     v-if="sub.id != null && getSubPreviews(sub.id).length"
                     variant="secondary"
@@ -370,7 +370,7 @@ function updateSubItemInheritFlag(
                 <FormField
                   v-if="sub.id != null"
                   label="款式试听 / 试看预览"
-                  extra="独立于主商品，最多 3 个（支持音频、视频或 B 站链接）"
+                  extra="独立于主礼物，最多 3 个（支持音频、视频或 B 站链接）"
                 >
                   <GoodsPreviewSection
                     :model-value="getSubPreviews(sub.id)"
@@ -397,7 +397,7 @@ function updateSubItemInheritFlag(
                   label="款式描述"
                   type="textarea"
                   v-model="sub.description"
-                  placeholder="留空则沿用主商品描述"
+                  placeholder="留空则沿用主礼物描述"
                   :maxlength="500"
                   :rows="2"
                 />
@@ -415,7 +415,7 @@ function updateSubItemInheritFlag(
                           :for="`sub-rebuy-inherit-${sub.id}`"
                           class="text-xs cursor-pointer"
                         >
-                          沿用主商品
+                          沿用主礼物
                         </label>
                       </div>
                       <div
@@ -450,7 +450,7 @@ function updateSubItemInheritFlag(
                             :for="`sub-max-inherit-${sub.id}`"
                             class="text-xs cursor-pointer"
                           >
-                            沿用主商品
+                            沿用主礼物
                           </label>
                         </div>
                         <NumberField
@@ -469,11 +469,11 @@ function updateSubItemInheritFlag(
                 <template v-if="goods.type === GoodsTypes.Virtual">
                   <FormField
                     label="款式独立交付内容"
-                    hint="留空则沿用主商品交付内容，支持 {key} 占位符"
+                    hint="留空则沿用主礼物交付内容，支持 {key} 占位符"
                   >
                     <Textarea
                       :model-value="sub.content ?? ''"
-                      placeholder="留空沿用主商品内容（可为该款式填写独立网盘链接或模板）"
+                      placeholder="留空沿用主礼物内容（可为该款式填写独立网盘链接或模板）"
                       :maxlength="500"
                       rows="2"
                       @update:model-value="sub.content = String($event) || undefined"
@@ -483,7 +483,7 @@ function updateSubItemInheritFlag(
                   <FormField label="款式独立卡密池">
                     <template #hint>
                       <GoodsHintList
-                        intro="勾选后仅对当前款式生效，不勾选则沿用主商品卡密池。"
+                        intro="勾选后仅对当前款式生效，不勾选则沿用主礼物卡密池。"
                         :items="KEY_SELECTION_MODE_HINTS"
                       />
                     </template>
@@ -498,7 +498,7 @@ function updateSubItemInheritFlag(
                           :for="`sub-key-custom-${sub.id}`"
                           class="text-xs cursor-pointer"
                         >
-                          为此款式配置独立卡密池（不勾选则沿用主商品卡密）
+                          为此款式配置独立卡密池（不勾选则沿用主礼物卡密）
                         </label>
                         <Badge
                           v-if="getSubConsumedKeyCount(sub.id) > 0"
@@ -563,16 +563,16 @@ function updateSubItemInheritFlag(
                   </FormField>
                 </template>
 
-                <!-- 独立站外收集链接（实物商品） -->
+                <!-- 独立站外收集链接（实物礼物） -->
                 <template v-if="goods.type === GoodsTypes.Physical">
                   <FormField
                     label="款式独立站外收集链接"
-                    hint="留空则沿用主商品收集方式"
+                    hint="留空则沿用主礼物收集方式"
                   >
                     <div class="space-y-2">
                       <Input
                         :model-value="sub.collectUrl ?? ''"
-                        placeholder="留空沿用主商品（如需为此款式单独收集表单请填链接）"
+                        placeholder="留空沿用主礼物（如需为此款式单独收集表单请填链接）"
                         maxlength="300"
                         @update:model-value="sub.collectUrl = String($event).trim() || undefined"
                       />
@@ -599,7 +599,7 @@ function updateSubItemInheritFlag(
                 <!-- 款式独立大航海门槛 -->
                 <FormField
                   label="款式独立大航海兑换门槛"
-                  hint="勾选「沿用主商品」时同步主商品兑换门槛；取消后可单独指定此款式要求的大航海等级（无限制 / 舰长及以上 / 提督及以上 / 仅限总督）。"
+                  hint="勾选「沿用主礼物」时同步主礼物兑换门槛；取消后可单独指定此款式要求的大航海等级（无限制 / 舰长及以上 / 提督及以上 / 仅限总督）。"
                 >
                   <div class="flex flex-wrap items-center gap-3 min-h-8">
                     <div class="flex items-center gap-1.5 shrink-0">
@@ -612,7 +612,7 @@ function updateSubItemInheritFlag(
                         :for="`sub-guard-inherit-${sub.id}`"
                         class="text-xs cursor-pointer"
                       >
-                        沿用主商品
+                        沿用主礼物
                       </label>
                     </div>
                     <Select

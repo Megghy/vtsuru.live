@@ -50,7 +50,7 @@ defineProps<{
       v-if="milestones.maxDanmakuDay"
       class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-muted/60 border border-border shrink-0"
     >
-      <span class="text-muted-foreground">单日弹幕狂欢</span>
+      <span class="text-muted-foreground">单日最高弹幕</span>
       <span class="font-bold text-emerald-500 font-mono">{{ formatNumber(milestones.maxDanmakuDay.value) }} 条</span>
       <span class="text-[10px] text-muted-foreground">{{ milestones.maxDanmakuDay.dateStr }}</span>
     </div>
@@ -110,9 +110,10 @@ defineProps<{
         </div>
 
         <div class="space-y-1 text-[11px] text-muted-foreground">
-          <div class="flex justify-between">
+          <div class="flex flex-wrap justify-between gap-x-2 gap-y-0.5">
             <span>礼物 ¥{{ formatNumber(summary.giftIncome) }}</span>
             <span>SC ¥{{ formatNumber(summary.scIncome) }}</span>
+            <span v-if="summary.guardIncome > 0">大航海 ¥{{ formatNumber(summary.guardIncome) }}</span>
           </div>
           <div class="h-1.5 rounded-full bg-muted flex overflow-hidden gap-0.5">
             <div
@@ -138,8 +139,8 @@ defineProps<{
         </div>
 
         <div class="pt-2 border-t border-border flex justify-between text-[11px] text-muted-foreground">
-          <span>时薪: <strong class="text-foreground font-mono">¥{{ summary.hourlyIncome.toFixed(1) }}</strong></span>
-          <span>场均: <strong class="text-foreground font-mono">¥{{ summary.dailyAvgIncome.toFixed(1) }}</strong></span>
+          <span>时薪：<strong class="text-foreground font-mono">¥{{ summary.hourlyIncome.toFixed(1) }}</strong></span>
+          <span>日均：<strong class="text-foreground font-mono">¥{{ summary.dailyAvgIncome.toFixed(1) }}</strong></span>
         </div>
       </CardContent>
     </Card>
@@ -172,7 +173,7 @@ defineProps<{
         </div>
 
         <div class="text-xs text-muted-foreground flex-between">
-          <span>观众互动粘性</span>
+          <span>人均弹幕</span>
           <span class="font-semibold text-foreground">{{ summary.avgDanmakuPerUser.toFixed(1) }} 条/人</span>
         </div>
 
@@ -215,8 +216,7 @@ defineProps<{
         </div>
 
         <div class="pt-2 border-t border-border flex justify-between text-[11px] text-muted-foreground">
-          <span>渗透率: <strong class="text-foreground font-mono">{{ summary.payingRate.toFixed(1) }}%</strong></span>
-          <span>日均: <strong class="text-foreground font-mono">{{ summary.dailyAvgInteractions.toFixed(0) }}人</strong></span>
+          <span>日均：<strong class="text-foreground font-mono">{{ summary.dailyAvgInteractions.toFixed(0) }} 人</strong></span>
         </div>
       </CardContent>
     </Card>

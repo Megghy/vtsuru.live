@@ -38,6 +38,7 @@ import { useVoteDanmakuBridge } from '@/domains/vote/useVoteDanmakuBridge'
 import { Button } from '@/shared/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { mergeCloudAndLocalTemplates, useVoteTemplates } from '@/shared/utils/votePresets'
+import { getUserErrorMessage } from '@/shared/utils'
 import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 
 const PAGE_SIZE = 20
@@ -67,7 +68,7 @@ const createPanelRef = ref<InstanceType<typeof VoteCreatePanel> | null>(null)
 
 const channelStatus = computed<{ label: string; tone: 'online' | 'web' | 'offline' }>(() => {
   if (accountInfo.value?.eventFetcherState?.online) {
-    return { label: 'EventFetcher 在线收票', tone: 'online' }
+    return { label: '桌面客户端在线', tone: 'online' }
   }
   if (danmakuClient.connected) {
     return { label: '网页弹幕桥接收票中', tone: 'web' }
@@ -111,7 +112,7 @@ async function loadConfig() {
       await saveVoteConfig(config.value).catch(() => undefined)
     }
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '获取投票配置失败')
+    toast.error(getUserErrorMessage(err, '获取投票配置失败'))
   }
 }
 
@@ -125,7 +126,7 @@ async function refreshActiveVote(silent = false) {
     }
   } catch (err) {
     if (!silent) {
-      toast.error(err instanceof Error ? err.message : '获取活跃投票失败')
+      toast.error(getUserErrorMessage(err, '获取活跃投票失败'))
     }
   }
 }
@@ -138,7 +139,7 @@ async function loadHistory(reset = true) {
     historyList.value = reset ? list : [...historyList.value, ...list]
     historyHasMore.value = list.length >= PAGE_SIZE
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '获取历史记录失败')
+    toast.error(getUserErrorMessage(err, '获取历史记录失败'))
   } finally {
     historyLoading.value = false
   }
@@ -150,7 +151,7 @@ async function runAction<T>(fn: () => Promise<T>, onSuccess: (res: T) => void) {
     const res = await fn()
     onSuccess(res)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '操作失败')
+    toast.error(getUserErrorMessage(err, '操作失败'))
   } finally {
     busy.value = false
   }
@@ -261,7 +262,7 @@ async function handleSaveConfig(next: VoteConfigModel) {
     settingsOpen.value = false
     toast.success('投票配置已保存并同步')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '保存配置失败')
+    toast.error(getUserErrorMessage(err, '保存配置失败'))
   } finally {
     savingConfig.value = false
   }
@@ -276,7 +277,7 @@ async function handlePatchVisualConfig({ layout, maxDisplay, ...patch }: VoteVis
     displayOptions.value = { layout, maxDisplay }
     toast.success('已更新默认 OBS 配置，布局与显示数量仅当前设备生效')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '保存失败')
+    toast.error(getUserErrorMessage(err, '保存失败'))
   } finally {
     savingConfig.value = false
   }
@@ -354,7 +355,7 @@ onMounted(() => {
       <div>
         <h1 class="text-lg font-semibold tracking-tight text-foreground">弹幕投票</h1>
         <p class="text-xs text-muted-foreground">
-          支持单选改票、多选防刷、大航海加权、粉丝牌门槛、礼物贡献 PK、平票破局与 OBS 自定义样式
+          支持单选改票、多选防刷、大航海加权、粉丝牌门槛、礼物贡献 PK、平票处理与 OBS 外观设置
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
@@ -403,7 +404,7 @@ onMounted(() => {
         </TabsTrigger>
         <TabsTrigger value="history" class="gap-1.5">
           <History class="size-3.5" />
-          历史与复盘
+          历史记录
         </TabsTrigger>
       </TabsList>
 

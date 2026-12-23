@@ -30,7 +30,7 @@ import type {
   ResponseForumCommentReplyBaseModel,
 } from '@/api/generated/model'
 import { requestWithCaptchaRetry } from '@/shared/captcha'
-import { message } from '@/shared/utils'
+import { formatUserError, message } from '@/shared/utils'
 
 export const useForumStore = defineStore('forum', () => {
   const isLoading = ref(false)
@@ -47,11 +47,11 @@ export const useForumStore = defineStore('forum', () => {
       if (data.code == 200) {
         return data.data
       } else if (data.code != 404) {
-        message?.error(`无法获取数据: ${data.message}`)
+        message?.error(formatUserError('无法获取数据', data.message))
         return undefined
       }
     } catch (err) {
-      message?.error(`无法获取数据: ${err}`)
+      message?.error(formatUserError('无法获取数据', err))
       return undefined
     } finally {
       isLoading.value = false
@@ -64,11 +64,11 @@ export const useForumStore = defineStore('forum', () => {
       if (data.code == 200) {
         return data.data
       } else {
-        message?.error(`无法获取数据: ${data.message}`)
+        message?.error(formatUserError('无法获取数据', data.message))
         return undefined
       }
     } catch (err) {
-      message?.error(`无法获取数据: ${err}`)
+      message?.error(formatUserError('无法获取数据', err))
       return undefined
     } finally {
       isLoading.value = false
@@ -98,12 +98,12 @@ export const useForumStore = defineStore('forum', () => {
           more: data.more,
         }
       } else {
-        messageApi?.error(`无法获取数据: ${data.message}`)
+        messageApi?.error(formatUserError('无法获取数据', data.message))
         console.error(`无法获取数据: ${data.message}`)
         return undefined
       }
     } catch (err) {
-      messageApi?.error(`无法获取数据: ${err}`)
+      messageApi?.error(formatUserError('无法获取数据', err))
       console.error(`无法获取数据: ${err}`)
       return undefined
     } finally {
@@ -117,12 +117,12 @@ export const useForumStore = defineStore('forum', () => {
       if (data.code == 200) {
         return data.data
       } else {
-        message?.error(`无法获取数据: ${data.message}`)
+        message?.error(formatUserError('无法获取数据', data.message))
         console.error(`无法获取数据: ${data.message}`)
         return undefined
       }
     } catch (err) {
-      message?.error(`无法获取数据: ${err}`)
+      message?.error(formatUserError('无法获取数据', err))
       console.error(`无法获取数据: ${err}`)
       return undefined
     } finally {
@@ -142,12 +142,12 @@ export const useForumStore = defineStore('forum', () => {
         return data
       } else {
         console.error(`无法获取数据: ${data.message}`)
-        message?.error(`无法获取数据: ${data.message}`)
+        message?.error(formatUserError('无法获取数据', data.message))
         return undefined
       }
     } catch (err) {
       console.error(`无法获取数据: ${err}`)
-      message?.error(`无法获取数据: ${err}`)
+      message?.error(formatUserError('无法获取数据', err))
       return undefined
     } finally {
       isLoading.value = false
@@ -161,12 +161,12 @@ export const useForumStore = defineStore('forum', () => {
         message?.success(requireApply ? '已提交申请，等待管理员审核' : '已加入讨论区')
         return true
       } else {
-        message?.error(`操作失败: ${data.message}`)
+        message?.error(formatUserError('操作失败', data.message))
         console.error(`操作失败: ${data.message}`)
         return false
       }
     } catch (err) {
-      message?.error(`操作失败: ${err}`)
+      message?.error(formatUserError('操作失败', err))
       console.error(`操作失败: ${err}`)
       return false
     } finally {
@@ -192,11 +192,11 @@ export const useForumStore = defineStore('forum', () => {
         message?.success(successText)
         return data.data
       }
-      message?.error(`${failText}: ${data.message}`)
+      message?.error(formatUserError(failText, data.message))
       console.error(`${failText}: ${data.message}`)
       return undefined
     } catch (err) {
-      message?.error(`${failText}: ${err}`)
+      message?.error(formatUserError(failText, err))
       console.error(`${failText}: ${err}`)
       return undefined
     } finally {
@@ -251,12 +251,12 @@ export const useForumStore = defineStore('forum', () => {
         // message?.success('已点赞')
         return true
       } else {
-        message?.error(`点赞失败: ${data.message}`)
+        message?.error(formatUserError('点赞失败', data.message))
         console.error(`点赞失败: ${data.message}`)
         return false
       }
     } catch (err) {
-      message?.error(`点赞失败: ${err}`)
+      message?.error(formatUserError('点赞失败', err))
       console.error(`点赞失败: ${err}`)
       return false
     } finally {
@@ -271,12 +271,12 @@ export const useForumStore = defineStore('forum', () => {
         // message?.success('已点赞')
         return true
       } else {
-        message?.error(`点赞失败: ${data.message}`)
+        message?.error(formatUserError('点赞失败', data.message))
         console.error(`点赞失败: ${data.message}`)
         return false
       }
     } catch (err) {
-      message?.error(`点赞失败: ${err}`)
+      message?.error(formatUserError('点赞失败', err))
       console.error(`点赞失败: ${err}`)
       return false
     } finally {
@@ -303,15 +303,15 @@ export const useForumStore = defineStore('forum', () => {
       isLoading.value = true
       const data = await postApiForumManageSetTopicTop({ topic, top })
       if (data.code == 200) {
-        message?.success('完成')
+        message?.success(top ? '已置顶' : '已取消置顶')
         return true
       } else {
-        message?.error(`操作失败: ${data.message}`)
+        message?.error(formatUserError('操作失败', data.message))
         console.error(`操作失败: ${data.message}`)
         return false
       }
     } catch (err) {
-      message?.error(`操作失败: ${err}`)
+      message?.error(formatUserError('操作失败', err))
       console.error(`操作失败: ${err}`)
       return false
     } finally {
@@ -326,12 +326,12 @@ export const useForumStore = defineStore('forum', () => {
         message?.success('删除成功')
         return true
       } else {
-        message?.error(`删除失败: ${data.message}`)
+        message?.error(formatUserError('删除失败', data.message))
         console.error(`删除失败: ${data.message}`)
         return false
       }
     } catch (err) {
-      message?.error(`删除失败: ${err}`)
+      message?.error(formatUserError('删除失败', err))
       console.error(`删除失败: ${err}`)
       return false
     } finally {
@@ -346,12 +346,12 @@ export const useForumStore = defineStore('forum', () => {
         message?.success('删除成功')
         return true
       } else {
-        message?.error(`删除失败: ${data.message}`)
+        message?.error(formatUserError('删除失败', data.message))
         console.error(`删除失败: ${data.message}`)
         return false
       }
     } catch (err) {
-      message?.error(`删除失败: ${err}`)
+      message?.error(formatUserError('删除失败', err))
       console.error(`删除失败: ${err}`)
       return false
     } finally {
@@ -366,12 +366,12 @@ export const useForumStore = defineStore('forum', () => {
         message?.success('删除成功')
         return true
       } else {
-        message?.error(`删除失败: ${data.message}`)
+        message?.error(formatUserError('删除失败', data.message))
         console.error(`删除失败: ${data.message}`)
         return false
       }
     } catch (err) {
-      message?.error(`删除失败: ${err}`)
+      message?.error(formatUserError('删除失败', err))
       console.error(`删除失败: ${err}`)
       return false
     } finally {
@@ -386,12 +386,12 @@ export const useForumStore = defineStore('forum', () => {
         message?.success('恢复成功')
         return true
       } else {
-        message?.error(`恢复失败: ${data.message}`)
+        message?.error(formatUserError('恢复失败', data.message))
         console.error(`恢复失败: ${data.message}`)
         return false
       }
     } catch (err) {
-      message?.error(`恢复失败: ${err}`)
+      message?.error(formatUserError('恢复失败', err))
       console.error(`恢复失败: ${err}`)
       return false
     } finally {
@@ -406,12 +406,12 @@ export const useForumStore = defineStore('forum', () => {
         message?.success('恢复成功')
         return true
       } else {
-        message?.error(`恢复失败: ${data.message}`)
+        message?.error(formatUserError('恢复失败', data.message))
         console.error(`恢复失败: ${data.message}`)
         return false
       }
     } catch (err) {
-      message?.error(`恢复失败: ${err}`)
+      message?.error(formatUserError('恢复失败', err))
       console.error(`恢复失败: ${err}`)
       return false
     } finally {
@@ -426,12 +426,12 @@ export const useForumStore = defineStore('forum', () => {
         message?.success('已通过申请')
         return true
       } else {
-        message?.error(`确认失败: ${data.message}`)
+        message?.error(formatUserError('确认失败', data.message))
         console.error(`确认失败: ${data.message}`)
         return false
       }
     } catch (err) {
-      message?.error(`确认失败: ${err}`)
+      message?.error(formatUserError('确认失败', err))
       console.error(`确认失败: ${err}`)
       return false
     } finally {
@@ -446,12 +446,12 @@ export const useForumStore = defineStore('forum', () => {
         message?.success('已拒绝申请')
         return true
       } else {
-        message?.error(`操作失败: ${data.message}`)
+        message?.error(formatUserError('操作失败', data.message))
         console.error(`操作失败: ${data.message}`)
         return false
       }
     } catch (err) {
-      message?.error(`操作失败: ${err}`)
+      message?.error(formatUserError('操作失败', err))
       console.error(`操作失败: ${err}`)
       return false
     } finally {

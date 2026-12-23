@@ -18,7 +18,7 @@ import { Card, CardContent } from '@/shared/ui/card'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Separator } from '@/shared/ui/separator'
 import { Tag } from '@/shared/ui/tag'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, useMessage } from '@/shared/utils'
 
 const props = defineProps<{
   accountInfo: ResponseAccountInfo
@@ -70,7 +70,7 @@ watch(
 
 onErrorCaptured((err, _instance, info) => {
   console.error('[ManageContentGate] Route render error:', info, err)
-  routeError.value = err instanceof Error ? err.message : String(err)
+  routeError.value = '页面加载失败，请刷新重试'
   return false
 })
 
@@ -137,16 +137,16 @@ async function resendEmail() {
   try {
     const data = await postApiAccountSendVerifyEmail()
     if (data.code !== 200) {
-      message.error(`发送失败: ${data.message}`)
+      message.error(formatUserError('发送失败', data.message))
       return
     }
     canResendEmail.value = false
-    message.success('发送成功, 请检查你的邮箱. 如果没有收到, 请检查垃圾邮件')
+    message.success('已发送验证邮件，请查收；如未收到请检查垃圾邮件。')
     props.accountInfo.nextSendEmailTime = Date.now() + 1000 * 60
     updateCountdown()
   } catch (err) {
     console.error(err)
-    message.error(`发送失败: ${String(err)}`)
+    message.error(formatUserError('发送失败', err))
   }
 }
 </script>
@@ -167,7 +167,7 @@ async function resendEmail() {
           variant="destructive"
           class="my-4"
         >
-          <AlertTitle>页面加载或渲染失败</AlertTitle>
+          <AlertTitle>页面加载失败</AlertTitle>
           <AlertDescription class="mt-2 flex flex-col gap-3">
             <span class="text-xs break-all">{{ routeError }}</span>
             <div>

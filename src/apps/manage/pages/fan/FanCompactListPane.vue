@@ -107,7 +107,7 @@ const filterOptions = computed<Array<{ value: FanFilterType; label: string; coun
   { value: 'todo', label: '有待办', count: props.stats.openTodosCount },
   { value: 'self', label: '自填名片', count: props.stats.selfSubmittedCount },
   { value: 'birthday', label: '30天生日', count: props.stats.upcomingBirthdays },
-  { value: 'pending', label: '待确认情报', count: props.stats.pendingFactsCount },
+  { value: 'pending', label: '待确认线索', count: props.stats.pendingFactsCount },
   { value: 'guard', label: '在舰', count: props.stats.activeGuardsCount },
   { value: 'dormant', label: '沉睡老粉', count: props.stats.dormantOldFansCount },
   { value: 'profiled', label: '已建档', count: props.stats.totalProfiles },

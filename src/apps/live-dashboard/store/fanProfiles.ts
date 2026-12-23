@@ -464,7 +464,7 @@ export function useFanProfiles() {
     if (res.deduplicated) {
       toast.info(`「${targetName}」AI 画像已在后台生成中（已用时 ${aiJobs.formatElapsed(res.job)}）`)
     } else {
-      toast.info(`已开始在后台生成「${targetName}」的 AI 画像，通常需 20s–2min，完成后自动更新`)
+      toast.info(`已开始在后台生成「${targetName}」的 AI 画像，通常需 20 秒至 2 分钟，完成后自动更新`)
     }
     return null
   }

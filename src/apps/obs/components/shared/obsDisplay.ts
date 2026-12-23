@@ -45,3 +45,10 @@ export interface ObsDisplayFooterTag {
   label: string
   value: string
 }
+
+export interface ObsDisplayFeedback {
+  id: string
+  tone: 'danger' | 'success'
+  userName?: string
+  text: string
+}

@@ -142,7 +142,7 @@ function scrollToTop() {
               · {{ ACCOUNT.name }}
             </span>
           </span>
-          <span v-else>进入后台</span>
+          <span v-else>进入主播后台</span>
           <ArrowUpRight class="size-3.5" />
         </Button>
       </div>

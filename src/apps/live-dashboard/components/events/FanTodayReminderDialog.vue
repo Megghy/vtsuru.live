@@ -129,12 +129,12 @@ function dismissForToday() {
               v-else
               class="size-3 mr-1"
             />
-            {{ privacyMode ? '防露屏开' : '防露屏关' }}
+            {{ privacyMode ? '防露屏：开' : '防露屏：关' }}
           </Button>
         </div>
         <DialogDescription class="text-xs flex items-center gap-1.5">
           <Lock class="size-3 shrink-0" />
-          仅主播中控台可见，绝不透出到 OBS 或公开页面。今日有 {{ todayReminders.length }} 条特别日<template v-if="expiringGuards.length > 0">、{{ expiringGuards.length }} 位近 3 天到期大航海</template>。
+          仅主播中控台可见，不会显示在 OBS 或公开页面。今日有 {{ todayReminders.length }} 条特别日<template v-if="expiringGuards.length > 0">、{{ expiringGuards.length }} 位近 3 天到期大航海</template>。
         </DialogDescription>
       </DialogHeader>
 

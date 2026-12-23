@@ -334,7 +334,7 @@ onMounted(async () => {
         v-reveal="'section'"
         class="p-6 max-w-xl mx-auto space-y-4"
       >
-      <Alert variant="destructive">
+      <Alert variant="info">
         <AlertTitle>尚未开通</AlertTitle>
         <AlertDescription>
           你尚未创建粉丝讨论区。开通后可以在此管理专属社区、设置入群门槛与指派房管。
@@ -896,7 +896,7 @@ onMounted(async () => {
       <DialogContent class="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>添加管理员</DialogTitle>
-          <DialogDescription class="text-xs"> 输入用户名或 VTsuruId，查询并指派讨论区管理员 </DialogDescription>
+          <DialogDescription class="text-xs"> 输入用户名或用户 ID，查询并指派讨论区管理员 </DialogDescription>
         </DialogHeader>
 
         <div class="space-y-3 py-2">
@@ -907,7 +907,7 @@ onMounted(async () => {
 
           <Input
             v-model="addAdminName"
-            placeholder="请输入用户名或 VTsuruId"
+            placeholder="请输入用户名或用户 ID"
           />
         </div>
 
@@ -950,7 +950,7 @@ onMounted(async () => {
 
           <Input
             v-model="addBanName"
-            placeholder="请输入用户名或 VTsuruId"
+            placeholder="请输入用户名或用户 ID"
           />
         </div>
 

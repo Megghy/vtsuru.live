@@ -40,7 +40,7 @@ defineExpose({ reset })
   <div class="point-settings">
     <AccountPageHeader
       title="账户设置"
-      subtitle="管理当前 B 站认证身份、账户安全与收件地址。"
+      subtitle="管理当前 B 站认证身份、账户安全与收货地址。"
     >
       <template #actions>
         <Button
@@ -56,7 +56,7 @@ defineExpose({ reset })
         </Button>
         <Popconfirm
           title="确定退出当前登录？"
-          description="退出后需要重新完成 Bilibili 认证或登录站内账号。"
+          description="退出后需要重新完成 B 站认证或登录站内账号。"
           positive-text="退出登录"
           negative-text="取消"
           align="end"

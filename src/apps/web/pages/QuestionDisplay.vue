@@ -52,7 +52,7 @@ import { Spin } from '@/shared/ui/spin'
 import { Switch } from '@/shared/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
-import { copyToClipboard, toast } from '@/shared/utils'
+import { copyToClipboard, getUserErrorMessage, toast } from '@/shared/utils'
 import { useQuestionBox } from '@/domains/question-box/useQuestionBox'
 
 const router = useRouter()
@@ -163,7 +163,7 @@ const currentQuestionLinks = computed(() =>
 
 const syncStatusText = computed(() => {
   if (realtimeStatus.value.connected) return '通道已就绪'
-  if (realtimeStatus.value.error) return realtimeStatus.value.error
+  if (realtimeStatus.value.error) return '同步通道连接异常'
   if (realtimeStatus.value.connecting) return '正在连接同步通道'
   return '等待同步通道'
 })
@@ -341,7 +341,7 @@ function goBack() {
   void router.push({ name: 'manage-questionBox' })
 }
 
-useUnsavedChangesGuard(hasUnsavedChanges, '有未保存的展示设置，离开后会丢失，确定要离开吗？')
+useUnsavedChangesGuard(hasUnsavedChanges, '展示设置尚未保存完成，现在离开可能丢失最新修改，确定离开吗？')
 
 async function saveSettings(options: { silent?: boolean } = {}) {
   if (!settingDraft.value || !accountInfo.value) return
@@ -377,7 +377,7 @@ async function saveSettings(options: { silent?: boolean } = {}) {
     }
   } catch (error) {
     saveError.value = true
-    toast.error(error instanceof Error ? error.message : '保存失败')
+    toast.error(getUserErrorMessage(error, '保存失败'))
   } finally {
     saving.value = false
     if (pendingSaveAfterCurrent) {
@@ -606,7 +606,7 @@ onBeforeUnmount(() => {
             </Tooltip>
 
             <div class="flex flex-col min-w-0">
-              <strong class="text-sm font-semibold truncate">展示展板</strong>
+              <strong class="text-sm font-semibold truncate">提问展示台</strong>
               <span class="stage-meta-dims text-[11px] text-muted-foreground font-mono tabular-nums">
                 {{ savedCardSize.width }} × {{ savedCardSize.height }}
                 <em class="not-italic opacity-80">(自适应 {{ Math.round(autoFitScale * 100) }}%)</em>
@@ -805,7 +805,7 @@ onBeforeUnmount(() => {
                 v-else
                 class="size-3.5"
               />
-              {{ questionBox.displayQuestion?.isReaded ? '退回未读 (R)' : '标已读 (R)' }}
+              {{ questionBox.displayQuestion?.isReaded ? '设为未读 (R)' : '标记已读 (R)' }}
             </Button>
 
             <Button
@@ -860,12 +860,12 @@ onBeforeUnmount(() => {
             >
               {{
                 saving
-                  ? '同步中'
+                  ? '保存中'
                   : saveError
-                    ? '同步失败'
+                    ? '保存失败'
                     : hasUnsavedChanges || needsLegacySync
-                      ? '待同步'
-                      : '已同步'
+                      ? '待保存'
+                      : '已自动保存'
               }}
             </Badge>
           </div>
@@ -875,7 +875,7 @@ onBeforeUnmount(() => {
             @click="saveSettings()"
           >
             <Save class="size-3.5" />
-            {{ saving ? '同步中' : saveError ? '重试同步' : '立即同步' }}
+            {{ saving ? '保存中' : saveError ? '重试保存' : '立即保存' }}
           </Button>
         </header>
 
@@ -1033,7 +1033,23 @@ onBeforeUnmount(() => {
         class="w-[340px] max-w-[90vw] flex flex-col p-0"
       >
         <SheetHeader class="p-4 border-b border-border flex-row items-center justify-between space-y-0">
-          <SheetTitle class="text-sm">展示设置</SheetTitle>
+          <div class="flex items-center gap-2">
+            <SheetTitle class="text-sm">展示设置</SheetTitle>
+            <Badge
+              :variant="saveError ? 'destructive' : saving || hasUnsavedChanges || needsLegacySync ? 'warning' : 'secondary'"
+              size="xs"
+            >
+              {{
+                saving
+                  ? '保存中'
+                  : saveError
+                    ? '保存失败'
+                    : hasUnsavedChanges || needsLegacySync
+                      ? '待保存'
+                      : '已自动保存'
+              }}
+            </Badge>
+          </div>
           <Button
             size="xs"
             class="gap-1"
@@ -1041,7 +1057,7 @@ onBeforeUnmount(() => {
             @click="saveSettings()"
           >
             <Save class="size-3.5" />
-            立即同步
+            {{ saving ? '保存中' : saveError ? '重试保存' : '立即保存' }}
           </Button>
         </SheetHeader>
         <div class="flex-1 min-h-0 overflow-y-auto scrollbar-thin p-4">

@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { Check, Copy, Eye, Plus, RotateCcw, Save, Star, Trash2 } from 'lucide-vue-next'
-import { computed, ref } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
 
+import type { ObsDisplayFeedback } from '@/apps/obs/components/shared/obsDisplay'
+import { getSampleObsFeedback } from '@/apps/obs/components/shared/useObsListFeedback'
 import {
   DEFAULT_OBS_PROFILE_ID,
   type ObsListContentConfig,
   type ObsWidgetConfig,
   type ObsWidgetModuleId,
 } from '@/apps/obs/core/obsWidgetConfig'
+import type { ObsNotificationSource } from '@/domains/danmaku/useOBSNotification'
 import { useObsWidgetProfileManager } from '@/apps/obs/core/useObsWidgetConfig'
 import { CURRENT_HOST } from '@/shared/config'
 import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
@@ -87,6 +90,24 @@ const activeTab = ref('layout')
 
 const creatingProfile = ref(false)
 const newProfileName = ref('')
+const previewFeedback = ref<ObsDisplayFeedback | null>(null)
+let previewFeedbackTimer: ReturnType<typeof setTimeout> | null = null
+
+function triggerPreviewFeedback(tone: 'danger' | 'success' = 'danger') {
+  if (props.moduleId !== 'live-request' && props.moduleId !== 'music-request' && props.moduleId !== 'queue') {
+    return
+  }
+  if (previewFeedbackTimer) clearTimeout(previewFeedbackTimer)
+  previewFeedback.value = getSampleObsFeedback(props.moduleId as ObsNotificationSource, tone)
+  previewFeedbackTimer = setTimeout(() => {
+    previewFeedback.value = null
+    previewFeedbackTimer = null
+  }, 5000)
+}
+
+onUnmounted(() => {
+  if (previewFeedbackTimer) clearTimeout(previewFeedbackTimer)
+})
 
 const bgOptions: { key: StudioPreviewBg; label: string }[] = [
   { key: 'checker', label: '透明网格' },
@@ -257,6 +278,7 @@ async function copyObsLink() {
               :config="draftConfig as ObsWidgetConfig<any>"
               :demo-mode="useDemoData"
               :preview-bg="previewBg"
+              :preview-feedback="previewFeedback"
             />
           </div>
         </div>
@@ -437,6 +459,7 @@ async function copyObsLink() {
                   <ObsListContentEditor
                     v-model="draftConfig.content as ObsListContentConfig"
                     :module-id="moduleId"
+                    @preview-feedback="triggerPreviewFeedback"
                   />
                 </slot>
               </TabsContent>

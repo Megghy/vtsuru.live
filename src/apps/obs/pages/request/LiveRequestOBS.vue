@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed } from 'vue'
 
 import type { PlaybackSyncState } from '@/api/generated/model'
 import ObsListRenderer from '@/apps/obs/components/list/ObsListRenderer.vue'
 import { useLiveRequestObsView } from '@/apps/obs/components/request/useLiveRequestObsView'
+import type { ObsDisplayFeedback } from '@/apps/obs/components/shared/obsDisplay'
+import { useObsListFeedback } from '@/apps/obs/components/shared/useObsListFeedback'
 import { useObsRealtimeSync } from '@/domains/obs/useObsRealtimeSync'
 import { getObsListDemoData } from '@/apps/obs/core/obsDemoData'
 import type { ObsListContentConfig, ObsWidgetConfig } from '@/apps/obs/core/obsWidgetConfig'
 import { useObsListPage } from '@/apps/obs/core/useObsListPage'
 import { useObsPlaybackProgress } from '@/apps/obs/core/useObsPlaybackProgress'
-import { useOBSNotification } from '@/domains/danmaku/useOBSNotification'
 
 const props = withDefaults(
   defineProps<{
@@ -20,6 +21,7 @@ const props = withDefaults(
     themeStyle?: string
     profile?: string
     previewConfig?: ObsWidgetConfig<ObsListContentConfig>
+    previewFeedback?: ObsDisplayFeedback | null
     borderRadiusOverride?: number
     disableShadow?: boolean
     demoMode?: boolean
@@ -32,7 +34,13 @@ const playback = useObsPlaybackProgress(targetUserId, 'karaoke')
 const view = useLiveRequestObsView(currentId, playback)
 const demo = getObsListDemoData('live-request')
 
-const obsNotification = useOBSNotification()
+const { activeFeedback } = useObsListFeedback({
+  source: 'live-request',
+  targetUserId,
+  feedbackMode: () => config.value.content.feedbackMode,
+  isPreview: () => props.id !== undefined,
+  previewFeedback: () => props.previewFeedback,
+})
 const { on } = useObsRealtimeSync({
   topic: () => (targetUserId.value ? `obs:display:live-request:${targetUserId.value}` : ''),
   active: () => props.active,
@@ -48,15 +56,10 @@ on<PlaybackSyncState>('PlaybackState', (payload) => {
   playback.applyPlaybackState(payload)
 })
 
-onMounted(() => {
-  if (props.id === undefined) {
-    void obsNotification.init(['live-request'])
-  }
-})
-
 const shouldHide = computed(
   () =>
     allowAutoHide.value &&
+    !activeFeedback.value &&
     (view.hideWhenEmpty.value || config.value.appearance.layout.hideWhenEmpty) &&
     view.isEmpty.value,
 )
@@ -71,6 +74,7 @@ const shouldHide = computed(
     :current="demoMode ? demo.current : view.current.value"
     :items="demoMode ? demo.items : view.items.value"
     :footer-tags="demoMode ? demo.footerTags : view.footerTags.value"
+    :feedback="activeFeedback"
     empty-text="暂无人点播"
     :hidden="shouldHide"
     v-bind="$attrs"

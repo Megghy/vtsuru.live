@@ -15,6 +15,7 @@ import { Button } from '@/shared/ui/button'
 import { Empty } from '@/shared/ui/empty'
 import { Input } from '@/shared/ui/input'
 import { Tabs, TabsList, TabsTrigger } from '@/shared/ui/tabs'
+import { getUserErrorMessage } from '@/shared/utils'
 
 const route = useRoute()
 const tab = ref(route.query.tab === 'following' ? 'following' : 'live')
@@ -43,8 +44,7 @@ watch(
       entries.value = await getDirectory(tab.value !== 'live', tab.value !== 'following', controller.signal)
     } catch (cause) {
       if (controller.signal.aborted) return
-      error.value = (cause as Error).message
-      throw cause
+      error.value = getUserErrorMessage(cause, '加载直播列表失败，请稍后重试')
     } finally {
       if (!controller.signal.aborted) loading.value = false
     }
@@ -88,7 +88,7 @@ function formatTime(sec: number) {
       class="directory-header flex-between gap-4"
     >
       <div>
-        <h1 class="text-2xl font-bold tracking-tight">正在直播</h1>
+        <h1 class="text-2xl font-bold tracking-tight">直播与关注</h1>
         <p class="text-sm text-muted-foreground mt-1">看看主播们在播什么，也可以在这里查看你的关注。</p>
       </div>
       <Button
@@ -147,7 +147,7 @@ function formatTime(sec: number) {
 
       <Empty
         v-else-if="!visible.length"
-        :description="tab === 'following' ? '还没有关注的主播，可从主播主页或公会页添加' : '暂无正在直播的主播'"
+        :description="tab === 'following' ? '还没有关注的主播，可从主播主页或组织页添加' : '暂无正在直播的主播'"
         class="py-16 text-xs"
       />
 

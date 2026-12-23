@@ -36,7 +36,7 @@ import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Progress } from '@/shared/ui/progress'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { Textarea } from '@/shared/ui/textarea'
-import { toast } from '@/shared/utils'
+import { getUserErrorMessage, toast } from '@/shared/utils'
 import {
   buildBiliVideoUrl,
   formatDurationLimitText,
@@ -215,7 +215,7 @@ function formatDateTime(ts: number) {
 
 function currentId() {
   const id = Array.isArray(route.params.id) ? route.params.id[0] : route.params.id
-  if (!id) throw new Error('缺少征集 ID')
+  if (!id) throw new Error('征集链接无效')
   return id
 }
 
@@ -248,7 +248,7 @@ async function loadTable() {
     if (seq !== tableLoadSeq) return
     console.error('获取视频征集失败', error)
     table.value = null
-    toast.error(error instanceof Error ? error.message : '获取失败')
+    toast.error(getUserErrorMessage(error, '加载视频征集失败'))
   } finally {
     if (seq === tableLoadSeq) isPageLoading.value = false
   }
@@ -279,7 +279,7 @@ async function handleWithdraw(bvid?: string | null) {
     toast.success('已撤回该推荐')
     await Promise.all([loadTable(), loadMySubmissions()])
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : '撤回失败')
+    toast.error(getUserErrorMessage(error, '撤回失败'))
   } finally {
     withdrawingBvid.value = null
   }
@@ -328,7 +328,7 @@ async function previewVideoInput(raw: string) {
     if (controller.signal.aborted) return
     videoPreview.value = null
     lastResolvedInput.value = ''
-    previewError.value = error instanceof Error ? error.message : '无法解析视频信息'
+    previewError.value = getUserErrorMessage(error, '无法解析视频信息')
   } finally {
     if (!controller.signal.aborted) previewLoading.value = false
   }
@@ -395,7 +395,7 @@ watchDebounced(
 async function addVideo() {
   const rawVideo = addModel.value.video?.trim() ?? ''
   if (!isValidBiliVideoInput(rawVideo)) {
-    toast.error('请输入有效的哔哩哔哩视频链接、BV 号、AV 号或 b23.tv 短链')
+    toast.error('请输入有效的 B 站视频链接、BV 号、AV 号或 b23.tv 短链')
     return
   }
   if (isPreviewPending.value) {
@@ -417,7 +417,7 @@ async function addVideo() {
     !addModel.value.name?.trim() &&
     !(addModel.value.uId && addModel.value.uId > 0)
   ) {
-    toast.error('此征集限制每人投稿数量，请至少填写推荐人昵称或 B 站 UID')
+    toast.error('此征集限制每人推荐数量，请至少填写推荐人昵称或 B 站 UID')
     return
   }
   if (!isBiliAuthed.value && addModel.value.uId != null && addModel.value.uId <= 0) {
@@ -468,7 +468,7 @@ async function addVideo() {
     await Promise.all([loadTable(), loadMySubmissions()])
   } catch (error) {
     console.error('推荐视频失败', error)
-    toast.error(error instanceof Error ? error.message : '推荐失败')
+    toast.error(getUserErrorMessage(error, '推荐失败'))
   } finally {
     isLoading.value = false
     turnstile.value?.reset()
@@ -636,7 +636,7 @@ onUnmounted(() => {
             >
               <CardContent class="p-4 space-y-2.5">
                 <div class="flex-between gap-2 flex-wrap text-xs">
-                  <span class="font-semibold text-foreground">我的投稿记录 ({{ mySubmissions.length }})</span>
+                  <span class="font-semibold text-foreground">我的推荐记录 ({{ mySubmissions.length }})</span>
                   <div class="flex items-center gap-3">
                     <Button
                       variant="link"
@@ -644,7 +644,7 @@ onUnmounted(() => {
                       class="text-xs text-primary"
                       @click="router.push({ name: 'bili-user-video-collect' })"
                     >
-                      全部投稿记录
+                      全部推荐记录
                     </Button>
                     <Button
                       variant="link"
@@ -652,7 +652,7 @@ onUnmounted(() => {
                       class="text-xs text-muted-foreground hover:text-foreground"
                       @click="router.push({ name: 'video-collect-list', params: { id: table.shortId } })"
                     >
-                      已通过展示页
+                      查看征集结果
                     </Button>
                   </div>
                 </div>
@@ -760,7 +760,7 @@ onUnmounted(() => {
                     variant="outline"
                     @click="router.push({ name: 'video-collect-list', params: { id: table.shortId } })"
                   >
-                    查看展示页
+                    查看征集结果
                   </Button>
                 </div>
               </div>
@@ -791,7 +791,7 @@ onUnmounted(() => {
                 v-else-if="isFull"
                 class="py-8 flex flex-col items-center text-center gap-3"
               >
-                <h3 class="text-base font-semibold">投稿名额已满</h3>
+                <h3 class="text-base font-semibold">推荐名额已满</h3>
                 <p class="text-xs text-muted-foreground">当前暂时无法提交新的视频。</p>
                 <Button
                   variant="outline"
@@ -806,7 +806,7 @@ onUnmounted(() => {
                 class="py-8 flex flex-col items-center text-center gap-3"
               >
                 <h3 class="text-base font-semibold">需要绑定 B 站账号</h3>
-                <p class="text-xs text-muted-foreground">完成身份绑定后即可参与本次视频征集，认证完将自动返回此页。</p>
+                <p class="text-xs text-muted-foreground">绑定 B 站账号后即可参与本次视频征集，完成后将自动返回此页。</p>
                 <Button @click="router.push({ name: 'bili-auth', query: { redirect: route.fullPath } })">前往绑定</Button>
               </div>
 
@@ -823,7 +823,7 @@ onUnmounted(() => {
                     size="xs"
                     class="font-normal text-muted-foreground"
                   >
-                    无需登录
+                    无需绑定 B 站账号
                   </Badge>
                 </div>
 

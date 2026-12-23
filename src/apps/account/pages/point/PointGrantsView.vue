@@ -48,7 +48,7 @@ import { NumberField } from '@/shared/ui/number-field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Textarea } from '@/shared/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { copyToClipboard, toast } from '@/shared/utils'
+import { copyToClipboard, getUserErrorMessage, toast } from '@/shared/utils'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 const auth = useBiliAuth()
@@ -96,7 +96,7 @@ async function loadGrants() {
     const headers = Object.fromEntries(await auth.getBiliAuthHeaders())
     grants.value = await fetchUserGrants(headers)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '获取待领取列表失败')
+    toast.error(getUserErrorMessage(err, '获取待领取列表失败'))
   } finally {
     loading.value = false
   }
@@ -160,7 +160,7 @@ async function handleConfirmClaim() {
     toast.success('领取成功，已存入「我的订单」')
     await loadGrants()
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '领取失败')
+    toast.error(getUserErrorMessage(err, '领取失败'))
   } finally {
     claiming.value = false
   }
@@ -176,10 +176,10 @@ async function downloadAttachment(orderId: number, fileId: number) {
     if (res.code === 200 && res.data) {
       window.open(res.data, '_blank', 'noopener,noreferrer')
     } else {
-      toast.error(res.message || '获取下载链接失败')
+      toast.error(getUserErrorMessage(res.message, '获取下载链接失败'))
     }
-  } catch {
-    toast.error('获取下载链接失败')
+  } catch (err) {
+    toast.error(getUserErrorMessage(err, '获取下载链接失败'))
   } finally {
     downloadingFileId.value = null
   }
@@ -339,7 +339,7 @@ onMounted(() => {
           </template>
           <template #extra>
             <span class="text-xs text-muted-foreground">
-              在支持自动发礼的主播直播间上舰，或主播向你的 UID 定向发放礼物后，会直接出现在这里。
+              在支持自动发礼的主播直播间上舰，或主播向你的账号定向发放礼物后，会直接出现在这里。
             </span>
           </template>
         </Empty>
@@ -489,7 +489,7 @@ onMounted(() => {
                 size="xs"
                 @click="router.push({ name: 'bili-user-orders', query: item.orderId ? { orderId: String(item.orderId) } : undefined })"
               >
-                查看订单 #{{ item.orderId }}
+                {{ item.orderId ? `查看订单 #${item.orderId}` : '查看订单' }}
               </Button>
             </div>
           </div>
@@ -739,7 +739,7 @@ onMounted(() => {
             class="space-y-1.5"
           >
             <div class="flex-between">
-              <span class="font-medium text-foreground">专属兑换码 / 卡密</span>
+              <span class="font-medium text-foreground">专属兑换码</span>
               <Button
                 variant="ghost"
                 size="xs"

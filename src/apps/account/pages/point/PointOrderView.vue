@@ -15,7 +15,7 @@ import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { toast } from '@/shared/utils'
+import { formatUserError, toast } from '@/shared/utils'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 const emit = defineEmits<{ dataLoaded: [] }>()
@@ -73,7 +73,7 @@ const stats = computed(() => [
     tone: 'warning' as const,
   },
   {
-    label: '服务进行中',
+    label: '进行中',
     value: orders.value.filter((item) => item.status === PointOrderStatus.InProgress).length,
     tone: 'info' as const,
   },
@@ -121,7 +121,7 @@ async function loadOrders(force = false) {
     await promise
   } catch (error) {
     if (currentGeneration === generation) {
-      toast.error(error instanceof Error ? error.message : `获取订单失败: ${error}`)
+      toast.error(formatUserError('获取订单失败', error))
     }
   } finally {
     if (request?.promise === promise) {
@@ -283,8 +283,8 @@ watch(
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">全部类型</SelectItem>
-                  <SelectItem :value="String(GoodsTypes.Physical)">实体礼物</SelectItem>
-                  <SelectItem :value="String(GoodsTypes.Virtual)">虚拟物品</SelectItem>
+                  <SelectItem :value="String(GoodsTypes.Physical)">实物</SelectItem>
+                  <SelectItem :value="String(GoodsTypes.Virtual)">虚拟</SelectItem>
                   <SelectItem :value="String(GoodsTypes.Service)">服务</SelectItem>
                 </SelectContent>
               </Select>
@@ -297,7 +297,7 @@ watch(
                   <SelectItem value="all">全部状态</SelectItem>
                   <SelectItem :value="String(PointOrderStatus.Pending)">待处理</SelectItem>
                   <SelectItem :value="String(PointOrderStatus.Shipped)">已发货</SelectItem>
-                  <SelectItem :value="String(PointOrderStatus.InProgress)">服务进行中</SelectItem>
+                  <SelectItem :value="String(PointOrderStatus.InProgress)">进行中</SelectItem>
                   <SelectItem :value="String(PointOrderStatus.Rejected)">已拒绝</SelectItem>
                   <SelectItem :value="String(PointOrderStatus.Cancelled)">已取消</SelectItem>
                   <SelectItem :value="String(PointOrderStatus.Completed)">已完成</SelectItem>

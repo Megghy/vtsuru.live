@@ -7,7 +7,7 @@ import router from '@/app/router'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Input } from '@/shared/ui/input'
-import { toast } from '@/shared/utils'
+import { getUserErrorMessage, toast } from '@/shared/utils'
 
 import '@/apps/web/styles/web-page.css'
 
@@ -26,7 +26,7 @@ function changePassword() {
     return
   }
   if (!key.value) {
-    toast.error('链接无效：缺少 key')
+    toast.error('重置链接无效或已失效，请重新申请。')
     return
   }
   isLoading.value = true
@@ -39,12 +39,12 @@ function changePassword() {
         toast.success('密码已修改')
         router.push({ name: 'manage-index' })
       } else {
-        toast.error(data.message || '修改失败')
+        toast.error(getUserErrorMessage(data.message, '修改密码失败，请稍后重试'))
       }
     })
     .catch((err) => {
       console.error(err)
-      toast.error('发生错误')
+      toast.error(getUserErrorMessage(err, '修改密码失败，请稍后重试'))
     })
     .finally(() => {
       isLoading.value = false

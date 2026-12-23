@@ -61,7 +61,7 @@ const topSessions = computed(() => {
           :is="MoneyHand24Regular"
           class="h-4 w-4 text-amber-500"
         />
-        <span>{{ summary.titlePrefix }}收入结构与变现盘面</span>
+        <span>{{ summary.titlePrefix }}收入结构</span>
       </div>
 
       <div class="space-y-2">
@@ -224,7 +224,7 @@ const topSessions = computed(() => {
           :is="Grid24Regular"
           class="h-4 w-4 text-brand"
         />
-        <span>{{ summary.titlePrefix }}直播分区效能</span>
+        <span>{{ summary.titlePrefix }}分区表现</span>
       </div>
 
       <div

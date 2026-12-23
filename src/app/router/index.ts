@@ -23,14 +23,14 @@ const routes: Array<RouteRecordRaw> = [
     path: '/live',
     name: 'live-directory',
     component: async () => import('@/apps/web/pages/LiveDirectoryView.vue'),
-    meta: { title: '正在直播' },
+    meta: { title: '直播与关注' },
   },
   {
     path: '/',
     name: 'index',
     component: async () => import('@/apps/web/pages/IndexView.vue'),
     meta: {
-      title: 'B站主播工具与互动工作台',
+      title: 'B 站主播工具与互动工作台',
     },
   },
   {
@@ -165,7 +165,7 @@ const routes: Array<RouteRecordRaw> = [
     name: 'bili-auth',
     component: async () => import('@/apps/web/pages/auth/BiliAuthView.vue'),
     meta: {
-      title: 'Bilibili 账户认证',
+      title: 'B 站账户认证',
     },
   },
   {

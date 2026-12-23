@@ -6,6 +6,7 @@ import { toast } from 'vue-sonner'
 import type { ExternalToast } from 'vue-sonner'
 
 export { toast } from 'vue-sonner'
+export { formatUserError, getUserErrorMessage } from './userError'
 
 import { ThemeType } from '@/api/client-types'
 import type { ResponseSongModel } from '@/api/generated/model'

@@ -40,7 +40,7 @@ const emit = defineEmits<{
         <span>当前视频</span>
         <strong class="text-foreground">{{ sequenceIndex + 1 }} / {{ acceptedVideos.length }}</strong>
       </div>
-      <span class="sequence-tip text-[11px] hidden sm:inline">左右方向键切换 / 空格键打开播放</span>
+      <span class="sequence-tip text-[11px] hidden sm:inline">← 上一个 · → / 空格 打开播放并继续</span>
     </div>
 
     <VideoCollectResultCard

@@ -69,7 +69,7 @@ vi.mock('@/shared/storage/persist', () => ({
 }))
 
 vi.mock('@/domains/danmaku/useOBSNotification', () => ({
-  useOBSNotification: () => ({ publish: mockObsPublish }),
+  useOBSNotification: () => ({ publish: mockObsPublish, recordLocal: vi.fn() }),
 }))
 
 vi.mock('@/domains/danmaku/useDanmakuClient', () => ({

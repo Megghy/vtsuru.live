@@ -10,6 +10,7 @@ import { GoodsTypes, PointOrderStatus, type ResponsePointOrder2OwnerModel } from
 import { fetchOwnerOrders, updateOrdersStatus } from '@/api/point-orders'
 import { updateOwnerServiceOrder } from '@/api/point-service'
 import { CURRENT_HOST } from '@/shared/config'
+import { getUserErrorMessage } from '@/shared/utils'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Popconfirm } from '@/shared/ui/popconfirm'
@@ -60,7 +61,7 @@ async function refresh(silent = false) {
     ui.pendingRedeemCount = pendingOrders.value.length
   } catch (err) {
     if (!silent) {
-      toast.error(err instanceof Error ? err.message : '拉取积分订单失败')
+      toast.error(getUserErrorMessage(err, '拉取积分订单失败'))
     }
   } finally {
     loading.value = false
@@ -83,7 +84,7 @@ async function handleAction(order: ResponsePointOrder2OwnerModel, status: PointO
     toast.success(`订单已更新为「${STATUS_LABELS[status] ?? '已处理'}」`)
     await refresh(true)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '操作失败')
+    toast.error(getUserErrorMessage(err, '操作失败'))
   } finally {
     busyId.value = null
   }
@@ -158,14 +159,14 @@ onMounted(() => {
             />
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-1 flex-wrap">
-                <span class="font-semibold text-foreground truncate">{{ order.goods?.name || '未知商品' }}</span>
+                <span class="font-semibold text-foreground truncate">{{ order.goods?.name || '未知礼物' }}</span>
                 <span class="text-[11px] text-muted-foreground tabular-nums">×{{ order.count }}</span>
                 <Badge
                   variant="secondary"
                   size="xs"
                   class="text-[10px]"
                 >
-                  {{ TYPE_LABELS[order.type] ?? '商品' }}
+                  {{ TYPE_LABELS[order.type] ?? '礼物' }}
                 </Badge>
                 <Badge
                   :variant="
@@ -178,7 +179,7 @@ onMounted(() => {
                   size="xs"
                   class="ml-auto text-[10px]"
                 >
-                  {{ STATUS_LABELS[order.status] ?? order.status }}
+                  {{ STATUS_LABELS[order.status] ?? '未知状态' }}
                 </Badge>
               </div>
               <div class="text-[11px] text-muted-foreground flex items-center gap-1.5 mt-0.5 truncate">
@@ -267,7 +268,7 @@ onMounted(() => {
                 @click="handleAction(order, PointOrderStatus.Completed)"
               >
                 <PackageCheck class="size-3" />
-                核销完成
+                完成核销
               </Button>
               <Popconfirm
                 v-if="order.status === PointOrderStatus.Pending"

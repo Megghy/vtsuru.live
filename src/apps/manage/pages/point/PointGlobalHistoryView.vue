@@ -17,7 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { objectsToCSV, toast } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage, objectsToCSV, toast } from '@/shared/utils'
 
 type QuickRange = 'all' | 'today' | '7d' | '30d'
 
@@ -117,7 +117,7 @@ async function loadHistories() {
     }
   } catch (err) {
     if (seq === requestSeq) {
-      toast.error(`加载积分流水失败: ${err instanceof Error ? err.message : String(err)}`)
+      toast.error(formatUserError('加载积分流水失败', err))
     }
   } finally {
     if (seq === requestSeq) {
@@ -132,7 +132,7 @@ function getSourceMeta(from: PointFrom) {
     case PointFrom.Danmaku:
       return { label: '直播互动', variant: 'secondary' as const }
     case PointFrom.Manual:
-      return { label: '手动/结算', variant: 'outline' as const }
+      return { label: '手动发放 / 退分', variant: 'outline' as const }
     case PointFrom.Use:
       return { label: '积分消耗', variant: 'destructive' as const }
     case PointFrom.CheckIn:
@@ -185,7 +185,7 @@ async function exportHistoriesCsv() {
     )
     toast.success(`已导出 ${allItems.length} 条积分流水`)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '导出流水失败')
+    toast.error(getUserErrorMessage(err, '导出流水失败'))
   } finally {
     isExporting.value = false
   }
@@ -257,7 +257,7 @@ onMounted(() => {
             <SelectItem :value="String(PointFrom.CheckIn)">每日签到</SelectItem>
             <SelectItem :value="String(PointFrom.DailyFirstInteraction)">首次互动</SelectItem>
             <SelectItem :value="String(PointFrom.Use)">积分消耗</SelectItem>
-            <SelectItem :value="String(PointFrom.Manual)">手动/结算</SelectItem>
+            <SelectItem :value="String(PointFrom.Manual)">手动发放 / 退分</SelectItem>
           </SelectContent>
         </Select>
 

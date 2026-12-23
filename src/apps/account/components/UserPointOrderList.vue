@@ -49,7 +49,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tag } from '@/shared/ui/tag'
 import { Textarea } from '@/shared/ui/textarea'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
-import { copyToClipboard, toast } from '@/shared/utils'
+import { copyToClipboard, getUserErrorMessage, toast } from '@/shared/utils'
 
 const props = defineProps<{
   orders: ResponsePointOrder2UserModel[]
@@ -78,7 +78,7 @@ const statusMeta: Record<
   PointOrderStatus,
   { label: string; type: 'default' | 'warning' | 'info' | 'success' | 'error'; icon: Component }
 > = {
-  [PointOrderStatus.Pending]: { label: '等待发货', type: 'warning', icon: Timer24Regular },
+  [PointOrderStatus.Pending]: { label: '待处理', type: 'warning', icon: Timer24Regular },
   [PointOrderStatus.Shipped]: { label: '已发货', type: 'info', icon: VehicleTruck24Regular },
   [PointOrderStatus.Completed]: { label: '已完成', type: 'success', icon: CheckmarkCircle24Regular },
   [PointOrderStatus.InProgress]: { label: '进行中', type: 'info', icon: ArrowSync24Regular },
@@ -200,7 +200,7 @@ async function submitCancelOrder() {
     showCancelDialog.value = false
     toast.success('订单已取消，积分已退回')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '取消订单失败')
+    toast.error(getUserErrorMessage(err, '取消订单失败'))
   } finally {
     actionLoading.value = false
   }
@@ -228,7 +228,7 @@ async function submitUpdateAddress() {
     showAddressDialog.value = false
     toast.success('收货地址已更新')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '修改地址失败')
+    toast.error(getUserErrorMessage(err, '修改地址失败'))
   } finally {
     actionLoading.value = false
   }
@@ -253,7 +253,7 @@ async function submitConfirmReceipt(target?: ResponsePointOrder2UserModel) {
     emit('updated', res.data)
     toast.success('已确认收货')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '确认收货失败')
+    toast.error(getUserErrorMessage(err, '确认收货失败'))
   } finally {
     actionLoading.value = false
   }
@@ -369,10 +369,10 @@ function getInlineVirtualCopyText(order: ResponsePointOrder2UserModel): string {
                   <button
                     type="button"
                     class="inline-flex items-center gap-0.5 text-primary hover:underline cursor-pointer shrink-0"
-                    @click.stop="copyToClipboard(getInlineVirtualCopyText(row), extractOrderVirtualKeys(row).length ? '已复制卡密' : '已复制虚拟内容')"
+                    @click.stop="copyToClipboard(getInlineVirtualCopyText(row), extractOrderVirtualKeys(row).length ? '已复制兑换码' : '已复制虚拟内容')"
                   >
                     <Copy class="size-3" />
-                    {{ extractOrderVirtualKeys(row).length ? '复制卡密' : '复制内容' }}
+                    {{ extractOrderVirtualKeys(row).length ? '复制兑换码' : '复制内容' }}
                   </button>
                 </div>
               </div>
@@ -621,7 +621,7 @@ function getInlineVirtualCopyText(order: ResponsePointOrder2UserModel): string {
                       v-if="item.assignedVirtualKeys?.length"
                       class="text-emerald-600 dark:text-emerald-400 text-[11px]"
                     >
-                      已分配 {{ item.assignedVirtualKeys.length }} 个密钥
+                      已分配 {{ item.assignedVirtualKeys.length }} 个兑换码
                     </span>
                   </div>
                 </div>
@@ -635,14 +635,14 @@ function getInlineVirtualCopyText(order: ResponsePointOrder2UserModel): string {
               <div class="flex items-center gap-2">
                 <span class="text-xs font-semibold text-muted-foreground inline-flex items-center gap-1">
                   <KeyRound class="size-3.5 text-emerald-600 dark:text-emerald-400" />
-                  专属兑换码 / 卡密（{{ detailVirtualKeys.length }}）
+                  专属兑换码（{{ detailVirtualKeys.length }}）
                 </span>
                 <Separator class="flex-1" />
                 <Button
                   size="xs"
                   variant="ghost"
                   class="gap-1"
-                  @click="copyToClipboard(detailVirtualKeys.join('\n'), '已复制全部卡密')"
+                  @click="copyToClipboard(detailVirtualKeys.join('\n'), '已复制全部兑换码')"
                 >
                   <Copy class="size-3" />
                   复制全部
@@ -659,7 +659,7 @@ function getInlineVirtualCopyText(order: ResponsePointOrder2UserModel): string {
                     size="xs"
                     variant="outline"
                     class="gap-1 shrink-0"
-                    @click="copyToClipboard(keyText, '已复制卡密')"
+                    @click="copyToClipboard(keyText, '已复制兑换码')"
                   >
                     <Copy class="size-3" />
                     复制
@@ -707,7 +707,7 @@ function getInlineVirtualCopyText(order: ResponsePointOrder2UserModel): string {
                 v-if="detail.privateAttachments?.length"
                 class="space-y-1.5 pt-1"
               >
-                <div class="text-xs font-medium text-muted-foreground">私有附件（点击签发 15 分钟有效下载链接）</div>
+                <div class="text-xs font-medium text-muted-foreground">专属附件（下载链接 15 分钟内有效）</div>
                 <div
                   v-for="file in detail.privateAttachments"
                   :key="file.id"
@@ -825,7 +825,7 @@ function getInlineVirtualCopyText(order: ResponsePointOrder2UserModel): string {
           :disabled="actionLoading"
           @click="openCancelDialog"
         >
-          取消订单并退分
+          取消订单
         </Button>
         <Popconfirm
           v-if="canBuyerConfirmReceipt"
@@ -858,7 +858,7 @@ function getInlineVirtualCopyText(order: ResponsePointOrder2UserModel): string {
       </DialogHeader>
       <div class="space-y-2 text-xs">
         <p class="text-muted-foreground m-0">
-          取消后将立即退回 <strong class="text-foreground font-mono">{{ detail?.point ?? 0 }}</strong> 积分并恢复商品库存，该操作不可撤销。
+          取消后将立即退回 <strong class="text-foreground font-mono">{{ detail?.point ?? 0 }}</strong> 积分并恢复礼物库存，该操作不可撤销。
         </p>
         <Input
           v-model="cancelReason"
@@ -879,7 +879,7 @@ function getInlineVirtualCopyText(order: ResponsePointOrder2UserModel): string {
           :loading="actionLoading"
           @click="submitCancelOrder"
         >
-          确认取消并退分
+          确认取消
         </Button>
       </DialogFooter>
     </DialogContent>

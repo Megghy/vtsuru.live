@@ -11,7 +11,7 @@ import VideoCollectInfoCard from '@/apps/user/components/VideoCollectInfoCard.vu
 import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Empty } from '@/shared/ui/empty'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, useMessage } from '@/shared/utils'
 
 const props = defineProps<{
   userInfo: ResponseUserInfo
@@ -34,11 +34,11 @@ async function get() {
     if (data.code === 200) {
       videoTables.value = data.data ?? []
     } else {
-      message.error(`获取失败: ${data.message}`)
+      message.error(formatUserError('加载征集列表失败', data.message))
     }
   } catch (err) {
     console.error(err)
-    message.error('获取失败')
+    message.error(formatUserError('加载征集列表失败', err))
   } finally {
     isLoading.value = false
   }

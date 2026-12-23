@@ -44,8 +44,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { useMessage } from '@/shared/utils'
-import { GuidUtils } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage, GuidUtils, useMessage } from '@/shared/utils'
 
 interface GuardMemberModel {
   guardOUId: string
@@ -198,11 +197,11 @@ async function get(currentOffset: number, currentLimit: number) {
     if (data.code == 200) {
       return data.data
     } else {
-      message.error(`获取数据失败: ${data.message}`)
+      message.error(formatUserError('获取数据失败', data.message))
       return []
     }
   } catch (err) {
-    message.error(`获取数据失败: ${(err as Error).message}`)
+    message.error(formatUserError('获取数据失败', err))
     return []
   }
 }
@@ -286,13 +285,13 @@ async function addManualGuard() {
 
   const uname = manualGuardUname.value.trim()
   if (!uname) {
-    message.error('uname 不能为空')
+    message.error('请填写用户名')
     return
   }
 
   const userKey = manualGuardUserKey.value.trim()
   if (!userKey) {
-    message.error('请填写 uid 或 ouid')
+    message.error('请填写 UID 或开放平台标识')
     return
   }
 
@@ -303,18 +302,18 @@ async function addManualGuard() {
     if ('uid' in parsed) uid = parsed.uid
     if ('ouid' in parsed) ouid = parsed.ouid
   } catch (e) {
-    message.error((e as Error).message)
+    message.error(getUserErrorMessage(e, '用户标识格式无效'))
     return
   }
 
   if (!uid && !ouid) {
-    message.error('请填写 uid 或 ouid')
+    message.error('请填写 UID 或开放平台标识')
     return
   }
 
   const num = manualGuardNum.value ?? 1
   if (num <= 0) {
-    message.error('num 必须大于 0')
+    message.error('数量须大于 0')
     return
   }
 
@@ -331,14 +330,14 @@ async function addManualGuard() {
       price: manualGuardPrice.value ?? undefined,
     })
     if (resp.code !== 200) {
-      message.error(`添加失败: ${resp.message}`)
+      message.error(formatUserError('添加失败', resp.message))
       return
     }
 
     message.success('已添加')
     await fetchData(true)
   } catch (e) {
-    message.error(`添加失败: ${(e as Error).message}`)
+    message.error(formatUserError('添加失败', e))
   } finally {
     manualGuardLoading.value = false
   }
@@ -346,7 +345,7 @@ async function addManualGuard() {
 
 async function deleteGuardEvent(item: EventModel) {
   if (!item.id) {
-    message.error('无法删除：缺少 id')
+    message.error('无法删除该记录')
     return
   }
   const ok = await run(() => postApiEventGuardDelete({ id: item.id! }), {
@@ -453,13 +452,13 @@ async function loadGuardList() {
     if (listResponse.code === 200) {
       guardList.value = listResponse.data
     } else {
-      message.error(`加载舰长列表失败: ${listResponse.message}`)
+      message.error(formatUserError('加载舰长列表失败', listResponse.message))
     }
 
     if (statsResponse.code === 200) {
       guardStats.value = statsResponse.data
     } else {
-      message.error(`加载舰长统计失败: ${statsResponse.message}`)
+      message.error(formatUserError('加载舰长统计失败', statsResponse.message))
     }
   } catch (err) {
     message.error('加载舰长数据失败')
@@ -479,7 +478,7 @@ function onTabChange(value: string | number) {
 <template>
   <div class="space-y-4 w-full">
     <ManagePageHeader
-      title="舰长和 SC 事件"
+      title="上舰与 SC 记录"
       subtitle="事件流水记录、导出与在籍舰长明细"
     />
 
@@ -490,15 +489,9 @@ function onTabChange(value: string | number) {
       v-if="!accountInfo?.isBiliVerified"
       class="p-6 space-y-4"
     >
-      <div class="space-y-3">
-        <div class="font-semibold text-sm text-foreground">这是什么？</div>
+      <div class="space-y-2">
         <p class="text-xs text-muted-foreground leading-relaxed">
-          可以查看曾经收到的 Superchat 以及上舰记录，并导出为 CSV / JSON 表格。
-        </p>
-
-        <div class="font-semibold text-sm text-foreground pt-2">可以直接使用吗？</div>
-        <p class="text-xs text-muted-foreground leading-relaxed">
-          绑定 B 站身份码后，开启桌面客户端即可持续记录 SC 与上舰事件。
+          绑定 B 站身份码并开启桌面客户端后，可在此查看与导出 Superchat 和上舰记录（支持 CSV / JSON）。
         </p>
       </div>
 
@@ -1087,7 +1080,7 @@ function onTabChange(value: string | number) {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>OUID / 账号</TableHead>
+                      <TableHead>OUID / UID</TableHead>
                       <TableHead>用户名</TableHead>
                       <TableHead>等级</TableHead>
                       <TableHead class="text-right"> 陪伴天数 </TableHead>

@@ -63,9 +63,9 @@ const router = useRouter()
           <Button
             size="xs"
             class="gap-1"
-            @click="router.push({ name: isLoggedIn ? 'manage-feedback' : 'login', query: isLoggedIn ? undefined : { redirect: '/manage/feedback' } })"
+            @click="router.push({ name: 'manage-feedback' })"
           >
-            <span>{{ isLoggedIn ? '工作台' : '登录' }}</span>
+            <span>{{ isLoggedIn ? '主播后台' : '登录' }}</span>
             <ArrowUpRight class="size-3.5" />
           </Button>
         </div>

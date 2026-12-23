@@ -37,7 +37,7 @@ import { Checkbox } from '@/shared/ui/checkbox'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
 import { Input } from '@/shared/ui/input'
 import { Textarea } from '@/shared/ui/textarea'
-import { copyToClipboard, useMessage } from '@/shared/utils'
+import { copyToClipboard, getUserErrorMessage, useMessage } from '@/shared/utils'
 
 import { avatarUrl, formatClock, formatPrice, formatRelative } from '../../core/format'
 import { userKeyOf } from '../../core/types'
@@ -205,7 +205,7 @@ async function handleBiliBan(hours: number) {
     message.success(`已禁言 ${e.uname || e.uid}（${hours === -1 ? '永久' : `${hours}小时`}）`)
     close()
   } catch (err) {
-    message.error(err instanceof Error ? err.message : '直播间禁言失败')
+    message.error(getUserErrorMessage(err, '直播间禁言失败'))
   }
 }
 
@@ -219,7 +219,7 @@ async function handleBiliAddAdmin() {
     message.success(`已将 ${e.uname || e.uid} 设为房管`)
     close()
   } catch (err) {
-    message.error(err instanceof Error ? err.message : '任命房管失败')
+    message.error(getUserErrorMessage(err, '任命房管失败'))
   }
 }
 

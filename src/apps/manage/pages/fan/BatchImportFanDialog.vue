@@ -28,6 +28,7 @@ import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
+import { formatUserError } from '@/shared/utils'
 
 defineProps<{
   open: boolean
@@ -194,7 +195,7 @@ async function parseFile(file: File) {
     }
 
     if (idx.uId === -1 && idx.displayName === -1 && idx.nickname === -1) {
-      toast.error('未识别到「B站UID」「B站昵称」或「称呼」列，请检查表头或调整列映射')
+      toast.error('未识别到「B 站 UID」「B 站昵称」或「称呼」列，请检查表头或调整列映射')
       return
     }
 
@@ -245,14 +246,14 @@ async function parseFile(file: File) {
       toast.warning('未解析到有效数据行')
     }
   } catch (err) {
-    toast.error(`解析文件失败：${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('解析文件失败', err))
   }
 }
 
 function downloadTemplate() {
   const bom = new Uint8Array([0xef, 0xbb, 0xbf])
   const csv = [
-    'B站UID,B站昵称,称呼,生日,关系阶段,重点关注,标签,喜好,忌讳,备注',
+    'B 站 UID,B 站昵称,称呼,生日,关系阶段,重点关注,标签,喜好,忌讳,备注',
     '10021741,小云,云宝,03-14,核心老粉,是,歌势/常驻,古风/抒情,勿提旧事,每周五都会来',
   ].join('\n')
   saveAs(new Blob([bom, new TextEncoder().encode(csv)], { type: 'text/csv;charset=utf-8;' }), '粉丝档案导入模板.csv')
@@ -300,7 +301,7 @@ async function handleImport() {
     parsedRows.value = []
     selectedFile.value = null
   } catch (err) {
-    toast.error(`导入失败：${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('导入失败', err))
   } finally {
     importing.value = false
   }
@@ -370,13 +371,13 @@ async function handleImport() {
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
             <FormField
-              label="B站UID"
+              label="B 站 UID"
               class="min-w-0"
             >
               <Input v-model="columnMappings.uId" />
             </FormField>
             <FormField
-              label="B站昵称"
+              label="B 站昵称"
               class="min-w-0"
             >
               <Input v-model="columnMappings.displayName" />

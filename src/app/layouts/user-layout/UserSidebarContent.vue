@@ -265,7 +265,7 @@ const emit = defineEmits<{ openFanCard: []; followChanged: [] }>()
             target="_blank"
             class="text-primary hover:underline text-[11px]"
           >
-            工单反馈
+            工单与反馈
           </a>
           <span class="opacity-40">·</span>
           <a

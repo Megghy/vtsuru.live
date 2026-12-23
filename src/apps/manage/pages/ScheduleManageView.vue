@@ -35,7 +35,7 @@ import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, useMessage } from '@/shared/utils'
 
 import ScheduleWeekDialogs from './schedule-manage/ScheduleWeekDialogs.vue'
 import { createEmptyWeek, getAllWeeks, normalizeWeek } from './schedule-manage/scheduleWeekModel'
@@ -84,7 +84,7 @@ async function get() {
     if (data.code !== 200) throw new Error(data.message || '加载失败')
     schedules.value = sortSchedules((data.data ?? []).map((week) => normalizeWeek(week)))
   } catch (error) {
-    message.error(error instanceof Error ? `加载失败: ${error.message}` : '加载失败')
+    message.error(formatUserError('加载失败', error))
     throw error
   } finally {
     isLoading.value = false
@@ -163,7 +163,7 @@ onUnmounted(() => {
       :function-type="FunctionTypes.Schedule"
       :links="[
         { label: '日程表展示页链接', value: schedulePageUrl, openable: true },
-        { label: '订阅链接', value: scheduleSubscribeUrl, description: '通过订阅链接可以订阅日程表到日历软件中' },
+        { label: '订阅链接', value: scheduleSubscribeUrl, description: '可导入日历应用自动更新' },
       ]"
     >
       <template #action>
@@ -196,7 +196,7 @@ onUnmounted(() => {
             variant="outline"
             @click="showTemplateModal = true"
           >
-            修改模板
+            展示模板
           </Button>
           <Button
             size="xs"
@@ -390,7 +390,7 @@ onUnmounted(() => {
             <Button variant="outline" @click="showTemplateModal = true">切换模板</Button>
           </div>
           <DialogDescription class="text-xs">
-            直接复用当前选定的公开展示模板渲染，可在上方切换周次并一键保存 2x 高清 PNG 图片
+            使用当前展示模板生成 PNG 海报，切换周次后可直接保存。
           </DialogDescription>
         </DialogHeader>
         <div class="flex-1 min-h-0 overflow-y-auto scrollbar-thin rounded border border-border/60 p-2 bg-muted/20">

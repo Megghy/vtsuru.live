@@ -41,7 +41,7 @@ import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { getApiBaseUrl } from '@/shared/config'
-import { copyToClipboard } from '@/shared/utils'
+import { copyToClipboard, getUserErrorMessage } from '@/shared/utils'
 
 const DEFAULT_API_KEY_SCOPES: ApiKeyScopeDefinition[] = [
   { scope: 'read:profile', label: '读取资料', description: '读取本人账号与主播资料', category: 'read' },
@@ -93,7 +93,7 @@ async function loadKeys() {
       availableScopes.value = res.availableScopes
     }
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '加载 API Key 列表失败')
+    toast.error(getUserErrorMessage(err, '加载 API Key 列表失败'))
   } finally {
     loading.value = false
   }
@@ -156,7 +156,7 @@ async function handleCreate() {
     createdSecretOpen.value = true
     toast.success('已创建 API Key')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '创建 API Key 失败')
+    toast.error(getUserErrorMessage(err, '创建 API Key 失败'))
   } finally {
     creating.value = false
   }
@@ -170,7 +170,7 @@ async function handleRevoke(item: ApiKeyItem) {
     item.revokedAt = Date.now()
     toast.success(`已吊销 ${item.name}`)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '吊销 API Key 失败')
+    toast.error(getUserErrorMessage(err, '吊销 API Key 失败'))
   } finally {
     revokingId.value = null
   }
@@ -333,7 +333,7 @@ function keyStatus(item: ApiKeyItem) {
               <Input
                 v-model="keyName"
                 maxlength="40"
-                placeholder="例如 OpenClaw 助手 / 场记脚本"
+                placeholder="例如 直播助手 / 场记脚本"
               />
             </FormField>
 

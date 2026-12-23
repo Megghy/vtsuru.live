@@ -17,7 +17,7 @@ import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover'
 import { ScrollArea } from '@/shared/ui/scroll-area'
-import { useMessage } from '@/shared/utils'
+import { getUserErrorMessage, useMessage } from '@/shared/utils'
 import { NavigateToNewTab } from '@/shared/utils'
 import { useNotificationStore } from '@/domains/notifications/useNotificationStore'
 
@@ -52,7 +52,7 @@ async function refreshLatest() {
     await notificationStore.refreshUnread()
     await notificationStore.refreshLatest(0, 20, false)
   } catch (err) {
-    message.error(err instanceof Error ? err.message : '加载通知失败')
+    message.error(getUserErrorMessage(err, '加载通知失败'))
   } finally {
     loading.value = false
   }
@@ -72,7 +72,7 @@ async function markAllRead() {
   try {
     await notificationStore.markRead(ids)
   } catch (err) {
-    message.error(err instanceof Error ? err.message : '操作失败')
+    message.error(getUserErrorMessage(err, '操作失败'))
   } finally {
     markingAllRead.value = false
   }
@@ -82,7 +82,7 @@ async function markRead(id: string) {
   try {
     await notificationStore.markRead([id])
   } catch (err) {
-    message.error(err instanceof Error ? err.message : '操作失败')
+    message.error(getUserErrorMessage(err, '操作失败'))
   }
 }
 
@@ -103,7 +103,7 @@ async function acceptOrgInvite(item: any) {
     message.success(`已处理邀请：${resp.data.orgName}`)
     if (type === 'member') router.push({ name: 'org-detail', params: { orgId: resp.data.orgId } })
   } catch (err) {
-    message.error(err instanceof Error ? err.message : '操作失败')
+    message.error(getUserErrorMessage(err, '操作失败'))
   }
 }
 
@@ -123,7 +123,7 @@ async function rejectOrgInvite(item: any) {
     popoverOpen.value = false
     message.success(type === 'member' ? `已拒绝加入：${resp.data.orgName}` : `已拒绝授权：${resp.data.orgName}`)
   } catch (err) {
-    message.error(err instanceof Error ? err.message : '操作失败')
+    message.error(getUserErrorMessage(err, '操作失败'))
   }
 }
 
@@ -145,7 +145,7 @@ async function openNotif(item: any) {
     popoverOpen.value = false
     await router.push(openUrl)
   } catch (err) {
-    message.error(err instanceof Error ? err.message : '打开失败')
+    message.error(getUserErrorMessage(err, '打开失败'))
   }
 }
 

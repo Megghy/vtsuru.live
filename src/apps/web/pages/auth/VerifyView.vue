@@ -13,6 +13,7 @@ import { cookie } from '@/api/auth'
 import { getApiAccountVerify } from '@/api/generated/account/account'
 import { Button } from '@/shared/ui/button'
 import { Spin } from '@/shared/ui/spin'
+import { getUserErrorMessage } from '@/shared/utils'
 
 type Phase = 'checking' | 'success' | 'need-login' | 'error'
 const PHASES = new Set<Phase>(['checking', 'success', 'need-login', 'error'])
@@ -87,10 +88,10 @@ async function verify() {
       return
     }
     phase.value = 'error'
-    detail.value = data.message || '链接无效或已过期，请回到后台重新发送验证邮件。'
+    detail.value = getUserErrorMessage(data.message, '链接无效或已过期，请回到后台重新发送验证邮件。')
   } catch (error) {
     phase.value = 'error'
-    detail.value = error instanceof Error ? error.message : '验证失败，请稍后重试'
+    detail.value = getUserErrorMessage(error, '验证失败，请稍后重试')
   }
 }
 

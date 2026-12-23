@@ -17,6 +17,7 @@ import { useRouter } from 'vue-router'
 
 import { getReadyComponentsCount } from '@/apps/obs-store/registry'
 import { useObsStoreNavigation } from '@/apps/obs-store/useObsStoreNavigation'
+import { BLOCK_TYPES } from '@/domains/user-page/block/schemaTypes'
 import { Button } from '@/shared/ui/button'
 import { ImagePreview } from '@/shared/ui/image-preview'
 
@@ -111,7 +112,7 @@ const activeClientPreview = computed(
           三大核心模块，覆盖直播内外
         </h2>
         <p class="mt-2.5 text-sm leading-relaxed text-muted-foreground sm:text-base">
-          涵盖直播画面编排、个人主页搭建与本地桌面端支持，以下均为真实界面实景，点击画幅可放大查看。
+          涵盖直播画面编排、个人主页搭建与本地桌面端支持，以下均为真实界面实景。
         </p>
       </div>
 
@@ -222,7 +223,7 @@ const activeClientPreview = computed(
                   </button>
                 </div>
 
-                <span class="text-[11px] text-muted-foreground">真实界面实拍 · 点击可放大</span>
+                <span class="text-[11px] text-muted-foreground">真实界面实拍</span>
               </div>
 
               <div
@@ -298,7 +299,7 @@ const activeClientPreview = computed(
             >
               <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-muted/55 px-4 py-2.5">
                 <span class="text-xs font-semibold text-foreground">可视化主页编辑器实景</span>
-                <span class="text-[11px] text-muted-foreground">44 种积木 · Bento 网格 · 点击可放大</span>
+                <span class="text-[11px] text-muted-foreground">{{ BLOCK_TYPES.length }} 种积木 · Bento 网格</span>
               </div>
 
               <div class="relative overflow-hidden bg-inset">
@@ -349,7 +350,7 @@ const activeClientPreview = computed(
                 可视化个人主页装修
               </span>
               <span class="rounded-full bg-pink-500/12 px-2 py-0.5 text-[10px] font-semibold text-pink-600 dark:text-pink-400">
-                44 种积木区块
+                {{ BLOCK_TYPES.length }} 种积木区块
               </span>
             </div>
 
@@ -486,7 +487,7 @@ const activeClientPreview = computed(
                   target="_blank"
                   rel="noreferrer"
                 >
-                  逻辑代码
+                  前端源码
                 </a>
               </Button>
             </div>

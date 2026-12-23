@@ -8,6 +8,7 @@ import { SongPlatform } from '@/api/generated/model'
 import MusicRequestItem from '@/apps/open-live/components/request/MusicRequestItem.vue'
 import LiveActiveFocusCard from '@/apps/open-live/components/shared/LiveActiveFocusCard.vue'
 import LiveConsoleCockpit from '@/apps/open-live/components/shared/LiveConsoleCockpit.vue'
+import LiveFeedbackStrip from '@/apps/open-live/components/shared/LiveFeedbackStrip.vue'
 import LiveSideCard from '@/apps/open-live/components/shared/LiveSideCard.vue'
 import MusicLyricList from '@/domains/music/MusicLyricList.vue'
 import { getSongPlatformLabel } from '@/domains/music/resolvePlayableAudio'
@@ -176,11 +177,28 @@ function enqueueQuickSong(song: ResponseSongModel, playNow: boolean) {
     musicRequestStore.addWaitingMusic(info, { queueOnly: true })
   }
 }
+function clearCooldownByKey(userKey: string, userName?: string) {
+  musicRequestStore.clearCooldown(userKey)
+  message.success(userName ? `已解除 ${userName} 的点歌冷却` : '已解除点歌冷却')
+}
 </script>
 
 <template>
   <LiveConsoleCockpit>
     <template #main>
+      <LiveFeedbackStrip source="music-request">
+        <template #item-action="{ item }">
+          <Button
+            v-if="item.reasonCode === 'cooldown' && item.userKey && musicRequestStore.cooldownMap[item.userKey]"
+            size="xs"
+            variant="outline"
+            @click="clearCooldownByKey(item.userKey, item.userName)"
+          >
+            解除冷却
+          </Button>
+        </template>
+      </LiveFeedbackStrip>
+
       <LiveActiveFocusCard
         v-if="hasActivePlayback"
         :badge-label="isOrderPlayback ? '正在播放点歌' : '正在播放曲库'"
@@ -432,7 +450,7 @@ function enqueueQuickSong(song: ResponseSongModel, playNow: boolean) {
                   <AlertDialogHeader>
                     <AlertDialogTitle>清空全部待播点歌？</AlertDialogTitle>
                     <AlertDialogDescription>
-                      将清空当前队列中的 {{ musicRequestStore.waitingMusics.length }} 首待播点歌（清空后可通过底部提示撤销）。
+                      将清空当前队列中的 {{ musicRequestStore.waitingMusics.length }} 首待播点歌，清空后可撤销。
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>

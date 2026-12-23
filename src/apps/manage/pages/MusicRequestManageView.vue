@@ -28,6 +28,7 @@ import LiveConsolePageShell, {
   type LiveConsoleTabItem,
 } from '@/apps/open-live/components/shared/LiveConsolePageShell.vue'
 import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
+import { useOBSNotification } from '@/domains/danmaku/useOBSNotification'
 import { useMusicRequestProvider } from '@/domains/music/useMusicRequest'
 import { CURRENT_HOST } from '@/shared/config'
 import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
@@ -48,6 +49,19 @@ const message = useMessage()
 const accountInfo = useAccount()
 const danmakuClient = useDanmakuClient()
 const musicRequestStore = useMusicRequestProvider()
+const obsNotification = useOBSNotification()
+let stopFeedbackTracking: (() => void) | null = null
+
+function startFeedbackTracking() {
+  if (!stopFeedbackTracking) {
+    stopFeedbackTracking = obsNotification.trackHistory(['music-request'], () => accountInfo.value?.id)
+  }
+}
+
+function stopTrackingFeedback() {
+  stopFeedbackTracking?.()
+  stopFeedbackTracking = null
+}
 
 const activeMainTab = ref<'queue' | 'songlist' | 'history' | 'preview' | 'settings'>('queue')
 const obsPreviewMode = ref<'music-request' | 'music-request-lyric'>('music-request')
@@ -205,6 +219,7 @@ function syncListenerOnEnter() {
 
 onMounted(() => {
   isViewActive = true
+  startFeedbackTracking()
   void danmakuClient.initOpenlive()
   syncListenerOnEnter()
   void musicRequestStore.loadLibrary()
@@ -212,16 +227,19 @@ onMounted(() => {
 
 onActivated(() => {
   isViewActive = true
+  startFeedbackTracking()
   syncListenerOnEnter()
   void musicRequestStore.loadLibrary()
 })
 
 onDeactivated(() => {
   isViewActive = false
+  stopTrackingFeedback()
 })
 
 onUnmounted(() => {
   isViewActive = false
+  stopTrackingFeedback()
 })
 </script>
 
@@ -336,7 +354,7 @@ onUnmounted(() => {
                 musicRequestStore.desktopClientMusicStatus.currentTitle
                   ? `（正在播放：${musicRequestStore.desktopClientMusicStatus.currentTitle}）`
                   : ''
-              }}，网页端已自动暂停监听与播放以避免双端重复出声；规则与曲库编辑仍可实时同步。
+              }}，网页端已自动暂停监听与播放以避免重复播放，规则与曲库仍可正常编辑。
             </AlertDescription>
           </div>
           <Button
@@ -416,7 +434,7 @@ onUnmounted(() => {
           <ObsLyricContentEditor v-model="config.content" />
         </template>
 
-        <template #default="{ config, demoMode }">
+        <template #default="{ config, demoMode, previewFeedback }">
           <MusicRequestLyricOBS
             v-if="obsPreviewMode === 'music-request-lyric'"
             :id="accountInfo?.id"
@@ -427,6 +445,7 @@ onUnmounted(() => {
             v-else
             :id="accountInfo?.id"
             :preview-config="config"
+            :preview-feedback="previewFeedback"
             :demo-mode="demoMode"
           />
         </template>

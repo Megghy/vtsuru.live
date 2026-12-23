@@ -33,6 +33,7 @@ import { Input } from '@/shared/ui/input'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/shared/ui/sheet'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
+import { getUserErrorMessage } from '@/shared/utils'
 
 const props = defineProps<{
   categories: GoodsCategoryModel[]
@@ -92,7 +93,7 @@ async function handleCreateRoot() {
     newRootName.value = ''
     toast.success(`已添加一级分类「${created.name}」`)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '新增分类失败')
+    toast.error(getUserErrorMessage(err, '新增分类失败'))
   } finally {
     isSubmitting.value = false
   }
@@ -119,7 +120,7 @@ async function handleCreateChild(parentId: number) {
     cancelAddChild()
     toast.success(`已添加子分类「${created.name}」`)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '新增子分类失败')
+    toast.error(getUserErrorMessage(err, '新增子分类失败'))
   } finally {
     isSubmitting.value = false
   }
@@ -161,7 +162,7 @@ async function handleSaveEdit(cat: GoodsCategoryModel) {
     cancelEdit()
     toast.success('分类名称已更新')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '重命名失败')
+    toast.error(getUserErrorMessage(err, '重命名失败'))
   } finally {
     isSubmitting.value = false
   }
@@ -186,7 +187,7 @@ async function moveSibling(siblings: GoodsCategoryModel[], index: number, delta:
     )
     emit('update:categories', latest)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '调整排序失败')
+    toast.error(getUserErrorMessage(err, '调整排序失败'))
   } finally {
     isSubmitting.value = false
   }
@@ -206,7 +207,7 @@ async function handleDelete(cat: GoodsCategoryModel) {
     if (addingChildParentId.value && removedSet.has(addingChildParentId.value)) cancelAddChild()
     toast.success(`已删除分类「${cat.name}」`)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '删除分类失败')
+    toast.error(getUserErrorMessage(err, '删除分类失败'))
   } finally {
     isSubmitting.value = false
   }
@@ -232,7 +233,7 @@ async function handleDelete(cat: GoodsCategoryModel) {
           </Badge>
         </SheetTitle>
         <SheetDescription class="text-xs text-muted-foreground">
-          支持两级分类（一级大类 + 二级子类），调整顺序后将实时同步到公开兑换页左侧导航。
+          支持两级分类（一级大类 + 二级子类），调整顺序后将实时同步到公开礼物页左侧导航。
         </SheetDescription>
       </SheetHeader>
 

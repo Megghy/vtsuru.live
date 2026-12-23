@@ -47,7 +47,7 @@ import {
 } from '@/shared/ui/dialog'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage, useMessage } from '@/shared/utils'
 
 interface ResponseLiveDetail {
   live: ResponseLiveInfoModel
@@ -223,13 +223,13 @@ async function get() {
     if (data.code === 200 && data.data) {
       return data.data
     } else {
-      const msg = `无法获取数据: ${data.message}`
+      const msg = formatUserError('无法获取数据', data.message)
       message.error(msg)
-      loadError.value = data.message
+      loadError.value = getUserErrorMessage(data.message, '无法获取数据')
       return undefined
     }
   } catch (err) {
-    const msg = err instanceof Error ? err.message : '无法获取数据'
+    const msg = getUserErrorMessage(err, '无法获取数据')
     message.error(msg)
     loadError.value = msg
   } finally {
@@ -375,7 +375,7 @@ onMounted(async () => {
               v-if="!isLiveFinished"
               class="w-1.5 h-1.5 rounded-full bg-white mr-1 animate-pulse"
             />
-            {{ isLiveFinished ? '历史归档' : '实时直播中' }}
+            {{ isLiveFinished ? '已结束' : '实时直播中' }}
           </Badge>
         </div>
       </template>
@@ -527,7 +527,7 @@ onMounted(async () => {
               </span>
             </div>
             <p class="text-[11px] text-muted-foreground leading-relaxed">
-              通常需要 20 秒 – 2 分钟。可点击下方「后台运行」先处理其他事项，完成后会自动保存并提醒。
+              通常需要 20 秒 – 2 分钟。可后台运行，完成后会自动保存并提醒。
             </p>
           </div>
           <div class="flex justify-end">

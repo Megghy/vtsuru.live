@@ -40,7 +40,7 @@ import {
 } from '@/shared/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/shared/ui/dropdown-menu'
 import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
-import { objectsToCSV, useMessage } from '@/shared/utils'
+import { formatUserError, objectsToCSV, useMessage } from '@/shared/utils'
 
 const message = useMessage()
 const route = useRoute()
@@ -84,7 +84,7 @@ async function getSongs() {
     if (data.code === 200) songs.value = data.data
     else message.error(data.message || '获取歌曲失败')
   } catch (err) {
-    message.error(`获取歌曲失败: ${err}`)
+    message.error(formatUserError('获取歌曲失败', err))
   } finally {
     isLoading.value = false
   }
@@ -162,9 +162,6 @@ function handleMoreAction(key: string) {
     case 'duplicates':
       showDuplicateModal.value = true
       break
-    case 'template':
-      showTemplateModal.value = true
-      break
     case 'export':
       exportData()
       break
@@ -193,7 +190,7 @@ async function parseAndPromptCsv(file: File) {
     }
     pendingCsvSongs.value = parsedRowsToSongsInfo(rows)
   } catch (err) {
-    message.error(err instanceof Error ? err.message : String(err))
+    message.error(formatUserError('解析失败', err))
   }
 }
 
@@ -257,7 +254,7 @@ async function confirmImportCsv(updateExisting: boolean) {
     }
     pendingCsvSongs.value = null
   } catch (err) {
-    message.error(err instanceof Error ? err.message : String(err))
+    message.error(formatUserError('导入失败', err))
   } finally {
     isImporting.value = false
   }
@@ -320,7 +317,7 @@ async function handleBiliCollectionImport(items: BiliCollectionVideoItem[]) {
     }
     message.success(`已从 B 站合集/收藏夹导入 ${resp.data?.length ?? toAdd.length} 首曲目`)
   } catch (err) {
-    message.error(err instanceof Error ? err.message : String(err))
+    message.error(formatUserError('导入失败', err))
   } finally {
     isImporting.value = false
   }
@@ -396,7 +393,6 @@ onUnmounted(() => {
                 曲库查重与合并
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem @click="handleMoreAction('template')"> 修改展示模板 </DropdownMenuItem>
               <DropdownMenuItem @click="handleMoreAction('export')"> 导出为 CSV </DropdownMenuItem>
               <DropdownMenuItem @click="handleMoreAction('import')"> 从 CSV 导入 / 回导更新 </DropdownMenuItem>
               <DropdownMenuItem @click="handleMoreAction('download-template')"> 下载 CSV 导入模板 </DropdownMenuItem>

@@ -152,6 +152,10 @@ export const FEATURE_CATEGORY_TABS: readonly FeatureCategoryTab[] = [
   { value: 'efficiency', label: 'AI 与工具箱' },
 ]
 
+import { BLOCK_TYPES } from '@/domains/user-page/block/schemaTypes'
+
+const BLOCK_TYPE_COUNT = BLOCK_TYPES.length
+
 export const FEATURE_GROUPS: readonly FeatureGroupMeta[] = [
   {
     key: 'live',
@@ -162,7 +166,7 @@ export const FEATURE_GROUPS: readonly FeatureGroupMeta[] = [
   {
     key: 'page',
     title: '个人主页与社区',
-    subtitle: '44 种积木区块、日程歌单模板、棉花糖提问箱与粉丝讨论区',
+    subtitle: `${BLOCK_TYPE_COUNT} 种积木区块、日程歌单模板、棉花糖提问箱与粉丝讨论区`,
     accent: 'sakura',
   },
   {
@@ -270,12 +274,12 @@ export const INDEX_FEATURES: readonly IndexFeatureItem[] = [
   {
     id: 'user-page-builder',
     name: '可视化主页装修',
-    desc: '44 种积木区块与 Bento 网格拼装个人主页、OC 设定集、约稿价目表、声按钮语音板与自定义 Vue 代码区块。',
+    desc: `${BLOCK_TYPE_COUNT} 种积木区块与 Bento 网格拼装个人主页、OC 设定集、约稿价目表、声按钮语音板与自定义 Vue 代码区块。`,
     category: 'page',
     route: 'manage-userPageBuilder',
     icon: LayoutGrid,
     accent: 'sakura',
-    tag: '44 区块',
+    tag: `${BLOCK_TYPE_COUNT} 区块`,
   },
   {
     id: 'schedule',
@@ -383,7 +387,7 @@ export const INDEX_FEATURES: readonly IndexFeatureItem[] = [
   // ---- AI 与效率工具（3 项） ----
   {
     id: 'ai-assistant',
-    name: 'AI 智能工作台助手',
+    name: 'VTsuru 助手',
     desc: '工作台顶栏随时呼出：结合当前站点上下文对话与识图，并支持带风险分级的审批提案自动操作。',
     category: 'efficiency',
     route: 'manage-index',
@@ -444,8 +448,8 @@ export const CLIENT_CAPABILITIES: readonly ClientCapabilityItem[] = [
   },
   {
     id: 'rpc-fans',
-    title: '本地 RPC 桥接与粉丝大V查看',
-    desc: '为 OBS 场景编辑器与中控台提供本地安全桥接，支持按粉丝量排查大V关注。',
+    title: '本地设备连接与粉丝筛选',
+    desc: '为 OBS 场景编辑器与中控台提供本地安全连接，支持按粉丝量排查大V关注。',
     icon: PlugZap,
   },
 ]

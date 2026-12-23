@@ -113,9 +113,9 @@ function hasReserve(room: IndexStreamerModel) {
 }
 
 function getRoomStatus(room: IndexStreamerModel) {
-  if (room.isStreaming) return 'LIVE'
+  if (room.isStreaming) return '直播中'
   if (hasReserve(room)) return '预告'
-  return 'OFFLINE'
+  return '未开播'
 }
 
 function getRoomTitle(room: IndexStreamerModel) {
@@ -238,7 +238,7 @@ onBeforeUnmount(() => {
                 </button>
               </TooltipTrigger>
               <TooltipContent class="max-w-xs">
-                随机展示不分先后，仅收录粉丝数大于 500 且开启公开展示的主播，实时同步其直播间与预告状态。
+                随机展示最多 10 位近期活跃、粉丝不少于 500 且开启公开展示的主播，实时同步直播间与预告状态。
               </TooltipContent>
             </Tooltip>
             <span
@@ -251,7 +251,7 @@ onBeforeUnmount(() => {
 
           <h2 class="mt-3 text-3xl font-black tracking-[-0.03em] text-foreground leading-[1.12] sm:text-4xl lg:text-[44px] tabular-nums">
             <template v-if="liveCount > 0">
-              {{ liveCount }} 位主播正在开播
+              正在开播的主播
             </template>
             <template v-else>
               正在使用本站的主播们
@@ -558,7 +558,7 @@ onBeforeUnmount(() => {
               :to="{ name: 'manage-userPageBuilder', query: { mode: 'legacy' } }"
               class="text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground"
             >
-              主页设置（允许展示在主页）
+              主页设置（允许显示在网站主页与直播列表）
             </RouterLink>
             随时关闭。
           </span>

@@ -19,7 +19,7 @@ import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Separator } from '@/shared/ui/separator'
-import { toast } from '@/shared/utils'
+import { getUserErrorMessage, toast } from '@/shared/utils'
 
 import '@/apps/web/styles/web-page.css'
 
@@ -56,9 +56,9 @@ const canOperate = computed(() => Boolean(preview.value) && !previewLoading.valu
 const isValid = computed(() => Boolean(joinType.value) && token.value.length > 0)
 
 function roleLabel(role: number | null) {
-  if (role === 0) return 'Owner'
-  if (role === 1) return 'Admin'
-  return 'Member'
+  if (role === 0) return '所有者'
+  if (role === 1) return '管理员'
+  return '成员'
 }
 
 function formatDate(ts: number) {
@@ -96,10 +96,10 @@ async function loadPreview() {
     }
 
     preview.value = null
-    previewError.value = resp.message || '加载邀请信息失败'
+    previewError.value = getUserErrorMessage(resp.message, '加载邀请信息失败')
   } catch (err) {
     preview.value = null
-    previewError.value = err instanceof Error ? err.message : '加载邀请信息失败'
+    previewError.value = getUserErrorMessage(err, '加载邀请信息失败')
   } finally {
     previewLoading.value = false
   }
@@ -125,10 +125,10 @@ async function acceptMember() {
       toast.success(`已加入组织: ${resp.data.orgName}`)
       router.replace({ name: 'org-detail', params: { orgId: resp.data.orgId } })
     } else {
-      toast.error(resp.message || '加入失败')
+      toast.error(getUserErrorMessage(resp.message, '加入失败'))
     }
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '加入失败')
+    toast.error(getUserErrorMessage(err, '加入失败'))
   } finally {
     isBusy.value = false
   }
@@ -145,10 +145,10 @@ async function rejectMember() {
       doneOrgName.value = resp.data.orgName
       toast.success(`已拒绝加入: ${resp.data.orgName}`)
     } else {
-      toast.error(resp.message || '操作失败')
+      toast.error(getUserErrorMessage(resp.message, '操作失败'))
     }
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '操作失败')
+    toast.error(getUserErrorMessage(err, '操作失败'))
   } finally {
     isBusy.value = false
   }
@@ -165,10 +165,10 @@ async function acceptStreamer() {
       doneOrgName.value = resp.data.orgName
       toast.success(`已授权组织: ${resp.data.orgName}`)
     } else {
-      toast.error(resp.message || '授权失败')
+      toast.error(getUserErrorMessage(resp.message, '授权失败'))
     }
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '授权失败')
+    toast.error(getUserErrorMessage(err, '授权失败'))
   } finally {
     isBusy.value = false
   }
@@ -185,10 +185,10 @@ async function rejectStreamer() {
       doneOrgName.value = resp.data.orgName
       toast.success(`已拒绝授权: ${resp.data.orgName}`)
     } else {
-      toast.error(resp.message || '操作失败')
+      toast.error(getUserErrorMessage(resp.message, '操作失败'))
     }
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '操作失败')
+    toast.error(getUserErrorMessage(err, '操作失败'))
   } finally {
     isBusy.value = false
   }
@@ -206,12 +206,9 @@ async function rejectStreamer() {
       <CardContent class="p-4 space-y-4 text-xs">
         <template v-if="!isValid">
           <Alert variant="destructive">
-            <AlertTitle>无效链接</AlertTitle>
-            <AlertDescription>缺少必要参数：type / token</AlertDescription>
+            <AlertTitle>邀请链接无效</AlertTitle>
+            <AlertDescription>邀请链接不完整或已损坏，请联系邀请人重新发送。</AlertDescription>
           </Alert>
-          <div class="text-xs text-muted-foreground p-2.5 rounded bg-muted/40 font-mono">
-            链接格式：/org/join?type=member|streamer&amp;token=...
-          </div>
         </template>
 
         <template v-else>
@@ -249,7 +246,7 @@ async function rejectStreamer() {
               <dl class="grid grid-cols-[80px_1fr] gap-y-2 text-xs">
                 <dt class="text-muted-foreground">组织</dt>
                 <dd class="font-medium text-foreground">
-                  {{ preview.orgName }} <span class="text-muted-foreground font-mono">(ID: {{ preview.orgId }})</span>
+                  {{ preview.orgName }}
                 </dd>
 
                 <template v-if="preview.orgDescription">
@@ -343,7 +340,7 @@ async function rejectStreamer() {
                   >
                     查看组织管理
                   </Button>
-                  <Button @click="router.push({ name: 'manage-index' })"> 返回控制台 </Button>
+                  <Button @click="router.push({ name: 'manage-index' })"> 返回主播后台 </Button>
                 </div>
               </div>
             </template>

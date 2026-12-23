@@ -29,7 +29,7 @@ import { Switch } from '@/shared/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { Textarea } from '@/shared/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { objectsToCSV, toast } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage, objectsToCSV, toast } from '@/shared/utils'
 
 type CheckInSortKey = 'consecutive' | 'total' | 'monthly' | 'recent'
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -120,7 +120,7 @@ async function loadRecords() {
       toast.error(res.message || '加载签到记录失败')
     }
   } catch (err) {
-    toast.error(`加载签到记录失败: ${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('加载签到记录失败', err))
   } finally {
     isLoading.value = false
     hasLoadedOnce.value = true
@@ -138,7 +138,7 @@ async function togglePublicRanking(enabled: boolean) {
     }
     toast.success(enabled ? '已开启公开签到排行榜' : '已关闭公开签到排行榜')
   } catch (err) {
-    toast.error(`更新失败: ${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('更新失败', err))
   } finally {
     isSavingPublic.value = false
   }
@@ -157,7 +157,7 @@ async function submitBackfill() {
   try {
     if (backfillMode.value === 'single') {
       if (!singleUid.value || singleUid.value <= 0) {
-        toast.warning('请选择或输入有效的 B站 UID')
+        toast.warning('请选择或输入有效的 B 站 UID')
         return
       }
       const res = await postApiCheckinCheckInFor({
@@ -194,7 +194,7 @@ async function submitBackfill() {
       }
     }
     if (!uIds.length && !oIds.length) {
-      toast.warning('请输入至少一个有效的 UID 或 OpenId')
+      toast.warning('请输入至少一个有效的 UID 或开放平台 ID')
       return
     }
 
@@ -207,7 +207,7 @@ async function submitBackfill() {
       toast.error(res.message || '批量补签失败')
     }
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '补签失败')
+    toast.error(getUserErrorMessage(err, '补签失败'))
   } finally {
     backfillSubmitting.value = false
   }
@@ -476,19 +476,19 @@ onMounted(() => {
 
           <FormField
             v-if="backfillMode === 'single'"
-            label="目标观众 (B站 UID)"
+            label="目标观众 (B 站 UID)"
           >
             <BiliUserSelector
               v-model:value="singleUid"
-              placeholder="输入 B站 UID"
+              placeholder="输入 B 站 UID"
               @user-info-loaded="(u) => (singleUserName = u?.name)"
             />
           </FormField>
 
           <FormField
             v-else
-            label="批量 UID / OpenId 列表"
-            hint="每行一个 B站 UID 或开放平台 OpenId"
+            label="批量 UID / 开放平台 ID 列表"
+            hint="每行一个 B 站 UID 或开放平台 ID"
           >
             <Textarea
               v-model="batchRawTargets"

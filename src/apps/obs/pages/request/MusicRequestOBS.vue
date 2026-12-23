@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import { useIntervalFn } from '@vueuse/core'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import type { PlaybackSyncState } from '@/api/generated/model'
 import ObsListRenderer from '@/apps/obs/components/list/ObsListRenderer.vue'
 import { useMusicRequestObsView } from '@/apps/obs/components/request/useMusicRequestObsView'
+import type { ObsDisplayFeedback } from '@/apps/obs/components/shared/obsDisplay'
+import { useObsListFeedback } from '@/apps/obs/components/shared/useObsListFeedback'
 import { getObsListDemoData } from '@/apps/obs/core/obsDemoData'
 import type { ObsListContentConfig, ObsWidgetConfig } from '@/apps/obs/core/obsWidgetConfig'
 import { useObsListPage } from '@/apps/obs/core/useObsListPage'
 import { useObsPlaybackProgress } from '@/apps/obs/core/useObsPlaybackProgress'
-import { useOBSNotification } from '@/domains/danmaku/useOBSNotification'
 import { fetchUnifiedSyncedLyric, type SyncedLyricLine } from '@/domains/music/lyric'
 import { useObsRealtimeSync } from '@/domains/obs/useObsRealtimeSync'
 
@@ -22,6 +23,7 @@ const props = withDefaults(
     themeStyle?: string
     profile?: string
     previewConfig?: ObsWidgetConfig<ObsListContentConfig>
+    previewFeedback?: ObsDisplayFeedback | null
     borderRadiusOverride?: number
     disableShadow?: boolean
     demoMode?: boolean
@@ -34,7 +36,13 @@ const playback = useObsPlaybackProgress(targetUserId, 'music_request')
 const view = useMusicRequestObsView(currentId, playback)
 const demo = getObsListDemoData('music-request')
 
-const obsNotification = useOBSNotification()
+const { activeFeedback } = useObsListFeedback({
+  source: 'music-request',
+  targetUserId,
+  feedbackMode: () => config.value.content.feedbackMode,
+  isPreview: () => props.id !== undefined,
+  previewFeedback: () => props.previewFeedback,
+})
 const { on } = useObsRealtimeSync({
   topic: () => (targetUserId.value ? `obs:display:music-request:${targetUserId.value}` : ''),
   active: () => props.active,
@@ -143,15 +151,10 @@ const currentWithLyric = computed(() => {
   }
 })
 
-onMounted(() => {
-  if (props.id === undefined) {
-    void obsNotification.init(['music-request'])
-  }
-})
-
 const shouldHide = computed(
   () =>
     allowAutoHide.value &&
+    !activeFeedback.value &&
     (view.hideWhenEmpty.value || config.value.appearance.layout.hideWhenEmpty) &&
     view.isEmpty.value,
 )
@@ -166,6 +169,7 @@ const shouldHide = computed(
     :current="demoMode ? demo.current : currentWithLyric"
     :items="demoMode ? demo.items : view.items.value"
     :footer-tags="demoMode ? demo.footerTags : view.footerTags.value"
+    :feedback="activeFeedback"
     empty-text="暂无人点歌"
     :hidden="shouldHide"
     v-bind="$attrs"

@@ -509,7 +509,7 @@ onBeforeUnmount(() => {
 
           <FormField
             label="自定义屏蔽词（本地优先拦截）"
-            description="每行一个关键词，支持 /正则/ 语法，命中后直接移入垃圾站且不触发通知"
+            description="每行一个关键词，支持 /正则/ 语法，命中后直接移入已过滤且不触发通知"
           >
             <Textarea
               v-model="blockedKeywordsText"

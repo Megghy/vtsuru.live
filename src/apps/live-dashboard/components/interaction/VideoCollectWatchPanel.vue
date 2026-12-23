@@ -15,6 +15,7 @@ import {
 } from '@/apps/obs-store/components/video-collect/types'
 import { useObsBridge } from '@/apps/obs-store/sync'
 import { CURRENT_HOST } from '@/shared/config'
+import { getUserErrorMessage } from '@/shared/utils'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -77,7 +78,7 @@ async function loadTables() {
       videos.value = []
     }
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '获取视频征集列表失败')
+    toast.error(getUserErrorMessage(err, '获取视频征集列表失败'))
   } finally {
     loading.value = false
   }
@@ -96,7 +97,7 @@ async function loadVideos(tableId: string) {
     videos.value = res.data?.videos ?? []
   } catch (err) {
     if (seq !== videosReqSeq) return
-    toast.error(err instanceof Error ? err.message : '获取征集投稿失败')
+    toast.error(getUserErrorMessage(err, '获取征集投稿失败'))
   } finally {
     if (seq === videosReqSeq) loading.value = false
   }
@@ -116,7 +117,7 @@ async function toggleWatched(item: ReponseVideoCollectVideo) {
     await setVideoCollectWatched({ id: selectedTableId.value, bvids: [bvid], watched: next })
   } catch (err) {
     item.info.watched = !next
-    toast.error(err instanceof Error ? err.message : '同步已看状态失败')
+    toast.error(getUserErrorMessage(err, '同步已看状态失败'))
   }
 }
 
@@ -128,10 +129,10 @@ async function resetWatched() {
   for (const item of watchedItems) item.info.watched = false
   try {
     await setVideoCollectWatched({ id: selectedTableId.value, bvids, watched: false })
-    toast.success('已重置本表观看进度')
+    toast.success('已重置当前活动观看进度')
   } catch (err) {
     for (const item of watchedItems) item.info.watched = true
-    toast.error(err instanceof Error ? err.message : '重置失败')
+    toast.error(getUserErrorMessage(err, '重置失败'))
   }
 }
 
@@ -210,7 +211,7 @@ onMounted(() => {
       <div class="flex items-center gap-1.5 shrink-0">
         <Select v-model="selectedTableId">
           <SelectTrigger class="flex-1 min-w-0">
-            <SelectValue placeholder="选择征集活动表" />
+            <SelectValue placeholder="选择征集活动" />
           </SelectTrigger>
           <SelectContent>
             <SelectItem
@@ -348,7 +349,7 @@ onMounted(() => {
           class="flex-col-center py-8 text-muted-foreground gap-1.5"
         >
           <Film class="size-5 opacity-40" />
-          <span>{{ tables.length ? '当前筛选下暂无投稿视频' : '暂无视频征集活动表' }}</span>
+          <span>{{ tables.length ? '当前筛选下暂无投稿视频' : '暂无视频征集活动' }}</span>
         </div>
       </div>
     </div>

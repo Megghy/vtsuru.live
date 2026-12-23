@@ -19,9 +19,9 @@ const props = withDefaults(
   {
     isDeleted: false,
     isAdmin: false,
-    deleteConfirm: '确定删除吗',
-    hardDeleteConfirm: '确定完全删除吗? 这将无法恢复',
-    restoreConfirm: '要恢复吗?',
+    deleteConfirm: '确定删除吗？',
+    hardDeleteConfirm: '确定永久删除吗？删除后无法恢复。',
+    restoreConfirm: '确定恢复吗？',
   },
 )
 
@@ -44,7 +44,7 @@ const hardDelete = computed(() => props.isDeleted || props.isAdmin)
     >
       <template #trigger>
         <span class="inline-flex">
-          <SimpleTooltip :content="`${hardDelete ? '完全' : ''}删除`">
+          <SimpleTooltip :content="hardDelete ? '永久删除' : '删除'">
             <Button
               type="button"
               variant="ghost"
@@ -52,14 +52,13 @@ const hardDelete = computed(() => props.isDeleted || props.isAdmin)
               class="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
               :class="{ 'text-destructive': hardDelete }"
               :disabled="!canOperate"
-              :aria-label="`${hardDelete ? '完全' : ''}删除`"
+              :aria-label="hardDelete ? '永久删除' : '删除'"
             >
               <Delete24Filled class="size-3.5" />
             </Button>
           </SimpleTooltip>
         </span>
       </template>
-      {{ hardDelete ? hardDeleteConfirm : deleteConfirm }}
     </Popconfirm>
 
     <Popconfirm
@@ -85,7 +84,6 @@ const hardDelete = computed(() => props.isDeleted || props.isAdmin)
           </SimpleTooltip>
         </span>
       </template>
-      {{ restoreConfirm }}
     </Popconfirm>
   </div>
 </template>

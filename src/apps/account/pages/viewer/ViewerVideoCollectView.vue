@@ -19,7 +19,7 @@ import { Input } from '@/shared/ui/input'
 import { Pagination } from '@/shared/ui/pagination'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { toast } from '@/shared/utils'
+import { formatUserError, toast } from '@/shared/utils'
 import {
   formatVideoDuration,
   getEffectiveVideoStartTime,
@@ -94,7 +94,7 @@ async function loadSubmissions() {
     items.value = resp.data ?? []
     total.value = resp.total ?? 0
   } catch (err) {
-    toast.error(`获取视频投稿记录失败：${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('获取视频投稿记录失败', err))
   } finally {
     isLoading.value = false
   }
@@ -109,7 +109,7 @@ async function withdraw(item: MyVideoSubmissionItem) {
     toast.success('已撤回投稿')
     await loadSubmissions()
   } catch (err) {
-    toast.error(`撤回失败：${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('撤回失败', err))
   } finally {
     withdrawingKey.value = null
   }

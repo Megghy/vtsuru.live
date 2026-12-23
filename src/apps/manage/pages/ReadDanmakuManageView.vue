@@ -75,8 +75,8 @@ const liveStatus = computed(() => {
 
 const statusCards = computed(() => [
   { label: '当前状态', value: liveStatus.value },
-  { label: '待播队列', value: speakQueue.value.length },
-  { label: '本次已播报', value: readedDanmaku.value },
+  { label: '待读队列', value: speakQueue.value.length },
+  { label: '本次已朗读', value: readedDanmaku.value },
   { label: '当前引擎', value: speechService.getCurrentProvider()?.name ?? '不可用' },
 ])
 
@@ -159,8 +159,8 @@ onDeactivated(unbindKeydown)
 <template>
   <div class="space-y-4 w-full">
     <ManagePageHeader
-      title="弹幕朗读与语音播报"
-      subtitle="实时将直播间弹幕、礼物、舰长及关注事件转换为自然语音播报，支持多引擎驱动与精细化过滤"
+      title="弹幕朗读"
+      subtitle="支持切换语音引擎并按规则过滤"
     >
       <template #action>
         <div class="flex items-center gap-1.5 flex-wrap">
@@ -186,7 +186,7 @@ onDeactivated(unbindKeydown)
               :is="isPaused ? Play20Filled : Pause20Filled"
               class="h-3.5 w-3.5 mr-1"
             />
-            {{ isPaused ? '恢复播报' : '暂停' }}
+            {{ isPaused ? '恢复朗读' : '暂停朗读' }}
           </Button>
 
           <Button
@@ -243,7 +243,7 @@ onDeactivated(unbindKeydown)
       v-if="speechState.isSpeaking && speechState.speakingText"
       class="flex items-baseline gap-2 rounded-lg bg-brand-soft px-3 py-2 text-xs"
     >
-      <span class="shrink-0 font-semibold text-brand">正在播报</span>
+      <span class="shrink-0 font-semibold text-brand">正在朗读</span>
       <span class="break-all">{{ speechState.speakingText }}</span>
     </div>
 
@@ -252,9 +252,9 @@ onDeactivated(unbindKeydown)
       v-if="!speechSynthesisInfo || !speechSynthesisInfo.speechSynthesis"
       variant="destructive"
     >
-      <AlertTitle>浏览器不支持语音能力</AlertTitle>
+      <AlertTitle>浏览器不支持语音朗读</AlertTitle>
       <AlertDescription>
-        当前浏览器环境不支持 Web Speech API，请使用 Chrome、Edge 或最新版现代浏览器。
+        当前浏览器不支持语音朗读，请更换 Chrome、Edge 等新版浏览器。
       </AlertDescription>
     </Alert>
 
@@ -290,14 +290,14 @@ onDeactivated(unbindKeydown)
                   :is="ShieldCheckmark24Regular"
                   class="h-3.5 w-3.5"
                 />
-                过滤防刷
+                过滤规则
               </TabsTrigger>
               <TabsTrigger value="advanced">
                 <component
                   :is="SpeakerSettings24Regular"
                   class="h-3.5 w-3.5"
                 />
-                声卡高级
+                输出与高级
               </TabsTrigger>
             </TabsList>
 

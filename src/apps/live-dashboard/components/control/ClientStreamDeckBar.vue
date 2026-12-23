@@ -36,6 +36,7 @@ import {
   OBS_WIDGET_ACTION_CATALOG,
   type ObsWidgetActionId,
 } from '@/apps/obs-store/actions/obsWidgetActions'
+import { getUserErrorMessage } from '@/shared/utils'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
@@ -246,7 +247,7 @@ async function runSlot(slot: StreamDeckSlot) {
       }
       case 'vts_hotkey': {
         if (!vts.connected) return toast.warning('VTube Studio 未连接')
-        if (!slot.target) return toast.warning('未配置 VTS 热键 ID')
+        if (!slot.target) return toast.warning('未配置 VTS 热键')
         await vts.triggerHotkey(slot.target)
         toast.success(`已触发 VTS 热键：${slot.label}`)
         return
@@ -264,7 +265,7 @@ async function runSlot(slot: StreamDeckSlot) {
         return
       }
       case 'pngtuber_expr': {
-        if (!slot.target) return toast.warning('未配置 PNGtuber 表情 ID')
+        if (!slot.target) return toast.warning('未配置 PNGtuber 表情')
         await pngtuber.switchExpression(slot.target)
         toast.success(`已切换 PNGtuber 表情：${slot.label}`)
         return
@@ -300,7 +301,7 @@ async function runSlot(slot: StreamDeckSlot) {
       }
     }
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '执行快捷动作失败')
+    toast.error(getUserErrorMessage(err, '执行快捷动作失败'))
   } finally {
     runningId.value = null
   }
@@ -529,7 +530,7 @@ function removeSlot(index: number) {
             <Input
               v-else
               v-model="draft.target"
-              placeholder="输入热键 ID（连接 VTS 后可直接选择）"
+              placeholder="输入热键名称"
             />
           </FormField>
 
@@ -557,7 +558,7 @@ function removeSlot(index: number) {
             <Input
               v-else
               v-model="draft.target"
-              placeholder="例如：blush.exp3.json"
+              placeholder="输入表情文件名"
             />
           </FormField>
 
@@ -585,7 +586,7 @@ function removeSlot(index: number) {
             <Input
               v-else
               v-model="draft.target"
-              placeholder="输入表情 ID"
+              placeholder="输入表情名称"
             />
           </FormField>
 
@@ -687,9 +688,9 @@ function removeSlot(index: number) {
                 <SelectValue placeholder="选择提示音" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="chime">清脆叮咚（chime）</SelectItem>
-                <SelectItem value="alert">醒目提醒（alert）</SelectItem>
-                <SelectItem value="soft">柔和提示（soft）</SelectItem>
+                <SelectItem value="chime">清脆叮咚</SelectItem>
+                <SelectItem value="alert">醒目提醒</SelectItem>
+                <SelectItem value="soft">柔和提示</SelectItem>
               </SelectContent>
             </Select>
           </FormField>

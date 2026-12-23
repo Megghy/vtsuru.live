@@ -24,6 +24,7 @@ import type { ResponseLiveRequestStatsModel, ResponseSongModel } from '@/api/gen
 import { EventDataTypes, FunctionTypes, SongPlatform, SongRequestFrom, SongRequestStatus } from '@/api/generated/model'
 import { postApiSongListAdd } from '@/api/generated/song-list/song-list'
 import { postApiLiveRequestFinishAndNext, postApiLiveRequestUpdateItem } from '@/api/songRequestExtras'
+import { useOBSNotification } from '@/domains/danmaku/useOBSNotification'
 import { notifyLiveRequestSingingChanged } from '@/domains/music/audioCoordinator'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { GuidUtils } from '@/shared/utils'
@@ -31,9 +32,9 @@ import { getGuardColor, getSCColor, normalizeTimestampMs, sortByQueueType } from
 
 export const useLiveRequest = defineStore('songRequest', () => {
   const accountInfo = useAccount()
+  const obsNotification = useOBSNotification()
 
   const localActiveSongs = usePersistedStorage('SongRequest.ActiveSongs', [] as SongRequestInfo[])
-  const isWarnMessageAutoClose = usePersistedStorage('SongRequest.Settings.WarnMessageAutoClose', false)
   const isReverse = usePersistedStorage('SongRequest.Settings.Reverse', false)
   const defaultPrefix = usePersistedStorage('Settings.SongRequest.DefaultPrefix', '点播')
 
@@ -204,10 +205,13 @@ export const useLiveRequest = defineStore('songRequest', () => {
     const settings = accountInfo.value?.settings?.songRequest
 
     if (settings?.enableOnStreaming && accountInfo.value?.streamerInfo?.isStreaming !== true) {
-      window.$notification.info({
-        title: `${danmaku.uname} 点播失败`,
-        description: '当前未在直播中，无法添加点播请求；或关闭设置中的「仅在直播时允许加入」。',
-        meta: new Date().toLocaleTimeString(),
+      obsNotification.recordLocal({
+        Type: 'failed',
+        Title: '点播',
+        Source: 'live-request',
+        UserName: danmaku.uname,
+        Message: '当前未开播，已开启仅开播时接受点播',
+        Extras: { reasonCode: 'offline', publicMessage: '当前未开播' },
       })
       return
     }
@@ -238,11 +242,12 @@ export const useLiveRequest = defineStore('songRequest', () => {
             window.$message.success(`[${danmaku.uname}] 添加曲目: ${data.data.songName}`)
           }
         } else {
-          window.$notification.warning({
-            title: `${danmaku.uname} 点播失败`,
-            description: data.message,
-            duration: isWarnMessageAutoClose.value ? 3000 : 0,
-            meta: new Date().toLocaleTimeString(),
+          obsNotification.recordLocal({
+            Type: 'failed',
+            Title: '点播',
+            Source: 'live-request',
+            UserName: danmaku.uname,
+            Message: data.message || '点播失败',
           })
         }
       } catch (err) {
@@ -929,7 +934,6 @@ export const useLiveRequest = defineStore('songRequest', () => {
     stats,
     isStatsLoading,
     STATUS_MAP,
-    isWarnMessageAutoClose,
     isReverse,
     defaultPrefix,
     configCanEdit,

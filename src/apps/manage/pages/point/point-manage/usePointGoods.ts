@@ -23,7 +23,7 @@ import {
 } from '@/api/point-categories'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 import { usePersistedStorage } from '@/shared/storage/persist'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage, useMessage } from '@/shared/utils'
 
 export function usePointGoods(
   accountInfo: ReturnType<typeof useAccount>,
@@ -254,7 +254,7 @@ export function usePointGoods(
         message.error(res.message || '置顶操作失败')
       }
     } catch (err) {
-      message.error(`置顶操作失败: ${err}`)
+      message.error(formatUserError('置顶操作失败', err))
     }
   }
 
@@ -286,10 +286,10 @@ export function usePointGoods(
         selectedGoodsIds.value = selectedGoodsIds.value.filter((id) => !idSet.has(id))
         message.success(status === GoodsStatus.Normal ? `已上架 ${ids.length} 件礼物` : `已下架 ${ids.length} 件礼物`)
       } else {
-        message.error(`失败: ${res.message}`)
+        message.error(res.message || '操作失败')
       }
     } catch (err) {
-      message.error(`失败: ${err}`)
+      message.error(formatUserError('操作失败', err))
     } finally {
       isBatchGoodsLoading.value = false
     }
@@ -306,7 +306,7 @@ export function usePointGoods(
         message.error(`删除失败: ${res.message}`)
       }
     } catch (err) {
-      message.error(`删除失败: ${err}`)
+      message.error(formatUserError('删除失败', err))
     }
   }
 
@@ -343,7 +343,7 @@ export function usePointGoods(
       message.success(`已将 ${selectedGoodsIds.value.length} 件礼物移至「${label}」`)
       selectedGoodsIds.value = []
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '批量修改分类失败')
+      message.error(getUserErrorMessage(err, '批量修改分类失败'))
     } finally {
       isBatchGoodsLoading.value = false
     }

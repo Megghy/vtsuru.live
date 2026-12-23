@@ -78,8 +78,7 @@ import { NumberField } from '@/shared/ui/number-field'
 import { Separator } from '@/shared/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
-import { useMessage } from '@/shared/utils'
-import { objectsToCSV } from '@/shared/utils'
+import { formatUserError, objectsToCSV, useMessage } from '@/shared/utils'
 import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
 
 const route = useRoute()
@@ -268,7 +267,7 @@ async function onDanmaku(data: DanmakuInfo) {
       }
     } catch (err) {
       if (isComponentActive) {
-        notifyPointChargeError(`参与抽奖扣分失败: ${err instanceof Error ? err.message : String(err)}`)
+        notifyPointChargeError(formatUserError('参与抽奖扣分失败', err))
       }
       return
     } finally {
@@ -479,10 +478,10 @@ async function fetchDynamicUsers() {
       isDynamicLotteried.value = false
       message.success(`成功拉取 ${res.data.total} 条用户数据`)
     } else {
-      message.error(`拉取失败: ${res.message}`)
+      message.error(formatUserError('拉取失败', res.message))
     }
   } catch (err: any) {
-    message.error(`拉取失败: ${err?.message || err}`)
+    message.error(formatUserError('拉取失败', err))
   } finally {
     turnstile.value?.reset()
     isDynamicLoading.value = false
@@ -581,8 +580,8 @@ onUnmounted(() => {
 <template>
   <div class="space-y-4 w-full">
     <ManagePageHeader
-      title="抽奖管理控制台"
-      subtitle="集成直播间实时弹幕/礼物翻牌抽奖（支持 OBS 实时同步大屏）与 B站动态/视频评论离线智能抽选"
+      title="抽奖管理"
+      subtitle="支持直播间实时抽奖（可同步至 OBS）与 B 站动态评论、转发抽奖"
       :links="activeMainTab === 'live' ? [
         {
           label: 'OBS 浏览器源地址',
@@ -608,7 +607,7 @@ onUnmounted(() => {
             :is="Games24Regular"
             class="h-3.5 w-3.5"
           />
-          直播间实时弹幕抽奖
+          直播间实时抽奖
         </TabsTrigger>
         <TabsTrigger
           value="dynamic"
@@ -618,7 +617,7 @@ onUnmounted(() => {
             :is="Comment24Regular"
             class="h-3.5 w-3.5"
           />
-          B站动态/评论智能抽奖
+          动态评论 / 转发抽奖
         </TabsTrigger>
       </TabsList>
 
@@ -685,7 +684,7 @@ onUnmounted(() => {
                 variant="outline"
                 @click="showLiveObsModal = true"
               >
-                OBS 组件大屏
+                OBS 组件
               </Button>
 
               <Button
@@ -822,7 +821,7 @@ onUnmounted(() => {
                 :is="Link24Regular"
                 class="h-4 w-4 text-muted-foreground"
               />
-              <CardTitle class="text-xs uppercase tracking-wide"> 输入动态或视频链接 </CardTitle>
+              <CardTitle class="text-xs uppercase tracking-wide"> 输入动态 ID 或链接 </CardTitle>
             </div>
           </CardHeader>
 
@@ -850,7 +849,7 @@ onUnmounted(() => {
               <div class="flex items-center gap-1.5 flex-1 min-w-[280px]">
                 <Input
                   v-model="inputDynamic"
-                  placeholder="输入 B站动态 ID、动态链接 (如 https://t.bilibili.com/123456) 或视频链接"
+                  placeholder="输入 B 站动态 ID 或动态链接（如 https://t.bilibili.com/123456）"
                   class="flex-1"
                 />
                 <Button
@@ -984,7 +983,7 @@ onUnmounted(() => {
                   </label>
                   <label class="flex items-center gap-2 cursor-pointer text-xs font-medium text-foreground select-none">
                     <Checkbox v-model="dynamicOption.needGuard" />
-                    <span>仅限大航海舰长</span>
+                    <span>仅限大航海成员</span>
                   </label>
                   <label class="flex items-center gap-2 cursor-pointer text-xs font-medium text-foreground select-none">
                     <Checkbox v-model="dynamicOption.needFanCard" />

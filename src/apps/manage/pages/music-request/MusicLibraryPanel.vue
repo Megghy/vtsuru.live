@@ -32,7 +32,7 @@ import { Input } from '@/shared/ui/input'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, useMessage } from '@/shared/utils'
 import { useMusicRequestProvider } from '@/domains/music/useMusicRequest'
 
 const message = useMessage()
@@ -103,7 +103,7 @@ async function addCandidateToLibrary(song: ResponseSongModel) {
       message.error(res.message || '添加失败')
     }
   } catch (err) {
-    message.error(`添加失败: ${err instanceof Error ? err.message : '网络错误'}`)
+    message.error(formatUserError('添加失败', err))
   } finally {
     addingSongKey.value = null
   }
@@ -119,7 +119,7 @@ async function delMusic(song: ResponseSongModel) {
       message.error(res.message || '删除失败')
     }
   } catch (err) {
-    message.error(`删除失败: ${err instanceof Error ? err.message : '网络错误'}`)
+    message.error(formatUserError('删除失败', err))
   }
 }
 
@@ -127,13 +127,13 @@ async function clearOriginMusics() {
   try {
     const res = await postApiMusicRequestClear()
     if (res.code === 200) {
-      message.success('已清空闲置歌单')
+      message.success('已清空闲置曲库')
       musicRequestStore.originMusics = []
     } else {
       message.error(res.message || '清空失败')
     }
   } catch (err) {
-    message.error(`清空失败: ${err instanceof Error ? err.message : '网络错误'}`)
+    message.error(formatUserError('清空失败', err))
   }
 }
 
@@ -168,7 +168,7 @@ async function syncFromMySongList() {
       message.warning('我的歌单中暂无歌曲可同步')
     }
   } catch (err) {
-    message.error(`同步失败: ${err instanceof Error ? err.message : '网络错误'}`)
+    message.error(formatUserError('同步失败', err))
   } finally {
     isSyncingMySongList.value = false
   }
@@ -206,7 +206,7 @@ async function loadNeteasePlaylist() {
       message.error(res.message || '获取网易云歌单失败')
     }
   } catch (err) {
-    message.error(`拉取失败: ${err instanceof Error ? err.message : '网络错误'}`)
+    message.error(formatUserError('拉取失败', err))
   } finally {
     isNeteaseLoading.value = false
   }
@@ -239,7 +239,7 @@ async function confirmImportNetease() {
       message.error(res.message || '导入失败')
     }
   } catch (err) {
-    message.error(`导入失败: ${err instanceof Error ? err.message : '网络错误'}`)
+    message.error(formatUserError('导入失败', err))
   } finally {
     isNeteaseLoading.value = false
   }
@@ -468,7 +468,7 @@ async function confirmImportNetease() {
                   size="icon-xs"
                   variant="ghost"
                   class="text-primary hover:bg-primary/10"
-                  aria-label="试听/播放"
+                  aria-label="试听"
                   @click="musicRequestStore.playLibrarySong(song)"
                 >
                   <Play class="size-3.5" />
@@ -542,7 +542,7 @@ async function confirmImportNetease() {
     <Dialog v-model:open="showNeteaseModal">
       <DialogContent class="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>从网易云歌单导入曲目到闲置歌单</DialogTitle>
+          <DialogTitle>从网易云歌单导入曲目到闲置曲库</DialogTitle>
           <DialogDescription>
             粘贴网易云音乐歌单链接（例如
             <code class="px-1 py-0.5 rounded bg-muted font-mono text-[11px]">

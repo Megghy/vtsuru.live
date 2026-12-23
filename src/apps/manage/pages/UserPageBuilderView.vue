@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { NumberField } from '@/shared/ui/number-field'
 import { Spin } from '@/shared/ui/spin'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { useDialog, useMessage } from '@/shared/utils'
+import { getUserErrorMessage, useDialog, useMessage } from '@/shared/utils'
 
 import BuilderPaneHost from './user-page-builder/components/panes/BuilderPaneHost.vue'
 import BuilderToolbar from './user-page-builder/components/panes/BuilderToolbar.vue'
@@ -340,7 +340,7 @@ function handleEditorShortcut(event: KeyboardEvent) {
 function formatByteSize(bytes: number) {
   if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
   if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${bytes} bytes`
+  return `${bytes} B`
 }
 
 const localDraftConflictDetail = computed(() => {
@@ -359,7 +359,7 @@ const localDraftConflictDetail = computed(() => {
           minute: '2-digit',
         }).format(conflict.savedAt)
       : '未知时间'
-  return `本地记录时间：${savedTimeText}；本地含 ${localPagesCount} 个子页（主页：${localMode}），服务端当前含 ${serverPagesCount} 个子页（主页：${serverMode}）。`
+  return `本地记录时间：${savedTimeText}；本地含 ${localPagesCount} 个子页（主页：${localMode}），云端当前含 ${serverPagesCount} 个子页（主页：${serverMode}）。`
 })
 
 function focusPublishValidationIssue(issue: UserPageValidationIssue) {
@@ -408,7 +408,7 @@ onMounted(async () => {
       void editor.init()
       message.success('已同步 AI 更新的主页草稿')
     } else {
-      message.info('AI 已更新服务端主页草稿；如要载入请先处理本地未保存修改后刷新页面')
+      message.info('AI 已更新云端主页草稿；如要载入请先处理本地未保存修改后刷新页面')
     }
   })
 })
@@ -430,7 +430,7 @@ onBeforeRouteLeave(() => {
   return new Promise<boolean>((resolve) => {
     dialog.warning({
       title: '离开编辑器',
-      content: '修改已保存在本机，但尚未同步到服务器。离开后仍可在当前浏览器恢复。',
+      content: '修改已保存在本机，但尚未同步到云端。离开后仍可在当前浏览器恢复。',
       positiveText: '离开',
       negativeText: '继续编辑',
       onPositiveClick: () => resolve(true),
@@ -468,7 +468,7 @@ onBeforeRouteLeave(() => {
         class="m-auto flex-col-center p-8 text-center"
       >
         <div class="mb-2 text-lg font-semibold text-destructive">页面配置加载失败</div>
-        <p class="mb-4 text-sm text-muted-foreground">{{ editor.error.value || '请检查网络连接后重试' }}</p>
+        <p class="mb-4 text-sm text-muted-foreground">{{ getUserErrorMessage(editor.error.value, '请检查网络连接后重试') }}</p>
         <Button
           :loading="editor.isLoading.value"
           @click="editor.init"
@@ -484,7 +484,7 @@ onBeforeRouteLeave(() => {
           class="mb-3"
         >
           <AlertCircle class="h-4 w-4" />
-          <AlertDescription>{{ editor.error.value }}</AlertDescription>
+          <AlertDescription>{{ getUserErrorMessage(editor.error.value, '操作失败，请稍后重试') }}</AlertDescription>
         </Alert>
 
         <Alert
@@ -510,7 +510,7 @@ onBeforeRouteLeave(() => {
           <AlertTriangle class="h-4 w-4" />
           <AlertTitle>版本冲突</AlertTitle>
           <AlertDescription>
-            <div>检测到另一服务端版本上的本地修改，当前显示服务端内容。</div>
+            <div>云端版本已更新，当前显示云端内容。</div>
             <div
               v-if="localDraftConflictDetail"
               class="mt-1 text-xs opacity-90"
@@ -658,9 +658,6 @@ onBeforeRouteLeave(() => {
                     {{ COLUMN_META[id as any]?.label ?? id }}
                   </span>
                 </div>
-                <span class="whitespace-nowrap text-xs text-muted-foreground">
-                  {{ id }}
-                </span>
                 <span
                   v-if="id === 'preview'"
                   class="w-28 text-center text-xs text-muted-foreground"
@@ -767,7 +764,7 @@ onBeforeRouteLeave(() => {
                 variant="destructive"
               >
                 <AlertCircle class="h-4 w-4" />
-                <AlertDescription>{{ editor.publishError.value }}</AlertDescription>
+                <AlertDescription>{{ getUserErrorMessage(editor.publishError.value, '发布失败，请稍后重试') }}</AlertDescription>
               </Alert>
             </div>
             <DialogFooter class="flex sm:justify-end justify-end gap-2 mt-4">

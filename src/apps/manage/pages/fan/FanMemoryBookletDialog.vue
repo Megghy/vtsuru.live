@@ -21,6 +21,7 @@ import { FormField } from '@/shared/ui/form-field'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import { Separator } from '@/shared/ui/separator'
 import { Textarea } from '@/shared/ui/textarea'
+import { getUserErrorMessage } from '@/shared/utils'
 
 const props = defineProps<{
   open: boolean
@@ -124,7 +125,7 @@ async function handleExportPng() {
     saveAs(blob, `纪念手册_${safeName}_${todayText.value}.png`)
     toast.success('已导出高清 PNG 纪念手册')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '导出图片失败')
+    toast.error(getUserErrorMessage(err, '导出图片失败'))
   } finally {
     exporting.value = false
   }
@@ -144,7 +145,7 @@ async function handleExportPng() {
             生成粉丝纪念手册
           </DialogTitle>
           <DialogDescription class="text-xs">
-            挑选陪伴里程碑与回忆片段导出 PNG，适合上舰周年、生日回馈发给粉丝；生日与消费默认不勾选。
+            挑选陪伴里程碑与回忆片段导出 PNG，适合上舰周年、生日回馈发给粉丝。
           </DialogDescription>
         </DialogHeader>
       </div>
@@ -207,7 +208,7 @@ async function handleExportPng() {
             <div class="space-y-2 rounded-md border border-border bg-muted/30 p-2.5">
               <div class="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
                 <ShieldCheck class="size-3.5 text-emerald-500" />
-                隐私项（默认不导出，按需手动勾选）
+                隐私项（默认不导出）
               </div>
               <div class="grid grid-cols-2 gap-2 text-xs">
                 <label

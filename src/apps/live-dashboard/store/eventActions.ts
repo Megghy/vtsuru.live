@@ -1,6 +1,7 @@
 import { AddBiliBlackList, DelBiliBlackList, isInBiliBlackList } from '@/api/account'
 import type { APIRoot } from '@/api/client-types'
 import { useTranslate } from '@/shared/composables/useTranslate'
+import { formatUserError } from '@/shared/utils'
 import { useSpeechService } from '@/domains/danmaku/useSpeechService'
 
 import type { DashboardEvent } from '../core/types'
@@ -45,7 +46,7 @@ export function useEventActions() {
     try {
       ui.translations.set(event.key, await translator.translate(event.msg))
     } catch (error) {
-      window.$message.error(`翻译失败: ${error instanceof Error ? error.message : String(error)}`)
+      window.$message.error(formatUserError('翻译失败', error))
     }
   }
 

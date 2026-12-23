@@ -25,7 +25,7 @@ import { Input } from '@/shared/ui/input'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Separator } from '@/shared/ui/separator'
 import { Spin } from '@/shared/ui/spin'
-import { copyToClipboard, toast } from '@/shared/utils'
+import { copyToClipboard, getUserErrorMessage, toast } from '@/shared/utils'
 
 const auth = useBiliAuth()
 const account = useAccount()
@@ -38,10 +38,6 @@ const refreshedLink = ref('')
 const accountCount = computed(() => auth.biliTokens.length)
 const maskedLoginUrl = computed(() => createBiliAuthUrl(CURRENT_HOST, '************'))
 const usesAccountIdentity = computed(() => Boolean(auth.usesAccountIdentity || account.value?.id))
-
-function errorText(error: unknown) {
-  return error instanceof Error ? error.message : String(error)
-}
 
 function goToBiliAuth() {
   adding.value = false
@@ -63,7 +59,7 @@ async function switchAccount(token: string) {
     if (!auth.biliAuth.id || auth.biliToken !== token) throw new Error('账号认证已失效')
     toast.success(`已切换至 ${auth.biliAuth.name}`)
   } catch (error) {
-    toast.error(`切换失败：${errorText(error)}`)
+    toast.error(`切换失败：${getUserErrorMessage(error, '操作失败，请稍后重试')}`)
   } finally {
     working.value = false
   }
@@ -87,7 +83,7 @@ async function addAccount() {
   try {
     token = parseBiliAuthCredential(credentialInput.value)
   } catch (error) {
-    toast.warning(errorText(error))
+    toast.warning(getUserErrorMessage(error, '凭据格式无效，请检查后重试'))
     return
   }
 
@@ -99,7 +95,7 @@ async function addAccount() {
     adding.value = false
     toast.success(`已添加 ${auth.biliAuth.name}`)
   } catch (error) {
-    toast.error(`添加失败：${errorText(error)}`)
+    toast.error(`添加失败：${getUserErrorMessage(error, '操作失败，请稍后重试')}`)
   } finally {
     working.value = false
   }
@@ -110,7 +106,7 @@ async function copyLoginUrl() {
     await copyToClipboard(createBiliAuthUrl(CURRENT_HOST, auth.biliToken))
     toast.success('快捷登录链接已复制')
   } catch (error) {
-    toast.error(`复制失败：${errorText(error)}`)
+    toast.error(`复制失败：${getUserErrorMessage(error, '请手动复制')}`)
   }
 }
 
@@ -122,7 +118,7 @@ async function rotateLoginUrl() {
     }
     refreshedLink.value = createBiliAuthUrl(CURRENT_HOST, auth.biliToken)
   } catch (error) {
-    toast.error(`刷新失败：${errorText(error)}`)
+    toast.error(`刷新失败：${getUserErrorMessage(error, '操作失败，请稍后重试')}`)
   } finally {
     working.value = false
   }
@@ -147,7 +143,7 @@ defineExpose({ reset })
           <h2>认证账号</h2>
           <span>
             <template v-if="usesAccountIdentity">
-              {{ account.biliUserAuthInfo ? '站内账号已绑定 Bilibili 身份' : '站内账号尚未绑定 Bilibili 身份' }}
+              {{ account.biliUserAuthInfo ? '站内账号已绑定 B 站身份' : '站内账号尚未绑定 B 站身份' }}
             </template>
             <template v-else>
               {{ accountCount > 0 ? `已保存 ${accountCount} 个快捷认证账号` : '尚未登录认证账号' }}
@@ -185,7 +181,7 @@ defineExpose({ reset })
           @click="goToBiliAuth"
         >
           <Plus class="size-3.5" />
-          绑定 Bilibili 账号
+          绑定 B 站账号
         </Button>
 
         <Button
@@ -228,7 +224,7 @@ defineExpose({ reset })
                 <div class="min-w-0">
                   <div class="flex items-center gap-2">
                     <strong class="text-sm font-semibold text-foreground truncate">
-                      {{ account.biliUserAuthInfo.name || 'Bilibili 用户' }}
+                      {{ account.biliUserAuthInfo.name || 'B 站用户' }}
                     </strong>
                     <Badge
                       variant="success"
@@ -248,7 +244,7 @@ defineExpose({ reset })
             </div>
           </template>
           <template v-else>
-            <div class="font-semibold text-amber-600 dark:text-amber-400">尚未绑定 Bilibili 观众身份</div>
+            <div class="font-semibold text-amber-600 dark:text-amber-400">尚未绑定 B 站观众身份</div>
             <div class="text-muted-foreground text-[11px] leading-relaxed">
               绑定后可在用户中心查看各频道积分、订单、视频投稿与点播排队记录。
             </div>
@@ -281,7 +277,7 @@ defineExpose({ reset })
             </Avatar>
             <div class="flex-1 min-w-0">
               <strong class="text-xs font-semibold text-foreground block truncate">
-                {{ item.name || 'Bilibili 用户' }}
+                {{ item.name || 'B 站用户' }}
               </strong>
               <span class="text-[11px] font-mono text-muted-foreground block truncate">UID {{ item.uId }}</span>
             </div>
@@ -318,7 +314,6 @@ defineExpose({ reset })
                     <Trash2 class="size-3.5" />
                   </Button>
                 </template>
-                {{ item.token === auth.biliToken ? '退出并移除当前账号？' : '移除这个账号？' }}
               </Popconfirm>
             </div>
           </article>
@@ -386,7 +381,7 @@ defineExpose({ reset })
       <DialogHeader>
         <DialogTitle class="text-base">添加认证账号</DialogTitle>
         <DialogDescription class="text-xs">
-          可以通过 B 站弹幕一键认证登录，或粘贴已保存的快捷登录链接与 Token。
+          可以通过 B 站弹幕一键认证登录，或粘贴已保存的快捷登录链接或认证凭据。
         </DialogDescription>
       </DialogHeader>
 
@@ -415,7 +410,7 @@ defineExpose({ reset })
         <Input
           v-model="credentialInput"
           type="password"
-          placeholder="粘贴登录链接、#auth=... 或认证 Token"
+          placeholder="粘贴已保存的快捷登录链接或认证凭据"
           class="font-mono"
           @keyup.enter="addAccount"
         />

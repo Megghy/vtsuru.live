@@ -55,7 +55,7 @@ import { Switch } from '@/shared/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
-import { objectsToCSV, toast } from '@/shared/utils'
+import { getUserErrorMessage, objectsToCSV, toast } from '@/shared/utils'
 
 import PointManualGrantDialog from './PointManualGrantDialog.vue'
 
@@ -193,7 +193,7 @@ async function loadRules() {
   try {
     rules.value = await fetchGrantRules()
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '获取自动发放规则失败')
+    toast.error(getUserErrorMessage(err, '获取自动发放规则失败'))
   } finally {
     loadingRules.value = false
     hasLoadedRules.value = true
@@ -214,7 +214,7 @@ async function loadGrants(resetPage = false) {
     grantsData.value = data
     emit('statsChange', { unclaimed: data.unclaimedCount, failed: data.failedCount })
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '获取发放记录失败')
+    toast.error(getUserErrorMessage(err, '获取发放记录失败'))
   } finally {
     loadingGrants.value = false
     hasLoadedGrants.value = true
@@ -255,7 +255,7 @@ async function handleSaveRule() {
     showRuleDialog.value = false
     await loadRules()
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '保存规则失败')
+    toast.error(getUserErrorMessage(err, '保存规则失败'))
   } finally {
     savingRule.value = false
   }
@@ -267,7 +267,7 @@ async function handleToggleRule(rule: GrantRuleModel, enabled: boolean) {
     rule.enabled = enabled
     toast.success(enabled ? '已启用该发放规则' : '已停用该发放规则')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '切换规则状态失败')
+    toast.error(getUserErrorMessage(err, '切换规则状态失败'))
   }
 }
 
@@ -277,7 +277,7 @@ async function handleDeleteRule(rule: GrantRuleModel) {
     toast.success('已删除发放规则')
     await loadRules()
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '删除规则失败')
+    toast.error(getUserErrorMessage(err, '删除规则失败'))
   }
 }
 
@@ -289,7 +289,7 @@ async function handleRevokeGrant(record: OwnerGrantRecordModel) {
     await loadGrants()
     emit('goodsStockChanged')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '撤回失败')
+    toast.error(getUserErrorMessage(err, '撤回失败'))
   } finally {
     actionLoadingId.value = null
   }
@@ -303,7 +303,7 @@ async function handleRetryGrant(record: OwnerGrantRecordModel) {
     await loadGrants()
     emit('goodsStockChanged')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '重试发放失败')
+    toast.error(getUserErrorMessage(err, '重试发放失败'))
   } finally {
     actionLoadingId.value = null
   }
@@ -424,7 +424,7 @@ async function exportGrantsCsv() {
     )
     toast.success(`已导出 ${allItems.length} 条发放记录`)
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '导出发放记录失败')
+    toast.error(getUserErrorMessage(err, '导出发放记录失败'))
   } finally {
     isExportingGrants.value = false
   }
@@ -461,7 +461,7 @@ onMounted(() => {
 
       <div v-reveal="'pop'" class="p-3 rounded-lg border border-border/80 bg-card flex-between">
         <div>
-          <p class="text-[11px] text-muted-foreground">发放失败（待补发）</p>
+          <p class="text-[11px] text-muted-foreground">发放失败</p>
           <p class="text-lg font-semibold text-foreground tabular-nums mt-0.5">{{ grantsData.failedCount }}</p>
         </div>
         <div class="size-8 rounded-md bg-destructive/10 text-destructive flex-center">
@@ -794,10 +794,10 @@ onMounted(() => {
                   </TableCell>
 
                   <TableCell class="text-[11px] text-muted-foreground tabular-nums whitespace-nowrap">
-                    <div>发：{{ formatDateTime(row.createAt) }}</div>
-                    <div v-if="row.claimedAt">领：{{ formatDateTime(row.claimedAt) }}</div>
-                    <div v-else-if="row.expireAt">止：{{ formatDateTime(row.expireAt) }}</div>
-                    <div v-else>止：永不过期</div>
+                    <div>发放：{{ formatDateTime(row.createAt) }}</div>
+                    <div v-if="row.claimedAt">领取：{{ formatDateTime(row.claimedAt) }}</div>
+                    <div v-else-if="row.expireAt">截止：{{ formatDateTime(row.expireAt) }}</div>
+                    <div v-else>截止：永不过期</div>
                   </TableCell>
 
                   <TableCell class="text-right whitespace-nowrap">

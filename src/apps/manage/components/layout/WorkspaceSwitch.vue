@@ -31,7 +31,7 @@ function onChange(value: string | string[] | undefined) {
     </ToggleGroupItem>
     <ToggleGroupItem
       value="user"
-      :title="collapsed ? '观众' : undefined"
+      :title="collapsed ? '观众中心' : undefined"
       :class="collapsed ? 'w-full px-0' : 'flex-1'"
     >
       <User class="size-3.5" />

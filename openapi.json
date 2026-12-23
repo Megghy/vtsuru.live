@@ -10820,7 +10820,7 @@
                   },
                   "language": {
                     "type": "string",
-                    "default": "auto"
+                    "default": "zh"
                   }
                 }
               },

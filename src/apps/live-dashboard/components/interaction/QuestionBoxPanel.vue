@@ -108,7 +108,7 @@ onMounted(() => {
     <template #actions>
       <IconAction
         :icon="RefreshCw"
-        tip="刷新棉花糖列表"
+        tip="刷新提问列表"
         :class="qb.isLoading ? 'animate-spin' : ''"
         @click="qb.GetRecieveQAInfo()"
       />
@@ -233,7 +233,7 @@ onMounted(() => {
               @click="qb.read(item, !item.isReaded)"
             >
               <Check class="size-3" />
-              {{ item.isReaded ? '已读' : '标已读' }}
+              {{ item.isReaded ? '已读' : '标为已读' }}
             </Button>
 
             <div class="ml-auto flex items-center gap-0.5">
@@ -262,19 +262,19 @@ onMounted(() => {
               <Popconfirm @positive-click="qb.approve(item, false)">
                 <template #trigger>
                   <span class="inline-flex">
-                    <SimpleTooltip content="移入垃圾站隐藏">
+                    <SimpleTooltip content="移入已过滤隐藏">
                       <Button
                         size="icon-xs"
                         variant="ghost"
                         class="text-muted-foreground hover:text-destructive"
-                        aria-label="移入垃圾站隐藏"
+                        aria-label="移入已过滤隐藏"
                       >
                         <EyeOff class="size-3" />
                       </Button>
                     </SimpleTooltip>
                   </span>
                 </template>
-                确定将此条提问移入垃圾站？
+                确定将此条提问移入已过滤？
               </Popconfirm>
             </div>
           </div>
@@ -285,7 +285,7 @@ onMounted(() => {
           class="flex-col-center py-8 text-muted-foreground gap-1.5"
         >
           <MessageSquareHeart class="size-5 opacity-40" />
-          <span>{{ filterMode === 'unread' ? '当前没有未读棉花糖' : '暂无符合条件的提问' }}</span>
+          <span>{{ filterMode === 'unread' ? '当前没有未读提问' : '暂无符合条件的提问' }}</span>
         </div>
       </div>
     </div>

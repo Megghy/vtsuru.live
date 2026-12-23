@@ -16,7 +16,7 @@ import { DateRangePicker } from '@/shared/ui/date-picker'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { objectsToCSV, toast } from '@/shared/utils'
+import { formatUserError, objectsToCSV, toast } from '@/shared/utils'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 const emit = defineEmits<{ dataLoaded: [] }>()
@@ -105,7 +105,7 @@ async function loadHistories(force = false) {
     await promise
   } catch (error) {
     if (currentGeneration === generation) {
-      toast.error(error instanceof Error ? error.message : `获取积分记录失败: ${error}`)
+      toast.error(formatUserError('获取积分记录失败', error))
     }
   } finally {
     if (request?.promise === promise) {
@@ -161,7 +161,7 @@ onMounted(() => void loadHistories())
   <div class="w-full flex flex-col gap-4">
     <AccountPageHeader
       title="积分记录"
-      subtitle="追溯在所有主播频道的积分获取、消耗明细与时间流水。"
+      subtitle="查看各频道的积分获取与消耗明细。"
     >
       <template #actions>
         <Button

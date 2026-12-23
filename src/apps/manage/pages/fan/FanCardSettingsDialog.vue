@@ -91,7 +91,7 @@ async function handleSave() {
           粉丝自填名片与邀请链接
         </DialogTitle>
         <DialogDescription class="text-xs">
-          邀请粉丝自愿填写生日、读音与互动偏好，补充冷启动信息，随时可由粉丝自行修改或撤回。
+          邀请粉丝自愿填写生日、读音与互动偏好，补全粉丝基础资料，随时可由粉丝自行修改或撤回。
         </DialogDescription>
       </DialogHeader>
 

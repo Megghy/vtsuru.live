@@ -34,7 +34,7 @@ import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
 import { DateRangePicker } from '@/shared/ui/date-picker'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { toast } from '@/shared/utils'
+import { getUserErrorMessage, toast } from '@/shared/utils'
 
 const analyzeStore = useAnalyzeStore()
 const { analyzeData, loading, refreshing, hasData } = storeToRefs(analyzeStore)
@@ -46,8 +46,16 @@ const PRESET_DAYS: Record<'7d' | '30d' | '60d', number> = {
   '30d': 29,
   '60d': 59,
 }
+const PRESET_LABELS: Record<RangePreset, string> = {
+  '7d': '近 7 天',
+  '30d': '近 30 天',
+  '60d': '近 60 天',
+  all: '全部',
+  custom: '自定义',
+}
 
 const activePreset = ref<RangePreset>('30d')
+const activePresetLabel = computed(() => PRESET_LABELS[activePreset.value])
 const dateRange = ref<[number, number] | null>([
   startOfDay(addDays(new Date(), -29)).getTime(),
   endOfDay(new Date()).getTime(),
@@ -224,7 +232,7 @@ async function loadData() {
   try {
     await analyzeStore.loadData()
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '获取分析数据失败')
+    toast.error(getUserErrorMessage(err, '获取分析数据失败'))
   }
 }
 
@@ -233,7 +241,7 @@ async function refreshData() {
     await analyzeStore.loadData()
     toast.success('数据已刷新')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '刷新数据失败')
+    toast.error(getUserErrorMessage(err, '刷新数据失败'))
   }
 }
 
@@ -245,8 +253,8 @@ onMounted(() => {
 <template>
   <div class="space-y-4 w-full">
     <ManagePageHeader
-      title="直播数据罗盘"
-      subtitle="沉淀过去 60 天多维全景直播战报，透视收益构成、粉丝互动深度与开播偏好"
+      title="数据分析"
+      subtitle="查看所选周期的收益构成、互动指标、分区表现与开播习惯"
     >
       <template #action>
         <div class="flex items-center gap-2 flex-wrap">
@@ -296,7 +304,7 @@ onMounted(() => {
             tooltip="让 AI 助手分析当前周期的收益、弹幕、互动与粉丝波动原因"
             entity-type="analyze"
             :entity-id="activePreset"
-            :entity-label="`数据分析 (${activePreset})`"
+            :entity-label="`数据分析 (${activePresetLabel})`"
             :prompt="`帮我深度解读最近周期 (${activePreset}) 的直播收益、互动与粉丝增长趋势，找出亮点和改进建议`"
           />
 
@@ -327,7 +335,7 @@ onMounted(() => {
       >
         <div class="flex items-center gap-2 text-xs text-muted-foreground">
           <div class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />
-          <span>正在盘点过去 60 天直播战报与全盘指标…</span>
+          <span>正在加载分析数据…</span>
         </div>
         <PageSkeleton variant="stats" />
       </div>
@@ -338,7 +346,7 @@ onMounted(() => {
       >
         <div class="text-muted-foreground text-sm">暂无直播分析数据</div>
         <div class="text-xs text-muted-foreground/70 mt-1">
-          系统会自动采集并维护你的直播数据，开播后将在此生成全景图表与复盘洞察。
+          开播并采集数据后，将在此生成统计图表。
         </div>
       </Card>
 

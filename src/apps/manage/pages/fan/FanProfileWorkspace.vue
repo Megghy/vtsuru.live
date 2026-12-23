@@ -442,13 +442,13 @@ defineExpose({
             <span>UID {{ detail.uId }}</span>
             <Copy class="size-2.5 opacity-60" />
           </button>
-          <SimpleTooltip :content="`点击复制 OUID：${detail.canonicalOUId}`">
+          <SimpleTooltip :content="`点击复制开放平台 ID：${detail.canonicalOUId}`">
             <button
               type="button"
               class="inline-flex items-center gap-1 hover:text-foreground transition-colors cursor-pointer"
-              @click="copyId('OUID', detail.canonicalOUId)"
+              @click="copyId('开放平台 ID', detail.canonicalOUId)"
             >
-              <span>OUID {{ detail.canonicalOUId.slice(0, 8) }}…</span>
+              <span>开放平台 ID {{ detail.canonicalOUId.slice(0, 8) }}…</span>
               <Copy class="size-2.5 opacity-60" />
             </button>
           </SimpleTooltip>
@@ -530,7 +530,7 @@ defineExpose({
         <div class="flex flex-wrap items-center gap-1.5">
           <AssistantTriggerButton
             size="xs"
-            label="AI 写祝福/维护"
+            label="AI 写祝福"
             tooltip="基于该粉丝的历史记忆、共同梗、喜好与忌讳，写舰礼感谢信、生日祝福或更新档案待办"
             entity-type="fan"
             :entity-id="detail.canonicalOUId"
@@ -806,13 +806,13 @@ defineExpose({
                   <span>UID {{ detail.uId }}</span>
                   <Copy class="size-2.5 opacity-60" />
                 </button>
-                <SimpleTooltip :content="`点击复制 OUID：${detail.canonicalOUId}`">
+                <SimpleTooltip :content="`点击复制开放平台 ID：${detail.canonicalOUId}`">
                   <button
                     type="button"
                     class="inline-flex items-center gap-1 hover:text-foreground transition-colors cursor-pointer"
-                    @click="copyId('OUID', detail.canonicalOUId)"
+                    @click="copyId('开放平台 ID', detail.canonicalOUId)"
                   >
-                    <span>OUID {{ detail.canonicalOUId.slice(0, 6) }}…</span>
+                    <span>开放平台 ID {{ detail.canonicalOUId.slice(0, 6) }}…</span>
                   </button>
                 </SimpleTooltip>
                 <SimpleTooltip
@@ -880,7 +880,7 @@ defineExpose({
 
             <AssistantTriggerButton
               size="xs"
-              label="AI 写祝福/维护"
+              label="AI 写祝福"
               tooltip="基于该粉丝的历史记忆、共同梗、喜好与忌讳，写舰礼感谢信、生日祝福或更新档案待办"
               entity-type="fan"
               :entity-id="detail.canonicalOUId"

@@ -58,7 +58,7 @@ const categories: ToolCategory[] = [
       {
         name: 'DynamicNineGrid',
         displayName: '动态九图生成器',
-        description: '快速创建用于B站动态的九宫格图片，支持自定义拼接。',
+        description: '快速创建用于 B 站动态的九宫格图片，支持自定义拼接。',
         icon: NineGridIcon,
         mode: 'local',
       },
@@ -72,21 +72,21 @@ const categories: ToolCategory[] = [
       {
         name: 'ImageCompress',
         displayName: '图片压缩/格式转换',
-        description: '一站式处理图片尺寸和格式，适配B站各处限制。',
+        description: '调整图片尺寸与格式，适配 B 站上传限制。',
         icon: CompressIcon,
         mode: 'local',
       },
       {
         name: 'StickerMaker',
         displayName: '表情包制作',
-        description: '裁剪、加文字、调整尺寸，导出符合B站表情包规格。',
+        description: '裁剪、加文字、调整尺寸，导出符合 B 站规格的表情包。',
         icon: StickerIcon,
         mode: 'local',
       },
       {
         name: 'RemoveBg',
         displayName: '去背景',
-        description: '通过 AI 在本地去除图片背景',
+        description: '在本地使用 AI 去除图片背景。',
         icon: RemoveBgIcon,
         mode: 'local',
       },
@@ -98,7 +98,7 @@ const categories: ToolCategory[] = [
       {
         name: 'CoverMaker',
         displayName: '直播封面生成器',
-        description: '模板化制作直播封面，预设B站推荐尺寸，支持文字和立绘合成。',
+        description: '按 B 站推荐尺寸模板制作直播封面，支持文字与立绘合成。',
         icon: CoverIcon,
         mode: 'local',
       },

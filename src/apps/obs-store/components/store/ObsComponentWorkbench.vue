@@ -194,7 +194,7 @@ function testEvent(kind: TestEvent) {
   }
   if (workbench.simulate) workbench.simulate(kind)
   else if (!dispatchTest(kind)) {
-    toast.info('此事件不推进当前目标')
+    toast.info('当前组件暂不支持此模拟事件')
     return
   }
   if (props.guestPreview) {
@@ -320,7 +320,7 @@ async function handleCopy() {
         <AssistantTriggerButton
           v-if="supportsAiConfig && !guestPreview"
           label="AI 配组件"
-          tooltip="让 AI 读取当前组件配置，直接生成奖池、盲盒或目标进度方案并一键更新"
+          tooltip="让 AI 读取当前组件配置并协助生成更新方案"
           :prompt="`请先读取我当前的「${props.component.name}」（${props.component.id}）组件配置，我想按下面的主题和预算调整：`"
           entity-type="obs_store"
           :entity-id="props.component.id"
@@ -462,7 +462,7 @@ async function handleCopy() {
           v-else-if="!isLoading"
           class="flex-center min-h-[320px] border border-dashed border-border rounded-[var(--radius)] bg-card/40"
         >
-          <span class="text-sm text-muted-foreground"> 该组件尚在开发规划中，暂无可用的配置控制台。 </span>
+          <span class="text-sm text-muted-foreground">该组件规划中，暂未开放配置台。</span>
         </div>
       </Spin>
     </div>

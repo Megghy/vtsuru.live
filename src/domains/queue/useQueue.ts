@@ -14,6 +14,7 @@ import {
 } from '@/api/generated/model'
 import { getApiQueueGetActive, getApiQueueGetAll, getApiQueueStats } from '@/api/generated/queue/queue'
 import { postApiQueueAddWithContent } from '@/api/queueExtras'
+import { useOBSNotification } from '@/domains/danmaku/useOBSNotification'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { GuidUtils } from '@/shared/utils'
 import { formatDanmakuPrice, getGiftPaymentDisplayMeta } from '@/shared/utils/danmakuGiftDisplay'
@@ -117,9 +118,9 @@ export function getQueueSourceText(data: ResponseQueueModel) {
 
 export const useQueue = defineStore('queue', () => {
   const accountInfo = useAccount()
+  const obsNotification = useOBSNotification()
 
   const localQueues = usePersistedStorage('Local.Queue', [] as ResponseQueueModel[])
-  const isWarnMessageAutoClose = usePersistedStorage('Queue.Settings.WarnMessageAutoClose', false)
   const localIsReverse = usePersistedStorage('Queue.Settings.Reverse', false)
   const defaultKeyword = usePersistedStorage('Settings.Queue.DefaultKeyword', '排队')
   const defaultSettings = ref<SettingQueue>(createDefaultQueueSetting())
@@ -235,8 +236,8 @@ export const useQueue = defineStore('queue', () => {
 
   const { checkMessage, add, onGetDanmaku, onGetGift, onGetSC } = createQueueDanmaku({
     accountInfo,
+    obsNotification,
     localQueues,
-    isWarnMessageAutoClose,
     originQueue,
     isLoggedIn,
     settings,
@@ -587,7 +588,6 @@ export const useQueue = defineStore('queue', () => {
     filterName,
     filterNameContains,
     activeFilterName,
-    isWarnMessageAutoClose,
     localIsReverse,
     defaultKeyword,
     stats,

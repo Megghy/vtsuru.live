@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed } from 'vue'
 
 import ObsListRenderer from '@/apps/obs/components/list/ObsListRenderer.vue'
 import { useQueueObsView } from '@/apps/obs/components/queue/useQueueObsView'
+import type { ObsDisplayFeedback } from '@/apps/obs/components/shared/obsDisplay'
+import { useObsListFeedback } from '@/apps/obs/components/shared/useObsListFeedback'
 import { useObsRealtimeSync } from '@/domains/obs/useObsRealtimeSync'
 import { getObsListDemoData } from '@/apps/obs/core/obsDemoData'
 import type { ObsListContentConfig, ObsWidgetConfig } from '@/apps/obs/core/obsWidgetConfig'
 import { useObsListPage } from '@/apps/obs/core/useObsListPage'
-import { useOBSNotification } from '@/domains/danmaku/useOBSNotification'
 
 const props = withDefaults(
   defineProps<{
@@ -18,6 +19,7 @@ const props = withDefaults(
     themeStyle?: string
     profile?: string
     previewConfig?: ObsWidgetConfig<ObsListContentConfig>
+    previewFeedback?: ObsDisplayFeedback | null
     borderRadiusOverride?: number
     disableShadow?: boolean
     demoMode?: boolean
@@ -29,7 +31,13 @@ const { currentId, targetUserId, config, allowAutoHide } = useObsListPage('queue
 const view = useQueueObsView(currentId)
 const demo = getObsListDemoData('queue')
 
-const obsNotification = useOBSNotification()
+const { activeFeedback } = useObsListFeedback({
+  source: 'queue',
+  targetUserId,
+  feedbackMode: () => config.value.content.feedbackMode,
+  isPreview: () => props.id !== undefined,
+  previewFeedback: () => props.previewFeedback,
+})
 const { on } = useObsRealtimeSync({
   topic: () => (targetUserId.value ? `obs:display:queue:${targetUserId.value}` : ''),
   active: () => props.active,
@@ -40,15 +48,10 @@ on('Changed', () => {
   void view.update()
 })
 
-onMounted(() => {
-  if (props.id === undefined) {
-    void obsNotification.init(['queue'])
-  }
-})
-
 const shouldHide = computed(
   () =>
     allowAutoHide.value &&
+    !activeFeedback.value &&
     (view.shouldHide.value ||
       (config.value.appearance.layout.hideWhenEmpty &&
         view.progressingList.value.length === 0 &&
@@ -65,6 +68,7 @@ const shouldHide = computed(
     :current="demoMode ? demo.current : view.current.value"
     :items="demoMode ? demo.items : view.items.value"
     :footer-tags="demoMode ? demo.footerTags : view.footerTags.value"
+    :feedback="activeFeedback"
     empty-text="暂无人排队"
     :hidden="shouldHide"
     v-bind="$attrs"

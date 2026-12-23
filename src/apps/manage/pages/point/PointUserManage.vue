@@ -58,7 +58,7 @@ import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { Textarea } from '@/shared/ui/textarea'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip'
-import { objectsToCSV, useMessage } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage, objectsToCSV, useMessage } from '@/shared/utils'
 
 import PointUserDetailCard from './PointUserDetailCard.vue'
 
@@ -268,7 +268,7 @@ async function refresh() {
     }
   } catch (err) {
     if (seq === fetchSeq) {
-      message.error(err instanceof Error ? err.message : '获取用户失败')
+      message.error(getUserErrorMessage(err, '获取用户失败'))
     }
   } finally {
     if (seq === fetchSeq) {
@@ -502,7 +502,7 @@ async function submitBatchAdjust() {
       message.error(res.message || '批量调分失败')
     }
   } catch (err) {
-    message.error(err instanceof Error ? err.message : '批量调分失败')
+    message.error(getUserErrorMessage(err, '批量调分失败'))
   } finally {
     isBatchAdjusting.value = false
   }
@@ -573,7 +573,7 @@ const parsedCsvPreview = computed(() => {
     } else if (UUID_RE.test(rawTarget)) {
       valid.push({ rawTarget, oId: rawTarget, delta: deltaNum, reason })
     } else {
-      invalid.push(`第 ${i + 1} 行无法识别 UID 或 OpenId：${rawTarget}`)
+      invalid.push(`第 ${i + 1} 行无法识别 UID 或开放平台 ID：${rawTarget}`)
     }
   }
   return { valid, invalid }
@@ -595,7 +595,7 @@ async function handleCsvFileSelected(event: Event) {
   try {
     csvText.value = await file.text()
   } catch (err) {
-    message.error(err instanceof Error ? err.message : '读取文件失败')
+    message.error(getUserErrorMessage(err, '读取文件失败'))
   }
 }
 
@@ -642,7 +642,7 @@ async function submitCsvAdjust() {
       message.error(res.message || 'CSV 导入调分失败')
     }
   } catch (err) {
-    message.error(err instanceof Error ? err.message : 'CSV 导入调分失败')
+    message.error(getUserErrorMessage(err, 'CSV 导入调分失败'))
   } finally {
     csvSubmitting.value = false
   }
@@ -732,7 +732,7 @@ async function exportData() {
 
     message.success(`已导出 ${exportList.length} 位用户`)
   } catch (error) {
-    message.error(`导出失败: ${error}`)
+    message.error(formatUserError('导出失败', error))
   } finally {
     isExporting.value = false
   }
@@ -825,7 +825,7 @@ onMounted(() => {
           <Search class="absolute left-2.5 top-2 size-3.5 text-muted-foreground" />
           <Input
             v-model="searchKeyword"
-            placeholder="搜索用户名 / UID / OpenId"
+            placeholder="搜索用户名 / UID / 开放平台 ID"
             class="pl-8"
           />
         </div>
@@ -860,7 +860,7 @@ onMounted(() => {
               <Info class="size-3.5 text-muted-foreground/70 cursor-help" />
             </TooltipTrigger>
             <TooltipContent class="max-w-xs space-y-1">
-              <p>1. 若 EventFetcher 使用开放平台连接，未认证用户无 UID（仅 OpenId）。</p>
+              <p>1. 若使用开放平台连接，未认证用户暂不显示 UID，仅保留开放平台标识。</p>
               <p>2. 列表由服务端分页检索，支持跨页多选批量操作。</p>
             </TooltipContent>
           </Tooltip>
@@ -1226,7 +1226,7 @@ onMounted(() => {
           >
             <BiliUserSelector
               v-model:value="addPointTarget"
-              placeholder="请输入 B站用户 UID"
+              placeholder="请输入 B 站用户 UID"
               @user-info-loaded="(userInfo) => (selectedTargetUserName = userInfo?.name)"
             />
           </FormField>
@@ -1323,7 +1323,7 @@ onMounted(() => {
         <DialogHeader>
           <DialogTitle class="text-sm">CSV 批量导入调分</DialogTitle>
           <DialogDescription class="text-xs text-muted-foreground">
-            每行格式：UID 或 OpenId, 积分变动值, 备注（可选），单次最多 500 条。
+            每行格式：UID 或开放平台 ID, 积分变动值, 备注（可选），单次最多 500 条。
           </DialogDescription>
         </DialogHeader>
 
@@ -1487,7 +1487,7 @@ onMounted(() => {
           <DialogTitle class="text-sm font-semibold">赛季结算与积分结转</DialogTitle>
           <DialogDescription class="text-xs text-muted-foreground">
             按指定比例保留全站所有观众当前积分（例如
-            20%），清除溢出部分并写入「Manual」审计流水，同时保留用户账号与签到连续记录。
+            20%），清除溢出部分并写入「手动发放 / 退分」流水记录，同时保留用户账号与签到连续记录。
           </DialogDescription>
         </DialogHeader>
 
@@ -1571,7 +1571,7 @@ onMounted(() => {
             重置所有用户积分
           </DialogTitle>
           <DialogDescription class="text-xs text-destructive">
-            警告：此操作将清空所有用户的积分记录，且不可恢复！
+            此操作将清空所有用户的积分记录，无法恢复。
           </DialogDescription>
         </DialogHeader>
 

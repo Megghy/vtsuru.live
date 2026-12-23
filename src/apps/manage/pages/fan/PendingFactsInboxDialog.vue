@@ -65,7 +65,7 @@ async function loadInbox() {
       items.value = res.data
       selectedKeys.value = new Set()
     } else {
-      toast.error(res.message || '加载待确认情报失败')
+      toast.error(res.message || '加载待确认线索失败')
     }
   } finally {
     loading.value = false
@@ -142,7 +142,7 @@ async function handleBatchResolve(accept: boolean) {
       selectedKeys.value = new Set()
       emit('changed')
       broadcastFanProfileSync('batch')
-      toast.success(accept ? `已批量采纳 ${res.data ?? targets.length} 条情报` : `已批量忽略 ${res.data ?? targets.length} 条情报`)
+      toast.success(accept ? `已批量采纳 ${res.data ?? targets.length} 条线索` : `已批量忽略 ${res.data ?? targets.length} 条线索`)
     } else {
       toast.error(res.message || '批量处理失败')
     }
@@ -162,7 +162,7 @@ async function handleBatchResolve(accept: boolean) {
         <DialogHeader class="space-y-0.5 text-left">
           <DialogTitle class="text-sm flex items-center gap-1.5">
             <Inbox class="size-4 text-brand" />
-            AI 待确认情报收件箱
+            待确认线索
             <Badge
               v-if="items.length > 0"
               variant="secondary"
@@ -172,7 +172,7 @@ async function handleBatchResolve(accept: boolean) {
             </Badge>
           </DialogTitle>
           <DialogDescription class="text-xs">
-            集中审核从直播弹幕与 SC 中提炼的候选线索，采纳后自动归入对应粉丝的生日、喜好、约定待办或印象片段，不会覆盖手写备注。
+            集中审核从直播弹幕与 SC 中提炼的粉丝线索，采纳后自动归入对应粉丝的生日、喜好、约定待办或印象片段，不会覆盖手写备注。
           </DialogDescription>
         </DialogHeader>
 
@@ -330,7 +330,7 @@ async function handleBatchResolve(accept: boolean) {
           v-else
           class="p-10"
         >
-          <Empty description="当前没有待确认的候选情报" />
+          <Empty description="当前没有待确认线索" />
         </div>
       </ScrollArea>
     </DialogContent>

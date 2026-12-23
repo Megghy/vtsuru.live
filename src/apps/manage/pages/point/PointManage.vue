@@ -173,7 +173,7 @@ onUnmounted(() => {
       title="积分管理"
       subtitle="礼物、订单履约、用户积分与规则配置"
       :function-type="FunctionTypes.Point"
-      :links="[{ label: '礼物展示页', value: goodsPageUrl, openable: true }]"
+      :links="[{ label: '公开礼物页', value: goodsPageUrl, openable: true }]"
     >
       <template #action>
         <div class="flex items-center gap-2 flex-wrap w-full sm:w-auto">

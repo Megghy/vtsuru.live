@@ -174,7 +174,7 @@ async function loadAudioDevices() {
       ...devices
         .filter((d) => d.kind === 'audiooutput' && d.deviceId && d.deviceId !== 'default')
         .map((d, idx) => ({
-          label: d.label || `输出设备 #${idx + 1} (${d.deviceId.slice(0, 6)})`,
+          label: d.label || `输出设备 #${idx + 1}`,
           value: d.deviceId,
         })),
     ]
@@ -246,11 +246,7 @@ onMounted(() => {
       :is-dirty="isDirty"
       :is-saving="isSaving"
       :can-edit="true"
-      :clean-hint="
-        accountInfo?.id
-          ? '修改任意点歌机规则后，此处将出现「保存设置」按钮同步到云端。'
-          : '当前为本地演示模式，修改任意规则后点击「保存设置」保存在本机。'
-      "
+      :clean-hint="accountInfo?.id ? '已与云端同步' : '仅保存在本机'"
       @reset="handleReset"
       @save="handleSave"
     />
@@ -340,7 +336,7 @@ onMounted(() => {
             v-model="draft.showIdlePlaybackInObs"
             type="switch"
             variant="none"
-            title="闲置歌单轮播同步至 OBS"
+            title="闲置曲库轮播同步至 OBS"
             description="开启后空闲播放本地/曲库BGM时也会在 OBS 挂件展示歌名与实时歌词"
           />
 

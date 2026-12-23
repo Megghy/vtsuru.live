@@ -20,7 +20,7 @@ import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/shared/ui/dropdown-menu'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
-import { dialog, toast } from '@/shared/utils'
+import { dialog } from '@/shared/utils'
 
 const props = defineProps<{
   item: ResponseForumTopicSimpleModel
@@ -39,7 +39,7 @@ function handleDropdownAction(key: string) {
     case 'delete':
       dialog.warning({
         title: '删除话题',
-        content: '确定要删除这条话题吗？',
+        content: '确定要永久删除这条话题吗？删除后无法恢复。',
         positiveText: '确认删除',
         negativeText: '取消',
         onPositiveClick: async () => {
@@ -60,7 +60,6 @@ function handleDropdownAction(key: string) {
           const success = await useForum.RestoreTopic(props.item.id)
           if (success) {
             props.item.isDeleted = false
-            toast.success('话题已恢复')
           }
         },
       })
@@ -75,7 +74,6 @@ function handleDropdownAction(key: string) {
           const success = await useForum.SetTopicTop(props.item.id, !props.item.isPinned)
           if (success) {
             props.item.isPinned = !props.item.isPinned
-            toast.success(props.item.isPinned ? '已置顶' : '已取消置顶')
           }
         },
       })

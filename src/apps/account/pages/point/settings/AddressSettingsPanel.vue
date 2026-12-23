@@ -21,7 +21,7 @@ import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Spin } from '@/shared/ui/spin'
 import { Textarea } from '@/shared/ui/textarea'
-import { toast } from '@/shared/utils'
+import { formatUserError, toast } from '@/shared/utils'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 interface AreaData {
@@ -75,20 +75,16 @@ function toOptions(values: string[]) {
   return values.map((value) => ({ label: value, value }))
 }
 
-function errorText(error: unknown) {
-  return error instanceof Error ? error.message : String(error)
-}
-
 async function loadAreas() {
   if (Date.now() - areas.value.createAt < 7 * 24 * 60 * 60 * 1000) return
 
   loadingArea.value = true
   try {
     const response = await fetch('https://oss.suki.club/vtsuru/area_data.json')
-    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    if (!response.ok) throw new Error('请求地区数据失败')
     areas.value = { createAt: Date.now(), data: (await response.json()) as AreaData }
   } catch (error) {
-    toast.error(`地区数据加载失败：${errorText(error)}`)
+    toast.error(formatUserError('地区数据加载失败', error))
   } finally {
     loadingArea.value = false
   }
@@ -155,7 +151,7 @@ async function saveAddress() {
     editing.value = false
     toast.success('收货地址已保存')
   } catch (error) {
-    toast.error(`保存失败：${errorText(error)}`)
+    toast.error(formatUserError('保存失败', error))
   } finally {
     saving.value = false
   }
@@ -163,7 +159,7 @@ async function saveAddress() {
 
 async function deleteAddress(address: ShippingAddressInfo) {
   if (!address.id) {
-    toast.error('该地址缺少标识，无法删除')
+    toast.error('地址信息异常，请刷新后重试')
     return
   }
 
@@ -177,7 +173,7 @@ async function deleteAddress(address: ShippingAddressInfo) {
     auth.biliAuth.address = addresses.value.filter((item) => item.id !== address.id)
     toast.success('收货地址已删除')
   } catch (error) {
-    toast.error(`删除失败：${errorText(error)}`)
+    toast.error(formatUserError('删除失败', error))
   } finally {
     saving.value = false
   }
@@ -284,7 +280,6 @@ defineExpose({ reset })
                 删除
               </Button>
             </template>
-            确认删除这个收货地址？
           </Popconfirm>
         </div>
       </article>

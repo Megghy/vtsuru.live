@@ -16,7 +16,7 @@ import { Empty } from '@/shared/ui/empty'
 import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { isDarkMode, toast } from '@/shared/utils'
+import { getUserErrorMessage, isDarkMode, toast } from '@/shared/utils'
 
 echarts.use([TooltipComponent, GridComponent, LegendComponent, LineChart, BarChart, PieChart, CanvasRenderer])
 
@@ -66,7 +66,7 @@ async function loadAnalytics() {
     }
   } catch (err) {
     if (seq === reqSeq) {
-      toast.error(err instanceof Error ? err.message : '加载积分统计失败')
+      toast.error(getUserErrorMessage(err, '加载积分统计失败'))
     }
   } finally {
     if (seq === reqSeq) {
@@ -347,7 +347,7 @@ onUnmounted(() => {
                   size="xs"
                   class="font-mono"
                 >
-                  复购 {{ repeatRateText }}
+                  多次兑换 {{ repeatRateText }}
                 </Badge>
               </div>
             </CardContent>

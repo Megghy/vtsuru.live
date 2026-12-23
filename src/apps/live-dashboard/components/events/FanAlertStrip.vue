@@ -38,7 +38,7 @@ function iconOf(kind: FanLiveAlert['kind']) {
       class="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1"
     >
       <CloudUpload class="size-3.5 text-brand shrink-0" />
-      <span class="text-muted-foreground">发现 {{ unsyncedCount }} 条本机旧备注尚未同步云端</span>
+      <span class="text-muted-foreground">发现 {{ unsyncedCount }} 条本机备注尚未同步云端</span>
       <Button
         variant="secondary"
         size="xs"
@@ -69,7 +69,7 @@ function iconOf(kind: FanLiveAlert['kind']) {
         {{ alert.title }}
       </Button>
       <span class="text-[11px] text-muted-foreground truncate">
-        {{ privacyMode ? '已开启防露屏遮罩' : alert.detail }}
+        {{ privacyMode ? '已开启防露屏模式' : alert.detail }}
       </span>
       <Button
         variant="ghost"

@@ -105,12 +105,12 @@ onMounted(() => {
   document.addEventListener('visibilitychange', handleWindowFocusOrVisible)
 
   if (currentAPIKey.value !== 'main') {
-    toast.warning('你当前使用的是备用API节点, 可能会速度比较慢')
+    toast.warning('当前使用备用节点，访问可能较慢。')
   }
 
   setTimeout(() => {
     if (accountInfo.value?.biliAuthCodeStatus == BiliAuthCodeStatusType.Inactive) {
-      toast.error('你的身份码已失效, 请及时更新')
+      toast.error('直播身份码已失效，请及时更新。')
     }
   }, 500)
 })

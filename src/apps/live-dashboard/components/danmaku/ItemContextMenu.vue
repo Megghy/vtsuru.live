@@ -22,7 +22,7 @@ import { useAccount } from '@/api/account'
 import { EventDataTypes } from '@/api/generated/model'
 import { isTauri } from '@/shared/config'
 import { Button } from '@/shared/ui/button'
-import { copyToClipboard } from '@/shared/utils'
+import { copyToClipboard, getUserErrorMessage } from '@/shared/utils'
 
 import { useEventActions } from '../../store/eventActions'
 import { useDashboardUi } from '../../store/ui'
@@ -42,7 +42,7 @@ async function runBiliRoomBan(uid: number, uname: string, hours: number, msg: st
     await banLiveRoomUser(roomId, uid, hours, msg)
     toast.success(`已禁言 ${uname || uid}（${hours === -1 ? '永久' : `${hours}小时`}）`)
   } catch (err) {
-    toast.error('直播间禁言失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error('直播间禁言失败', { description: getUserErrorMessage(err, '请稍后重试') })
   }
 }
 
@@ -54,7 +54,7 @@ async function runBiliAddAdmin(uid: number, uname: string) {
     await addRoomAdmin(roomId, uid)
     toast.success(`已将 ${uname || uid} 设为直播间房管`)
   } catch (err) {
-    toast.error('任命房管失败', { description: err instanceof Error ? err.message : String(err) })
+    toast.error('任命房管失败', { description: getUserErrorMessage(err, '请稍后重试') })
   }
 }
 

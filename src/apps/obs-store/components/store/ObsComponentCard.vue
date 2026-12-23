@@ -248,7 +248,7 @@ async function handleCopy() {
 
       <template v-else>
         <div class="w-full text-center py-1">
-          <span class="text-xs text-muted-foreground">开发规划中，敬请期待</span>
+          <span class="text-xs text-muted-foreground">规划中，暂未开放</span>
         </div>
         <div class="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
           <span

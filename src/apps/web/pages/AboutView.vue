@@ -68,7 +68,7 @@ const timelineData: TimelineRecord[] = [
   { type: 'info', title: '功能更新', content: '棉花糖添加展示页面', time: '2024-2-20' },
   { type: 'info', title: '功能更新', content: '歌单新增从文件导入', time: '2024-2-10' },
   { type: 'info', title: '功能更新', content: '排队的OBS组件添加设置项', time: '2024-1-27' },
-  { type: 'warning', title: 'Bug修复', content: '修复点歌会直接跳到下一首的问题 (怎么没人跟我说', time: '2024-1-22' },
+  { type: 'warning', title: '问题修复', content: '修复点歌会直接跳到下一首的问题', time: '2024-1-22' },
   { type: 'info', title: '功能更新', content: '读弹幕支持自定义API', time: '2023-12-25' },
   { type: 'success', title: '功能添加', content: '弹幕点歌 (点播)', time: '2023-12-24' },
   { type: 'success', title: '功能添加', content: '读弹幕', time: '2023-12-17' },
@@ -76,7 +76,7 @@ const timelineData: TimelineRecord[] = [
   { type: 'info', title: '功能更新', content: "歌单添加 '简单' 模板", time: '2023-11-30' },
   { type: 'success', title: '功能添加', content: '排队', time: '2023-11-25' },
   { type: 'success', title: '功能添加', content: '点歌', time: '2023-11-20' },
-  { type: 'success', title: '上架幻星平台', content: '如题', time: '2023-11-4' },
+  { type: 'success', title: '上架幻星平台', content: 'VTsuru 正式上架幻星平台', time: '2023-11-4' },
   { type: 'success', title: '功能添加', content: '视频征集', time: '2023-10-30' },
   { type: 'info', title: '功能更新', content: "日程表添加 '粉粉' 模板", time: '2023-10-27' },
   { type: 'info', title: '功能更新', content: '提问箱新增公开选项', time: '2023-10-26' },
@@ -329,7 +329,7 @@ const timelineData: TimelineRecord[] = [
             class="px-8"
             @click="$router.push({ name: 'manage-index' })"
           >
-            回到控制台
+            进入主播后台
           </Button>
         </CardFooter>
       </Card>

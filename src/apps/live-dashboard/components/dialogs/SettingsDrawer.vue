@@ -18,7 +18,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/shared/ui/sheet'
 import { Slider } from '@/shared/ui/slider'
 import { Switch } from '@/shared/ui/switch'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
-import { useMessage } from '@/shared/utils'
+import { getUserErrorMessage, useMessage } from '@/shared/utils'
 
 import { countByType } from '../../core/archive'
 import type { ToolbarStatOption } from '../../store/settings'
@@ -59,7 +59,7 @@ function chooseJsonFile(action: (file: File) => Promise<string>) {
         const res = await action(file)
         message.success(res)
       } catch (error) {
-        message.error(error instanceof Error ? error.message : '导入失败')
+        message.error(getUserErrorMessage(error, '导入失败'))
       }
     },
   })
@@ -311,7 +311,7 @@ function resetToolbarOrder() {
         </div>
 
         <Separator />
-        <div class="font-semibold">本地事件库</div>
+        <div class="font-semibold">本地记录</div>
         <div class="text-xs text-muted-foreground">
           事件保存在当前浏览器，清除浏览器数据会一并删除。{{
             dashboard.historyRange ? '导出范围为当前选择的时间段。' : ''
@@ -330,7 +330,7 @@ function resetToolbarOrder() {
             variant="outline"
             @click="openExportModal"
           >
-            打开导出与归档弹窗
+            导出与归档
           </Button>
           <Popconfirm @positive-click="clearAll">
             <template #trigger>
@@ -342,7 +342,7 @@ function resetToolbarOrder() {
 
         <Separator />
         <div class="text-xs text-muted-foreground">
-          直播间房主发送弹幕 <code>/vt reload</code> 可远程刷新已打开的中控台（仅直连模式可识别房主）。
+          直播间房主发送弹幕 <code>/vt reload</code> 可远程刷新已打开的中控台（仅客户端直连时生效）。
         </div>
       </div>
     </SheetContent>

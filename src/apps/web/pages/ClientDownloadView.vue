@@ -30,6 +30,7 @@ import { isLoggedIn } from '@/api/account'
 import { WORKSPACE_LABELS, useManageWorkspace } from '@/apps/manage/composables/useManageWorkspace'
 import ThemeToggleButton from '@/shared/components/ThemeToggleButton.vue'
 import { MotionContentSwap } from '@/shared/motion'
+import { getUserErrorMessage } from '@/shared/utils'
 import {
   CLIENT_GITHUB_RELEASES_URL,
   CLIENT_REPO_URL,
@@ -185,7 +186,7 @@ async function loadRelease() {
   try {
     manifest.value = await fetchClientRelease()
   } catch (err) {
-    loadError.value = err instanceof Error ? err.message : '加载发行清单失败'
+    loadError.value = getUserErrorMessage(err, '镜像信息暂时无法加载')
   } finally {
     isLoading.value = false
   }
@@ -259,7 +260,7 @@ onMounted(async () => {
             class="gap-1"
             @click="isLoggedIn ? enterLastWorkspace() : router.push({ name: 'manage-index' })"
           >
-            <span>{{ isLoggedIn ? `进入${WORKSPACE_LABELS[lastWorkspace]}` : '登录后台' }}</span>
+            <span>{{ isLoggedIn ? `进入${WORKSPACE_LABELS[lastWorkspace]}` : '进入主播后台' }}</span>
             <ArrowUpRight class="size-3.5" />
           </Button>
         </div>
@@ -279,7 +280,7 @@ onMounted(async () => {
               class="gap-1.5"
             >
               <Monitor class="size-3 text-brand" />
-              <span>Tauri 轻量桌面端</span>
+              <span>轻量桌面端</span>
             </Badge>
 
             <Skeleton
@@ -314,7 +315,7 @@ onMounted(async () => {
               VTsuru 桌面客户端
             </h1>
             <p class="text-sm leading-relaxed text-muted-foreground">
-              面向 B 站主播的轻量本地客户端，整合 EventFetcher 弹幕与礼物稳定采集、一键获取推流码开播、透明桌面浮窗、自动操作脚本与本机 OBS / VTS 联动。
+              面向 B 站主播的轻量本地客户端，整合弹幕与礼物稳定采集、一键获取推流码开播、透明桌面浮窗、自动操作脚本与本机 OBS / VTS 联动。
             </p>
           </div>
 
@@ -368,9 +369,9 @@ onMounted(async () => {
               variant="warning"
             >
               <AlertCircle class="size-4" />
-              <AlertTitle>国内镜像清单暂时不可用（{{ loadError }}）</AlertTitle>
+              <AlertTitle>国内镜像清单暂时不可用</AlertTitle>
               <AlertDescription class="mt-1.5 flex flex-wrap items-center gap-2">
-                <span>若服务器正在同步新版本，可先前往 GitHub Releases 下载或稍后重试。</span>
+                <span>{{ loadError }}，可先前往 GitHub Releases 下载或稍后重试。</span>
                 <div class="flex items-center gap-2 mt-1">
                   <Button
                     as="a"
@@ -649,7 +650,7 @@ onMounted(async () => {
 
             <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
               <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span>客户端内置自动更新（基于 Tauri Updater）</span>
+                <span>客户端支持自动更新</span>
                 <span v-if="formattedPublishedAt">· 发布于 {{ formattedPublishedAt.full }}</span>
               </div>
               <div class="flex items-center gap-3">
@@ -668,7 +669,7 @@ onMounted(async () => {
                   rel="noreferrer"
                   class="inline-flex items-center gap-1 hover:text-foreground transition-colors"
                 >
-                  <span>前端逻辑源码</span>
+                  <span>界面源码</span>
                   <ExternalLink class="size-3" />
                 </a>
               </div>
@@ -723,7 +724,7 @@ onMounted(async () => {
               首次安装上手顺序
             </div>
             <p class="text-xs text-muted-foreground leading-relaxed">
-              1. 安装并启动客户端并登录你的 VTsuru 账号 → 2. 在「账号与凭据」绑定 B 站 Cookie → 3. 开启 EventFetcher 采集或桌面透明浮窗。
+              1. 安装启动客户端并登录你的 VTsuru 账号 → 2. 在「账号与凭据」绑定 B 站 Cookie → 3. 开启弹幕采集或桌面透明浮窗。
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2 shrink-0">

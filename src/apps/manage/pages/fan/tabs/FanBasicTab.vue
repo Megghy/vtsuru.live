@@ -246,7 +246,7 @@ async function handleMerge() {
   const isNumericUid = /^\d+$/.test(raw)
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw)
   if (!isNumericUid && !isUuid) {
-    toast.warning('请输入要合并的 B 站纯数字 UID 或 OpenId (UUID)')
+    toast.warning('请输入要合并的 B 站纯数字 UID 或开放平台 ID')
     return
   }
   merging.value = true
@@ -725,7 +725,7 @@ defineExpose({
           <div class="space-y-2">
             <div class="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
               <History class="size-3.5" />
-              曾用名记录（防改名失忆）
+              曾用名记录
             </div>
             <div
               v-if="nameHistory.length > 0"
@@ -768,19 +768,19 @@ defineExpose({
 
           <Separator />
 
-          <!-- 合并小号 / 关联 OpenId -->
+          <!-- 合并小号 / 关联开放平台 ID -->
           <div class="space-y-2">
             <div class="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
               <GitMerge class="size-3.5" />
-              合号 / 关联小号与 OpenId
+              合号 / 关联小号与开放平台 ID
             </div>
             <p class="text-[11px] text-muted-foreground leading-relaxed">
-              将同一粉丝的小号 UID 或不同通道的 OpenId 并入当前档案，弹幕与统计将自动合并。
+              将同一粉丝的小号 UID 或不同通道的开放平台 ID 并入当前档案，弹幕与统计将自动合并。
             </p>
             <div class="flex gap-1.5">
               <Input
                 v-model="mergeInput"
-                placeholder="输入小号 UID 或 OpenId"
+                placeholder="输入小号 UID 或开放平台 ID"
               />
               <Button
                 variant="outline"

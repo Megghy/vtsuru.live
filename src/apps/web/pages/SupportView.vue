@@ -49,8 +49,8 @@ function markCopied(key: 'qq' | 'email' | 'template') {
   }, 1600)
 }
 
-async function copyText(key: 'qq' | 'email' | 'template', value: string, successText: string) {
-  const ok = await copyToClipboard(value, successText)
+async function copyText(key: 'qq' | 'email' | 'template', value: string) {
+  const ok = await copyToClipboard(value, false)
   if (ok) markCopied(key)
 }
 
@@ -145,7 +145,7 @@ const prepChecklist = [
           <Button
             size="xs"
             class="gap-1"
-            @click="isLoggedIn ? enterLastWorkspace() : router.push({ name: 'login' })"
+            @click="isLoggedIn ? enterLastWorkspace() : router.push({ name: 'manage-index' })"
           >
             <span>{{ isLoggedIn ? WORKSPACE_LABELS[lastWorkspace] : '登录' }}</span>
             <ArrowUpRight class="size-3.5" />
@@ -324,7 +324,7 @@ const prepChecklist = [
                 variant="outline"
                 size="xs"
                 class="gap-1.5 shrink-0 self-start sm:self-center"
-                @click="copyText('template', QUESTION_TEMPLATE, '已复制提问模板')"
+                @click="copyText('template', QUESTION_TEMPLATE)"
               >
                 <Check
                   v-if="copiedKey === 'template'"
@@ -382,7 +382,7 @@ const prepChecklist = [
                     variant="outline"
                     size="xs"
                     class="gap-1"
-                    @click="copyText('qq', COMMUNITY_INFO.qqGroupNumber, `已复制 QQ 群号 ${COMMUNITY_INFO.qqGroupNumber}`)"
+                    @click="copyText('qq', COMMUNITY_INFO.qqGroupNumber)"
                   >
                     <Check
                       v-if="copiedKey === 'qq'"
@@ -486,7 +486,7 @@ const prepChecklist = [
                     variant="outline"
                     size="xs"
                     class="gap-1"
-                    @click="copyText('email', COMMUNITY_INFO.contactEmail, `已复制邮箱 ${COMMUNITY_INFO.contactEmail}`)"
+                    @click="copyText('email', COMMUNITY_INFO.contactEmail)"
                   >
                     <Check
                       v-if="copiedKey === 'email'"

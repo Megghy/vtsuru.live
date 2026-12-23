@@ -378,7 +378,7 @@ function guardName(level: number) {
               <SheetDescription class="text-[11px] flex items-center gap-2.5 flex-wrap mt-0.5 tabular-nums">
                 <span v-if="detail.uId">UID {{ detail.uId }}</span>
                 <SimpleTooltip :content="detail.canonicalOUId">
-                  <span class="truncate max-w-[160px] cursor-default">OUID {{ detail.canonicalOUId.slice(0, 10) }}…</span>
+                  <span class="truncate max-w-[180px] cursor-default">开放平台 ID {{ detail.canonicalOUId.slice(0, 10) }}…</span>
                 </SimpleTooltip>
                 <SimpleTooltip
                   v-if="detail.birthdayMonth && detail.birthdayDay"
@@ -450,7 +450,7 @@ function guardName(level: number) {
               <AssistantTriggerButton
                 v-if="detail"
                 size="xs"
-                label="AI 写祝福/维护"
+                label="AI 写祝福"
                 tooltip="基于该粉丝的历史记忆、共同梗、喜好与忌讳，写舰礼感谢信、生日祝福或更新档案待办"
                 entity-type="fan"
                 :entity-id="detail.canonicalOUId"

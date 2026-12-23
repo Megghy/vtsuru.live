@@ -45,7 +45,7 @@ const statusOptions: { label: string; value: ObsComponentStatus | 'all' }[] = [
           </Badge>
         </div>
         <p class="mt-1.5 mb-0 text-[13px] text-muted-foreground leading-snug">
-          收录独立 OBS 浏览器源。纯本地组件即开即用，需要同步的组件会在配置台保存并实时更新。
+          收录独立 OBS 浏览器源。多数支持云端保存与实时同步，手柄投屏支持纯本地运行。
         </p>
       </div>
 

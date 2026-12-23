@@ -91,11 +91,7 @@ function scrollToTop() {
 
         <div class="relative z-10 flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
           <div class="max-w-2xl">
-            <div class="flex items-center gap-3 text-xs font-semibold text-muted-foreground">
-              <span class="inline-block w-8 h-px bg-foreground/40" />
-              <span>Ready to Stream</span>
-            </div>
-            <h2 class="mt-4 text-2xl font-black tracking-[-0.03em] text-foreground leading-[1.14] sm:text-4xl">
+            <h2 class="text-2xl font-black tracking-[-0.03em] text-foreground leading-[1.14] sm:text-4xl">
               开始配置你的直播间与个人主页
             </h2>
             <p class="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
@@ -110,7 +106,7 @@ function scrollToTop() {
               @click="router.push({ name: 'manage-index' })"
             >
               <Sparkles class="size-4" />
-              {{ isLoggedIn ? '进入主播工作台' : '立即开始使用' }}
+              {{ isLoggedIn ? '进入主播后台' : '立即开始使用' }}
               <ArrowUpRight class="size-4" />
             </Button>
             <Button
@@ -221,7 +217,7 @@ function scrollToTop() {
             :to="{ name: isLoggedIn ? 'manage-feedback' : 'feedback' }"
             class="text-muted-foreground transition-colors hover:text-foreground"
           >
-            反馈工单
+            工单与反馈
           </RouterLink>
           <RouterLink
             :to="{ name: 'support' }"

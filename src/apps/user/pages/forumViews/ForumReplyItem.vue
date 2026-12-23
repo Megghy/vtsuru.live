@@ -117,7 +117,7 @@ function formatFullTime(time: number) {
               />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>回复这条回复</TooltipContent>
+          <TooltipContent>回复</TooltipContent>
         </Tooltip>
 
         <Popconfirm
@@ -145,7 +145,6 @@ function formatFullTime(time: number) {
               <TooltipContent>删除</TooltipContent>
             </Tooltip>
           </template>
-          确定删除这条回复吗？
         </Popconfirm>
       </div>
     </div>

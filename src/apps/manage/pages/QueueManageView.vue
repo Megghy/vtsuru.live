@@ -28,6 +28,7 @@ import LiveConsolePageShell, {
   type LiveConsoleTabItem,
 } from '@/apps/open-live/components/shared/LiveConsolePageShell.vue'
 import LiveDashboardEntryCard from '@/apps/open-live/components/shared/LiveDashboardEntryCard.vue'
+import LiveFeedbackStrip from '@/apps/open-live/components/shared/LiveFeedbackStrip.vue'
 import LiveSideCard from '@/apps/open-live/components/shared/LiveSideCard.vue'
 import ObsWidgetStudio from '@/apps/obs/components/studio/ObsWidgetStudio.vue'
 import { useQueue } from '@/domains/queue/useQueue'
@@ -39,6 +40,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { useMessage } from '@/shared/utils'
 import { normalizeTimestampMs } from '@/shared/utils/queue'
 import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
+import { useOBSNotification } from '@/domains/danmaku/useOBSNotification'
 
 defineProps<{
   roomInfo?: AppStartData
@@ -50,6 +52,19 @@ const message = useMessage()
 const accountInfo = useAccount()
 const client = await useDanmakuClient().initOpenlive()
 const store = useQueue()
+const obsNotification = useOBSNotification()
+let stopFeedbackTracking: (() => void) | null = null
+
+function startFeedbackTracking() {
+  if (!stopFeedbackTracking) {
+    stopFeedbackTracking = obsNotification.trackHistory(['queue'], () => accountInfo.value?.id)
+  }
+}
+
+function stopTrackingFeedback() {
+  stopFeedbackTracking?.()
+  stopFeedbackTracking = null
+}
 
 const activeMainTab = ref<'queue' | 'history' | 'preview' | 'settings'>('queue')
 
@@ -124,7 +139,7 @@ async function injectMockUser() {
   const mockNote = sampleNotes[Math.floor(Math.random() * sampleNotes.length)]
   const added = await store.addManual(mockName, mockNote)
   if (added) {
-    message.success(`已注入模拟排队观众「${mockName}」`)
+    message.success(`已添加测试观众「${mockName}」`)
   }
 }
 
@@ -146,16 +161,19 @@ onMounted(() => {
   client.onEvent('danmaku', store.onGetDanmaku)
   client.onEvent('gift', store.onGetGift)
   client.onEvent('sc', store.onGetSC)
+  startFeedbackTracking()
   void store.init()
 })
 
 onActivated(() => {
   isViewActive.value = true
+  startFeedbackTracking()
   void store.init()
 })
 
 onDeactivated(() => {
   isViewActive.value = false
+  stopTrackingFeedback()
   store.dispose()
 })
 
@@ -164,6 +182,7 @@ onUnmounted(() => {
   client.offEvent('danmaku', store.onGetDanmaku)
   client.offEvent('gift', store.onGetGift)
   client.offEvent('sc', store.onGetSC)
+  stopTrackingFeedback()
   store.dispose()
 })
 </script>
@@ -180,12 +199,13 @@ onUnmounted(() => {
     <template #notice>
       <ManagePointPrereqAlert
         :active="Boolean(store.settings.enablePointJoin || store.settings.allowPointPriority)"
-        feature-label="积分排队/插队"
+        feature-label="积分排队 / 插队"
       />
     </template>
     <template #queue>
       <LiveConsoleCockpit>
         <template #main>
+          <LiveFeedbackStrip source="queue" />
           <QueueListPanel />
         </template>
 
@@ -287,7 +307,7 @@ onUnmounted(() => {
                 <span class="text-foreground font-medium">{{ eligibilitySummary }}</span>
               </div>
               <div class="flex-between">
-                <span class="text-muted-foreground">积分入队 / 插队</span>
+                <span class="text-muted-foreground">积分排队 / 插队</span>
                 <span class="font-mono text-foreground">
                   {{ store.settings.enablePointJoin ? `${store.settings.pointJoinCost ?? 0} 积分` : '免费' }}
                   /
@@ -319,7 +339,7 @@ onUnmounted(() => {
               @click="injectMockUser"
             >
               <UserPlus class="size-4 mr-1" />
-              注入测试观众 (+1)
+              添加测试观众
             </Button>
           </LiveSideCard>
         </template>
@@ -338,10 +358,11 @@ onUnmounted(() => {
         title="弹幕排队 OBS 外观配置"
         recommended-size="推荐 OBS 来源尺寸：宽 360px ~ 420px，高 540px ~ 680px"
       >
-        <template #default="{ config, demoMode }">
+        <template #default="{ config, demoMode, previewFeedback }">
           <QueueOBS
             :id="accountInfo?.id"
             :preview-config="config"
+            :preview-feedback="previewFeedback"
             :demo-mode="demoMode"
           />
         </template>
@@ -351,7 +372,7 @@ onUnmounted(() => {
             <CardHeader class="p-3.5">
               <div class="flex items-center gap-2">
                 <Flash24Regular class="size-4 text-muted-foreground" />
-                <CardTitle class="text-xs font-semibold">舞台仿真调试</CardTitle>
+                <CardTitle class="text-xs font-semibold">预览调试</CardTitle>
               </div>
             </CardHeader>
             <CardContent class="space-y-2">
@@ -361,7 +382,7 @@ onUnmounted(() => {
                 @click="injectMockUser"
               >
                 <UserPlus class="size-4 mr-1" />
-                注入测试观众 (+1)
+                添加测试观众
               </Button>
 
               <Button

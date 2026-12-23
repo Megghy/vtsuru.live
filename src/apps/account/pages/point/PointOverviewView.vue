@@ -17,7 +17,7 @@ import { Button } from '@/shared/ui/button'
 import { Empty } from '@/shared/ui/empty'
 import { Input } from '@/shared/ui/input'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { toast } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage, toast } from '@/shared/utils'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 const auth = useBiliAuth()
@@ -45,13 +45,13 @@ async function checkInChannel(item: ResponseAllPointsModel) {
     const res = await postApiCheckinCheckIn({ vId: item.owner.id }, { headers })
     if (res.code === 200 && res.data?.success) {
       const gained = res.data.points ?? 0
-      toast.success(`「${item.owner.name}」打卡成功${gained > 0 ? `，获得 ${gained} 积分` : ''}`)
+      toast.success(`「${item.owner.name}」签到成功${gained > 0 ? `，获得 ${gained} 积分` : ''}`)
       await loadPoints()
     } else {
-      toast.info(res.data?.message || res.message || '该频道暂不支持网页自助打卡')
+      toast.info(res.data?.message || res.message || '该频道暂不支持网页自助签到')
     }
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : '打卡失败')
+    toast.error(getUserErrorMessage(error, '签到失败'))
   } finally {
     checkingInOwnerId.value = null
   }
@@ -109,7 +109,7 @@ async function loadPoints() {
     points.value = response.data
   } catch (error) {
     if (isSameIdentity()) {
-      toast.error(`获取积分失败：${error instanceof Error ? error.message : String(error)}`)
+      toast.error(formatUserError('获取积分失败', error))
     }
   } finally {
     if (isSameIdentity()) {
@@ -226,8 +226,8 @@ onMounted(loadPoints)
     >
       <div class="balance-panel__heading pb-3 border-b border-border/60 flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <h2 class="text-sm font-semibold text-foreground">频道积分与打卡</h2>
-          <p class="text-xs text-muted-foreground mt-0.5">进入各主播频道即可签到打卡或兑换礼物与特权。</p>
+          <h2 class="text-sm font-semibold text-foreground">频道积分与签到</h2>
+          <p class="text-xs text-muted-foreground mt-0.5">进入各主播频道即可签到或兑换礼物与特权。</p>
         </div>
 
         <div
@@ -270,7 +270,7 @@ onMounted(loadPoints)
         >
           <template #extra>
             <span class="text-xs text-muted-foreground mt-1 block">
-              在已开通积分的主播直播间互动、签到或赠送礼物后，即可在此查看积分与打卡记录。
+              在已开通积分的主播直播间互动、签到或赠送礼物后，即可在此查看积分与签到记录。
             </span>
           </template>
         </Empty>
@@ -354,7 +354,7 @@ onMounted(loadPoints)
                     v-else
                     class="size-3"
                   />
-                  {{ isTodayTimestamp(item.lastCheckInAt) ? '今日已签' : '打卡' }}
+                  {{ isTodayTimestamp(item.lastCheckInAt) ? '今日已签' : '签到' }}
                 </Button>
                 <Button
                   v-if="item.recentCheckInDates && item.recentCheckInDates.length > 0"

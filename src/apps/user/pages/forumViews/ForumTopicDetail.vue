@@ -436,9 +436,9 @@ onMounted(() => {
                 :can-manage="topic?.user?.id === accountInfo.id || topic.isAdmin"
                 :is-deleted="topic.isDeleted"
                 :is-admin="topic.isAdmin"
-                delete-confirm="确定删除这个话题吗"
-                hard-delete-confirm="确定完全删除这个话题吗? 这将无法恢复"
-                restore-confirm="要恢复这个话题吗?"
+                delete-confirm="确定删除这个话题吗？"
+                hard-delete-confirm="确定永久删除这个话题吗？删除后无法恢复。"
+                restore-confirm="确定恢复这个话题吗？"
                 @delete="delTopic(topic.id)"
                 @restore="restoreTopic(topic.id)"
               />
@@ -608,7 +608,7 @@ onMounted(() => {
         class="shadow-xs"
       >
         <CardContent class="p-8">
-          <Empty description="未找到该话题或话题已不存在">
+          <Empty description="未找到该话题，可能已被删除">
             <template #extra>
               <Button
                 variant="outline"

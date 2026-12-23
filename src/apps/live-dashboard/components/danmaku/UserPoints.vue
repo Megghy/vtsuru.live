@@ -8,7 +8,7 @@ import { Input } from '@/shared/ui/input'
 import { NumberField } from '@/shared/ui/number-field'
 import { Spin } from '@/shared/ui/spin'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
-import { useMessage } from '@/shared/utils'
+import { getUserErrorMessage, useMessage } from '@/shared/utils'
 
 const message = useMessage()
 
@@ -36,7 +36,7 @@ async function load() {
     total.value = histories.reduce((sum, h) => sum + h.point, 0)
   } catch (err) {
     if (seq !== requestSeq) return
-    error.value = err instanceof Error ? err.message : String(err)
+    error.value = getUserErrorMessage(err, '获取积分失败')
   } finally {
     if (seq === requestSeq) {
       loading.value = false
@@ -58,7 +58,7 @@ async function give(sign: 1 | -1) {
     message.success(`${sign > 0 ? '已增加' : '已扣除'} ${count.value} 积分`)
     reason.value = ''
   } catch (err) {
-    message.error(err instanceof Error ? err.message : String(err))
+    message.error(getUserErrorMessage(err, '调整积分失败'))
   } finally {
     submitting.value = false
   }

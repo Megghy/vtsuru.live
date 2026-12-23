@@ -24,7 +24,7 @@ import { Checkbox } from '@/shared/ui/checkbox'
 import { Empty } from '@/shared/ui/empty'
 import { Input } from '@/shared/ui/input'
 import { Spin } from '@/shared/ui/spin'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, useMessage } from '@/shared/utils'
 import { sortByQueueType } from '@/shared/utils/queue'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
@@ -178,11 +178,11 @@ async function fetchQueueState() {
       queueList.value = res.data.queue || []
       settings.value = res.data.setting || null
     } else {
-      message.error(`获取排队状态失败: ${res.message}`)
+      message.error(formatUserError('获取排队状态失败', res.message))
     }
   } catch (err) {
     if (seq !== queueReqSeq) return
-    message.error(`获取排队状态失败: ${err instanceof Error ? err.message : String(err)}`)
+    message.error(formatUserError('获取排队状态失败', err))
   } finally {
     if (seq === queueReqSeq) {
       hasLoaded.value = true
@@ -218,10 +218,10 @@ async function handleJoinQueue() {
       usePriority.value = false
       await Promise.all([fetchQueueState(), refreshUserPoints()])
     } else {
-      message.error(`排队失败: ${res.message}`)
+      message.error(formatUserError('排队失败', res.message))
     }
   } catch (err) {
-    message.error(`排队失败: ${err instanceof Error ? err.message : String(err)}`)
+    message.error(formatUserError('排队失败', err))
   } finally {
     isSubmitting.value = false
   }
@@ -240,13 +240,13 @@ async function handlePriority(item: ResponseQueueModel) {
       { headers: Object.fromEntries(await biliAuth.getBiliAuthHeaders()) },
     )
     if (res.code === 200) {
-      message.success('积分插队成功，已提升您的排队顺位')
+      message.success('积分插队成功，已提升排队顺位')
       await Promise.all([fetchQueueState(), refreshUserPoints()])
     } else {
-      message.error(`插队失败: ${res.message}`)
+      message.error(formatUserError('插队失败', res.message))
     }
   } catch (err) {
-    message.error(`插队失败: ${err instanceof Error ? err.message : String(err)}`)
+    message.error(formatUserError('插队失败', err))
   } finally {
     prioritizingId.value = null
   }
@@ -272,10 +272,10 @@ async function handleCancelSelf(item: ResponseQueueModel) {
       )
       await Promise.all([fetchQueueState(), refreshUserPoints()])
     } else {
-      message.error(`撤回失败: ${res.message}`)
+      message.error(formatUserError('撤回失败', res.message))
     }
   } catch (err) {
-    message.error(`撤回失败: ${err instanceof Error ? err.message : String(err)}`)
+    message.error(formatUserError('撤回失败', err))
   } finally {
     cancellingId.value = null
   }
@@ -421,7 +421,7 @@ onUnmounted(() => {
               v-if="hasJoined"
               variant="success"
             >
-              您已在当前队列中
+              你已在当前队列中
             </Badge>
           </div>
 
@@ -433,7 +433,7 @@ onUnmounted(() => {
               <Input
                 v-model="noteContent"
                 maxlength="100"
-                placeholder="可选：填写游戏 ID / 大区 / 位置备注（下次自动记住）"
+                placeholder="填写游戏 ID、大区或位置备注"
                 class="flex-1 min-w-52"
                 :disabled="!biliAuth.isAuthed"
               />
@@ -455,7 +455,11 @@ onUnmounted(() => {
                 v-model:checked="usePriority"
                 :disabled="!biliAuth.isAuthed"
               />
-              <span>同时使用积分插队（+{{ priorityPointCost }} 积分，排在普通队伍前）</span>
+              <span>{{
+                priorityPointCost > 0
+                  ? `同时使用积分插队（+${priorityPointCost} 积分，排在普通队伍前）`
+                  : '同时使用积分插队'
+              }}</span>
             </label>
           </div>
         </div>
@@ -485,7 +489,7 @@ onUnmounted(() => {
           >
             <div class="flex items-center gap-1.5 flex-wrap">
               <span class="font-medium text-foreground">
-                您当前排在第 <strong class="font-mono text-primary">{{ entry.position }}</strong> 位
+                你当前排在第 <strong class="font-mono text-primary">{{ entry.position }}</strong> 位
               </span>
               <Badge
                 v-if="isTeamMode"
@@ -512,7 +516,13 @@ onUnmounted(() => {
                 @click="handlePriority(entry.item)"
               >
                 <TrendingUp class="size-3.5 mr-1" />
-                {{ (entry.item.priorityLevel ?? 0) > 0 ? '已置顶插队' : `积分插队 (${priorityPointCost} 积分)` }}
+                {{
+                  (entry.item.priorityLevel ?? 0) > 0
+                    ? '已插队'
+                    : priorityPointCost > 0
+                      ? `积分插队 (${priorityPointCost} 积分)`
+                      : '积分插队'
+                }}
               </Button>
               <Button
                 size="xs"

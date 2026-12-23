@@ -14,7 +14,7 @@ import {
   Trash2,
 } from 'lucide-vue-next'
 import { onMounted, ref } from 'vue'
-import { toast } from 'vue-sonner'
+import { formatUserError, toast } from '@/shared/utils'
 
 import {
   getViewerFanCardOverview,
@@ -85,7 +85,7 @@ async function loadOverview() {
       toast.error(res.message || '加载我的粉丝名片失败')
     }
   } catch (err) {
-    toast.error(`加载我的粉丝名片失败：${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('加载我的粉丝名片失败', err))
   } finally {
     loading.value = false
   }
@@ -152,7 +152,7 @@ async function handleWithdraw(streamerId: number) {
       toast.error(res.message || '撤回失败')
     }
   } catch (err) {
-    toast.error(`撤回失败：${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('撤回失败', err))
   }
 }
 
@@ -245,7 +245,7 @@ onMounted(() => {
 
         <FormField
           label="生日（选填，仅月/日）"
-          description="不收集出生年份；递交给某位主播后该主播始终可读，不想让主播知道留空即可"
+          description="仅保存月/日，递交后对应主播可见"
         >
           <MonthDayPicker
             v-model:month="birthdayMonth"
@@ -445,7 +445,7 @@ onMounted(() => {
           <div>
             <h2 class="text-sm font-semibold text-foreground">快捷递交（互动过的频道）</h2>
             <p class="text-xs text-muted-foreground mt-0.5">
-              根据你的大航海与打卡积分记录整理，点击即可按模板一键递交。
+              根据你的大航海与签到积分记录整理，点击即可按模板一键递交。
             </p>
           </div>
 

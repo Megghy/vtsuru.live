@@ -143,7 +143,7 @@ function handleSave() {
             <SettingRow
               variant="compact"
               title="OBS 实时显示各选项票数"
-              description="关闭时开启防从众保护：后端在投票结束前隐藏明细与排行，结算时统一揭晓"
+              description="关闭后在投票结束前隐藏票数与排行，结算时统一揭晓。"
             >
               <Switch v-model="draft.showResults" />
             </SettingRow>

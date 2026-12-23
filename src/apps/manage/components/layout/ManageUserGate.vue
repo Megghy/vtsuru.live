@@ -13,7 +13,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { Input } from '@/shared/ui/input'
 import { Spin } from '@/shared/ui/spin'
-import { useMessage } from '@/shared/utils'
+import { getUserErrorMessage, useMessage } from '@/shared/utils'
 import { buildBiliAuthRoute } from '@/shared/utils/authRedirect'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
@@ -53,7 +53,7 @@ async function clearAuthFromUrl() {
 async function consumeAuthToken() {
   if (route.query.auth) {
     await clearAuthFromUrl()
-    message.warning('旧版认证链接已失效，请重新完成账户认证')
+    message.warning('认证链接已失效，请重新认证')
     return
   }
   if (!hasBiliAuthInUrl(window.location.hash)) return
@@ -69,7 +69,7 @@ async function consumeAuthToken() {
     }
     await auth.setCurrentAuth(token)
   } catch (error) {
-    message.error(error instanceof Error ? error.message : '认证链接格式无效')
+    message.error(getUserErrorMessage(error, '认证链接格式无效'))
   }
 }
 
@@ -80,7 +80,7 @@ async function migrateLegacyAuth() {
   try {
     if (!(await auth.migrateLegacyToken())) migrationError.value = '旧登录链接无法迁移，请重新认证'
   } catch (error) {
-    migrationError.value = error instanceof Error ? error.message : '旧登录链接无法迁移，请重新认证'
+    migrationError.value = getUserErrorMessage(error, '旧登录链接无法迁移，请重新认证')
   } finally {
     isMigrating.value = false
   }
@@ -104,7 +104,7 @@ onMounted(async () => {
   try {
     await auth.getAuthInfo()
   } catch (error) {
-    message.error(error instanceof Error ? error.message : '无法载入 Bilibili 账户')
+    message.error(getUserErrorMessage(error, '无法载入 B 站账户'))
   }
 })
 </script>

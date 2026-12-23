@@ -79,6 +79,8 @@ export interface ObsWidgetAppearance {
   typography: ObsWidgetTypographyConfig
 }
 
+export type ObsFeedbackMode = 'off' | 'failed' | 'all'
+
 export interface ObsListContentConfig {
   customTitle: string
   showHeader: boolean
@@ -96,6 +98,7 @@ export interface ObsListContentConfig {
   showFooterRules: boolean
   footerRuleStyle: 'tags' | 'inline'
   showEmptyState: boolean
+  feedbackMode: ObsFeedbackMode
 }
 
 export interface ObsLyricContentConfig {
@@ -515,6 +518,7 @@ export function createDefaultListContentConfig(moduleId?: ObsWidgetModuleId): Ob
     showFooterRules: !isToday && moduleId !== 'music-request',
     footerRuleStyle: 'tags',
     showEmptyState: true,
+    feedbackMode: isToday ? 'off' : 'failed',
   }
 }
 
@@ -660,9 +664,16 @@ export function mergeObsListConfig(
   moduleId?: ObsWidgetModuleId,
   fallbackPresetId: ObsAppearancePresetId = 'glass-dark',
 ): ObsWidgetConfig<ObsListContentConfig> {
+  const defaultMode: ObsFeedbackMode = moduleId === 'live-request-today' ? 'off' : 'failed'
   return mergeObsWidgetConfig(
     raw,
     () => createDefaultObsListConfig(moduleId, raw?.appearance?.presetId ?? fallbackPresetId),
+    (c) => ({
+      ...c,
+      feedbackMode: c.feedbackMode === 'off' || c.feedbackMode === 'failed' || c.feedbackMode === 'all'
+        ? c.feedbackMode
+        : defaultMode,
+    }),
   )
 }
 

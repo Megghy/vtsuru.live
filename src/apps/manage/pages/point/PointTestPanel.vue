@@ -19,7 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Checkbox } from '@/shared/ui/checkbox'
 import { FormField } from '@/shared/ui/form-field'
 import { Popconfirm } from '@/shared/ui/popconfirm'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, useMessage } from '@/shared/utils'
 
 interface SelectOption {
   label: string
@@ -76,7 +76,7 @@ const userOptions = computed<SelectOption[]>(() =>
     else key = `oid:${openId}`
 
     const userName = u?.info?.name || '未知用户'
-    const suffix = u.isAuthed && authId > 0 ? `AuthId: ${authId}` : uid > 0 ? `UID: ${uid}` : `OID: ${openId}`
+    const suffix = u.isAuthed && authId > 0 ? `已认证 #${authId}` : uid > 0 ? `UID ${uid}` : `开放平台标识 ${openId}`
     return { label: `${userName} (${suffix})`, value: key }
   }),
 )
@@ -157,7 +157,7 @@ async function runTest() {
       payload.giftCount = Math.max(1, testForm.value.guardMonths || 1)
     } else if (testForm.value.type === EventDataTypes.SC) {
       if (testForm.value.giftPrice <= 0) {
-        message.error('SC价格必须大于0')
+        message.error('SC 价格必须大于 0')
         return
       }
       payload.giftPrice = testForm.value.giftPrice
@@ -175,7 +175,7 @@ async function runTest() {
       message.error(res.message || '测试失败')
     }
   } catch (err: any) {
-    message.error(`测试失败: ${err?.message || err}`)
+    message.error(formatUserError('测试失败', err))
   } finally {
     isTesting.value = false
   }
@@ -192,7 +192,7 @@ async function resetTestAccount() {
       message.error(res.message || '重置失败')
     }
   } catch (err: any) {
-    message.error(`重置失败: ${err?.message || err}`)
+    message.error(formatUserError('重置失败', err))
   } finally {
     isLoading.value = false
   }
@@ -212,7 +212,7 @@ async function loadEligibilityOptions() {
     if (goodsRes.code === 200) allGoods.value = goodsRes.data ?? []
     else message.error(goodsRes.message || '加载礼物列表失败')
   } catch (err: any) {
-    message.error(`加载下拉选项失败: ${err?.message || err}`)
+    message.error(formatUserError('加载下拉选项失败', err))
   } finally {
     isLoadingEligibilityOptions.value = false
   }
@@ -252,7 +252,7 @@ async function checkEligibility() {
       message.error(res.message || '查询失败')
     }
   } catch (err: any) {
-    message.error(`查询失败: ${err?.message || err}`)
+    message.error(formatUserError('查询失败', err))
   } finally {
     isCheckingEligibility.value = false
   }
@@ -268,13 +268,13 @@ onMounted(() => {
   <Card v-reveal="'section'">
     <CardHeader class="p-4 flex flex-row items-center justify-between space-y-0 border-b">
       <CardTitle class="text-sm font-semibold">积分测试系统</CardTitle>
-      <Badge variant="secondary">测试账户 OUId: 00000000-0000-0000-0000-000000000000</Badge>
+      <Badge variant="secondary">专用测试账户</Badge>
     </CardHeader>
 
     <CardContent class="p-4 space-y-6">
       <Alert variant="info">
         <AlertDescription>
-          所有测试事件将写入专用 mock 账户（OUId: 00000000-0000-0000-0000-000000000000），不会影响真实观众的积分记录。
+          所有测试事件仅写入专用测试账户，不影响真实观众记录。
         </AlertDescription>
       </Alert>
 
@@ -377,7 +377,7 @@ onMounted(() => {
             <FormField
               v-if="testForm.type === EventDataTypes.SC"
               type="number"
-              label="SC价格（元）"
+              label="SC 价格（元）"
               required
               :min="0.01"
               v-model="testForm.giftPrice"
@@ -432,8 +432,8 @@ onMounted(() => {
               v-if="subItemOptions.length > 0"
               type="select"
               label="指定款式 (可选)"
-              placeholder="全部 / 按主商品校验"
-              :options="[{ label: '不指定款式（按主商品）', value: '' }, ...subItemOptions]"
+              placeholder="全部 / 按主礼物校验"
+              :options="[{ label: '不指定款式（按主礼物）', value: '' }, ...subItemOptions]"
               :model-value="selectedSubItemId ? String(selectedSubItemId) : ''"
               @change="selectedSubItemId = $event ? Number($event) : null"
             />

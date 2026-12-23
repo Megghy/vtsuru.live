@@ -283,8 +283,8 @@ async function handleGoToGrants(action: 'create-rule' | 'manage') {
           v-if="!isEditMode"
           size="xs"
           label="AI 口述上架"
-          tooltip="直接口述想要的商品、定价与交付方式，让 AI 生成完整上架方案与文案"
-          prompt="帮我上架一个新的积分商城礼物，我来告诉你名称、所需积分、类型和说明"
+          tooltip="直接口述想要的礼物、定价与交付方式，让 AI 生成完整上架方案与文案"
+          prompt="帮我上架一个新的礼物，我来告诉你名称、所需积分、类型和说明"
           @before-open="open = false"
         />
       </DialogHeader>
@@ -520,7 +520,7 @@ async function handleGoToGrants(action: 'create-rule' | 'manage') {
                       </label>
                       <GoodsInfoTooltip
                         label="自动加水印说明"
-                        content="仅对新上传的封面图叠加 vtsuru.live 斜向防盗水印，已上传封面不会重复处理"
+                        content="为新上传的封面图叠加 vtsuru.live 水印"
                         content-class="max-w-[280px] leading-relaxed"
                       />
                     </div>
@@ -670,8 +670,8 @@ async function handleGoToGrants(action: 'create-rule' | 'manage') {
               {{
                 isGrantOnly
                   ? isShowGrantOnlyInShop
-                    ? '已开启「仅限定向发放」并允许公开展示：观众可在公开页查看外观与说明，但无法自助兑换；请前往顶部「定向发放」配置发放规则。'
-                    : '已开启「仅限定向发放」：此礼物默认仅对主播后台可见，不会出现在公开页；若需向观众陈列，可开启「在公开展示页展示」。'
+                    ? '已开启「仅限定向发放」并在公开礼物页展示，观众仅可浏览，无法兑换。'
+                    : '已开启「仅限定向发放」，仅在主播后台可见。'
                   : '实际展示将根据观众认证状态、在舰等级与已兑换次数动态计算是否免费或限购。'
               }}
             </p>

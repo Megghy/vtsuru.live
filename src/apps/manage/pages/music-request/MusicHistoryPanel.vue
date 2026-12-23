@@ -67,7 +67,12 @@ function formatHistoryTime(timestamp: number) {
       <CardContent class="p-3.5 flex-between flex-wrap gap-2.5">
         <div class="flex items-center gap-2 flex-wrap">
           <span class="text-xs text-muted-foreground tabular-nums">
-            共 {{ musicRequestStore.history.length }} 条本地流水 (最多保留 200 条)
+            <template v-if="keyword.trim() || statusFilter !== 'all'">
+              已筛选 {{ filteredHistory.length }} / {{ musicRequestStore.history.length }} 条
+            </template>
+            <template v-else>
+              共 {{ musicRequestStore.history.length }} 条本地记录（最多保留 200 条）
+            </template>
           </span>
           <ToggleGroup
             v-model="statusFilter"
@@ -124,7 +129,7 @@ function formatHistoryTime(timestamp: number) {
             <AlertDialogContent class="sm:max-w-md">
               <AlertDialogHeader>
                 <AlertDialogTitle>清空点歌历史？</AlertDialogTitle>
-                <AlertDialogDescription>此操作将抹去本地点歌历史流水。</AlertDialogDescription>
+                <AlertDialogDescription>将清空本地点歌历史记录，无法恢复。</AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>取消</AlertDialogCancel>

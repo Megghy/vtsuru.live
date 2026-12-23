@@ -80,7 +80,7 @@ onMounted(() => {
   <div class="space-y-4 w-full">
     <ManagePageHeader
       title="QQ 群机器人"
-      subtitle="把官方机器人拉进粉丝群，用绑定码把群绑到当前账号。群成员输入 / 即可查询直播状态和主页链接"
+      subtitle="开发中，即将支持将官方机器人拉进粉丝群并绑定账号"
     />
 
     <div class="space-y-4">
@@ -93,16 +93,16 @@ onMounted(() => {
         v-if="status && !status.configured"
         variant="destructive"
       >
-        <AlertTitle>机器人未配置</AlertTitle>
-        <AlertDescription> 后端尚未填写 QQ 机器人 AppId / Secret，Webhook 不会启动。 </AlertDescription>
+        <AlertTitle>机器人服务暂未完成配置</AlertTitle>
+        <AlertDescription> 当前服务暂未完成配置，无法启动。 </AlertDescription>
       </Alert>
 
       <Alert
         v-else-if="status && !status.ready"
         variant="default"
       >
-        <AlertTitle>Webhook 尚未握手</AlertTitle>
-        <AlertDescription> 配置已就绪。QQ 开放平台完成首次回调后才会显示已连接。 </AlertDescription>
+        <AlertTitle>等待平台连接完成</AlertTitle>
+        <AlertDescription> 配置已就绪，等待平台完成连接。 </AlertDescription>
       </Alert>
 
       <!-- 绑定群卡片 -->

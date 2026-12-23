@@ -25,7 +25,7 @@ import { usePersistedStorage } from '@/shared/storage/persist'
 import { Button } from '@/shared/ui/button'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Spin } from '@/shared/ui/spin'
-import { toast } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage, toast } from '@/shared/utils'
 import { DEFAULT_USER_HOME, sanitizeRedirectPath } from '@/shared/utils/authRedirect'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 import BilibiliIcon from '@/assets/svgs/social/bilibili.svg?component'
@@ -127,14 +127,14 @@ async function finishWithExchange(key: string) {
       response.data.action === 'created'
         ? '认证成功，已自动创建并登录账号'
         : response.data.action === 'bound'
-          ? '已成功绑定 Bilibili 账号'
-          : 'Bilibili 一键登录成功'
+          ? '已成功绑定 B 站账号'
+          : 'B 站一键登录成功'
     toast.success(tip)
 
     await router.replace(redirectTarget.value)
   } catch (error) {
     guidKey.value = uuidv4()
-    exchangeError.value = error instanceof Error ? error.message : String(error)
+    exchangeError.value = getUserErrorMessage(error, '认证未能完成，请稍后重试')
   } finally {
     isExchanging.value = false
   }
@@ -185,7 +185,7 @@ async function startVerify() {
     startPolling(2500)
     toast.info('认证已开始，请前往直播间发送认证码')
   } catch (error) {
-    toast.error(`无法开启认证流程：${error instanceof Error ? error.message : String(error)}`)
+    toast.error(formatUserError('无法开启认证流程', error))
   } finally {
     isStarting.value = false
   }
@@ -261,11 +261,11 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="my-[58px] max-[840px]:my-8">
-          <p class="m-0 mb-3 text-[#fb7299] text-xs font-bold">ONE-STEP AUTH</p>
+          <p class="m-0 mb-3 text-[#fb7299] text-xs font-bold">弹幕一键认证</p>
           <h1 class="m-0 text-foreground text-[38px] leading-tight max-[840px]:text-[32px] max-[520px]:text-[28px]">
             {{ isBindingExistingAccount ? '绑定你的' : '连接你的' }}<br class="max-[840px]:hidden" /><span
               class="text-[#fb7299]"
-              >Bilibili 账户</span
+              >B 站账号</span
             >
           </h1>
           <p
@@ -340,7 +340,7 @@ onBeforeUnmount(() => {
             <p class="mt-3.5 mb-7 text-muted-foreground text-sm leading-[1.75]">
               {{
                 isBindingExistingAccount
-                  ? `当前已登录「${account.name}」，发完认证码后会自动绑定你的 Bilibili 身份。`
+                  ? `当前已登录「${account.name}」，发完认证码后会自动绑定你的 B 站身份。`
                   : '开始后会生成一个 5 分钟有效的一次性认证码，用你的 B 站账号发送后将自动登录。'
               }}
             </p>
@@ -349,7 +349,7 @@ onBeforeUnmount(() => {
               <span
                 class="flex gap-[7px] items-center min-w-0 py-[11px] px-3 text-muted-foreground text-xs bg-muted border border-border rounded-md"
               >
-                <Clock class="size-4 shrink-0 text-[#00aeec]" />约 30 秒完成
+                <Clock class="size-4 shrink-0 text-[#00aeec]" />认证码 5 分钟内有效
               </span>
               <span
                 class="flex gap-[7px] items-center min-w-0 py-[11px] px-3 text-muted-foreground text-xs bg-muted border border-border rounded-md"
@@ -388,7 +388,7 @@ onBeforeUnmount(() => {
             </div>
             <h2 class="m-0 text-foreground text-[27px] leading-tight max-[520px]:text-2xl">发送这条认证码</h2>
             <p class="mt-3.5 mb-7 text-muted-foreground text-sm leading-[1.75]">
-              复制认证码，用你的 Bilibili 账号发送到指定直播间，收到后会自动完成登录。
+              复制认证码，用你的 B 站账号发送到指定直播间，收到后会自动完成登录。
             </p>
 
             <div class="flex-between py-[13px] text-muted-foreground text-[13px] border-y border-border">
@@ -461,7 +461,7 @@ onBeforeUnmount(() => {
           >
             <Spin size="large" />
             <h2 class="m-0 text-foreground text-xl font-semibold">正在完成登录...</h2>
-            <p class="m-0 text-xs text-muted-foreground">已确认你的 Bilibili 身份，正在自动进入页面。</p>
+            <p class="m-0 text-xs text-muted-foreground">已确认你的 B 站身份，正在自动进入页面。</p>
           </div>
 
           <div
@@ -473,7 +473,7 @@ onBeforeUnmount(() => {
               <AlertTriangle class="size-6 text-destructive" />
             </div>
             <p class="m-0 mb-3 text-destructive text-xs font-bold">无法完成连接</p>
-            <h2 class="m-0 text-foreground text-[27px] leading-tight max-[520px]:text-2xl">账号绑定存在冲突</h2>
+            <h2 class="m-0 text-foreground text-[27px] leading-tight max-[520px]:text-2xl">认证未能完成</h2>
             <p class="mt-3.5 mb-6 text-muted-foreground text-sm leading-[1.75]">
               {{ exchangeError }}
             </p>

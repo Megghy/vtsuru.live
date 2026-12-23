@@ -32,7 +32,7 @@ import { Switch } from '@/shared/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { Tag } from '@/shared/ui/tag'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { useMessage } from '@/shared/utils'
+import { getUserErrorMessage, useMessage } from '@/shared/utils'
 
 interface DuplicateUserRow extends ResponsePointGuardDuplicateUserModel {
   previewPoints: number
@@ -153,7 +153,7 @@ const selectedLiveDuplicates = computed(() => selectedUsers.value.reduce((sum, r
 
 function getUserSecondaryText(user: ResponsePointGuardDuplicateUserModel) {
   if (user.info?.userId) return `UID ${user.info.userId}`
-  if (user.info?.openId) return `OpenId ${user.info.openId.slice(0, 8)}...`
+  if (user.info?.openId) return `开放平台 ID ${user.info.openId.slice(0, 8)}...`
   return user.guardOUId
 }
 
@@ -162,11 +162,11 @@ function sourceTypeLabel(sourceType: string) {
     case 'Event':
       return '事件记录'
     case 'LivingLive':
-      return '直播中 Live'
+      return '直播中'
     case 'FinishedLive':
-      return '历史 Live'
+      return '历史直播'
     default:
-      return sourceType
+      return '未知来源'
   }
 }
 
@@ -190,7 +190,7 @@ async function scanDuplicates() {
     message.success(`扫描完成，共 ${result.duplicatedUserCount} 位用户存在重复上舰`)
   } catch (error) {
     console.error(error)
-    message.error(String(error))
+    message.error(getUserErrorMessage(error, '扫描重复上舰失败'))
   } finally {
     scanLoading.value = false
   }
@@ -214,7 +214,7 @@ async function openDetail(row: ResponsePointGuardDuplicateUserModel) {
     )
   } catch (error) {
     console.error(error)
-    message.error(String(error))
+    message.error(getUserErrorMessage(error, '获取重复详情失败'))
   } finally {
     detailLoading.value = false
   }
@@ -242,7 +242,7 @@ function createApplyPayload(applyAll: boolean): RequestApplyPointGuardDuplicateF
 
 async function applyCleanup(applyAll: boolean) {
   if (!deductPoints.value && !deleteEvents.value && !cleanLiveData.value) {
-    message.error('扣分 / 删除事件 / 清理 Live 数据 至少选择一项')
+    message.error('扣分 / 删除事件 / 清理直播数据 至少选择一项')
     return
   }
 
@@ -259,12 +259,12 @@ async function applyCleanup(applyAll: boolean) {
     )
     applyResult.value = result
     message.success(
-      `执行完成，扣除 ${formatPoints(result.totalPointsDeducted)} 积分，清理 ${result.liveDuplicateRowsRemoved} 条 Live 重复`,
+      `执行完成，扣除 ${formatPoints(result.totalPointsDeducted)} 积分，清理 ${result.liveDuplicateRowsRemoved} 条直播记录重复`,
     )
     await scanDuplicates()
   } catch (error) {
     console.error(error)
-    message.error(String(error))
+    message.error(getUserErrorMessage(error, '执行重复上舰清理失败'))
   } finally {
     applyLoading.value = false
   }
@@ -275,8 +275,7 @@ async function applyCleanup(applyAll: boolean) {
   <div class="flex flex-col gap-4">
     <Alert variant="info">
       <AlertDescription>
-        默认会同时扣除重复积分、删除重复事件，并清理 live
-        历史里的重复上舰。你可以在执行前取消其中任意动作，也可以切换为手动三档积分值预览和执行。
+        默认会同时扣除重复积分、删除重复事件，并清理历史直播记录里的重复上舰。你可以在执行前取消其中任意动作，也可以切换为手动三档积分值预览和执行。
       </AlertDescription>
     </Alert>
 
@@ -403,7 +402,7 @@ async function applyCleanup(applyAll: boolean) {
           </label>
           <label class="flex items-center gap-1.5 cursor-pointer">
             <Switch v-model:checked="cleanLiveData" />
-            <span>清理 Live 数据</span>
+            <span>清理直播数据</span>
           </label>
         </div>
 
@@ -411,7 +410,7 @@ async function applyCleanup(applyAll: boolean) {
           <Tag type="warning">已选 {{ selectedUsers.length }} 人</Tag>
           <Tag type="error">预计扣分 {{ formatPoints(selectedPreviewPoints) }}</Tag>
           <Tag type="warning">事件重复 {{ selectedEventDuplicates }}</Tag>
-          <Tag type="warning">Live 重复 {{ selectedLiveDuplicates }}</Tag>
+          <Tag type="warning">直播记录重复 {{ selectedLiveDuplicates }}</Tag>
 
           <div class="flex items-center gap-2 ml-auto">
             <Popconfirm
@@ -455,7 +454,7 @@ async function applyCleanup(applyAll: boolean) {
     >
       <AlertDescription>
         扫描结果：{{ scanResult.duplicatedUserCount }} 位用户，{{ scanResult.duplicateGroupCount }} 组重复，事件重复
-        {{ scanResult.duplicateEventCount }} 条，Live 重复 {{ scanResult.duplicateLiveCount }} 条。
+        {{ scanResult.duplicateEventCount }} 条，直播记录重复 {{ scanResult.duplicateLiveCount }} 条。
       </AlertDescription>
     </Alert>
 
@@ -465,8 +464,8 @@ async function applyCleanup(applyAll: boolean) {
     >
       <AlertDescription>
         本次执行：扣除 {{ formatPoints(applyResult.totalPointsDeducted) }} 积分，删除事件
-        {{ applyResult.eventRowsDeleted }} 条，删除临时 Live 记录 {{ applyResult.tempEventRowsDeleted }} 条，更新 Live
-        {{ applyResult.liveRowsUpdated }} 场，清理 Live 重复 {{ applyResult.liveDuplicateRowsRemoved }} 条。
+        {{ applyResult.eventRowsDeleted }} 条，删除临时直播记录 {{ applyResult.tempEventRowsDeleted }} 条，更新直播记录
+        {{ applyResult.liveRowsUpdated }} 场，清理直播记录重复 {{ applyResult.liveDuplicateRowsRemoved }} 条。
       </AlertDescription>
     </Alert>
 
@@ -500,7 +499,7 @@ async function applyCleanup(applyAll: boolean) {
                   <TableHead>用户</TableHead>
                   <TableHead class="w-20">组数</TableHead>
                   <TableHead class="w-24">事件重复</TableHead>
-                  <TableHead class="w-24">Live 重复</TableHead>
+                  <TableHead class="w-24">直播记录重复</TableHead>
                   <TableHead class="w-24">影响场次</TableHead>
                   <TableHead class="w-28">预计扣分</TableHead>
                   <TableHead class="w-56">时间范围</TableHead>
@@ -613,7 +612,7 @@ async function applyCleanup(applyAll: boolean) {
                 {{ detailResult.user.info?.name || '未知用户' }}：{{
                   detailResult.user.duplicateGroups
                 }}
-                组重复，事件重复 {{ detailResult.user.duplicateEventCount }} 条，Live 重复
+                组重复，事件重复 {{ detailResult.user.duplicateEventCount }} 条，直播记录重复
                 {{ detailResult.user.duplicateLiveCount }} 条。
               </AlertDescription>
             </Alert>

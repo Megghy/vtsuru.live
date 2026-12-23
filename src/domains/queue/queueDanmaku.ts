@@ -5,11 +5,12 @@ import type { EventModel, ResponseQueueModel } from '@/api/client-types'
 import type { DanmakuUserInfo, SettingQueue } from '@/api/generated/model'
 import { EventDataTypes, QueueFrom, QueueGiftFilterType, QueueStatus } from '@/api/generated/model'
 import { postApiQueueTryAdd } from '@/api/generated/queue/queue'
+import type { useOBSNotification } from '@/domains/danmaku/useOBSNotification'
 import { matchKeyword } from '@/shared/utils/queue'
 export function createQueueDanmaku({
   accountInfo,
+  obsNotification,
   localQueues,
-  isWarnMessageAutoClose,
   originQueue,
   isLoggedIn,
   settings,
@@ -19,8 +20,8 @@ export function createQueueDanmaku({
   buildPaymentIncreaseMessage,
 }: {
   accountInfo: ReturnType<typeof useAccount>
+  obsNotification: ReturnType<typeof useOBSNotification>
   localQueues: Ref<ResponseQueueModel[]>
-  isWarnMessageAutoClose: Ref<boolean>
   originQueue: Ref<ResponseQueueModel[]>
   isLoggedIn: Ref<boolean>
   settings: Ref<SettingQueue>
@@ -109,7 +110,14 @@ export function createQueueDanmaku({
   async function add(danmaku: EventModel) {
     if (!checkMessage(danmaku)) return
     if (settings.value.enableOnStreaming && accountInfo.value?.streamerInfo?.isStreaming !== true) {
-      window.$message.info('当前未在直播中，无法添加排队请求；或关闭设置中的「仅在直播时允许加入」。')
+      obsNotification.recordLocal({
+        Type: 'failed',
+        Title: '排队',
+        Source: 'queue',
+        UserName: danmaku.uname,
+        Message: '当前未开播，已开启仅开播时允许排队',
+        Extras: { reasonCode: 'offline', publicMessage: '当前未开播' },
+      })
       return
     }
 
@@ -152,11 +160,12 @@ export function createQueueDanmaku({
             window.$message.success(`[${danmaku.uname}] 添加至队列`)
           }
         } else {
-          window.$notification.warning({
-            title: `${danmaku.uname} 排队失败`,
-            description: data.message,
-            duration: isWarnMessageAutoClose.value ? 3000 : 0,
-            meta: new Date().toLocaleTimeString(),
+          obsNotification.recordLocal({
+            Type: 'failed',
+            Title: '排队',
+            Source: 'queue',
+            UserName: danmaku.uname,
+            Message: data.message || '排队失败',
           })
         }
       } catch (err: any) {

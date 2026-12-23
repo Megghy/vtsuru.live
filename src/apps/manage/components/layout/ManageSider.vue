@@ -211,7 +211,6 @@ type ManageNavGroup = {
   key: ManageNavGroupKey
   label: string
   items: ManageNavItem[]
-  hint?: string
 }
 
 const groups = computed<ManageNavGroup[]>(() => {
@@ -244,12 +243,6 @@ const groups = computed<ManageNavGroup[]>(() => {
       key: `group-${group.id}`,
       label: group.label,
       items: groupItems,
-      hint:
-        group.id === 'danmaku'
-          ? isBiliVerified.value
-            ? '需要使用直播弹幕的功能'
-            : '你尚未进行 Bilibili 认证, 请前往面板进行绑定'
-          : undefined,
     })
   }
 
@@ -664,10 +657,8 @@ function openLiveDashboard() {
                 >
                   <div class="font-medium text-destructive mb-1">可用性警告</div>
                   <div class="text-[11px] text-muted-foreground space-y-1">
-                    <div>
-                      当浏览器在后台运行时，定时器和 WebSocket 连接将受到严格限制，可能导致弹幕接收功能无法正常工作。
-                    </div>
-                    <div>建议尽量保持网页在前台运行，并关闭浏览器的“页面休眠/内存节省”功能。</div>
+                    <div>浏览器后台休眠可能会中断弹幕连接。</div>
+                    <div>建议尽量保持网页在前台运行，并关闭浏览器的「页面休眠 / 内存节省」功能。</div>
                   </div>
                 </TooltipContent>
               </Tooltip>

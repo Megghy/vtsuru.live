@@ -25,7 +25,7 @@ import { Separator } from '@/shared/ui/separator'
 import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { Textarea } from '@/shared/ui/textarea'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage, useMessage } from '@/shared/utils'
 
 const props = defineProps<{
   user: ResponsePointUserModel
@@ -96,7 +96,7 @@ async function getOrders() {
     if (data.code === 200) return data.data
     message.error(`获取订单失败: ${data.message}`)
   } catch (err) {
-    message.error(`获取订单失败: ${err}`)
+    message.error(formatUserError('获取订单失败', err))
   }
   return []
 }
@@ -109,7 +109,7 @@ async function getPointHistory() {
     if (data.code === 200) return data.data
     message.error(`获取积分历史失败: ${data.message}`)
   } catch (err) {
-    message.error(`获取积分历史失败: ${err}`)
+    message.error(formatUserError('获取积分历史失败', err))
   }
   return []
 }
@@ -172,7 +172,7 @@ async function checkInForUser() {
       message.error(res.message || '代签失败')
     }
   } catch (err) {
-    message.error(err instanceof Error ? err.message : '代签失败')
+    message.error(getUserErrorMessage(err, '代签失败'))
   } finally {
     isCheckingInForUser.value = false
   }
@@ -218,7 +218,7 @@ async function givePoint() {
       message.error(`调整积分失败: ${data.message}`)
     }
   } catch (err) {
-    message.error(`调整积分失败: ${err}`)
+    message.error(formatUserError('调整积分失败', err))
   } finally {
     isGivingPoint.value = false
   }
@@ -251,7 +251,7 @@ async function givePoint() {
               </div>
               <div class="text-xs text-muted-foreground flex flex-wrap gap-x-3 gap-y-0.5 font-mono">
                 <span v-if="(user.info?.userId ?? 0) > 0">UID: {{ user.info!.userId }}</span>
-                <span v-if="user.info?.openId && user.info.openId !== emptyOpenId">OpenId: {{ user.info.openId }}</span>
+                <span v-if="user.info?.openId && user.info.openId !== emptyOpenId">开放平台 ID：{{ user.info.openId }}</span>
               </div>
             </div>
           </div>

@@ -8,6 +8,7 @@ import { useAccount } from '@/api/account'
 import { updateRoom } from '@/apps/client/api/live-manage'
 import { roomInfo, streamingInfo } from '@/apps/client/data/info'
 import { useOBSStore } from '@/apps/client/store/useOBSStore'
+import { getUserErrorMessage } from '@/shared/utils'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Popconfirm } from '@/shared/ui/popconfirm'
@@ -59,7 +60,7 @@ async function saveTitle() {
       toast.error(res.message || '修改标题失败')
     }
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '修改标题失败')
+    toast.error(getUserErrorMessage(err, '修改标题失败'))
   } finally {
     savingTitle.value = false
   }
@@ -233,7 +234,7 @@ function goLiveManage() {
           v-else
           class="flex-between gap-2 rounded-md bg-muted/50 px-2.5 py-2 text-muted-foreground"
         >
-          <span>尚未连接 OBS WebSocket</span>
+          <span>尚未连接 OBS</span>
           <Button
             size="xs"
             variant="outline"

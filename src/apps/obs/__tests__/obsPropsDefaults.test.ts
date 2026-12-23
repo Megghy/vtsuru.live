@@ -15,7 +15,7 @@ vi.mock('@/api/account', () => ({
 
 vi.mock('@/domains/danmaku/useOBSNotification', () => ({
   useOBSNotification: () => ({
-    init: vi.fn().mockResolvedValue(undefined),
+    subscribe: vi.fn(() => vi.fn()),
   }),
 }))
 

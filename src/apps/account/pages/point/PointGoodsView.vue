@@ -62,7 +62,7 @@ import { Separator } from '@/shared/ui/separator'
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from '@/shared/ui/sheet'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { NavigateToNewTab, toast } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage, NavigateToNewTab, toast } from '@/shared/utils'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 const props = defineProps<{
@@ -153,7 +153,7 @@ async function handleQuickCheckIn() {
     }
   } catch (err) {
     if (expectedCheckInSeq !== checkInReqSeq || !useAuth.isAuthed || biliAuth.value.id !== expectedAuthId) return
-    toast.error(err instanceof Error ? err.message : '签到失败')
+    toast.error(getUserErrorMessage(err, '签到失败'))
   } finally {
     isCheckingIn.value = false
   }
@@ -171,7 +171,7 @@ async function openCheckInRanking() {
     }
   } catch (err) {
     console.error(err)
-    toast.error(`获取签到排行榜失败: ${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('获取签到排行榜失败', err))
   } finally {
     isLoadingRanking.value = false
   }
@@ -715,7 +715,7 @@ onMounted(async () => {
     }
   } catch (error) {
     console.error('Error loading initial data:', error)
-    toast.error('加载数据时出错')
+    toast.error('加载礼物列表失败，请重试')
   } finally {
     isLoading.value = false
   }
@@ -780,7 +780,7 @@ onMounted(async () => {
               @click="checkedInToday ? openCheckInRanking() : handleQuickCheckIn()"
             >
               <CalendarCheck class="size-3.5" />
-              {{ checkedInToday ? `已打卡 (${checkInStreak}天)` : '今日打卡' }}
+              {{ checkedInToday ? `已签到 (${checkInStreak}天)` : '今日签到' }}
             </Button>
             <Button
               v-if="isCheckInRankingEnabled"
@@ -888,7 +888,7 @@ onMounted(async () => {
               未认证
             </Badge>
             <span class="text-foreground">
-              当前可自由浏览与筛选礼物，完成 Bilibili 账号认证后即可查看积分并兑换。
+              当前可自由浏览与筛选礼物，完成 B 站账号认证后即可查看积分并兑换。
             </span>
           </div>
           <div class="flex items-center gap-2 shrink-0">

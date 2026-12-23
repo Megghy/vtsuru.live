@@ -41,7 +41,7 @@ import { Progress } from '@/shared/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
-import { toast } from '@/shared/utils'
+import { getUserErrorMessage, toast } from '@/shared/utils'
 import {
   buildBiliVideoUrl,
   formatVideoDuration,
@@ -219,7 +219,7 @@ async function persistWatchedChange(bvids: string[], watched: boolean) {
       }
     }
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : '同步已看状态到服务端失败')
+    toast.error(getUserErrorMessage(err, '保存已看状态失败，请稍后重试'))
   }
 }
 
@@ -241,8 +241,7 @@ async function loadData() {
   } catch (error) {
     if (seq !== loadSeq) return
     console.error('获取视频征集结果失败', error)
-    loadError.value = error instanceof Error ? error.message : '网络异常，加载失败'
-    toast.error(loadError.value)
+    loadError.value = getUserErrorMessage(error, '网络异常，请稍后重试')
   } finally {
     if (seq === loadSeq) isLoading.value = false
   }
@@ -513,7 +512,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
           v-else-if="loadError && !isLoading"
           class="text-center py-24 space-y-3"
         >
-          <h2 class="text-2xl font-bold text-destructive">加载结果失败</h2>
+          <h2 class="text-2xl font-bold text-destructive">无法加载征集结果</h2>
           <p class="text-sm text-muted-foreground">{{ loadError }}</p>
           <Button
             class="mt-2 gap-1.5 mx-auto"
@@ -795,7 +794,11 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
                     重置进度
                   </Button>
                 </template>
-                确定要重置所有已观看与抽取记录吗？此操作无法撤销。
+                {{
+                  isOwner
+                    ? '确定要重置所有已观看与抽取记录吗？此操作无法撤销。'
+                    : '确定要重置本地观看与抽取记录吗？'
+                }}
               </Popconfirm>
             </div>
           </div>

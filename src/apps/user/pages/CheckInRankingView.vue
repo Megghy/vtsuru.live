@@ -39,7 +39,7 @@ import {
 } from '@/shared/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
-import { toast } from '@/shared/utils'
+import { getUserErrorMessage, toast } from '@/shared/utils'
 import { buildBiliAuthRoute } from '@/shared/utils/authRedirect'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
@@ -196,7 +196,7 @@ async function loadCheckInRanking() {
     rankingData.value = response.data ?? []
   } catch (error) {
     rankingData.value = []
-    loadError.value = error instanceof Error ? error.message : '获取签到排行榜失败'
+    loadError.value = getUserErrorMessage(error, '获取签到排行榜失败')
   } finally {
     isLoading.value = false
   }
@@ -290,7 +290,7 @@ async function handleCheckIn() {
     toast.success(res.message || '今日签到成功')
     await Promise.all([loadCheckInRanking(), loadViewerStatus()])
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : '签到失败')
+    toast.error(getUserErrorMessage(error, '签到失败'))
   } finally {
     isCheckingIn.value = false
   }
@@ -321,10 +321,10 @@ watch(isBiliAuthed, () => {
       <div class="min-w-0">
         <h1 class="m-0 flex items-center gap-2 text-lg font-bold text-foreground">
           <Trophy class="size-5 shrink-0 text-primary" />
-          <span class="truncate">每日打卡与签到排行</span>
+          <span class="truncate">签到排行</span>
         </h1>
         <p class="m-0 mt-0.5 text-xs text-muted-foreground">
-          支持网页直接打卡或在直播间发送签到口令，累计连续签到天数与积分；点击观众名可查看粉丝名片。
+          支持网页签到或在直播间发送签到口令，累计连续签到天数与积分。
         </p>
       </div>
 
@@ -346,7 +346,7 @@ watch(isBiliAuthed, () => {
       <CardContent class="flex flex-wrap items-center justify-between gap-3 p-3.5">
         <div class="min-w-0 space-y-1">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="text-sm font-semibold text-foreground">今日签到打卡</span>
+            <span class="text-sm font-semibold text-foreground">今日签到</span>
             <Badge
               v-if="myStatus?.hasCheckedInToday"
               variant="default"
@@ -354,7 +354,7 @@ watch(isBiliAuthed, () => {
               class="gap-1"
             >
               <CheckCircle2 class="size-3" />
-              <span>今日已打卡</span>
+              <span>今日已签到</span>
             </Badge>
             <Badge
               v-if="myStatus?.todayRank"
@@ -372,9 +372,9 @@ watch(isBiliAuthed, () => {
                 连续签到 {{ myStatus.consecutiveDays }} 天 · 累计 {{ myStatus.totalDays }} 天 · 当前积分
                 {{ myStatus.points.toLocaleString() }}
               </span>
-              <span v-else>已完成 B 站观众认证，可点击右侧按钮在本频道打卡。</span>
+              <span v-else>已绑定 B 站账号，可在本频道签到。</span>
             </template>
-            <span v-else>完成观众 B 站身份认证后即可一键网页签到并累计连签积分。</span>
+            <span v-else>绑定 B 站账号后即可网页签到并累计连续签到积分。</span>
           </div>
         </div>
 
@@ -388,10 +388,10 @@ watch(isBiliAuthed, () => {
             <span>
               {{
                 isCheckingIn
-                  ? '打卡中...'
+                  ? '签到中...'
                   : myStatus?.hasCheckedInToday
                     ? '今日已签到'
-                    : '立即每日签到'
+                    : '今日签到'
               }}
             </span>
           </Button>
@@ -399,7 +399,7 @@ watch(isBiliAuthed, () => {
             v-else
             @click="goBiliAuth"
           >
-            认证 B 站账号并签到
+            绑定 B 站账号并签到
           </Button>
         </div>
       </CardContent>
@@ -428,7 +428,7 @@ watch(isBiliAuthed, () => {
       >
         <CardContent class="flex flex-col gap-1 p-2.5">
           <div class="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-            <span class="truncate">最高连签</span>
+            <span class="truncate">最高连续签到</span>
             <Flame class="size-3.5 shrink-0 opacity-75" />
           </div>
           <div class="truncate text-base font-semibold tabular-nums leading-tight text-foreground">
@@ -584,7 +584,7 @@ watch(isBiliAuthed, () => {
                     size="xs"
                     class="hidden shrink-0 sm:inline-flex"
                   >
-                    已认证
+                    已绑定
                   </Badge>
                 </div>
               </TableCell>

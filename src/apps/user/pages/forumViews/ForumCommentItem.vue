@@ -187,9 +187,9 @@ function formatFullTime(time: number) {
             :can-manage="item.user.id === accountInfo.id || topic.isAdmin"
             :is-deleted="item.isDeleted"
             :is-admin="topic.isAdmin"
-            delete-confirm="确定删除这条评论吗"
-            hard-delete-confirm="确定完全删除这条评论吗? 这将无法恢复"
-            restore-confirm="要恢复这条评论吗?"
+            delete-confirm="确定删除这条评论吗？"
+            hard-delete-confirm="确定永久删除这条评论吗？删除后无法恢复。"
+            restore-confirm="确定恢复这条评论吗？"
             @delete="delComment(item.id)"
             @restore="restoreComment(item.id)"
           />

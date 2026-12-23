@@ -11,7 +11,7 @@ import LocalQuestionDrawer from '@/apps/user/components/question-box/LocalQuesti
 import PublicQuestionFeed from '@/apps/user/components/question-box/PublicQuestionFeed.vue'
 import { useQuestionBoxHistory } from '@/apps/user/components/question-box/questionBoxHistory'
 import QuestionComposer from '@/apps/user/components/question-box/QuestionComposer.vue'
-import { useMessage } from '@/shared/utils'
+import { getUserErrorMessage, useMessage } from '@/shared/utils'
 
 const props = defineProps<{
   userInfo?: ResponseUserInfo
@@ -47,10 +47,11 @@ watch(
   { immediate: true },
 )
 
-function normalizeTag(value: unknown) {
+function normalizeTag(value: unknown): string | null {
   if (typeof value === 'string') return value
   if (value && typeof value === 'object' && 'name' in value && typeof value.name === 'string') return value.name
-  throw new TypeError('提问话题数据格式错误')
+  console.warn('忽略格式异常的提问话题数据', value)
+  return null
 }
 
 async function loadPublicQuestions() {
@@ -64,7 +65,7 @@ async function loadPublicQuestions() {
     publicQuestions.value = Array.isArray(response.data) ? response.data : []
   } catch (error) {
     console.error('加载公开回复失败', error)
-    message.error(error instanceof Error ? error.message : '加载公开回复失败')
+    message.error(getUserErrorMessage(error, '加载公开回复失败'))
   } finally {
     isLoadingQuestions.value = false
   }
@@ -77,10 +78,12 @@ async function loadTags() {
       id: String(target.value.id),
     })
     if (response.code !== 200) throw new Error(response.message)
-    tags.value = (Array.isArray(response.data) ? response.data : []).map(normalizeTag)
+    tags.value = (Array.isArray(response.data) ? response.data : [])
+      .map(normalizeTag)
+      .filter((tag): tag is string => tag !== null)
   } catch (error) {
     console.error('加载提问话题失败', error)
-    message.error(error instanceof Error ? error.message : '加载提问话题失败')
+    message.error(getUserErrorMessage(error, '加载提问话题失败'))
   }
 }
 

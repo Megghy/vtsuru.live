@@ -15,7 +15,7 @@ import { Card } from '@/shared/ui/card'
 import { Empty } from '@/shared/ui/empty'
 import { Pagination } from '@/shared/ui/pagination'
 import { Tabs, TabsList, TabsTrigger } from '@/shared/ui/tabs'
-import { toast } from '@/shared/utils'
+import { formatUserError, toast } from '@/shared/utils'
 import { buildBiliAuthRoute } from '@/shared/utils/authRedirect'
 
 const route = useRoute()
@@ -47,7 +47,7 @@ async function loadActivity() {
     items.value = resp.data ?? []
     total.value = resp.total ?? 0
   } catch (err) {
-    toast.error(`获取讨论区记录失败：${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('获取讨论区记录失败', err))
   } finally {
     isLoading.value = false
   }
@@ -93,7 +93,7 @@ onMounted(() => {
     >
       <div class="text-sm font-semibold text-foreground">需要站内账号查看讨论区记录</div>
       <p class="text-xs text-muted-foreground m-0">
-        当前使用的是旧版快捷会话，发一条 B 站认证弹幕即可一键升级为站内账号。
+        当前登录方式暂不支持查看讨论区记录，请通过 B 站弹幕重新登录。
       </p>
       <div>
         <Button @click="router.push(buildBiliAuthRoute(route.fullPath))">B 站弹幕一键升级</Button>

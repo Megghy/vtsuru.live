@@ -86,8 +86,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Separator } from '@/shared/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
-import { useMessage } from '@/shared/utils'
-import { copyToClipboard } from '@/shared/utils'
+import { copyToClipboard, formatUserError, getUserErrorMessage, useMessage } from '@/shared/utils'
 
 const token = ref('')
 const turnstile = ref()
@@ -223,7 +222,7 @@ function resetBili() {
       }
     })
     .catch((err) => {
-      message.error(`解除失败: ${err}`)
+      message.error(formatUserError('解除失败', err))
     })
     .finally(() => {
       isLoading.value = false
@@ -260,7 +259,7 @@ async function savePageAlias() {
       message.error(resp.message || '保存失败')
     }
   } catch (err) {
-    message.error(`保存失败: ${err instanceof Error ? err.message : String(err)}`)
+    message.error(formatUserError('保存失败', err))
   } finally {
     isLoading.value = false
   }
@@ -289,7 +288,7 @@ function resetName() {
       }
     })
     .catch((err) => {
-      message.error(`修改失败: ${err}`)
+      message.error(formatUserError('修改失败', err))
     })
     .finally(() => {
       isLoading.value = false
@@ -307,7 +306,7 @@ async function resetToken() {
       message.error(data.message)
     }
   } catch (err) {
-    message.error(`发生错误: ${err}`)
+    message.error(formatUserError('重置失败', err))
   } finally {
     isLoading.value = false
   }
@@ -340,7 +339,7 @@ async function submitBiliCode(path: 'bind-bili' | 'change-bili', successText: st
     message.error(data.message)
   } catch (err) {
     console.error(err)
-    message.error('发生错误')
+    message.error(getUserErrorMessage(err, '操作失败，请稍后重试'))
   } finally {
     turnstile.value?.reset()
     isLoading.value = false
@@ -350,7 +349,7 @@ async function submitBiliCode(path: 'bind-bili' | 'change-bili', successText: st
 function BindBili() {
   return submitBiliCode(
     'bind-bili',
-    '已绑定, 如无特殊情况请勿刷新身份码, 如果刷新了且还需要使用本站直播相关功能请更新身份码',
+    '已绑定身份码。若在 B 站刷新，请同步更新',
   )
 }
 
@@ -380,7 +379,7 @@ onUnmounted(() => {
       <div class="flex-between gap-3 flex-wrap">
         <div>
           <AlertTitle> 身份码已失效 </AlertTitle>
-          <AlertDescription> 你的身份码已失效, 这会导致无法获取直播间数据. </AlertDescription>
+          <AlertDescription> 身份码已失效，无法获取直播间数据。 </AlertDescription>
         </div>
         <Button
           size="xs"
@@ -690,7 +689,7 @@ onUnmounted(() => {
                         <AlertDialogHeader>
                           <AlertDialogTitle>确定解除认证吗？</AlertDialogTitle>
                           <AlertDialogDescription class="text-xs text-destructive">
-                            解除后现有的数据跟踪数据将被删除并且无法恢复！
+                            解除后现有直播跟踪数据将被删除且无法恢复。
                           </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
@@ -740,7 +739,7 @@ onUnmounted(() => {
               <div class="flex-between gap-2 flex-wrap">
                 <span class="text-xs font-semibold tracking-wide text-foreground uppercase">Token</span>
                 <div class="flex items-center gap-2">
-                  <span class="text-[11px] text-muted-foreground">敏感凭据，用于 EventFetcher / OBS 鉴权</span>
+                  <span class="text-[11px] text-muted-foreground">敏感凭据，用于桌面客户端与 OBS 源鉴权</span>
                   <RouterLink
                     :to="{ name: 'manage-apiKeys' }"
                     class="text-[11px] text-primary hover:underline shrink-0"
@@ -762,7 +761,7 @@ onUnmounted(() => {
                     variant="ghost"
                     size="icon-xs"
                     class="absolute right-1 top-1/2 -translate-y-1/2 text-muted-foreground"
-                    aria-label="切换密码显示"
+                    aria-label="切换 Token 显示"
                     @click="showToken = !showToken"
                   >
                     <component
@@ -817,7 +816,7 @@ onUnmounted(() => {
               <div class="text-xs font-semibold tracking-wide text-foreground uppercase">API 节点设置</div>
 
               <div class="flex items-center gap-3 flex-wrap">
-                <span class="text-xs text-muted-foreground">当前使用的 API 节点:</span>
+                <span class="text-xs text-muted-foreground">当前 API 节点：</span>
                 <Select
                   :model-value="currentAPIKey"
                   @update:model-value="handleAPIChange"

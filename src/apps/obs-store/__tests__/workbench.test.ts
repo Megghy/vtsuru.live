@@ -127,7 +127,7 @@ describe('ObsComponentWorkbench', () => {
       },
     })
 
-    expect(wrapper.text()).toContain('该组件尚在开发规划中')
+    expect(wrapper.text()).toContain('该组件规划中，暂未开放配置台')
     expect(wrapper.text()).toContain('规划中')
     wrapper.unmount()
   })

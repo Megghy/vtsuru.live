@@ -22,7 +22,7 @@ import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { Spin } from '@/shared/ui/spin'
 import { TooltipProvider } from '@/shared/ui/tooltip'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, useMessage } from '@/shared/utils'
 import { isSafeHttpUrl, toSafeCssUrlValue } from '@/shared/utils/songMedia'
 
 import SongFloatingPlayer from '../../../domains/song-list/templates/components/SongFloatingPlayer.vue'
@@ -134,11 +134,11 @@ async function getSongRequestInfo() {
     if (data.code === 200) {
       return data.data
     } else {
-      message.warning(`获取点歌设置失败: ${data.message}`)
+      message.warning(formatUserError('获取点歌设置失败', data.message))
     }
   } catch (err) {
     console.error('获取点歌设置出错:', err)
-    message.error(`获取点歌设置出错: ${err instanceof Error ? err.message : String(err)}`)
+    message.error(formatUserError('获取点歌设置失败', err))
   }
 
   return { songs: [], setting: settings.value }
@@ -199,11 +199,11 @@ async function getSongs() {
     if (data.code === 200) {
       currentData.value = data.data || []
     } else {
-      message.error(`加载歌单失败: ${data.message}`)
+      message.error(formatUserError('加载歌单失败', data.message))
     }
   } catch (err) {
     console.error('加载歌单出错:', err)
-    message.error(`加载歌单失败: ${err instanceof Error ? err.message : String(err)}`)
+    message.error(formatUserError('加载歌单失败', err))
   } finally {
     isDataLoading.value = false
   }
@@ -256,8 +256,8 @@ onMounted(async () => {
     try {
       await Promise.all([getSongs(), refreshActiveQueue(), getConfig(), requestFlow.refreshUserPoints()])
     } catch (err) {
-      console.error('初始化失败:', err)
-      message.error(`初始化失败: ${err instanceof Error ? err.message : String(err)}`)
+      console.error('加载歌单失败:', err)
+      message.error(formatUserError('加载歌单失败', err))
     } finally {
       isDataLoading.value = false
       isConfigLoading.value = false
@@ -341,7 +341,11 @@ onMounted(async () => {
               v-if="settings.allowPointPriority"
               variant="outline"
             >
-              积分插队 {{ requestFlow.priorityPointCost.value }} 积分
+              {{
+                requestFlow.priorityPointCost.value > 0
+                  ? `积分插队 ${requestFlow.priorityPointCost.value} 积分`
+                  : '支持积分插队'
+              }}
             </Badge>
             <span
               v-if="requestFlow.biliAuth.isAuthed"
@@ -372,7 +376,11 @@ onMounted(async () => {
               :loading="requestFlow.prioritizingId.value === item.id"
               @click="requestFlow.priorityExistingSong(item)"
             >
-              《{{ item.songName }}》插队 ({{ requestFlow.priorityPointCost.value }} 积分)
+              《{{ item.songName }}》{{
+                requestFlow.priorityPointCost.value > 0
+                  ? `插队 (${requestFlow.priorityPointCost.value} 积分)`
+                  : '插队'
+              }}
             </Button>
           </div>
         </div>

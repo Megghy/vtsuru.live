@@ -329,7 +329,6 @@ function handleCardClick() {
             <HelpCircle class="size-6" />
           </div>
           <strong class="mystery-text">点击揭晓</strong>
-          <span class="mystery-hint">TAP TO REVEAL</span>
         </div>
       </div>
     </div>

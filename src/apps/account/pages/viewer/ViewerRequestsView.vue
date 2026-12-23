@@ -25,7 +25,7 @@ import { Pagination } from '@/shared/ui/pagination'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
-import { toast } from '@/shared/utils'
+import { formatUserError, toast } from '@/shared/utils'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 const route = useRoute()
@@ -157,7 +157,7 @@ async function loadSongs() {
     songItems.value = resp.data ?? []
     songTotal.value = resp.total ?? 0
   } catch (err) {
-    toast.error(`获取点播记录失败：${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('获取点播记录失败', err))
   } finally {
     songLoading.value = false
   }
@@ -179,7 +179,7 @@ async function loadQueues() {
     queueItems.value = resp.data ?? []
     queueTotal.value = resp.total ?? 0
   } catch (err) {
-    toast.error(`获取排队记录失败：${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('获取排队记录失败', err))
   } finally {
     queueLoading.value = false
   }
@@ -201,7 +201,7 @@ async function cancelSong(item: MySongRequestItem) {
     )
     await loadSongs()
   } catch (err) {
-    toast.error(`撤回失败：${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('撤回失败', err))
   } finally {
     cancellingSongId.value = null
   }
@@ -223,7 +223,7 @@ async function cancelQueue(item: MyQueueRecordItem) {
     )
     await loadQueues()
   } catch (err) {
-    toast.error(`撤回失败：${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('撤回失败', err))
   } finally {
     cancellingQueueId.value = null
   }
@@ -319,7 +319,7 @@ onMounted(() => {
             />
             <Input
               v-model="songKeyword"
-              placeholder="搜索点播歌曲名，回车查询..."
+              placeholder="搜索歌曲名"
               class="pl-8"
               @keydown.enter="handleSongSearch"
             />

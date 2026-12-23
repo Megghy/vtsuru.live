@@ -67,6 +67,14 @@ vi.mock('@/shared/utils', () => ({
   },
 }))
 
+vi.mock('@/domains/danmaku/useOBSNotification', () => ({
+  useOBSNotification: () => ({
+    recordLocal: vi.fn(),
+    subscribe: vi.fn(() => vi.fn()),
+    trackHistory: vi.fn(() => vi.fn()),
+  }),
+}))
+
 function createQueueItem(overrides: Partial<ResponseQueueModel> & { id: number }): ResponseQueueModel {
   return {
     status: QueueStatus.Waiting,

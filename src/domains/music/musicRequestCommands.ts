@@ -3,7 +3,11 @@ import type { Ref } from 'vue'
 import { useAccount } from '@/api/account'
 import type { EventModel } from '@/api/client-types'
 import { type DanmakuUserInfo, type ResponseSongModel, SongPlatform } from '@/api/generated/model'
-import { useOBSNotification } from '@/domains/danmaku/useOBSNotification'
+import {
+  useOBSNotification,
+  type ObsNotificationPayload,
+  type ObsNotificationReasonCode,
+} from '@/domains/danmaku/useOBSNotification'
 import { searchMusicWithLocalFirst } from '@/domains/music/localMusicBridge'
 import { GuidUtils, message } from '@/shared/utils'
 
@@ -154,16 +158,45 @@ export function createMusicRequestCommands({
     return matchLibrarySong(originMusics.value, keyword)
   }
 
-  async function publishResult(success: boolean, userName: string, msgText: string) {
+  async function publishResult(
+    success: boolean,
+    userName: string,
+    msgText: string,
+    meta?: {
+      reasonCode?: ObsNotificationReasonCode
+      publicMessage?: string
+      publicSilent?: boolean
+      cooldownRemainSec?: number
+      userKey?: string
+      songKeyword?: string
+    },
+  ) {
+    const extras: Record<string, string> = {
+      status: success ? 'success' : 'failed',
+    }
+    if (meta?.reasonCode) extras.reasonCode = meta.reasonCode
+    if (meta?.publicMessage) extras.publicMessage = meta.publicMessage
+    if (meta?.publicSilent) extras.publicSilent = 'true'
+    if (meta?.cooldownRemainSec && meta.cooldownRemainSec > 0) {
+      extras.cooldownRemainSec = String(meta.cooldownRemainSec)
+    }
+    if (meta?.userKey) extras.userKey = meta.userKey
+    if (meta?.songKeyword) extras.songKeyword = meta.songKeyword
+
+    const payload: ObsNotificationPayload = {
+      Type: success ? 'success' : 'failed',
+      Title: '点歌机',
+      Source: 'music-request',
+      UserName: userName,
+      Message: msgText,
+      Timestamp: Date.now(),
+      Extras: extras,
+    }
+
+    obsNotification.recordLocal?.(payload)
     if (!isLoggedIn.value) return
     try {
-      await obsNotification.publish({
-        Type: success ? 'success' : 'failed',
-        Title: '点歌机',
-        Source: 'music-request',
-        UserName: userName,
-        Message: msgText,
-      })
+      await obsNotification.publish(payload)
     } catch (err) {
       console.warn('[MUSIC-REQUEST] 推送 OBS 通知失败', err)
     }
@@ -259,11 +292,15 @@ export function createMusicRequestCommands({
     try {
       const isGuard = (danmaku.guard_level ?? 0) > 0
 
-      // 1. 站点 B 站黑名单
+      // 1. 站点 B 站黑名单（仅后台记录，OBS 公屏静默）
       if (isLoggedIn.value && accountInfo.value?.biliBlackList) {
         const ouid = GuidUtils.toOuid(danmaku.uid, danmaku.open_id)
         if (ouid && accountInfo.value.biliBlackList[ouid]) {
-          await publishResult(false, danmaku.uname, '你已被列入房间黑名单，无法点歌')
+          await publishResult(false, danmaku.uname, '处于房间黑名单，已拦截点歌', {
+            reasonCode: 'blacklist',
+            publicMessage: '处于房间黑名单',
+            publicSilent: true,
+          })
           return
         }
       }
@@ -272,13 +309,19 @@ export function createMusicRequestCommands({
       if (!isGuard) {
         const minMedalLevel = settings.value.minFansMedalLevel ?? 0
         if (settings.value.requireFansMedal && !danmaku.fans_medal_wearing_status) {
-          await publishResult(false, danmaku.uname, '请先佩戴本房间粉丝牌后再点歌')
+          await publishResult(false, danmaku.uname, '请先佩戴本房间粉丝牌后再点歌', {
+            reasonCode: 'permission',
+            publicMessage: '需要佩戴粉丝牌',
+          })
           return
         }
         if (minMedalLevel > 0) {
           const level = danmaku.fans_medal_wearing_status ? (danmaku.fans_medal_level ?? 0) : 0
           if (level < minMedalLevel) {
-            await publishResult(false, danmaku.uname, `需要佩戴 ${minMedalLevel} 级及以上粉丝牌才能点歌`)
+            await publishResult(false, danmaku.uname, `需要佩戴 ${minMedalLevel} 级及以上粉丝牌才能点歌`, {
+              reasonCode: 'permission',
+              publicMessage: `需要 ${minMedalLevel} 级粉丝牌`,
+            })
             return
           }
         }
@@ -287,8 +330,11 @@ export function createMusicRequestCommands({
       // 3. 关键词黑名单初筛
       const hitBlacklist = findBlacklistHit(settings.value.blacklist, songKeyword)
       if (hitBlacklist) {
-        message.warning(`[点歌机] 已拦截 [${danmaku.uname}] 点播黑名单关键词: ${hitBlacklist}`)
-        await publishResult(false, danmaku.uname, `歌曲「${songKeyword}」包含违禁词，已被拦截`)
+        await publishResult(false, danmaku.uname, `歌曲「${songKeyword}」命中屏蔽词: ${hitBlacklist}`, {
+          reasonCode: 'other',
+          publicMessage: `歌曲「${songKeyword}」不可点播`,
+          songKeyword,
+        })
         return
       }
 
@@ -299,8 +345,12 @@ export function createMusicRequestCommands({
         if (lastAt) {
           const remain = Math.ceil((lastAt + cdSec * 1000 - Date.now()) / 1000)
           if (remain > 0) {
-            message.info(`[点歌机] [${danmaku.uname}] 冷却中，剩余 ${remain} 秒`)
-            await publishResult(false, danmaku.uname, `点歌冷却中，请等待 ${remain} 秒后再试`)
+            await publishResult(false, danmaku.uname, `点歌冷却中，请等待 ${remain} 秒后再试`, {
+              reasonCode: 'cooldown',
+              publicMessage: `点歌冷却中 (${remain}s)`,
+              cooldownRemainSec: remain,
+              userKey,
+            })
             return
           }
         }
@@ -309,8 +359,10 @@ export function createMusicRequestCommands({
       // 5. 待播队列总上限
       const maxSize = settings.value.maxWaitingSize ?? 0
       if (maxSize > 0 && waitingMusics.value.length >= maxSize) {
-        message.info(`[点歌机] 队列已满 (${waitingMusics.value.length}/${maxSize})，忽略 [${danmaku.uname}] 点歌`)
-        await publishResult(false, danmaku.uname, `当前待播队列已达上限 (${maxSize} 首)，请稍后再点`)
+        await publishResult(false, danmaku.uname, `当前待播队列已达上限 (${maxSize} 首)，请稍后再点`, {
+          reasonCode: 'queue_full',
+          publicMessage: `待播队列已满 (${maxSize}首)`,
+        })
         return
       }
 
@@ -321,8 +373,10 @@ export function createMusicRequestCommands({
           waitingMusics.value.filter((w) => getWaitingUserKey(w.from) === userKey).length +
           (isPlayingOrderMusic.value && getWaitingUserKey(currentOriginMusic.value?.from) === userKey ? 1 : 0)
         if (userCount >= maxPerUser) {
-          message.info(`[点歌机] [${danmaku.uname}] 已达单人上限 (${userCount}/${maxPerUser})`)
-          await publishResult(false, danmaku.uname, `每人最多同时排队 ${maxPerUser} 首歌曲`)
+          await publishResult(false, danmaku.uname, `每人最多同时排队 ${maxPerUser} 首歌曲`, {
+            reasonCode: 'user_limit',
+            publicMessage: `每人最多同时排队 ${maxPerUser} 首`,
+          })
           return
         }
       }
@@ -330,16 +384,22 @@ export function createMusicRequestCommands({
       // 7. 匹配曲库或在线搜索
       const libraryMatch = findSongInLibrary(songKeyword)
       if (!libraryMatch && settings.value.onlyAllowLibrary) {
-        message.info(`[点歌机] 仅限曲库模式，未命中: ${songKeyword}`)
-        await publishResult(false, danmaku.uname, `当前仅支持点播曲库内歌曲，未找到「${songKeyword}」`)
+        await publishResult(false, danmaku.uname, `当前仅支持点播曲库内歌曲，未找到「${songKeyword}」`, {
+          reasonCode: 'not_in_songlist',
+          publicMessage: `仅限曲库内歌曲`,
+          songKeyword,
+        })
         return
       }
       const matched = libraryMatch ?? (await searchOnlineSong(songKeyword))
       // 异步搜歌期间宿主可能已停用、切为客户端接管或暂停接单，需二次复核
       if (!canListenDanmaku.value || !settings.value.enabled) return
       if (!matched || !isSongPlayable(matched)) {
-        message.warning(`[点歌机] 未找到可播放歌曲: ${songKeyword}`)
-        await publishResult(false, danmaku.uname, `未找到可播放曲目「${songKeyword}」`)
+        await publishResult(false, danmaku.uname, `未找到可播放曲目「${songKeyword}」`, {
+          reasonCode: 'not_found',
+          publicMessage: `未找到「${songKeyword}」`,
+          songKeyword,
+        })
         return
       }
 
@@ -349,8 +409,10 @@ export function createMusicRequestCommands({
           isSameMusicSong(currentOriginMusic.value?.music, matched) ||
           waitingMusics.value.some((w) => isSameMusicSong(w.music, matched))
         ) {
-          message.info(`[点歌机] 《${matched.name}》已在队列中，跳过重复点播`)
-          await publishResult(false, danmaku.uname, `《${matched.name}》已在待播或播放中`)
+          await publishResult(false, danmaku.uname, `《${matched.name}》已在待播或播放中`, {
+            reasonCode: 'duplicate',
+            publicMessage: `《${matched.name}》已在队列中`,
+          })
           return
         }
       }
@@ -361,8 +423,11 @@ export function createMusicRequestCommands({
         `${matched.name} ${(matched.author ?? []).join(' ')}`,
       )
       if (resolvedHit) {
-        message.warning(`[点歌机] 已拦截 [${danmaku.uname}] 命中黑名单曲目《${matched.name}》: ${resolvedHit}`)
-        await publishResult(false, danmaku.uname, `歌曲《${matched.name}》包含违禁词，已被拦截`)
+        await publishResult(false, danmaku.uname, `歌曲《${matched.name}》命中屏蔽词: ${resolvedHit}`, {
+          reasonCode: 'other',
+          publicMessage: `歌曲《${matched.name}》不可点播`,
+          songKeyword: matched.name,
+        })
         return
       }
 

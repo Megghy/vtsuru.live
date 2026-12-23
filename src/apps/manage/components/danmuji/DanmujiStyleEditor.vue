@@ -18,22 +18,22 @@ const style = defineModel<DanmujiStyle>({ required: true })
 const renderModeMeta = computed(() => {
   switch (style.value.renderMode) {
     case 'semantic':
-      return '原生轻量语义 DOM，内置纯文字描边、毛玻璃、粉丝牌与精细字号排版。'
+      return '原生轻量布局，支持纯文字描边、毛玻璃、粉丝牌与字号排版。'
     case 'laplace':
-      return '兼容 LAPLACE Chat (.events-list / .event / @layer custom-css) 样式包。'
+      return '兼容 LAPLACE Chat 样式包。'
     default:
-      return '保留 yt-live-chat-* DOM，兼容社区通用 YouTube / blivechat 样式包。'
+      return '兼容通用 YouTube / blivechat 样式包。'
   }
 })
 
 const presetOptions: { label: string; value: DanmujiPreset }[] = [
-  { label: '纯文字描边 (无框)', value: 'bare-stroke' },
-  { label: '纯文字柔影 (无框)', value: 'bare-soft' },
-  { label: '经典列表 (Classic)', value: 'classic' },
-  { label: '气泡卡片 (Bubble)', value: 'bubble' },
-  { label: '深色毛玻璃 (Glass)', value: 'glass-dark' },
-  { label: '浅色冰透 (Light)', value: 'glass-light' },
-  { label: '极简无头像 (Minimal)', value: 'minimal' },
+  { label: '纯文字描边', value: 'bare-stroke' },
+  { label: '纯文字柔影', value: 'bare-soft' },
+  { label: '经典列表', value: 'classic' },
+  { label: '气泡卡片', value: 'bubble' },
+  { label: '深色毛玻璃', value: 'glass-dark' },
+  { label: '浅色冰透', value: 'glass-light' },
+  { label: '极简无头像', value: 'minimal' },
 ]
 
 const isBarePreset = computed(

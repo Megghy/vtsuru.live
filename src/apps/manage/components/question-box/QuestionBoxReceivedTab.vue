@@ -591,7 +591,7 @@ const sortOptions = [
                     @click="useQB.approve(item, false)"
                   >
                     <ShieldAlert class="size-3.5" />
-                    移入垃圾站
+                    移入已过滤
                   </DropdownMenuItem>
 
                   <DropdownMenuSeparator />
@@ -703,7 +703,7 @@ const sortOptions = [
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem @click="useQB.batchFavorite(false)">批量取消收藏</DropdownMenuItem>
-            <DropdownMenuItem @click="useQB.batchReject()">批量移入垃圾站</DropdownMenuItem>
+            <DropdownMenuItem @click="useQB.batchReject()">批量移入已过滤</DropdownMenuItem>
             <DropdownMenuSub v-if="useQB.tags.length > 0">
               <DropdownMenuSubTrigger>批量修改话题</DropdownMenuSubTrigger>
               <DropdownMenuSubContent class="max-h-60 overflow-y-auto scrollbar-thin">

@@ -218,7 +218,7 @@ function removeOption(field: ServiceField, optIndex: number) {
           <h4 class="text-xs font-semibold text-muted-foreground uppercase tracking-wider">兑换时收集的需求</h4>
           <GoodsInfoTooltip
             label="需求字段说明"
-            content="字段会保存到订单快照，系统会自动生成内部标识，修改字段标题不会影响已有订单。"
+            content="字段会保存到订单快照，修改字段名称不会影响已有订单记录。"
           />
         </div>
 
@@ -226,7 +226,7 @@ function removeOption(field: ServiceField, optIndex: number) {
           <div class="w-36">
             <Select @update:model-value="applyPreset(String($event))">
               <SelectTrigger size="xs">
-                <SelectValue placeholder="套用轻量模板" />
+                <SelectValue placeholder="套用模板" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem

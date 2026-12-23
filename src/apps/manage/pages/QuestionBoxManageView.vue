@@ -107,7 +107,7 @@ onUnmounted(() => {
       >
       <ManagePageHeader
         title="提问箱管理"
-        subtitle="收集观众提问并互动回复，支持话题标签分类、公开展示与 OBS 弹幕投屏"
+        subtitle="收集观众提问并互动回复，支持话题标签分类、公开展示与 OBS 提问展示"
         :function-type="FunctionTypes.QuestionBox"
         :loading="useQB.isLoading || useQB.isLoadingSend"
         :links="[{ label: '我的提问链接', value: directShareUrl, openable: true }]"
@@ -199,7 +199,7 @@ onUnmounted(() => {
             class="gap-1"
           >
             <Trash2 class="size-3.5" />
-            垃圾站
+            已过滤
             <Badge
               v-if="useQB.trashQuestions.length > 0"
               variant="warning"

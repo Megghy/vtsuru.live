@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { useIntervalFn } from '@vueuse/core'
+import { AlertCircle, CheckCircle2 } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 
 import type {
   ObsDisplayBadge,
   ObsDisplayCurrent,
+  ObsDisplayFeedback,
   ObsDisplayFooterTag,
   ObsDisplayItem,
   ObsDisplayTone,
@@ -22,11 +24,13 @@ const props = withDefaults(
     current: ObsDisplayCurrent
     items: ObsDisplayItem[]
     footerTags?: ObsDisplayFooterTag[]
+    feedback?: ObsDisplayFeedback | null
     emptyText: string
     hidden?: boolean
   }>(),
   {
     footerTags: () => [],
+    feedback: null,
     hidden: false,
   },
 )
@@ -238,6 +242,23 @@ function badgeToneClass(tone: ObsDisplayTone = 'muted'): string {
 function formatPlainBadge(badge: ObsDisplayBadge): string {
   return `[${badge.text}]`
 }
+
+const feedbackBoxClass = computed(() => {
+  if (!props.feedback) return ''
+  const isDanger = props.feedback.tone === 'danger'
+  if (isBare.value || isMinimal.value) {
+    return isDanger
+      ? 'border-l-2 border-rose-400/90 pl-2 py-0.5 text-rose-200'
+      : 'border-l-2 border-emerald-400/90 pl-2 py-0.5 text-emerald-200'
+  }
+  return isDanger
+    ? 'px-2.5 py-1.5 border border-rose-400/35 bg-rose-500/18 text-rose-100'
+    : 'px-2.5 py-1.5 border border-emerald-400/35 bg-emerald-500/18 text-emerald-100'
+})
+
+const feedbackIconClass = computed(() =>
+  props.feedback?.tone === 'danger' ? 'text-rose-300' : 'text-emerald-300',
+)
 </script>
 
 <template>
@@ -269,7 +290,30 @@ function formatPlainBadge(badge: ObsDisplayBadge): string {
       </div>
 
       <div class="flex-1 min-w-0 flex items-center gap-2 overflow-hidden">
-        <template v-if="content.showCurrent && current.active">
+        <template v-if="feedback">
+          <AlertCircle
+            v-if="feedback.tone === 'danger'"
+            class="size-[0.95em] shrink-0 text-rose-300"
+          />
+          <CheckCircle2
+            v-else
+            class="size-[0.95em] shrink-0 text-emerald-300"
+          />
+          <span
+            v-if="feedback.userName"
+            class="font-bold truncate shrink-0 max-w-[35%]"
+            :class="feedback.tone === 'danger' ? 'text-rose-200' : 'text-emerald-200'"
+          >
+            {{ feedback.userName }}
+          </span>
+          <span
+            class="truncate"
+            :class="feedback.tone === 'danger' ? 'text-rose-100' : 'text-emerald-100'"
+          >
+            {{ feedback.text }}
+          </span>
+        </template>
+        <template v-else-if="content.showCurrent && current.active">
           <span class="text-[0.78em] font-bold uppercase tracking-wider text-[var(--obs-accent)] shrink-0">NOW</span>
           <span class="font-bold truncate">{{ current.title }}</span>
           <span
@@ -297,7 +341,7 @@ function formatPlainBadge(badge: ObsDisplayBadge): string {
         </span>
 
         <div
-          v-if="visibleItems.length > (current.active ? 0 : 1)"
+          v-if="!feedback && visibleItems.length > (current.active ? 0 : 1)"
           class="hidden sm:flex items-center gap-2 text-[0.82em] text-[var(--obs-muted)] truncate"
         >
           <span class="opacity-45">|</span>
@@ -610,6 +654,47 @@ function formatPlainBadge(badge: ObsDisplayBadge): string {
         v-else
         class="flex-1 min-h-0"
       />
+
+      <!-- 3.5 内联状态反馈条 -->
+      <Transition
+        enter-active-class="transition-opacity duration-200"
+        leave-active-class="transition-opacity duration-200"
+        enter-from-class="opacity-0"
+        leave-to-class="opacity-0"
+      >
+        <div
+          v-if="feedback"
+          :key="feedback.id"
+          class="w-full shrink-0 text-[0.82em] leading-snug"
+          :class="feedbackBoxClass"
+          :style="!isBare && !isMinimal ? { borderRadius: 'var(--obs-item-radius)' } : undefined"
+        >
+          <div
+            class="flex items-start gap-1.5 min-w-0"
+            :class="alignRowClass"
+          >
+            <AlertCircle
+              v-if="feedback.tone === 'danger'"
+              class="size-[1em] shrink-0 mt-[0.15em]"
+              :class="feedbackIconClass"
+            />
+            <CheckCircle2
+              v-else
+              class="size-[1em] shrink-0 mt-[0.15em]"
+              :class="feedbackIconClass"
+            />
+            <div class="flex-1 min-w-0 break-words">
+              <span
+                v-if="feedback.userName"
+                class="font-bold mr-1"
+              >
+                {{ feedback.userName }}
+              </span>
+              <span>{{ feedback.text }}</span>
+            </div>
+          </div>
+        </div>
+      </Transition>
 
       <!-- 4. 底部规则栏 -->
       <div

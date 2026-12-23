@@ -11,6 +11,7 @@ import {
   type VoteSessionModel,
 } from '@/api/vote'
 import { useVoteDanmakuBridge } from '@/domains/vote/useVoteDanmakuBridge'
+import { getUserErrorMessage } from '@/shared/utils'
 import { getVoteStandings } from '@/shared/utils/voteStandings'
 
 const POLL_MS = 2000
@@ -44,7 +45,7 @@ export function useDashboardVote() {
       }
       pollError.value = undefined
     } catch (error) {
-      pollError.value = error instanceof Error ? error.message : String(error)
+      pollError.value = getUserErrorMessage(error, '获取投票状态失败')
     } finally {
       loaded.value = true
     }
@@ -81,7 +82,7 @@ export function useDashboardVote() {
       session.value = await action()
       window.$message.success(success)
     } catch (error) {
-      window.$message.error(error instanceof Error ? error.message : String(error))
+      window.$message.error(getUserErrorMessage(error, '操作失败，请稍后重试'))
     } finally {
       busy.value = false
     }
@@ -127,7 +128,7 @@ export function useDashboardVote() {
         session.value = res.session
         window.$message.success(res.winner ? `抽签胜出：${res.winner}` : '平票抽签已完成')
       } catch (error) {
-        window.$message.error(error instanceof Error ? error.message : String(error))
+        window.$message.error(getUserErrorMessage(error, '平票抽签失败'))
       } finally {
         busy.value = false
       }

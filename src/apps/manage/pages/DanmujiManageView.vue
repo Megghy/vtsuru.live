@@ -41,7 +41,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/shared/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { Textarea } from '@/shared/ui/textarea'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, useMessage } from '@/shared/utils'
 import { copyToClipboard } from '@/shared/utils'
 
 const message = useMessage()
@@ -216,10 +216,21 @@ function resetDraft() {
   config.value = JSON.parse(serverSnapshot.value)
 }
 
+const renderModeLabel = computed(() => {
+  switch (config.value.style.renderMode) {
+    case 'laplace':
+      return 'LAPLACE 兼容'
+    case 'semantic':
+      return '现代语义化'
+    default:
+      return 'YouTube 兼容'
+  }
+})
+
 async function saveConfig() {
   const snapshot = JSON.stringify(config.value)
   if (new TextEncoder().encode(snapshot).byteLength > 512 * 1024) {
-    message.error('配置超过 512 KiB（UTF-8），请精简自定义 CSS 或表情规则后保存')
+    message.error('配置体积超过 512 KB 上限，请精简自定义 CSS 或规则后重试')
     return
   }
   isSaving.value = true
@@ -231,7 +242,7 @@ async function saveConfig() {
       message.error('保存失败')
     }
   } catch (error) {
-    message.error(`保存失败：${error instanceof Error ? error.message : String(error)}`)
+    message.error(formatUserError('保存失败', error))
   } finally {
     isSaving.value = false
   }
@@ -323,7 +334,7 @@ onActivated(() => {
                 class="border-border bg-muted/40"
               >
                 <div class="flex-between text-xs">
-                  <span>此浏览器留有旧版 CSS，可导入后保存至云端。</span>
+                  <span>本地浏览器存有自定义 CSS，可导入到云端。</span>
                   <AlertDialog>
                     <AlertDialogTrigger as-child>
                       <Button
@@ -335,9 +346,9 @@ onActivated(() => {
                     </AlertDialogTrigger>
                     <AlertDialogContent class="sm:max-w-md">
                       <AlertDialogHeader>
-                        <AlertDialogTitle>导入旧版 CSS？</AlertDialogTitle>
+                        <AlertDialogTitle>导入本地 CSS？</AlertDialogTitle>
                         <AlertDialogDescription class="text-xs">
-                          用旧版 CSS 替换当前自定义覆盖？
+                          用本地 CSS 替换当前自定义覆盖？
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
@@ -419,11 +430,7 @@ onActivated(() => {
                   />
                 </div>
                 <p class="text-[11px] text-muted-foreground leading-relaxed">
-                  修改实时应用到预览，点击「保存设置」后热更新至 OBS。当前为
-                  <code class="px-1 py-0.5 rounded bg-muted">{{ config.style.renderMode }}</code>
-                  模式（YouTube 支持 <code class="px-1 py-0.5 rounded bg-muted">yt-live-chat-*</code>；LAPLACE 支持
-                  <code class="px-1 py-0.5 rounded bg-muted">.event</code> 与
-                  <code class="px-1 py-0.5 rounded bg-muted">@layer custom-css</code>）。
+                  修改实时应用到预览，点击「保存设置」后热更新至 OBS。当前为 {{ renderModeLabel }} 模式。
                 </p>
               </div>
             </TabsContent>

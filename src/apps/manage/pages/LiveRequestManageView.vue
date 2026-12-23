@@ -28,6 +28,7 @@ import LiveConsolePageShell, {
   type LiveConsoleTabItem,
 } from '@/apps/open-live/components/shared/LiveConsolePageShell.vue'
 import LiveDashboardEntryCard from '@/apps/open-live/components/shared/LiveDashboardEntryCard.vue'
+import LiveFeedbackStrip from '@/apps/open-live/components/shared/LiveFeedbackStrip.vue'
 import LiveSideCard from '@/apps/open-live/components/shared/LiveSideCard.vue'
 import KaraokeWorkbenchPanel from '@/domains/music/KaraokeWorkbenchPanel.vue'
 import { useLiveRequest } from '@/domains/live-request/useLiveRequest'
@@ -39,8 +40,10 @@ import { Button } from '@/shared/ui/button'
 import { Switch } from '@/shared/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import ManagePointPrereqAlert from '@/apps/manage/components/ManagePointPrereqAlert.vue'
+import { formatUserError } from '@/shared/utils'
 import { normalizeTimestampMs } from '@/shared/utils/queue'
 import { useDanmakuClient } from '@/domains/danmaku/useDanmakuClient'
+import { useOBSNotification } from '@/domains/danmaku/useOBSNotification'
 
 defineProps<{
   roomInfo?: AppStartData
@@ -89,6 +92,19 @@ const lyricFrameOptions: StudioFrameOption[] = [
 
 const liveRequest = useLiveRequest()
 const karaoke = useKaraokePlayer()
+const obsNotification = useOBSNotification()
+let stopFeedbackTracking: (() => void) | null = null
+
+function startFeedbackTracking() {
+  if (!stopFeedbackTracking) {
+    stopFeedbackTracking = obsNotification.trackHistory(['live-request'], () => accountInfo.value?.id)
+  }
+}
+
+function stopTrackingFeedback() {
+  stopFeedbackTracking?.()
+  stopFeedbackTracking = null
+}
 
 const ruleSummary = computed(() => accountInfo.value?.settings?.songRequest)
 const karaokeEnabled = computed(() => Boolean(ruleSummary.value?.enableKaraokeWorkbench))
@@ -102,7 +118,7 @@ async function handleToggleKaraoke(checked: boolean) {
     await PatchSetting('SongRequest', { enableKaraokeWorkbench: checked })
     toast.success(checked ? '已开启伴奏演唱台' : '已关闭伴奏演唱台')
   } catch (err) {
-    toast.error(`切换失败: ${err instanceof Error ? err.message : String(err)}`)
+    toast.error(formatUserError('切换失败', err))
   } finally {
     isTogglingKaraoke.value = false
   }
@@ -213,20 +229,24 @@ const todayFinishedSongs = computed(() =>
 onMounted(() => {
   client.onEvent('danmaku', liveRequest.onGetDanmaku)
   client.onEvent('sc', liveRequest.onGetSC)
+  startFeedbackTracking()
   void liveRequest.init()
 })
 
 onActivated(() => {
+  startFeedbackTracking()
   void liveRequest.init()
 })
 
 onDeactivated(() => {
+  stopTrackingFeedback()
   liveRequest.dispose()
 })
 
 onUnmounted(() => {
   client.offEvent('danmaku', liveRequest.onGetDanmaku)
   client.offEvent('sc', liveRequest.onGetSC)
+  stopTrackingFeedback()
   liveRequest.dispose()
 })
 </script>
@@ -236,7 +256,7 @@ onUnmounted(() => {
     <LiveConsolePageShell
       v-model="activeMainTab"
       title="弹幕点播"
-      subtitle="观众发送点播弹幕、醒目留言或从公开歌单页点播，支持主播手动调序、积分退回、OBS 实时队列与今日已唱展示"
+      subtitle="观众发送点播弹幕、醒目留言（SC）或从公开歌单页点播，支持主播手动调序、积分退回、OBS 实时队列与今日已唱展示"
       :function-type="FunctionTypes.SongRequest"
       :links="headerLinks"
       :tabs="tabs"
@@ -302,6 +322,8 @@ onUnmounted(() => {
               </div>
             </div>
 
+            <LiveFeedbackStrip source="live-request" />
+
             <SongRequestList />
 
             <div v-reveal="'section'">
@@ -309,7 +331,7 @@ onUnmounted(() => {
                 panel-id="song_request"
                 panel-name="点歌"
                 shortcut="Alt + 5"
-                description="在直播中控台可与弹幕、SC、礼物同屏查看待唱列表，直接切歌、快速加歌，桌面端还可同步写入 now_playing.txt。"
+                description="在直播中控台可与弹幕、SC、礼物同屏查看待唱列表，直接切歌、快速加歌，桌面端还可同步输出当前曲目文本文件。"
               />
             </div>
           </template>
@@ -411,11 +433,12 @@ onUnmounted(() => {
             <ObsLyricContentEditor v-model="config.content" />
           </template>
 
-          <template #default="{ config, demoMode }">
+          <template #default="{ config, demoMode, previewFeedback }">
             <LiveRequestOBS
               v-if="obsPreviewMode === 'live-request'"
               :id="accountInfo?.id"
               :preview-config="config"
+              :preview-feedback="previewFeedback"
               :demo-mode="demoMode"
             />
             <LiveRequestLyricOBS

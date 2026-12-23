@@ -12,7 +12,7 @@ export const OBS_CATEGORIES: ObsCategoryMeta[] = [
   {
     id: 'all',
     name: '全部组件',
-    description: '查看所有纯前端独立 OBS 浏览器源组件',
+    description: '查看所有独立 OBS 浏览器源组件',
     icon: Apps24Regular,
   },
   {
@@ -24,19 +24,19 @@ export const OBS_CATEGORIES: ObsCategoryMeta[] = [
   {
     id: 'widget',
     name: '画面挂件',
-    description: '时钟、倒计时、通知条等纯本地直播视觉小部件',
+    description: '时钟、目标进度、日程表等画面挂件',
     icon: LayersOutline,
   },
   {
     id: 'utility',
     name: '实用辅助',
-    description: '计数器、秒表、番茄钟等辅助直播流程的纯前端工具',
+    description: '计数器、待办清单等辅助直播流程的工具',
     icon: ConstructOutline,
   },
   {
     id: 'interactive',
     name: '本地互动',
-    description: '纯本地转盘、骰子、抽签等无需云端服务的互动挂件',
+    description: '大转盘、盲盒、播报弹窗等互动挂件',
     icon: SparklesOutline,
   },
 ]

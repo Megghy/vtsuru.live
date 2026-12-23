@@ -372,7 +372,7 @@ async function handleToggleStar(fan: FanListItem) {
     toast.success(next ? `已将「${fan.displayName}」设为重点粉丝` : `已取消「${fan.displayName}」的重点粉丝`)
   } else {
     fan.isStarred = !next
-    toast.error(res.message || '星标操作失败')
+    toast.error(res.message || '重点粉丝设置失败')
   }
 }
 
@@ -520,7 +520,7 @@ onUnmounted(() => {
     <!-- 顶部页头：主操作聚焦 + 低频工具收口 -->
     <ManagePageHeader
       title="粉丝档案"
-      subtitle="粉丝名片、手记待办、AI 情报与互动档案"
+      subtitle="粉丝名片、手记待办、粉丝线索与互动档案"
     >
       <template #action>
         <div class="flex flex-wrap items-center gap-1.5 max-w-full min-w-0">
@@ -557,9 +557,9 @@ onUnmounted(() => {
           </ToggleGroup>
 
           <AssistantTriggerButton
-            label="AI 整理情报"
-            tooltip="让 AI 汇总待确认粉丝情报、管理约定待办或批量更新粉丝备注与标签"
-            :prompt="stats.pendingFactsCount > 0 ? `请帮我查看目前待确认的 ${stats.pendingFactsCount} 条粉丝情报，按置信度整理并提出采纳/忽略建议。` : '请帮我盘点粉丝档案里近期生日提醒、待办事项和重点粉丝动态。'"
+            label="AI 整理线索"
+            tooltip="让 AI 汇总待确认线索、管理约定待办或批量更新粉丝备注与标签"
+            :prompt="stats.pendingFactsCount > 0 ? `请帮我查看目前待确认的 ${stats.pendingFactsCount} 条粉丝线索，按置信度整理并提出采纳/忽略建议。` : '请帮我盘点粉丝档案里近期生日提醒、待办事项和重点粉丝动态。'"
             entity-type="fan"
             entity-label="粉丝档案"
             :extra="{
@@ -574,7 +574,7 @@ onUnmounted(() => {
             @click="inboxDialogOpen = true"
           >
             <Inbox class="size-3.5 mr-1.5 text-brand" />
-            情报审核
+            待确认线索
             <Badge
               v-if="stats.pendingFactsCount > 0"
               variant="default"
@@ -596,7 +596,7 @@ onUnmounted(() => {
               v-else
               class="size-3.5 mr-1.5 text-brand"
             />
-            直播挖掘
+            直播线索
             <Badge
               v-if="runningExtractCount > 0"
               variant="secondary"
@@ -1019,7 +1019,7 @@ onUnmounted(() => {
             @click="runBatchUpdate({ isStarred: true })"
           >
             <Star class="size-3 mr-1 text-amber-500 fill-amber-400" />
-            批量星标
+            批量设为重点
           </Button>
           <Button
             size="xs"
@@ -1027,7 +1027,7 @@ onUnmounted(() => {
             :disabled="batchSubmitting"
             @click="runBatchUpdate({ isStarred: false })"
           >
-            取消星标
+            取消重点
           </Button>
 
           <Select
@@ -1035,10 +1035,10 @@ onUnmounted(() => {
             @update:model-value="handleBatchStageChange"
           >
             <SelectTrigger class="w-32">
-              <SelectValue placeholder="批量设阶段..." />
+              <SelectValue placeholder="批量设置阶段" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="__keep__">批量设阶段...</SelectItem>
+              <SelectItem value="__keep__">批量设置阶段</SelectItem>
               <SelectItem
                 v-for="st in FAN_RELATION_STAGES.filter((s) => s.value)"
                 :key="st.value"

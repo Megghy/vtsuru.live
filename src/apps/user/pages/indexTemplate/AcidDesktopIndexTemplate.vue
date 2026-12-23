@@ -164,10 +164,11 @@ export const Config = defineTemplateConfig([])
             [UID:{{ props.userInfo.streamerInfo.uId }}]
           </span>
         </div>
-        <div class="acid-desk-strip__tools">
-          <span class="hidden min-[860px]:inline text-[10.5px] text-muted-foreground">拖曳标题栏可调整窗口位置</span>
+        <div
+          v-if="hasMovedAny"
+          class="acid-desk-strip__tools"
+        >
           <Button
-            v-if="hasMovedAny"
             size="xs"
             variant="outline"
             class="gap-1 rounded-[2px]"
@@ -305,7 +306,7 @@ export const Config = defineTemplateConfig([])
                 @click="navigate(liveRoomUrl)"
               >
                 <Radio class="size-4" />
-                <span>{{ isStreaming ? 'LAUNCH_LIVE.EXE' : '进入直播间' }}</span>
+                <span>{{ isStreaming ? '正在直播 · 进入直播间' : '进入直播间' }}</span>
               </Button>
               <Button
                 v-if="biliSpaceUrl"

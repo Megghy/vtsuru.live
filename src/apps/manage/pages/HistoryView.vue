@@ -49,7 +49,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover'
 import { Separator } from '@/shared/ui/separator'
 import { Switch } from '@/shared/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { isDarkMode, useMessage } from '@/shared/utils'
+import { formatUserError, isDarkMode, useMessage } from '@/shared/utils'
 
 import {
   computePeriodSummaryKpi,
@@ -298,10 +298,10 @@ async function refreshHistory() {
       dailySnapshotUpdateAt.value = response.data.dailySnapshotUpdateAt ?? 0
       creatorSyncAt.value = response.data.creatorSyncAt ?? 0
     } else {
-      message.error(`加载失败: ${response.message}`)
+      message.error(formatUserError('加载失败', response.message))
     }
-  } catch {
-    message.error('加载失败')
+  } catch (err) {
+    message.error(formatUserError('加载失败', err))
   } finally {
     isLoading.value = false
     hasLoadedOnce.value = true
@@ -339,8 +339,8 @@ onMounted(async () => {
               <div class="text-xs font-semibold text-foreground">采集来源与口径</div>
               <Separator />
               <div class="space-y-1.5 text-muted-foreground text-[11px] leading-relaxed">
-                <div>• 公开维度（粉丝、大航海分档与换血、粉丝团、全站获赞、投稿数、充电、直播预约）：服务端每日汇总采集。</div>
-                <div>• 创作中心维度（视频播放、互动日增、大航海到期预警）：由桌面客户端带主播登录态每日同步。</div>
+                <div>• 公开维度（粉丝、大航海分档与增减、粉丝团、全站获赞、投稿数、充电、直播预约）：服务端每日汇总采集。</div>
+                <div>• 创作中心维度（视频播放、每日互动增量、大航海到期预警）：由桌面客户端带主播登录态每日同步。</div>
                 <div v-if="creatorSyncAt">
                   • 创作中心上次同步：{{ formatRelativeTime(creatorSyncAt) }}
                 </div>
@@ -470,7 +470,7 @@ onMounted(async () => {
                 <span>大航海在籍</span>
                 <Shield class="size-3.5 text-cyan-500" />
               </div>
-              <div class="flex items-baseline gap-2">
+              <div class="flex items-baseline flex-wrap gap-x-2 gap-y-0.5">
                 <span class="text-xl font-semibold tabular-nums text-foreground">
                   {{ formatCompactNumber(summaryKpi.latestGuards) }}
                 </span>
@@ -478,7 +478,7 @@ onMounted(async () => {
                   v-if="summaryKpi.guardStructure?.hasTierData"
                   class="text-[11px] text-muted-foreground tabular-nums"
                 >
-                  总{{ summaryKpi.guardStructure.governor }} · 提{{ summaryKpi.guardStructure.admiral }} · 舰{{ summaryKpi.guardStructure.captain }}
+                  总督 {{ summaryKpi.guardStructure.governor }} · 提督 {{ summaryKpi.guardStructure.admiral }} · 舰长 {{ summaryKpi.guardStructure.captain }}
                 </span>
               </div>
               <div class="flex items-center flex-wrap gap-2 text-[11px] tabular-nums">
@@ -496,7 +496,7 @@ onMounted(async () => {
 
             <Card v-reveal="'pop'" class="p-3.5 space-y-1.5 min-w-0">
               <div class="flex items-center justify-between text-xs text-muted-foreground">
-                <span>粉丝团与充电</span>
+                <span>粉丝团</span>
                 <Zap class="size-3.5 text-pink-500" />
               </div>
               <div class="flex items-baseline gap-2">
@@ -528,7 +528,7 @@ onMounted(async () => {
 
             <Card v-reveal="'pop'" class="p-3.5 space-y-1.5 min-w-0">
               <div class="flex items-center justify-between text-xs text-muted-foreground">
-                <span>开播 vs 停播日均涨粉</span>
+                <span>开播与停播日均涨粉</span>
                 <Radio class="size-3.5 text-amber-500" />
               </div>
               <div class="flex items-baseline gap-2.5 tabular-nums">
@@ -618,7 +618,7 @@ onMounted(async () => {
                   >
                     <ToggleGroupItem value="total">在籍总量</ToggleGroupItem>
                     <ToggleGroupItem value="tiers">分档结构</ToggleGroupItem>
-                    <ToggleGroupItem value="churn">每日换血</ToggleGroupItem>
+                    <ToggleGroupItem value="churn">每日增减</ToggleGroupItem>
                   </ToggleGroup>
                 </div>
 
@@ -644,7 +644,7 @@ onMounted(async () => {
               />
               <Empty
                 v-else
-                :description="guardChartMode === 'total' ? '暂无大航海历史数据' : '暂无大航海分档/换血快照，待每日采集累积'"
+                :description="guardChartMode === 'total' ? '暂无大航海历史数据' : '暂无大航海分档或增减记录'"
                 class="py-8"
               />
             </div>
@@ -722,7 +722,7 @@ onMounted(async () => {
                   type="single"
                 >
                   <ToggleGroupItem value="total">累计与投稿</ToggleGroupItem>
-                  <ToggleGroupItem value="daily-views">日增播放</ToggleGroupItem>
+                  <ToggleGroupItem value="daily-views">每日播放增量</ToggleGroupItem>
                 </ToggleGroup>
               </div>
 
@@ -735,7 +735,7 @@ onMounted(async () => {
               />
               <Empty
                 v-else
-                :description="contentChartMode === 'daily-views' ? '暂无创作中心播放日增，需桌面客户端同步' : '暂无播放量与投稿数据'"
+                :description="contentChartMode === 'daily-views' ? '暂无每日播放增量，需桌面客户端同步' : '暂无播放量与投稿数据'"
                 class="py-8"
               />
             </Card>
@@ -751,7 +751,7 @@ onMounted(async () => {
                   type="single"
                 >
                   <ToggleGroupItem value="likes">全站获赞</ToggleGroupItem>
-                  <ToggleGroupItem value="interactions">互动日增</ToggleGroupItem>
+                  <ToggleGroupItem value="interactions">每日互动增量</ToggleGroupItem>
                 </ToggleGroup>
               </div>
 
@@ -764,7 +764,7 @@ onMounted(async () => {
               />
               <Empty
                 v-else
-                :description="engagementChartMode === 'interactions' ? '暂无创作中心互动日增，需桌面客户端同步' : '暂无全站获赞数据'"
+                :description="engagementChartMode === 'interactions' ? '暂无每日互动增量，需桌面客户端同步' : '暂无全站获赞数据'"
                 class="py-8"
               />
             </Card>

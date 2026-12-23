@@ -15,6 +15,7 @@ import { EventFetcherType } from '@/api/generated/model'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { SimpleTooltip } from '@/shared/ui/tooltip'
+import { isSafeUserErrorMessage } from '@/shared/utils/userError'
 
 const accountInfo = useAccount()
 const router = useRouter()
@@ -27,7 +28,7 @@ const eventFetcherVersionName = computed(() => {
   } else if (current?.type === EventFetcherType.Application) {
     return '控制台应用'
   } else if (current?.type === EventFetcherType.Server) {
-    return '本站监听 (已删除)'
+    return '旧连接方式'
   } else if (current?.type === EventFetcherType.Tauri) {
     return '桌面客户端'
   } else {
@@ -70,7 +71,12 @@ const statusText = computed(() => {
     return accountInfo.value?.isServerFetcherOnline ? '托管监听运行中' : '客户端已连接'
   }
   if (status.value === 'warning') {
-    return state.value?.status ? `异常: ${Object.values(state.value.status).join('; ')}` : '客户端版本过期'
+    const rawValues = state.value?.status ? Object.values(state.value.status) : []
+    if (rawValues.length === 0) return '客户端版本过期'
+    const safeMessages = rawValues
+      .map((val) => (typeof val === 'string' ? val.trim() : ''))
+      .filter((val) => isSafeUserErrorMessage(val))
+    return safeMessages.length > 0 ? safeMessages.join('；') : '客户端状态异常'
   }
   return '未启动（网页与 OBS 源已可用，客户端为可选增强）'
 })

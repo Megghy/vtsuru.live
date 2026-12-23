@@ -4,14 +4,12 @@ import { useRoute } from 'vue-router'
 
 import { useAccount } from '@/api/account'
 import type { AuthInfo } from '@/shared/services/DanmakuClients/OpenLiveClient'
-import { useOBSNotification } from '@/domains/danmaku/useOBSNotification'
 import { Spin } from '@/shared/ui/spin'
 
 const route = useRoute()
 const visible = ref(true)
 const active = ref(true)
 const accountInfo = useAccount()
-const _obsNotification = useOBSNotification()
 
 const code = computed(() => (accountInfo.value.id ? accountInfo.value.biliAuthCode : route.query.code?.toString()))
 const openLiveAuth = computed(() => (accountInfo.value.id ? undefined : (route.query as unknown as AuthInfo)))

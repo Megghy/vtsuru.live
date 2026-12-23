@@ -16,6 +16,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { enterDemoMode, isLoggedIn } from '@/api/account'
+import { BLOCK_TYPES } from '@/domains/user-page/block/schemaTypes'
 import { getReadyComponentsCount } from '@/apps/obs-store/registry'
 import vtb from '@/assets/svgs/ic_vtuber.svg'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip'
@@ -240,7 +241,7 @@ const formattedElapsed = computed(() => {
           <span class="tabular-nums">
             <template v-if="liveCount > 0 || userCount > 0">
               <template v-if="liveCount > 0">
-                当前 <strong class="font-semibold text-foreground">{{ liveCount }}</strong> 位主播开播中
+                当前展示中有 <strong class="font-semibold text-foreground">{{ liveCount }}</strong> 位主播开播中
               </template>
               <template v-if="liveCount > 0 && userCount > 0"> · </template>
               <template v-if="userCount > 0">
@@ -288,7 +289,7 @@ const formattedElapsed = computed(() => {
                   <span class="min-w-0">
                     <span class="block text-sm font-bold leading-tight">我是主播</span>
                     <span class="mt-0.5 block text-[11px] opacity-80 truncate">
-                      {{ isLoggedIn ? '进入工作台管理直播与主页' : '进入主播后台开始配置' }}
+                      {{ isLoggedIn ? '进入主播后台管理直播与主页' : '进入主播后台开始配置' }}
                     </span>
                   </span>
                 </span>
@@ -315,7 +316,7 @@ const formattedElapsed = computed(() => {
                 <ArrowRight class="size-3.5 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-foreground" />
               </button>
             </TooltipTrigger>
-            <TooltipContent side="bottom">使用 Bilibili 认证查看积分余额与兑换订单，无需注册</TooltipContent>
+            <TooltipContent side="bottom">使用 B 站认证查看积分余额与兑换订单，无需注册</TooltipContent>
           </Tooltip>
         </div>
 
@@ -340,7 +341,7 @@ const formattedElapsed = computed(() => {
             @click="router.push('/@Megghy')"
           >
             <LayoutGrid class="size-3.5 opacity-75" />
-            示范主页
+            示例主页
           </button>
           <a
             :href="EXTERNAL_LINKS.huanxing"
@@ -361,7 +362,7 @@ const formattedElapsed = computed(() => {
         >
           <div>
             <dd class="text-xl font-bold tracking-tight text-foreground sm:text-2xl leading-none tabular-nums">
-              44
+              {{ BLOCK_TYPES.length }}
             </dd>
             <dt class="mt-1.5 text-xs text-muted-foreground">种主页积木</dt>
           </div>

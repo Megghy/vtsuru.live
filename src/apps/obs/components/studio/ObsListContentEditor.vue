@@ -1,5 +1,9 @@
 <script setup lang="ts">
+import { BellRing } from 'lucide-vue-next'
+import { computed } from 'vue'
+
 import type { ObsListContentConfig, ObsWidgetModuleId } from '@/apps/obs/core/obsWidgetConfig'
+import { Button } from '@/shared/ui/button'
 import { FormField } from '@/shared/ui/form-field'
 import { Input } from '@/shared/ui/input'
 import { Separator } from '@/shared/ui/separator'
@@ -10,13 +14,27 @@ const props = defineProps<{
   moduleId: ObsWidgetModuleId
 }>()
 
+const emit = defineEmits<{
+  'preview-feedback': [tone: 'danger' | 'success']
+}>()
+
 const content = defineModel<ObsListContentConfig>({ required: true })
+
+const supportsFeedback = computed(
+  () => props.moduleId === 'live-request' || props.moduleId === 'music-request' || props.moduleId === 'queue',
+)
 
 const indexStyles = [
   { value: 'badge', label: '徽标' },
   { value: 'hash', label: '#号' },
   { value: 'number', label: '数字' },
   { value: 'none', label: '隐藏' },
+] as const
+
+const feedbackModes = [
+  { value: 'off', label: '关闭' },
+  { value: 'failed', label: '仅失败' },
+  { value: 'all', label: '全部' },
 ] as const
 </script>
 
@@ -182,6 +200,42 @@ const indexStyles = [
             <ToggleGroupItem value="inline">行内分隔文字</ToggleGroupItem>
           </ToggleGroup>
         </FormField>
+      </template>
+      <template v-if="supportsFeedback">
+        <Separator />
+        <div class="space-y-3">
+          <div class="flex-between gap-2">
+            <span class="text-xs font-semibold text-foreground">状态反馈提示</span>
+            <Button
+              v-if="content.feedbackMode !== 'off'"
+              size="xs"
+              variant="outline"
+              class="gap-1"
+              @click="emit('preview-feedback', 'danger')"
+            >
+              <BellRing class="size-3.5" />
+              测试提示
+            </Button>
+          </div>
+          <FormField
+            label="显示范围"
+            description="在组件内联展示冷却、门槛不足等回执"
+          >
+            <ToggleGroup
+              v-model="content.feedbackMode"
+              type="single"
+              class="w-full grid grid-cols-3"
+            >
+              <ToggleGroupItem
+                v-for="mode in feedbackModes"
+                :key="mode.value"
+                :value="mode.value"
+              >
+                {{ mode.label }}
+              </ToggleGroupItem>
+            </ToggleGroup>
+          </FormField>
+        </div>
       </template>
     </div>
   </div>

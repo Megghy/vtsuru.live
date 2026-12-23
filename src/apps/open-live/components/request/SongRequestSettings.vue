@@ -815,16 +815,6 @@ async function saveSettings() {
             </FormField>
           </div>
         </div>
-
-        <div class="pt-2 border-t border-border/60">
-          <SettingRow
-            variant="compact"
-            title="自动关闭点播失败提醒通知"
-            description="仅保存在当前浏览器本地，开启后失败弹窗将在 3 秒后自动关闭"
-          >
-            <Switch v-model:checked="liveRequest.isWarnMessageAutoClose" />
-          </SettingRow>
-        </div>
       </CardContent>
     </Card>
   </div>

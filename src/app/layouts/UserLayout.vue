@@ -476,7 +476,7 @@ function scrollToTop() {
                 class="size-4"
                 :class="{ 'mr-1': isDesktop }"
               />
-              <span v-if="isDesktop">关注管理</span>
+              <span v-if="isDesktop">直播与关注</span>
             </Button>
             <Button
               size="xs"

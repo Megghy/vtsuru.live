@@ -4,7 +4,7 @@ import { useAccount } from '@/api/account'
 import type { ResponseUserIndexModel, ResponseUserInfo } from '@/api/generated/model'
 import { getApiUserIndexGet } from '@/api/generated/user-index/user-index'
 import type { BiliProfile } from '@/domains/user-page/types'
-import { toast } from '@/shared/utils'
+import { formatUserError, toast } from '@/shared/utils'
 import { formatBiliLiveReserveTime } from '@/shared/utils/formatBiliLiveReserve'
 import { isSafeHttpUrl } from '@/shared/utils/songMedia'
 
@@ -152,9 +152,9 @@ export function useIndexTemplateData(props: IndexTemplateProps) {
       if (seq !== loadSeq) return
       if (data.code === 200) indexInfo.value = data.data
       else if (data.code === 404) indexInfo.value = { links: {}, linkOrder: [], videos: [], notification: '' }
-      else toast.error(`无法获取主页数据: ${data.message}`)
+      else toast.error(formatUserError('无法获取主页数据', data.message))
     } catch (error) {
-      if (seq === loadSeq) toast.error(`无法获取主页数据: ${error}`)
+      if (seq === loadSeq) toast.error(formatUserError('无法获取主页数据', error))
     } finally {
       if (seq === loadSeq) isLoading.value = false
     }

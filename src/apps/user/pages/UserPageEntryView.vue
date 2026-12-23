@@ -179,7 +179,7 @@ const contentClass = computed(() => ({
         class="flex-col-center p-12 text-center"
       >
         <div class="text-destructive font-semibold text-lg mb-2">页面配置错误</div>
-        <div class="text-sm text-muted-foreground">该页面的发布配置无效，请联系页面所有者处理</div>
+        <div class="text-sm text-muted-foreground">页面配置有误，暂无法显示，请联系主播处理</div>
       </div>
       <BlockPageRenderer
         v-else-if="blockValidation?.ok && mergedBlockProject"

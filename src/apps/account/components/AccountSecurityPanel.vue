@@ -14,7 +14,7 @@ import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { Input } from '@/shared/ui/input'
 import { Popconfirm } from '@/shared/ui/popconfirm'
-import { useMessage } from '@/shared/utils'
+import { getUserErrorMessage, useMessage } from '@/shared/utils'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
 withDefaults(
@@ -63,10 +63,6 @@ onUnmounted(() => {
   if (timerId) clearInterval(timerId)
 })
 
-function responseError(error: unknown) {
-  return error instanceof Error ? error.message : String(error)
-}
-
 async function sendEmailCode() {
   if (!email.value.trim()) {
     message.warning('请输入邮箱地址')
@@ -79,7 +75,7 @@ async function sendEmailCode() {
     startCountdown(60)
     message.success('验证码已发送，请检查邮箱')
   } catch (error) {
-    message.error(`发送失败：${responseError(error)}`)
+    message.error(`发送失败：${getUserErrorMessage(error, '请求失败，请稍后重试')}`)
   } finally {
     sendingCode.value = false
   }
@@ -103,7 +99,7 @@ async function saveEmail() {
     emailCode.value = ''
     message.success('邮箱已绑定')
   } catch (error) {
-    message.error(`绑定失败：${responseError(error)}`)
+    message.error(`绑定失败：${getUserErrorMessage(error, '请求失败，请稍后重试')}`)
   } finally {
     saving.value = false
   }
@@ -111,7 +107,7 @@ async function saveEmail() {
 
 async function savePassword() {
   if (hasPassword.value && !oldPassword.value) {
-    message.warning('请填写当前旧密码')
+    message.warning('请填写当前密码')
     return
   }
   if (!password.value) {
@@ -137,7 +133,7 @@ async function savePassword() {
     passwordAgain.value = ''
     message.success(hasPassword.value ? '密码已修改' : '登录密码已设置')
   } catch (error) {
-    message.error(`${hasPassword.value ? '修改' : '设置'}失败：${responseError(error)}`)
+    message.error(`${hasPassword.value ? '修改' : '设置'}失败：${getUserErrorMessage(error, '请求失败，请稍后重试')}`)
   } finally {
     saving.value = false
   }
@@ -254,7 +250,6 @@ defineExpose({ reset })
         <DialogTitle class="text-base">
           {{ emailAction }}
         </DialogTitle>
-        <DialogDescription class="text-xs"> 输入邮箱地址以接收验证码并完成安全绑定。 </DialogDescription>
       </DialogHeader>
 
       <div class="space-y-3 py-2">
@@ -310,8 +305,8 @@ defineExpose({ reset })
         <DialogDescription class="text-xs">
           {{
             hasPassword
-              ? '请输入当前旧密码以及两次新密码。'
-              : '设置密码后，可使用用户名或 B 站 UID 加密码登录（需 6-64 位且含字母与数字）。'
+              ? '请输入当前密码以及两次新密码。'
+              : '设置密码后，可使用用户名或 B 站 UID 加密码登录。'
           }}
         </DialogDescription>
       </DialogHeader>
@@ -321,12 +316,12 @@ defineExpose({ reset })
           v-if="hasPassword"
           v-model="oldPassword"
           type="password"
-          placeholder="当前旧密码"
+          placeholder="当前密码"
         />
         <Input
           v-model="password"
           type="password"
-          placeholder="新密码（6-64位，需包含字母和数字）"
+          placeholder="新密码（6-64 位，需包含字母和数字）"
         />
         <Input
           v-model="passwordAgain"

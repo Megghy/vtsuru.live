@@ -50,7 +50,7 @@ const currentPostTopicModel = ref<RequestPostTopic>({
   title: '',
   content: '',
 } as RequestPostTopic)
-const lastBackupTopic = ref(Date.now())
+const lastBackupTopic = ref<number | null>(null)
 
 const ps = ref(20)
 const pn = ref(1)
@@ -271,6 +271,7 @@ watch(
 watch(showPostTopicModal, (open) => {
   if (open) {
     token.value = ''
+    lastBackupTopic.value = null
     timer = setInterval(backupTopic, 10000)
   } else if (timer) {
     clearInterval(timer)
@@ -343,7 +344,17 @@ onUnmounted(() => {
           </template>
 
           <Alert v-else-if="forumInfo.level >= ForumUserLevels.Member">
-            <AlertDescription> 当前成员身份未满足该讨论区的访问要求（可能需要绑定 B 站账号或仅限管理员）。 </AlertDescription>
+            <AlertDescription>
+              <template v-if="forumInfo.settings.allowedViewerLevel >= ForumUserLevels.Admin">
+                该讨论区仅限管理员访问。
+              </template>
+              <template v-else-if="forumInfo.settings.allowedViewerLevel === ForumUserLevels.AuthedMember">
+                该讨论区仅限已绑定 B 站账号的成员访问。
+              </template>
+              <template v-else>
+                当前成员身份暂未满足该讨论区的访问要求。
+              </template>
+            </AlertDescription>
           </Alert>
 
           <div
@@ -528,13 +539,15 @@ onUnmounted(() => {
             <DialogHeader class="pb-2 border-b border-border/60">
               <div class="flex items-center gap-2">
                 <DialogTitle class="text-sm">发布话题</DialogTitle>
-                <Separator
-                  orientation="vertical"
-                  class="h-3.5"
-                />
-                <span class="text-[11px] text-muted-foreground font-mono tabular-nums">
-                  草稿保存于 {{ format(lastBackupTopic, 'HH:mm:ss') }}
-                </span>
+                <template v-if="lastBackupTopic !== null">
+                  <Separator
+                    orientation="vertical"
+                    class="h-3.5"
+                  />
+                  <span class="text-[11px] text-muted-foreground font-mono tabular-nums">
+                    草稿保存于 {{ format(lastBackupTopic, 'HH:mm:ss') }}
+                  </span>
+                </template>
               </div>
             </DialogHeader>
 

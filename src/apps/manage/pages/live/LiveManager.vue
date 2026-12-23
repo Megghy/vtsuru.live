@@ -29,7 +29,7 @@ import { NumberField } from '@/shared/ui/number-field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Switch } from '@/shared/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { useMessage } from '@/shared/utils'
+import { formatUserError, getUserErrorMessage, useMessage } from '@/shared/utils'
 
 defineOptions({ name: 'ManageLiveView' })
 
@@ -143,11 +143,12 @@ async function getAll() {
     if (data.code === 200) {
       lives.value = data.data
     } else {
-      message.error(`无法获取数据: ${data.message}`)
-      loadError.value = data.message
+      const msg = getUserErrorMessage(data.message, '无法获取数据')
+      message.error(formatUserError('无法获取数据', data.message))
+      loadError.value = msg
     }
   } catch (err) {
-    const msg = err instanceof Error ? err.message : '无法获取数据'
+    const msg = getUserErrorMessage(err, '无法获取数据')
     message.error(msg)
     loadError.value = msg
   } finally {
@@ -242,7 +243,7 @@ onBeforeUnmount(() => {
               :is="DataTrending24Regular"
               class="h-3.5 w-3.5 mr-1 text-brand"
             />
-            深度看板
+            数据分析
           </Button>
 
           <Button

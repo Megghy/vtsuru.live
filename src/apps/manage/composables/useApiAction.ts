@@ -2,6 +2,7 @@ import { ref } from 'vue'
 
 import { unwrapOk } from '@/api/query'
 import { useMessage } from '@/shared/utils'
+import { formatUserError } from '@/shared/utils/userError'
 
 type ApiResponse<T> = { code: number; message?: string; data: T }
 
@@ -26,7 +27,7 @@ export function useApiAction() {
       if (opts.success) message.success(opts.success)
       return data
     } catch (err) {
-      message.error(`${failPrefix}: ${err instanceof Error ? err.message : String(err)}`)
+      message.error(formatUserError(failPrefix, err))
       return undefined
     } finally {
       loading.value = false

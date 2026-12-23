@@ -67,7 +67,7 @@ const enabledRules = computed(() => props.relatedRules.filter((r) => r.enabled))
       type="switch"
       variant="compact"
       title="仅限定向发放"
-      description="开启后不支持观众用积分自助兑换，仅用于上舰自动发放或主播手动定向发放；默认不在公开展示页显示"
+      description="开启后不支持观众用积分自助兑换，仅用于上舰自动发放或主播手动定向发放；默认不在公开礼物页显示"
     />
 
     <!-- 仅限定向发放模式：隐藏不适用的商城自助兑换规则，改为状态摘要与快捷引导 -->
@@ -76,8 +76,8 @@ const enabledRules = computed(() => props.relatedRules.filter((r) => r.enabled))
         v-model="currentSetting.showGrantOnlyInShop"
         type="switch"
         variant="compact"
-        title="在公开展示页展示（不可兑换）"
-        description="开启后将在公开积分商城、个人主页精选礼物及 OBS 展示挂件中陈列该礼物，观众仅可浏览详情，无法自助兑换"
+        title="在公开礼物页展示（不可兑换）"
+        description="开启后将在公开礼物页、个人主页精选礼物及 OBS 展示挂件中陈列该礼物，观众仅可浏览详情，无法自助兑换"
       />
 
       <div
@@ -91,8 +91,8 @@ const enabledRules = computed(() => props.relatedRules.filter((r) => r.enabled))
             <p class="text-[11px] text-muted-foreground leading-relaxed m-0">
               {{
                 isShowInShop
-                  ? '当前礼物会在公开页仅作展示（不可兑换），重复兑换、舰长免费与兑换门槛等自助规则不生效。保存此礼物后，请前往积分管理页顶部的「定向发放」新建上舰自动发放规则或手动补发。'
-                  : '当前模式不会在公开商城展示，重复兑换、舰长免费与兑换门槛等自助规则不生效。保存此礼物后，请前往积分管理页顶部的「定向发放」新建上舰自动发放规则或手动补发。'
+                  ? '当前礼物会在公开礼物页仅作展示（不可兑换），重复兑换、舰长免费与兑换门槛等自助规则不生效。保存此礼物后，请前往积分管理页顶部的「定向发放」新建上舰自动发放规则或手动补发。'
+                  : '当前模式不会在公开礼物页展示，重复兑换、舰长免费与兑换门槛等自助规则不生效。保存此礼物后，请前往积分管理页顶部的「定向发放」新建上舰自动发放规则或手动补发。'
               }}
             </p>
           </div>
@@ -148,8 +148,8 @@ const enabledRules = computed(() => props.relatedRules.filter((r) => r.enabled))
             <p class="text-[11px] text-muted-foreground leading-relaxed m-0">
               {{
                 isShowInShop
-                  ? '已在公开页展示（不可兑换）；限购、舰长免费与兑换门槛等自助兑换规则在此模式下不生效。'
-                  : '公开商城自助兑换规则（限购、舰长免费、兑换门槛）在此模式下不生效。'
+                  ? '已在公开礼物页展示（不可兑换）；限购、舰长免费与兑换门槛等自助兑换规则在此模式下不生效。'
+                  : '公开礼物页自助兑换规则（限购、舰长免费、兑换门槛）在此模式下不生效。'
               }}
             </p>
           </div>
@@ -184,10 +184,10 @@ const enabledRules = computed(() => props.relatedRules.filter((r) => r.enabled))
             </div>
             <p class="text-[11px] text-muted-foreground leading-relaxed m-0">
               开启「仅限定向发放」后，自助兑换规则不会生效{{
-                isShowInShop ? '（当前已勾选在公开页仅作展示）' : '，且礼物默认不在公开积分商城展示'
+                isShowInShop ? '（当前已勾选在公开礼物页仅作展示）' : '，且礼物默认不在公开礼物页展示'
               }}。请前往顶部「定向发放」标签页{{
                 relatedRules.length > 0 ? '启用规则或手动定向发放' : '新建上舰自动发放规则或手动补发'
-              }}；若希望舰长在商城自助免费兑换，请关闭上方开关。
+              }}；若希望舰长在公开礼物页自助免费兑换，请关闭上方开关。
             </p>
           </div>
         </div>

@@ -95,10 +95,10 @@ async function runExtract() {
     if (res.job?.status === 'succeeded' && res.job.extractResult) {
       extractResult.value = res.job.extractResult
       if (res.job.extractResult.newFactsCount > 0) {
-        toast.success(`从本场 ${res.job.extractResult.scannedMessages} 条样本中挖掘出 ${res.job.extractResult.newFactsCount} 条新线索`)
+        toast.success(`从本场 ${res.job.extractResult.scannedMessages} 条样本中提取出 ${res.job.extractResult.newFactsCount} 条粉丝线索`)
         emit('changed')
       } else {
-        toast.info(`已扫描 ${res.job.extractResult.scannedMessages} 条弹幕/SC，暂未发现新的个人情报`)
+        toast.info(`已扫描 ${res.job.extractResult.scannedMessages} 条弹幕/SC，暂未发现新的粉丝线索`)
       }
     }
   } finally {
@@ -128,7 +128,7 @@ async function quickResolve(ouid: string, factId: string, accept: boolean) {
       <DialogHeader>
         <DialogTitle class="flex items-center gap-1.5 text-sm">
           <Sparkles class="size-4 text-brand" />
-          从单场直播挖掘粉丝情报
+          提取直播线索
         </DialogTitle>
         <DialogDescription class="text-xs">
           AI 将扫描所选场次的 SC、上舰与高信息量弹幕，提炼生日、喜好、称呼与约定待办等待确认线索，不会覆盖已写的备注。
@@ -160,7 +160,7 @@ async function quickResolve(ouid: string, factId: string, accept: boolean) {
               class="size-3.5 mr-1.5 animate-spin"
             />
             <span class="tabular-nums">
-              {{ extracting ? `分析中 ${aiJobs.formatElapsed(currentJob)}` : '开始挖掘' }}
+              {{ extracting ? `分析中 ${aiJobs.formatElapsed(currentJob)}` : '提取线索' }}
             </span>
           </Button>
         </div>
@@ -179,7 +179,7 @@ async function quickResolve(ouid: string, factId: string, accept: boolean) {
             </span>
           </div>
           <p class="text-[11px] text-muted-foreground leading-relaxed">
-            单场分析通常需要 20 秒 – 2 分钟。关闭此弹窗后任务仍会在后台继续运行，挖掘结果将自动进入「情报审核」收件箱。
+            单场分析通常需要 20 秒 – 2 分钟。关闭此弹窗后任务仍会在后台继续运行，提取结果将自动进入「待确认线索」。
           </p>
         </div>
 
@@ -187,7 +187,7 @@ async function quickResolve(ouid: string, factId: string, accept: boolean) {
           v-else-if="currentJob?.status === 'failed' && !extractResult"
           class="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive"
         >
-          {{ currentJob.error || '情报挖掘失败，请稍后重试' }}
+          {{ currentJob.error || '提取直播线索失败，请稍后重试' }}
         </div>
 
         <div
@@ -195,7 +195,7 @@ async function quickResolve(ouid: string, factId: string, accept: boolean) {
           class="space-y-2 max-h-[340px] overflow-y-auto scrollbar-thin"
         >
           <div class="text-[11px] text-muted-foreground tabular-nums">
-            已扫描 {{ extractResult.scannedMessages }} 条互动，发现 {{ extractResult.items.length }} 条待审核线索
+            已扫描 {{ extractResult.scannedMessages }} 条互动，发现 {{ extractResult.items.length }} 条待确认线索
           </div>
           <div
             v-for="item in extractResult.items"
