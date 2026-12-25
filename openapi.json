@@ -22186,7 +22186,7 @@
                   },
                   "message": {
                     "maxLength": 10000,
-                    "minLength": 1,
+                    "minLength": 0,
                     "type": "string"
                   },
                   "files": {
@@ -22195,6 +22195,18 @@
                       "type": "string",
                       "format": "binary"
                     }
+                  },
+                  "voice": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "voiceDurationSeconds": {
+                    "type": "integer",
+                    "format": "int32"
+                  },
+                  "removeVoice": {
+                    "type": "boolean",
+                    "default": false
                   }
                 }
               },
@@ -22206,6 +22218,15 @@
                   "style": "form"
                 },
                 "files": {
+                  "style": "form"
+                },
+                "voice": {
+                  "style": "form"
+                },
+                "voiceDurationSeconds": {
+                  "style": "form"
+                },
+                "removeVoice": {
                   "style": "form"
                 }
               }
@@ -22261,6 +22282,10 @@
                       "type": "string",
                       "format": "binary"
                     }
+                  },
+                  "voice": {
+                    "type": "string",
+                    "format": "binary"
                   }
                 }
               },
@@ -22269,6 +22294,9 @@
                   "style": "form"
                 },
                 "files": {
+                  "style": "form"
+                },
+                "voice": {
                   "style": "form"
                 }
               }
@@ -42147,8 +42175,13 @@
           },
           "message": {
             "maxLength": 10000,
-            "minLength": 1,
+            "minLength": 0,
             "type": "string"
+          },
+          "voiceDurationSeconds": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
           },
           "tag": {
             "type": "string",
@@ -47523,6 +47556,30 @@
             },
             "nullable": true
           },
+          "questionVoice": {
+            "$ref": "#/components/schemas/APIFileModel"
+          },
+          "questionVoiceDurationSeconds": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "questionVoiceTranscript": {
+            "type": "string",
+            "nullable": true
+          },
+          "questionVoiceTranscriptStatus": {
+            "type": "string",
+            "nullable": true
+          },
+          "answerVoice": {
+            "$ref": "#/components/schemas/APIFileModel"
+          },
+          "answerVoiceDurationSeconds": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "anonymousName": {
             "type": "string",
             "nullable": true
@@ -47645,6 +47702,30 @@
             "items": {
               "$ref": "#/components/schemas/APIFileModel"
             },
+            "nullable": true
+          },
+          "questionVoice": {
+            "$ref": "#/components/schemas/APIFileModel"
+          },
+          "questionVoiceDurationSeconds": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "questionVoiceTranscript": {
+            "type": "string",
+            "nullable": true
+          },
+          "questionVoiceTranscriptStatus": {
+            "type": "string",
+            "nullable": true
+          },
+          "answerVoice": {
+            "$ref": "#/components/schemas/APIFileModel"
+          },
+          "answerVoiceDurationSeconds": {
+            "type": "integer",
+            "format": "int32",
             "nullable": true
           },
           "anonymousName": {
@@ -54684,7 +54765,8 @@
           "videos",
           "notification",
           "links",
-          "linkOrder"
+          "linkOrder",
+          "hiddenSections"
         ],
         "type": "object",
         "properties": {
@@ -54804,6 +54886,10 @@
           "templateTypes",
           "enableFunctions",
           "allowQuestionBoxUploadImage",
+          "allowQuestionBoxUploadVoice",
+          "allowQuestionBoxUnregistedVoice",
+          "questionBoxVoiceMaxDurationSeconds",
+          "questionBoxVoiceRestrictToTags",
           "allowQuestionBoxAnonymous",
           "allowQuestionBoxUnregistedUser",
           "showQuestionBoxPublicReplies",
@@ -54834,6 +54920,26 @@
           },
           "allowQuestionBoxUploadImage": {
             "type": "boolean"
+          },
+          "allowQuestionBoxUploadVoice": {
+            "type": "boolean"
+          },
+          "allowQuestionBoxUnregistedVoice": {
+            "type": "boolean"
+          },
+          "questionBoxVoiceMaxDurationSeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "questionBoxVoiceRestrictToTags": {
+            "type": "boolean"
+          },
+          "questionBoxVoiceAllowedTags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
           },
           "allowQuestionBoxAnonymous": {
             "type": "boolean"
@@ -56126,7 +56232,8 @@
         "required": [
           "videos",
           "links",
-          "linkOrder"
+          "linkOrder",
+          "hiddenSections"
         ],
         "type": "object",
         "properties": {
@@ -56503,6 +56610,10 @@
           "saftyLevel",
           "reviewImages",
           "allowImageUpload",
+          "allowVoiceUpload",
+          "allowUnregistedVoice",
+          "voiceMaxDurationSeconds",
+          "voiceRestrictToTags",
           "showPublicReplies",
           "allowFollowUp",
           "maxFollowUps",
@@ -56533,6 +56644,26 @@
           },
           "allowImageUpload": {
             "type": "boolean"
+          },
+          "allowVoiceUpload": {
+            "type": "boolean"
+          },
+          "allowUnregistedVoice": {
+            "type": "boolean"
+          },
+          "voiceMaxDurationSeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "voiceRestrictToTags": {
+            "type": "boolean"
+          },
+          "voiceAllowedTags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
           },
           "showPublicReplies": {
             "type": "boolean"

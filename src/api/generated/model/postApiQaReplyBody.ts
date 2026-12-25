@@ -9,9 +9,12 @@
 export type PostApiQaReplyBody = {
   id?: number
   /**
-   * @minLength 1
+   * @minLength 0
    * @maxLength 10000
    */
   message?: string
   files?: (Blob | File)[]
+  voice?: Blob | File
+  voiceDurationSeconds?: number
+  removeVoice?: boolean
 }

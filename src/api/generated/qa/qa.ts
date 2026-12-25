@@ -510,6 +510,15 @@ export const postApiQaReply = async (
   if (postApiQaReplyBody?.files !== undefined) {
     postApiQaReplyBody?.files.forEach((value) => formData.append(`files`, value))
   }
+  if (postApiQaReplyBody?.voice !== undefined) {
+    formData.append(`voice`, postApiQaReplyBody.voice)
+  }
+  if (postApiQaReplyBody?.voiceDurationSeconds !== undefined) {
+    formData.append(`voiceDurationSeconds`, postApiQaReplyBody.voiceDurationSeconds.toString())
+  }
+  if (postApiQaReplyBody?.removeVoice !== undefined) {
+    formData.append(`removeVoice`, postApiQaReplyBody.removeVoice.toString())
+  }
 
   return vtsuruMutator<ResponseResultOfResponseQAInfoToTarget>(getPostApiQaReplyUrl(), {
     ...options,
@@ -532,6 +541,9 @@ export const postApiQaSend = async (
   }
   if (postApiQaSendBody?.files !== undefined) {
     postApiQaSendBody?.files.forEach((value) => formData.append(`files`, value))
+  }
+  if (postApiQaSendBody?.voice !== undefined) {
+    formData.append(`voice`, postApiQaSendBody.voice)
   }
 
   return vtsuruMutator<ResponseResultOfResponseQAInfo>(getPostApiQaSendUrl(), {

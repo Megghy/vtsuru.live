@@ -14,6 +14,12 @@ export interface ResponseUserInfoExtra {
   /** @nullable */
   isInBlackList?: boolean | null
   allowQuestionBoxUploadImage: boolean
+  allowQuestionBoxUploadVoice: boolean
+  allowQuestionBoxUnregistedVoice: boolean
+  questionBoxVoiceMaxDurationSeconds: number
+  questionBoxVoiceRestrictToTags: boolean
+  /** @nullable */
+  questionBoxVoiceAllowedTags?: string[] | null
   allowQuestionBoxAnonymous: boolean
   allowQuestionBoxUnregistedUser: boolean
   showQuestionBoxPublicReplies: boolean

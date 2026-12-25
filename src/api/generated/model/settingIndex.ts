@@ -13,7 +13,7 @@ export interface SettingIndex {
   videos: string[]
   links: SettingIndexLinks
   linkOrder: string[]
-  hiddenSections?: string[]
+  hiddenSections: string[]
   /** @nullable */
   allowDisplayInIndex?: boolean | null
 }

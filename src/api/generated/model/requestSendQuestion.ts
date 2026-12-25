@@ -10,10 +10,12 @@ export interface RequestSendQuestion {
   target: number
   isAnonymous: boolean
   /**
-   * @minLength 1
+   * @minLength 0
    * @maxLength 10000
    */
   message: string
+  /** @nullable */
+  voiceDurationSeconds?: number | null
   /** @nullable */
   tag?: string | null
   /**

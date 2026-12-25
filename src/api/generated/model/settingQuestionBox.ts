@@ -16,6 +16,12 @@ export interface SettingQuestionBox {
   /** @nullable */
   blockedTags?: ViolationTypes[] | null
   allowImageUpload: boolean
+  allowVoiceUpload: boolean
+  allowUnregistedVoice: boolean
+  voiceMaxDurationSeconds: number
+  voiceRestrictToTags: boolean
+  /** @nullable */
+  voiceAllowedTags?: string[] | null
   showPublicReplies: boolean
   /** @nullable */
   defaultPublic?: boolean | null

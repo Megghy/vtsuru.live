@@ -10,4 +10,5 @@ export type PostApiQaSendBody = {
   /** 使用 RequestSendQuestion 序列化后的 JSON 字符串。 */
   data?: string
   files?: (Blob | File)[]
+  voice?: Blob | File
 }

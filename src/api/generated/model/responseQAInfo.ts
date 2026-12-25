@@ -33,6 +33,16 @@ export interface ResponseQAInfo {
   questionImages?: APIFileModel[] | null
   /** @nullable */
   answerImages?: APIFileModel[] | null
+  questionVoice?: APIFileModel
+  /** @nullable */
+  questionVoiceDurationSeconds?: number | null
+  /** @nullable */
+  questionVoiceTranscript?: string | null
+  /** @nullable */
+  questionVoiceTranscriptStatus?: string | null
+  answerVoice?: APIFileModel
+  /** @nullable */
+  answerVoiceDurationSeconds?: number | null
   /** @nullable */
   anonymousName?: string | null
   isPinned: boolean
