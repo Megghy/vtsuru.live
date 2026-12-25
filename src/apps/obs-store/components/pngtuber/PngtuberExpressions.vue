@@ -17,16 +17,21 @@ import { Input } from '@/shared/ui/input'
 import { NumberField } from '@/shared/ui/number-field'
 import { Popconfirm } from '@/shared/ui/popconfirm'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
+import { SettingRow } from '@/shared/ui/setting-row'
 
 import PngtuberAccessories from './PngtuberAccessories.vue'
 import PngtuberImageSlot from './PngtuberImageSlot.vue'
 
-const props = defineProps<{
-  state: PngtuberState
-  disabled: boolean
-  controlDisabled: boolean
-  selectedAccessoryId?: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    state: PngtuberState
+    disabled: boolean
+    controlDisabled: boolean
+    selectedAccessoryId?: string
+    advanced?: boolean
+  }>(),
+  { advanced: true },
+)
 
 const emit = defineEmits<{
   change: [patch: Partial<PngtuberState>]
@@ -36,9 +41,10 @@ const emit = defineEmits<{
 }>()
 
 const selected = ref(props.state.defaultExpressionId)
-const expression = computed(
-  () => props.state.expressions.find((e) => e.id === selected.value) ?? props.state.expressions[0],
-)
+const expression = computed(() => {
+  const id = props.advanced ? selected.value : props.state.defaultExpressionId
+  return props.state.expressions.find((e) => e.id === id) ?? props.state.expressions[0]
+})
 const options = computed(() => props.state.expressions.map((e) => ({ label: e.name || '未命名表情', value: e.id })))
 
 watch(
@@ -54,7 +60,9 @@ watch(
   { immediate: true },
 )
 
-const baseSlots: ImageSlot[] = ['idleImage', 'speakingImage', 'idleBlinkImage', 'speakingBlinkImage']
+const openSlots: ImageSlot[] = ['idleImage', 'speakingImage']
+const blinkSlots: ImageSlot[] = ['idleBlinkImage', 'speakingBlinkImage']
+const baseSlots: ImageSlot[] = [...openSlots, ...blinkSlots]
 const labels: Record<ImageSlot, string> = {
   idleImage: '静止 / 睁眼',
   speakingImage: '说话 / 睁眼',
@@ -141,126 +149,128 @@ function recordKey(event: KeyboardEvent) {
 <template>
   <Card>
     <CardHeader class="pb-3">
-      <CardTitle>表情与配件</CardTitle>
+      <CardTitle>{{ advanced ? '表情与配件' : '立绘图片' }}</CardTitle>
     </CardHeader>
     <CardContent class="space-y-3">
-      <Select v-model="selected">
-        <SelectTrigger class="w-full">
-          <SelectValue placeholder="选择表情" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem
-            v-for="opt in options"
-            :key="opt.value"
-            :value="opt.value"
-          >
-            {{ opt.label }}
-          </SelectItem>
-        </SelectContent>
-      </Select>
-
-      <div class="flex items-center gap-2 flex-wrap">
-        <Button
-          variant="outline"
-          :disabled="disabled || state.expressions.length >= 32"
-          @click="add()"
-        >
-          新增
-        </Button>
-        <Button
-          variant="outline"
-          :disabled="disabled || state.expressions.length >= 32"
-          @click="add(true)"
-        >
-          复制
-        </Button>
-        <Popconfirm
-          title="删除表情"
-          :disabled="disabled || state.expressions.length <= 1"
-          @positive-click="remove"
-        >
-          <template #trigger>
-            <Button
-              variant="outline"
-              class="border-destructive/40 text-destructive hover:bg-destructive/10"
-              :disabled="disabled || state.expressions.length <= 1"
+      <template v-if="advanced">
+        <Select v-model="selected">
+          <SelectTrigger class="w-full">
+            <SelectValue placeholder="选择表情" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem
+              v-for="opt in options"
+              :key="opt.value"
+              :value="opt.value"
             >
-              删除
-            </Button>
-          </template>
-          删除此表情及其配件？
-        </Popconfirm>
-        <Button
-          :disabled="controlDisabled"
-          @click="emit('activate', expression)"
-        >
-          切换表情
-        </Button>
-      </div>
+              {{ opt.label }}
+            </SelectItem>
+          </SelectContent>
+        </Select>
 
-      <Input
-        :model-value="expression.name"
-        :disabled="disabled"
-        placeholder="表情名称"
-        @input="patchNameDebounced(($event.target as HTMLInputElement).value)"
-      />
-
-      <div class="fields">
-        <FormField
-          label="默认表情"
-          class="min-w-0"
-        >
-          <Select
-            :model-value="state.defaultExpressionId"
-            :disabled="disabled"
-            @update:model-value="emit('change', { defaultExpressionId: String($event ?? '') })"
+        <div class="flex items-center gap-2 flex-wrap">
+          <Button
+            variant="outline"
+            :disabled="disabled || state.expressions.length >= 32"
+            @click="add()"
           >
-            <SelectTrigger class="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem
-                v-for="opt in options"
-                :key="opt.value"
-                :value="opt.value"
-              >
-                {{ opt.label }}
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </FormField>
-
-        <FormField
-          label="暂离表情"
-          class="min-w-0"
-        >
-          <Select
-            :model-value="state.awayExpressionId || '__default__'"
-            :disabled="disabled"
-            @update:model-value="
-              emit('change', { awayExpressionId: $event && $event !== '__default__' ? String($event) : '' })
-            "
+            新增
+          </Button>
+          <Button
+            variant="outline"
+            :disabled="disabled || state.expressions.length >= 32"
+            @click="add(true)"
           >
-            <SelectTrigger class="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__default__"> 使用默认表情 </SelectItem>
-              <SelectItem
-                v-for="opt in options"
-                :key="opt.value"
-                :value="opt.value"
+            复制
+          </Button>
+          <Popconfirm
+            title="删除表情"
+            :disabled="disabled || state.expressions.length <= 1"
+            @positive-click="remove"
+          >
+            <template #trigger>
+              <Button
+                variant="outline"
+                class="border-destructive/40 text-destructive hover:bg-destructive/10"
+                :disabled="disabled || state.expressions.length <= 1"
               >
-                {{ opt.label }}
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </FormField>
-      </div>
+                删除
+              </Button>
+            </template>
+            删除此表情及其配件？
+          </Popconfirm>
+          <Button
+            :disabled="controlDisabled"
+            @click="emit('activate', expression)"
+          >
+            切换表情
+          </Button>
+        </div>
+
+        <Input
+          :model-value="expression.name"
+          :disabled="disabled"
+          placeholder="表情名称"
+          @input="patchNameDebounced(($event.target as HTMLInputElement).value)"
+        />
+
+        <div class="fields">
+          <FormField
+            label="默认表情"
+            class="min-w-0"
+          >
+            <Select
+              :model-value="state.defaultExpressionId"
+              :disabled="disabled"
+              @update:model-value="emit('change', { defaultExpressionId: String($event ?? '') })"
+            >
+              <SelectTrigger class="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem
+                  v-for="opt in options"
+                  :key="opt.value"
+                  :value="opt.value"
+                >
+                  {{ opt.label }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </FormField>
+
+          <FormField
+            label="暂离表情"
+            class="min-w-0"
+          >
+            <Select
+              :model-value="state.awayExpressionId || '__default__'"
+              :disabled="disabled"
+              @update:model-value="
+                emit('change', { awayExpressionId: $event && $event !== '__default__' ? String($event) : '' })
+              "
+            >
+              <SelectTrigger class="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__default__"> 使用默认表情 </SelectItem>
+                <SelectItem
+                  v-for="opt in options"
+                  :key="opt.value"
+                  :value="opt.value"
+                >
+                  {{ opt.label }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </FormField>
+        </div>
+      </template>
 
       <div class="fields">
         <PngtuberImageSlot
-          v-for="slot in baseSlots"
+          v-for="slot in advanced ? baseSlots : openSlots"
           :key="`${expression.id}:${slot}`"
           :value="expression[slot]"
           :label="labels[slot]"
@@ -269,7 +279,33 @@ function recordKey(event: KeyboardEvent) {
         />
       </div>
 
+      <template v-if="!advanced">
+        <SettingRow
+          type="switch"
+          variant="card"
+          title="自动眨眼"
+          :disabled="disabled"
+          :model-value="state.blinkEnabled"
+          @change="emit('change', { blinkEnabled: $event })"
+        />
+
+        <div
+          v-if="state.blinkEnabled"
+          class="fields"
+        >
+          <PngtuberImageSlot
+            v-for="slot in blinkSlots"
+            :key="`${expression.id}:${slot}`"
+            :value="expression[slot]"
+            :label="labels[slot]"
+            :disabled="disabled"
+            @change="patch({ [slot]: $event })"
+          />
+        </div>
+      </template>
+
       <PngtuberImageSlot
+        v-if="advanced"
         :key="`${expression.id}:shoutImage`"
         :value="expression.shoutImage"
         :label="labels.shoutImage"
@@ -285,143 +321,145 @@ function recordKey(event: KeyboardEvent) {
         将静止立绘用于说话
       </Button>
 
-      <div class="fields">
-        <FormField
-          label="表情专属说话动效"
-          class="min-w-0"
-        >
-          <Select
-            :model-value="expression.speakingAnimation || '__inherit__'"
-            :disabled="disabled"
-            @update:model-value="
-              patch({
-                speakingAnimation: $event === '__inherit__' ? '' : ($event as SpeakingAnimationType),
-              })
-            "
+      <template v-if="advanced">
+        <div class="fields">
+          <FormField
+            label="表情专属说话动效"
+            class="min-w-0"
           >
-            <SelectTrigger class="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem
-                v-for="opt in speakingAnimOptions"
-                :key="opt.value"
-                :value="opt.value"
-              >
-                {{ opt.label }}
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </FormField>
+            <Select
+              :model-value="expression.speakingAnimation || '__inherit__'"
+              :disabled="disabled"
+              @update:model-value="
+                patch({
+                  speakingAnimation: $event === '__inherit__' ? '' : ($event as SpeakingAnimationType),
+                })
+              "
+            >
+              <SelectTrigger class="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem
+                  v-for="opt in speakingAnimOptions"
+                  :key="opt.value"
+                  :value="opt.value"
+                >
+                  {{ opt.label }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </FormField>
+
+          <FormField
+            label="表情专属待机动效"
+            class="min-w-0"
+          >
+            <Select
+              :model-value="expression.idleAnimation || '__inherit__'"
+              :disabled="disabled"
+              @update:model-value="
+                patch({
+                  idleAnimation: $event === '__inherit__' ? '' : ($event as IdleAnimationType),
+                })
+              "
+            >
+              <SelectTrigger class="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem
+                  v-for="opt in idleAnimOptions"
+                  :key="opt.value"
+                  :value="opt.value"
+                >
+                  {{ opt.label }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </FormField>
+        </div>
+
+        <div class="fields">
+          <FormField
+            label="快捷键（按键录入，退格清除）"
+            class="min-w-0"
+          >
+            <Input
+              :model-value="expression.hotkey"
+              readonly
+              :disabled="disabled"
+              placeholder="点击后按快捷键"
+              @keydown="recordKey"
+            />
+          </FormField>
+
+          <FormField
+            label="快捷键模式"
+            class="min-w-0"
+          >
+            <Select
+              :model-value="expression.hotkeyMode"
+              :disabled="disabled"
+              @update:model-value="patch({ hotkeyMode: $event as PngtuberExpression['hotkeyMode'] })"
+            >
+              <SelectTrigger class="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="toggle">切换</SelectItem>
+                <SelectItem value="hold">按住</SelectItem>
+                <SelectItem value="timed">定时</SelectItem>
+              </SelectContent>
+            </Select>
+          </FormField>
+        </div>
 
         <FormField
-          label="表情专属待机动效"
-          class="min-w-0"
+          v-if="expression.hotkeyMode === 'timed'"
+          label="持续时长 (ms)"
         >
-          <Select
-            :model-value="expression.idleAnimation || '__inherit__'"
+          <NumberField
+            :model-value="expression.durationMs"
             :disabled="disabled"
-            @update:model-value="
-              patch({
-                idleAnimation: $event === '__inherit__' ? '' : ($event as IdleAnimationType),
-              })
-            "
-          >
-            <SelectTrigger class="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem
-                v-for="opt in idleAnimOptions"
-                :key="opt.value"
-                :value="opt.value"
-              >
-                {{ opt.label }}
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </FormField>
-      </div>
-
-      <div class="fields">
-        <FormField
-          label="快捷键（按键录入，退格清除）"
-          class="min-w-0"
-        >
-          <Input
-            :model-value="expression.hotkey"
-            readonly
-            :disabled="disabled"
-            placeholder="点击后按快捷键"
-            @keydown="recordKey"
+            :min="100"
+            :max="600000"
+            :step="100"
+            class="w-full"
+            @update:model-value="(value) => value !== null && patch({ durationMs: value })"
           />
         </FormField>
 
-        <FormField
-          label="快捷键模式"
-          class="min-w-0"
-        >
+        <div class="text-xs text-muted-foreground leading-relaxed">
+          网页快捷键在本页获得焦点时生效，编辑输入框时暂停。按住模式松开后恢复原表情。
+        </div>
+
+        <FormField label="动图播放">
           <Select
-            :model-value="expression.hotkeyMode"
+            :model-value="expression.playback"
             :disabled="disabled"
-            @update:model-value="patch({ hotkeyMode: $event as PngtuberExpression['hotkeyMode'] })"
+            @update:model-value="patch({ playback: $event as PngtuberExpression['playback'] })"
           >
             <SelectTrigger class="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="toggle">切换</SelectItem>
-              <SelectItem value="hold">按住</SelectItem>
-              <SelectItem value="timed">定时</SelectItem>
+              <SelectItem value="continue">继续播放</SelectItem>
+              <SelectItem value="restart">激活时重播</SelectItem>
+              <SelectItem value="once">播放一次</SelectItem>
             </SelectContent>
           </Select>
         </FormField>
-      </div>
 
-      <FormField
-        v-if="expression.hotkeyMode === 'timed'"
-        label="持续时长 (ms)"
-      >
-        <NumberField
-          :model-value="expression.durationMs"
+        <PngtuberAccessories
+          :key="expression.id"
+          :accessories="expression.accessories"
           :disabled="disabled"
-          :min="100"
-          :max="600000"
-          :step="100"
-          class="w-full"
-          @update:model-value="(value) => value !== null && patch({ durationMs: value })"
+          :selected-accessory-id="selectedAccessoryId"
+          @change="patch({ accessories: $event })"
+          @locate-accessory="emit('locate-accessory', { expressionId: expression.id, accessoryId: $event })"
         />
-      </FormField>
-
-      <div class="text-xs text-muted-foreground leading-relaxed">
-        网页快捷键在本页获得焦点时生效，编辑输入框时暂停。按住模式松开后恢复原表情。
-      </div>
-
-      <FormField label="动图播放">
-        <Select
-          :model-value="expression.playback"
-          :disabled="disabled"
-          @update:model-value="patch({ playback: $event as PngtuberExpression['playback'] })"
-        >
-          <SelectTrigger class="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="continue">继续播放</SelectItem>
-            <SelectItem value="restart">激活时重播</SelectItem>
-            <SelectItem value="once">播放一次</SelectItem>
-          </SelectContent>
-        </Select>
-      </FormField>
-
-      <PngtuberAccessories
-        :key="expression.id"
-        :accessories="expression.accessories"
-        :disabled="disabled"
-        :selected-accessory-id="selectedAccessoryId"
-        @change="patch({ accessories: $event })"
-        @locate-accessory="emit('locate-accessory', { expressionId: expression.id, accessoryId: $event })"
-      />
+      </template>
     </CardContent>
   </Card>
 </template>

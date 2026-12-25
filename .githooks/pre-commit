@@ -23,11 +23,17 @@ fi
 NEED_TYPECHECK=0
 
 if printf '%s\n' "$STAGED" | grep -Eq '^(openapi\.json|orval\.config\.ts|scripts/gen-api\.mjs|src/api/generated/)'; then
-  UNSTAGED_SPEC=$(git diff --name-only -- openapi.json orval.config.ts scripts/gen-api.mjs)
-  if [ -n "$UNSTAGED_SPEC" ]; then
-    echo "[pre-commit] 检测到 OpenAPI 相关文件存在未暂存修改，请先暂存或还原后再提交：" >&2
-    printf '%s\n' "$UNSTAGED_SPEC" >&2
+  UNSTAGED_SCRIPT=$(git diff --name-only -- orval.config.ts scripts/gen-api.mjs)
+  if [ -n "$UNSTAGED_SCRIPT" ]; then
+    echo "[pre-commit] 检测到 OpenAPI 生成脚本存在未暂存修改，请先暂存或还原后再提交：" >&2
+    printf '%s\n' "$UNSTAGED_SCRIPT" >&2
     exit 1
+  fi
+
+  OPENAPI_UNSTAGED=$(git diff --name-only -- openapi.json || true)
+  if [ -n "$OPENAPI_UNSTAGED" ]; then
+    git add -- openapi.json
+    echo "[pre-commit] 检测到未暂存的 openapi.json 变更，已自动暂存"
   fi
 
   echo "[pre-commit] 检测到 OpenAPI 变更，正在同步生成 src/api/generated ..."
@@ -41,15 +47,38 @@ if printf '%s\n' "$STAGED" | grep -Eq '^(openapi\.json|orval\.config\.ts|scripts
   NEED_TYPECHECK=1
 fi
 
+run_typecheck_with_openapi_sync() {
+  if bun run typecheck; then
+    return 0
+  fi
+
+  if [ -f "../VTsuru/VTsuru.Tests/VTsuru.Tests.csproj" ]; then
+    echo "[pre-commit] typecheck 未通过，尝试从 ../VTsuru 自动同步 OpenAPI 与生成类型 ..."
+    BEFORE_DIFF=$(git diff -- openapi.json src/api/generated 2>/dev/null | git hash-object --stdin 2>/dev/null || true)
+    BEFORE_CACHED=$(git diff --cached -- openapi.json src/api/generated 2>/dev/null | git hash-object --stdin 2>/dev/null || true)
+    if bun scripts/sync-openapi.mjs --if-available --stage; then
+      AFTER_DIFF=$(git diff -- openapi.json src/api/generated 2>/dev/null | git hash-object --stdin 2>/dev/null || true)
+      AFTER_CACHED=$(git diff --cached -- openapi.json src/api/generated 2>/dev/null | git hash-object --stdin 2>/dev/null || true)
+      if [ "$BEFORE_DIFF" != "$AFTER_DIFF" ] || [ "$BEFORE_CACHED" != "$AFTER_CACHED" ]; then
+        echo "[pre-commit] 已自动同步最新 OpenAPI 类型，正在复跑 typecheck ..."
+        bun run typecheck
+        return $?
+      fi
+    fi
+  fi
+
+  return 1
+}
+
 if printf '%s\n' "$STAGED" | grep -Eq '^(src/|packages/|scripts/|vite\.config|vitest\.config|tsconfig|uno\.config|package\.json)'; then
   echo "[pre-commit] 正在执行代码检查 (lint / typecheck / test) ..."
   bun run lint
-  bun run typecheck
+  run_typecheck_with_openapi_sync
   bun run test
   exit 0
 fi
 
 if [ "$NEED_TYPECHECK" -eq 1 ]; then
   echo "[pre-commit] 正在执行类型检查 (bun run typecheck) ..."
-  bun run typecheck
+  run_typecheck_with_openapi_sync
 fi

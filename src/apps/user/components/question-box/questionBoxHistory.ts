@@ -9,6 +9,7 @@ export interface LocalQuestion {
   anonymousName: string
   anonymousEmail: string
   hasImage: boolean
+  hasVoice?: boolean
   sendAt: number
 }
 

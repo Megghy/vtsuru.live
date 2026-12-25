@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, Eye, EyeOff, Info, Loader2, Settings, ShieldBan, Trash2 } from 'lucide-vue-next'
+import { Check, Eye, EyeOff, Info, Loader2, Mic, Settings, ShieldBan, Trash2 } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { PatchSetting, SaveSetting, useAccount } from '@/api/account'
@@ -36,6 +36,11 @@ function normalizeQuestionBoxSetting(raw?: Partial<SettingQuestionBox> | null): 
     reviewImages: raw?.reviewImages ?? true,
     blockedTags: raw?.blockedTags ? [...raw.blockedTags] : null,
     allowImageUpload: raw?.allowImageUpload ?? true,
+    allowVoiceUpload: raw?.allowVoiceUpload ?? false,
+    allowUnregistedVoice: raw?.allowUnregistedVoice ?? false,
+    voiceMaxDurationSeconds: Math.max(5, Math.min(120, Number(raw?.voiceMaxDurationSeconds || 60))),
+    voiceRestrictToTags: raw?.voiceRestrictToTags ?? false,
+    voiceAllowedTags: raw?.voiceAllowedTags ? [...raw.voiceAllowedTags] : null,
     showPublicReplies: raw?.showPublicReplies ?? true,
     defaultPublic: raw?.defaultPublic ?? true,
     allowFollowUp: raw?.allowFollowUp ?? false,
@@ -73,6 +78,27 @@ let saveTimer: number | undefined
 let savedHintTimer: number | undefined
 
 const sortedTags = computed(() => useQB.tags.toSorted((a, b) => b.createAt - a.createAt))
+
+const voiceTagMode = computed({
+  get: () => (draft.value.voiceRestrictToTags ? 'selected' : 'all'),
+  set: (val: string) => {
+    if (!val || !canEdit.value) return
+    draft.value.voiceRestrictToTags = val === 'selected'
+    scheduleSaveQuestionBoxSettings(100)
+  },
+})
+
+function isVoiceTagAllowed(tagName: string): boolean {
+  return Boolean(draft.value.voiceAllowedTags?.includes(tagName))
+}
+
+function toggleVoiceAllowedTag(tagName: string) {
+  if (!canEdit.value) return
+  const current = [...(draft.value.voiceAllowedTags ?? [])]
+  const next = current.includes(tagName) ? current.filter((t) => t !== tagName) : [...current, tagName]
+  draft.value.voiceAllowedTags = next.length > 0 ? next : null
+  scheduleSaveQuestionBoxSettings(100)
+}
 
 const blockedKeywordsText = ref('')
 watch(
@@ -396,6 +422,96 @@ onBeforeUnmount(() => {
             title="允许上传图片"
             @change="scheduleSaveQuestionBoxSettings(100)"
           />
+          <SettingRow
+            v-model="draft.allowVoiceUpload"
+            type="switch"
+            variant="compact"
+            title="允许语音留言"
+            description="提问者可通过浏览器录制语音（支持纯语音投稿，默认关闭）"
+            @change="scheduleSaveQuestionBoxSettings(100)"
+          />
+          <div
+            v-if="draft.allowVoiceUpload"
+            class="pl-3 ml-1 border-l-2 border-border/70 space-y-3 py-1"
+          >
+            <SettingRow
+              v-model="draft.allowUnregistedVoice"
+              type="switch"
+              variant="compact"
+              title="允许未登录用户发送语音"
+              description="关闭时仅已登录或已完成 B 站认证的用户可录语音"
+              @change="scheduleSaveQuestionBoxSettings(100)"
+            />
+            <SettingRow
+              v-model="draft.voiceMaxDurationSeconds"
+              type="number"
+              variant="compact"
+              title="单条语音最长时长 (秒)"
+              description="5–120 秒"
+              :min="5"
+              :max="120"
+              :step="5"
+              @change="scheduleSaveQuestionBoxSettings()"
+            />
+            <FormField label="允许语音的话题范围">
+              <ToggleGroup
+                v-model="voiceTagMode"
+                type="single"
+                class="w-full grid grid-cols-2"
+              >
+                <ToggleGroupItem
+                  value="all"
+                  class="w-full"
+                >
+                  全部可收
+                </ToggleGroupItem>
+                <ToggleGroupItem
+                  value="selected"
+                  class="w-full"
+                >
+                  仅指定话题
+                </ToggleGroupItem>
+              </ToggleGroup>
+            </FormField>
+            <div
+              v-if="draft.voiceRestrictToTags"
+              class="space-y-2"
+            >
+              <div
+                v-if="sortedTags.length > 0"
+                class="flex items-center gap-1.5 flex-wrap"
+              >
+                <Button
+                  v-for="tag in sortedTags"
+                  :key="tag.name"
+                  type="button"
+                  size="xs"
+                  :variant="isVoiceTagAllowed(tag.name) ? 'default' : 'outline'"
+                  class="gap-1 rounded-full"
+                  :aria-pressed="isVoiceTagAllowed(tag.name)"
+                  @click="toggleVoiceAllowedTag(tag.name)"
+                >
+                  <Mic
+                    v-if="isVoiceTagAllowed(tag.name)"
+                    class="size-3"
+                  />
+                  #{{ tag.name }}
+                </Button>
+              </div>
+              <p
+                v-else
+                class="text-[11px] text-muted-foreground m-0"
+              >
+                暂无可选话题，请先在右侧添加话题标签。
+              </p>
+              <p
+                v-if="sortedTags.length > 0 && !(draft.voiceAllowedTags?.length)"
+                class="text-[11px] text-amber-600 dark:text-amber-400 m-0"
+              >
+                尚未勾选话题，当前将无法发送语音留言。
+              </p>
+            </div>
+          </div>
           <SettingRow
             type="switch"
             variant="compact"

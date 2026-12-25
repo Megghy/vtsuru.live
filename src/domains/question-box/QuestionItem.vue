@@ -7,6 +7,7 @@ import { computed, ref } from 'vue'
 import type { ResponseQAInfoToTarget } from '@/api/generated/model'
 import QuestionThreadContext from '@/domains/question-box/QuestionThreadContext.vue'
 import RichMessageText from '@/shared/components/RichMessageText.vue'
+import VoiceAudioPlayer from '@/shared/components/VoiceAudioPlayer.vue'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardFooter, CardHeader } from '@/shared/ui/card'
@@ -283,6 +284,7 @@ function formatExact(time: number) {
         </div>
 
         <RichMessageText
+          v-if="message.trim()"
           :text="message"
           :disabled="isViolation && !showContent"
           :message-class="
@@ -317,6 +319,25 @@ function formatExact(time: number) {
           </template>
         </RichMessageText>
 
+        <div
+          v-if="item.questionVoice?.path"
+          :style="{
+            filter: isViolation && !showContent ? 'blur(4px)' : '',
+            cursor: isViolation && !showContent ? 'pointer' : '',
+          }"
+          @click="isViolation && !showContent ? (showContent = true) : null"
+        >
+          <VoiceAudioPlayer
+            :src="item.questionVoice.path"
+            :duration-seconds="item.questionVoiceDurationSeconds"
+            :transcript="item.questionVoiceTranscript"
+            :transcript-status="item.questionVoiceTranscriptStatus"
+            :readonly="isViolation && !showContent"
+            compact
+            label="语音留言"
+          />
+        </div>
+
         <template v-if="item.answer">
           <Separator class="my-2" />
           <div class="question-item__answer-box p-2.5 rounded-lg bg-muted/40 border border-border/60 space-y-1.5">
@@ -330,8 +351,17 @@ function formatExact(time: number) {
               </span>
             </div>
             <RichMessageText
+              v-if="item.answer.message?.trim()"
               :text="item.answer.message"
               message-class="text-xs text-foreground leading-relaxed"
+            />
+            <VoiceAudioPlayer
+              v-if="item.answerVoice?.path"
+              :src="item.answerVoice.path"
+              :duration-seconds="item.answerVoiceDurationSeconds"
+              :show-transcript="false"
+              compact
+              label="语音回复"
             />
             <div
               v-if="item.answerImages && item.answerImages.length > 0"

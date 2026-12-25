@@ -179,7 +179,7 @@ export function useIndexTemplateData(props: IndexTemplateProps) {
     showHeaderImage.value = true
     showAvatarFrame.value = true
     if (!userName) {
-      indexInfo.value = { links: {}, linkOrder: [], videos: [], notification: '' }
+      indexInfo.value = { links: {}, linkOrder: [], videos: [], notification: '', hiddenSections: [] }
       isLoading.value = false
       return
     }
@@ -188,7 +188,7 @@ export function useIndexTemplateData(props: IndexTemplateProps) {
       const data = await getApiUserIndexGet({ id: userName })
       if (seq !== loadSeq) return
       if (data.code === 200) indexInfo.value = data.data
-      else if (data.code === 404) indexInfo.value = { links: {}, linkOrder: [], videos: [], notification: '' }
+      else if (data.code === 404) indexInfo.value = { links: {}, linkOrder: [], videos: [], notification: '', hiddenSections: [] }
       else toast.error(formatUserError('无法获取主页数据', data.message))
     } catch (error) {
       if (seq === loadSeq) toast.error(formatUserError('无法获取主页数据', error))

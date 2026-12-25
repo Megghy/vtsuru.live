@@ -113,7 +113,7 @@ async function loadIndexInfo() {
       return
     }
     if (data.code === 404) {
-      indexDisplayInfo.value = { notification: '', links: {}, linkOrder: [], videos: [] }
+      indexDisplayInfo.value = { notification: '', links: {}, linkOrder: [], videos: [], hiddenSections: [] }
       return
     }
     throw new Error(data.message || `无法获取数据: ${data.code}`)

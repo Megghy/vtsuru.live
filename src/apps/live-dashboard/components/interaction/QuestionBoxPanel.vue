@@ -7,6 +7,7 @@ import {
   EyeOff,
   Image as ImageIcon,
   MessageSquareHeart,
+  Mic,
   Monitor,
   MonitorOff,
   Pin,
@@ -19,6 +20,8 @@ import { computed, onMounted, ref } from 'vue'
 import { useAccount } from '@/api/account'
 import type { ResponseQAInfoToTarget } from '@/api/generated/model'
 import RichMessageText from '@/shared/components/RichMessageText.vue'
+import VoiceAudioPlayer from '@/shared/components/VoiceAudioPlayer.vue'
+import { formatVoiceDuration } from '@/shared/composables/useVoiceRecorder'
 import { CURRENT_HOST } from '@/shared/config'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -50,7 +53,7 @@ const displayQuestions = computed(() => {
       if (filterMode.value === 'unread' && q.isReaded) return false
       if (filterMode.value === 'favorite' && !q.isFavorite) return false
       if (kw) {
-        const hay = `${q.question?.message ?? ''} ${q.sender?.name ?? ''} ${q.anonymousName ?? ''} ${q.tag ?? ''}`.toLowerCase()
+        const hay = `${q.question?.message ?? ''} ${q.questionVoiceTranscript ?? ''} ${q.sender?.name ?? ''} ${q.anonymousName ?? ''} ${q.tag ?? ''}`.toLowerCase()
         if (!hay.includes(kw)) return false
       }
       return true
@@ -128,7 +131,7 @@ onMounted(() => {
         <div class="flex items-center gap-1.5 min-w-0">
           <Monitor class="size-3.5 text-primary shrink-0" />
           <span class="truncate text-foreground font-medium">
-            OBS 展示中：{{ qb.displayQuestion?.question?.message || `#${currentDisplayId}` }}
+            OBS 展示中：{{ qb.displayQuestion?.question?.message || (qb.displayQuestion?.questionVoice?.path ? '[语音留言]' : `#${currentDisplayId}`) }}
           </span>
         </div>
         <Button
@@ -199,13 +202,31 @@ onMounted(() => {
               <ImageIcon class="size-3" />
               {{ item.questionImages.length }}
             </span>
+            <span
+              v-if="item.questionVoice?.path"
+              class="inline-flex items-center gap-0.5 text-[10px] text-primary font-mono tabular-nums"
+            >
+              <Mic class="size-3" />
+              {{ formatVoiceDuration(item.questionVoiceDurationSeconds) }}
+            </span>
             <span class="ml-auto tabular-nums shrink-0">{{ formatTime(item.sendAt) }}</span>
           </div>
 
           <RichMessageText
+            v-if="item.question?.message?.trim()"
             :text="item.question?.message"
             compact-links
             message-class="text-xs text-foreground leading-relaxed"
+          />
+
+          <VoiceAudioPlayer
+            v-if="item.questionVoice?.path"
+            :src="item.questionVoice.path"
+            :duration-seconds="item.questionVoiceDurationSeconds"
+            :transcript="item.questionVoiceTranscript"
+            :transcript-status="item.questionVoiceTranscriptStatus"
+            compact
+            label="语音留言"
           />
 
           <div class="flex items-center gap-1 pt-1 border-t border-border/60">

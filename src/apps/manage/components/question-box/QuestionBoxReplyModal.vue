@@ -5,6 +5,9 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import QuestionThreadContext from '@/domains/question-box/QuestionThreadContext.vue'
 import AssistantTriggerButton from '@/domains/assistant/components/AssistantTriggerButton.vue'
 import RichMessageText from '@/shared/components/RichMessageText.vue'
+import VoiceAudioPlayer from '@/shared/components/VoiceAudioPlayer.vue'
+import VoiceRecorderField from '@/shared/components/VoiceRecorderField.vue'
+import type { RecordedVoice } from '@/shared/composables/useVoiceRecorder'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { ImagePreview } from '@/shared/ui/image-preview'
@@ -30,8 +33,22 @@ const message = useMessage()
 const replyMessage = ref('')
 const publishReply = ref(false)
 const pendingImages = ref<PendingImage[]>([])
+const pendingVoice = ref<RecordedVoice | null>(null)
+const removeExistingVoice = ref(false)
+const isVoiceRecording = ref(false)
+const voiceRecorderRef = ref<InstanceType<typeof VoiceRecorderField>>()
 const fileInputRef = ref<HTMLInputElement>()
 const threadContext = computed(() => (useQB.currentQuestion ? useQB.threadContext(useQB.currentQuestion) : []))
+
+const existingAnswerVoiceUrl = computed(() =>
+  removeExistingVoice.value ? null : useQB.currentQuestion?.answerVoice?.path || null,
+)
+const canSubmitReply = computed(
+  () =>
+    !useQB.isRepling &&
+    !isVoiceRecording.value &&
+    Boolean(replyMessage.value.trim() || pendingVoice.value || existingAnswerVoiceUrl.value),
+)
 
 function draftKey(id: number) {
   return `vtsuru-qa-reply-draft:${id}`
@@ -48,10 +65,16 @@ watch(show, (open) => {
   if (open && useQB.currentQuestion) {
     publishReply.value = false
     revokePendingImages()
+    pendingVoice.value = null
+    removeExistingVoice.value = false
+    voiceRecorderRef.value?.clear()
     const savedDraft = localStorage.getItem(draftKey(useQB.currentQuestion.id))
     replyMessage.value = savedDraft ?? useQB.currentQuestion.answer?.message ?? ''
   } else if (!open) {
     revokePendingImages()
+    pendingVoice.value = null
+    removeExistingVoice.value = false
+    voiceRecorderRef.value?.clear()
   }
 })
 
@@ -118,7 +141,7 @@ function applyQuickPhrase(phrase: string) {
 }
 
 async function submitReply() {
-  if (!useQB.currentQuestion || !replyMessage.value.trim() || useQB.isRepling) return
+  if (!useQB.currentQuestion || !canSubmitReply.value) return
   const question = useQB.currentQuestion
   const targetId = question.id
   const shouldPublish = publishReply.value && !question.isPublic && question.senderAllowsPublic !== false
@@ -126,10 +149,18 @@ async function submitReply() {
     targetId,
     replyMessage.value.trim(),
     pendingImages.value.map((p) => p.file),
+    {
+      voice: pendingVoice.value?.file ?? null,
+      voiceDurationSeconds: pendingVoice.value?.durationSeconds,
+      removeVoice: removeExistingVoice.value && !pendingVoice.value,
+    },
   )
   if (ok) {
     localStorage.removeItem(draftKey(targetId))
     revokePendingImages()
+    pendingVoice.value = null
+    removeExistingVoice.value = false
+    voiceRecorderRef.value?.clear()
     show.value = false
     if (shouldPublish) {
       const updated = useQB.recieveQuestions.find((item) => item.id === targetId)
@@ -180,6 +211,7 @@ onBeforeUnmount(revokePendingImages)
           />
 
           <div
+            v-if="useQB.currentQuestion.question?.message?.trim()"
             class="p-3 rounded-lg bg-muted/40 text-xs text-foreground max-h-44 overflow-y-auto scrollbar-thin border border-border"
           >
             <RichMessageText
@@ -188,6 +220,16 @@ onBeforeUnmount(revokePendingImages)
               message-class="text-xs text-foreground leading-relaxed"
             />
           </div>
+
+          <VoiceAudioPlayer
+            v-if="useQB.currentQuestion.questionVoice?.path"
+            :src="useQB.currentQuestion.questionVoice.path"
+            :duration-seconds="useQB.currentQuestion.questionVoiceDurationSeconds"
+            :transcript="useQB.currentQuestion.questionVoiceTranscript"
+            :transcript-status="useQB.currentQuestion.questionVoiceTranscriptStatus"
+            compact
+            label="提问语音"
+          />
 
           <div
             v-if="useQB.currentQuestion.questionImages && useQB.currentQuestion.questionImages.length > 0"
@@ -235,11 +277,26 @@ onBeforeUnmount(revokePendingImages)
 
             <Textarea
               v-model="replyMessage"
-              placeholder="请输入回复内容（支持粘贴图片、Ctrl + Enter 快捷发送，草稿自动暂存）..."
+              placeholder="请输入回复内容（支持纯语音、粘贴图片、Ctrl + Enter 快捷发送，草稿自动暂存）..."
               maxlength="10000"
               :rows="5"
               @keydown="handleKeydown"
               @paste="onPaste"
+            />
+
+            <VoiceRecorderField
+              ref="voiceRecorderRef"
+              :max-duration-seconds="120"
+              :disabled="useQB.isRepling"
+              :remove-disabled="useQB.isRepling"
+              :existing-voice-url="existingAnswerVoiceUrl"
+              :existing-duration-seconds="useQB.currentQuestion.answerVoiceDurationSeconds"
+              compact
+              label="录制语音回复"
+              @change="(voice) => (pendingVoice = voice)"
+              @recording-change="(recording) => (isVoiceRecording = recording)"
+              @remove-existing="removeExistingVoice = true"
+              @error="(msg) => message.error(msg)"
             />
 
             <div class="flex-between gap-2 text-[11px] text-muted-foreground">
@@ -319,7 +376,7 @@ onBeforeUnmount(revokePendingImages)
               取消
             </Button>
             <Button
-              :disabled="!replyMessage.trim() || useQB.isRepling"
+              :disabled="!canSubmitReply"
               :loading="useQB.isRepling"
               @click="submitReply"
             >

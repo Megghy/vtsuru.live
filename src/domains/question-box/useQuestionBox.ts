@@ -148,6 +148,7 @@ export const useQuestionBox = defineStore('QuestionBox', () => {
         (!displayTag.value || q.tag === displayTag.value) &&
         (!keyword ||
           q.question?.message?.toLowerCase().includes(keyword) ||
+          q.questionVoiceTranscript?.toLowerCase().includes(keyword) ||
           q.answer?.message?.toLowerCase().includes(keyword) ||
           q.sender?.name?.toLowerCase().includes(keyword) ||
           q.anonymousName?.toLowerCase().includes(keyword) ||
@@ -288,13 +289,21 @@ export const useQuestionBox = defineStore('QuestionBox', () => {
     }
   }
 
-  async function reply(id: number, replyMsg: string, files: File[] = []): Promise<boolean> {
+  async function reply(
+    id: number,
+    replyMsg: string,
+    files: File[] = [],
+    voiceOptions?: { voice?: File | null; voiceDurationSeconds?: number; removeVoice?: boolean },
+  ): Promise<boolean> {
     isRepling.value = true
     try {
       const resp = await postApiQaReply({
         id,
         message: replyMsg,
         files: files.length ? (files as any) : undefined,
+        voice: voiceOptions?.voice ?? undefined,
+        voiceDurationSeconds: voiceOptions?.voice ? voiceOptions.voiceDurationSeconds : undefined,
+        removeVoice: voiceOptions?.removeVoice ? true : undefined,
       })
       if (resp.code === 200) {
         message.success('回复成功')
@@ -306,10 +315,16 @@ export const useQuestionBox = defineStore('QuestionBox', () => {
               ...recieveQuestions.value[idx],
               ...updated,
             }
+          } else if (voiceOptions?.voice || voiceOptions?.removeVoice) {
+            await GetRecieveQAInfo()
           } else {
             const target = recieveQuestions.value[idx]
             target.answer = { message: replyMsg, createdAt: Math.floor(Date.now() / 1000) }
             target.isReaded = true
+          }
+          if (displayQuestion.value?.id === id) {
+            const latest = recieveQuestions.value.find((item) => item.id === id)
+            if (latest) displayQuestion.value = latest
           }
         }
         return true

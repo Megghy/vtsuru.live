@@ -125,4 +125,32 @@ describe('QuestionDisplayCard.vue', () => {
       behavior: 'smooth',
     })
   })
+
+  it('支持纯语音提问展示并透传语音播控点击事件', async () => {
+    const question = createMockQuestion({
+      question: { message: '' },
+      questionVoice: createMockUploadFile({ id: 9, path: 'https://example.com/voice.m4a', name: 'voice.m4a' }),
+      questionVoiceDurationSeconds: 28,
+    })
+    const setting = createMockQuestionDisplaySetting()
+
+    const wrapper = mount(QuestionDisplayCard, {
+      props: {
+        question,
+        setting,
+        interactiveVoice: true,
+        playingVoiceRole: 'question',
+        playingVoiceProgress: 0.4,
+      },
+    })
+
+    expect(wrapper.find('.question-display-text').exists()).toBe(false)
+    const voiceCard = wrapper.find('.question-display-voice')
+    expect(voiceCard.exists()).toBe(true)
+    expect(voiceCard.classes()).toContain('is-playing')
+    expect(voiceCard.text()).toContain('0:28')
+
+    await voiceCard.trigger('click')
+    expect(wrapper.emitted('voiceToggle')).toEqual([['question']])
+  })
 })

@@ -109,4 +109,53 @@ describe('useQuestionComposer', () => {
     expect(composer.isSelf.value).toBe(false)
     scope.stop()
   })
+
+  it('allows pure-voice submission and enforces guest & tag restrictions', async () => {
+    const target = ref<ResponseUserInfo | undefined>(
+      createTarget({
+        allowQuestionBoxUploadVoice: true,
+        allowQuestionBoxUnregistedVoice: false,
+        questionBoxVoiceMaxDurationSeconds: 45,
+        questionBoxVoiceRestrictToTags: true,
+        questionBoxVoiceAllowedTags: ['歌回'],
+      }),
+    )
+    const scope = effectScope()
+    const composer = scope.run(() => useQuestionComposer(target, vi.fn()))!
+    composer.token.value = 'captcha-token'
+    await nextTick()
+
+    // 未登录用户受 allowQuestionBoxUnregistedVoice=false 限制
+    expect(composer.canRecordVoice.value).toBe(false)
+    expect(composer.voiceDisabledReason.value).toContain('已登录')
+
+    // 登录后未选话题，受话题白名单限制
+    mocked.account!.value = { id: 100, name: '已登录用户' }
+    await nextTick()
+    expect(composer.canRecordVoice.value).toBe(false)
+    expect(composer.voiceDisabledReason.value).toContain('话题')
+
+    // 选到允许的话题后可录音，并且纯语音（文字为空）允许提交
+    composer.draft.value.tag = '歌回'
+    await nextTick()
+    expect(composer.canRecordVoice.value).toBe(true)
+    expect(composer.canSubmit.value).toBe(false)
+
+    composer.setRecordedVoice({
+      file: new File(['fake'], 'voice.m4a', { type: 'audio/mp4' }),
+      url: 'blob:voice',
+      durationSeconds: 12,
+      mimeType: 'audio/mp4',
+    })
+    await nextTick()
+    expect(composer.canSubmit.value).toBe(true)
+
+    // 切换到不允许语音的话题后，阻断带语音提交
+    composer.draft.value.tag = '杂谈'
+    await nextTick()
+    expect(composer.hasInvalidAttachedVoice.value).toBe(true)
+    expect(composer.canSubmit.value).toBe(false)
+
+    scope.stop()
+  })
 })

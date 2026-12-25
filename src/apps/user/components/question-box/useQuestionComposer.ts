@@ -5,6 +5,8 @@ import { useAccount } from '@/api/account'
 import type { ResponseUserInfo } from '@/api/generated/model'
 import { postApiQaSend } from '@/api/generated/qa/qa'
 import { refreshCaptcha, requestWithCaptchaRetry, type CaptchaHandle } from '@/shared/captcha'
+import type { RecordedVoice } from '@/shared/composables/useVoiceRecorder'
+import { isVoiceAllowedForTag, normalizeVoiceMaxDuration } from '@/shared/questionVoice'
 import { usePersistedStorage } from '@/shared/storage/persist'
 import { useBiliAuth } from '@/domains/auth/useBiliAuth'
 
@@ -111,6 +113,8 @@ export function useQuestionComposer(target: Ref<ResponseUserInfo | undefined>, o
   )
   const selectedFiles = ref<File[]>([])
   const imagePreviewUrls = ref<string[]>([])
+  const recordedVoice = ref<RecordedVoice | null>(null)
+  const isVoiceRecording = ref(false)
   const turnstile = ref<CaptchaHandle>()
   const token = ref('')
   const isSending = ref(false)
@@ -140,6 +144,15 @@ export function useQuestionComposer(target: Ref<ResponseUserInfo | undefined>, o
     return accountInfo.value?.name || biliAuth.biliAuth?.name || '已认证身份'
   })
   const allowUploadImage = computed(() => target.value?.extra?.allowQuestionBoxUploadImage ?? false)
+  const allowUploadVoice = computed(() => target.value?.extra?.allowQuestionBoxUploadVoice ?? false)
+  const allowUnregistedVoice = computed(() => target.value?.extra?.allowQuestionBoxUnregistedVoice ?? false)
+  const voiceMaxDurationSeconds = computed(() =>
+    normalizeVoiceMaxDuration(target.value?.extra?.questionBoxVoiceMaxDurationSeconds),
+  )
+  const voiceRestrictToTags = computed(() => Boolean(target.value?.extra?.questionBoxVoiceRestrictToTags))
+  const voiceAllowedTags = computed(() =>
+    (target.value?.extra?.questionBoxVoiceAllowedTags ?? []).map((t) => t.trim()).filter(Boolean),
+  )
   const allowAnonymous = computed(() => target.value?.extra?.allowQuestionBoxAnonymous !== false)
   const allowUnregistedUser = computed(() => target.value?.extra?.allowQuestionBoxUnregistedUser !== false)
   const allowDefaultPublic = computed(() => target.value?.extra?.questionBoxDefaultPublic !== false)
@@ -158,12 +171,35 @@ export function useQuestionComposer(target: Ref<ResponseUserInfo | undefined>, o
   })
   const mustUseRealName = computed(() => !allowAnonymous.value && isIdentified.value)
   const canUploadImages = computed(() => !isSelf.value && !isPaused.value && allowUploadImage.value)
+  const showVoiceSection = computed(() => !isSelf.value && !isPaused.value && allowUploadVoice.value)
+  const isVoiceAllowedForCurrentTag = computed(() =>
+    isVoiceAllowedForTag({
+      allowVoiceUpload: allowUploadVoice.value,
+      voiceRestrictToTags: voiceRestrictToTags.value,
+      voiceAllowedTags: voiceAllowedTags.value,
+      selectedTag: draft.value.tag,
+    }),
+  )
+  const voiceDisabledReason = computed(() => {
+    if (!allowUploadVoice.value) return '未开启语音留言'
+    if (!allowUnregistedVoice.value && !isIdentified.value) return '仅已登录或 B 站认证用户可发送语音'
+    if (voiceRestrictToTags.value && !isVoiceAllowedForCurrentTag.value) {
+      if (voiceAllowedTags.value.length === 0) return '当前没有开放语音留言的话题'
+      return draft.value.tag ? '当前话题不支持语音留言' : '请先选择支持语音的话题'
+    }
+    return null
+  })
+  const canRecordVoice = computed(() => showVoiceSection.value && !voiceDisabledReason.value)
+  const hasVoice = computed(() => Boolean(recordedVoice.value))
+  const hasInvalidAttachedVoice = computed(() => hasVoice.value && Boolean(voiceDisabledReason.value))
   const maxImages = computed(() => (isIdentified.value ? 9 : 3))
   const characterCount = computed(() => [...segmenter.segment(draft.value.message)].length)
   const isMessageTooLong = computed(() => characterCount.value > maxMessageLength.value)
-  const hasValidMessageLength = computed(
-    () => draft.value.message.trim().length > 0 && characterCount.value >= 3 && !isMessageTooLong.value,
-  )
+  const hasValidMessageLength = computed(() => {
+    if (isMessageTooLong.value) return false
+    if (hasVoice.value) return true
+    return draft.value.message.trim().length > 0 && characterCount.value >= 3
+  })
   const cooldownSeconds = computed(() => Math.max(0, Math.ceil((nextSendAt.value - nowMs.value) / 1000)))
 
   watch(
@@ -190,6 +226,8 @@ export function useQuestionComposer(target: Ref<ResponseUserInfo | undefined>, o
       !isSelf.value &&
       !isPaused.value &&
       !isSending.value &&
+      !isVoiceRecording.value &&
+      !hasInvalidAttachedVoice.value &&
       Boolean(token.value) &&
       hasValidMessageLength.value &&
       cooldownSeconds.value === 0 &&
@@ -205,11 +243,16 @@ export function useQuestionComposer(target: Ref<ResponseUserInfo | undefined>, o
   const submitDisabledReason = computed(() => {
     if (isSelf.value || isSending.value || cooldownSeconds.value > 0) return ''
     if (isPaused.value) return '当前暂停接收新提问'
+    if (isVoiceRecording.value) return '请先完成或取消录音'
     if (!allowUnregistedUser.value && !isIdentified.value) return '需先登录或完成 B 站认证'
     if (mustUseRealName.value && draft.value.isAnonymous) return '需以当前身份实名提交'
+    if (hasInvalidAttachedVoice.value) return voiceDisabledReason.value || '当前无法附带语音留言'
     if (!isIdentified.value && !isValidEmail(draft.value.anonymousEmail)) return '邮箱格式不正确'
     if (isMessageTooLong.value) return `内容不能超过 ${maxMessageLength.value} 个字`
-    if (!hasValidMessageLength.value) return characterCount.value === 0 ? '请先输入留言内容' : '内容最少需要 3 个字'
+    if (!hasValidMessageLength.value) {
+      if (characterCount.value === 0) return canRecordVoice.value ? '请输入留言内容或录制语音' : '请先输入留言内容'
+      return '内容最少需要 3 个字'
+    }
     if (!token.value) return '请先完成人机验证'
     return ''
   })
@@ -262,11 +305,17 @@ export function useQuestionComposer(target: Ref<ResponseUserInfo | undefined>, o
     imagePreviewUrls.value = []
   }
 
+  function setRecordedVoice(voice: RecordedVoice | null) {
+    recordedVoice.value = voice
+  }
+
   async function sendQuestion() {
     if (!target.value?.id) throw new Error('未加载到提问对象')
     if (isPaused.value) throw new Error(pauseMessage.value)
+    if (isVoiceRecording.value) throw new Error('请先完成或取消录音')
+    if (hasInvalidAttachedVoice.value) throw new Error(voiceDisabledReason.value || '当前无法附带语音留言')
     if (isMessageTooLong.value) throw new Error(`内容不能超过 ${maxMessageLength.value} 个字`)
-    if (!hasValidMessageLength.value) throw new Error('内容最少需要 3 个字')
+    if (!hasValidMessageLength.value) throw new Error(canRecordVoice.value ? '请输入留言内容或录制语音' : '内容最少需要 3 个字')
     if (cooldownSeconds.value > 0) throw new Error(`请等待 ${cooldownSeconds.value} 秒后再提交`)
     const trimmedEmail = draft.value.anonymousEmail.trim()
     const trimmedName = draft.value.anonymousName.trim()
@@ -276,6 +325,7 @@ export function useQuestionComposer(target: Ref<ResponseUserInfo | undefined>, o
     isSending.value = true
     const submittedDraft = { ...draft.value }
     const hasImage = selectedFiles.value.length > 0
+    const voicePayload = recordedVoice.value
     const targetId = target.value.id
     const targetName = target.value.name
 
@@ -292,6 +342,7 @@ export function useQuestionComposer(target: Ref<ResponseUserInfo | undefined>, o
             AnonymousName: !isIdentified.value && trimmedName ? trimmedName : undefined,
             AnonymousEmail: !isIdentified.value && trimmedEmail ? trimmedEmail : undefined,
             AllowPublic: allowDefaultPublic.value ? submittedDraft.allowPublic !== false : undefined,
+            VoiceDurationSeconds: voicePayload?.durationSeconds,
           })
           const headers: Record<string, string> = { Turnstile: captchaToken }
           if (isBiliAuthed.value) {
@@ -300,7 +351,14 @@ export function useQuestionComposer(target: Ref<ResponseUserInfo | undefined>, o
               headers[k] = v
             }
           }
-          return postApiQaSend({ data: dataStr, files: selectedFiles.value }, { headers }) as any
+          return postApiQaSend(
+            {
+              data: dataStr,
+              files: selectedFiles.value,
+              voice: voicePayload?.file,
+            },
+            { headers },
+          ) as any
         },
       })
       if (response.code !== 200) throw new Error(response.message)
@@ -316,12 +374,14 @@ export function useQuestionComposer(target: Ref<ResponseUserInfo | undefined>, o
           anonymousName: trimmedName || (isBiliAuthed.value && !submittedDraft.isAnonymous ? biliAuth.biliAuth?.name || '' : ''),
           anonymousEmail: trimmedEmail,
           hasImage,
+          hasVoice: Boolean(voicePayload),
           sendAt: Date.now(),
         })
       }
 
       draft.value = emptyDraft(!mustUseRealName.value)
       clearImages()
+      recordedVoice.value = null
       token.value = ''
       isSent.value = true
       const currentNow = Date.now()
@@ -349,14 +409,19 @@ export function useQuestionComposer(target: Ref<ResponseUserInfo | undefined>, o
     allowAnonymous,
     allowDefaultPublic,
     allowUnregistedUser,
+    allowUnregistedVoice,
     allowUploadImage,
+    allowUploadVoice,
+    canRecordVoice,
     canSubmit,
     canUploadImages,
     characterCount,
     composeAgain,
     cooldownSeconds,
     draft,
+    hasInvalidAttachedVoice,
     hasValidMessageLength,
+    hasVoice,
     identityName,
     imagePreviewUrls,
     isDragging,
@@ -368,15 +433,24 @@ export function useQuestionComposer(target: Ref<ResponseUserInfo | undefined>, o
     isSent,
     isUserLoggedIn,
     isValidEmail,
+    isVoiceAllowedForCurrentTag,
+    isVoiceRecording,
     maxImages,
     maxMessageLength,
     notice,
     pauseMessage,
+    recordedVoice,
     removeImage,
     selectedFiles,
     sendQuestion,
+    setRecordedVoice,
+    showVoiceSection,
     submitDisabledReason,
     token,
     turnstile,
+    voiceAllowedTags,
+    voiceDisabledReason,
+    voiceMaxDurationSeconds,
+    voiceRestrictToTags,
   }
 }

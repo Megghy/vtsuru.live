@@ -8,6 +8,7 @@ import type { ResponseQAInfo, ResponseUserInfo } from '@/api/generated/model'
 import { postApiQaLike } from '@/api/generated/qa/qa'
 import { AVATAR_URL } from '@/shared/config'
 import RichMessageText from '@/shared/components/RichMessageText.vue'
+import VoiceAudioPlayer from '@/shared/components/VoiceAudioPlayer.vue'
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -120,9 +121,20 @@ async function toggleLike() {
     </div>
 
     <RichMessageText
+      v-if="item.question.message?.trim()"
       :text="item.question.message"
       class="mt-2"
       message-class="text-[15px] leading-relaxed"
+    />
+
+    <VoiceAudioPlayer
+      v-if="item.questionVoice?.path"
+      :src="item.questionVoice.path"
+      :duration-seconds="item.questionVoiceDurationSeconds"
+      :transcript="item.questionVoiceTranscript"
+      :transcript-status="item.questionVoiceTranscriptStatus"
+      class="mt-2.5"
+      label="语音留言"
     />
 
     <div
@@ -177,9 +189,19 @@ async function toggleLike() {
         </span>
       </div>
       <RichMessageText
+        v-if="item.answer.message?.trim()"
         :text="item.answer.message"
         class="mt-2"
         message-class="text-sm leading-relaxed"
+      />
+      <VoiceAudioPlayer
+        v-if="item.answerVoice?.path"
+        :src="item.answerVoice.path"
+        :duration-seconds="item.answerVoiceDurationSeconds"
+        :show-transcript="false"
+        compact
+        class="mt-2"
+        label="语音回复"
       />
       <div
         v-if="item.answerImages?.length"

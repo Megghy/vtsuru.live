@@ -13,6 +13,7 @@
     "visual:user-page-theme": "node scripts/capture-user-page-theme-isolation.mjs",
     "typecheck": "bun ./node_modules/typescript-v7/bin/tsc -p tsconfig.typecheck.json --runExternalCode --noEmit",
     "api:gen": "bun scripts/gen-api.mjs",
+    "api:sync": "bun scripts/sync-openapi.mjs",
     "api:check": "bun scripts/check-api-gen.mjs",
     "prepare": "bun -e \"import { existsSync } from 'node:fs'; import { spawnSync } from 'node:child_process'; if (existsSync('.git')) spawnSync('git', ['config', 'core.hooksPath', '.githooks'], { stdio: 'ignore' });\"",
     "test": "vitest run",

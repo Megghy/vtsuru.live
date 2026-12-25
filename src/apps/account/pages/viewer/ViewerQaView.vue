@@ -7,6 +7,7 @@ import { useRouter } from 'vue-router'
 import AccountPageHeader from '@/apps/account/components/AccountPageHeader.vue'
 import QuestionBoxFollowUpComposer from '@/apps/manage/components/question-box/QuestionBoxFollowUpComposer.vue'
 import RichMessageText from '@/shared/components/RichMessageText.vue'
+import VoiceAudioPlayer from '@/shared/components/VoiceAudioPlayer.vue'
 import { MotionContentSwap, PageSkeleton } from '@/shared/motion'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -60,6 +61,7 @@ const filteredThreads = computed(() => {
     const contentMatch = [thread.root, ...thread.followUps].some(
       (item) =>
         item.question?.message?.toLowerCase().includes(kw) ||
+        item.questionVoiceTranscript?.toLowerCase().includes(kw) ||
         item.answer?.message?.toLowerCase().includes(kw) ||
         item.tag?.toLowerCase().includes(kw),
     )
@@ -284,8 +286,19 @@ onMounted(() => {
             </div>
 
             <RichMessageText
+              v-if="entry.question?.message?.trim()"
               :text="entry.question?.message"
               message-class="text-sm text-foreground leading-relaxed"
+            />
+
+            <VoiceAudioPlayer
+              v-if="entry.questionVoice?.path"
+              :src="entry.questionVoice.path"
+              :duration-seconds="entry.questionVoiceDurationSeconds"
+              :transcript="entry.questionVoiceTranscript"
+              :transcript-status="entry.questionVoiceTranscriptStatus"
+              compact
+              label="语音留言"
             />
 
             <div
@@ -328,8 +341,17 @@ onMounted(() => {
                 </SimpleTooltip>
               </div>
               <RichMessageText
+                v-if="entry.answer.message?.trim()"
                 :text="entry.answer.message"
                 message-class="text-xs text-foreground leading-relaxed"
+              />
+              <VoiceAudioPlayer
+                v-if="entry.answerVoice?.path"
+                :src="entry.answerVoice.path"
+                :duration-seconds="entry.answerVoiceDurationSeconds"
+                :show-transcript="false"
+                compact
+                label="语音回复"
               />
               <div
                 v-if="entry.answerImages && entry.answerImages.length > 0"

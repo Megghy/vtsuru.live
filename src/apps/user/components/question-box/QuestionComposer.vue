@@ -7,6 +7,7 @@ import {
   Lock,
   Mail,
   Megaphone,
+  Mic,
   PauseCircle,
   Send,
   X,
@@ -16,6 +17,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import type { ResponseUserInfo } from '@/api/generated/model'
 import CaptchaWidget from '@/domains/auth/CaptchaWidget.vue'
+import VoiceRecorderField from '@/shared/components/VoiceRecorderField.vue'
 import { AVATAR_URL } from '@/shared/config'
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar'
 import { Button } from '@/shared/ui/button'
@@ -49,13 +51,17 @@ const {
   allowAnonymous,
   allowDefaultPublic,
   allowUnregistedUser,
+  allowUploadVoice,
+  canRecordVoice,
   canSubmit,
   canUploadImages,
   characterCount,
   composeAgain,
   cooldownSeconds,
   draft,
+  hasInvalidAttachedVoice,
   hasValidMessageLength,
+  hasVoice,
   identityName,
   imagePreviewUrls,
   isDragging,
@@ -67,6 +73,7 @@ const {
   isSent,
   isUserLoggedIn,
   isValidEmail,
+  isVoiceRecording,
   maxImages,
   maxMessageLength,
   notice,
@@ -74,10 +81,22 @@ const {
   removeImage,
   selectedFiles,
   sendQuestion,
+  setRecordedVoice,
+  showVoiceSection,
   submitDisabledReason,
   token,
   turnstile,
+  voiceAllowedTags,
+  voiceDisabledReason,
+  voiceMaxDurationSeconds,
+  voiceRestrictToTags,
 } = composer
+
+const voiceRecorderRef = ref<InstanceType<typeof VoiceRecorderField>>()
+
+function isVoiceTag(tag: string) {
+  return allowUploadVoice.value && voiceRestrictToTags.value && voiceAllowedTags.value.includes(tag)
+}
 
 const headerKicker = computed(() => {
   if (isPaused.value) return '暂停收件'
@@ -156,6 +175,7 @@ function handleDrop(event: DragEvent) {
 async function submit() {
   try {
     await sendQuestion()
+    voiceRecorderRef.value?.clear()
     message.success('已送达')
   } catch (error) {
     message.error(error instanceof Error ? error.message : '提交失败')
@@ -332,11 +352,15 @@ async function submit() {
                 :key="tag"
                 variant="outline"
                 size="xs"
-                class="topic-chip rounded-full font-normal"
+                class="topic-chip rounded-full font-normal gap-1"
                 :class="{ 'is-active': draft.tag === tag }"
                 :aria-pressed="draft.tag === tag"
                 @click="draft = { ...draft, tag: draft.tag === tag ? null : tag }"
               >
+                <Mic
+                  v-if="isVoiceTag(tag)"
+                  class="size-3 opacity-75"
+                />
                 {{ tag }}
               </Button>
             </div>
@@ -356,7 +380,7 @@ async function submit() {
             class="message-input min-h-[140px] resize-y border-0 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 rounded-none"
             :disabled="isSelf"
             :maxlength="maxMessageLength"
-            placeholder="写下你想说的话..."
+            :placeholder="canRecordVoice ? '写下你想说的话，或直接录制语音...' : '写下你想说的话...'"
             @paste="handlePaste"
           />
           <div class="editor-footer">
@@ -366,11 +390,34 @@ async function submit() {
             </span>
             <span
               class="tabular-nums"
-              :class="{ 'is-invalid': (characterCount > 0 && !hasValidMessageLength) || isMessageTooLong }"
+              :class="{ 'is-invalid': (!hasVoice && characterCount > 0 && !hasValidMessageLength) || isMessageTooLong }"
             >
-              {{ isMessageTooLong ? '已超出字数限制 · ' : characterCount > 0 && !hasValidMessageLength ? '至少 3 个字 · ' : '' }}{{ characterCount }} / {{ maxMessageLength }}
+              {{ isMessageTooLong ? '已超出字数限制 · ' : !hasVoice && characterCount > 0 && !hasValidMessageLength ? '至少 3 个字 · ' : '' }}{{ characterCount }} / {{ maxMessageLength }}
             </span>
           </div>
+        </div>
+
+        <div
+          v-if="showVoiceSection"
+          class="space-y-1.5"
+        >
+          <VoiceRecorderField
+            ref="voiceRecorderRef"
+            :max-duration-seconds="voiceMaxDurationSeconds"
+            :disabled="!canRecordVoice || isSending"
+            :remove-disabled="isSending"
+            :disabled-reason="voiceDisabledReason"
+            label="录制语音留言"
+            @change="setRecordedVoice"
+            @recording-change="(recording) => (isVoiceRecording = recording)"
+            @error="(msg) => message.error(msg)"
+          />
+          <p
+            v-if="hasInvalidAttachedVoice"
+            class="text-xs text-destructive m-0"
+          >
+            {{ voiceDisabledReason }}，请切换回允许的话题或移除已录语音后再提交。
+          </p>
         </div>
 
         <div
@@ -561,7 +608,7 @@ async function submit() {
               :loading="isSending"
               @click="submit"
             >
-              {{ selectedFiles.length && isSending ? '正在上传' : '送出留言' }}
+              {{ (selectedFiles.length || hasVoice) && isSending ? '正在上传' : '送出留言' }}
               <Send class="size-4" />
             </Button>
           </div>

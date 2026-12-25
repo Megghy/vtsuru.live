@@ -2,8 +2,11 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
 
-import { DEFAULT_PNGTUBER_RUNTIME, DEFAULT_PNGTUBER_STATE } from '@/domains/pngtuber/types'
+import { createExpression, DEFAULT_PNGTUBER_RUNTIME, DEFAULT_PNGTUBER_STATE } from '@/domains/pngtuber/types'
+import { PNGTUBER_UI_MODE_STORAGE_KEY } from '@/domains/pngtuber/uiMode'
 
+import PngtuberExpressions from './PngtuberExpressions.vue'
+import PngtuberInputSettings from './PngtuberInputSettings.vue'
 import PngtuberObsPage from './PngtuberObsPage.vue'
 import PngtuberViewer from './PngtuberViewer.vue'
 import { usePngtuberHotkeys } from './usePngtuberHotkeys'
@@ -53,6 +56,7 @@ Object.assign(stubs, {
 })
 let wrapper: ReturnType<typeof mount> | undefined
 beforeEach(() => {
+  window.localStorage.removeItem(PNGTUBER_UI_MODE_STORAGE_KEY)
   mocks.account = ref({ id: 12 })
   mocks.route = { query: {} }
   mocks.bridge = {
@@ -162,6 +166,111 @@ describe('PNGTuber Viewer integration', () => {
     expect(wrapper.find('.pngtuber-page').classes()).toContain('is-manage')
     expect(wrapper.find('[data-test="manage-page-header"]').text()).toBe('PNGtuber')
     expect(wrapper.text()).not.toContain('返回')
+  })
+  it('defaults to simple mode for basic config and stays in simple mode during edits', async () => {
+    ready()
+    wrapper = mount(PngtuberViewer, { global: { stubs } })
+    await flushPromises()
+    expect(wrapper.findComponent({ name: 'PngtuberExpressions' }).props('advanced')).toBe(false)
+    expect(wrapper.findComponent({ name: 'PngtuberAppearance' }).props('advanced')).toBe(false)
+
+    mocks.bridge.state.value = { ...structuredClone(DEFAULT_PNGTUBER_STATE), threshold: 30, shoutThreshold: 85 }
+    await flushPromises()
+    expect(wrapper.findComponent({ name: 'PngtuberExpressions' }).props('advanced')).toBe(false)
+  })
+  it('auto-switches to advanced on initial load when existing config uses advanced features', async () => {
+    const advancedState = structuredClone(DEFAULT_PNGTUBER_STATE)
+    advancedState.expressions.push(createExpression('开心', 'happy'))
+    mocks.bridge.state.value = advancedState
+    mocks.bridge.isReady.value = true
+    wrapper = mount(PngtuberViewer, { global: { stubs } })
+    await flushPromises()
+    expect(wrapper.findComponent({ name: 'PngtuberExpressions' }).props('advanced')).toBe(true)
+    expect(wrapper.findComponent({ name: 'PngtuberAppearance' }).props('advanced')).toBe(true)
+  })
+  it('keeps end-away button available in simple mode while away is active', async () => {
+    ready()
+    mocks.live.runtime.value = { ...DEFAULT_PNGTUBER_RUNTIME, away: true }
+    wrapper = mount(PngtuberViewer, {
+      global: {
+        stubs: {
+          ...stubs,
+          Button: { template: '<button><slot/></button>' },
+        },
+      },
+    })
+    await flushPromises()
+    expect(wrapper.text()).toContain('结束暂离')
+  })
+  it('preserves custom closeThreshold and restores default shoutThreshold when editing threshold in simple mode', async () => {
+    const customState = { ...structuredClone(DEFAULT_PNGTUBER_STATE), threshold: 30, closeThreshold: 5 }
+    wrapper = mount(PngtuberInputSettings, {
+      props: { state: customState, disabled: false, advanced: false },
+      global: {
+        stubs: {
+          Alert: { template: '<div><slot/></div>' },
+          AlertDescription: { template: '<div><slot/></div>' },
+          Select: { template: '<div><slot/></div>' },
+          SelectTrigger: { template: '<div><slot/></div>' },
+          SelectValue: true,
+          SelectContent: { template: '<div><slot/></div>' },
+          SelectItem: { template: '<div><slot/></div>' },
+          SettingRow: true,
+          FormField: {
+            name: 'FormField',
+            props: ['label', 'type'],
+            emits: ['change'],
+            template: '<div data-test="field">{{ label }}</div>',
+          },
+        },
+      },
+    })
+    const field = wrapper.findAllComponents({ name: 'FormField' }).find((c) => c.props('label') === '开口阈值')
+    field?.vm.$emit('change', 40)
+    expect(wrapper.emitted('change')?.[0]?.[0]).toEqual({ threshold: 40, shoutThreshold: 75 })
+
+    await wrapper.setProps({
+      state: { ...structuredClone(DEFAULT_PNGTUBER_STATE), threshold: 85, closeThreshold: 60, shoutThreshold: 85 },
+    })
+    field?.vm.$emit('change', 30)
+    expect(wrapper.emitted('change')?.[1]?.[0]).toEqual({ threshold: 30, closeThreshold: 21, shoutThreshold: 75 })
+  })
+  it('respects explicit stored ui mode even when advanced config is present', async () => {
+    window.localStorage.setItem(PNGTUBER_UI_MODE_STORAGE_KEY, 'simple')
+    const advancedState = structuredClone(DEFAULT_PNGTUBER_STATE)
+    advancedState.canvasWidth = 800
+    mocks.bridge.state.value = advancedState
+    mocks.bridge.isReady.value = true
+    wrapper = mount(PngtuberViewer, { global: { stubs } })
+    await flushPromises()
+    expect(wrapper.findComponent({ name: 'PngtuberExpressions' }).props('advanced')).toBe(false)
+  })
+  it('shows blink image slots in simple mode only when auto blink is enabled', async () => {
+    const state = structuredClone(DEFAULT_PNGTUBER_STATE)
+    state.blinkEnabled = false
+    wrapper = mount(PngtuberExpressions, {
+      props: { state, disabled: false, controlDisabled: false, advanced: false },
+      global: {
+        stubs: {
+          Card: { template: '<div><slot/></div>' },
+          CardHeader: { template: '<div><slot/></div>' },
+          CardTitle: { template: '<div><slot/></div>' },
+          CardContent: { template: '<div><slot/></div>' },
+          PngtuberImageSlot: { props: ['label'], template: '<div data-test="slot">{{ label }}</div>' },
+          SettingRow: { props: ['title'], template: '<div data-test="setting-row">{{ title }}</div>' },
+          Button: true,
+        },
+      },
+    })
+    expect(wrapper.findAll('[data-test="slot"]').map((n) => n.text())).toEqual(['静止 / 睁眼', '说话 / 睁眼'])
+
+    await wrapper.setProps({ state: { ...state, blinkEnabled: true } })
+    expect(wrapper.findAll('[data-test="slot"]').map((n) => n.text())).toEqual([
+      '静止 / 睁眼',
+      '说话 / 睁眼',
+      '静止 / 闭眼',
+      '说话 / 闭眼',
+    ])
   })
   it('OBS mounts independent auto-start capture only in microphone mode', async () => {
     ready('controller')

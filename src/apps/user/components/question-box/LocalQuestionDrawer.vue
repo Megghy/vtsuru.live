@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { formatDistanceToNow } from 'date-fns'
 import { zhCN } from 'date-fns/locale'
-import { History, Image as ImageIcon, Lock, Trash2 } from 'lucide-vue-next'
+import { History, Image as ImageIcon, Lock, Mic, Trash2 } from 'lucide-vue-next'
 
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -65,7 +65,7 @@ function formatRelativeTime(time: number) {
               <span class="text-[11px] tabular-nums">{{ formatRelativeTime(item.sendAt) }}</span>
             </div>
             <p class="text-xs text-foreground leading-relaxed whitespace-pre-wrap break-words pr-6 m-0">
-              {{ item.message }}
+              {{ item.message || (item.hasVoice ? '[语音留言]' : '') }}
             </p>
             <div class="history-tags flex items-center gap-2 text-xs flex-wrap">
               <Badge
@@ -75,6 +75,13 @@ function formatRelativeTime(time: number) {
               >
                 #{{ item.tag }}
               </Badge>
+              <span
+                v-if="item.hasVoice"
+                class="inline-flex items-center gap-1 text-[11px] text-muted-foreground"
+              >
+                <Mic class="size-3" />
+                包含语音
+              </span>
               <span
                 v-if="item.hasImage"
                 class="inline-flex items-center gap-1 text-[11px] text-muted-foreground"

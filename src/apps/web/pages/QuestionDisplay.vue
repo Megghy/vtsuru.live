@@ -5,6 +5,8 @@ import {
   ArrowRight,
   Check,
   Copy,
+  FileText,
+  Headphones,
   Heart,
   Image as ImageIcon,
   MessageSquareReply,
@@ -14,7 +16,9 @@ import {
   PanelRightClose,
   Save,
   Shuffle,
+  Square,
   Undo2,
+  Volume2,
   X,
 } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, toRaw, watch } from 'vue'
@@ -27,7 +31,9 @@ import QuestionDisplayQueue from '@/apps/web/components/question-display/Questio
 import QuestionDisplayStylePanel from '@/apps/web/components/question-display/QuestionDisplayStylePanel.vue'
 import ExtractedLinksBar from '@/shared/components/ExtractedLinksBar.vue'
 import QuestionDisplayCard from '@/shared/components/QuestionDisplayCard.vue'
+import { formatVoiceDuration } from '@/shared/composables/useVoiceRecorder'
 import { extractMessageLinks } from '@/shared/utils/messageLinks'
+import type { QaVoicePlaybackPayload, QaVoiceRole } from '@/shared/questionVoice'
 import { useUnsavedChangesGuard } from '@/shared/composables/useUnsavedChangesGuard'
 import { CURRENT_HOST } from '@/shared/config'
 import { buildObsSourceUrl } from '@/shared/obs/obsUrl'
@@ -91,6 +97,12 @@ const playlistIds = usePersistedStorage<number[]>('Settings.QuestionDisplay.Play
 
 // 同步到 OBS 的当前打开大图索引
 const activeImageIndex = ref<number | null>(null)
+// 当前推送给 OBS 播放的语音状态 & 本地试听状态
+const obsPlayingVoiceRole = ref<QaVoiceRole | null>(null)
+const localPreviewAudioRef = ref<HTMLAudioElement>()
+const localPlayingVoiceRole = ref<QaVoiceRole | null>(null)
+let obsVoiceTimeout: number | undefined
+let obsVoiceOpSeq = 0
 
 const obsUrl = computed(() =>
   buildObsSourceUrl({
@@ -137,7 +149,9 @@ const filteredQuestions = computed(() => {
       (!onlyUnread.value || !item.isReaded) &&
       (!onlyUnreplied.value || !item.answer) &&
       (!displayTag.value || item.tag === displayTag.value) &&
-      (!keyword || item.question?.message?.toLowerCase().includes(keyword)),
+      (!keyword ||
+        item.question?.message?.toLowerCase().includes(keyword) ||
+        item.questionVoiceTranscript?.toLowerCase().includes(keyword)),
   )
 
   if (onlyPlaylist.value) {
@@ -157,6 +171,10 @@ const filteredQuestions = computed(() => {
 const currentImages = computed(() =>
   (questionBox.displayQuestion?.questionImages ?? []).filter((img) => Boolean(img?.path)),
 )
+const currentQuestionVoice = computed(() => questionBox.displayQuestion?.questionVoice ?? null)
+const currentQuestionVoiceDuration = computed(() => questionBox.displayQuestion?.questionVoiceDurationSeconds ?? null)
+const currentQuestionVoiceTranscript = computed(() => questionBox.displayQuestion?.questionVoiceTranscript?.trim() || '')
+const currentQuestionVoiceTranscriptStatus = computed(() => questionBox.displayQuestion?.questionVoiceTranscriptStatus ?? null)
 const currentQuestionLinks = computed(() =>
   extractMessageLinks(questionBox.displayQuestion?.question?.message),
 )
@@ -197,6 +215,112 @@ function setActiveImagePreview(index: number | null) {
   broadcastImagePreview(index)
 }
 
+function clearObsVoiceTimer() {
+  if (obsVoiceTimeout !== undefined) {
+    window.clearTimeout(obsVoiceTimeout)
+    obsVoiceTimeout = undefined
+  }
+}
+
+async function broadcastVoicePlayback(payload: QaVoicePlaybackPayload): Promise<boolean> {
+  if (!qaTopic.value) return false
+  try {
+    await publishQaEvent('VoicePlayback', payload)
+    return true
+  } catch (error) {
+    console.warn('[QuestionDisplay] 语音播放同步发送失败', error)
+    return false
+  }
+}
+
+function stopLocalVoicePreview() {
+  const el = localPreviewAudioRef.value
+  if (el) {
+    el.pause()
+    el.currentTime = 0
+  }
+  localPlayingVoiceRole.value = null
+}
+
+function toggleLocalVoicePreview(role: QaVoiceRole = 'question') {
+  const q = questionBox.displayQuestion
+  const url = role === 'answer' ? q?.answerVoice?.path : q?.questionVoice?.path
+  const el = localPreviewAudioRef.value
+  if (!url || !el) return
+  if (localPlayingVoiceRole.value === role) {
+    stopLocalVoicePreview()
+    return
+  }
+  el.pause()
+  el.src = url
+  el.currentTime = 0
+  localPlayingVoiceRole.value = role
+  void el.play().catch(() => {
+    localPlayingVoiceRole.value = null
+    toast.error('本地试听失败')
+  })
+}
+
+async function stopObsVoicePlayback(notify = true, forceClear = true) {
+  const prevRole = obsPlayingVoiceRole.value
+  const op = ++obsVoiceOpSeq
+  clearObsVoiceTimer()
+  if (forceClear) {
+    obsPlayingVoiceRole.value = null
+  }
+  if (!notify || prevRole === null) {
+    obsPlayingVoiceRole.value = null
+    return
+  }
+  const ok = await broadcastVoicePlayback({
+    questionId: questionBox.displayQuestion?.id ?? null,
+    role: prevRole,
+    action: 'stop',
+    nonce: Date.now(),
+  })
+  if (op !== obsVoiceOpSeq) return
+  if (ok || forceClear) {
+    obsPlayingVoiceRole.value = null
+  } else {
+    toast.error('OBS 语音停止指令发送失败，请重试')
+  }
+}
+
+async function toggleObsVoicePlayback(role: QaVoiceRole = 'question') {
+  const q = questionBox.displayQuestion
+  if (!q) return
+  const voice = role === 'answer' ? q.answerVoice : q.questionVoice
+  if (!voice?.path) return
+  if (obsPlayingVoiceRole.value === role) {
+    await stopObsVoicePlayback(true, false)
+    return
+  }
+  // 推送 OBS 播放时自动停掉本地试听，避免双声道重叠
+  stopLocalVoicePreview()
+  clearObsVoiceTimer()
+  const op = ++obsVoiceOpSeq
+  obsPlayingVoiceRole.value = role
+  const ok = await broadcastVoicePlayback({
+    questionId: q.id,
+    role,
+    action: 'play',
+    nonce: Date.now(),
+  })
+  if (op !== obsVoiceOpSeq) return
+  if (!ok) {
+    obsPlayingVoiceRole.value = null
+    toast.error('OBS 语音同步发送失败，请确认通道已连接')
+    return
+  }
+  const dur = role === 'answer' ? q.answerVoiceDurationSeconds : q.questionVoiceDurationSeconds
+  const autoResetMs = ((dur && dur > 0 ? dur : 60) + 5) * 1000
+  obsVoiceTimeout = window.setTimeout(() => {
+    if (op === obsVoiceOpSeq) {
+      obsPlayingVoiceRole.value = null
+    }
+  }, autoResetMs)
+}
+
 watch(
   () => questionBox.displayQuestion?.id,
   () => {
@@ -204,6 +328,8 @@ watch(
       activeImageIndex.value = null
       broadcastImagePreview(null)
     }
+    stopLocalVoicePreview()
+    stopObsVoicePlayback(true)
   },
 )
 
@@ -536,6 +662,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   clearAutoSaveTimer()
+  stopLocalVoicePreview()
+  stopObsVoicePlayback(true)
   window.removeEventListener('keydown', handleKeydown)
   stopPreviewResize()
 })
@@ -615,6 +743,48 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="stage-toolbar-actions flex items-center gap-1.5 flex-wrap">
+            <!-- 语音留言本地试听 & OBS 手动播控 -->
+            <div
+              v-if="currentQuestionVoice?.path"
+              class="flex items-center gap-1"
+            >
+              <Button
+                size="xs"
+                :variant="localPlayingVoiceRole === 'question' ? 'secondary' : 'outline'"
+                class="gap-1"
+                @click="toggleLocalVoicePreview('question')"
+              >
+                <Square
+                  v-if="localPlayingVoiceRole === 'question'"
+                  class="size-3 fill-current"
+                />
+                <Headphones
+                  v-else
+                  class="size-3.5"
+                />
+                {{ localPlayingVoiceRole === 'question' ? '停止试听' : '本地试听' }}
+                <span class="font-mono tabular-nums opacity-80">
+                  {{ formatVoiceDuration(currentQuestionVoiceDuration) }}
+                </span>
+              </Button>
+              <Button
+                size="xs"
+                :variant="obsPlayingVoiceRole === 'question' ? 'destructive' : 'default'"
+                class="gap-1"
+                @click="toggleObsVoicePlayback('question')"
+              >
+                <Square
+                  v-if="obsPlayingVoiceRole === 'question'"
+                  class="size-3 fill-current"
+                />
+                <Volume2
+                  v-else
+                  class="size-3.5"
+                />
+                {{ obsPlayingVoiceRole === 'question' ? '停止 OBS 语音' : 'OBS 播放语音' }}
+              </Button>
+            </div>
+
             <!-- 图片同步放大提示与快捷切换 -->
             <div
               v-if="currentImages.length > 0"
@@ -702,8 +872,11 @@ onBeforeUnmount(() => {
                 :show-scrollbar="showPreviewScrollbar"
                 :interactive-images="true"
                 :active-image-index="activeImageIndex"
+                :interactive-voice="true"
+                :playing-voice-role="obsPlayingVoiceRole"
                 @scroll="syncScroll"
                 @image-preview-change="setActiveImagePreview"
+                @voice-toggle="toggleObsVoicePlayback"
               />
             </div>
             <Tooltip>
@@ -718,6 +891,27 @@ onBeforeUnmount(() => {
               <TooltipContent>拖动调整 OBS 画布大小</TooltipContent>
             </Tooltip>
           </div>
+        </div>
+
+        <audio
+          ref="localPreviewAudioRef"
+          class="hidden"
+          preload="none"
+          @ended="localPlayingVoiceRole = null"
+          @error="localPlayingVoiceRole = null"
+        />
+
+        <div
+          v-if="currentQuestionVoice?.path && (currentQuestionVoiceTranscript || currentQuestionVoiceTranscriptStatus === 'pending')"
+          class="flex items-start gap-2 px-3 py-2 bg-card/85 border-t border-border/80 text-xs"
+        >
+          <span class="inline-flex items-center gap-1 text-[11px] text-muted-foreground shrink-0 mt-0.5">
+            <FileText class="size-3.5" />
+            语音转写（仅本地预览）：
+          </span>
+          <span class="text-foreground/90 leading-relaxed min-w-0 break-words">
+            {{ currentQuestionVoiceTranscript || '转写中...' }}
+          </span>
         </div>
 
         <div

@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import { ImagePlus, X } from 'lucide-vue-next'
-import { onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
-import type { ResponseQAInfo } from '@/api/generated/model'
+import type { ResponseQAInfo, ResponseUserInfoExtra } from '@/api/generated/model'
 import { postApiQaSend } from '@/api/generated/qa/qa'
+import { getApiUserInfo } from '@/api/generated/user/user'
 import CaptchaWidget from '@/domains/auth/CaptchaWidget.vue'
+import { useBiliAuth } from '@/domains/auth/useBiliAuth'
+import VoiceRecorderField from '@/shared/components/VoiceRecorderField.vue'
 import { refreshCaptcha, requestWithCaptchaRetry, type CaptchaHandle } from '@/shared/captcha'
+import type { RecordedVoice } from '@/shared/composables/useVoiceRecorder'
+import { isVoiceAllowedForTag, normalizeVoiceMaxDuration } from '@/shared/questionVoice'
 import { Button } from '@/shared/ui/button'
 import { Textarea } from '@/shared/ui/textarea'
 import { useMessage } from '@/shared/utils'
@@ -22,12 +27,49 @@ const props = defineProps<{ root: ResponseQAInfo }>()
 const emit = defineEmits<{ (e: 'sent'): void }>()
 
 const message = useMessage()
+const biliAuth = useBiliAuth()
 const content = ref('')
 const token = ref('')
 const turnstile = ref<CaptchaHandle>()
 const isSending = ref(false)
 const pendingImages = ref<PendingImage[]>([])
+const pendingVoice = ref<RecordedVoice | null>(null)
+const isVoiceRecording = ref(false)
+const voiceRecorderRef = ref<InstanceType<typeof VoiceRecorderField>>()
 const fileInputRef = ref<HTMLInputElement>()
+const targetExtra = ref<ResponseUserInfoExtra | null>(null)
+
+const allowVoiceForThread = computed(() => {
+  if (!targetExtra.value) return false
+  return isVoiceAllowedForTag({
+    allowVoiceUpload: Boolean(targetExtra.value.allowQuestionBoxUploadVoice),
+    voiceRestrictToTags: Boolean(targetExtra.value.questionBoxVoiceRestrictToTags),
+    voiceAllowedTags: targetExtra.value.questionBoxVoiceAllowedTags,
+    selectedTag: props.root.tag,
+  })
+})
+const voiceMaxDuration = computed(() =>
+  normalizeVoiceMaxDuration(targetExtra.value?.questionBoxVoiceMaxDurationSeconds),
+)
+const canSendFollowUp = computed(
+  () =>
+    !isSending.value &&
+    !isVoiceRecording.value &&
+    Boolean(token.value) &&
+    Boolean(content.value.trim() || pendingVoice.value),
+)
+
+onMounted(async () => {
+  if (!props.root.target?.id) return
+  try {
+    const res = await getApiUserInfo({ id: String(props.root.target.id) })
+    if (res.code === 200 && res.data?.extra) {
+      targetExtra.value = res.data.extra
+    }
+  } catch {
+    // 加载失败时保持仅图文追问，不阻塞追问流程
+  }
+})
 
 function revokeImages() {
   for (const item of pendingImages.value) {
@@ -77,29 +119,42 @@ function removeImage(index: number) {
 
 async function send() {
   const text = content.value.trim()
-  if (!text || !token.value || isSending.value) return
+  if (!canSendFollowUp.value) return
   isSending.value = true
   try {
+    const voicePayload = pendingVoice.value
     const response = await requestWithCaptchaRetry({
       getToken: () => token.value,
       refresh: () => refreshCaptcha(turnstile.value),
-      request: async (captchaToken) =>
-        postApiQaSend(
+      request: async (captchaToken) => {
+        const headers: Record<string, string> = { Turnstile: captchaToken }
+        if (biliAuth.isAuthed) {
+          const authHeaders = await biliAuth.getBiliAuthHeaders()
+          for (const [k, v] of authHeaders) {
+            headers[k] = v
+          }
+        }
+        return postApiQaSend(
           {
             data: JSON.stringify({
               Target: props.root.target.id,
               IsAnonymous: props.root.isAnonymous,
               Message: text,
               ThreadRootId: props.root.id,
+              VoiceDurationSeconds: voicePayload?.durationSeconds,
             }),
             files: pendingImages.value.length ? (pendingImages.value.map((p) => p.file) as any) : undefined,
+            voice: voicePayload?.file,
           },
-          { headers: { Turnstile: captchaToken } },
-        ) as any,
+          { headers },
+        ) as any
+      },
     })
     if (response.code !== 200) throw new Error(response.message)
     content.value = ''
     revokeImages()
+    pendingVoice.value = null
+    voiceRecorderRef.value?.clear()
     message.success('追问已发送')
     emit('sent')
   } catch (err) {
@@ -117,10 +172,23 @@ onBeforeUnmount(revokeImages)
   <div class="space-y-2">
     <Textarea
       v-model="content"
-      placeholder="继续追问（支持粘贴图片）..."
+      :placeholder="allowVoiceForThread ? '继续追问（支持录制语音或粘贴图片）...' : '继续追问（支持粘贴图片）...'"
       maxlength="10000"
       :rows="2"
       @paste="onPaste"
+    />
+
+    <VoiceRecorderField
+      v-if="allowVoiceForThread"
+      ref="voiceRecorderRef"
+      :max-duration-seconds="voiceMaxDuration"
+      :disabled="isSending"
+      :remove-disabled="isSending"
+      compact
+      label="录制语音追问"
+      @change="(voice) => (pendingVoice = voice)"
+      @recording-change="(recording) => (isVoiceRecording = recording)"
+      @error="(msg) => message.error(msg)"
     />
 
     <div
@@ -176,7 +244,7 @@ onBeforeUnmount(revokeImages)
       </div>
 
       <Button
-        :disabled="!content.trim() || !token || isSending"
+        :disabled="!canSendFollowUp"
         :loading="isSending"
         @click="send"
       >

@@ -16,6 +16,12 @@ import { normalizePngtuberState } from '@/domains/pngtuber/normalize'
 import PngtuberCollabCard from '@/domains/pngtuber/PngtuberCollabCard.vue'
 import { DEFAULT_PNGTUBER_STATE } from '@/domains/pngtuber/types'
 import type { PngtuberExpression, PngtuberRuntime, PngtuberState } from '@/domains/pngtuber/types'
+import {
+  hasAdvancedPngtuberConfig,
+  readStoredPngtuberUiMode,
+  writeStoredPngtuberUiMode,
+  type PngtuberUiMode,
+} from '@/domains/pngtuber/uiMode'
 import { usePngtuberCollab } from '@/domains/pngtuber/usePngtuberCollab'
 import { usePngtuberDebugger } from '@/domains/pngtuber/usePngtuberDebugger'
 import { usePngtuberRuntime } from '@/domains/pngtuber/usePngtuberRuntime'
@@ -27,6 +33,7 @@ import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Slider } from '@/shared/ui/slider'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
+import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { getUserErrorMessage } from '@/shared/utils'
 
 import PngtuberAppearance from './PngtuberAppearance.vue'
@@ -122,6 +129,18 @@ const localVolume = ref(0)
 const localSpeaking = ref(false)
 const localInput = computed(() => ['microphone', 'controller'].includes(state.value.inputMode))
 
+const storedUiMode = readStoredPngtuberUiMode()
+const userSelectedUiMode = ref(storedUiMode !== null)
+const uiMode = ref<PngtuberUiMode>(storedUiMode ?? 'simple')
+const isAdvanced = computed(() => uiMode.value === 'advanced')
+
+function setUiMode(value: unknown) {
+  if (value !== 'simple' && value !== 'advanced') return
+  userSelectedUiMode.value = true
+  uiMode.value = value
+  writeStoredPngtuberUiMode(value)
+}
+
 // Visual accessory placement state
 const editAccessoriesMode = ref(false)
 const editingExpressionId = ref('')
@@ -140,6 +159,25 @@ const {
   setSimulatedVolume,
   toggleAutoWave,
 } = usePngtuberDebugger()
+
+const autoDetectedSessions = new Set<string>()
+watch(
+  [isReady, session, normalized],
+  () => {
+    if (userSelectedUiMode.value || !isReady.value || normalized.value.error) return
+    if (autoDetectedSessions.has(session.value)) return
+    autoDetectedSessions.add(session.value)
+    uiMode.value = hasAdvancedPngtuberConfig(state.value, channel.value) ? 'advanced' : 'simple'
+  },
+  { immediate: true },
+)
+
+watch(isAdvanced, (advanced) => {
+  if (advanced) return
+  editAccessoriesMode.value = false
+  selectedAccessoryId.value = ''
+  if (isSimulating.value) toggleSingleSimulation()
+})
 
 const previewVolume = computed(() => {
   if (isSimulating.value) return simulatedVolume.value
@@ -326,6 +364,9 @@ async function importPackage(event: Event) {
     )
     if (owner !== session.value) throw new Error('频道或登录用户已变化，请重新导入')
     await setState(validated)
+    if (!userSelectedUiMode.value) {
+      uiMode.value = hasAdvancedPngtuberConfig(validated, channel.value) ? 'advanced' : 'simple'
+    }
     if (!lastSyncError.value) toast.success('模型包已导入')
   } catch (error) {
     failed(error)
@@ -402,16 +443,44 @@ function handleUpdateAccessoryFromCanvas(payload: { id: string; x?: number; y?: 
     <ManagePageHeader
       v-if="isManagePage"
       title="PNGtuber"
-    />
-    <Button
-      v-if="showInlineBack"
-      variant="ghost"
-      class="w-fit gap-1.5"
-      @click="goBack"
     >
-      <ArrowLeft class="size-4" />
-      返回
-    </Button>
+      <template #actions>
+        <ToggleGroup
+          type="single"
+          :model-value="uiMode"
+          @update:model-value="setUiMode"
+        >
+          <ToggleGroupItem value="simple">简洁</ToggleGroupItem>
+          <ToggleGroupItem value="advanced">高级</ToggleGroupItem>
+        </ToggleGroup>
+      </template>
+    </ManagePageHeader>
+    <div
+      v-else
+      class="flex items-center justify-between gap-2 flex-wrap"
+    >
+      <Button
+        v-if="showInlineBack"
+        variant="ghost"
+        class="w-fit gap-1.5"
+        @click="goBack"
+      >
+        <ArrowLeft class="size-4" />
+        返回
+      </Button>
+      <div
+        v-else
+        class="flex-1"
+      />
+      <ToggleGroup
+        type="single"
+        :model-value="uiMode"
+        @update:model-value="setUiMode"
+      >
+        <ToggleGroupItem value="simple">简洁</ToggleGroupItem>
+        <ToggleGroupItem value="advanced">高级</ToggleGroupItem>
+      </ToggleGroup>
+    </div>
 
     <div class="flex flex-col gap-3">
       <Alert
@@ -456,6 +525,7 @@ function handleUpdateAccessoryFromCanvas(payload: { id: string; x?: number; y?: 
               <PngtuberInputSettings
                 :state="state"
                 :disabled="!writable || busy"
+                :advanced="isAdvanced"
                 @change="patch"
               />
               <PngtuberMicrophone
@@ -464,6 +534,7 @@ function handleUpdateAccessoryFromCanvas(payload: { id: string; x?: number; y?: 
                 :state="state"
                 :muted="runtime.muted || runtime.away"
                 :disabled="!writable || busy"
+                :advanced="isAdvanced"
                 @sample="sample"
                 @change="patch"
                 @error="failed"
@@ -477,6 +548,7 @@ function handleUpdateAccessoryFromCanvas(payload: { id: string; x?: number; y?: 
             :disabled="!writable || busy"
             :control-disabled="controlDisabled"
             :selected-accessory-id="selectedAccessoryId"
+            :advanced="isAdvanced"
             @change="patch"
             @activate="activate"
             @select-expression="editingExpressionId = $event"
@@ -486,6 +558,7 @@ function handleUpdateAccessoryFromCanvas(payload: { id: string; x?: number; y?: 
           <PngtuberAppearance
             :state="state"
             :disabled="!writable || busy"
+            :advanced="isAdvanced"
             @change="patch"
           />
         </div>
@@ -494,7 +567,10 @@ function handleUpdateAccessoryFromCanvas(payload: { id: string; x?: number; y?: 
           <Card>
             <CardHeader class="pb-3 flex flex-row items-center justify-between gap-2 flex-wrap">
               <CardTitle>实时预览</CardTitle>
-              <div class="flex items-center gap-1.5">
+              <div
+                v-if="isAdvanced"
+                class="flex items-center gap-1.5"
+              >
                 <Button
                   variant="ghost"
                   size="xs"
@@ -677,6 +753,7 @@ function handleUpdateAccessoryFromCanvas(payload: { id: string; x?: number; y?: 
                   {{ (isSimulating ? simulatedMuted : runtime.muted) ? '取消静音' : '静音' }}
                 </Button>
                 <Button
+                  v-if="isAdvanced || runtime.away || (isSimulating && simulatedAway)"
                   variant="outline"
                   :disabled="controlDisabled && !isSimulating"
                   @click="isSimulating ? (simulatedAway = !simulatedAway) : control({ away: !runtime.away })"
@@ -684,6 +761,7 @@ function handleUpdateAccessoryFromCanvas(payload: { id: string; x?: number; y?: 
                   {{ (isSimulating ? simulatedAway : runtime.away) ? '结束暂离' : '暂离' }}
                 </Button>
                 <Button
+                  v-if="isAdvanced"
                   variant="outline"
                   :disabled="controlDisabled && !isSimulating"
                   @click="isSimulating ? (simulatedExpressionId = '') : control({ expressionId: '' })"
@@ -711,6 +789,7 @@ function handleUpdateAccessoryFromCanvas(payload: { id: string; x?: number; y?: 
               <Card>
                 <CardContent class="space-y-3">
                   <ObsChannelSwitcher
+                    v-if="isAdvanced"
                     v-model="channelDraft"
                     :disabled="busy"
                     input-class="flex-1"
@@ -750,30 +829,37 @@ function handleUpdateAccessoryFromCanvas(payload: { id: string; x?: number; y?: 
                     >
                       预览画面
                     </Button>
-                    <Button
-                      v-if="obsUrl"
-                      variant="outline"
-                      as-child
-                    >
-                      <a
-                        :href="`${obsUrl}&debug=1`"
-                        target="_blank"
-                        rel="noopener"
+                    <template v-if="isAdvanced">
+                      <Button
+                        v-if="obsUrl"
+                        variant="outline"
+                        as-child
+                      >
+                        <a
+                          :href="`${obsUrl}&debug=1`"
+                          target="_blank"
+                          rel="noopener"
+                        >
+                          OBS 诊断
+                        </a>
+                      </Button>
+                      <Button
+                        v-else
+                        variant="outline"
+                        disabled
                       >
                         OBS 诊断
-                      </a>
-                    </Button>
-                    <Button
-                      v-else
-                      variant="outline"
-                      disabled
-                    >
-                      OBS 诊断
-                    </Button>
+                      </Button>
+                    </template>
                   </div>
 
                   <div class="text-xs text-muted-foreground leading-relaxed">
-                    推荐尺寸：{{ state.canvasWidth }} × {{ state.canvasHeight }}。麦克风模式请在 OBS「交互」窗口点击「OBS 诊断」选择设备，完成后恢复正常地址。
+                    <template v-if="isAdvanced">
+                      推荐尺寸：{{ state.canvasWidth }} × {{ state.canvasHeight }}。麦克风模式请在 OBS「交互」窗口点击「OBS 诊断」选择设备，完成后恢复正常地址。
+                    </template>
+                    <template v-else>
+                      推荐尺寸：{{ state.canvasWidth }} × {{ state.canvasHeight }}。
+                    </template>
                   </div>
                 </CardContent>
               </Card>

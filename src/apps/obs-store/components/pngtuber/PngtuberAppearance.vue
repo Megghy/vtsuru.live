@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+
 import type { PngtuberState } from '@/domains/pngtuber/types'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { ColorPicker } from '@/shared/ui/color-picker'
@@ -6,7 +8,9 @@ import { FormField } from '@/shared/ui/form-field'
 import { SettingRow } from '@/shared/ui/setting-row'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 
-defineProps<{ state: PngtuberState; disabled: boolean }>()
+const props = withDefaults(defineProps<{ state: PngtuberState; disabled: boolean; advanced?: boolean }>(), {
+  advanced: true,
+})
 const emit = defineEmits<{ change: [patch: Partial<PngtuberState>] }>()
 
 function onSelectChange(key: 'speakingAnimation' | 'idleAnimation' | 'intensity' | 'motionMode', value: unknown) {
@@ -17,10 +21,11 @@ function onSelectChange(key: 'speakingAnimation' | 'idleAnimation' | 'intensity'
   else emit('change', { motionMode: value as PngtuberState['motionMode'] })
 }
 
-const selects = [
+const allSelects = [
   {
     key: 'speakingAnimation',
     label: '说话动效',
+    advancedOnly: false,
     options: [
       ['bounce', '弹跳'],
       ['jelly', '果冻'],
@@ -33,6 +38,7 @@ const selects = [
   {
     key: 'idleAnimation',
     label: '待机动效',
+    advancedOnly: false,
     options: [
       ['breathe', '呼吸'],
       ['sway', '微晃'],
@@ -43,6 +49,7 @@ const selects = [
   {
     key: 'intensity',
     label: '动效强度',
+    advancedOnly: false,
     options: [
       ['subtle', '轻微'],
       ['normal', '标准'],
@@ -52,6 +59,7 @@ const selects = [
   {
     key: 'motionMode',
     label: '动效触发',
+    advancedOnly: true,
     options: [
       ['loop', '循环'],
       ['onset', '开口触发'],
@@ -60,31 +68,35 @@ const selects = [
   },
 ] as const
 
-const numbers = [
-  { key: 'scale', label: '立绘缩放', min: 0.1, max: 3, step: 0.05 },
-  { key: 'transitionMs', label: '切图过渡（ms）', min: 0, max: 1000, step: 10 },
-  { key: 'canvasWidth', label: '画布宽度', min: 100, max: 3840, step: 10 },
-  { key: 'canvasHeight', label: '画布高度', min: 100, max: 3840, step: 10 },
-  { key: 'padding', label: '画布留白', min: 0, max: 300, step: 1 },
-  { key: 'blinkMin', label: '眨眼最短间隔（ms）', min: 500, max: 60000, step: 100 },
-  { key: 'blinkMax', label: '眨眼最长间隔（ms）', min: 500, max: 60000, step: 100 },
-  { key: 'blinkDuration', label: '闭眼时长（ms）', min: 50, max: 2000, step: 10 },
+const allNumbers = [
+  { key: 'scale', label: '立绘缩放', min: 0.1, max: 3, step: 0.05, advancedOnly: false },
+  { key: 'transitionMs', label: '切图过渡（ms）', min: 0, max: 1000, step: 10, advancedOnly: true },
+  { key: 'canvasWidth', label: '画布宽度', min: 100, max: 3840, step: 10, advancedOnly: true },
+  { key: 'canvasHeight', label: '画布高度', min: 100, max: 3840, step: 10, advancedOnly: true },
+  { key: 'padding', label: '画布留白', min: 0, max: 300, step: 1, advancedOnly: true },
+  { key: 'blinkMin', label: '眨眼最短间隔（ms）', min: 500, max: 60000, step: 100, advancedOnly: true },
+  { key: 'blinkMax', label: '眨眼最长间隔（ms）', min: 500, max: 60000, step: 100, advancedOnly: true },
+  { key: 'blinkDuration', label: '闭眼时长（ms）', min: 50, max: 2000, step: 10, advancedOnly: true },
 ] as const
 
-const switches = [
-  ['flipH', '水平镜像'],
-  ['idleDim', '静止时微暗'],
-  ['shadow', '地面投影'],
-  ['showGlow', '说话光晕'],
-  ['blinkEnabled', '自动眨眼'],
-  ['pixelated', '像素画渲染'],
+const allSwitches = [
+  ['flipH', '水平镜像', false],
+  ['idleDim', '静止时微暗', false],
+  ['shadow', '地面投影', false],
+  ['showGlow', '说话光晕', false],
+  ['blinkEnabled', '自动眨眼', true],
+  ['pixelated', '像素画渲染', true],
 ] as const
+
+const selects = computed(() => (props.advanced ? allSelects : allSelects.filter((f) => !f.advancedOnly)))
+const numbers = computed(() => (props.advanced ? allNumbers : allNumbers.filter((f) => !f.advancedOnly)))
+const switches = computed(() => (props.advanced ? allSwitches : allSwitches.filter(([, , adv]) => !adv)))
 </script>
 
 <template>
   <Card>
     <CardHeader class="pb-3">
-      <CardTitle>动效、眨眼与画布</CardTitle>
+      <CardTitle>{{ advanced ? '动效、眨眼与画布' : '动效与外观' }}</CardTitle>
     </CardHeader>
     <CardContent class="space-y-3">
       <div class="fields">

@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { snapdom } from '@zumer/snapdom'
 import { saveAs } from 'file-saver'
-import { Copy, Download } from 'lucide-vue-next'
+import { Copy, Download, Mic } from 'lucide-vue-next'
 import { computed, ref, useTemplateRef } from 'vue'
 
 import { useAccount } from '@/api/account'
 import type { ResponseQAInfoToTarget } from '@/api/generated/model'
+import { formatVoiceDuration } from '@/shared/composables/useVoiceRecorder'
 import { transformImageUrl } from '@/shared/services/imageTransform'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
@@ -160,8 +161,33 @@ async function copyCard() {
               </span>
             </div>
 
-            <div class="text-sm leading-relaxed whitespace-pre-wrap break-words font-medium">
-              {{ question.question?.message }}
+            <div
+              v-if="question.question?.message?.trim()"
+              class="text-sm leading-relaxed whitespace-pre-wrap break-words font-medium"
+            >
+              {{ question.question.message }}
+            </div>
+
+            <div
+              v-if="question.questionVoice?.path"
+              class="rounded-lg border px-3 py-2 space-y-1 text-xs"
+              :class="themeClasses.answer"
+            >
+              <div class="flex-between gap-2 font-medium">
+                <span class="inline-flex items-center gap-1.5">
+                  <Mic class="size-3.5" />
+                  语音留言
+                </span>
+                <span class="font-mono tabular-nums opacity-75">
+                  {{ formatVoiceDuration(question.questionVoiceDurationSeconds) }}
+                </span>
+              </div>
+              <div
+                v-if="question.questionVoiceTranscript?.trim()"
+                class="text-[11px] leading-relaxed opacity-85 whitespace-pre-wrap break-words"
+              >
+                {{ question.questionVoiceTranscript }}
+              </div>
             </div>
 
             <div
@@ -180,7 +206,7 @@ async function copyCard() {
             </div>
 
             <div
-              v-if="question.answer?.message"
+              v-if="question.answer"
               class="rounded-lg border p-3 space-y-2"
               :class="themeClasses.answer"
             >
@@ -190,8 +216,21 @@ async function copyCard() {
               >
                 {{ accountInfo?.name || '主播' }} 回复：
               </div>
-              <div class="text-xs leading-relaxed whitespace-pre-wrap break-words">
+              <div
+                v-if="question.answer.message?.trim()"
+                class="text-xs leading-relaxed whitespace-pre-wrap break-words"
+              >
                 {{ question.answer.message }}
+              </div>
+              <div
+                v-if="question.answerVoice?.path"
+                class="inline-flex items-center gap-1.5 text-xs font-medium opacity-85"
+              >
+                <Mic class="size-3.5" />
+                <span>语音回复</span>
+                <span class="font-mono tabular-nums opacity-75">
+                  {{ formatVoiceDuration(question.answerVoiceDurationSeconds) }}
+                </span>
               </div>
               <div
                 v-if="showImages && question.answerImages?.length"

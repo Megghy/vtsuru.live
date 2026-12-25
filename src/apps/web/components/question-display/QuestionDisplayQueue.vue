@@ -11,6 +11,7 @@ import {
   ListPlus,
   Lock,
   MessageSquare,
+  Mic,
   RefreshCw,
   Search,
   Undo2,
@@ -19,6 +20,7 @@ import {
 import { computed, nextTick } from 'vue'
 
 import type { ResponseQAInfoToTarget } from '@/api/generated/model'
+import { formatVoiceDuration } from '@/shared/composables/useVoiceRecorder'
 import { questionSenderLabel } from '@/shared/questionDisplay'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -232,7 +234,11 @@ defineExpose({ scrollToCurrent })
                 </div>
               </div>
               <p class="question-text line-clamp-2 text-xs leading-relaxed text-foreground break-words m-0">
-                {{ item.question.message }}
+                {{
+                  item.question.message?.trim()
+                    || (item.questionVoiceTranscript?.trim() ? `[语音] ${item.questionVoiceTranscript.trim()}` : '')
+                    || (item.questionVoice?.path ? '[语音留言]' : '')
+                }}
               </p>
               <div class="question-flags flex items-center gap-1.5 flex-wrap pt-0.5">
                 <Badge
@@ -272,6 +278,13 @@ defineExpose({ scrollToCurrent })
                 >
                   <ImageIcon class="size-3" />
                   {{ item.questionImages.length }}
+                </span>
+                <span
+                  v-if="item.questionVoice?.path"
+                  class="inline-flex items-center gap-0.5 text-[10px] text-primary font-mono tabular-nums"
+                >
+                  <Mic class="size-3" />
+                  {{ formatVoiceDuration(item.questionVoiceDurationSeconds) }}
                 </span>
               </div>
             </div>

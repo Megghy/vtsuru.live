@@ -19,8 +19,9 @@ const props = withDefaults(
     obs?: boolean
     controls?: boolean
     autoStart?: boolean
+    advanced?: boolean
   }>(),
-  { controls: true },
+  { controls: true, advanced: true },
 )
 const emit = defineEmits<{
   change: [patch: Partial<PngtuberState>]
@@ -132,7 +133,7 @@ defineExpose({
         刷新设备
       </Button>
       <Button
-        v-if="!obs"
+        v-if="!obs && advanced"
         variant="outline"
         @click="audio.simulateSpeaking(true)"
       >

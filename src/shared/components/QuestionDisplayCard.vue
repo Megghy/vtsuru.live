@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight, X, ZoomIn } from 'lucide-vue-next'
+import { ChevronLeft, ChevronRight, Mic, Pause, Play, Volume2, X, ZoomIn } from 'lucide-vue-next'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { CSSProperties } from 'vue'
 
@@ -10,6 +10,7 @@ import {
   QuestionDisplayTransition,
   QuestionDisplayVerticalAlign,
 } from '@/api/generated/model'
+import { formatVoiceDuration } from '@/shared/composables/useVoiceRecorder'
 import { resolveFontFamilyCss, resolveLoadableGoogleFont, useGoogleFont } from '@/shared/fonts/googleFonts'
 import {
   formatColor,
@@ -18,6 +19,7 @@ import {
   formatTextShadow,
   questionSenderLabel,
 } from '@/shared/questionDisplay'
+import type { QaVoiceRole } from '@/shared/questionVoice'
 import { fallbackImageOnError, transformImageUrl } from '@/shared/services/imageTransform'
 
 // 字体映射与按需 Google Fonts 加载均由 `@/shared/fonts/googleFonts` 统一管理
@@ -34,18 +36,28 @@ const props = withDefaults(
     interactiveImages?: boolean
     /** 当前同步打开的大图索引（null 或 undefined 表示关闭） */
     activeImageIndex?: number | null
+    /** 展板控制台模式：允许点击语音条切换 OBS 播放 */
+    interactiveVoice?: boolean
+    /** 当前 OBS 正在播放的语音角色 */
+    playingVoiceRole?: QaVoiceRole | null
+    /** 当前 OBS 语音播放进度 (0..1) */
+    playingVoiceProgress?: number
   }>(),
   {
     status: undefined,
     showScrollbar: false,
     interactiveImages: false,
     activeImageIndex: null,
+    interactiveVoice: false,
+    playingVoiceRole: null,
+    playingVoiceProgress: 0,
   },
 )
 
 const emit = defineEmits<{
   scroll: [progress: number]
   imagePreviewChange: [index: number | null]
+  voiceToggle: [role: QaVoiceRole]
 }>()
 
 const contentRef = ref<HTMLElement>()
@@ -134,6 +146,9 @@ const visibleImages = computed(() =>
   (props.question?.questionImages ?? []).filter((image) => image?.path && !failedImages.value.has(image.path)),
 )
 const displayedImages = computed(() => (props.setting.showImage ? visibleImages.value : []))
+const hasQuestionText = computed(() => Boolean(props.question?.question?.message?.trim()))
+const hasQuestionVoice = computed(() => Boolean(props.question?.questionVoice?.path))
+const isQuestionVoicePlaying = computed(() => props.playingVoiceRole === 'question')
 const senderLabel = computed(() => questionSenderLabel(props.question))
 const showBrand = computed(() => props.setting.showBrand !== false)
 
@@ -270,7 +285,60 @@ defineExpose({ setScrollProgress })
                 @scroll="emitScroll"
               >
                 <template v-if="hasQuestion && question">
-                  <div class="question-display-text">{{ question.question.message }}</div>
+                  <div
+                    v-if="hasQuestionText"
+                    class="question-display-text"
+                  >
+                    {{ question.question.message }}
+                  </div>
+                  <div
+                    v-if="hasQuestionVoice"
+                    class="question-display-voice"
+                    :class="{
+                      'is-playing': isQuestionVoicePlaying,
+                      'is-interactive': interactiveVoice,
+                    }"
+                    :role="interactiveVoice ? 'button' : undefined"
+                    :tabindex="interactiveVoice ? 0 : undefined"
+                    @click="interactiveVoice ? emit('voiceToggle', 'question') : undefined"
+                    @keydown.enter.prevent="interactiveVoice ? emit('voiceToggle', 'question') : undefined"
+                    @keydown.space.prevent="interactiveVoice ? emit('voiceToggle', 'question') : undefined"
+                  >
+                    <span class="question-display-voice-icon">
+                      <Pause
+                        v-if="interactiveVoice && isQuestionVoicePlaying"
+                        class="size-4"
+                      />
+                      <Play
+                        v-else-if="interactiveVoice"
+                        class="size-4 translate-x-[0.5px]"
+                      />
+                      <Volume2
+                        v-else-if="isQuestionVoicePlaying"
+                        class="size-4"
+                      />
+                      <Mic
+                        v-else
+                        class="size-4"
+                      />
+                    </span>
+                    <div class="question-display-voice-main">
+                      <div class="question-display-voice-head">
+                        <span>{{ isQuestionVoicePlaying ? '语音播放中' : '语音留言' }}</span>
+                        <span class="question-display-voice-dur">
+                          {{ formatVoiceDuration(question.questionVoiceDurationSeconds) }}
+                        </span>
+                      </div>
+                      <div class="question-display-voice-track">
+                        <div
+                          class="question-display-voice-fill"
+                          :style="{
+                            transform: `scaleX(${isQuestionVoicePlaying ? Math.max(0.06, Math.min(1, playingVoiceProgress)) : 0})`,
+                          }"
+                        />
+                      </div>
+                    </div>
+                  </div>
                   <div
                     v-if="displayedImages.length"
                     class="question-display-images"
@@ -503,6 +571,106 @@ defineExpose({ setScrollProgress })
 .question-display-content:not(.has-images) .question-display-text {
   width: min(100%, var(--card-content-max-width, 34em));
   margin-inline: var(--card-text-margin-inline, 0 auto);
+}
+
+.question-display-voice {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 24em);
+  margin-inline: var(--card-text-margin-inline, 0 auto);
+  padding: 10px 14px;
+  border-radius: min(12px, calc(var(--card-radius) * 0.7));
+  border: 1px solid color-mix(in srgb, currentcolor 22%, transparent);
+  background: color-mix(in srgb, currentcolor 8%, transparent);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  text-shadow: none;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.question-display-voice.is-interactive {
+  cursor: pointer;
+}
+
+.question-display-voice.is-interactive:hover {
+  background: color-mix(in srgb, currentcolor 14%, transparent);
+}
+
+.question-display-voice.is-playing {
+  border-color: color-mix(in srgb, currentcolor 48%, transparent);
+  background: color-mix(in srgb, currentcolor 14%, transparent);
+}
+
+.question-display-voice-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentcolor 14%, transparent);
+}
+
+.question-display-voice.is-playing .question-display-voice-icon {
+  animation: question-display-voice-pulse 1.3s ease-in-out infinite;
+}
+
+.question-display-voice-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.question-display-voice-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.question-display-voice-dur {
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+.question-display-voice-track {
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentcolor 18%, transparent);
+  overflow: hidden;
+}
+
+.question-display-voice-fill {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: currentcolor;
+  transform-origin: left center;
+  transition: transform 0.12s linear;
+}
+
+@keyframes question-display-voice-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+
+  50% {
+    transform: scale(1.06);
+    opacity: 0.78;
+  }
 }
 
 .question-display-images {

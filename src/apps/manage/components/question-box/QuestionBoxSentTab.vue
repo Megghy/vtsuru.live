@@ -3,6 +3,7 @@ import { ref } from 'vue'
 
 import router from '@/app/router'
 import RichMessageText from '@/shared/components/RichMessageText.vue'
+import VoiceAudioPlayer from '@/shared/components/VoiceAudioPlayer.vue'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader } from '@/shared/ui/card'
@@ -106,8 +107,19 @@ function formatRelativeTime(timestamp?: number) {
           </div>
 
           <RichMessageText
+            v-if="entry.question?.message?.trim()"
             :text="entry.question?.message"
             message-class="text-sm text-foreground leading-relaxed"
+          />
+
+          <VoiceAudioPlayer
+            v-if="entry.questionVoice?.path"
+            :src="entry.questionVoice.path"
+            :duration-seconds="entry.questionVoiceDurationSeconds"
+            :transcript="entry.questionVoiceTranscript"
+            :transcript-status="entry.questionVoiceTranscriptStatus"
+            compact
+            label="语音留言"
           />
 
           <div
@@ -147,8 +159,17 @@ function formatRelativeTime(timestamp?: number) {
               </span>
             </div>
             <RichMessageText
+              v-if="entry.answer.message?.trim()"
               :text="entry.answer.message"
               message-class="text-xs text-foreground leading-relaxed"
+            />
+            <VoiceAudioPlayer
+              v-if="entry.answerVoice?.path"
+              :src="entry.answerVoice.path"
+              :duration-seconds="entry.answerVoiceDurationSeconds"
+              :show-transcript="false"
+              compact
+              label="语音回复"
             />
             <div
               v-if="entry.answerImages && entry.answerImages.length > 0"
