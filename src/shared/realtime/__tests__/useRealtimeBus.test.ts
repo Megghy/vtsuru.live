@@ -1,6 +1,6 @@
 import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { effectScope, nextTick, ref } from 'vue'
+import { effectScope, nextTick, ref, watch } from 'vue'
 
 const mockAccount = ref({ id: 100, token: 'test-token' })
 vi.mock('@/api/account', () => ({
@@ -278,5 +278,74 @@ describe('RealtimeBus and useRealtimeTopic', () => {
 
     errorSpy.mockRestore()
     scope.stop()
+  })
+
+  it('subscribes when topic changes from empty to non-empty before initial microtask settles', async () => {
+    const scope = effectScope()
+    const preFlushTrigger = ref(0)
+    const topicRef = ref('')
+    let received: unknown = null
+
+    scope.run(() => {
+      // 前置响应式写入先将 Vue flushJobs 排入微任务队列，再初始化空 topic 的 useRealtimeTopic
+      watch(preFlushTrigger, () => {})
+      preFlushTrigger.value++
+
+      const topic = useRealtimeTopic(topicRef)
+      topic.on('Changed', (payload) => {
+        received = payload
+      })
+
+      // 同一同步轮内切为有效 topic，watcher 会并入早先排队的 flushJobs
+      topicRef.value = 'obs:display:queue:1381'
+    })
+
+    await flushPromises()
+    expect(mockConnection?.invoke).toHaveBeenCalledWith('Subscribe', 'obs:display:queue:1381', null)
+
+    mockConnection?.emit('Event', 'obs:display:queue:1381', 'Changed', { updatedAt: 999 })
+    expect(received).toEqual({ updatedAt: 999 })
+
+    scope.stop()
+    await flushPromises()
+  })
+
+  it('skips subscribing stale intermediate topic when topic changes during unsubscribe', async () => {
+    const scope = effectScope()
+    const topicRef = ref('obs:display:queue:1')
+    let unsubscribeStarted = false
+    let releaseUnsubscribe = () => {}
+
+    scope.run(() => {
+      useRealtimeTopic(topicRef)
+    })
+    await flushPromises()
+    mockConnection?.invoke.mockClear()
+
+    mockConnection!.invoke.mockImplementationOnce(async (method: string) => {
+      if (method === 'Unsubscribe') {
+        unsubscribeStarted = true
+        await new Promise<void>((resolve) => {
+          releaseUnsubscribe = resolve
+        })
+      }
+      return null
+    })
+
+    topicRef.value = 'obs:display:queue:2'
+    await nextTick()
+    expect(unsubscribeStarted).toBe(true)
+
+    topicRef.value = 'obs:display:queue:3'
+    await nextTick()
+    releaseUnsubscribe()
+    await flushPromises()
+
+    expect(mockConnection?.invoke).toHaveBeenCalledWith('Unsubscribe', 'obs:display:queue:1')
+    expect(mockConnection?.invoke).not.toHaveBeenCalledWith('Subscribe', 'obs:display:queue:2', null)
+    expect(mockConnection?.invoke).toHaveBeenCalledWith('Subscribe', 'obs:display:queue:3', null)
+
+    scope.stop()
+    await flushPromises()
   })
 })

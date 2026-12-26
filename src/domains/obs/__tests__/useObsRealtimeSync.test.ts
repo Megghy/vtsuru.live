@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, nextTick, ref } from 'vue'
+import { defineComponent, nextTick, ref, watch } from 'vue'
 
 const busMock = vi.hoisted(() => {
   const handlers = new Map<string, Set<(payload: unknown) => void>>()
@@ -155,6 +155,39 @@ describe('useObsRealtimeSync', () => {
     visible.value = true
     await nextTick()
     expect(onSync).toHaveBeenCalledTimes(1)
+
+    wrapper.unmount()
+  })
+
+  it('setup 前置响应式写入提前排入 flushJobs 时，挂载后仍能正常订阅并响应 Changed', async () => {
+    const onSync = vi.fn()
+    const preSetupTrigger = ref(0)
+
+    const TestComp = defineComponent({
+      setup() {
+        watch(preSetupTrigger, () => {})
+        // 复现 QueueOBS 中 useObsListFeedback 在 useObsRealtimeSync 之前写入响应式状态、
+        // 使 Vue flushJobs 先于异步微任务执行的时序
+        preSetupTrigger.value++
+
+        const { on } = useObsRealtimeSync({
+          topic: 'obs:display:queue:1381',
+          onSync,
+        })
+        on('Changed', () => onSync())
+        return {}
+      },
+      template: '<div />',
+    })
+
+    const wrapper = mount(TestComp)
+    await nextTick()
+
+    expect(busMock.subscribe).toHaveBeenCalledWith('obs:display:queue:1381', undefined)
+    expect(onSync).toHaveBeenCalledTimes(1)
+
+    busMock.emit('obs:display:queue:1381', 'Changed', { updatedAt: 456 })
+    expect(onSync).toHaveBeenCalledTimes(2)
 
     wrapper.unmount()
   })

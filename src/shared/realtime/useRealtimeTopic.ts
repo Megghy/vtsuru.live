@@ -15,51 +15,67 @@ export function useRealtimeTopic(
 
   let currentSubscribed = ''
   let disposed = false
+  let isSyncing = false
   let pendingSync: Promise<void> | null = null
   let syncQueued = false
 
   function runSync(): Promise<void> {
-    if (pendingSync) {
+    if (isSyncing) {
       syncQueued = true
-      return pendingSync
+      return pendingSync ?? Promise.resolve()
     }
 
+    isSyncing = true
     const promise = (async () => {
-      do {
-        syncQueued = false
-        const nextTopic = disposed ? '' : toValue(topicRef).trim()
-        if (nextTopic === currentSubscribed) continue
-
-        if (currentSubscribed) {
-          const prevTopic = currentSubscribed
-          currentSubscribed = ''
-          await bus.unsubscribe(prevTopic)
-        }
-
-        if (disposed) {
-          activeTopic.value = ''
-          continue
-        }
-
-        if (nextTopic) {
-          currentSubscribed = nextTopic
-          activeTopic.value = nextTopic
-          try {
-            await bus.subscribe(nextTopic, options.key)
-          } catch (err) {
-            if (!disposed) {
-              console.error(`[useRealtimeTopic] 订阅 ${nextTopic} 失败:`, err)
+      try {
+        do {
+          syncQueued = false
+          const nextTopic = disposed ? '' : toValue(topicRef).trim()
+          if (nextTopic === currentSubscribed) {
+            if (!nextTopic) {
+              activeTopic.value = ''
             }
+            continue
           }
-        } else {
-          activeTopic.value = ''
-        }
-      } while (syncQueued)
-    })().finally(() => {
-      pendingSync = null
-    })
 
-    pendingSync = promise
+          if (currentSubscribed) {
+            const prevTopic = currentSubscribed
+            currentSubscribed = ''
+            await bus.unsubscribe(prevTopic)
+          }
+
+          if (disposed) {
+            activeTopic.value = ''
+            continue
+          }
+
+          if (syncQueued) {
+            continue
+          }
+
+          if (nextTopic) {
+            currentSubscribed = nextTopic
+            activeTopic.value = nextTopic
+            try {
+              await bus.subscribe(nextTopic, options.key)
+            } catch (err) {
+              if (!disposed) {
+                console.error(`[useRealtimeTopic] 订阅 ${nextTopic} 失败:`, err)
+              }
+            }
+          } else {
+            activeTopic.value = ''
+          }
+        } while (syncQueued)
+      } finally {
+        isSyncing = false
+        pendingSync = null
+      }
+    })()
+
+    if (isSyncing) {
+      pendingSync = promise
+    }
     return promise
   }
 
